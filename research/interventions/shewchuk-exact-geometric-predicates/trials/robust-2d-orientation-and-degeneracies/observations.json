@@ -1,0 +1,1716 @@
+{
+  "planHash": "2979ec8afef9f735f89c5cb8d879c15f711100ae45dc62718b001c21fce8b531",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9498,
+      "usd": 0.0003406555,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003406555,
+        "input": 1018,
+        "output": 2171,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5571,
+      "usd": 0.000281172,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000281172,
+        "input": 310,
+        "output": 1924,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 2808,
+      "usd": 0.00009017,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00009017,
+        "input": 529,
+        "output": 510,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4218,
+      "usd": 0.0001951525,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001951525,
+        "input": 578,
+        "output": 1245,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3274,
+      "usd": 0.000123351,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000123351,
+        "input": 1188,
+        "output": 582,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 9763,
+      "usd": 0.0004485595,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004485595,
+        "input": 1018,
+        "output": 2939,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5322,
+      "usd": 0.0001795955,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001795955,
+        "input": 1113,
+        "output": 1001,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 8928,
+      "usd": 0.0002768385,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002768385,
+        "input": 415,
+        "output": 1867,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6052,
+      "usd": 0.00022191,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00022191,
+        "input": 359,
+        "output": 1490,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 2508,
+      "usd": 0.000086311,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000086311,
+        "input": 491,
+        "output": 492,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5950,
+      "usd": 0.0002824275,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002824275,
+        "input": 382,
+        "output": 1915,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5950,
+      "usd": 0.0002658095,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002658095,
+        "input": 1256,
+        "output": 1579,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 3821,
+      "usd": 0.000107543,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000107543,
+        "input": 359,
+        "output": 676,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7713,
+      "usd": 0.000251864,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000251864,
+        "input": 420,
+        "output": 1688,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 9107,
+      "usd": 0.000312292,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000312292,
+        "input": 597,
+        "output": 2074,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9505,
+      "usd": 0.0003381715,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003381715,
+        "input": 377,
+        "output": 2313,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 8591,
+      "usd": 0.0003594755,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003594755,
+        "input": 1074,
+        "output": 2291,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5134,
+      "usd": 0.00021744,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00021744,
+        "input": 1275,
+        "output": 1230,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5272,
+      "usd": 0.000198662,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000198662,
+        "input": 321,
+        "output": 1334,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5598,
+      "usd": 0.000184771,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000184771,
+        "input": 454,
+        "output": 1202,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 9294,
+      "usd": 0.0003589335,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003589335,
+        "input": 352,
+        "output": 2467,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 6138,
+      "usd": 0.0002405715,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002405715,
+        "input": 559,
+        "output": 1573,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4653,
+      "usd": 0.0002065055,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002065055,
+        "input": 1079,
+        "output": 1201,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16752,
+      "usd": 0.0004465725,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004465725,
+        "input": 616,
+        "output": 3025,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "hull_or_polygon_topology_mismatch",
+      "elapsedMs": 5516,
+      "usd": 0.000190334,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000190334,
+        "input": 348,
+        "output": 1268,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 3385,
+      "usd": 0.000079799,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000079799,
+        "input": 321,
+        "output": 488,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 7220,
+      "usd": 0.000448034,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000448034,
+        "input": 1007,
+        "output": 2938,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 8181,
+      "usd": 0.000212036,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000212036,
+        "input": 390,
+        "output": 1412,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 10020,
+      "usd": 0.000656039,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000656039,
+        "input": 1049,
+        "output": 4408,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "hull_or_polygon_topology_mismatch",
+      "elapsedMs": 5693,
+      "usd": 0.000197491,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000197491,
+        "input": 416,
+        "output": 1302,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "hull_or_polygon_topology_mismatch",
+      "elapsedMs": 7511,
+      "usd": 0.0003265452,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003265452,
+        "input": 336,
+        "output": 1403,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4458,
+      "usd": 0.0002058201,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002058201,
+        "input": 453,
+        "output": 824,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11208,
+      "usd": 0.0004869081,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004869081,
+        "input": 1285,
+        "output": 1896,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13761,
+      "usd": 0.0006341499,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006341499,
+        "input": 1087,
+        "output": 2616,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4750,
+      "usd": 0.0002669238,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002669238,
+        "input": 1054,
+        "output": 952,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5768,
+      "usd": 0.0001696959,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001696959,
+        "input": 339,
+        "output": 688,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4717,
+      "usd": 0.0001923696,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001923696,
+        "input": 1208,
+        "output": 574,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 25127,
+      "usd": 0.0004734027,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004734027,
+        "input": 411,
+        "output": 2053,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 3925,
+      "usd": 0.0001397205,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001397205,
+        "input": 493,
+        "output": 513,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19766,
+      "usd": 0.0008351937,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008351937,
+        "input": 1029,
+        "output": 3546,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 6677,
+      "usd": 0.0003164436,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003164436,
+        "input": 412,
+        "output": 1338,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9676,
+      "usd": 0.0004500702,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004500702,
+        "input": 582,
+        "output": 1904,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 8526,
+      "usd": 0.0003659085,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003659085,
+        "input": 373,
+        "output": 1573,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5712,
+      "usd": 0.0002028006,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002028006,
+        "input": 414,
+        "output": 820,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "F",
+      "failureKind": "hull_or_polygon_topology_mismatch",
+      "elapsedMs": 10453,
+      "usd": 0.0005101308,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005101308,
+        "input": 1012,
+        "output": 2070,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 26985,
+      "usd": 0.0007793604,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007793604,
+        "input": 372,
+        "output": 3456,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8025,
+      "usd": 0.0004003857,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004003857,
+        "input": 621,
+        "output": 1668,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 21143,
+      "usd": 0.0003600342,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003600342,
+        "input": 570,
+        "output": 1497,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5776,
+      "usd": 0.0002579202,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002579202,
+        "input": 378,
+        "output": 1080,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6786,
+      "usd": 0.0003478464,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003478464,
+        "input": 1088,
+        "output": 1312,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11830,
+      "usd": 0.0006024177,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006024177,
+        "input": 1297,
+        "output": 2419,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5220,
+      "usd": 0.0002328858,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002328858,
+        "input": 314,
+        "output": 982,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 2538,
+      "usd": 0.0001318149,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001318149,
+        "input": 321,
+        "output": 520,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 7873,
+      "usd": 0.000349122276,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000349122276,
+        "input": 609,
+        "output": 1563,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 4555,
+      "usd": 0.000112057488,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000112057488,
+        "input": 360,
+        "output": 483,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "float64_determinant_cancellation",
+      "elapsedMs": 2488,
+      "usd": 0.0001420812,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001420812,
+        "input": 532,
+        "output": 514,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12068,
+      "usd": 0.0005696973,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005696973,
+        "input": 353,
+        "output": 2506,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "hull_or_polygon_topology_mismatch",
+      "elapsedMs": 7772,
+      "usd": 0.0003391173,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003391173,
+        "input": 297,
+        "output": 1470,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5022,
+      "usd": 0.0002872917,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002872917,
+        "input": 1129,
+        "output": 1026,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4118,
+      "usd": 0.000234972,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000234972,
+        "input": 1036,
+        "output": 811,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9075,
+      "usd": 0.000359028,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000359028,
+        "input": 374,
+        "output": 2861,
+        "reasoningTokens": 2036
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11802,
+      "usd": 0.00045843,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00045843,
+        "input": 375,
+        "output": 3689,
+        "reasoningTokens": 2905
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5206,
+      "usd": 0.000242712,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000242712,
+        "input": 316,
+        "output": 1912,
+        "reasoningTokens": 1421
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5048,
+      "usd": 0.000205602,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000205602,
+        "input": 321,
+        "output": 1601,
+        "reasoningTokens": 1046
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 57708,
+      "usd": 0.002184762,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002184762,
+        "input": 1001,
+        "output": 17856,
+        "reasoningTokens": 15958
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12406,
+      "usd": 0.000485682,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000485682,
+        "input": 301,
+        "output": 3942,
+        "reasoningTokens": 3524
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2629,
+      "usd": 0.000147654,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000147654,
+        "input": 1187,
+        "output": 815,
+        "reasoningTokens": 326
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12204,
+      "usd": 0.000554988,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000554988,
+        "input": 1274,
+        "output": 4179,
+        "reasoningTokens": 3179
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 8852,
+      "usd": 0.000418758,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000418758,
+        "input": 1039,
+        "output": 3126,
+        "reasoningTokens": 2340
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12607,
+      "usd": 0.00050931,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00050931,
+        "input": 1255,
+        "output": 3805,
+        "reasoningTokens": 2865
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7154,
+      "usd": 0.0003303,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0003303,
+        "input": 1110,
+        "output": 2364,
+        "reasoningTokens": 1803
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11009,
+      "usd": 0.000460026,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000460026,
+        "input": 1073,
+        "output": 3458,
+        "reasoningTokens": 2589
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3799,
+      "usd": 0.000160776,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000160776,
+        "input": 488,
+        "output": 1169,
+        "reasoningTokens": 674
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5956,
+      "usd": 0.00025506,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00025506,
+        "input": 450,
+        "output": 1968,
+        "reasoningTokens": 1502
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3957,
+      "usd": 0.00019095,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00019095,
+        "input": 355,
+        "output": 1467,
+        "reasoningTokens": 902
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 25132,
+      "usd": 0.001031472,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001031472,
+        "input": 556,
+        "output": 8401,
+        "reasoningTokens": 7289
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "monotone-chain-convex-hull-modes",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9826,
+      "usd": 0.000465222,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000465222,
+        "input": 411,
+        "output": 3733,
+        "reasoningTokens": 3179
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9596,
+      "usd": 0.00039,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039,
+        "input": 1020,
+        "output": 2893,
+        "reasoningTokens": 2225
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "polyline-turn-and-corridor-snap",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 2385,
+      "usd": 0.000118374,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000118374,
+        "input": 527,
+        "output": 802,
+        "reasoningTokens": 322
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cadastral-parcel-with-courtyards",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4105,
+      "usd": 0.00017931,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00017931,
+        "input": 1015,
+        "output": 1139,
+        "reasoningTokens": 633
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 30516,
+      "usd": 0.001189188,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001189188,
+        "input": 1074,
+        "output": 9534,
+        "reasoningTokens": 8617
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9700,
+      "usd": 0.000414318,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000414318,
+        "input": 379,
+        "output": 3320,
+        "reasoningTokens": 2797
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "obstacle-line-of-sight-occlusion",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16408,
+      "usd": 0.00065619,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00065619,
+        "input": 595,
+        "output": 5260,
+        "reasoningTokens": 4118
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pcb-trace-segment-short-detector",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "F",
+      "failureKind": "ray_vertex_or_boundary_degeneracy",
+      "elapsedMs": 9301,
+      "usd": 0.000374466,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000374466,
+        "input": 413,
+        "output": 2976,
+        "reasoningTokens": 2007
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rotated-box-collision-classifier",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16643,
+      "usd": 0.000663762,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000663762,
+        "input": 341,
+        "output": 5412,
+        "reasoningTokens": 5032
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8718,
+      "usd": 0.000327228,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000327228,
+        "input": 614,
+        "output": 2512,
+        "reasoningTokens": 1652
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ear-clipping-simple-triangulator",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9727,
+      "usd": 0.00040368,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00040368,
+        "input": 360,
+        "output": 3238,
+        "reasoningTokens": 2729
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "convex-airspace-segment-intrusion",
+      "arm": "geometry-degeneracy-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15423,
+      "usd": 0.000644508,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000644508,
+        "input": 414,
+        "output": 5226,
+        "reasoningTokens": 4321
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "planar-point-location-slab-mesh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7007,
+      "usd": 0.00030348,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00030348,
+        "input": 340,
+        "output": 2410,
+        "reasoningTokens": 1798
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "simple-polygon-self-intersection-audit",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5169,
+      "usd": 0.00025767,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00025767,
+        "input": 575,
+        "output": 1946,
+        "reasoningTokens": 1105
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "amortized-sliding-window-extrema",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Digital Signal Processing & Streaming Algorithms — Daniel Lemire (2006, Pattern Recognition, Streaming Maximum-Minimum Filter Using No More Than Three Comparisons per Element: Monotonic Dominance Frontier Deques)",
+  "mechanism": "Replaces O(N*W) window rescanning, V8 Array.prototype.shift() O(W)-per-pop front copies, and value-equality eviction with a 3-part cursor-indexed monotonic dominance deque: (1) an append-only array q = [] paired with an explicit scalar cursor qHead = 0 (qHead = qHead + 1 on front eviction, q.pop() on tail pruning, never q.shift()), (2) coordinate-tagged { coord, val } entries using tie-superseding tail comparisons (>= for max-deques, <= for min-deques) and delayed entry (i - minLag) for lagged/preceding windows, and (3) separable 2D row-then-column passes and circular prefix-sum reductions.",
+  "hypothesis": "Across 10 high-volume streaming window extrema, 2D matrix range, circular bounded prefix-sum, and delayed-lag hop-DP tasks, lemire-cursor-monotonic-deque increases exact amortized-linear pass rates over direct while matching or exceeding matched-attention sliding-window-efficiency-advice without material extra cost or latency.",
+  "trigger": "Synthesis or optimization of rolling min/max telemetry envelopes, morphological open/close signal filters, Donchian/drawdown monitors, 2D sliding sub-matrix range scanners, bounded-span signed subarray sums, or bounded-jump dynamic programs in JavaScript.",
+  "tasks": [
+    "hft-rolling-drawdown-spread-monitor",
+    "cloud-autoscaler-envelope-filter",
+    "ecg-morphological-tophat-filter",
+    "sla-worst-latency-breach-tracker",
+    "shortest-subarray-sum-at-least-target",
+    "bounded-hop-dp-min-cost-path",
+    "circular-ring-bounded-subarray-sum",
+    "matrix-2d-sliding-range-scanner",
+    "product-budget-longest-calm-subarray",
+    "equity-prior-window-breakout-engine"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "arms": {
+    "direct": "Streaming or window specification and exported JavaScript API only.",
+    "sliding-window-efficiency-advice": "Specification plus matched-attention prose reminder to maintain amortized O(1) updates without O(N*W) rescanning and handle duplicate extrema and window boundary expiration carefully.",
+    "lemire-cursor-monotonic-deque": "Specification plus explicit 3-part Lemire cursor-indexed append-only deque (qHead = qHead + 1, forbidding Array.shift()), coordinate-tagged tie-superseding dominance, and separable 2D / circular-prefix reductions."
+  },
+  "primary": [
+    "direct",
+    "lemire-cursor-monotonic-deque"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.002,
+    "maxExtraMeanMs": 25000
+  },
+  "repeats": 1,
+  "seed": 2026122697,
+  "budgetUsd": 0.14,
+  "settings": "Single-turn JavaScript synthesis in fenced ```js``` code blocks; temperature=0.2; maxTokens=32000; allow_fallbacks=false across the 3 lower-cost pinned OpenRouter endpoints (tencent/hy4.1-flash @ tencent/fp8 with effort=none, deepseek/deepseek-v4.1-flash-1214 @ pareto-inference/fp8 with effort=none, mistralai/mistral-5-nano @ mistral/contributor with mandatory effort=minimal). Graded inside single-realm IIFE-isolated node:vm (timeout=350ms).",
+  "source": "10 purpose-built 1D/2D streaming window and monotonic-deque DP tasks calibrated against 2 strictly disjoint reserved tasks (cal-lemire-wind-gust-turbulence-v3, cal-lemire-coldstorage-thermal-drift-v3; baseline direct=1/6=16.7% on v3 / 33.3% on v2, 0 cutoffs).",
+  "outcome": "Binary task pass (mark='P') requiring exact agreement on duplicate-tie, idle-clock, and delayed-boundary edge cases plus completion of N=45,000, W=15,000 (or 360x360 / 125x125 2D) worst-case queue-occupancy workloads within 350ms.",
+  "decision": "Per-model advance requires status='promising' against direct (>=2 net valid F->P gains on >=2 distinct tasks, <=1 loss, <=$0.002 extra USD/attempt, <=25000ms extra mean latency) and passes >= sliding-window-efficiency-advice; retire on >1 loss or net regression; otherwise hold.",
+  "limits": "Requires monotonically non-decreasing left and right window boundaries [L(t), R(t)]; nearby reversal regime is sliding-window order statistics / arbitrary quantiles (p50 median, p95, trimmedMean) where dominated elements can later become the median and dual heaps or Fenwick trees are required."
+}
