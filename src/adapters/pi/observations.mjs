@@ -690,9 +690,26 @@ export function readSmallFileInsideCheckout(root, targetPath, maxBytes = MAX_SMA
   }
 }
 
+/**
+ * The version of the `node` that the project's commands run, or null without one. A host that ships as one program
+ * brings its own runtime, whose version says nothing about the project.
+ */
+export function projectNodeVersion(cwd, { execPath = process.execPath, version = process.version } = {}) {
+  if (/^node(?:\.exe)?$/i.test(basename(execPath))) return version;
+  try {
+    const out = execFileSync('node', ['--version'], {
+      cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+    }).trim();
+    return /^v\d+\.\d+\.\d+\S{0,40}$/.test(out) ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The `facts` of a start event: the runtime, the Git state and the project's checks. */
 export function startFacts(cwd, git) {
-  const state = [`node ${process.version}`, ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
+  const node = projectNodeVersion(cwd);
+  const state = [...(node ? [`node ${node}`] : []), ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
   const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
   return [state, checks].filter(Boolean).join('\n');
 }
