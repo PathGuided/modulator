@@ -1,0 +1,295 @@
+{
+  "planHash": "77f817a457d4244823fb61974e962e39c54be585c0d921bc62ebc43087cf9ba9",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fixed",
+      "marks": "PPPPPPFFPPPPPFPPPPPPPPPP",
+      "usd": 0.001364878
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fields",
+      "marks": "PPPPPPFPPPPPPPPPPPPPPPPP",
+      "usd": 0.001478628
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fixed",
+      "marks": "PPPPPCCCPPPPPCCCPPPPPPPP",
+      "usd": 0.003186843
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fields",
+      "marks": "PPPPPCCCPPPPPCCCPPPPPPPP",
+      "usd": 0.003501849
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fixed",
+      "marks": "PPPPPFPPPPPPPFPPPPPPPPPP",
+      "usd": 0.0014113692
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.001359324
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fixed",
+      "marks": "PPPPPFFPPPPPPFPPPPPPPPPP",
+      "usd": 0.000528048
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.000582336
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "fixed": {
+        "whole": [
+          "page",
+          "report",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 3,
+          "unscored": 0
+        },
+        "guidance": {
+          "reversals": 1,
+          "unscored": 0
+        },
+        "passes": 21,
+        "usd": 0.001364878,
+        "perPass": 0.00006499419047619048,
+        "acceptedExtra": 1,
+        "acceptedMissing": 2,
+        "falseRejects": 0,
+        "confidentWrong": 3,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "fields": {
+        "whole": [
+          "page",
+          "report",
+          "theme",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 1,
+          "unscored": 0
+        },
+        "guidance": {
+          "reversals": 1,
+          "unscored": 0
+        },
+        "passes": 23,
+        "usd": 0.001478628,
+        "perPass": 0.00006428817391304348,
+        "acceptedExtra": 0,
+        "acceptedMissing": 1,
+        "falseRejects": 0,
+        "confidentWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "newAccepts": [],
+      "gains": 2,
+      "losses": 0,
+      "decision": "hold",
+      "finding": "Complete families changed from 4 to 5 out of six. New false accepts totaled 0.",
+      "next": "Compare verdicts on actual submitted patches with repeated draws and unchanged-input controls."
+    },
+    "tencent/hy4.1-flash": {
+      "fixed": {
+        "whole": [
+          "page",
+          "report",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 0,
+          "unscored": 4
+        },
+        "guidance": {
+          "reversals": 0,
+          "unscored": 4
+        },
+        "passes": 18,
+        "usd": 0.003186843,
+        "perPass": 0.00017704683333333334,
+        "acceptedExtra": 0,
+        "acceptedMissing": 0,
+        "falseRejects": 0,
+        "confidentWrong": 0,
+        "cutoffs": 6,
+        "invalid": 0
+      },
+      "fields": {
+        "whole": [
+          "page",
+          "report",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 0,
+          "unscored": 4
+        },
+        "guidance": {
+          "reversals": 0,
+          "unscored": 4
+        },
+        "passes": 18,
+        "usd": 0.003501849,
+        "perPass": 0.00019454716666666668,
+        "acceptedExtra": 0,
+        "acceptedMissing": 0,
+        "falseRejects": 0,
+        "confidentWrong": 0,
+        "cutoffs": 6,
+        "invalid": 0
+      },
+      "newAccepts": [],
+      "gains": 0,
+      "losses": 0,
+      "decision": "hold",
+      "finding": "Complete families changed from 4 to 4 out of six. New false accepts totaled 0.",
+      "next": "Compare verdicts on actual submitted patches with repeated draws and unchanged-input controls."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "fixed": {
+        "whole": [
+          "page",
+          "report",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 2,
+          "unscored": 0
+        },
+        "guidance": {
+          "reversals": 2,
+          "unscored": 0
+        },
+        "passes": 22,
+        "usd": 0.0014113692,
+        "perPass": 0.00006415314545454546,
+        "acceptedExtra": 1,
+        "acceptedMissing": 0,
+        "falseRejects": 1,
+        "confidentWrong": 2,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "fields": {
+        "whole": [
+          "page",
+          "sprite",
+          "report",
+          "theme",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 0,
+          "unscored": 0
+        },
+        "guidance": {
+          "reversals": 0,
+          "unscored": 0
+        },
+        "passes": 24,
+        "usd": 0.001359324,
+        "perPass": 0.0000566385,
+        "acceptedExtra": 0,
+        "acceptedMissing": 0,
+        "falseRejects": 0,
+        "confidentWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "newAccepts": [],
+      "gains": 2,
+      "losses": 0,
+      "decision": "advance",
+      "finding": "Complete families changed from 4 to 6 out of six. New false accepts totaled 0.",
+      "next": "Compare verdicts on actual submitted patches with repeated draws and unchanged-input controls."
+    },
+    "mistralai/mistral-5-nano": {
+      "fixed": {
+        "whole": [
+          "page",
+          "report",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 3,
+          "unscored": 0
+        },
+        "guidance": {
+          "reversals": 3,
+          "unscored": 0
+        },
+        "passes": 21,
+        "usd": 0.000528048,
+        "perPass": 0.00002514514285714286,
+        "acceptedExtra": 1,
+        "acceptedMissing": 1,
+        "falseRejects": 1,
+        "confidentWrong": 3,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "fields": {
+        "whole": [
+          "page",
+          "sprite",
+          "report",
+          "theme",
+          "types",
+          "book"
+        ],
+        "file": {
+          "unresponsive": 0,
+          "unscored": 0
+        },
+        "guidance": {
+          "reversals": 0,
+          "unscored": 0
+        },
+        "passes": 24,
+        "usd": 0.000582336,
+        "perPass": 0.000024264,
+        "acceptedExtra": 0,
+        "acceptedMissing": 0,
+        "falseRejects": 0,
+        "confidentWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "newAccepts": [],
+      "gains": 3,
+      "losses": 0,
+      "decision": "advance",
+      "finding": "Complete families changed from 4 to 6 out of six. New false accepts totaled 0.",
+      "next": "Compare verdicts on actual submitted patches with repeated draws and unchanged-input controls."
+    }
+  },
+  "finding": "A family passes only with all four correct decisions, including both irrelevant changes.",
+  "next": "Use new sessions to separate sampling noise from dependence on irrelevant evidence."
+}
