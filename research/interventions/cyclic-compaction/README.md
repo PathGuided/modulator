@@ -20,3 +20,19 @@ The [registered study](trials/restarts/plan.json) compares verification schedule
 Cycles caught both losing and flattening the earlier record on step two. Collapsing entries by prefix failed on step four. Trimming prior records to 16 blocks first failed on step seven, so resetting every four steps missed that fault. Raw prefixes alone caught two defects involving long or reordered raw histories. Starting each turn fresh uniquely exposed a failure to handle a block array at session start.
 
 The current implementation and a JSON serialization round trip preserved the task and ordered operator and second-look decisions. The other candidates inject errors in the input adapter. The grader knows the original decisions and checks them after every compaction. Every arm executes all twelve calls. The input estimate measures how much content the compactor sees. It excludes real conversation generation, operator interruptions, model costs and the runtime trigger for shortening.
+
+## Can one schedule cover all three failure modes?
+
+The [follow-up](trials/mixed/plan.json) combines eight cycles, two raw prefixes at lengths nine and ten, and two isolated starts. Four new mutations stress record retention and long raw histories. The incoming stream begins at each of the twelve possible offsets. These rotations are sensitivity checks on the same fourteen defects. A consistent detection means that the arm rejected the defect at every offset.
+
+| Schedule | Consistent detections on original ten | Consistent detections on four additions | Mean estimated input tokens on current implementation |
+| --- | ---: | ---: | ---: |
+| Raw prefixes | 5 | 1 | 34,791 |
+| Cycles | 7 | 3 | 20,617 |
+| Mixed | 10 | 2 | 22,819 |
+
+The mixed schedule caught 12 of 14 faults consistently, compared with 6 for raw prefixes and 10 for cycles. It reduced estimated input by 34.4% compared with prefixes. Both simpler schedules also caught the first-array defect on six of twelve rotations. Every arm accepted both clean candidates on every rotation.
+
+**Hold as a substitute.** The mixed schedule missed clipping after 40 raw messages on all twelve rotations. Its longest raw input stopped exactly at that limit. Eight cycles also missed clipping after 24 stored steps, which continuous cycling exposed. Retain the longest raw case and the longest uninterrupted cycle when checking a change to conversation retention. The added cost of checking both remains unmeasured.
+
+The [scorecard](trials/mixed/result.json) stores decisions in rotation then candidate order. Run `node evaluate.mjs --mixed` for per-fault counts and input estimates. The initial results informed this follow-up and both studies share the same author and compactor. They support keeping different stress cases in a verification suite. They cannot show how often these defects occur or how a model would respond.
