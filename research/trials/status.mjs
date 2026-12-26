@@ -49,7 +49,8 @@ function firstSentence(text, maxLen = 150) {
 }
 
 function formatUsd(usd) {
-  if (!Number.isFinite(usd) || usd <= 0) return '$0.00';
+  if (!Number.isFinite(usd)) return '—';
+  if (usd <= 0) return '$0.00';
   if (usd < 0.01) return '$' + usd.toFixed(4);
   return '$' + usd.toFixed(2);
 }
@@ -63,7 +64,7 @@ function normalizeDecision(decision) {
   return 'note';
 }
 
-function extractTrial(entry) {
+function extractTrial(entry, byKey) {
   const slash = entry.key.indexOf('/');
   const idea = slash === -1 ? entry.key : entry.key.slice(0, slash);
   const trialId = slash === -1 ? null : entry.key.slice(slash + 1);
@@ -78,11 +79,15 @@ function extractTrial(entry) {
     const verdicts = (a?.models ?? []).map(m => ({
       model: m.model,
       shortModel: shortModelName(m.model),
+      before: m.before,
+      after: m.after,
+      pairs: m.pairs,
       raw: m.decision,
       decision: normalizeDecision(m.decision),
       finding: m.finding ?? '',
       next: m.next ?? '',
     }));
+    const costs = (a?.models ?? []).filter(m => Number.isFinite(m.studyUsd));
     const finding = verdicts[0]?.finding || cleanHeading(entry.note);
     return {
       idea,
@@ -92,7 +97,7 @@ function extractTrial(entry) {
       kind: verdicts.length ? 'history_scored' : 'note',
       stage: a?.stage ?? null,
       date: a?.date ?? null,
-      usd: 0,
+      usd: costs.length ? sumUsd(costs.map(m => ({ usd: m.studyUsd }))) : null,
       verdicts,
       finding,
       next: verdicts[0]?.next ?? '',
@@ -124,7 +129,8 @@ function extractTrial(entry) {
   }
 
   if (result.decision === 'incomplete') {
-    const netUsd = Math.max(0, (result.knownUsd ?? 0) - (result.retainedUsd ?? 0));
+    // The named-entry report records one failed request only in its finding.
+    const unknownCharges = result.unknownCharges ?? (entry.key === 'named-entry/package' ? 1 : 0);
     return {
       idea,
       trialId,
@@ -133,7 +139,8 @@ function extractTrial(entry) {
       kind: 'incomplete',
       stage: plan.stage,
       date: result.date ?? null,
-      usd: netUsd,
+      usd: result.knownUsd,
+      unknownCharges,
       verdicts: plan.models.map(model => ({ model, shortModel: shortModelName(model), raw: 'incomplete', decision: 'incomplete', finding: result.finding, next: result.next })),
       finding: result.finding,
       next: result.next,
@@ -142,7 +149,13 @@ function extractTrial(entry) {
     };
   }
 
-  const usd = sumUsd(entry.rows ?? []);
+  // Attribute retained calls to the original run. Replays can include those
+  // calls in multiple arms, so prefer their explicit incremental charge.
+  const stopped = plan.interruption && byKey.get(follows)?.result;
+  let usd = result.newUsd ?? Math.max(0, sumUsd(entry.rows ?? []) - (stopped?.retainedUsd ?? 0));
+  // This older retrospective predates interruption metadata. Its complete
+  // block is already in the package receipts (named-entry/analyze.mjs).
+  if (entry.key === 'named-entry/ember' && byKey.get('named-entry/package')?.result) usd = 0;
   const verdicts = plan.models.map(model => {
     const row = result.byModel?.[model];
     const assessed = entry.models?.find(m => m.model === model);
@@ -198,14 +211,19 @@ function highestStage(stages) {
 }
 
 export function summarizeStatus(entries) {
-  const trials = entries.map(extractTrial);
+  const byKey = new Map(entries.map(entry => [entry.key, entry]));
+  const trials = entries.map(entry => extractTrial(entry, byKey));
 
-  // Track which trials are directly superseded by a later trial in the same
-  // intervention (e.g. a replication or an uninterrupted rerun).
+  // Only scored results displace verdicts. Follow the chain through any
+  // interrupted replication once its retained comparison has a result.
+  const previous = new Map(trials.map(t => [t.key, t.follows]));
   const supersededBySameIdea = new Set();
   for (const t of trials) {
-    if (t.follows && t.follows.startsWith(t.idea + '/')) {
-      supersededBySameIdea.add(t.follows);
+    if (t.kind !== 'scored' && t.kind !== 'history_scored') continue;
+    let key = t.follows;
+    while (key?.startsWith(t.idea + '/') && !supersededBySameIdea.has(key)) {
+      supersededBySameIdea.add(key);
+      key = previous.get(key);
     }
   }
 
@@ -227,7 +245,7 @@ export function summarizeStatus(entries) {
     const dates = realTrials.map(t => t.date).filter(Boolean).sort();
     const latestDate = dates.length ? dates[dates.length - 1] : null;
     const stage = highestStage(realTrials.map(t => t.stage).filter(Boolean));
-    const totalUsd = sumUsd(realTrials.map(t => ({ usd: t.usd })));
+    const totalUsd = sumUsd(realTrials.filter(t => t.usd !== null));
 
     // Trial-level counts across all scored trials.
     let advanceTrials = 0;
@@ -261,9 +279,9 @@ export function summarizeStatus(entries) {
       standing = 'advancing';
     } else if (pendingTrials.length > 0 && scoredTrials.length === 0) {
       standing = 'in_progress';
-    } else if (activeDecisions.has('hold') || scoredTrials.some(t => t.verdicts.some(v => v.decision === 'hold'))) {
+    } else if (activeDecisions.has('hold')) {
       standing = 'held';
-    } else if (scoredTrials.length > 0 && scoredTrials.every(t => t.verdicts.every(v => v.decision === 'retire'))) {
+    } else if (activeDecisions.has('retire')) {
       standing = 'retired';
     } else {
       standing = 'notes';
@@ -334,7 +352,8 @@ export function summarizeStatus(entries) {
   return {
     totalInterventions: interventions.length,
     totalTrials: realAll.length,
-    totalUsd: sumUsd(realAll.map(t => ({ usd: t.usd }))),
+    totalUsd: sumUsd(realAll.filter(t => t.usd !== null)),
+    unknownCharges: realAll.reduce((n, t) => n + (t.unknownCharges ?? 0), 0),
     standingCounts,
     stageCounts,
     interventions,
@@ -394,7 +413,7 @@ export function renderStatusMarkdown(summary) {
     '- **Intervention** — one candidate change to an agent’s working conditions (one folder in `research/interventions/<idea>/`).',
     '- **Trial** — one concrete experiment testing that intervention (`trials/<trial-id>/`) with a fixed plan hash, tasks, models, and decision rule. One intervention can accumulate many trials across stages and replications.',
     '- **Stages** — `offline` (deterministic replay/simulation) → `decision` (isolated choice probe) → `build` (full coding sessions on dev benchmarks) → `holdout` (independent sealed evaluation before default runtime promotion).',
-    '- **Verdicts (per model)** — `advance` (cleared the pre-registered bar for the next stage), `hold` (mixed, inconclusive, or a follow-up replication did not repeat a pilot gain), `retire` (no gain over control or harmful; kept so dead ends are not repeated). When a trial explicitly `follows` an earlier trial in the same intervention, the follow-up supersedes the earlier result in the top-level standing.',
+    '- **Verdicts (per model)** — `advance` (cleared the pre-registered bar for the next stage), `hold` (mixed, inconclusive, or a follow-up replication did not repeat a pilot gain), `retire` (no gain over control or harmful; kept so dead ends are not repeated). A scored follow-up supersedes the earlier result it explicitly `follows` in the same intervention. Pending trials leave the last scored verdict in place.',
     '',
     '## At a glance',
     '',
@@ -402,12 +421,12 @@ export function renderStatusMarkdown(summary) {
     '| --- | ---: | --- |',
     `| **Total interventions** | **${totalInterventions}** | Distinct mechanisms in \`research/interventions/\` |`,
     `| Advancing / showing promise | ${standingCounts.advancing} | At least one non-superseded \`advance\` or \`keep\` verdict |`,
-    `| Held / mixed / needs follow-up | ${standingCounts.held} | Scored trials without a current advance |`,
-    `| Retired (negative results) | ${standingCounts.retired} | All scored trials returned \`retire\` |`,
+    `| Held / mixed / needs follow-up | ${standingCounts.held} | Current hold or inconclusive verdict without a current advance |`,
+    `| Retired (negative results) | ${standingCounts.retired} | All current verdicts are \`retire\` |`,
     `| Planned / incomplete only | ${standingCounts.in_progress} | Active queue without scored trials yet |`,
     `| Proposed / baseline notes only | ${standingCounts.proposed + standingCounts.notes} | ${standingCounts.proposed} with no trials yet, ${standingCounts.notes} retrospective notes |`,
     `| **Total logged trials** | **${totalTrials}** | ${stageCounts.offline} offline · ${stageCounts.decision} decision · ${stageCounts.build} build · ${stageCounts.holdout} holdout · ${stageCounts.untyped} notes |`,
-    `| **Recorded trial spend** | **${formatUsd(totalUsd)}** | Net billed USD across scored and incomplete trials |`,
+    `| **Recorded trial spend** | **${formatUsd(totalUsd)}** | Recorded charges including historical scorecards, net of retained calls. Excludes ${summary.unknownCharges} reported unknown charges and histories without cost data. |`,
     '',
     `## Advancing / Showing Promise (${advancing.length})`,
     '',
@@ -439,6 +458,8 @@ export function renderStatusMarkdown(summary) {
     renderInterventionTable(proposedOrNotes, false).trimEnd(),
     '',
     `## Most Recent Trials (Latest ${recentTrials.length})`,
+    '',
+    'Spend shows new recorded charges. Retained calls count toward the original run. A dash means no cost was recorded.',
     '',
     '| Date | Trial | Stage | Outcomes | Spend | Finding |',
     '| :---: | --- | --- | --- | ---: | --- |',

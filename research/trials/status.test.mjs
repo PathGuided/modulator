@@ -91,7 +91,7 @@ test('summarizeStatus buckets interventions, applies same-idea follows supersedi
   assert.equal(summary.standingCounts.retired, 1);
   assert.equal(summary.standingCounts.proposed, 1);
 
-  // Spend: alpha (0.25 + 0.30) + beta (0.40 - 0.25 + 0.50) + gamma (0.05) = 1.25
+  // Spend: alpha (0.25 + 0.30) + beta (0.40 + 0.50 - 0.25) + gamma (0.05) = 1.25
   assert.ok(Math.abs(summary.totalUsd - 1.25) < 1e-9, `expected 1.25, got ${summary.totalUsd}`);
 
   const alpha = summary.interventions.find(i => i.id === 'alpha');
@@ -110,6 +110,42 @@ test('summarizeStatus buckets interventions, applies same-idea follows supersedi
   assert.match(md, /## Retired \/ Negative Results \(1\)/);
   assert.match(md, /\[beta\]\(interventions\/beta\/README\.md\)/);
   assert.match(md, /\$1\.25/);
+});
+
+// node --test --test-name-pattern='current standing' research/trials/status.test.mjs
+test('current standing survives a pending repeat and reflects a later retirement', () => {
+  const plan = { stage: 'build', models: ['a'] };
+  const pilot = { key: 'idea/pilot', plan, result: { decision: 'advance' } };
+  const repeat = { key: 'idea/repeat', plan: { ...plan, follows: pilot.key } };
+  const standing = entries => summarizeStatus(entries).interventions[0].standing;
+
+  assert.equal(standing([pilot, repeat]), 'advancing');
+  const retired = { ...repeat, result: { decision: 'retire' } };
+  assert.equal(standing([pilot, retired]), 'retired');
+  assert.equal(standing([{ ...pilot, result: { decision: 'hold' } }, retired]), 'retired');
+
+  const stopped = { ...repeat, result: { decision: 'incomplete', knownUsd: 0.10 } };
+  assert.equal(standing([pilot, stopped]), 'advancing');
+  const retained = { key: 'idea/retained', plan: { ...plan, interruption: { study: 'repeat' } },
+    result: { decision: 'retire' } };
+  assert.equal(standing([pilot, stopped, retained]), 'retired');
+});
+
+// node --test --test-name-pattern='replication scores' research/trials/status.test.mjs
+test('replication scores retain historical pairs and count only new charges across replays', () => {
+  const selected = new Set(['ruff-write-mode/ruff-independent', 'named-entry/package',
+    'named-entry/ember', 'named-entry/flash', 'inventory-deferral/scope',
+    'inventory-deferral/revisions', 'inventory-deferral/change']);
+  const summary = summarizeStatus([...studies()].filter(entry => selected.has(entry.key)));
+  const replication = summary.recentTrials.find(t => t.key === 'ruff-write-mode/ruff-independent');
+  assert.deepEqual(replication.verdicts.map(v => [v.before, v.after, v.pairs]), [[39, 39, 40], [39, 39, 40]]);
+  assert.ok(Math.abs(replication.usd - 0.168534596) < 1e-10);
+  const spend = id => summary.interventions.find(i => i.id === id).totalUsd;
+  // Known totals from the two intervention reports include reused calls once.
+  assert.ok(Math.abs(spend('named-entry') - 0.0061256515) < 1e-10);
+  assert.ok(Math.abs(spend('inventory-deferral') - 0.0195423709) < 1e-10);
+  assert.ok(Math.abs(summary.totalUsd - 0.1942026184) < 1e-10);
+  assert.equal(summary.unknownCharges, 1);
 });
 
 test('registry --status renders cleanly from the live intervention catalog', () => {
