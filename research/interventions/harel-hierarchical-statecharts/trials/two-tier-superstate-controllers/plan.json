@@ -1,0 +1,49 @@
+{
+  "id": "two-tier-superstate-controllers",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Hierarchical statecharts and orthogonal superstate regions (David Harel, Science of Computer Programming 1987) with pure Moore output projection (Edward F. Moore 1956)",
+  "mechanism": "Replace flat 1-D Cartesian-product Mealy enums and modeCtx timer disposal with two additive Harel tiers (|Outer| + |Sub|): (1) outerState holding coarse lifecycle superstate, monotonic epoch, continuous session-wide periodic timer handles (untouched across active sub-mode transitions and cancelled only in exitActive), fault counters, and orthogonal deferred superstate-exit flags; (2) subState = { mode, subTid } holding only the mutually exclusive active sub-mode tag and sub-mode one-shot timer replaced via setSubMode; and (3) a pure function projectOutputs(outerState, subState) driving step-down-before-step-up Moore hardware interlock updates.",
+  "hypothesis": "Harel two-tier superstate decomposition + pure Moore output projection increases 205-trace controller pass rates by >=2 net valid tasks per model over flat-mealy-enum at <=1.35x cost per pass while remaining non-inferior to unguided direct builds—eliminating flat-automaton cross-phase periodic timer disruption and Cartesian reasoning-token cutoffs while preserving Moore hardware interlock safety.",
+  "trigger": "Synthesizing multi-cycle stateful protocol, storage, power-grid, and industrial hardware controllers with 3-actuator Moore dependency/exclusivity interlocks, continuous session-wide periodic timers across 4-6 active sub-modes, and deferred barrier exits.",
+  "arms": {
+    "direct": "Unguided baseline: implement function solve(input) directly from the controller specification.",
+    "flat-mealy-enum": "PR #441 flat 1-D Mealy typestate control: single flat string enum state (splitting compound phases into distinct named states), explicit (state, event.type) switch, atomic modeCtx timer disposal inside transition(nextState, nextCtx), and pure Moore posture sync.",
+    "harel-two-tier-moore": "Harel 1987 two-tier superstate treatment: additive outerState (coarse lifecycle, uninterrupted periodic superstate timer, deferred drain flag) + subState = { mode, subTid } (active sub-mode and one-shot timer) + pure projectOutputs(outerState, subState) Moore interlock synchronizer."
+  },
+  "primary": [
+    "flat-mealy-enum",
+    "harel-two-tier-moore"
+  ],
+  "tasks": [
+    "autoclave-sterilization-vessel",
+    "raft-lease-quorum-node",
+    "tokamak-magnet-quench-bus",
+    "hvdc-converter-breaker-bay",
+    "lithography-wafer-stage",
+    "hyperbaric-airlock-transfer",
+    "rdma-qp-memory-registration",
+    "battery-bess-thermal-rack",
+    "satellite-reaction-wheel-adcs",
+    "distributed-2pc-xa-coordinator"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 618429,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.25,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective multi-cycle controllers with #private timer wheels and 3-actuator Moore dependency/exclusivity interlocks (205 traces per controller = 2,050 traces total), strictly disjoint from mealy-typestate-automaton (PR #441) and scratch calibration probes (CryoChamberHw, SubseaBopPod). Verified deterministically in check.mjs with 0 oracle hardware violations.",
+  "outcome": "Grade extracted function solve(input) in isolated node:vm against all 205 multi-cycle traces per task. Mark P iff all 205 traces match deepStrictEqual with 0 Moore violations and exact activeTimers parity; mark C on finish_reason === 'length' cutoff; mark I on missing JS or compile error / missing solve; mark F on runtime exception, Moore hardware interlock violation, timer leak, or trace mismatch. Also record primary failureKind, reasoningTokens, and architectural adoption markers.",
+  "decision": "Evaluate per model route against flat-mealy-enum under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against unguided direct (harel.passes >= direct.passes) to advance; retire if losses > validGains against flat-mealy-enum or harel.passes < Math.min(direct.passes, flat-mealy-enum.passes); otherwise hold.",
+  "limits": "Ten single-file synchronous JavaScript discrete-event controllers (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter routes) simulated against deterministic in-memory timer wheels rather than asynchronous OS sockets or multi-file TypeScript codebases."
+}
