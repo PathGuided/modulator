@@ -1,0 +1,33 @@
+{
+  "planHash": "742c76ee7d7fe4973019ca23c81829cb44b3859156eda8b1991f8e72da09b2f7",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.3654
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "moment-tables",
+      "marks": "FFFFFPPPPP",
+      "usd": 0.2304
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "distance-tables",
+      "marks": "PFFFFPPFPP",
+      "usd": 0.2452
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "The session from the same-moment tables turned none of the five rejected builds into an accepted one; the review turned four. Retired by the rule in the plan. All five accepted builds stayed accepted in both arms. The session from the distance tables repaired one rejected build and left one accepted build rejected. Sessions cost $0.023 on average from the same-moment tables, $0.025 from the distance tables and $0.037 for a review. The script had found a failing row on every rejected build, and the sessions did not find that row failing: three of them report that 34 or 35 of the 36 rows passed in their own tests, a fourth repaired nine rows about another operation. The row that fails by script states two things, that the earlier visible object is returned again and that the visible object is the confirmed one. In the two sessions whose test of that row was read, the test asserts the first, which the builds satisfy, and has no assertion for the second, which no call returns directly; the script reads the confirmed object through a call that receives it. Run on the patches the sessions left, the script still finds that row failing on all five. What the sessions did change came from a row that does not agree with the reference solution, about running a pending change again on every read. Over the 30 patches the three arms left, the scripted row fails on all eleven the grader rejects and on none of the 19 it accepts.",
+      "next": "The table had the right row and the session tested half of it. Keep the tables and change only the instruction: one assertion for every part of a row's result, and for a part that no call returns directly, a call whose behaviour depends on it. Run that on the same ten builds against the instruction used here."
+    }
+  },
+  "finding": "On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five accepted builds. Retired by the rule in the plan. The rows fail on the rejected builds when a script runs them, but the sessions' own tests of the deciding row checked one of its two stated results and passed.",
+  "next": "The table had the right row and the session tested half of it. Keep the tables and change only the instruction: one assertion for every part of a row's result, and for a part that no call returns directly, a call whose behaviour depends on it. Run that on the same ten builds against the instruction used here."
+}
