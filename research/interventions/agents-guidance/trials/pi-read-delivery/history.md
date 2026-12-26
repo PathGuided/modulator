@@ -10,7 +10,7 @@ The [fixtures](../../read-delivery/projects.mjs) each contain a single project w
 
 The [runner](../../read-delivery/run.mjs) checks the original file, the message sent to the converter and the converted text. It requires one matching reminder with the rule enabled and none when disabled. The [paired check](../../read-delivery/summary.mjs) requires the same file digest, pack digest and other reminders across both conditions and both labels. On the Next.js server page the general API reminder persisted when the boundary rule was disabled. The other 19 pairs per label had no additional reminders.
 
-This covers one positive example per explicit read trigger at revision `2dc5920f`. The other 66 rules can use different events. This check does not measure false positives, coverage on arbitrary projects, the effects of other hosts or differences between models. Test a separately labeled reminder against the same unmarked text before deciding whether to change delivery.
+We repeated all 80 scripted sessions at revision `ad2de540` after the Go pack changed. Only the Go pack digest changed in the snapshot. This covers one positive example per explicit read trigger. The other 66 rules can use different events. This check does not measure false positives, coverage on arbitrary projects, the effects of other hosts or differences between models. Test a separately labeled reminder against the same unmarked text before deciding whether to change delivery.
 
 ## Reproduce offline
 

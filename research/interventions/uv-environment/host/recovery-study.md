@@ -58,7 +58,7 @@ The 445 Ember requests cost $0.054186638 and the 641 Flash requests cost $0.0192
 
 ## Reproduce the comparison offline
 
-Run from the repository root with Node 24. The first two commands use the public [Ember](../trials/uv-recovery-ember/result.json) and [Flash](../trials/uv-recovery-flash/result.json) scorecards. The focused tests also require uv, Python and a writable temporary directory outside the checkout.
+Use Node 24. Before going offline, run `npm install --omit=peer` at the repository root to install the pinned `@pathguided/agent-eval` dependency. The first two commands use the public [Ember](../trials/uv-recovery-ember/result.json) and [Flash](../trials/uv-recovery-flash/result.json) scorecards. The focused tests also require uv, Python, an absolute `UV_CACHE_DIR` and a disposable `TMPDIR` outside the checkout.
 
 ```sh
 node research/interventions/uv-environment/host/recovery-study.mjs --json

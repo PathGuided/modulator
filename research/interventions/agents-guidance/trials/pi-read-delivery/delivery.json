@@ -48,7 +48,7 @@
     {
       "ruleId": "go-generate",
       "pack": "go",
-      "packDigest": "sha256:fe334108bb78d4eace14322448a25b6151f0bf13c014deb736a971a9a850ea5c",
+      "packDigest": "sha256:194afecf4b7ac86bf0d3c1e7c98fd86e12f7e715c101f6ebbfc27b3ddc2c37be",
       "path": "orders_gen.go",
       "fileDigest": "994341659fbe18f07417433f6b7ac74a3526fa233027ef127946e327ea4276b8",
       "otherReminders": 0

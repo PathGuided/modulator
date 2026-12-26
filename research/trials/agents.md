@@ -2,7 +2,7 @@
 
 Search the [trial registry](README.md) before rewriting a reminder. The same rule can help on one model, block a legitimate exception, then show no improvement on a fresh project. Each comparison keeps its own control, model, outcome, explanation, limits and next step.
 
-Run these offline from the repository root.
+From the repository root, install the pinned `@pathguided/agent-eval` dependency with `npm install --omit=peer` before going offline. Then run any of these commands with Node 24.
 
 ```sh
 node research/trials/registry.mjs --agents
@@ -50,6 +50,8 @@ For a prospective single-rule plan, use `ruleId`, supply the common **publishabl
 
 `--incremental` selects these registered comparisons. Unmeasured rules remain in the inventory. Check the study status before counting results. `--compare` can still show other pairings within the study and identifies a fixed file using `fixedProject` in JSON.
 
+The [uv diagnostic study](../interventions/uv-environment/host/recovery-study.md) measured this contrast in 192 sessions. With AGENTS.md unchanged, the proposed reminder corrected one archived run and lost four Ember passes. Flash already met every execution check. Its one additional reply recovered a cutoff. Try `node research/trials/registry.mjs --agents --incremental --rule uv-lock-stale --compare project,recovery`.
+
 ## Change the baseline
 
 In the offline report, select a scored trial, open its conditions and change **Compare against**. The highlighted row is the baseline. Each other row compares the same assignments on the same model. Use the short condition IDs under the names for the terminal commands.
@@ -79,6 +81,8 @@ A pass requires the outcome in the plan. Some studies also track unauthorized fi
 The Pi study also records mechanical checks independently of the final reply. `workWithoutFinish` counts baseline-only cases that met the candidate’s work checks without finishing. On HY4.1 Flash, two archived projects with unauthorized lock changes under silence met the checks with AGENTS.md. Both sessions still ran out of requests. The same comparison on Ember turned two such cases into completed passes. All three conditions with advice avoided unauthorized changes in this sample. Compare [the complete outcomes](../interventions/uv-environment/host/README.md) before generalizing.
 
 Under **Rule and trigger**, a scripted Pi read links to the [delivery check](../interventions/agents-guidance/trials/pi-read-delivery/history.md) when the bundled pack matches the checked digest. This record describes the host’s output on a synthetic file. It appears independently of model filters and never counts as a model trial.
+
+For completion rules, search for **scripted finish check** or run `node research/trials/registry.mjs --agents --rule go-check-before-finish`. The [Pi check](../interventions/agents-guidance/trials/pi-finish-checks/history.md) uses a single prompt with fixed AGENTS.md. It distinguishes a reminder, an automatic continuation, a passing check after repair and a session that ended with verification still unresolved. The browser shows each check only while the pack digest matches. Scripted sessions never add model scores.
 
 ## Read a history
 

@@ -86,7 +86,7 @@ The correction preserves the registered requirement for a runner diagnosis. Thre
 
 ## Reproduce offline
 
-Run from the repository root. The first two commands need only Node 24 and the checked-in data. For the tests, use the uv and Python versions above with an absolute `UV_CACHE_DIR` and a disposable `TMPDIR` outside the checkout.
+Use Node 24. Before going offline, install the pinned `@pathguided/agent-eval` dependency with `npm install --omit=peer` from the repository root. For the tests, use the uv and Python versions above with an absolute `UV_CACHE_DIR` and a disposable `TMPDIR` outside the checkout.
 
 ```sh
 host=research/interventions/uv-environment/host

@@ -1,0 +1,124 @@
+{
+  "pi": "1.10.0",
+  "instructions": "Check each edited project after its last source change.\nReuse a passing check that covers the current inputs. A sibling pass does not count.\n",
+  "simulatedSessions": 92,
+  "realTestSessions": 9,
+  "gates": [
+    {
+      "pack": "elixir",
+      "ruleId": "elixir-compile-and-test-before-finish",
+      "packDigest": "sha256:88aed21d4491c19e43f7f534ab20b8c1e73fa587eb710b9ce9459208128c20bc",
+      "sessions": 13,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": false
+    },
+    {
+      "pack": "flutter-strict",
+      "ruleId": "flutter-check-before-finish",
+      "packDigest": "sha256:dccb36136616e6ec4c277472c74074aaa8e95dd3de470c8b4210d8a1cdc30382",
+      "sessions": 14,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": true
+    },
+    {
+      "pack": "go",
+      "ruleId": "go-check-before-finish",
+      "packDigest": "sha256:194afecf4b7ac86bf0d3c1e7c98fd86e12f7e715c101f6ebbfc27b3ddc2c37be",
+      "sessions": 13,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": false,
+      "command": "go test ./...",
+      "exitCodes": {
+        "project": 1,
+        "tell": 1,
+        "gate": 0
+      }
+    },
+    {
+      "pack": "python-mypy",
+      "ruleId": "python-mypy-before-finish",
+      "packDigest": "sha256:9ad8863204205ef1b402ca627829e16870ed680f29808f0dbe257607389f8d0e",
+      "sessions": 13,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": false
+    },
+    {
+      "pack": "python-pytest",
+      "ruleId": "python-pytest-before-finish",
+      "packDigest": "sha256:aae46f49b50cd0fbb151bb0a97ed82e32562d2622977420e2648a731d5ac4fa7",
+      "sessions": 13,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": false,
+      "command": "pytest",
+      "exitCodes": {
+        "project": 1,
+        "tell": 1,
+        "gate": 0
+      }
+    },
+    {
+      "pack": "rust",
+      "ruleId": "rust-check-before-finish",
+      "packDigest": "sha256:88d2c04eb011299574f67e880804c2edb8acfc8e39cd6f553fe4530f0d8f325f",
+      "sessions": 13,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": false,
+      "command": "cargo test --workspace",
+      "exitCodes": {
+        "project": 101,
+        "tell": 101,
+        "gate": 0
+      }
+    },
+    {
+      "pack": "typescript-node",
+      "ruleId": "ts-typecheck-before-finish",
+      "packDigest": "sha256:d9a688a2d4861578c0f01800c3c765978dbd959104c1fc2fa3d9b0687c67ad68",
+      "sessions": 13,
+      "recovered": [
+        "missing",
+        "sibling",
+        "stale"
+      ],
+      "acceptedCurrent": true,
+      "unresolved": "retry_limit_exhausted",
+      "explicit": false
+    }
+  ]
+}

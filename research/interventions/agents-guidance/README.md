@@ -19,6 +19,10 @@ An instruction at the moment of a choice can make a project condition easier to 
 
 The [Pi read check](trials/pi-read-delivery/history.md) traced how guidance reached the request on 20 rules in 17 packs. Pi joined each reminder to the contents of the file. Scripted responses isolate delivery without measuring model behavior. The [live uv comparison](../uv-environment/host/README.md) separately measures execution and reports an exploratory review of source errors.
 
+## What happens if the agent ignores the reminder?
+
+The [Pi finish checks](trials/pi-finish-checks/history.md) kept AGENTS.md fixed and varied the response to a premature stop. With a stale pass, all seven completion checks reopened the session. In three projects with real tests, only the gate gave the script an opportunity to fix the failing change. These results describe the host. The next model comparison should measure how often the agent takes that opportunity, preserves the requested behavior and finishes without repeating valid work.
+
 ## Reading the records
 
 The decision studies above are retrospective summaries. Dates refer to the source report. The Luna report gives no date or precise model route. The other studies used Muse Ember 1.1 via Meta or HY4.1 Flash via Tencent with low reasoning effort and temperature 0.3. No immutable model revision was available. See the [schedule](../../behavior/verification/schedule.tsv) for repetitions, limits and controls.
