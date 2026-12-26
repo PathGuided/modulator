@@ -283,7 +283,8 @@ async function runProbe(probe, { root, baseSha, scratchDir, signal, env, probeTi
 
 // ---------------- Search ----------------
 
-function searchPrompt({ task, witnessDir }) {
+/** What the other model is asked to do. A host that runs the search itself uses this too. */
+export function searchPrompt({ task, witnessDir }) {
   return [
     'An engineer implemented the task at the end of this message. This repository is a disposable copy of their work. The implementation is everything that differs from HEAD: see `git status --short` and `git diff HEAD`.',
     'You are an independent adversarial verification engineer. Your only goal is to find out whether the implementation concretely violates the task. Do not fix it.',
