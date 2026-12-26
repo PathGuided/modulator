@@ -1,0 +1,50 @@
+{
+  "id": "dual-codecs",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Category Theory Adjointness & Galois Connections (Lawvere 1969; Cousot & Cousot 1977), Algebraic Property-Based Testing (Claessen & Hughes 2000 QuickCheck), & Source-Channel Coding",
+  "mechanism": "At the finish self-test gate on dual-operation systems where no cheap brute-force reference oracle exists (parsers/serializers, binary framing codecs, LZ77 compressors, structural/text diff-patch engines, bidirectional URL routers), replace hand-crafted unit assertions with a 150-input seeded structural domain generator testing only oracle-free round-trip invertibility, canonical re-encoding idempotence, groupoid patch inversion, and malformed-input rejection.",
+  "hypothesis": "Oracle-free adjoint property fuzzing (adjoint-roundtrip-fuzz) catches subtle delimiter-escaping, precedence/associativity, UTF-8 byte-length, overlapping-backref, and path-splitting bugs without needing a second reference implementation and without hand-computing fragile wire strings, outperforming matched 12-case adversarial corner tests (adversarial-corner-tests) and standard unit example gates (unit-example-gate).",
+  "trigger": "Modulator finish gate on dual or invertible operations (encode/decode, parse/format, compress/decompress, diff/apply/invert, formatRoute/matchRoute).",
+  "arms": {
+    "unit-example-gate": "Standard finish-gate baseline: Turn 1 implements the dual module + standard unit tests in runTests(mod); host runs runTests(mod) in node:vm (600ms timeout) and grants 1 repair turn only if runTests throws.",
+    "adversarial-corner-tests": "Matched active control: Turn 1 implements the dual module + 12 hand-crafted adversarial corner-case unit assertions (escaping, delimiter/keyword collisions, empty-vs-null, 53-bit ints, UTF-8/0xff bytes, malformed rejection) in runTests(mod); 1 repair turn if runTests throws.",
+    "adjoint-roundtrip-fuzz": "Oracle-Free Adjoint Property Fuzzer: Turn 1 implements the dual module + a 150-input seeded structural domain generator in runTests(mod) asserting only oracle-free round-trip invertibility, canonical re-encoding idempotence, diff/patch groupoid inversion, and corruption rejection (zero reference oracle); 1 repair turn with the first counterexample if runTests throws."
+  },
+  "primary": [
+    "adversarial-corner-tests",
+    "adjoint-roundtrip-fuzz"
+  ],
+  "tasks": [
+    "canonical-sexpr-codec",
+    "json-structural-diff-patch",
+    "tlv-varint-frame-codec",
+    "escaped-csv-typed-table",
+    "uri-query-nested-codec",
+    "lz-backref-byte-codec",
+    "filter-query-dsl-codec",
+    "serialized-text-diff-patch",
+    "bencode-extended-codec",
+    "path-template-router-codec"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122608,
+  "settings": "Pinned OpenRouter providers (allow_fallbacks: false): meta/muse-ember-1.1 @ Meta (effort: minimal), tencent/hy4.1-flash @ Tencent fp8 (effort: none to prevent 24k think-cutoff), deepseek/deepseek-v4.1-flash-1214 @ Pareto Inference fp8 (effort: low), mistralai/mistral-5-nano @ Mistral (effort: minimal); temperature: 0, maxTokens: 24000, fenced js extraction, node:vm finish gate timeout 600ms, up to 2 turns.",
+  "budgetUsd": 0.38,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "5811c9ea (modulator main) companion to refinement-model-fuzzing and clean-room-oracle-fuzz for oracle-free dual domains.",
+  "outcome": "Independent exhaustive bidirectional round-trip, canonical idempotence, compactness, immutability, and malformed-input rejection grader pass (P) in node:vm; otherwise F, I (no extractable JS block), or C (length cutoff).",
+  "decision": "Advance per model if adjoint-roundtrip-fuzz achieves >= +2 net valid gains across >= 2 distinct tasks over adversarial-corner-tests with <= 1 loss and <= 1.35x cost per pass; hold if positive or neutral below threshold; retire if harmful.",
+  "limits": "Requires a dual/adjoint operation pair or groupoid triple (encode/decode, parse/format, diff/apply/invert, formatRoute/matchRoute); cannot detect symmetric bugs where both encoder and decoder violate an external wire standard identically unless canonical/malformed checks expose them."
+}

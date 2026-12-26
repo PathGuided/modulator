@@ -146,8 +146,8 @@
         "costPerPassRatio": 3.1762292353107826
       },
       "decision": "retire",
-      "finding": "40-sequence oracle passes out of 8 were 5 (build-smoke-only), 7 (external-return-harness, +3/-0 Turn-1 rescues/spoils), and 6 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 cutoffs, 0 unexpected throws).",
-      "next": "Retire conservation-only external verification on this route where black-box return harnesses catch ordering/tie-break mismatches that satisfy conservation invariants."
+      "finding": "Original passes out of 8 (including the flawed FX task) were 5 (build-smoke-only), 7 (external-return-harness, +3/-0 Turn-1 rescues/spoils), and 6 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
+      "next": "Retire this gate on this route. The return harness had one more pass on independent builds."
     },
     "tencent/hy4.1-flash": {
       "buildSmokeOnly": {
@@ -219,7 +219,7 @@
         "costPerPassRatio": 5.301882808803874
       },
       "decision": "hold",
-      "finding": "40-sequence oracle passes out of 8 were 4 (build-smoke-only), 2 (external-return-harness, +2/-1 Turn-1 rescues/spoils), and 2 (external-trial-balance, +1/-0 Turn-1 rescues/spoils, 0 cutoffs, 0 unexpected throws).",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 4 (build-smoke-only), 2 (external-return-harness, +2/-1 Turn-1 rescues/spoils), and 2 (external-trial-balance, +1/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
       "next": "Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -292,7 +292,7 @@
         "costPerPassRatio": 3.331355944961803
       },
       "decision": "hold",
-      "finding": "40-sequence oracle passes out of 8 were 7 (build-smoke-only), 7 (external-return-harness, +1/-0 Turn-1 rescues/spoils), and 7 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 cutoffs, 0 unexpected throws).",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 7 (build-smoke-only), 7 (external-return-harness, +1/-0 Turn-1 rescues/spoils), and 7 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
       "next": "Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build."
     },
     "mistralai/mistral-5-nano": {
@@ -365,10 +365,10 @@
         "costPerPassRatio": 4.036637072386169
       },
       "decision": "hold",
-      "finding": "40-sequence oracle passes out of 8 were 7 (build-smoke-only), 5 (external-return-harness, +1/-1 Turn-1 rescues/spoils), and 7 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 cutoffs, 0 unexpected throws).",
+      "finding": "Original passes out of 8 (including the flawed FX task) were 7 (build-smoke-only), 5 (external-return-harness, +1/-1 Turn-1 rescues/spoils), and 7 (external-trial-balance, +2/-0 Turn-1 rescues/spoils, 0 final cutoffs, 0 unexpected throws).",
       "next": "Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build."
     }
   },
-  "finding": "Across 32 paired stateful engine builds per arm, decoupling build from external read-only inspect() trial-balance verification eliminated both failure modes of inline co-synthesis (0/32 cutoffs, 0/32 unexpected throws, +7 Turn-1 rescues and 0 spoils on external-trial-balance), scoring 22/32 versus 21/32 for external-return-harness and 23/32 for decoupled build-smoke-only at 3.2x-5.3x higher cost than smoke-only.",
-  "next": "Retain Turn-1 build/verification decoupling and non-invasive containment while gating external invariant calls on suspicious or complex diffs instead of firing unconditionally."
+  "finding": "Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. All 12 original FX grades were snapshot mismatches. The recorded scores retain those grades.",
+  "next": "Repeat FX grading with an oracle that preserves the snapshot on rejected calls before interpreting FX failures."
 }

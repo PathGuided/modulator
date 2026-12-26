@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **106** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **108** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 37 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 50 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 10 | All current verdicts are `retire` |
+| Held / mixed / needs follow-up | 51 | Current hold or inconclusive verdict without a current advance |
+| Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
-| **Total logged trials** | **223** | 27 offline · 104 decision · 75 build · 0 holdout · 17 notes |
-| **Recorded trial spend** | **$37.88** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **225** | 27 offline · 106 decision · 75 build · 0 holdout · 17 notes |
+| **Recorded trial spend** | **$38.38** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (37)
 
@@ -66,7 +66,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (50)
+## Held / Mixed / Needs Follow-Up (51)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -75,9 +75,9 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |
 | [defect-scenario-sessions](interventions/defect-scenario-sessions/README.md) | build | 2 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review left nine accepted builds; two r… |
 | [double-entry-contracts](interventions/double-entry-contracts/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. |
-| [external-trial-balance-gate](interventions/external-trial-balance-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Across 32 paired stateful engine builds per arm, decoupling build from external read-only inspect() trial-balance verification eliminated both failur… |
+| [external-trial-balance-gate](interventions/external-trial-balance-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. |
 | [fault-sweep](interventions/fault-sweep/README.md) | build | 4 (0/1/2) | Ember 1.1: hold/retire; HY4.1 Flash: retire | 2026-12-26 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make writes fail and compare a retry w… |
-| [langsec-canonical-boundary](interventions/langsec-canonical-boundary/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Across 40 paired polymorphic-input service builds per arm (4 models x 10 tasks), canonical-recognizer-firewall passed 15/40 services versus 14/40 for… |
+| [langsec-canonical-boundary](interventions/langsec-canonical-boundary/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | With ambiguous header trimming in one task, canonical-recognizer-firewall passed 15/40 services versus 14/40 for defensive-everywhere and 15/40 for d… |
 | [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
 | [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
@@ -85,6 +85,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
 | [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
 | [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [adjoint-roundtrip-fuzz](interventions/adjoint-roundtrip-fuzz/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Round-trip fuzzing passed 16/40 jobs versus 13/40 for each control. |
 | [assay-spiking](interventions/assay-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Spike feedback left all 22 oracle grades unchanged. |
 | [back-translation](interventions/back-translation/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Blinded back-translation did not clear the advancement thresholds over matched two-call double-direct review on the 4 tested routes (222 pinned calls… |
 | [build-closure](interventions/build-closure/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed every case. |
@@ -123,7 +124,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (10)
+## Retired / Negative Results (11)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -139,6 +140,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [n-version-differential-crossover](interventions/n-version-differential-crossover/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Both nversion-select and nversion-crossover scored 3/6 (50.0%) on the 6 multi-stack development tasks (+1/-1 vs each individual stock baseline, faili… |
 | [perturbation-capped-witness](interventions/perturbation-capped-witness/README.md) | build | 1 (0/0/1) | hy4-flash: retire | 2026-12-25 | Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe… |
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
+| [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
 
 ## Proposed & Baseline Notes (9)
 
@@ -167,7 +169,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [deviation-guide-words/second-pass-ember](interventions/deviation-guide-words/trials/second-pass-ember/result.json) | build | Ember 1.1: retire (3→2/6) | $0.48 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session t… |
 | 2026-12-26 | [deviation-guide-words/second-pass-hy41](interventions/deviation-guide-words/trials/second-pass-hy41/result.json) | build | HY4.1 Flash: retire (1→1/8) | $0.32 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session t… |
 | 2026-12-26 | [double-entry-contracts/stateful-engines](interventions/double-entry-contracts/trials/stateful-engines/result.json) | build | Ember 1.1: hold (7→8/8); HY4.1 Flash: retire (3→3/8); DeepSeek V4.1: retire (6→2/8); Mistral 5 Nano: retire (5→2/8) | $0.26 | Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. |
-| 2026-12-26 | [external-trial-balance-gate/non-invasive-audit](interventions/external-trial-balance-gate/trials/non-invasive-audit/result.json) | build | Ember 1.1: retire (7→6/8); HY4.1 Flash: hold (2→2/8); DeepSeek V4.1: hold (7→7/8); Mistral 5 Nano: hold (5→7/8) | $0.28 | Across 32 paired stateful engine builds per arm, decoupling build from external read-only inspect() trial-balance verif… |
+| 2026-12-26 | [external-trial-balance-gate/non-invasive-audit](interventions/external-trial-balance-gate/trials/non-invasive-audit/result.json) | build | Ember 1.1: retire (7→6/8); HY4.1 Flash: hold (2→2/8); DeepSeek V4.1: hold (7→7/8); Mistral 5 Nano: hold (5→7/8) | $0.28 | Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. |
 | 2026-12-26 | [factorial-grids/other-tasks-repair-ember](interventions/factorial-grids/trials/other-tasks-repair-ember/result.json) | build | Ember 1.1: retire (6→0/11) | $0.68 | On four tasks that were not used to write the prompts, a second session that works only from the acceptance tables repa… |
 | 2026-12-26 | [factorial-grids/other-tasks-spec-ember](interventions/factorial-grids/trials/other-tasks-spec-ember/result.json) | build | Ember 1.1: retire (11→5/12) | $1.06 | On four tasks that were not used to write the prompts, acceptance tables in the specification lowered accepted builds f… |
 | 2026-12-26 | [factorial-grids/review-plus-grid-ember](interventions/factorial-grids/trials/review-plus-grid-ember/result.json) | build | Ember 1.1: hold (7→8/16) | $1.33 | Adding the acceptance tables to a review session repaired all five rejected validator builds, where the review alone re… |
@@ -178,5 +180,5 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [fault-sweep/fault-review-new-builds-ember](interventions/fault-sweep/trials/fault-review-new-builds-ember/result.json) | build | Ember 1.1: hold (3→5/6) | $0.53 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make wri… |
 | 2026-12-26 | [fault-sweep/repair-ember](interventions/fault-sweep/trials/repair-ember/result.json) | build | Ember 1.1: retire (4→3/4) | $0.22 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |
 | 2026-12-26 | [fault-sweep/repair-hy41](interventions/fault-sweep/trials/repair-hy41/result.json) | build | HY4.1 Flash: retire (4→2/4) | $0.14 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |
-| 2026-12-26 | [langsec-canonical-boundary/shotgun-parsing](interventions/langsec-canonical-boundary/trials/shotgun-parsing/result.json) | build | Ember 1.1: hold (5→6/10); HY4.1 Flash: retire (2→1/10); DeepSeek V4.1: hold (2→3/10); Mistral 5 Nano: hold (5→5/10) | $0.19 | Across 40 paired polymorphic-input service builds per arm (4 models x 10 tasks), canonical-recognizer-firewall passed 1… |
+| 2026-12-26 | [langsec-canonical-boundary/shotgun-parsing](interventions/langsec-canonical-boundary/trials/shotgun-parsing/result.json) | build | Ember 1.1: hold (5→6/10); HY4.1 Flash: retire (2→1/10); DeepSeek V4.1: hold (2→3/10); Mistral 5 Nano: hold (5→5/10) | $0.19 | With ambiguous header trimming in one task, canonical-recognizer-firewall passed 15/40 services versus 14/40 for defens… |
 | 2026-12-26 | [reference-edits/build-copy](interventions/reference-edits/trials/build-copy/result.json) | build | Ember 1.1: hold (8→8/8); HY4.1 Flash: hold (8→8/8) | $0.0067 | Ember 1.1: Correct exports 8 to 8. |

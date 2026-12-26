@@ -144,7 +144,7 @@
       },
       "decision": "hold",
       "finding": "Polymorphic service passes out of 10 were 6 (direct, 0 cutoffs), 5 (defensive-everywhere, 0 cutoffs), and 6 (canonical-recognizer-firewall, 0 cutoffs).",
-      "next": "Pair the entry canonicalizer boundary with an executable property check on canonicalizeOp itself rather than prompt-only architectural instruction."
+      "next": "Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers."
     },
     "tencent/hy4.1-flash": {
       "direct": {
@@ -202,7 +202,7 @@
       },
       "decision": "retire",
       "finding": "Polymorphic service passes out of 10 were 2 (direct, 0 cutoffs), 2 (defensive-everywhere, 0 cutoffs), and 1 (canonical-recognizer-firewall, 0 cutoffs).",
-      "next": "Retire explicit two-layer canonicalizer scaffolding on this route where extra dispatch structure increases valid-input rejections."
+      "next": "Retire this prompt on this route. More builds first failed by rejecting valid input."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -260,7 +260,7 @@
       },
       "decision": "hold",
       "finding": "Polymorphic service passes out of 10 were 4 (direct, 2 cutoffs), 2 (defensive-everywhere, 8 cutoffs), and 3 (canonical-recognizer-firewall, 3 cutoffs).",
-      "next": "Pair the entry canonicalizer boundary with an executable property check on canonicalizeOp itself rather than prompt-only architectural instruction."
+      "next": "Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -318,9 +318,9 @@
       },
       "decision": "hold",
       "finding": "Polymorphic service passes out of 10 were 3 (direct, 0 cutoffs), 5 (defensive-everywhere, 0 cutoffs), and 5 (canonical-recognizer-firewall, 0 cutoffs).",
-      "next": "Pair the entry canonicalizer boundary with an executable property check on canonicalizeOp itself rather than prompt-only architectural instruction."
+      "next": "Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers."
     }
   },
-  "finding": "Across 40 paired polymorphic-input service builds per arm (4 models x 10 tasks), canonical-recognizer-firewall passed 15/40 services versus 14/40 for defensive-everywhere and 15/40 for direct, cutting defensive-everywhere cost per pass on 3 of 4 routes and reducing DeepSeek cutoffs from 8/10 to 3/10 without improving single-shot accuracy over direct.",
-  "next": "Pair LangSec entry-recognizer separation with a focused unit/property harness on canonicalizeOp before core state methods run."
+  "finding": "With ambiguous header trimming in one task, canonical-recognizer-firewall passed 15/40 services versus 14/40 for defensive-everywhere and 15/40 for direct, cutting defensive-everywhere cost per pass on 3 of 4 routes and reducing DeepSeek cutoffs from 8/10 to 3/10 without improving single-shot accuracy over direct.",
+  "next": "Pair LangSec entry-recognizer separation with a focused unit/property harness on the generated canonicalizers before core state methods run."
 }

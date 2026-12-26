@@ -110,16 +110,16 @@ export function analyze(log) {
       next: decision === 'advance'
         ? 'Replicate LangSec entry-recognizer firewall guidance on multi-file TypeScript API handlers and CLI command parsers.'
         : decision === 'retire'
-          ? 'Retire explicit two-layer canonicalizer scaffolding on this route where extra dispatch structure increases valid-input rejections.'
-          : 'Pair the entry canonicalizer boundary with an executable property check on canonicalizeOp itself rather than prompt-only architectural instruction.',
+          ? 'Retire this prompt on this route. More builds first failed by rejecting valid input.'
+          : 'Pair the entry canonicalizer boundary with an executable property check on the generated canonicalizers.',
     };
   }
 
   const result = {
     ...card,
     byModel,
-    finding: `Across 40 paired polymorphic-input service builds per arm (4 models x 10 tasks), canonical-recognizer-firewall passed ${totalLang}/40 services versus ${totalDef}/40 for defensive-everywhere and ${totalDirect}/40 for direct, cutting defensive-everywhere cost per pass on 3 of 4 routes and reducing DeepSeek cutoffs from 8/10 to 3/10 without improving single-shot accuracy over direct.`,
-    next: 'Pair LangSec entry-recognizer separation with a focused unit/property harness on canonicalizeOp before core state methods run.',
+    finding: `With ambiguous header trimming in one task, canonical-recognizer-firewall passed ${totalLang}/40 services versus ${totalDef}/40 for defensive-everywhere and ${totalDirect}/40 for direct, cutting defensive-everywhere cost per pass on 3 of 4 routes and reducing DeepSeek cutoffs from 8/10 to 3/10 without improving single-shot accuracy over direct.`,
+    next: 'Pair LangSec entry-recognizer separation with a focused unit/property harness on the generated canonicalizers before core state methods run.',
   };
 
   summarize(plan, result);

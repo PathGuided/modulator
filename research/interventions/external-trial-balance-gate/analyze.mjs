@@ -70,9 +70,6 @@ export function analyze(log) {
   const card = score(plan, log);
   const byModel = {};
 
-  let totalSmoke = 0, totalRet = 0, totalTb = 0;
-  let totalCutoffsTb = 0;
-
   for (const model of plan.models) {
     const [expectedModel, expectedPin, expectedProvider] = ROUTES[model];
     const rows = log.outcomes.filter(r => r.model === model);
@@ -92,11 +89,6 @@ export function analyze(log) {
     const buildSmokeOnly = summarizeArm(smokeRows);
     const externalReturnHarness = summarizeArm(retRows);
     const externalTrialBalance = summarizeArm(tbRows);
-
-    totalSmoke += buildSmokeOnly.passes;
-    totalRet += externalReturnHarness.passes;
-    totalTb += externalTrialBalance.passes;
-    totalCutoffsTb += externalTrialBalance.cutoffs;
 
     const vsReturnHarness = contrastArms(tbRows, retRows);
     const vsSmokeOnly = contrastArms(tbRows, smokeRows);
@@ -124,20 +116,27 @@ export function analyze(log) {
       vsReturnHarness,
       vsSmokeOnly,
       decision,
-      finding: `40-sequence oracle passes out of 8 were ${buildSmokeOnly.passes} (build-smoke-only), ${externalReturnHarness.passes} (external-return-harness, +${externalReturnHarness.rescues}/-${externalReturnHarness.spoils} Turn-1 rescues/spoils), and ${externalTrialBalance.passes} (external-trial-balance, +${externalTrialBalance.rescues}/-${externalTrialBalance.spoils} Turn-1 rescues/spoils, ${externalTrialBalance.cutoffs} cutoffs, ${externalTrialBalance.unexpectedThrows} unexpected throws).`,
+      finding: `Original passes out of 8 (including the flawed FX task) were ${buildSmokeOnly.passes} (build-smoke-only), ${externalReturnHarness.passes} (external-return-harness, +${externalReturnHarness.rescues}/-${externalReturnHarness.spoils} Turn-1 rescues/spoils), and ${externalTrialBalance.passes} (external-trial-balance, +${externalTrialBalance.rescues}/-${externalTrialBalance.spoils} Turn-1 rescues/spoils, ${externalTrialBalance.cutoffs} final cutoffs, ${externalTrialBalance.unexpectedThrows} unexpected throws).`,
       next: decision === 'advance'
         ? 'Replicate decoupled non-invasive trial-balance finish gating on multi-file stateful repositories with auto-generated read-only inspect() adapters.'
         : decision === 'retire'
-          ? 'Retire conservation-only external verification on this route where black-box return harnesses catch ordering/tie-break mismatches that satisfy conservation invariants.'
+          ? 'Retire this gate on this route. The return harness had one more pass on independent builds.'
           : 'Keep Turn-1 build/test decoupling and non-invasive containment, and trigger external verification selectively rather than unconditionally on every build.',
     };
   }
 
+  // These historical marks include the pre-fix FX oracle. Report a separate sensitivity check.
+  const withoutFx = log.outcomes.filter(r => r.task !== 'fx-cross-escrow');
+  const sensitivity = Object.fromEntries(Object.keys(plan.arms).map(arm => {
+    const rows = withoutFx.filter(r => r.arm === arm);
+    return [arm, `${count(rows, pass)}/${rows.length}`];
+  }));
+
   const result = {
     ...card,
     byModel,
-    finding: `Across 32 paired stateful engine builds per arm, decoupling build from external read-only inspect() trial-balance verification eliminated both failure modes of inline co-synthesis (${totalCutoffsTb}/32 cutoffs, 0/32 unexpected throws, +7 Turn-1 rescues and 0 spoils on external-trial-balance), scoring ${totalTb}/32 versus ${totalRet}/32 for external-return-harness and ${totalSmoke}/32 for decoupled build-smoke-only at 3.2x-5.3x higher cost than smoke-only.`,
-    next: 'Retain Turn-1 build/verification decoupling and non-invasive containment while gating external invariant calls on suspicious or complex diffs instead of firing unconditionally.',
+    finding: `Excluding the flawed FX oracle, trial balance passed ${sensitivity['external-trial-balance']}, return checks ${sensitivity['external-return-harness']} and smoke ${sensitivity['build-smoke-only']}. All 12 original FX grades were snapshot mismatches. The recorded scores retain those grades.`,
+    next: 'Repeat FX grading with an oracle that preserves the snapshot on rejected calls before interpreting FX failures.',
   };
 
   summarize(plan, result);

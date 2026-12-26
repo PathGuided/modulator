@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   ENGINES,
+  ENGINE_BY_ID,
   buildRepairPrompt,
   buildTurn1Prompt,
   buildVerifierPrompt,
@@ -33,6 +34,20 @@ for (const engine of ENGINES) {
   const rep = buildRepairPrompt(engine, 'function createEngine(){}', 'Error: drift', 'function verifyEngine(){}');
   assert.equal(rep.includes('External verification harness'), true);
 }
+
+// Check rollback independently. Comparing the reference with itself hides shared mutations.
+const fx = ENGINE_BY_ID.get('fx-cross-escrow').createOracle();
+function expectNoFxChange(operation) {
+  const before = fx.inspect();
+  assert.throws(operation, /insufficient/);
+  assert.deepEqual(fx.inspect(), before);
+}
+expectNoFxChange(() => fx.transfer('u0', 'u1', 'JPY', 491));
+expectNoFxChange(() => fx.deposit('u0', 'EUR', -1));
+expectNoFxChange(() => fx.openFxOrder('x1', 'u0', 'USD', 10, 'EUR', 10000, 0));
+fx.deposit('u0', 'USD', 10);
+fx.openFxOrder('x1', 'u0', 'USD', 10, 'EUR', 10000, 0);
+expectNoFxChange(() => fx.fillFxSlice('x1', 'u1', 5, 10000));
 
 // 4. Verify non-invasive external verifier execution & Ariane-5 broken-verifier immunity
 const validEngineCode = `function createEngine() { let x = 0; return { inc() { x++; return x; }, inspect() { return { x }; } }; }`;

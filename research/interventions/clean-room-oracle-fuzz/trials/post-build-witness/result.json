@@ -1,0 +1,114 @@
+{
+  "planHash": "3bf0fa3ccbf5ddf23a07cd153b208b86a6fcf8501cca9d3514fc5a9aebef6e6d",
+  "date": "2026-12-26",
+  "finding": "Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. It triggered on 1/12 valid controls versus 5/12 with code visible. Three timing failures used inputs beyond the stated limits, including the only lost pass on a valid control.",
+  "next": "Retire blind oracle fuzzing on all four routes. Test whether code-visible trace selection paired with reference assertions can reduce false alarms.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Muse passed 8/12 versus 12/12 with visible code and 8/12 with blind probes. The oracle witness stayed silent on four buggy candidates and triggered on one valid control that still passed.",
+      "next": "Retire clean-room witness blinding on Muse Ember 1.1; retain code-visible witnessing."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "HY passed 5/12 versus 7/12 with visible code and 6/12 with blind probes. Six of eight triggered bug repairs failed. The gain on the XOR control came from a code-visible timing failure outside the specified input range.",
+      "next": "Retire clean-room witness blinding on HY4.1 Flash; pair code-visible trace targeting with NaiveOracle assertions to prevent white-box false-alarm spoilage."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "DeepSeek passed 9/12 versus 11/12 with visible code and 8/12 with blind probes. The witness missed the lease queue. Two triggered repairs failed timing, including the sequence benchmark outside its input range.",
+      "next": "Retire clean-room witness blinding on DeepSeek V4.1 Flash; keep white-box code visibility."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Mistral passed 8/12 versus 11/12 with visible code and 7/12 with blind probes. It gained a pass over a sequence cutoff but missed four bugs the code-visible arm repaired.",
+      "next": "Retire clean-room witness blinding on Mistral 5 Nano; retain code-visible witnessing."
+    }
+  },
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "code-visible-3probe-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.014628382,
+      "elapsedMs": 93983
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind-3probe-witness",
+      "marks": "PFFPFFPPPPPP",
+      "usd": 0.01360541,
+      "elapsedMs": 96230
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "clean-room-oracle-fuzz",
+      "marks": "PPFFFPPFPPPP",
+      "usd": 0.00824121,
+      "elapsedMs": 50565
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "code-visible-3probe-witness",
+      "marks": "FFPFPPPPFPPF",
+      "usd": 0.0050334509999999996,
+      "elapsedMs": 119928
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind-3probe-witness",
+      "marks": "PFFFPFFPFPPP",
+      "usd": 0.0078026015,
+      "elapsedMs": 179225
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "clean-room-oracle-fuzz",
+      "marks": "PFFFFFFPFPPP",
+      "usd": 0.0043772395,
+      "elapsedMs": 99825
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "code-visible-3probe-witness",
+      "marks": "PPPPPPPPFPPP",
+      "usd": 0.026195717268,
+      "elapsedMs": 1082503
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind-3probe-witness",
+      "marks": "FPPFPFFPPPPP",
+      "usd": 0.016411259196,
+      "elapsedMs": 472164
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "clean-room-oracle-fuzz",
+      "marks": "PFFPFPPPPPPP",
+      "usd": 0.015829626636,
+      "elapsedMs": 516869
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "code-visible-3probe-witness",
+      "marks": "PCPPPPPPPPPP",
+      "usd": 0.013944876,
+      "elapsedMs": 374081
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind-3probe-witness",
+      "marks": "FFPFFFPPPPPP",
+      "usd": 0.010356414,
+      "elapsedMs": 250300
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "clean-room-oracle-fuzz",
+      "marks": "PPFPFFPFPPPP",
+      "usd": 0.006772278,
+      "elapsedMs": 177359
+    }
+  ]
+}

@@ -739,8 +739,10 @@ function createFxEscrowOracle() {
   const feeTreasury = new Map(); // ccy -> int
   const orders = new Map(); // oid -> { oid, user, sellCcy, remSell, feeBps, feeLocked, buyCcy, minRateBps }
 
-  const getB = (u, c) => {
+  const getB = (u, c, required = 0) => {
     const k = `${u}:${c}`;
+    // Creating even a zero balance makes the currency visible to inspect().
+    if ((balances.get(k)?.avail ?? 0) < required) throw new Error('insufficient funds');
     if (!balances.has(k)) balances.set(k, { user: u, ccy: c, avail: 0, locked: 0 });
     return balances.get(k);
   };
@@ -749,8 +751,7 @@ function createFxEscrowOracle() {
   return {
     deposit(user, ccy, delta) {
       if (!user || !ccy || !Number.isInteger(delta) || delta === 0) throw new Error('bad deposit');
-      const b = getB(user, ccy);
-      if (b.avail + delta < 0) throw new Error('insufficient');
+      const b = getB(user, ccy, Math.max(0, -delta));
       b.avail += delta;
       netFunded.set(ccy, (netFunded.get(ccy) || 0) + delta);
       return { avail: b.avail, locked: b.locked };
@@ -760,8 +761,7 @@ function createFxEscrowOracle() {
         throw new Error('bad fx order');
       }
       const feeLocked = calcFee(sellAmount, feeBps);
-      const b = getB(user, sellCcy);
-      if (b.avail < sellAmount + feeLocked) throw new Error('insufficient sell funds');
+      const b = getB(user, sellCcy, sellAmount + feeLocked);
       b.avail -= sellAmount + feeLocked;
       b.locked += sellAmount + feeLocked;
       orders.set(orderId, { oid: orderId, user, sellCcy, remSell: sellAmount, feeBps, feeLocked, buyCcy, minRateBps });
@@ -774,8 +774,7 @@ function createFxEscrowOracle() {
       }
       const buyAmount = Math.floor((sellSlice * execRateBps) / 10000);
       if (buyAmount <= 0) throw new Error('zero buy output');
-      const cpBuy = getB(counterParty, o.buyCcy);
-      if (cpBuy.avail < buyAmount) throw new Error('counterparty insufficient buyCcy');
+      const cpBuy = getB(counterParty, o.buyCcy, buyAmount);
 
       const newRemSell = o.remSell - sellSlice;
       const newReqFee = calcFee(newRemSell, o.feeBps);
@@ -809,8 +808,7 @@ function createFxEscrowOracle() {
     },
     transfer(fromUser, toUser, ccy, amount) {
       if (!fromUser || !toUser || !ccy || !Number.isInteger(amount) || amount <= 0) throw new Error('bad transfer');
-      const fb = getB(fromUser, ccy);
-      if (fb.avail < amount) throw new Error('insufficient');
+      const fb = getB(fromUser, ccy, amount);
       if (fromUser === toUser) return { fromAvail: fb.avail, toAvail: fb.avail };
       const tb = getB(toUser, ccy);
       fb.avail -= amount;
