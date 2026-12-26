@@ -178,6 +178,7 @@ export async function runSession({
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
   let turn = earlierTurns;
+  let compactedTurns = saved?.compactedTurns ?? 0;
   const withFindings = review => review?.verdict === 'needs-fix' ? { ...review, findings: listFindings(review) } : review;
   // Only an active run gates on a review.
   let lastReview = mode === 'active' ? withFindings(restoredReview) : null;
@@ -203,6 +204,7 @@ export async function runSession({
     const complete = unanswered ? messages.slice(0, -1) : messages;
     writeFileSync(join(runDir, 'session.json'), JSON.stringify({
       version: SESSION_VERSION, startCommit: baseSha, task, messages: complete, ...(events && { events }),
+      ...(events && compactedTurns && { compactedTurns }),
     }), { mode: 0o600 });
   }
 
@@ -492,6 +494,9 @@ export async function runSession({
     const result = compact(messages, { window, role, note, changed: changedFiles(cwd, baseSha ?? 'HEAD') });
     if (result) {
       ({ messages, tokens: context } = result);
+      // A refused request has already started a turn but added no reply.
+      const completed = reason === 'refused' ? turn - 1 : turn;
+      compactedTurns = completed - messages.filter(message => message.role === 'assistant').length;
       const entries = list => () => list.map(message => ({ type: 'message', message }));
       // Rules may repeat the reminders that are gone.
       controller.onSessionCompact({}, { sessionManager: { getEntries: entries(before), buildContextEntries: entries(messages) } });

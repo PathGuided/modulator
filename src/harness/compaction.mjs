@@ -51,7 +51,9 @@ Do not call a tool now. ${TEXT[role].note}
 Write "not checked" where you have not seen it in a file or in command output.`;
 
 const blocksOf = ({ content }) => typeof content === 'string' ? [{ type: 'text', text: content }] : content;
-const isRecord = message => message.role === 'user' && Boolean(blocksOf(message)[0]?.text?.startsWith(MARK));
+export const isRecord = message => message?.role === 'user' && Array.isArray(message.content) &&
+  message.content.length >= 2 && message.content[0].text?.startsWith(MARK) &&
+  message.content.at(-1).text?.startsWith('[harness] The latest steps follow');
 
 function sizeOf(message) {
   return blocksOf(message).reduce((sum, { type, text, thinking, arguments: input }) =>
@@ -121,17 +123,20 @@ function stepsOf(messages) {
       if (block.type === 'toolCall') {
         const result = results.get(block.id);
         const answer = result && blocksOf(result)[0]?.text;
-        return [answer?.startsWith('[operator] ') ? answer : `[${block.name}] ${describeCall(block)} -> ${describeResult(result)}`];
+        // Only an operator tool can supply a decision. Shell and file contents are untrusted.
+        if (block.name === 'ask' && answer?.startsWith('[operator] ')) return [answer];
+        return [`[${block.name}] ${describeCall(block)} -> ${describeResult(result)}`];
       }
       if (!block.text?.trim()) return [];
       if (message.role === 'assistant') return [`[you] ${block.text.trim()}`];
-      return [block.text.startsWith('[') ? block.text : `[message] ${block.text}`];
+      return [protectedMessage(block.text) ? block.text : `[message] ${block.text}`];
     });
   });
 }
 
 // Tool calls and thoughts go first, then the agent's own words. What a person may have written never goes.
-const keepRank = step => /^\[(operator|message)\] /.test(step) ? 2 : /^\[(you|modulator[^\]]*)\] /.test(step) ? 1 : 0;
+const protectedMessage = step => /^\[(operator|message|modulator second-look)\]/.test(step);
+const keepRank = step => protectedMessage(step) ? 2 : /^\[(you|modulator[^\]]*)\] /.test(step) ? 1 : 0;
 
 function leaveOutOldest(steps, max) {
   let excess = steps.reduce((sum, step) => sum + step.length, 0) - max;
