@@ -526,7 +526,13 @@ const call = (name, args) => ({ type: 'toolCall', id: `c${++callId}`, name, argu
 const createFileTools = await openPiFileTools();
 const toolNames = context => context.tools.map(tool => tool.name);
 const lastResult = context => context.messages.at(-1);
-const resultText = context => lastResult(context).content.map(block => block.text).join('\n');
+const lastToolResult = context => context.messages.findLast(m => m.role === 'toolResult');
+const resultText = context => lastToolResult(context).content.map(block => block.text).join('\n');
+const steerText = context => {
+  const m = context.messages.at(-1);
+  if (m?.role !== 'user') return '';
+  return typeof m.content === 'string' ? m.content : m.content.map(block => block.text).join('\n');
+};
 
 test('a failed Pi edit shows the model the current file and a corrected edit finishes', async t => {
   const repo = setup(t);
@@ -541,9 +547,10 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
   assert.equal(result.reviewed, true);
   assert.deepEqual(toolNames(contexts[0]), ['bash', 'read', 'edit', 'write']);
   assert.match(resultText(contexts[1]), /a - b/);
-  assert.equal(lastResult(contexts[2]).isError, true);
-  assert.match(resultText(contexts[2]), /Current excerpt:\nThe whole file .*\n1: export const add = \(a, b\) => a - b;/);
-  assert.equal(lastResult(contexts[3]).isError, false);
+  assert.equal(lastToolResult(contexts[2]).isError, true);
+  assert.doesNotMatch(resultText(contexts[2]), /Current excerpt:/);
+  assert.match(steerText(contexts[2]), /\[Modulator\] .*Current excerpt:\n> The whole file .*\n> 1: export const add = \(a, b\) => a - b;/s);
+  assert.equal(lastToolResult(contexts[3]).isError, false);
   assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
 });
 
@@ -570,7 +577,7 @@ for (const [name, extra, expected] of [['with', { createFileTools }, true], ['wi
     await build(setup(t), complete, extra);
     const seen = JSON.stringify(contexts[5].messages);
     assert.equal(/native edit or write tools/.test(seen), expected);
-    assert.equal(/Batch independent reads/.test(seen), expected);
+    assert.equal(/one tool call per turn/.test(seen), expected);
     if (!expected) assert.deepEqual(toolNames(contexts[0]), ['bash']);
   });
 }
@@ -638,6 +645,23 @@ const runTests = () => bash('node --test add.test.mjs');
 const READ_DIFF = /your current diff has not been inspected/;
 const read = messages => messages.map(({ role, content }) => ({ role, content }));
 
+// node --test --test-name-pattern='cancelled batch' test/harness.test.mjs
+test('a cancelled batch with a pending reminder leaves a resumable session', async t => {
+  const repo = setup(t);
+  const cancel = new AbortController();
+  const tools = cwd => createFileTools(cwd).map(tool => tool.declaration.name === 'read'
+    ? { ...tool, execute() { cancel.abort(); throw cancel.signal.reason; } }
+    : tool);
+  const complete = async () => ({
+    ...calls(call('read', { path: 'missing.mjs' }), call('read', { path: 'add.mjs' })),
+    stopReason: 'toolUse',
+  });
+  const result = await build(repo, complete, { signal: cancel.signal, createFileTools: tools });
+  assert.equal(result.outcome, 'cancelled');
+  const saved = readSession(sessionFile(repo), PI_TOOLS);
+  assert.deepEqual(saved.messages.map(m => m.role), ['user']);
+});
+
 test('a session continued twice keeps its open checks and does not repeat a reminder', async t => {
   const repo = setup(t);
   turnOnInspectDiff(repo);
@@ -653,6 +677,7 @@ test('a session continued twice keeps its open checks and does not repeat a remi
   assert.deepEqual([again.outcome, again.turns, again.unrestored_checks], ['turn-limit', 2, []]);
   assert.deepEqual(read(second.contexts[0].messages), read(saved.messages));
   assert.doesNotMatch(resultText(second.contexts[1]), READ_DIFF);
+  assert.doesNotMatch(steerText(second.contexts[1]), READ_DIFF);
 
   const third = scripted([runTests(), text('Done.'), text(PASS)]);
   const done = await resume(repo, third.complete, { from: 'run-2', run: 'run-3' });
@@ -680,8 +705,10 @@ for (const [source, change] of [['saved events', saved => saved], ['messages alo
     await build(repo, scripted([missed()]).complete, { createFileTools, maxTurns: 1 });
     const { complete, contexts } = scripted([missed(), bash('true'), missed()]);
     await resume(repo, complete, { createFileTools, maxTurns: 3, change });
-    assert.match(resultText(contexts[0]), /Current excerpt/);
+    assert.doesNotMatch(resultText(contexts[0]), /Current excerpt/);
+    assert.match(steerText(contexts[0]), /^\[Modulator\] .*Current excerpt/s);
     assert.doesNotMatch(resultText(contexts[1]), /Current excerpt/);
+    assert.doesNotMatch(steerText(contexts[1]), /Current excerpt/);
   });
 }
 

@@ -1035,6 +1035,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			});
 
 			const digestRoles = stackDigestRoles(resolution.activeRules);
+			const useToolResultChannel =
+				process.env.PI_MODULATOR_REMINDER_CHANNEL === "tool_result";
 			v2Controller = createPiHookController({
 				...study?.hooks,
 				adapter: v2Adapter,
@@ -1045,6 +1047,24 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				reviewDepth: v2ReviewDepth,
 				eventSink: v2EventStore,
 				onEventError: warnEventCapture,
+				...(useToolResultChannel
+					? {}
+					: {
+							onUserSteer: (
+								content: string,
+								details?: { call_ids?: string[] },
+							) => {
+								pi.sendMessage(
+									{
+										customType: "modulator-reminder",
+										content,
+										display: false,
+										...(details ? { details } : {}),
+									},
+									{ deliverAs: "steer" },
+								);
+							},
+						}),
 				retainEvents: false,
 				observeElixir: Boolean(v2EventStore) || digestRoles.elixir.size > 0,
 				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,

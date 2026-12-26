@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:08ca4c35b682d6f09a77c3b192734c3c9b956aef665c6004cc0c8a14852181a1",
+  "digest": "sha256:bde487e1d9f2e2dd995868946721c367d5833ab195a503128b7baf7b24d83c9b",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -344,14 +344,14 @@
         }
       },
       "do": {
-        "tell": "Batch independent reads, searches, and checks into a single turn instead of issuing them one at a time."
+        "tell": "You have been making one tool call per turn. Before your next call, write one line that names every file you still need to read and every search or check you still need to run. Then send all of them together in that same turn."
       },
       "expect": {
         "detector": "batched_turn",
         "within_turns": 3
       },
       "limit": {
-        "per_session": 2,
+        "per_session": 4,
         "cooldown_turns": 6
       },
       "tags": [

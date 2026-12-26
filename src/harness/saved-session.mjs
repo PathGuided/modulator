@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { isRecord } from './compaction.mjs';
 import { boundedCallId, extractCommandFromInput, extractPathFromInput } from '../adapters/pi/pi-hooks.mjs';
-import { captureOutputSummary } from '../adapters/pi/observations.mjs';
+import { captureOutputSummary, sha256Prefixed } from '../adapters/pi/observations.mjs';
 import { SCHEMA_VERSIONS, validateEvent } from '../contracts/index.mjs';
 
 export const SESSION_VERSION = 1;
@@ -14,6 +14,29 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 const isText = value => typeof value === 'string';
 const pick = (from, keys, accepts) => Object.fromEntries(keys.filter(key => accepts(from?.[key])).map(key => [key, from[key]]));
 const callsOf = message => message.role === 'assistant' ? message.content.filter(block => block.type === 'toolCall') : [];
+
+// Keep internal metadata out of provider messages. A transcript edit can move an
+// unchanged reminder, but replacing its text must turn it into ordinary user input.
+export function reminderKey(message, previous) {
+  if (message.role !== 'user' || previous?.role !== 'toolResult' || !Array.isArray(message.content)) return null;
+  return sha256Prefixed(JSON.stringify([previous.toolCallId, message.timestamp, message.content]));
+}
+
+function readReminderCalls(messages, saved) {
+  const reminders = {};
+  if (!isObject(saved)) return reminders;
+  for (const [index, message] of messages.entries()) {
+    const key = reminderKey(message, messages[index - 1]);
+    if (!key || !Array.isArray(saved[key])) continue;
+    const batch = new Set();
+    for (let i = index - 1; messages[i]?.role === 'toolResult'; i--) {
+      batch.add(boundedCallId(messages[i].toolCallId));
+    }
+    const ids = saved[key].filter(id => batch.has(id));
+    if (ids.length) reminders[key] = ids;
+  }
+  return reminders;
+}
 
 const BLOCKS = {
   text: { roles: ['user', 'assistant', 'toolResult'], required: ['text'], optional: ['textSignature'] },
@@ -195,6 +218,7 @@ export function parseSession(session, tools) {
     throw new Error('"startCommit" must be the full ID of the commit where the session started.');
   }
   const messages = readMessages(session.messages, tools);
+  const reminderCalls = readReminderCalls(messages, session.reminderCalls);
   const [{ content }] = messages;
   const task = isText(session.task) ? session.task
     : isText(content) ? content : content.filter(block => block.type === 'text').map(block => block.text).join('\n');
@@ -206,6 +230,7 @@ export function parseSession(session, tools) {
   }
   return {
     startCommit: session.startCommit, task, messages, observed,
+    ...(Object.keys(reminderCalls).length && { reminderCalls }),
     ...(compactedTurns && { compactedTurns }),
     ...(observed ? readEvents(session.events, messages, compactedTurns) : eventsFromMessages(messages)),
   };

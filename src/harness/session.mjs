@@ -11,9 +11,10 @@ import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
 import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest } from './compaction.mjs';
+import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { REVIEW_PROMPT, splitReport } from './review.mjs';
-import { SESSION_VERSION } from './saved-session.mjs';
+import { reminderKey, SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
 import { WITNESS_REPAIR_MS, createWitnessCheck } from './witness.mjs';
 
@@ -126,10 +127,20 @@ export async function runSession({
     };
   }
 
+  const reminderCalls = { ...saved?.reminderCalls };
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview } = await startModulator({
     role, mode, cwd, repoPath, stacks, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
     fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced,
+    onUserSteer: process.env.PI_MODULATOR_REMINDER_CHANNEL === 'tool_result'
+      ? null
+      : (text, details) => {
+          const message = { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() };
+          const key = reminderKey(message, messages.at(-1));
+          if (key && details?.call_ids?.length) reminderCalls[key] = details.call_ids;
+          messages.push(message);
+          logMessage(message);
+        },
     onDelivery: (event, actions, outcomes) => log({ type: 'modulator', timestamp: now(), event: event.type, actions, outcomes }),
   });
   if (parentLimits.max_spend_usd != null) spend.limit = Math.min(spend.limit, parentLimits.max_spend_usd);
@@ -182,6 +193,7 @@ export async function runSession({
     const complete = unanswered ? messages.slice(0, -1) : messages;
     writeFileSync(join(runDir, 'session.json'), JSON.stringify({
       version: SESSION_VERSION, startCommit: baseSha, task, messages: complete, ...(events && { events }),
+      ...(Object.keys(reminderCalls).length && { reminderCalls }),
       ...(events && compactedTurns && { compactedTurns }),
     }), { mode: 0o600 });
   }
@@ -469,13 +481,20 @@ export async function runSession({
     }
     // A refusal shows that the real limit is lower than this conversation.
     const window = reason === 'refused' ? Math.min(contextWindow || Infinity, tokensBefore) : contextWindow;
-    const result = compact(messages, { window, role, note, changed: changedFiles(cwd, baseSha ?? 'HEAD') });
+    const steerDetails = new WeakMap();
+    for (const [index, message] of messages.entries()) {
+      const key = reminderKey(message, messages[index - 1]);
+      if (key && reminderCalls[key]) steerDetails.set(message, { call_ids: reminderCalls[key] });
+    }
+    const result = compact(messages, { window, role, note, reminders: steerDetails, changed: changedFiles(cwd, baseSha ?? 'HEAD') });
     if (result) {
       ({ messages, tokens: context } = result);
       // A refused request has already started a turn but added no reply.
       const completed = reason === 'refused' ? turn - 1 : turn;
       compactedTurns = completed - messages.filter(message => message.role === 'assistant').length;
-      const entries = list => () => list.map(message => ({ type: 'message', message }));
+      const entries = list => () => list.map(message => steerDetails.has(message)
+        ? { type: 'custom_message', customType: REMINDER_MESSAGE_TYPE, details: steerDetails.get(message), message }
+        : { type: 'message', message });
       // Rules may repeat the reminders that are gone.
       controller.onSessionCompact({}, { sessionManager: { getEntries: entries(before), buildContextEntries: entries(messages) } });
       save();
@@ -524,8 +543,12 @@ export async function runSession({
 
       messages.push(reply);
       const calls = reply.content.filter(block => block.type === 'toolCall');
-      if (calls.length) await runCalls(reply, calls);
-      else {
+      if (calls.length) {
+        await runCalls(reply, calls);
+        // An interrupted batch has no results. Leave its unanswered reply last
+        // so saveSession can remove it before the next run.
+        if (signal.aborted) continue;
+      } else {
         log({ type: 'turn_end', message: reply, toolResults: [] });
         const result = await tryFinish(reply);
         if (result) return result;

@@ -54,6 +54,7 @@ import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-ch
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
 const CUT_OFF_ENTRY = 'modulator-cut-off-reply';
+export const REMINDER_MESSAGE_TYPE = 'modulator-reminder';
 const MAX_CUT_OFF_CONTINUATIONS = 2; // Per session. Each one is an extra paid request.
 // Pi reports a stopped command only as the last line of an error without an exit code.
 const RE_COMMAND_TIMED_OUT = /(?:^|\n)Command timed out after [\d.]+ seconds(?:\. The shell exited with code [^\n]*)?$/;
@@ -248,9 +249,22 @@ function startMessages(entries = []) {
 function reminderCarriers(entries) {
   return new Set([
     ...startMessages(entries).map(({ role }) => `start:${role}`),
-    ...entries.flatMap(({ type, message }) =>
-      type === 'message' && message.role === 'toolResult' ? [`call:${boundedCallId(message.toolCallId)}`] : []),
+    ...entries.flatMap(({ type, customType, details, message }) => {
+      if (type === 'custom_message' && customType === REMINDER_MESSAGE_TYPE && Array.isArray(details?.call_ids)) {
+        return details.call_ids.map((id) => `steer:${boundedCallId(id)}`);
+      }
+      return type === 'message' && message.role === 'toolResult' ? [`call:${boundedCallId(message.toolCallId)}`] : [];
+    }),
   ]);
+}
+
+function formatSteerReminder(notes) {
+  // A filename or excerpt can contain line breaks and another apparent reminder.
+  // Only the start of each queued note may introduce a new instruction.
+  return notes.map(text => {
+    const quoted = text.replace(/\r\n|[\r\n\u2028\u2029]/g, '\n> ');
+    return /^\[modulator\b/i.test(quoted.trimStart()) ? quoted : `[Modulator] ${quoted}`;
+  }).join('\n\n');
 }
 
 // A shared prefix must not merge two long provider call IDs.
@@ -413,6 +427,7 @@ export function createPiHookController({
   onEvent = null,
   onDelivery = null,
   onFinishResult = null,
+  onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   // Null where every repair is reviewed again, so that the builder need not list its fixes.
   fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
@@ -459,6 +474,7 @@ export function createPiHookController({
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
+  let pendingUserSteerMessages = [];
   // Role to the IDs of its start rules in the system prompt.
   let systemPromptRules = new Map();
   // The start event of a reload or resume that found this role's start rules in an earlier message.
@@ -900,7 +916,8 @@ export function createPiHookController({
     const lost = engine.getRecords().filter(({ session_id, role: from, opportunity, delivery }) => {
       if (session_id !== sessionId || opportunity.action_type !== 'tell' || delivery.prompt_position === 'start_prefix' ||
           !['proposed', 'delivered'].includes(delivery.status)) return false;
-      return isLost(opportunity.event_type === 'start' ? `start:${from}` : `call:${opportunity.call_id}`);
+      const callCarrier = typeof onUserSteer === 'function' ? `steer:${opportunity.call_id}` : `call:${opportunity.call_id}`;
+      return isLost(opportunity.event_type === 'start' ? `start:${from}` : callCarrier);
     });
     const seqs = lost.map(({ opportunity }) => opportunity.seq);
     if (inheritedStart && isLost(`start:${inheritedStart.role}`)) seqs.push(inheritedStart.seq);
@@ -1116,6 +1133,14 @@ export function createPiHookController({
 
   function onTurnEnd() {
     plannedTurnCallCount = 1;
+    if (pendingUserSteerMessages.length > 0 && adapter.getMode() === 'active' && typeof onUserSteer === 'function') {
+      const queued = pendingUserSteerMessages.splice(0);
+      const content = formatSteerReminder(queued.map((item) => item.text));
+      const callIds = [...new Set(queued.map((item) => item.callId).filter(Boolean))];
+      onUserSteer(content, { call_ids: callIds });
+    } else {
+      pendingUserSteerMessages.length = 0;
+    }
   }
 
   // Pi returns a blocked call as an immediate error and skips tool_result.
@@ -1380,8 +1405,16 @@ export function createPiHookController({
     const pendingCallNotes = settleTells(callId);
     const allNotes = [...pendingCallNotes, ...deliveryCtx.appendedToolNotes];
     const wasTransformed = Boolean(deliveryCtx.toolResult?.transformed);
+    const deliverViaSteer = typeof onUserSteer === 'function';
+    const toolNotes = deliverViaSteer ? [] : allNotes;
 
-    if (!wasTransformed && allNotes.length === 0) {
+    if (deliverViaSteer && allNotes.length > 0) {
+      for (const text of allNotes) {
+        pendingUserSteerMessages.push({ text, callId });
+      }
+    }
+
+    if (!wasTransformed && toolNotes.length === 0) {
       return undefined;
     }
 
@@ -1391,7 +1424,7 @@ export function createPiHookController({
 
     const finalContent = [
       ...baseContent,
-      ...allNotes.map((text) => ({ type: 'text', text })),
+      ...toolNotes.map((text) => ({ type: 'text', text })),
     ];
 
     const existingDetails =
@@ -2129,6 +2162,7 @@ export function createPiHookController({
     pi.on('session_shutdown', () => {
       abandonPending('Session ended before delivery');
       endExtraChecks();
+      pendingUserSteerMessages.length = 0;
       openCalls.clear();
       started = false;
     });
