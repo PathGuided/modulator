@@ -15,7 +15,7 @@ In Petri net concurrency theory (**Carl Adam Petri, 1962**, *Kommunikation mit A
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
-Across **10 disjoint multi-place fork/join workflow tasks** ([`tasks-a.mjs`](./tasks-a.mjs), [`tasks-b.mjs`](./tasks-b.mjs), verified across 800 seeded 24-step traces in [`check.mjs`](./check.mjs)), all three arms use the exact same declarative workflow specification, pinned OpenRouter routes (`tencent/fp8`, `pareto-inference/fp8`, `mistral/contributor`), temperature (`0.2`), `max_tokens` (`24000`), reasoning settings (`none` on HY4.1 Flash, `low` on DeepSeek V4.1, `minimal` on Mistral 5 Nano), 1-call synthesis budget, and single-realm IIFE-isolated `node:vm` grader (`400ms` timeout):
+Across **10 disjoint multi-place fork/join workflow tasks** ([`tasks-a.mjs`](./tasks-a.mjs), [`tasks-b.mjs`](./tasks-b.mjs), verified across 800 seeded multi-step traces in [`check.mjs`](./check.mjs)), all three arms use the exact same declarative workflow specification, pinned OpenRouter routes (`tencent/fp8`, `pareto-inference/fp8`, `mistral/contributor`), temperature (`0.2`), `max_tokens` (`24000`), reasoning settings (`none` on HY4.1 Flash, `low` on DeepSeek V4.1, `minimal` on Mistral 5 Nano), 1-call synthesis budget, and single-realm IIFE-isolated `node:vm` grader (`400ms` timeout):
 - `direct`: Unguided synthesis from the workflow specification.
 - `workflow-consistency-advice` (`primary[0]`): Matched-attention prose reminder to maintain strict count consistency across multi-part requests, partial splits/cancellations, failed operations, and expired leases without negative counts, partial-failure leaks, or tardy double-releases.
 - `petri-incidence-firing` (`primary[1]`): Directs the model to implement a flat non-negative place-marking vector `M`, pre-aggregated Pre-Set validation inside a single atomic `fire(consume, produce)` kernel with monotonic lineage tokens, and closed linear/weighted P-invariant verification.
@@ -33,7 +33,7 @@ Across **10 disjoint multi-place fork/join workflow tasks** ([`tasks-a.mjs`](./t
 ## Trial `multi-token-workflow-conservation`: Prospective Results
 
 - **Pre-registered `planHash`:** `7391cd21d19335a5e8cb3002451b1b5022726b2601ca37cb2dd30d07bac61035`
-- **Total trial spend:** **`$0.0914` / `$0.16` budget** across `90` jobs (`0` cutoffs across all `90` cells; `7,200` 24-step traces graded).
+- **Total trial spend:** **`$0.0914` / `$0.16` budget** across `90` jobs (`0` cutoffs across all `90` cells; `7,200` trace evaluations).
 
 ### Paired Scorecard Across Endpoints
 
@@ -44,22 +44,25 @@ Across **10 disjoint multi-place fork/join workflow tasks** ([`tasks-a.mjs`](./t
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `8/10` (`$0.0036`) | **`9/10`** (`$0.0041`) | **`9/10`** (`$0.0147`) | `+1` / `1` loss | `3.55x` | **`hold`** (`inconclusive`) |
 | **Pooled (`30` jobs/arm)** | **`22/30` (`73.3%`, `$0.0183`)** | **`24/30` (`80.0%`, `$0.0213`)** | **`22/30` (`73.3%`, `$0.0518`)** | **`+3` / `5` losses** | **`2.65x` pooled** | — |
 
-### Primary Fault-Mode Decomposition Across 800 Multi-Step Traces / Arm
+### First failure per submission
+
+Each arm used the same 800 seeded traces per model, giving 2,400 evaluations across three models. Each submission contributes one label. The grader records the first failing trace, so a zero count cannot rule out that fault on later traces.
 
 | Arm | Passes (`30` cells) | `p_invariant_violation` | `negative_place` | `runtime_throw` | `transition_mismatch` | Cutoffs | Total Spend |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `direct` | `22/30` (`73.3%`) | `0` | `0` | `0` | `8` | `0` | `$0.0183` |
 | `workflow-consistency-advice` (`primary[0]`) | **`24/30` (`80.0%`)** | `0` | `1` *(Mistral `interlibrary`)* | `0` | `5` | `0` | **`$0.0213`** |
-| `petri-incidence-firing` (`primary[1]`) | `22/30` (`73.3%`) | **`0`** | **`0`** | **`4`** *(all HY4.1 self-asserts!)* | `4` | `0` | `$0.0518` |
+| `petri-incidence-firing` (`primary[1]`) | `22/30` (`73.3%`) | **`0`** | **`0`** | **`4`** *(all HY4.1)* | `4` | `0` | `$0.0518` |
 
-### Key Scientific Insights
+### Interpretation
 
-1. **Matched-Attention Control Victory (`workflow-consistency-advice` `24/30` at `$0.0213` vs `petri-incidence-firing` `22/30` at `$0.0518`):** Including a matched-attention prose control proved decisive. While `petri-incidence-firing` gained `+1` pass over `direct` on both `DeepSeek V4.1` (`8/10 -> 9/10`) and `Mistral 5 Nano` (`8/10 -> 9/10`) and eliminated `Mistral`'s negative-place bug on `interlibrary-transit-ledger`, the 2-sentence `workflow-consistency-advice` control achieved the **exact same `9/10` score on both reasoning models at `2.31x` to `3.55x` lower cost** (`$0.0141` vs `$0.0325` on DeepSeek; `$0.0041` vs `$0.0147` on Mistral). Forcing models to flatten natural per-order/per-site domain structures into a generic `fire(consume, produce)` incidence kernel multiplied internal CoT tokens by ~3x without improving net accuracy over lightweight pre-mutation consistency advice.
-2. **Self-Authored Runtime Invariant Assertions Backfire on Non-Reasoning Builders (`HY4.1 Flash` `6/10 -> 4/10`):** Under `effort: none`, `HY4.1 Flash` crashed with `4` `runtime_throw`s in `petri-incidence-firing` (`clinical-trial-kit-supply`, `ci-matrix-fanout-pool`, `mapreduce-shard-lease-coordinator`, `kitchen-expediter-inventory`)—including tasks it passed cleanly in `direct` and `workflow-consistency-advice`—because its self-authored inline `throw new Error('P-invariant violation')` checked conservation *before* incrementing external supply counters (`ADD_SHARDS`, `MANUFACTURE`). Consistent with [`external-trial-balance-gate`](../external-trial-balance-gate/README.md), conservation invariants should be verified in an **external** post-build finish harness rather than embedded as self-authored `throw` statements inside generated production methods.
+DeepSeek and Mistral each passed 9/10 with either consistency advice or Petri firing and 8/10 with direct synthesis. Petri firing cost 2.31 times as much per pass as advice on DeepSeek and 3.55 times as much on Mistral. The corresponding reasoning token totals were 115,169 vs 43,195 and 89,867 vs 14,572.
+
+HY4.1 Flash passed 4/10 with Petri firing and 6/10 with each control. The grader labeled four Petri submissions `runtime_throw` (clinical supply, CI matrix, shard leases and kitchen inventory). Only clinical supply passed both controls among these four. [The grader](./grader.mjs) assigns this label to execution errors and missing or malformed state. The retained observations cannot tell whether inline assertions caused the failures. A separate trial could compare inline checks with an external verification step.
 
 ### Limitations & Offline Verification
 
-- **Scope limits:** Single-file synchronous JavaScript workflow engines (`10` tasks, `80` seeded 24-step traces per task, `repeats: 1`).
+- **Scope limits:** Single-file synchronous JavaScript workflow engines (`10` tasks, `80` seeded multi-step traces per task, `repeats: 1`).
 - **Offline reproduction (makes zero network requests):**
   ```bash
   node research/interventions/petri-place-invariants/check.mjs

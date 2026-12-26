@@ -66,13 +66,13 @@
       "elapsedMs": 150621
     }
   ],
-  "finding": "In brownfield code-plus-tests Turn-2 repair without an inline specification cheat-sheet ($0.0599 spend; combined study spend $0.1162 <= $0.16), memoryless Charnov resets exposed a sharp nearby reversal on Tencent HY4.1 Flash (collapsing from 9/10 full-history to 5/10 memoryless-charnov-failfast when Attempt 0's Probe_A falsifier was wiped). Augmenting the Charnov reset with the $0-LLM Glover Tabu Syndrome Ledger lifted HY4.1 Flash from 5/10 to 7/10 (+3 valid F->P gains, 1 loss, net +2, 0.84x cost-per-pass -> advance), eliminated 100% of full-history Turn-2 CoT cutoffs across all 30 jobs (0 vs 2 cutoffs), and reduced spend and latency on both DeepSeek V4.1 (8/10 at $0.0087 vs $0.0102 memoryless [-14.3%] and $0.0147 full-history [-40.4%]) and Mistral 5 Nano (8/10 at $0.0061 vs $0.0074 memoryless [-17.8%] and $0.0066 full-history [-7.6%]).",
-  "next": "Advance glover-tabu-syndrome-reset over memoryless Charnov resets on Tencent HY4.1 Flash whenever Charnov context resets are used under fail-fast test suites (noting full-history-failfast still scored 9/10 on HY4.1 at +36% higher input tokens when only 1 prior turn had elapsed, so trigger Charnov+Glover resets only after >=2 failed turns as in PR #420). Hold on DeepSeek V4.1 and Mistral 5 Nano for multi-turn cost/cutoff reduction (-14% to -40% spend, 0 cutoffs).",
+  "finding": "HY4.1 Flash passed 7/10 with the ledger vs 5/10 memoryless, but the net gain drops to one without the disputed wash-sale task. Full history passed 9/10. Pure reversals occurred once with the ledger, once with full history and never with memoryless. DeepSeek and Mistral each passed 8/10 across arms with the lowest spend and elapsed time under the ledger. Trial spend was $0.0599 ($0.1162 combined).",
+  "next": "Replicate with consistent wash-sale rules before adopting the ledger. Compare longer repair histories separately.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "advance",
-      "finding": "Cleared all pre-registered advancement criteria against memoryless-charnov-failfast (7/10 vs 5/10, +3 valid F->P gains on gitignore-negation-anchoring, wfq-idle-virtual-clock, and interval-tax-wash-sale, 1 loss on circuit-breaker-halfopen-probing, net +2 gains, 0.84x cost-per-pass: $0.00030 vs $0.00035, status: promising). Note that 1-turn full-history-failfast scored 9/10 ($0.00224, with 1 pure 2-cycle oscillation on hierarchical-quota-transfer rescued by glover-tabu), confirming Charnov resets should never fire memorylessly after Turn 1.",
-      "next": "Embed the $0-LLM Glover Tabu Syndrome Ledger inside HY4.1 Flash's advancing charnov-context-reset transform (triggered after >=2 failed repair turns) so resets never discard previously repaired fail-fast probes."
+      "finding": "The ledger met the registered rule with three gains and one loss vs memoryless (7/10 vs 5/10, 0.83x cost per pass). This trial omitted the inline prompt but reused its disputed wash-sale oracle. Excluding that task gives 6/9 vs 5/9, below the two-pass net gain threshold. Full history reversed on quota transfer and the ledger reversed on DAG slack.",
+      "next": "Keep the registered advance as a replication candidate pending a trial with an aligned prompt and oracle."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",

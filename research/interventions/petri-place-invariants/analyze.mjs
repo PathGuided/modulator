@@ -53,5 +53,5 @@ for (const arm of Object.keys(plan.arms)) {
     usd: Number(sumUsd(armObs).toFixed(4)),
   });
 }
-console.log('\n=== Primary Fault-Mode Decomposition Across 800 Multi-Step Traces / Arm (Pooled Across 3 Models) ===');
+console.log('\n=== First failure per submission (800 traces per model per arm, 2,400 evaluations per pooled arm) ===');
 console.table(faultRows);

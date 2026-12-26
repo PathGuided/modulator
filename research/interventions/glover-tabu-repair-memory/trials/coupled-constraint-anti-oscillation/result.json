@@ -66,7 +66,7 @@
       "elapsedMs": 229761
     }
   ],
-  "finding": "When a complete declarative specification explicitly stating both coupled constraints was supplied inline in Turn 1, 84/90 (93.3%) assignments solved all 106 vectors directly on Turn 1 without failing any subsequent fail-fast probe—causing Turn 2 (the only turn where the 3 history/reset arms diverge) to fire on just 2/90 (2.2%) assignments ($0.0563 total spend). HY4.1 Flash scored 10/10 across all arms, DeepSeek V4.1 scored 9/10 across all arms (1 Turn-1 cutoff on interval-tax-wash-sale), and Mistral 5 Nano scored 10/10 on memoryless-charnov-failfast vs 9/10 on full-history and glover-tabu (1 Turn-2 CoT cutoff on interval-tax-wash-sale).",
+  "finding": "With inline specifications, 84/90 assignments passed on Turn 1 and four hit the Turn 1 length limit. Both Turn 2 calls followed the same wash-sale Probe_B2 failure. The prompt excludes only sold shares while the oracle excludes the entire source segment, limiting interpretation of both repairs. Total spend was $0.0563.",
   "next": "Follow up immediately with prospective trial code-only-turn2-oscillation ($0.09 budget, keeping combined study spend <= $0.16): evaluate Turn 2 directly from the controlled coupled-trap entry state (Attempt 0 = C0 [FAIL Probe_A] -> Attempt 1 = oscillatingPatch1 [PASS Probe_A, FAIL Probe_B1]) in realistic brownfield test-driven repair without an inline specification cheat-sheet, isolating Turn-2 2-cycle oscillation when Turn 2 actually fires.",
   "byModel": {
     "tencent/hy4.1-flash": {
@@ -81,7 +81,7 @@
     },
     "mistralai/mistral-5-nano": {
       "decision": "retire",
-      "finding": "Solved 9/10 tasks in Turn 1 across all arms; on the sole Turn-2 trigger (interval-tax-wash-sale, failing Probe_B2), memoryless-charnov-failfast completed within 24k tokens (10/10) while glover-tabu-syndrome-reset hit a Turn-2 reasoning cutoff (9/10, 1 P->C loss, 0 validGains -> status: harmful).",
+      "finding": "Each arm passed nine tasks on Turn 1. Full history hit the Turn 1 limit on wash sales. After Probe_B2, memoryless passed and the ledger hit the Turn 2 limit (one loss). The prompt and oracle disagree on the unsold shares.",
       "next": "Test Turn-2 anti-oscillation directly across all 10 tasks in follow-up trial code-only-turn2-oscillation where Turn 2 fires on 100% of assignments."
     }
   }

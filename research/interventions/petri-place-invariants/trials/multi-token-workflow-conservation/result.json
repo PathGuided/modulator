@@ -66,22 +66,22 @@
       "elapsedMs": 388484
     }
   ],
-  "finding": "Across 90 multi-place fork/join workflow builds (72,000 trace evaluations, $0.0914 total spend, 0 cutoffs), Petri Net atomic incidence firing achieved 0 negative-place markings and 0 silent P-invariant conservation leaks across all 30 submissions, rescuing interlibrary-transit-ledger's negative-place bug on Mistral 5 Nano (9/10) and rideshare-surge-escrow-pool on DeepSeek V4.1 (9/10). However, lightweight prose workflow-consistency-advice already lifted both reasoning models from 8/10 (direct) to 9/10 at 2.31x-3.55x lower cost than full Petri incidence refactoring ($0.0213 vs $0.0518 pooled), while on Tencent HY4.1 Flash (effort: none), baking self-authored inline P-invariant assertions into runtime transitions caused 4 runtime throws where buggy self-assertions crashed otherwise working engines (6/10 -> 4/10).",
-  "next": "Retire petri-incidence-firing on Tencent HY4.1 Flash (never instruct non-reasoning builders to embed self-authored throwing invariant assertions inside production methods) and hold on DeepSeek V4.1 and Mistral 5 Nano, preferring lightweight pre-mutation atomicity advice during synthesis or external post-build P-invariant checks at the finish gate.",
+  "finding": "Consistency advice passed 24/30 vs 22/30 for Petri firing at $0.0213 vs $0.0518. Across 90 submissions and 7,200 trace evaluations ($0.0914 total, zero cutoffs), no Petri submission had a negative place or invariant violation as its first fault. Four HY4.1 Flash submissions had a runtime_throw label. The records do not identify the cause or classify subsequent faults.",
+  "next": "Retire the Petri prompt on HY4.1 Flash and hold on DeepSeek and Mistral. Test external conservation checks separately.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "Regressed from 6/10 (both direct $0.00276 and workflow-consistency-advice $0.00311) to 4/10 ($0.00462, +1 gain on rideshare-surge-escrow-pool vs 3 losses, status: harmful). Under reasoning:none, HY4.1 Flash wrote incorrect inline P-invariant check formulas (e.g. checking conservation before incrementing external supply on ADD_SHARDS / MANUFACTURE), causing self-inflicted runtime throws on 4 tasks.",
-      "next": "Retire inline Petri firing + self-assertion prompting on Tencent HY4.1 Flash; enforce P-invariants externally in a post-build harness rather than inside candidate runtime code."
+      "finding": "Petri firing passed 4/10 vs 6/10 for both controls, with one gain and three losses vs advice. Four first failures were classified as runtime_throw, which covers execution errors and missing or malformed state. The cause is unknown.",
+      "next": "Retire this prompt on HY4.1 Flash. Compare inline and external conservation checks in a separate study."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Tied workflow-consistency-advice at 9/10 (+1 gain on rideshare-surge-escrow-pool, -1 loss on ci-matrix-fanout-pool; +1 net over direct 8/10) with 0 cutoffs, 0 negative places, and 0 P-invariant leaks, but translating domain entities into a flat marking vector + generic fire() kernel increased reasoning tokens 2.5x and cost-per-pass 2.31x ($0.00361 vs $0.00156, status: inconclusive).",
+      "finding": "Petri firing tied advice at 9/10, gaining rideshare and losing CI matrix. Direct passed 8/10. Petri firing used 115,169 reasoning tokens vs 43,195 for advice and cost 2.31 times as much per pass. Its only primary fault was a transition mismatch.",
       "next": "Hold full Petri incidence refactoring on DeepSeek V4.1; retain lightweight pre-mutation atomicity reminders which reached 9/10 at $0.0141."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "Eliminated workflow-consistency-advice's negative_place bug on interlibrary-transit-ledger (+1 gain) while losing mapreduce-shard-lease-coordinator (-1 loss), tying workflow-consistency-advice at 9/10 (+1 net over direct 8/10) with 0 cutoffs, 0 negative places, and 0 P-invariant leaks, at 3.55x higher cost-per-pass ($0.00163 vs $0.00046, status: inconclusive).",
+      "finding": "Petri firing passed interlibrary transit where advice recorded a negative place, but lost the shard lease task to a transition mismatch. Both passed 9/10 vs 8/10 direct. Petri firing cost 3.55 times as much per pass as advice.",
       "next": "Hold full Petri incidence refactoring on Mistral 5 Nano; test extracting only the pre-aggregated Pre-Set check rule without requiring a generic flat marking kernel."
     }
   }

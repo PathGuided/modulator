@@ -5,7 +5,7 @@
 In [`charnov-context-reset`](../charnov-context-reset/README.md) (PR #420), wiping failed assistant rationales and restarting from a clean fact table lifted Turn-3 bug repair to `39/40` (`7/10 -> 10/10` on `tencent/hy4.1-flash`). However, standard test runners (`pytest -x`, `vitest --bail=1`, `cargo test -- --fail-fast`) stop at the **first** failing test without printing passing test bodies. When two coupled requirements `Probe_A` and `Probe_B1` share an underlying state variable or guard:
 1. `Attempt 0` (`C0`) fails `Probe_A` (while passing `Probe_B1`).
 2. `Attempt 1` (`Patch_1`) edits the shared guard to pass `Probe_A`, inadvertently breaking `Probe_B1`.
-3. If Turn 2 executes a **memoryless Charnov reset** (`memoryless-charnov-failfast`) showing only `Patch_1` + `FAIL Probe_B1` (with zero memory that `Attempt 0` failed `Probe_A`), the fresh session frequently flips the coupled guard back toward `Attempt 0` or loses hidden coupled invariants—collapsing `tencent/hy4.1-flash` from `9/10` down to **`5/10`** in our prospective code-plus-tests trial (`trials/code-only-turn2-oscillation`) and triggering `3/6` pure 2-cycle oscillations in our disjoint scratch calibration. Conversely, retaining `full-history-failfast` preserves `Probe_A` back in Turn 1, but carries forward misleading Turn-1 assistant CoT and duplicate code blocks that inflate reasoning tokens and trigger `24,000`-token cutoffs on `DeepSeek V4.1` and `Mistral 5 Nano`.
+3. A memoryless reset shows only the current patch and the new failure. In the controlled Turn 2 trial, HY4.1 Flash passed 5/10 tasks with this reset and 9/10 with full history. The memoryless arm recorded no pure reversals in this trial.
 
 ## 2. Which concept might explain the failure?
 
@@ -20,7 +20,7 @@ In combinatorial metaheuristics (**Fred Glover, 1986**, *Computers & Operations 
 Across **10 disjoint coupled-constraint systems modules** ([`tasks-a.mjs`](./tasks-a.mjs), [`tasks-b.mjs`](./tasks-b.mjs), verified across `1,060` oracle proofs and `10` verified `Probe_A <-> Probe_B1` coupling decoys in [`check.mjs`](./check.mjs)), model routes (`tencent/fp8`, `pareto-inference/fp8`, `mistral/contributor`), sampling (`temperature: 0.2`, `max_tokens: 24000`), reasoning settings (`none` on HY4.1 Flash, `low` on DeepSeek V4.1, `minimal` on Mistral 5 Nano), and single-realm IIFE-isolated `node:vm` 106-vector grading (`400ms` timeout) stay fixed across three arms:
 - `full-history-failfast`: Multi-turn conversation retaining Turn 1's user prompt, full Turn-1 assistant rationale + `Patch_1`, and Turn 2's fail-fast `Probe_B1` failure.
 - `memoryless-charnov-failfast` (`primary[0]`): Fresh single-turn Turn-2 prompt containing only the module overview, `Current Module = Patch_1`, and the latest fail-fast failure (`0` prior assistant prose, `0` memory of `Probe_A`).
-- `glover-tabu-syndrome-reset` (`primary[1]`): Fresh single-turn Turn-2 prompt (`0` prior assistant prose) augmented with the `$0-LLM` host **Glover Tabu Syndrome Ledger** (watched probe inputs, `Attempt 0 -> Attempt 1` pass/fail syndrome matrix, compact LCS diff fingerprint, and Tabu anti-oscillation rule).
+- `glover-tabu-syndrome-reset` (`primary[1]`): Fresh single-turn Turn-2 prompt (`0` prior assistant prose) augmented with the `$0-LLM` host **Glover Tabu Syndrome Ledger** (watched probe inputs, `Attempt 0 -> Attempt 1` pass/fail syndrome matrix, compact diff after trimming common prefix and suffix lines, and Tabu anti-oscillation rule).
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
@@ -37,7 +37,8 @@ Across **10 disjoint coupled-constraint systems modules** ([`tasks-a.mjs`](./tas
 ### Trial 1: `trials/coupled-constraint-anti-oscillation` (Boundary Test — Full Inline Specification, Free-Running Turn 1 -> Turn 2)
 
 - **Pre-registered `planHash`:** `9c9b87ddde4dc1ca36fa6bd31c5b37927d0d632edcebc0264bc424ce0f3fd4ca` (`$0.0563` spend across `90` jobs).
-- **Finding:** When a complete declarative specification explicitly stating both coupled rules was supplied inline in Turn 1, **`84/90` (`93.3%`) of assignments passed all 106 vectors in Turn 1 (`callsUsed = 1`)**—causing Turn 2 (where the three arms diverge) to fire on only **`2/90` (`2.2%`)** cells (`HY4.1 Flash`: `10/10` all arms -> `hold`; `DeepSeek V4.1`: `9/10` all arms -> `hold`; `Mistral 5 Nano`: `10/10` memoryless vs `9/10` full-history & glover-tabu -> `retire`). This establishes a sharp boundary condition: **Turn-2 reset memory is unnecessary when full formal specifications already fit inline and Turn 1 succeeds immediately.**
+- **Finding.** With inline specifications, 84/90 jobs passed all 106 vectors on Turn 1. Four hit the Turn 1 length limit. Only two reached Turn 2, both on Mistral 5 Nano after failing the wash-sale task’s `Probe_B2`. The memoryless repair passed and the ledger repair hit the length limit. This leaves little evidence for comparing the reset strategies.
+- **Task limitation.** In [tasks-b.mjs](./tasks-b.mjs), the replacement in `T7_SPEC_CLEAN` misses the bold markup in `T7_SPEC`. The prompt excludes the shares sold. The oracle skips the whole source segment. On `Probe_B2`, selling six of ten shares leaves four available under the prompt, worth 2,400 cents of disallowed loss, while the oracle returns zero. The archived prompt and grader are preserved to reproduce the original scoring.
 
 ### Trial 2: `trials/code-only-turn2-oscillation` (Controlled Post-Trap Turn-2 Repair in Code + Fail-Fast Tests)
 
@@ -46,23 +47,26 @@ Across **10 disjoint coupled-constraint systems modules** ([`tasks-a.mjs`](./tas
 
 | Model (`provider pin`) | `full-history-failfast` | `memoryless-charnov-failfast` (`primary[0]`) | `glover-tabu-syndrome-reset` (`primary[1]`) | vs `primary[0]` (`F->P` / losses) | Cost / Pass vs `primary[0]` (vs `full-history`) | Verdict |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `tencent/hy4.1-flash` (`tencent/fp8`, `effort: none`) | **`9/10`** (`$0.0022`, `1` 2-cycle) | `5/10` (`$0.0018`) | **`7/10`** (`$0.0021`) | **`+3` valid / `1` loss (`+2` net)** | **`0.84x`** (`1.19x`) | **`advance`** (`promising`) |
+| `tencent/hy4.1-flash` (`tencent/fp8`, `effort: none`) | **`9/10`** (`$0.0022`, `1` 2-cycle) | `5/10` (`$0.0018`) | **`7/10`** (`$0.0021`, `1` 2-cycle) | **`+3` valid / `1` loss (`+2` net)** | **`0.83x`** (`1.19x`) | **`advance`** (`promising`) |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `8/10` (`$0.0147`, `1 C`) | `8/10` (`$0.0102`, `0 C`) | **`8/10`** (`$0.0087`, `0 C`) | `0` / `0` | **`0.86x` (`-14.3%`)** (**`0.60x` / `-40.4%`**) | **`hold`** (`inconclusive`) |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `8/10` (`$0.0066`, `1 C`) | `8/10` (`$0.0074`, `0 C`) | **`8/10`** (`$0.0061`, `0 C`) | `0` / `0` | **`0.82x` (`-17.8%`)** (**`0.92x` / `-7.6%`**) | **`hold`** (`inconclusive`) |
-| **Pooled (`30` Turn-2 jobs/arm)** | **`25/30` (`83.3%`, `$0.0235`, `2 C`)** | **`21/30` (`70.0%`, `$0.0194`, `0 C`)** | **`23/30` (`76.7%`, `$0.0169`, `0 C`)** | **`+3` valid / `1` loss** | **`0.79x` (`0.78x` vs `full`)** | — |
+| **Pooled (`30` Turn-2 jobs/arm)** | **`25/30` (`83.3%`, `$0.0235`, `2 C`)** | **`21/30` (`70.0%`, `$0.0194`, `0 C`)** | **`23/30` (`76.7%`, `$0.0169`, `0 C`)** | **`+3` valid / `1` loss** | **`0.80x` (`0.78x` vs `full`)** | — |
 
 ### Trial 2 Token, Cutoff & Anti-Oscillation Decomposition (Pooled, `30` Turn-2 Jobs / Arm)
 
 | Turn-2 Arm | 106-Vector Passes | Passed Both `[Probe_A, Probe_B1]` | Mean Turn-2 Input Tokens | Turn-2 `24k` Cutoffs | Total Spend (Mean Latency / Model Block) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `full-history-failfast` | `25/30` (`83.3%`) | `27/28` non-cutoff *(1 pure 2-cycle on HY4.1 `quota`)* | `1,748` tok | **`2`** *(DeepSeek & Mistral `wash-sale`)* | `$0.0235` (`193.9s`) |
-| `memoryless-charnov-failfast` (`primary[0]`) | `21/30` (`70.0%`) | `26/30` *(4 HY4.1 probe failures)* | **`1,020` tok** (`-41.6%`) | **`0`** | `$0.0194` (`197.0s`) |
-| `glover-tabu-syndrome-reset` (`primary[1]`) | **`23/30` (`76.7%`)** | **`27/30`** *(rescued HY4.1 `quota`, `gitignore`, `wfq`, `wash-sale`)* | **`1,326` tok** (`-24.1%`) | **`0`** | **`$0.0169` (`155.8s`, `-20%` faster!)** |
+| `full-history-failfast` | 25/30 | 27/28 completed | 2,904 | 2 | $0.0235 (193.9 s) |
+| `memoryless-charnov-failfast` | 21/30 | 26/30 | 1,643 (−43.4%) | 0 | $0.0194 (197.0 s) |
+| `glover-tabu-syndrome-reset` | 23/30 | 27/30 | 2,225 (−23.4%) | 0 | $0.0169 (155.8 s) |
 
-### Key Scientific Insights
+### Interpretation
 
-1. **Proving the Memoryless Charnov Reversal & Glover Recovery on `tencent/hy4.1-flash` (`ADVANCE` vs `memoryless-charnov-failfast`):** Under fail-fast tests without an inline prose specification, wiping Turn 1 memorylessly caused `HY4.1 Flash` to drop from `9/10` (`full-history-failfast`) to **`5/10`** (`memoryless-charnov-failfast`), losing `gitignore-negation-anchoring`, `wfq-idle-virtual-clock`, `interval-tax-wash-sale`, `dag-hammock-critical-slack`, and `lru-ttl-negative-cache`. Injecting the ~300-token `$0-LLM` Glover Tabu Syndrome Ledger recovered **`5/10 -> 7/10`** (`+3` valid `F->P` gains, `1` loss, `0.84x` cost-per-pass -> **`advance`** against `memoryless-charnov-failfast`, and also rescued `full-history-failfast`'s pure 2-cycle oscillation on `hierarchical-quota-transfer`). Equally important: because 1-turn `full-history-failfast` still scored `9/10` on HY4.1, **Charnov+Glover resets should only fire after `>= 2` failed repair turns** (when thread pollution sets in, as in PR #420) and **must always attach the Glover syndrome ledger rather than resetting memorylessly**.
-2. **Why `glover-tabu-syndrome-reset` Is Cheaper and Faster Than *Both* `full-history` and `memoryless` on Reasoning Endpoints:** Despite adding ~306 input tokens over `memoryless-charnov-failfast`, `glover-tabu-syndrome-reset` achieved the **lowest total dollar spend and fastest wall-clock completion on both `DeepSeek V4.1` (`-14.3%` vs memoryless, `-40.4%` vs full-history) and `Mistral 5 Nano` (`-17.8%` vs memoryless, `-7.6%` vs full-history)** with **`0/30` cutoffs**. Without the syndrome matrix, `memoryless-charnov-failfast` forced reasoning models to spend thousands of extra CoT tokens reverse-engineering why `Patch_1` contained a suspicious single-branch guard, whereas showing `[Probe_A, Probe_B1]` + the compact diff up front let them synthesize the decoupled fix directly.
+HY4.1 Flash gained three passes over the memoryless arm on Git ignore rules, weighted fair queuing and wash sales, and lost one on the circuit breaker. The registered ten-task result meets the `advance` rule. Trial 2 omitted the inline specification but shared the wash-sale oracle. Excluding that task as a sensitivity check gives 6/9 with the ledger and 5/9 without it. Two gains and one loss fall short of the required net gain of two. Replicate with an aligned task and oracle before adopting the reset.
+
+A pure reversal means fixing `Probe_B1` while breaking `Probe_A` again. Full history had one in 28 completed repairs (`hierarchical-quota-transfer`), memoryless had none in 30, and the ledger had one in 30 (`dag-hammock-critical-slack`). Both reversals were on HY4.1 Flash. Each arm broke `Probe_A` once, including one memoryless repair that also failed `Probe_B1`. These results do not establish that the ledger prevents cycling or when to reset a longer conversation.
+
+The ledger added 582 input tokens on average over the memoryless reset. DeepSeek and Mistral each passed 8/10 in every arm. Both used fewer reasoning tokens, cost less and finished sooner in aggregate with the ledger. Only full history hit the length limit, once per reasoning model on the wash-sale task. The observations do not identify why token use changed.
 
 ### Limitations & Offline Verification
 
