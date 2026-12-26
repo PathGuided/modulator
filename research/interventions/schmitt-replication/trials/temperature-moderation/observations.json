@@ -1,0 +1,294 @@
+{
+  "date": "2026-12-26",
+  "results": [
+    {
+      "task": "easy-fizzbuzz",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000021659
+    },
+    {
+      "task": "easy-palindrome-check",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 2,
+      "totalUsd": 0.00008847500000000001
+    },
+    {
+      "task": "easy-array-sum",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000008841
+    },
+    {
+      "task": "medium-binary-search-boundary",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000233465
+    },
+    {
+      "task": "medium-debounce-boundary",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000363065
+    },
+    {
+      "task": "medium-lru-cache",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.0002091029
+    },
+    {
+      "task": "hard-lease-renewal",
+      "difficulty": "hard",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000037815
+    },
+    {
+      "task": "hard-event-cancel-priority",
+      "difficulty": "hard",
+      "policy": "immediate-escalate",
+      "temperature": 0,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.0012764556
+    },
+    {
+      "task": "easy-fizzbuzz",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000226425
+    },
+    {
+      "task": "easy-palindrome-check",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 3,
+      "totalUsd": 0.00010009
+    },
+    {
+      "task": "easy-array-sum",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000008841
+    },
+    {
+      "task": "medium-binary-search-boundary",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000233465
+    },
+    {
+      "task": "medium-debounce-boundary",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000357445
+    },
+    {
+      "task": "medium-lru-cache",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.0002299472
+    },
+    {
+      "task": "hard-lease-renewal",
+      "difficulty": "hard",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000359885
+    },
+    {
+      "task": "hard-event-cancel-priority",
+      "difficulty": "hard",
+      "policy": "hysteresis",
+      "temperature": 0,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.0053678629
+    },
+    {
+      "task": "easy-fizzbuzz",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000232045
+    },
+    {
+      "task": "easy-palindrome-check",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000012177
+    },
+    {
+      "task": "easy-array-sum",
+      "difficulty": "easy",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000087005
+    },
+    {
+      "task": "medium-binary-search-boundary",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000236275
+    },
+    {
+      "task": "medium-debounce-boundary",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000360255
+    },
+    {
+      "task": "medium-lru-cache",
+      "difficulty": "medium",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.0002913589
+    },
+    {
+      "task": "hard-lease-renewal",
+      "difficulty": "hard",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000029104
+    },
+    {
+      "task": "hard-event-cancel-priority",
+      "difficulty": "hard",
+      "policy": "immediate-escalate",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 3,
+      "totalUsd": 0.0011807093
+    },
+    {
+      "task": "easy-fizzbuzz",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000022221
+    },
+    {
+      "task": "easy-palindrome-check",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 3,
+      "totalUsd": 0.0001190265
+    },
+    {
+      "task": "easy-array-sum",
+      "difficulty": "easy",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000011932
+    },
+    {
+      "task": "medium-binary-search-boundary",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.0000239085
+    },
+    {
+      "task": "medium-debounce-boundary",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000036728
+    },
+    {
+      "task": "medium-lru-cache",
+      "difficulty": "medium",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.00011295350000000001
+    },
+    {
+      "task": "hard-lease-renewal",
+      "difficulty": "hard",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": true,
+      "attempts": 1,
+      "totalUsd": 0.000037253
+    },
+    {
+      "task": "hard-event-cancel-priority",
+      "difficulty": "hard",
+      "policy": "hysteresis",
+      "temperature": 0.7,
+      "passed": false,
+      "attempts": 3,
+      "totalUsd": 0.0008546553000000001
+    }
+  ],
+  "totalUsd": 0.010350049599999996
+}

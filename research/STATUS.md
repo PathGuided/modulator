@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **155** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **156** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 53 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 79 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 11 | All current verdicts are `retire` |
+| Retired (negative results) | 12 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **290** | 28 offline · 143 decision · 91 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.44** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **291** | 28 offline · 143 decision · 92 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (53)
 
@@ -174,7 +174,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (11)
+## Retired / Negative Results (12)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -182,6 +182,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | --- | --- | :---: | --- | :---: | --- |
 | [deviation-guide-words](interventions/deviation-guide-words/README.md) | build | 2 (0/0/2) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by req… |
 | [rule-proximity](interventions/rule-proximity/README.md) | build | 3 (0/0/3) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | Worked boundary examples beside the copied lines did not produce more accepted builds, so by the rule set beforehand they are retired as tested. |
+| [schmitt-replication](interventions/schmitt-replication/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-26 | Hysteresis cost 3.42 times as much per pass at zero with both policies passing 6/8. |
 | [clean-room-blind-witness](interventions/clean-room-blind-witness/README.md) | build | 1 (0/0/1) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-25 | 0/4 rescues ($0.0971 total) despite 100% (15/15) black-box probe compile validity from PUBLIC_API_SURFACE.md. |
 | [clipping-gated-polyclonal-escalation](interventions/clipping-gated-polyclonal-escalation/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | 0/1 clipped failure rescued and 0/2 passing controls broken at $0.2610/run (avg 7.6m — 14x costlier than peer workhorse witnesses). |
 | [complementary-strand-tdd](interventions/complementary-strand-tdd/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | complementary-strand scored 1/4 on JS/TS (+1/-2 vs stock 2/4, -2 vs main-witness 3/4) and 0/4 on Go/Rust OSS (1/8 overall, $0.4724 total). |

@@ -1,0 +1,55 @@
+{
+  "planHash": "bcc7e6ea8883c4afe6c609a51f6264c88414cb8ae173f602d5e32833114a67ed",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "immediate-escalate",
+      "usd": 0.0033069087,
+      "marks": "PPPPPFPFPPPPPFPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hysteresis",
+      "usd": 0.0070431409,
+      "marks": "PPPPPFPFPPPPPFPF"
+    }
+  ],
+  "finding": "Hysteresis cost 3.42 times as much per pass at zero with both policies passing 6/8. At 0.7 it cost 11.4% less per pass but passed 6/8 versus 7/8. The event task accounts for the only loss and 99% of the cost gap at zero.",
+  "next": "Keep this policy out of deployment. Specify the LRU and event contracts completely and retain per-attempt evidence in any replication.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Hysteresis had zero gains and one loss over 16 paired assignments. Neither temperature met the gain criteria. The aggregate observations cannot identify identical retries or isolate a temperature effect.",
+      "next": "Keep this policy out of deployment. Specify the LRU and event contracts completely and retain per-attempt evidence in any replication."
+    }
+  },
+  "temperatureInteraction": {
+    "temp0": {
+      "immediate": {
+        "passed": 6,
+        "total": 8,
+        "costPerPass": 0.0002836669
+      },
+      "hysteresis": {
+        "passed": 6,
+        "total": 8,
+        "costPerPass": 0.0009707439
+      },
+      "costMultiplier": 3.42
+    },
+    "temp0.7": {
+      "immediate": {
+        "passed": 7,
+        "total": 8,
+        "costPerPass": 0.0002292725
+      },
+      "hysteresis": {
+        "passed": 6,
+        "total": 8,
+        "costPerPass": 0.000203113
+      },
+      "savings": "11.4%"
+    }
+  }
+}
