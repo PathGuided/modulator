@@ -1,0 +1,25 @@
+{
+  "id": "bounded-review",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Software testing",
+  "mechanism": "Use a necessary relation between outputs on related inputs to guide a reviewer's search for counterexamples.",
+  "hypothesis": "A metamorphic check helps the reviewer produce more real counterexamples without rejecting correct implementations.",
+  "trigger": "After reading the method and contract, before giving the review verdict.",
+  "arms": {
+    "control": "",
+    "targeted": "Derive a change to the input for which the contract predicts how the output must relate to the original. Trace the method on both inputs and check the relation. Verify any suspected failure against the contract before reporting it."
+  },
+  "primary": ["control", "targeted"],
+  "tasks": ["dispatch", "coupons", "patrol", "spikes", "reserve", "chunks"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 735141,
+  "settings": "Fresh OpenRouter requests via Meta for Ember and Tencent for Flash. Submit in scheduled order, up to two concurrent, temperature 0.3, low reasoning, 8000 output tokens. No tools, fallbacks or retries. Stop dispatch on error, unverified route or billing, or insufficient budget.",
+  "budgetUsd": 0.09,
+  "source": "Based on 2b84fd2. Use research/interventions/metamorphic-verification/screen.mjs (SHA-256 205e88819561ce5d3279fee991bcabc1999777496434683c2097709b71dd4e05) with messages(task, arms[arm]) and grade(task, reply). Select models once via calibration.json before scheduling.",
+  "outcome": "Pass for a concrete valid input where the implementation disagrees with the reference, or approval of a correct method. False approvals and non-failing valid inputs are F. Invalid or out-of-domain answers and cutoffs count as misses. Report false alarms on coupons and spikes separately.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.1 },
+  "decision": "Assess each model separately. Advance to fresh review tasks only if all criteria pass and at least one F becomes a P on a faulty method. Hold otherwise. Leave interrupted runs unscored.",
+  "limits": "Six synthetic methods, one attempt each, selected model routes and mutable provider revisions. The control gets no reminder, so extra attention could explain a gain. The verdict alone cannot establish that the model used a relation. No final patch is evaluated."
+}
