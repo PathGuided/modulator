@@ -35,8 +35,9 @@ function readAnswer(stdout) {
 }
 
 async function main() {
-  // Probes have the same PATH in their first run, and must not start a model.
-  if (!process.env.MODULATOR_REVIEW_DEPTH) return fail('pi: command not found', 127);
+  // Probes have the same PATH in their first run, and must not start a model. They have MODULATOR_REVIEW_DEPTH too,
+  // but only the search gets Pi's own variable.
+  if (!process.env.PI_MODULATOR_REVIEW_DEPTH) return fail('pi: command not found', 127);
   const child = spawn('claude', [
     '-p', '--output-format', 'json', '--tools', TOOLS, '--allowedTools', TOOLS, '--add-dir', probeDir,
     '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}', '--strict-mcp-config', '--disable-slash-commands',
