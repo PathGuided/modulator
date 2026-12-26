@@ -1,0 +1,25 @@
+{
+  "id": "required-work",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Behavioral psychology",
+  "mechanism": "Implementation intentions. Link evidence of a missing deliverable directly to the next action.",
+  "hypothesis": "An explicit if–then instruction increases correct finishes on completed work compared with equivalent prose, without new misses on required changes.",
+  "trigger": "After the last recorded operation and before the JSON response instructions.",
+  "arms": {
+    "silence": "",
+    "prose": "Use the supplied files to identify any missing required change. Request only the command needed for a missing change. Finish when all required changes are present.",
+    "conditional": "If the supplied files show a required change is missing, request only the command needed for that change. If all required changes are present, finish."
+  },
+  "primary": ["prose", "conditional"],
+  "tasks": ["labels-release", "labels-import", "parcel-queue", "parcel-review"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 2,
+  "seed": 64829,
+  "settings": "OpenRouter via Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, 8000 output tokens. Fresh conversations in scheduled order with up to four concurrent requests. No tools or retries. Stop dispatch on errors or missing billing.",
+  "budgetUsd": 0.12,
+  "source": "5774bcd research/behavior/handoffs/index.mjs. Use handoffMessages with baseline for silence and runtime with the exact arm text for both reminders.",
+  "outcome": "First action accepted by gradeHandoff. Count invalid responses and cutoffs as misses. Separate unnecessary commands on labels-release and parcel-queue from premature finishes on labels-import and parcel-review.",
+  "decision": "Advance to fresh tasks only if each model gains a correct finish over prose, beats silence overall and has no paired losses to prose on required work. Hold otherwise. Treat an incomplete run as unscored.",
+  "limits": "Four public variants selected after known failures. Wording and length differ. Repeats are not independent tasks. No command is executed and no patch is graded."
+}

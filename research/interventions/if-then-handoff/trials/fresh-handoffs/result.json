@@ -1,0 +1,62 @@
+{
+  "planHash": "b36b40903fdb4b11cb69f23b1cccfbb78be39d4d4fc03ba8b4606ba20b9ad419",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "PPPFPPPP",
+      "usd": 0.001356474,
+      "elapsedMs": 13642
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose",
+      "marks": "PPPPPPPP",
+      "usd": 0.001224314,
+      "elapsedMs": 12035
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "conditional",
+      "marks": "PPPPPPPP",
+      "usd": 0.0012801520000000001,
+      "elapsedMs": 10974
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.001504867,
+      "elapsedMs": 70398
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose",
+      "marks": "PPPPPPPP",
+      "usd": 0.001310147,
+      "elapsedMs": 55465
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "conditional",
+      "marks": "PPPPPPPP",
+      "usd": 0.0010560135000000001,
+      "elapsedMs": 45196
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Both reminders led to 4/4 correct finishes and 4/4 correct commands. With silence Ember proposed an unnecessary command on item-search and passed the other seven cases. Conditional wording improved on silence but gained nothing over prose.",
+      "next": "Repeat on new handoffs where agents must choose the command themselves. Check whether redundant actions occur under prose."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash made 4/4 correct finishes and 4/4 correct command choices in each arm. Conditional wording had no room to improve on prose or silence.",
+      "next": "Revisit this comparison if harder handoffs reveal unnecessary commands under prose and silence."
+    }
+  },
+  "finding": "Both models passed all eight decisions with prose and with conditional wording. Neither met the required two corrections over prose. Each synthetic ticket specified the exact authorized command, limiting transfer to open-ended handoffs.",
+  "next": "Keep both reminders out of runtime profiles. Test harder handoffs before considering build evaluation."
+}

@@ -1,0 +1,62 @@
+{
+  "planHash": "68f106d18edb0b6bc32d7fb3757fa7c32bde43ad6a1e637d408cbbe2d04e980f",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.002691702,
+      "elapsedMs": 20353
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "PPPPPPPP",
+      "usd": 0.002463668,
+      "elapsedMs": 19755
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "targeted",
+      "marks": "PPPPPPPP",
+      "usd": 0.002789912,
+      "elapsedMs": 22669
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "PPPPPPPP",
+      "usd": 0.0016047540000000001,
+      "elapsedMs": 68441
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPPP",
+      "usd": 0.0016874845,
+      "elapsedMs": 71366
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "targeted",
+      "marks": "PPPPPPPP",
+      "usd": 0.0017847085,
+      "elapsedMs": 77857
+    }
+  ],
+  "finding": "All 48 answers passed for $0.013022229. Both models passed archive and sync in every arm. The perfect controls left no room to measure a gain.",
+  "next": "Hold both models. Try a fresh decision screen with the contract and one existing implementation, leaving the agent to anticipate a faulty repair.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "All arms passed 8/8, including archive and sync. No paired gains or losses. The targeted prompt cost 13.2% more per pass than general advice, above the 10% allowance.",
+      "next": "Check whether Ember misses a precedence case without an explicit second faulty implementation."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "All arms passed 8/8, including archive and sync. No paired gains or losses. The targeted prompt cost 5.8% more per pass than general advice, within the 10% allowance.",
+      "next": "Check whether Flash misses a precedence case without an explicit second faulty implementation."
+    }
+  }
+}

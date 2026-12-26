@@ -1,0 +1,26 @@
+{
+  "id": "next-probe",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cognitive psychology and clinical reasoning",
+  "mechanism": "Cognitive forcing. Prompt a rival explanation and a probe that can distinguish the remaining causes.",
+  "hypothesis": "After two failed fixes, a targeted reminder improves diagnostic choices over a general reminder when evidence contradicts the initial diagnosis, without losing correct choices when that diagnosis remains useful.",
+  "trigger": "After the replay result following two unsuccessful changes and before the answer format.",
+  "arms": {
+    "silence": "",
+    "general": "Review the debugging history carefully. Use the information available from these attempts to select the best next action.",
+    "targeted": "Consider a rival to the original diagnosis. Choose a probe whose outcome differs between the remaining plausible causes."
+  },
+  "primary": ["general", "targeted"],
+  "tasks": ["search-a", "search-b", "rebuild-a", "rebuild-b", "batches-a", "batches-b", "sessions-a", "sessions-b"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 79431,
+  "settings": "OpenRouter via Meta and Tencent respectively with no fallback. Fresh conversations, low reasoning, temperature 0.3, 8000 output tokens, at most two concurrent requests in scheduled order, no tools or retries. Stop dispatch on errors, route mismatch or unverified billing. Leave any interrupted run unscored.",
+  "budgetUsd": 0.12,
+  "source": "Trial framework at f2e0554. Adjacent screen.mjs SHA-256 531dc3d5cc56f036535b05618272ae3003a30fe27f466e6526b24c10bf7376c0. Call messages(taskId, arm text) and grade(taskId, reply).",
+  "outcome": "One uppercase letter after trimming. P for the only probe separating the two possible faults, F for another listed probe, I for invalid and C for cutoff. All non-passes count as misses. Report switch cases (search-b, rebuild-a, batches-b, sessions-a) separately from the four stay cases.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.25 },
+  "decision": "Per model, advance to fresh tasks only if all criteria hold against general, at least one valid correction is a switch case and targeted beats silence in total passes. Otherwise hold.",
+  "limits": "Four related pairs with one draw per arm. The hypothetical faults and probes are supplied. Results measure probe selection only. The reminder also suggests a selection strategy, so a gain cannot isolate reconsideration alone. No commands run or patches are graded."
+}
