@@ -212,7 +212,8 @@ Complexity requirement: Repeated \`earliestCompletion\` queries on unchanged sub
         if (i > 0 && (i & 3) !== 0) g.addDependency('t' + (i - 1), 't' + i);
       }
       let acc = 0;
-      for (let i = 0; i < 22000; i++) {
+      // 14,000 setup operations and one final projectMakespan query.
+      for (let i = 0; i < 20999; i++) {
         const idx = i % 8000;
         if ((i & 31) === 0) g.upsertTask('t' + idx, 15 + (i % 40));
         else if ((i & 63) === 1 && idx > 0) g.removeDependency('t' + (idx - 1), 't' + idx);
@@ -936,13 +937,14 @@ Complexity requirement: \`insertAtCursor\`, \`deleteBeforeCursor\`, \`addToRight
     benchScript: `function bench(Impl) {
       const b = new Impl();
       for (let i = 0; i < 25000; i++) b.insertAtCursor((i % 97) - 48);
-      b.moveLeft(18000);
       let acc = 0;
+      // Each seven-call cycle includes five suffix updates or sum queries.
       for (let i = 0; i < 35000; i++) {
-        const m = i & 3;
-        if (m === 0) acc += b.addToRightOfCursor((i % 19) - 9);
-        else if (m === 1) { if ((i & 4) === 0) b.moveRight(2); else b.moveLeft(2); }
-        else if (m === 2) acc += b.getAt(i % b.size());
+        const m = i % 7;
+        if (i === 0) b.moveLeft(18000);
+        else if (m === 0) { if (i & 1) b.moveRight(2); else b.moveLeft(2); }
+        else if (m === 1) acc += b.getAt(i % 25000);
+        else if (m % 2 === 0) acc += b.addToRightOfCursor((i % 19) - 9);
         else acc += b.totalSum();
       }
       return acc;
@@ -1105,7 +1107,8 @@ Complexity requirement: Every operation must run in amortized \`O(alpha(n))\` ti
       const n = 25000;
       const d = new Impl(n);
       let acc = 0;
-      for (let i = 0; i < 60000; i++) {
+      // Reserve the final two calls for componentCount and rejectedCount.
+      for (let i = 0; i < 59998; i++) {
         const u = (i * 37) % n;
         const v = (i * 91 + 7) % n;
         if ((i & 1) === 0) { if (d.assertEquation(u, v, (u * 13) ^ (v * 13) ^ (i & 3))) acc++; }

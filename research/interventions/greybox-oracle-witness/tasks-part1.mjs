@@ -496,7 +496,8 @@ Complexity requirement: Every operation must run in \`O(1)\` time (completing \`
       for (let i = 0; i < 20000; i++) rl.upsertGroup('g' + i, 500, 10, 0);
       let now = 0;
       let acc = 0;
-      for (let i = 0; i < 30000; i++) {
+      // 20,000 setup calls plus 6,000 groups of five calls.
+      for (let i = 0; i < 24000; i++) {
         if ((i & 3) === 0) now += 1;
         const g = 'g' + (i % 20000);
         if ((i & 3) === 0) acc += rl.tryConsume(g, 20, now) ? 1 : 0;
@@ -1132,9 +1133,11 @@ Complexity requirement: \`push\`, \`popOldest\`, \`kthSmallest\`, \`windowSum\`,
       for (let i = 0; i < 25000; i++) {
         const m = i & 3;
         if (m === 0) w.push((i * 41 + 9) & 2047);
-        else if (m === 1) acc += w.kthSmallest(1 + (i % w.size()));
+        else if (m === 1) acc += w.kthSmallest(1 + (i % 19500));
         else if (m === 2) acc += w.windowSum();
-        else if ((i & 63) === 3) { w.resizeLimit(19500); w.resizeLimit(20000); }
+        else if ((i & 63) === 3) w.resizeLimit(19500);
+        else if ((i & 63) === 7) w.resizeLimit(20000);
+        else acc += w.size();
       }
       return acc;
     }`,

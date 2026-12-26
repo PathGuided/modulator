@@ -64,6 +64,27 @@ function applySurgicalFixes(task) {
   throw new Error(`No surgical fix defined for ${task.id}`);
 }
 
+// Count calls from the workload separately so instrumentation cannot affect timing.
+// Bind methods to the real instance to exclude internal calls between methods.
+function checkOperationBudget(task, Candidate) {
+  const match = task.spec.match(/`([\d,]+)` operations/);
+  assert.ok(match, `Missing operation limit for ${task.id}`);
+  const limit = Number(match[1].replaceAll(',', ''));
+  let calls = 0;
+  function Counted(...args) {
+    return new Proxy(new Candidate(...args), {
+      get(target, method) {
+        return (...params) => {
+          calls++;
+          return target[method](...params);
+        };
+      },
+    });
+  }
+  vm.runInNewContext(`(${task.benchScript})(Counted)`, { Counted }, { timeout: 1800 });
+  assert.ok(calls <= limit, `${task.id} benchmark used ${calls} operations, limit ${limit}`);
+}
+
 export function runChecks() {
   const plan = JSON.parse(
     readFileSync(new URL('./trials/greybox-post-build-witness/plan.json', import.meta.url), 'utf8'),
@@ -112,6 +133,7 @@ export function runChecks() {
     const ctx = vm.createContext({ structuredClone });
     vm.runInContext(`${task.candidateCode}\n;globalThis.__C = ${task.className};`, ctx, { timeout: 600 });
     task.smokeTest(ctx.__C);
+    checkOperationBudget(task, ctx.__C);
 
     // 4. Hidden traces must cover every declared public method in publicSignature
     const declaredMethods = [...task.publicSignature.matchAll(/^\s+([A-Za-z0-9_]+)\s*\(/gm)]
