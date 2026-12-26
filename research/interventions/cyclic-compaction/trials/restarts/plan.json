@@ -1,0 +1,29 @@
+{
+  "id": "restarts",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Materials fatigue testing",
+  "mechanism": "Feed the output of a conversation compaction through subsequent compactions and check retention after every cycle.",
+  "hypothesis": "Cycling catches at least two faults missed when compacting the same growing session from raw messages each time. It may miss defects in long uncompressed inputs or fresh starts.",
+  "trigger": "Testing a change that can affect retention of user instructions in an agent harness.",
+  "arms": {
+    "prefix": "Compact each full raw prefix from scratch.",
+    "cycle": "Append the next turn to the previous compacted output for twelve cycles.",
+    "fresh": "Compact each new turn in isolation.",
+    "blocks": "Start fresh after every fourth cycle."
+  },
+  "primary": ["prefix", "cycle"],
+  "tasks": [
+    "current", "round-trip", "omit-prior", "flatten-prior", "clip-prior", "unique-prefix",
+    "skip-review", "skip-array", "skip-operator", "clip-raw", "reverse-raw", "skip-first-array"
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 26924,
+  "settings": "Twelve compact calls at a 4,000-token window for every candidate and arm. Same ordered incoming messages. Do not stop early. Also count input content size using estimateTokens to expose cost differences. Stop on unexpected exception, failing control or any injected fault invisible to every arm.",
+  "budgetUsd": 0,
+  "source": "Modulator 58ed15a src/harness/compaction.mjs. This plan and evaluate.mjs are frozen together. Synthetic input transformations simulate changes around the actual compactor.",
+  "outcome": "Check that the original task and every user decision since the most recent reset appear once in order. P if rejection agrees with a seeded defect, F otherwise. Report missed faults, false alarms and first violated cycle.",
+  "decision": "Nominate cycling for independent replication only if it catches at least two more faults than prefix with no losses, no false alarms and no increase in total estimated input tokens on the unmodified control. Otherwise hold. Fresh and four-cycle blocks are exploratory.",
+  "limits": "Faults and checks share an author. The candidate set contains deliberate history and fresh-start regressions. Forced compaction skips the runtime trigger. Input size is a proxy for work and cannot estimate billed model cost."
+}
