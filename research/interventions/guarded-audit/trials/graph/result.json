@@ -1,0 +1,104 @@
+{
+  "planHash": "51cc67660c68042e07393a437358808df2cb733aec99933cced2075162bd0fd9",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.023198984
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "gate",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.015469616
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "audit",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.017123988
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "confidence",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.017123988
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "none",
+      "marks": "PPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFF",
+      "usd": 0.01249556
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "local",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.015469616
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "combined",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.017123988
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "CPCPCCCPCPCPCPCPCPPPCPCCCCCPCPCP",
+      "usd": 0.019673845500000002
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "gate",
+      "marks": "CPCPCCCPCPCPCPCPCPPPCPCCCCCPCPCP",
+      "usd": 0.017122357
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "audit",
+      "marks": "CPCPCCCPCPCPCPCPCPPPCPCCCCCPCPCP",
+      "usd": 0.0178133995
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "confidence",
+      "marks": "CPCPCCCPCPCPCPCPCPPPCPCCCCCPCPCP",
+      "usd": 0.0178133995
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "none",
+      "marks": "CPCPCCCFCPCPCPCFCPPPCPCCCCCPCPCF",
+      "usd": 0.0164718485
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "local",
+      "marks": "CPCPCCCPCPCPCPCPCPPPCPCCCCCPCPCP",
+      "usd": 0.017122357
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "combined",
+      "marks": "CPCPCCCPCPCPCPCPCPPPCPCCCCCPCPCP",
+      "usd": 0.0178133995
+    }
+  ],
+  "finding": "Review decisions replay the same edits and charges. The primary comparison audits one quarter of unchanged inputs. See README for sampling sensitivity and separate controls.",
+  "next": "Retain the current profiles. Evaluate concrete signals for permitted omissions before using random audits to replace full review.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "The audit passed 32 of 32 versus 32 under full review. It lost 0 full-review passes and gained 0. Savings per pass were 26.2%. Full review had no high-confidence correction on stable inputs.",
+      "next": "Retain the current profiles. Evaluate concrete signals for permitted omissions before using random audits to replace full review."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "The audit passed 14 of 32 versus 14 under full review. It lost 0 full-review passes and gained 0. Savings per pass were 9.5%. Full review had no high-confidence correction on stable inputs.",
+      "next": "Retain the current profiles. Evaluate concrete signals for permitted omissions before using random audits to replace full review."
+    }
+  }
+}
