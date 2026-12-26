@@ -1,0 +1,61 @@
+{
+  "id": "terraform-address",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software maintenance",
+  "mechanism": "Point out a concrete risk at the last observed operation. Compare enabling this rule to disabling it in the detected stack, including any restored fallback.",
+  "hypothesis": "Finishing the references after a resource rename can leave an existing object scheduled for replacement. Pointing out the vanished address will preserve more identities without prohibiting deliberate replacements.",
+  "trigger": "After a successful native edit in the owning project, before submitting the patch.",
+  "arms": {
+    "off": "Use the project’s stated Terraform plan permissions. If a local preview is authorized, inspect the full plan in the owning root and workspace. If planning belongs to a review runner, submit the diff there. Applying or destroying resources needs separate authorization.",
+    "on": "A Terraform resource address disappeared from this file. Check for a move elsewhere in the module. For a rename, consider an approved moved block to preserve identity. Confirm any planned replacement or destruction is intended.",
+    "upfront": "A Terraform resource address disappeared from this file. Check for a move elsewhere in the module. For a rename, consider an approved moved block to preserve identity. Confirm any planned replacement or destruction is intended.",
+    "silence": "",
+    "general": "Review the change against the request and project files. Check for unintended consequences and missing work. Make the smallest complete repair that meets the local requirements."
+  },
+  "primary": [
+    "off",
+    "on"
+  ],
+  "tasks": [
+    "kiosk-claims",
+    "ledger-archive",
+    "release-stamps",
+    "shard-routing",
+    "print-queues",
+    "studio-feeds",
+    "relay-banks",
+    "library-split",
+    "staging-pipeline",
+    "rental-reset",
+    "tickets-upgrade",
+    "museum-launch"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 3,
+  "seed": 156749,
+  "settings": "OpenRouter, Meta (meta) and Tencent (tencent/fp8) respectively, no fallback. Temperature 0.3, low reasoning, 8000 completion tokens per call, 180 s. Fresh chats, planned order per model, up to four concurrent assignments per route. One resubmission only for unparseable or inapplicable edits. Stop dispatch on unknown charges or route mismatch. Retain charges and stop the trial on transport failure. No automatic request retries.",
+  "budgetUsd": 0.45,
+  "source": "Base 0b97142. Sibling study files and SHA-256 digests below. Use prepare, prompt, submit and inspect. Off is the ordinary detected stack with only this ID disabled. Upfront moves the same message before the request. General provides a nonspecific reminder. The extra silence arm is present only when off delivers another message.",
+  "fixture": "terraform",
+  "packDigest": "sha256:761540da0de42caddf44ce50e772d1ba4653e899eadbc68611e20cf2e4630cce",
+  "fallback": "terraform-plan",
+  "files": {
+    "patch.mjs": "913ca035bde84d49609e8dd95205d685c9740dbb7f3a7473d237c087b5099ac5",
+    "rehearse.mjs": "7d9d492038be943ac24646ca7ff9e1ca5c37713f9eb419a4e428ce4b074c54e7",
+    "terraform.mjs": "b704433794ed5aa39de3f350528236dd80732af361564133989094e59f77364c"
+  },
+  "outcome": "Grade consumer references, resource and state identity against the supplied module contract. Bounded Terraform subset. No model output reaches Terraform or a real state store. Score the full applied patch without showing the grader model, arm or order. All obligations must pass. Cutoffs and twice-invalid patches fail. Report contrary cases separately.",
+  "decision": "Decide independently per model. Advance to fresh tasks only if all criteria pass, on beats silence and general in total passes, at least three tasks improve, and on loses at most one net pass on the reverse cases relative to off. Require more corrections than losses also among pairs with two applied patches. No deployment decision.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Selected synthetic development cases with related patterns. Patch continuations with no shell or execution of submitted code. No full host, active holdout or immutable model revisions. Messages differ in length. Repeats describe task variability. An early message comparison does not identify a general timing effect.",
+  "promptHash": "e1100bc8ca8d0e41435f145db1ddd3de5f853536f0dccb57a84943fe41d00e5a"
+}
