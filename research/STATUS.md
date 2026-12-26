@@ -15,12 +15,12 @@
 | --- | ---: | --- |
 | **Total interventions** | **126** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 42 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 62 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 63 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
-| Planned / incomplete only | 1 | Active queue without scored trials yet |
+| Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 10 | 2 with no trials yet, 8 retrospective notes |
 | **Total logged trials** | **258** | 27 offline · 120 decision · 85 build · 0 holdout · 26 notes |
-| **Recorded trial spend** | **$40.94** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Recorded trial spend** | **$41.03** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (42)
 
@@ -71,13 +71,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Planned / In Progress (1)
-
-| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
-| --- | --- | :---: | --- | :---: | --- |
-| [returned-result-review](interventions/returned-result-review/README.md) | decision | 4 (0/0/0) | in progress | — | With the returned value beside the row, a reviewer rejects more rows whose example input breaks a rule the row is not about, and still sides with a r… |
-
-## Held / Mixed / Needs Follow-Up (62)
+## Held / Mixed / Needs Follow-Up (63)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -129,6 +123,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [pairwise-collisions](interventions/pairwise-collisions/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Pairwise traces passed 14/48 tasks against 15/48 for single-factor traces across 144 calls ($0.096146, zero cutoffs). |
 | [product-catalog](interventions/product-catalog/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency threshold. |
 | [prosecutor-judge](interventions/prosecutor-judge/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Prosecutor-Judge separation did not clear the advancement thresholds over matched two-call double-neutral review on the 4 tested routes (229 pinned c… |
+| [returned-result-review](interventions/returned-result-review/README.md) | decision | 4 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | The rule in the plan is met by no model. |
 | [review-allocation](interventions/review-allocation/README.md) | decision | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Shared-trace simulation. |
 | [selection-menu](interventions/selection-menu/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | One additional pass per model with increased cost per pass. |
 | [selective-guard-spiking](interventions/selective-guard-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Google ICSE-2018 selective guard/effect-deletion spiking cut surviving mutants 3.2x (3.33 -> 1.05) and raised 1-turn early exits from 4/21 to 7/22 ov… |

@@ -1,0 +1,102 @@
+{
+  "planHash": "f02577e77d84dde8aa1f3cf92bc434fcca7df0e4b99cc58f0ad05715ad52dd95",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "read",
+      "marks": "PPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPF",
+      "usd": 0.0159
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "returned",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0139
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "table",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0057
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "read",
+      "marks": "PPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPF",
+      "usd": 0.0077
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "returned",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0069
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "table",
+      "marks": "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII",
+      "usd": 0.002
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "read",
+      "marks": "PPPPPPPPPPPPPFPPFPPPPPPPPPPPPPPPPPPF",
+      "usd": 0.0076
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "returned",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0059
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "table",
+      "marks": "PPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.004
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "read",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0055
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "returned",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0054
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "table",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.003
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "`read` passed 34 of 36 tasks and `returned` 36 of 36: two gains, no loss, where the plan asks for four. Both gains are rows whose identifier is one digit short. `returned` passed all eight false-error tasks. The whole-table call passed 36 of 36 for $0.006, against $0.016 for `read` and $0.014 for `returned`.",
+      "next": "No build-stage trial. A screen that could show a gain needs a control with room: specifications several times as long, or rows whose input fails a rule only by a character or digit count, which is the one kind reading missed here. For that kind a format check by script costs nothing and needs no model."
+    },
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "`read` passed 34 of 36 tasks and `returned` 36 of 36: two gains, no loss, where the plan asks for four. Both gains are rows whose identifier is one digit short. `returned` passed all eight false-error tasks. All 36 `table` marks are invalid by the registered grader: three of the four replies put prose with a bracketed value before the answer, and the grader reads the first array. Read by hand, those three replies decide 25 of 27 rows correctly; the fourth holds a tool call and no answer.",
+      "next": "No build-stage trial. A screen that could show a gain needs a control with room: specifications several times as long, or rows whose input fails a rule only by a character or digit count, which is the one kind reading missed here. For that kind a format check by script costs nothing and needs no model."
+    },
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "`read` passed 33 of 36 tasks and `returned` 36 of 36: three gains, no loss, where the plan asks for four. Two gains are rows whose identifier is one digit short and one is a row whose end date is a Saturday. `returned` passed all eight false-error tasks. The whole-table call passed 35 of 36.",
+      "next": "No build-stage trial. A screen that could show a gain needs a control with room: specifications several times as long, or rows whose input fails a rule only by a character or digit count, which is the one kind reading missed here. For that kind a format check by script costs nothing and needs no model."
+    },
+    "openrouter-mistral-contributor/mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "`read`, `returned` and `table` each passed 36 of 36 tasks, so the control left nothing to gain.",
+      "next": "No build-stage trial. A screen that could show a gain needs a control with room: specifications several times as long, or rows whose input fails a rule only by a character or digit count, which is the one kind reading missed here. For that kind a format check by script costs nothing and needs no model."
+    }
+  },
+  "finding": "The rule in the plan is met by no model. Reading the row alone already decided 137 of 144 jobs correctly, so the most a model could gain was three tasks; with the returned value all 144 were correct, with no loss and at no higher cost ($0.032 against $0.037 for the four models). The 32 false-error jobs, where a defective implementation wrongly reports a validity error, were all decided for the row in both arms. Six of the seven misses by reading are rows whose identifier is one digit short. The whole-table call missed one input-side row in 36 valid verdicts on them from three models, so the table review that was silent on such rows in the offline records is not silent here.",
+  "next": "No build-stage trial. A screen that could show a gain needs a control with room: specifications several times as long, or rows whose input fails a rule only by a character or digit count, which is the one kind reading missed here. For that kind a format check by script costs nothing and needs no model."
+}
