@@ -1,9 +1,10 @@
 // The Cursor adapter. It runs the hook code of the Claude Code adapter with the settings below.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkStoreFile, isPathInsideDir, writeFileAtomic } from '../../packs/local-files.mjs';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
 import { CURSOR_TOOLS } from './observations.mjs';
 
@@ -46,6 +47,10 @@ const isOwn = ({ command } = {}) => /[\\/]adapters[\\/]cursor[\\/]hook\.mjs['"]/
  */
 export function writeCursorHooks(file, { hookPath = HOOK_PATH, platform = process.platform } = {}) {
   if (typeof file !== 'string' || !isAbsolute(file)) throw new TypeError('The path of hooks.json must be absolute');
+  // The setup command targets .cursor/hooks.json under the chosen project or home directory.
+  const dir = dirname(file);
+  if (!isPathInsideDir(dir, dirname(dir))) throw new Error(`Refused to write hooks outside ${dirname(dir)}: ${file}`);
+  checkStoreFile(file);
   let config = { version: 1, hooks: {} };
   try {
     config = JSON.parse(readFileSync(file, 'utf8'));
@@ -62,6 +67,5 @@ export function writeCursorHooks(file, { hookPath = HOOK_PATH, platform = proces
   for (const [event, entry] of Object.entries(own)) {
     hooks[event] = [...(hooks[event] ?? []).filter((item) => !isOwn(item)), entry];
   }
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ ...config, hooks }, null, 2)}\n`);
+  writeFileAtomic(file, `${JSON.stringify({ ...config, hooks }, null, 2)}\n`);
 }

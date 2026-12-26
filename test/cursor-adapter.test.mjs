@@ -2,9 +2,9 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { readClaudeCall, readClaudeResult } from '../src/adapters/claude-code/observations.mjs';
 import { HOOK_PATH, readCursorPayload, writeCursorHooks } from '../src/adapters/cursor/index.mjs';
@@ -192,6 +192,27 @@ describe('writeCursorHooks', () => {
     assert.equal(hooks.stop[0].command, './mine.sh');
     assert.ok(hooks.stop[1].command.includes(HOOK_PATH));
     assert.equal(hooks.preToolUse.length, 1);
+  });
+
+  it('refuses a .cursor link that would create hooks outside the project', { skip: process.platform === 'win32' }, (t) => {
+    const file = folder(t);
+    const external = dirname(folder(t));
+    mkdirSync(external);
+    symlinkSync(external, dirname(file));
+    assert.throws(() => writeCursorHooks(file), /outside/);
+    assert.equal(existsSync(join(external, 'hooks.json')), false);
+  });
+
+  it('leaves a linked hooks file and its target untouched', { skip: process.platform === 'win32' }, (t) => {
+    const file = folder(t);
+    mkdirSync(dirname(file));
+    const target = join(dirname(file), 'other.json');
+    const original = '{"version":1,"hooks":{}}';
+    writeFileSync(target, original);
+    symlinkSync(target, file);
+    assert.throws(() => writeCursorHooks(file), /symlinks/);
+    assert.equal(realpathSync(file), realpathSync(target));
+    assert.equal(readFileSync(target, 'utf8'), original);
   });
 
   it('changes nothing when it cannot read the file', (t) => {
