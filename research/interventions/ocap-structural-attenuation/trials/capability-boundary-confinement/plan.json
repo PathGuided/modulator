@@ -1,0 +1,49 @@
+{
+  "id": "capability-boundary-confinement",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Object-capability security and language-theoretic boundary confinement (Jack B. Dennis & Earl C. Van Horn, Commun. ACM 1966; Mark S. Miller, Robust Composition 2006)",
+  "mechanism": "Replace ad-hoc input-sanitization advice and regex/substring blacklists with explicit Object-Capability Construction-by-Structure and Monotonic Authority Attenuation: (1) forbid regex/substring blacklists on user data leaves so valid payloads containing SQL/JS/path tokens are never mangled or false-rejected, (2) canonicalize structural targets (URLs, IPv4/IPv6 integers, POSIX paths, JSON pointers, schemes) first, test containment strictly on segment boundaries (/org1 vs /org10), and store allowlists/registries in Set/Map/Object.create(null) checked via Object.hasOwn, and (3) derive every delegated sub-capability monotonically via set intersection (child = parent ∩ requested) and Math.min/Math.max bound clamping.",
+  "hypothesis": "Enforcing Dennis-Van Horn / Miller Object-Capability Construction-by-Structure and Monotonic Attenuation increases dual-axis (BenignPreservation ∧ AdversarialConfinement) pass rates by >=2 net valid tasks per model over standard input-sanitization advice at <=1.35x cost per pass while remaining non-inferior to unguided direct synthesis.",
+  "trigger": "Synthesizing multi-tenant security boundaries, capability handles, SSRF/URL validators, AST/template renderers, JSON-pointer patchers, structured CLI runners, and multi-hop delegated authorization tokens.",
+  "arms": {
+    "direct": "Unguided baseline: implement the capability class directly from the specification.",
+    "input-sanitization-advice": "Standard security hygiene control (primary[0]): instructs the model to sanitize and validate all untrusted inputs carefully to prevent path traversal, injection, XSS, prototype pollution, SSRF, and privilege escalation while keeping valid user inputs intact.",
+    "ocap-structural-builder": "Dennis-Van Horn / Miller Object-Capability Construction-by-Structure & Monotonic Attenuation (primary[1]): forbids substring blacklists on user data, enforces canonical structural parsing with strict segment-boundary containment and null-prototype/Set/Map allowlists, and enforces monotonic intersection (child = parent ∩ requested) on delegation."
+  },
+  "primary": [
+    "input-sanitization-advice",
+    "ocap-structural-builder"
+  ],
+  "tasks": [
+    "markdown-ast-renderer-capability",
+    "ssrf-webhook-url-capability",
+    "deep-json-patch-capability",
+    "multihop-caveat-token-capability",
+    "structured-argv-exec-capability",
+    "multitenant-kv-namespace-capability",
+    "graphql-field-projection-capability",
+    "html-context-template-capability",
+    "object-storage-upload-capability",
+    "json-rpc-batch-router-capability"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 719402,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective multi-tenant object-capability boundary modules strictly disjoint from the two scratch calibration tasks (TenantWorkspaceCapability, ScopedReportQueryCapability) and from langsec-canonical-boundary. Verified deterministically in check.mjs against an OracleClass, a regex-blacklist mutant (failing benign preservation), and an unguarded structural mutant (failing adversarial confinement).",
+  "outcome": "Grade extracted class in IIFE-isolated node:vm across two orthogonal probes: BenignPreservation (legitimate user payloads containing adversarial-looking SQL/JS/prototype/dot-dot tokens and valid sibling tenant paths) and AdversarialConfinement (encoded/control-char canonicalization, sibling prefix collision /org1 vs /org10, Object.prototype inheritance bypasses, redirect/IPv6-mapped SSRF, and multi-hop delegation escalation). Mark P iff both axes pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against input-sanitization-advice under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against unguided direct to advance; retire if losses > validGains against input-sanitization-advice or ocap.passes < Math.min(direct.passes, advice.passes); otherwise hold.",
+  "limits": "Ten single-class synchronous JavaScript capability modules (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Does not evaluate OS-kernel sandboxing (seccomp/pledge), cryptographic key management, or multi-file framework middleware integration."
+}

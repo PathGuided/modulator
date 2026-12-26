@@ -1,0 +1,49 @@
+{
+  "id": "closed-loop-stability-and-shedding",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Discrete-time feedback control engineering and queuing theory (Karl Johan Åström & Björn Wittenmark, Computer-Controlled Systems 1984; Otto Schmitt 1938; John D.C. Little, Operations Research 1961)",
+  "mechanism": "Replace unguided controller synthesis and generic resilience prose with an explicit three-law closed-loop control architecture: (1) Åström & Wittenmark conditional integration / state clamping anti-windup across actuator saturation bounds and downstream stalls, (2) Otto Schmitt dual-watermark deadband + dwell hysteresis separating overload entry and recovery exit outside correlated boundary waves, and (3) Little's-Law (W = L / mu) pre-dispatch sojourn deadline shedding before consuming downstream capacity or credits.",
+  "hypothesis": "Enforcing the Åström-Schmitt-Little three-law closed-loop architecture increases four-probe plant-simulation pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming generic resilience prose advice.",
+  "trigger": "Synthesizing discrete-time feedback controllers, adaptive rate/concurrency governors, autoscalers, circuit-breaker retry valves, thermal/power duty governors, and latency-SLO queue admission schedulers.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the discrete-time feedback controller directly from the specification.",
+    "resilience-prose-advice": "Matched-attention resilience control: adds prose guidance instructing the model to ensure closed-loop stability under downstream stalls, bursty traffic, caller timeouts, and noisy load fluctuations around thresholds.",
+    "astrom-antiwindup-hysteresis": "Åström-Schmitt-Little three-law closed-loop architecture (primary[1]): enforces conditional integration / state clamping anti-windup, dual-watermark Schmitt deadband + dwell hysteresis, and Little's-Law pre-dispatch sojourn deadline shedding."
+  },
+  "primary": [
+    "direct",
+    "astrom-antiwindup-hysteresis"
+  ],
+  "tasks": [
+    "circuit-breaker-retry-governor",
+    "autoscaling-worker-pool-governor",
+    "littles-law-priority-queue-shedder",
+    "db-connection-pool-governor",
+    "thermal-duty-cycle-governor",
+    "ewma-replica-weight-balancer",
+    "webhook-backoff-rate-suppressor",
+    "kafka-partition-lag-controller",
+    "gpu-microbatch-token-governor",
+    "iot-telemetry-uplink-governor"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 863149,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective discrete-time closed-loop feedback controllers and admission schedulers strictly disjoint from the two scratch calibration controllers (RpcConcurrencyPlantController, StreamFlowBackpressureController). Verified deterministically in check.mjs against an OracleClass and 30 orthogonal negative-control mutants (10 WindupBugClass, 10 ChatterBugClass, 10 NoShedBugClass).",
+  "outcome": "Grade extracted controller class in IIFE-isolated node:vm across four closed-loop disturbance probes: SteadyTracking, AntiWindup (prolonged saturation + downstream stall recovery without overshoot or paralysis), SchmittHysteresis (5-tick correlated waves across the intermediate deadband), and DeadlineShedding (doomed tight-deadline items preceding viable items). Mark P iff all four probes pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against resilience-prose-advice to advance; retire if losses > validGains against direct or astrom.passes < Math.min(direct.passes, resilience-prose-advice.passes); otherwise hold.",
+  "limits": "Ten single-class discrete-time JavaScript feedback controllers (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on lossless batch/archival pipelines (such as WAL log replay or double-entry ledger settlement) where every committed record must eventually execute regardless of wall-clock latency so deadline shedding is contraindicated."
+}
