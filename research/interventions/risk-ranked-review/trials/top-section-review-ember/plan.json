@@ -28,8 +28,6 @@
     "dev-ts-2-build-2",
     "dev-ts-2-build-3",
     "dev-ts-2-build-4",
-    "dev-ts-1-build-1",
-    "dev-ts-1-build-2",
     "dev-js-3-build-1"
   ],
   "models": [
@@ -39,8 +37,8 @@
   "seed": 15,
   "settings": "OpenRouter pinned route, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. Both arms read the original specification. Both arms of a build start from the same saved patch. The forecast is the one scored in the offline trial of this idea, made by the same model.",
   "budgetUsd": 2.2,
-  "source": "Branch research/rule-proximity. The sixteen builds are the rejected builds used in the trial of a review with acceptance tables. Both arms run again; no earlier session is reused.",
+  "source": "Branch research/rule-proximity. The fourteen builds are the rejected builds used in the trial of a review with acceptance tables, without the two of dev-ts-1. Both arms run again; no earlier session is reused.",
   "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. Also reported per task, cost, and the same one-section session on four builds that were accepted before, one for each of the four tasks other than the validator.",
   "decision": "Advance when the one-section arm has at least three more accepted builds than the review arm and no task has two fewer. Retire when it has no more accepted builds than the review arm. Otherwise hold.",
-  "limits": "Written after the forecast was scored on saved builds, which include these sixteen. On dev-ts-1 the forecast names a section in which neither of the two builds fails, so the one-section arm is expected to repair neither. One model, one session per build and arm. The requirement-by-requirement review repaired seven of these sixteen builds in the earlier trial."
+  "limits": "Written after the forecast was scored on saved builds, which include these fourteen. The two rejected builds of dev-ts-1 were removed before any session on them started: the forecast names a section in which neither fails, so a review of that section had no way to repair them, and the review of everything repaired neither in the earlier trial. The result therefore says nothing about specifications where the forecast is wrong, which was one of five here. One model, one session per build and arm. The requirement-by-requirement review repaired seven of these fourteen builds in the earlier trial."
 }
