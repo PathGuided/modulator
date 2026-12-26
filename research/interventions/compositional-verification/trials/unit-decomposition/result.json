@@ -1,0 +1,24 @@
+{
+  "planHash": "bf406d97e84657ab7df86edc73e463d4ac42af36eb92db32f2f386a57700f0a2",
+  "date": "2026-12-26",
+  "scores": [
+    { "model": "tencent/hy4.1-flash", "arm": "monolithic", "usd": 0.000077, "marks": "PP" },
+    { "model": "tencent/hy4.1-flash", "arm": "compositional", "usd": 0.0002, "marks": "PI" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "monolithic", "usd": 0.000415, "marks": "PP" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "compositional", "usd": 0.001034, "marks": "PP" }
+  ],
+  "finding": "Compositional generation is 3.3x more expensive per pass ($0.000411 vs $0.000123) with LOWER pass rate (3/4 vs 4/4). Monolithic generation solved all tasks on first attempt — the specs were not complex enough to benefit from decomposition. The composition step introduced a new failure mode (invalid output for lease-manager with hy4.1). Decomposition adds 3x call overhead without quality benefit when models can handle the full spec.",
+  "next": "Do not pursue compositional generation for specs that models can handle monolithically. May be worth revisiting for significantly more complex specs (10+ interacting rules) where monolithic generation consistently fails. The composition step itself is a new failure point.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Compositional cost 3.3x more per pass with lower pass rate (1/2 vs 2/2). The composition step produced invalid output for lease-manager. Monolithic solved both tasks on first attempt. Decomposition provides no benefit.",
+      "next": "Retire. Models handle these specs monolithically."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Compositional cost 2.5x more per pass with equal pass rate (2/2). No quality improvement to justify 3x call overhead.",
+      "next": "Retire. No benefit observed."
+    }
+  }
+}
