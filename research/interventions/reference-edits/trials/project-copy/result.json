@@ -1,0 +1,48 @@
+{
+  "planHash": "032eac804e396a2a2847d04f37ed92d1adcae9c157a213d87b99de593f558212",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "literal",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004663972,
+      "elapsedMs": 31625
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reference",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002369202,
+      "elapsedMs": 17373
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "literal",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002267275,
+      "elapsedMs": 78412
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "reference",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001189341,
+      "elapsedMs": 45473
+    }
+  ],
+  "finding": "Both tools produced all twelve correct patches on each model. On each route the reference tool was cheaper on eleven tasks and met the efficiency rule. The accuracy comparison remains inconclusive.",
+  "next": "Check whether the savings survive mixed edits that also require writing new values.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Both tools passed 12/12. Cost per pass dropped 49.2%. Only event-names cost more with references.",
+      "next": "Check whether the savings survive mixed edits that also require writing new values."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both tools passed 12/12. Cost per pass dropped 47.5%. Only editor-theme cost more with references.",
+      "next": "Check whether the savings survive mixed edits that also require writing new values."
+    }
+  }
+}

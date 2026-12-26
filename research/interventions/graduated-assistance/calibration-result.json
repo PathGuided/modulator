@@ -1,0 +1,43 @@
+{
+  "commit": "9187c5a",
+  "planHash": "d94a1552a110c1e63bc5fa189d5d59849e1556f75a0fe51b811709f4736a3431",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "marks": "PCPP",
+      "usdByTask": [
+        0.00020636,
+        0.00289695,
+        0.0028203,
+        0.0010381
+      ],
+      "turnsByTask": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "marks": "PCCC",
+      "usdByTask": [
+        0.00012665,
+        0.001137265,
+        0.002097236,
+        0.001137475
+      ],
+      "turnsByTask": [
+        1,
+        1,
+        2,
+        1
+      ]
+    }
+  ],
+  "totalUsd": 0.011460336,
+  "eligible": [],
+  "decision": "stop",
+  "finding": "Ember passed three controls and Flash passed one. All four remaining assignments ended at the output limit, including the only second attempt. Neither model had a final F, so the gate stopped the study before either received a strategy hint."
+}
