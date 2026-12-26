@@ -13,12 +13,14 @@ A rule can have several labels. Consider “When changing a Django model, leave 
 | O · opinion | Could competent teams reasonably choose opposite styles? | [Opinion packs](https://github.com/PathGuided/modulator/pull/215) offer six explicit choices. A user can select functional JavaScript without making every TypeScript project adopt that style. |
 | P · project | Who decides the command, approval or boundary? | Keep the decision in the project's trusted pack. The [evaluation suite](https://github.com/PathGuided/modulator/pull/216) exercises two incompatible pytest policies on the same change. |
 
+The [placement table](placement.tsv) separates project decisions from runtime help for each of the 59 topics. A source label describes the original concern. The suggested placement names the most useful place to address it. Use the [trial history](../trials/agents.md#where-would-modulator-add-value) to inspect related rules, proposed checks and results.
+
 ### Decide whether to ship a rule
 
 1. Inspect the source passage, surrounding lines and contrary examples. Identify the behavior, condition, exception and owner. Count both projects and distinct wordings. A template repeated across a hundred projects may represent one author's idea.
 2. Write a positive fixture, a close negative and a conflicting local policy. For a Next.js reminder, try the route, a sibling package with no Next.js dependency and a utility outside the route tree. Prefer silence when ownership is unclear.
 3. Choose the smallest intervention that could work. Use a reminder for judgment calls. Require checkable evidence before blocking completion. A passing process alone cannot establish what the tests covered.
-4. Compare the same task without guidance, with an upfront instruction, with a timely reminder and with enforcement. Inspect first choices, recovered violations, unnecessary interruptions, extra tokens and completed work. Test on unseen projects before proposing a default. A frequent request is evidence of developer interest. It tells us little about how often an agent would fail unaided.
+4. First keep the project’s AGENTS.md and other rules fixed and vary only the new intervention. Separately compare delivery timing, alternate wording and enforcement when relevant. Inspect first choices, recovered violations, unnecessary interruptions, extra tokens and completed work. Test on unseen projects before proposing a default. A frequent request is evidence of developer interest. It tells us little about how often an agent would fail unaided.
 
 ## Replay the analysis
 

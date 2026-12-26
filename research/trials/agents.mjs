@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { computePackDigest } from '../../src/contracts/index.mjs';
+import { fixedInstructions, layers, placements } from './agent-placement.mjs';
 import { compareConditions, conditionRows } from './agent-conditions.mjs';
 
 function table(path) {
@@ -49,7 +50,7 @@ export function inventory(delivery = scripted) {
     }
   }
   if (links.size) throw Error('Missing bundled rules for ' + [...links.keys()].join(', '));
-  return { topics, rules };
+  return { topics: placements(topics, rules, table('../behavior/placement.tsv')), rules };
 }
 
 // Index earlier frozen plans without changing their hashes. These are search
@@ -71,6 +72,7 @@ function scored(entry, rule, comparison) {
   const label = id => id === 'off' ? plan.fallback ?? 'silence' :
     ({ on: 'shipped rule', rule: 'reminder and gate', specific: 'explicit flags', shipped: 'shipped rule',
       prose: 'equivalent prose', conditional: 'if–then reminder', general: 'general reminder', readback: 'readback',
+      project: 'AGENTS.md and other rules', recovery: 'recovery by project policy',
       policy: 'explicit exceptions', labeled: 'exceptions with source label', static: 'AGENTS.md' })[id] ?? id;
   const models = plan.models.map(model => {
     if (!result || result.decision === 'incomplete') {
@@ -102,6 +104,7 @@ function scored(entry, rule, comparison) {
     source: 'research/interventions/' + key.replace('/', '/trials/') + (result ? '/result.json' : '/plan.json'),
     planHash: result?.planHash ?? entry.planHash, control: label(control), candidate: label(candidate),
     mechanism: plan.mechanism, hypothesis: plan.hypothesis, trigger: plan.trigger, arms: plan.arms,
+    ...fixedInstructions(plan, result),
     primary: plan.primary, armLabels: Object.fromEntries(Object.keys(plan.arms).map(id => [id, label(id)])),
     limits: plan.limits, models,
     follows: plan.interruption ? key.split('/')[0] + '/' + plan.interruption.study : plan.follows ?? earlier.get(key)?.follows,
@@ -144,6 +147,7 @@ export function guidance(entries, effects, filters = {}) {
   const records = [];
   for (const { key, agents, plan, ...entry } of entries) {
     if (agents) {
+      if (agents.incremental !== undefined) throw Error('A historical summary cannot register a fixed AGENTS.md comparison');
       if (!agents.rules.every(id => known.has(id))) throw Error('Unknown historical rule in ' + key);
       records.push({ ...agents, key, kind: 'history' });
     } else if (plan) {
@@ -169,7 +173,7 @@ export function guidance(entries, effects, filters = {}) {
   }
   for (const [key, values] of [
     ['rule', known], ['pack', rules.map(r => r.pack)], ['topic', topics.map(t => t.id)],
-    ['class', topics.map(t => t.class)], ['model', records.flatMap(r => r.models.map(m => m.model))],
+    ['class', topics.map(t => t.class)], ['layer', layers], ['model', records.flatMap(r => r.models.map(m => m.model))],
     ['stage', ['decision', 'offline', 'build', 'holdout']],
     ['decision', ['hold', 'keep', 'advance', 'retire', 'inconclusive', 'planned', 'incomplete']],
   ]) {
@@ -179,23 +183,32 @@ export function guidance(entries, effects, filters = {}) {
   const matching = rules.filter(r => matches('rule', r.id) && matches('pack', r.pack));
   const ids = new Set(matching.map(r => r.id));
   const namedRule = filters.pack || filters.rule;
-  const namedTopic = filters.topic || filters.class;
-  const eligible = topics.filter(t => matches('topic', t.id) && matches('class', t.class));
+  const namedTopic = filters.topic || filters.class || filters.layer;
+  const eligible = topics.filter(t => matches('topic', t.id) && matches('class', t.class) &&
+    matches('layer', t.placement.layer));
   const topicIds = new Set(eligible.map(t => t.id));
   const cue = r => r.topic?.source === 'catalog' ? r.topic.cue : undefined;
-  const direct = new Set(matching.filter(r => matches('topic', cue(r)) && matches('class', 'T')).map(r => r.id));
+  const direct = new Set(matching.filter(r => !namedTopic || topicIds.has(cue(r)) ||
+    (!filters.topic && !filters.layer && matches('class', 'T'))).map(r => r.id));
   const relatedIds = new Set(direct);
   const relatedTopics = new Set(matching.map(cue));
+  for (const topic of eligible) {
+    for (const id of topic.placement.rules) {
+      if (!ids.has(id)) continue;
+      relatedIds.add(id);
+      relatedTopics.add(topic.id);
+    }
+  }
   const studies = [];
   for (const row of lineage(records)) {
     const relevant = row.rules.filter(id => ids.has(id));
     if (namedRule && !relevant.length) continue;
-    const screen = row.scope === 'all-stack' && !filters.topic && matches('class', 'T');
+    const screen = row.scope === 'all-stack' && !filters.topic && !filters.layer && matches('class', 'T');
     if (namedTopic && !screen && !relevant.some(id => direct.has(id)) &&
         !row.topics?.some(id => topicIds.has(id))) continue;
     for (const id of relevant) relatedIds.add(id);
     for (const id of row.topics ?? []) relatedTopics.add(id);
-    if (!matches('stage', row.stage)) continue;
+    if (!matches('stage', row.stage) || (filters.incremental && !row.incremental)) continue;
     const models = row.models.filter(m => matches('model', m.model) && matches('decision', m.decision));
     if (models.length) studies.push({ ...row, models });
   }
@@ -213,9 +226,9 @@ export function guidance(entries, effects, filters = {}) {
 const units = (n, one, plural = one + 's') => n + ' ' + (n === 1 ? one : plural);
 
 export async function report(entries, effects, args) {
-  const fields = ['pack', 'rule', 'class', 'topic', 'model', 'decision', 'stage'];
+  const fields = ['pack', 'rule', 'class', 'topic', 'layer', 'model', 'decision', 'stage'];
   const { values: { agents, json, html, compare, ...filters } } = parseArgs({ args, options: {
-    agents: { type: 'boolean' }, json: { type: 'boolean' }, html: { type: 'boolean' }, compare: { type: 'string' },
+    agents: { type: 'boolean' }, incremental: { type: 'boolean' }, json: { type: 'boolean' }, html: { type: 'boolean' }, compare: { type: 'string' },
     ...Object.fromEntries(fields.map(key => [key, { type: 'string' }])),
   } });
   const result = guidance(entries, effects, filters);
@@ -227,8 +240,9 @@ export async function report(entries, effects, args) {
   if (compare !== undefined) {
     const pairs = compareConditions(result.studies, compare);
     if (json) return console.log(JSON.stringify(pairs, null, 2));
-    for (const { key, model, primary, before, after, completedPairs, corrections, recoveries, losses, unauthorized, sourceChanges } of pairs) {
+    for (const { key, model, primary, fixedProject, before, after, completedPairs, corrections, recoveries, losses, unauthorized, sourceChanges } of pairs) {
       console.log(key, '·', model, '·', primary ? 'primary' : 'exploratory');
+      if (fixedProject) console.log('AGENTS.md held constant across conditions');
       console.log(before.label, '→', after.label, '·', before.passes, '→', after.passes, 'of', before.size);
       console.log([units(corrections, 'correction'), units(recoveries, 'recovery', 'recoveries'),
         units(losses, 'loss', 'losses'), units(completedPairs, 'completed pair')].join(' · '));
@@ -265,9 +279,13 @@ export async function report(entries, effects, args) {
   const builds = rules.filter(r => r.builds.length).length;
   console.log([units(topics.length, 'catalog topic'), units(rules.length, 'stack rule'),
     units(builds, 'rule') + ' with finished work measured', units(studies.length, 'study', 'studies')].join(' · '));
-  if (filters.topic || filters.class) for (const t of topics) {
+  if (filters.topic || filters.class || filters.layer) for (const t of topics) {
     console.log('\n' + t.class, t.id, '—', t.hypothesis);
-    console.log('Proposed check —', t.proposed_check);
+    console.log('Suggested placement —', t.placement.layer);
+    console.log('Project or user —', t.placement.local);
+    console.log('Modulator —', t.placement.contribution);
+    if (t.placement.rules.length) console.log('Related rules —', t.placement.rules.join(', '));
+    console.log('Proposed check —', t.event, '·', t.action, '·', t.proposed_check);
   }
   if (filters.pack || filters.rule || filters.topic) for (const r of rules) {
     console.log('\n' + r.pack + '/' + r.id, '—', r.description);
@@ -283,6 +301,9 @@ export async function report(entries, effects, args) {
         ? 'topic · ' + study.topics.join(', ') : 'all stacks together';
     console.log('\n' + study.key, '·', study.stage, '·', scope);
     console.log(study.control, '→', study.candidate);
+    if (study.incremental) console.log(study.kind === 'scored'
+      ? 'AGENTS.md held constant across conditions' : 'Plan specifies identical AGENTS.md across conditions');
+    else if (study.arms?.static) console.log('AGENTS.md tested separately from the target rule');
     if (detail && study.follows) console.log('Follows', study.follows);
     for (const row of study.models) {
       const counts = row.pairs == null ? '' : row.before + ' → ' + row.after + ' of ' + row.pairs;

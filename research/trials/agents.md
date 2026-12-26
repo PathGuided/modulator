@@ -17,6 +17,39 @@ To browse the complete history, redirect `node research/trials/registry.mjs --ag
 
 The last command returns the inventory and matching model observations. Rule and pack searches keep unmeasured rules visible. A model, stage or decision filter narrows the evidence for each rule. An empty result under a filter says nothing about other models or studies. Model names match the recorded route exactly. Some early studies lack a precise route.
 
+## Where would Modulator add value?
+
+Keep project instructions intact. Start with a failure that still occurs when the project already explains what to do. Write down who owns the decision, what the host can observe and the smallest helpful action. For example, a project decides whether to reproduce a saved Python environment. A stack rule can recognize a stale lock and explain the available choices. The diagnostic alone cannot grant permission to update it.
+
+Use **Source topics** in the browser or query the [placement recommendations](../behavior/placement.tsv) from the checkout root.
+
+```sh
+node research/trials/registry.mjs --agents --topic lockfile
+node research/trials/registry.mjs --agents --topic functional-design
+node research/trials/registry.mjs --agents --layer universal
+node research/trials/registry.mjs --agents --incremental --json
+```
+
+| Suggested placement | What it contributes |
+| --- | --- |
+| `universal` | A check that applies across stacks, such as comparing the last verification with later edits. |
+| `stack` | Evidence from the owning package, version, file or diagnostic. |
+| `team` | A project-specific runtime check when the repository explicitly supplies the policy in a trusted pack. |
+| `preference` | An opt-in choice such as functional JavaScript. Opinion packs use stack precedence. |
+| `project` | Keep the guidance in the project, conversation or existing formatter when another intervention has little to add. |
+
+Only universal, stack and team are [runtime precedence layers](../../README.md#how-modulator-intervenes). The `--layer` filter selects proposed placements. The earlier `--class` filter describes the source hypothesis. For instance, protecting generated files is a portable concern, but identifying a generated file often needs stack evidence. The browser shows the proposed check and the shipped rule’s actual event and action separately.
+
+Each [topic](../behavior/catalog.tsv) has one recommendation, a local decision, a possible contribution and optional related rules. In the placement table, `@catalog` uses the existing [stack mapping](../behavior/verification/topics.tsv) and `-` means there is no direct pack reference. A related rule can cover just part of the problem. Linking it never turns a topic result into single-rule evidence or activates a pack.
+
+### Measure the added benefit
+
+Keep AGENTS.md, the task, the host, other rules and the model fixed. Compare the same project with and without one runtime intervention. Include a case where local policy reverses the correct action. Record wrong turns, completed work, lost passes, file changes and all charges. A separate AGENTS.md condition can help study delivery timing. It cannot establish how much the intervention adds when the same file is already present.
+
+For a prospective single-rule plan, use `ruleId`, supply the common **publishable fixture** as `projectInstructions`, and register `"incremental": {"base":"project","candidate":"recovery"}` with the same IDs in `primary`. The first arm has empty text for the target rule. The other arms keep the same project instructions. Verify the actual delivered instructions on every session, including cutoffs. In every score row store `sessionsWithInstructions` and `instructionHash`, the lowercase SHA-256 of the exact UTF-8 fixture including its final newline. Keep raw request evidence private. The registry checks these summaries against the plan. It cannot inspect the original requests.
+
+`--incremental` selects these registered comparisons. Unmeasured rules remain in the inventory. Check the study status before counting results. `--compare` can still show other pairings within the study and identifies a fixed file using `fixedProject` in JSON.
+
 ## Change the baseline
 
 In the offline report, select a scored trial, open its conditions and change **Compare against**. The highlighted row is the baseline. Each other row compares the same assignments on the same model. Use the short condition IDs under the names for the terminal commands.

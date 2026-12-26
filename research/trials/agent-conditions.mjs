@@ -112,6 +112,7 @@ export function compareConditions(studies, selection) {
       };
       output.push({
         key: study.key, stage: study.stage, scope: study.scope, model, primary,
+        ...(study.incremental && { fixedProject: true }),
         before: summary(from), after: summary(to), ...get(to).comparisons[from],
         limits: study.limits, source: study.source,
       });

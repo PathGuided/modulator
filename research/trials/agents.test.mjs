@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { computePackDigest } from '../../src/contracts/index.mjs';
 import { historyRecord, replicationRows, validateCounts } from './agent-history.mjs';
 import { guidance, inventory } from './agents.mjs';
+import { fixedInstructions, placements } from './agent-placement.mjs';
 import { compareConditions } from './agent-conditions.mjs';
 import { digest, studies } from './registry.mjs';
 import { catalog, stackEffects } from './stack-effects.mjs';
@@ -182,4 +184,51 @@ test('scripted delivery is tied to its pack digest and cannot add model evidence
   assert.deepEqual(rule.direct, []);
   assert.deepEqual(studies, []);
   assert.equal(lookup({ ...record, packDigest: 'sha256:' + 'a'.repeat(64) }), undefined);
+});
+
+// node --test --test-name-pattern='placement advice' research/trials/agents.test.mjs
+test('placement advice can cross catalog classes and link rules without crediting their results', () => {
+  const { topics, studies } = guidance(records, effects, { topic: 'generated-output', layer: 'stack' });
+  const [{ class: kind, placement }] = topics;
+  assert.equal(kind, 'U');
+  assert(placement.rules.includes('go-generated-edit'));
+  assert(!studies.some(s => s.rules.includes('go-generated-edit')));
+  const policy = guidance([], [], { topic: 'commit-authority', rule: 'git-stage-review' });
+  assert.equal(policy.topics[0].placement.layer, 'team');
+  assert.deepEqual(policy.rules[0].builds, []);
+  const preference = guidance([], [], { topic: 'functional-design', layer: 'preference' });
+  assert.deepEqual(preference.topics[0].placement.rules, ['prefer-functional-js']);
+  assert.deepEqual(preference.rules, []);
+  const flutter = guidance([], [], { topic: 'flutter-check' });
+  assert.deepEqual(flutter.topics[0].placement.rules, flutter.rules.map(r => r.id));
+  assert.throws(() => guidance([], [], { layer: 'unknown' }), /Unknown layer/);
+  const row = { id: 'example', layer: 'team', local: 'Owner', contribution: 'Reminder', rules: '-' };
+  assert.throws(() => placements([row], [], []), /Missing placement/);
+  assert.throws(() => placements([row], [], [row, row]), /repeated placement/);
+  assert.throws(() => placements([row], [], [{ ...row, rules: 'missing' }]), /Invalid rule links/);
+});
+
+// node --test --test-name-pattern='fixed project instructions' research/trials/agents.test.mjs
+test('fixed project instructions require the registered control and matching delivery in every arm', () => {
+  const history = structuredClone(records.find(r => r.key === 'agents-guidance/cargo-actions'));
+  history.agents.incremental = { base: 'project', candidate: 'recovery' };
+  assert.throws(() => guidance([history], [], { incremental: true }), /historical summary/);
+  const previous = records.find(r => r.key === 'uv-environment/uv-source-ember');
+  assert.deepEqual(fixedInstructions(previous.plan, previous.result), {});
+  const projectInstructions = 'Keep existing project instructions.\n';
+  const incremental = { base: 'project', candidate: 'recovery' };
+  const plan = { ...previous.plan, ruleId: 'uv-lock-stale', id: 'example', primary: ['project', 'recovery'],
+    follows: undefined, incremental, projectInstructions, arms: { project: '', recovery: 'Check the project policy.' } };
+  const view = guidance([{ key: 'sample/example', plan }], [], { incremental: true });
+  assert.deepEqual(view.studies[0].incremental, incremental);
+  assert.deepEqual(view.rules.find(r => r.id === plan.ruleId).builds, []);
+  const alternate = { key: previous.key, plan: { ...previous.plan, follows: undefined } };
+  assert.deepEqual(guidance([alternate], [], { incremental: true }).studies, []);
+  const hash = createHash('sha256').update(projectInstructions).digest('hex');
+  const scores = plan.primary.map(arm => ({ arm, instructionHash: hash, sessionsWithInstructions: plan.tasks.length }));
+  assert.equal(fixedInstructions(plan, { scores }).projectInstructions, projectInstructions);
+  assert.throws(() => fixedInstructions({ ...plan, primary: ['recovery', 'project'] }), /registered rule/);
+  assert.throws(() => fixedInstructions({ ...plan, projectInstructions: projectInstructions.trim() }, { scores }), /delivery/);
+  scores[1].sessionsWithInstructions--;
+  assert.throws(() => fixedInstructions(plan, { scores }), /delivery/);
 });
