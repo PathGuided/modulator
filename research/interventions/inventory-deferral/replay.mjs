@@ -8,7 +8,7 @@ import {read,routes,batches,expand} from './revisions.mjs';
 const pass=row=>row.mark==='P';
 const count=(xs,f)=>xs.filter(f).length;
 
-function sequence(job,initialRows,fresh,waves) {
+export function sequence(job,initialRows,fresh,waves) {
   const matches=r=>r.model===job.model && r.task===job.task;
   const inventory=initialRows.find(r=>matches(r) && r.arm==='inventory');
   const direct=initialRows.find(r=>matches(r) && r.arm==='direct');
@@ -36,7 +36,7 @@ function report(rows) {
     unanswered:count([...errors],c=>c==='?')};
 }
 
-function compare(rows) {
+export function compare(rows) {
   const base=rows.filter(r=>r.arm==='direct');
   const cached=rows.filter(r=>r.arm==='reuse');
   const direct=report(base),reuse=report(cached);

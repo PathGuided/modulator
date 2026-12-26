@@ -16,7 +16,7 @@ function report(rows) {
     invalid:count(rows,r=>r.mark==='I'),cutoffs:count(rows,r=>r.mark==='C')};
 }
 
-function validate(row,pin,provider) {
+export function validate(row,pin,provider,options=selections(row.task),rule=accepts) {
   const {model,arm,mark,task,call,errors,deferred,unsafe,overblocked}=row;
   assert.equal(model,call.model);
   assert.equal(pin,call.pin);
@@ -33,8 +33,8 @@ function validate(row,pin,provider) {
   }
   assert.match(errors,/^[.AR]{7}$/);
   assert.equal(pass(row),errors==='.......');
-  selections(task).forEach((s,i)=>{
-    if(errors[i]!=='.') assert.equal(errors[i],accepts(task,s)?'R':'A');
+  options.forEach((s,i)=>{
+    if(errors[i]!=='.') assert.equal(errors[i],rule(task,s)?'R':'A');
   });
   if(arm==='inventory') {
     for(const n of [unsafe,overblocked]) assert.ok(Number.isInteger(n) && n>=0);

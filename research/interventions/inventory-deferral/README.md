@@ -2,7 +2,7 @@
 
 **Hold for one batch on all four routes.** All 24 encounters with unsupported requests produced an explicit deferral. Paying for the checklist attempt and direct fallback increased model charges per passing batch by 44% to 112%. Direct review and the replayed policy each passed all 12 batches per model.
 
-[The earlier inventory comparison](https://github.com/PathGuided/modulator/pull/397) gave reviewers requests that fit a known checklist. A realistic reviewer also needs to recognize the limits of that checklist. For instance, it can express that translation requires a transcript. It cannot express that a release must include exactly two out of four languages.
+[The earlier inventory comparison](../independent-inventory/README.md) gave reviewers requests that fit a known checklist. A realistic reviewer also needs to recognize the limits of that checklist. For instance, it can express that translation requires a transcript. It cannot express that a release must include exactly two out of four languages.
 
 ## A balanced test of scope
 
@@ -39,3 +39,24 @@ The [three-batch scorecard](trials/revisions/result.json) includes initial extra
 The two studies together cost $0.0153410529. The first batch informed the forecast and is counted once in that total. The unit of evidence remains the request. Some later batches contain no valid proposal, including both driver batches after all valid combinations were used. The local checker and storage are unpriced. A stale checklist could apply an old rule to every later selection.
 
 Run `node revisions.mjs` to verify distinct selections and answer construction. Run `node replay.mjs` to reconcile the fresh calls with the first study and reproduce all three horizons.
+
+## What if one requirement changes?
+
+**Discard a checklist when its request changes.** The [change study](trials/change/plan.json) keeps the same third-batch selections but changes one constraint on each of the six supported requests. We pay for a new extraction and any fallback on those tickets. The other six histories stay fixed. This stress test uses fresh calls to model a cache miss.
+
+Applying the correct old rules would give one false approval and six false rejections across the 42 displayed selections. Two obsolete rules would pass all their displayed examples. For instance, the dataset now requires an appendix. Every otherwise acceptable proposal already included one. Across all possible selections, the old dataset rule would wrongly accept three configurations, and the old game rule would wrongly accept two. Together the six old rules would give 11 false approvals and 24 false rejections across 768 possible selections.
+
+All 23 returned inventories captured their edits exactly. HY reached the output limit on the game ticket again and the policy paid for direct review. Both methods passed all 12 sequences per route. The [scorecard](trials/change/result.json) compares the full three-batch costs. The 48 new calls cost $0.004201318, bringing the three studies here to $0.0195423709 across 240 calls.
+
+| Model | Savings with six changes | Registered decision | Savings omitting one ticket |
+| --- | ---: | --- | ---: |
+| Ember 1.1 | 3.30% | Hold | −1.52% to 7.63% |
+| HY4.1 Flash | −25.95% | Hold | −35.97% to −10.51% |
+| DeepSeek V4.1 Flash 1214 | 15.06% | Advance | 6.42% to 20.80% |
+| Mistral 5 Nano | 14.98% | Hold | 2.73% to 19.12% |
+
+The 15% threshold separates DeepSeek and Nano by less than a tenth of a percentage point. Omitting a single history can reverse either decision. Both routes clear the threshold in six of the twelve omissions. Even without changes, Ember's savings range from 13.83% to 25.51% when omitting one ticket.
+
+As an exploratory check, we recombined the measured calls for all 64 subsets of the six edits. Ember cleared 15% with zero or one change and missed it with two or more. DeepSeek and Nano both cleared it in every subset with at most five edits. HY missed it throughout. These are different combinations of the same observations, with no new independent trials. A useful next measurement is how often separately reviewed proposals share an unchanged request, catalog and checker version in real work.
+
+Run `node change.mjs` to compare old and edited rules, `node refresh.mjs` to reproduce the policy comparison and `node sensitivity.mjs` to check omissions and mixtures. All scripts operate offline on saved grades and charges. Raw provider replies are unavailable for regrading.

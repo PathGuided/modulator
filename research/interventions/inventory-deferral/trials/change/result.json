@@ -1,0 +1,198 @@
+{
+  "planHash": "b3c605335771341d3d99c403fa4ee0b31282b17d303cedc346f0c42a682fa086",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.00061579
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "inventory",
+      "marks": "PPPPPP",
+      "usd": 0.00056315
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.000684818
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "inventory",
+      "marks": "PPPPPC",
+      "usd": 0.000876728
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.0006103782
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inventory",
+      "marks": "PPPPPP",
+      "usd": 0.0004349178
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.000227748
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inventory",
+      "marks": "PPPPPP",
+      "usd": 0.000187788
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.00335468,
+        "perPass": 0.0002795566666666667,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "reuse": {
+        "passes": 12,
+        "usd": 0.00324408,
+        "perPass": 0.00027034,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "gains": 0,
+      "losses": 0,
+      "saved": 0.03296886737334115,
+      "incorrect": 0,
+      "fallbacks": 0,
+      "stableSavings": 0.19826250785011512,
+      "decision": "hold",
+      "finding": "12 of 12 histories passed including the requirement edits. 0 refreshed inventories were inexact.",
+      "next": "Measure how often a real requirement remains stable across separately arriving reviews."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.0035825015,
+        "perPass": 0.00029854179166666667,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "reuse": {
+        "passes": 12,
+        "usd": 0.0045120715,
+        "perPass": 0.0003760059583333333,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "gains": 0,
+      "losses": 0,
+      "saved": -0.25947511815417235,
+      "incorrect": 0,
+      "fallbacks": 1,
+      "stableSavings": -0.028963206243652007,
+      "decision": "hold",
+      "finding": "12 of 12 histories passed including the requirement edits. 0 refreshed inventories were inexact.",
+      "next": "Measure how often a real requirement remains stable across separately arriving reviews."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.0029771172,
+        "perPass": 0.0002480931,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "reuse": {
+        "passes": 12,
+        "usd": 0.002528694,
+        "perPass": 0.0002107245,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "gains": 0,
+      "losses": 0,
+      "saved": 0.15062329423913845,
+      "incorrect": 0,
+      "fallbacks": 0,
+      "stableSavings": 0.2933874344579698,
+      "decision": "advance",
+      "finding": "12 of 12 histories passed including the requirement edits. 0 refreshed inventories were inexact.",
+      "next": "Measure how often a real requirement remains stable across separately arriving reviews."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.001297566,
+        "perPass": 0.0001081305,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "reuse": {
+        "passes": 12,
+        "usd": 0.001103148,
+        "perPass": 0.000091929,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "unanswered": 0
+      },
+      "gains": 0,
+      "losses": 0,
+      "saved": 0.14983284087283433,
+      "incorrect": 0,
+      "fallbacks": 0,
+      "stableSavings": 0.29711400243264163,
+      "decision": "hold",
+      "finding": "12 of 12 histories passed including the requirement edits. 0 refreshed inventories were inexact.",
+      "next": "Measure how often a real requirement remains stable across separately arriving reviews."
+    }
+  },
+  "obsolete": {
+    "maps": {
+      "displayed": "..R...R",
+      "falseApprovals": 0,
+      "falseRejections": 12
+    },
+    "streaming": {
+      "displayed": "..A....",
+      "falseApprovals": 6,
+      "falseRejections": 0
+    },
+    "reference": {
+      "displayed": "R.R.R..",
+      "falseApprovals": 0,
+      "falseRejections": 8
+    },
+    "editor": {
+      "displayed": ".R.....",
+      "falseApprovals": 0,
+      "falseRejections": 4
+    },
+    "dataset": {
+      "displayed": ".......",
+      "falseApprovals": 3,
+      "falseRejections": 0
+    },
+    "game": {
+      "displayed": ".......",
+      "falseApprovals": 2,
+      "falseRejections": 0
+    }
+  },
+  "finding": "Raw calls cover the changed third batches. Policy decisions cover all three batches.",
+  "next": "Check which repeated reviews have identical requirements, catalogs and checker versions."
+}
