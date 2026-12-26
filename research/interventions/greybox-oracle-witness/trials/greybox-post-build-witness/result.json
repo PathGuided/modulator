@@ -1,0 +1,338 @@
+{
+  "planHash": "1f0014366146cdb91a20ea9d78fe71a9364892327f9385e66b045e9ea220247d",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "code-visible-3probe-witness",
+      "marks": "PPPPFPPPPPPF",
+      "usd": 0.015337538000000001,
+      "elapsedMs": 98787
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind-random-oracle-witness",
+      "marks": "PPPFFPFPPPPP",
+      "usd": 0.00926509,
+      "elapsedMs": 56482
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "greybox-targeted-oracle-witness",
+      "marks": "PPPPFPPPPPPP",
+      "usd": 0.012019238,
+      "elapsedMs": 68567
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "code-visible-3probe-witness",
+      "marks": "PPFFPFPPPFPP",
+      "usd": 0.0044489065000000005,
+      "elapsedMs": 119498
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind-random-oracle-witness",
+      "marks": "PPPFFPFPPPPP",
+      "usd": 0.003598179,
+      "elapsedMs": 95826
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "greybox-targeted-oracle-witness",
+      "marks": "PPFFFFFPPPPP",
+      "usd": 0.0061236865,
+      "elapsedMs": 162327
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "code-visible-3probe-witness",
+      "marks": "PPFFFFPPPPPF",
+      "usd": 0.0062694702,
+      "elapsedMs": 146785
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind-random-oracle-witness",
+      "marks": "PPPFFFFPPPPP",
+      "usd": 0.005522123088,
+      "elapsedMs": 209276
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "greybox-targeted-oracle-witness",
+      "marks": "PPPFFFPPPPPP",
+      "usd": 0.00816091794,
+      "elapsedMs": 184954
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "code-visible-3probe-witness",
+      "marks": "FPPPPPFPPPPP",
+      "usd": 0.01386171,
+      "elapsedMs": 347800
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind-random-oracle-witness",
+      "marks": "PPFPFPFPPPPP",
+      "usd": 0.0073761,
+      "elapsedMs": 166272
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "greybox-targeted-oracle-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.01442487,
+      "elapsedMs": 326081
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "code-visible-3probe-witness": {
+        "passes": 10,
+        "bugRescues": 7,
+        "okPreserved": 3,
+        "callableWitnesses": 12,
+        "bugTriggers": 7,
+        "falseAlarmsOnOk": 2,
+        "okSpoils": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 21,
+        "usd": 0.015337538,
+        "perPass": 0.0015337538
+      },
+      "blind-random-oracle-witness": {
+        "passes": 9,
+        "bugRescues": 5,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 6,
+        "falseAlarmsOnOk": 0,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 18,
+        "usd": 0.00926509,
+        "perPass": 0.0010294544444444445
+      },
+      "greybox-targeted-oracle-witness": {
+        "passes": 11,
+        "bugRescues": 7,
+        "okPreserved": 4,
+        "callableWitnesses": 11,
+        "bugTriggers": 7,
+        "falseAlarmsOnOk": 0,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 19,
+        "usd": 0.012019238,
+        "perPass": 0.001092658,
+        "gainsVsVisible3Probe": 1,
+        "lossesVsVisible3Probe": 0,
+        "gainsVsBlindOracle": 2,
+        "lossesVsBlindOracle": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsVisible3Probe": 0.7124076889002654,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12: 10 (code-visible-3probe, 2/4 false alarms), 9 (blind-random-oracle, 0/4 false alarms), and 11 (greybox-targeted-oracle, 0/4 false alarms; +1/-0 vs visible-3probe, +2/-0 vs blind-oracle, cost/pass ratio 0.71x).",
+      "next": "Hold on this route; evaluate pairing grey-box targeted NaiveOracle witnesses with syntax-checked NaiveOracle smoke guards."
+    },
+    "tencent/hy4.1-flash": {
+      "code-visible-3probe-witness": {
+        "passes": 8,
+        "bugRescues": 5,
+        "okPreserved": 3,
+        "callableWitnesses": 12,
+        "bugTriggers": 7,
+        "falseAlarmsOnOk": 4,
+        "okSpoils": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 23,
+        "usd": 0.0044489065000000005,
+        "perPass": 0.0005561133125000001
+      },
+      "blind-random-oracle-witness": {
+        "passes": 9,
+        "bugRescues": 5,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 6,
+        "falseAlarmsOnOk": 1,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 19,
+        "usd": 0.003598179,
+        "perPass": 0.00039979766666666666
+      },
+      "greybox-targeted-oracle-witness": {
+        "passes": 7,
+        "bugRescues": 3,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 7,
+        "falseAlarmsOnOk": 1,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 20,
+        "usd": 0.0061236865,
+        "perPass": 0.0008748123571428572,
+        "gainsVsVisible3Probe": 1,
+        "lossesVsVisible3Probe": 2,
+        "gainsVsBlindOracle": 0,
+        "lossesVsBlindOracle": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 1,
+        "losses": 2,
+        "improvedTasks": 1,
+        "costPerPassRatioVsVisible3Probe": 1.5730829265894566,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 12: 8 (code-visible-3probe, 4/4 false alarms), 9 (blind-random-oracle, 1/4 false alarms), and 7 (greybox-targeted-oracle, 1/4 false alarms; +1/-2 vs visible-3probe, +0/-2 vs blind-oracle, cost/pass ratio 1.57x).",
+      "next": "Retire grey-box NaiveOracle witnessing on this route due to net accuracy regressions against 3-probe witnessing."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "code-visible-3probe-witness": {
+        "passes": 7,
+        "bugRescues": 4,
+        "okPreserved": 3,
+        "callableWitnesses": 12,
+        "bugTriggers": 5,
+        "falseAlarmsOnOk": 3,
+        "okSpoils": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 20,
+        "usd": 0.0062694702,
+        "perPass": 0.0008956386
+      },
+      "blind-random-oracle-witness": {
+        "passes": 8,
+        "bugRescues": 4,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 6,
+        "falseAlarmsOnOk": 0,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 18,
+        "usd": 0.005522123088,
+        "perPass": 0.000690265386
+      },
+      "greybox-targeted-oracle-witness": {
+        "passes": 9,
+        "bugRescues": 5,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 7,
+        "falseAlarmsOnOk": 0,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 19,
+        "usd": 0.00816091794,
+        "perPass": 0.00090676866,
+        "gainsVsVisible3Probe": 2,
+        "lossesVsVisible3Probe": 0,
+        "gainsVsBlindOracle": 1,
+        "lossesVsBlindOracle": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 2,
+        "losses": 0,
+        "improvedTasks": 2,
+        "costPerPassRatioVsVisible3Probe": 1.0124269543541335,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 12: 7 (code-visible-3probe, 3/4 false alarms), 8 (blind-random-oracle, 0/4 false alarms), and 9 (greybox-targeted-oracle, 0/4 false alarms; +2/-0 vs visible-3probe, +1/-0 vs blind-oracle, cost/pass ratio 1.01x).",
+      "next": "Promote grey-box branch-targeted NaiveOracle witnessing to multi-file Pi build trials on stateful data-structure domains."
+    },
+    "mistralai/mistral-5-nano": {
+      "code-visible-3probe-witness": {
+        "passes": 10,
+        "bugRescues": 6,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 7,
+        "falseAlarmsOnOk": 2,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 21,
+        "usd": 0.01386171,
+        "perPass": 0.0013861709999999998
+      },
+      "blind-random-oracle-witness": {
+        "passes": 9,
+        "bugRescues": 5,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 5,
+        "falseAlarmsOnOk": 0,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 17,
+        "usd": 0.0073761,
+        "perPass": 0.0008195666666666666
+      },
+      "greybox-targeted-oracle-witness": {
+        "passes": 12,
+        "bugRescues": 8,
+        "okPreserved": 4,
+        "callableWitnesses": 12,
+        "bugTriggers": 8,
+        "falseAlarmsOnOk": 1,
+        "okSpoils": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "totalCalls": 21,
+        "usd": 0.01442487,
+        "perPass": 0.0012020725,
+        "gainsVsVisible3Probe": 2,
+        "lossesVsVisible3Probe": 0,
+        "gainsVsBlindOracle": 3,
+        "lossesVsBlindOracle": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 2,
+        "losses": 0,
+        "improvedTasks": 2,
+        "costPerPassRatioVsVisible3Probe": 0.8671891851726807,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 12: 10 (code-visible-3probe, 2/4 false alarms), 9 (blind-random-oracle, 0/4 false alarms), and 12 (greybox-targeted-oracle, 1/4 false alarms; +2/-0 vs visible-3probe, +3/-0 vs blind-oracle, cost/pass ratio 0.87x).",
+      "next": "Promote grey-box branch-targeted NaiveOracle witnessing to multi-file Pi build trials on stateful data-structure domains."
+    }
+  },
+  "finding": "Post-build witnessing comparing grey-box branch-targeted NaiveOracle differential testing against Modulator shipped white-box 3-probe witnessing and black-box random oracle fuzzing across 8 buggy stateful candidates and 4 valid optimized controls.",
+  "next": "Evaluate automatic specification-suitability routing between grey-box NaiveOracle witnesses (stateful models) and round-trip/property witnesses (codecs and I/O adapters)."
+}
