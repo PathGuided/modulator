@@ -1,6 +1,6 @@
 // Trials without thresholds remain descriptive. Never retrofit a promotion
 // criterion to an old plan or pool repeated responses across model routes.
-import { pairedTInterval95 } from '../../src/eval/stats.mjs';
+import { pairedTInterval95 } from '../../src/eval/paired.mjs';
 import { canonicalJson } from '../../src/contracts/index.mjs';
 import { checkIntervention, checkTarget } from '../../src/core/model-profiles.mjs';
 import { createDefaultRegistry } from '../../src/detectors/index.mjs';

@@ -83,6 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `green-checkpoint` holds a finish when the latest run of a check that passed earlier in the session failed. It follows each command separately, also in long builds, and a regressed test counts as fixed only when that test passes again.
 - `scripts/ab.mjs` no longer passes unrelated credentials to the model under test. Use `--pass-env NAME` if a run needs one of them.
 - `scripts/ab.mjs` keeps the candidate pack out of the files and Git history of every arm, and stops before any model call when none of its rules can fire. The transcript audit flags more ways to reach study files. Do not compare runs from before and after this change.
+- Paired-run statistics now come from [`@pathguided/agent-eval`](https://github.com/PathGuided/agent-eval) instead of a copy in `src/eval/`. `npm run ab -- analyze`, `modulator distill` comparisons and `npm test` need `npm install --omit=peer` once in the checkout. `pi install git:...` does this itself. Adapters, hooks, the demo and other commands need no install. `./eval` no longer exports `mean`, `median`, `sampleStdDev`, `sortedQuantile` and `tCritical95`.
+- A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
 - The Ruff reminder now warns about automatic edits when a project sets both `fix = false` and `fix-only = true`. Ruff can still change files and suppress remaining diagnostics in this configuration.

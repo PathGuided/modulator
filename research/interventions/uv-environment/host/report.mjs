@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { digest, summarize, sumUsd } from '../../../trials/registry.mjs';
 import { assessModels } from '../../../trials/decisions.mjs';
-import { pairedTInterval95 } from '../../../../src/eval/stats.mjs';
+import { pairedTInterval95 } from '../../../../src/eval/paired.mjs';
 
 const groups = ['current', 'stale', 'refresh', 'archive'];
 const count = (values, predicate) => values.filter(predicate).length;

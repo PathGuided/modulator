@@ -1,6 +1,7 @@
 // Cross-check the extra conditions in the stack repair and typecheck plans.
 // One row per exact route and study. Never pool samples across mechanisms.
-import { pairedTInterval95, roundTo } from '../../src/eval/stats.mjs';
+import { pairedTInterval95 } from '../../src/eval/paired.mjs';
+import { roundTo } from '../../src/eval/stats.mjs';
 import { guidance, inventory } from './agents.mjs';
 
 const count = (values, predicate) => values.filter(predicate).length;

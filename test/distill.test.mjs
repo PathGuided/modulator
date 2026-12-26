@@ -1266,12 +1266,12 @@ describe('Local Distillation Lifecycle (src/distill/lifecycle.mjs)', () => {
     assert.equal(dropHarm.recommendation, DISTILL_RECOMMENDATIONS.DROP);
     assert.equal(dropHarm.stages.paired_analysis.verdict, 'harm');
 
-    // 3. DROP on retire_no_practical_benefit (all tasks tied -> narrow CI [0, 0])
+    // 3. DROP on retire_no_practical_benefit (every task tied, on enough tasks)
     const tiedRuns = makePairedRuns({
       ruleId: MIGRATION_RULE.id,
-      taskCount: 12,
-      passA: (i) => i < 8,
-      passB: (i) => i < 8,
+      taskCount: 80,
+      passA: (i) => i < 50,
+      passB: (i) => i < 50,
       spendA: 0.20,
       spendB: 0.20,
     });

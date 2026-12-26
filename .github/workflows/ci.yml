@@ -39,6 +39,8 @@ jobs:
           Join-Path $gitRoot 'bin' | Out-File -Append -FilePath $env:GITHUB_PATH
       - name: Install Pi CLI
         run: npm install -g @earendil-works/pi-coding-agent
+      - name: Install dependencies
+        run: npm install --omit=peer
       - name: Run demo
         run: npm run demo
       - name: Run tests

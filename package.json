@@ -99,6 +99,9 @@
       }
     ]
   },
+  "dependencies": {
+    "@pathguided/agent-eval": "https://github.com/PathGuided/agent-eval/archive/c842ca0d71c0375715abaa31eab060acf4a49f03.tar.gz"
+  },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-ai": "*",

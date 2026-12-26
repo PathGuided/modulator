@@ -4588,7 +4588,7 @@ function judgeDefaultReview(analysis, maxCppRatio) {
 
 /**
  * Analyze an `ab.mjs` output directory using Pi Modulator v2's `computeScorecard`
- * (`src/eval/scorecard.mjs`) and `analyzePairedRuns` (`src/eval/paired-analyzer.mjs`),
+ * (`src/eval/scorecard.mjs`) and `analyzePairedRuns` (`@pathguided/agent-eval`),
  * reporting passes gained/lost, task-clustered bootstrap CIs, CPP including failed
  * attempts, survivorship caveats, and Protocol Section 4.6 verdicts.
  */
