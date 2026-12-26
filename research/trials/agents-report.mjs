@@ -352,18 +352,44 @@ function browse({ topics, rules, studies }) {
     const body = node('tbody', '');
     const messages = [];
     const labels = s.armLabels ?? {};
+    const control = node('select', '');
+    const rows = [];
     for (const key of keys) {
       const arms = s.models.map(m => m.arms?.find(a => a.arm === key));
       const label = arms.find(a => a?.label)?.label || (Object.hasOwn(labels, key) ? labels[key] : key);
       const message = s.arms?.[key];
-      body.append(node('tr', '', node('th', '', label), ...arms.map(a => node('td', '',
-        a && a.passes != null && a.size != null ? a.passes + ' / ' + a.size : '—',
-        a?.cutoffs != null ? note(count(a.cutoffs, 'cutoff'), a.invalid != null ? ' · ' + a.invalid + ' invalid' : '') : null))));
+      rows.push({ key, label, arms });
+      control.add(new Option(label, key));
       if (typeof message === 'string') messages.push(note(label), paragraph(message || 'No message'));
     }
     table.append(body);
     if (!s.models.some(m => m.arms?.length)) return disclosure('Planned wording', ...messages);
-    const details = disclosure('Passes across ' + count(keys.size, 'condition'), table,
+    if (s.primary) control.value = s.primary[0];
+    const sourceReview = rows.some(({ arms }) => arms.some(a => a?.sourceErrors != null));
+    function scores(a) {
+      if (a?.passes == null) return node('td', '', '—');
+      const change = a.comparisons?.[control.value];
+      const difference = change ? note(count(change.corrections, 'correction'), ' · ',
+        count(change.recoveries, 'recovery', 'recoveries'), ' · ', count(change.losses, 'loss', 'losses')) : null;
+      return node('td', '', node('strong', '', a.passes + ' / ' + a.size),
+        a.perPassUsd != null ? text(' · $' + a.perPassUsd.toFixed(6) + '/pass') : null,
+        difference, note(count(a.cutoffs, 'cutoff'), a.invalid ? ' · ' + a.invalid + ' invalid' : null,
+          change ? ' · ' + count(change.completedPairs, 'completed pair') : null),
+        sourceReview && a.sourceErrors != null ? note(count(a.sourceErrors, 'source error'), ' in ',
+          count(a.finished, 'reply', 'replies'), ' · ' + a.uncertain + ' uncertain') : null);
+    }
+    function update() {
+      body.replaceChildren(...rows.map(({ key, label, arms }) => node('tr', key === control.value ? 'baseline' : '',
+        node('th', '', label, label === key ? null : note(key)), ...arms.map(scores))));
+    }
+    control.onchange = update;
+    body.setAttribute('aria-live', 'polite');
+    update();
+    const details = disclosure('Passes across ' + count(keys.size, 'condition'),
+      node('div', 'controls', node('label', '', 'Compare against', control),
+        note('Changing the baseline explores the same assignments. Decisions below use the original comparison.')),
+      table,
+      sourceReview ? paragraph('Exploratory source review · A source error means a finished reply credited instructions to a file that lacked them. This review followed scoring and left decisions unchanged.') : null,
       messages.length ? disclosure('Exact wording', ...messages) : null);
     details.open = keys.has('static');
     return details;
@@ -481,6 +507,11 @@ table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: 
 th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line) }
 th:first-child { text-align: left }
 thead th { font-size: 13px; color: var(--muted); font-weight: 500 }
+.controls { display: grid; grid-template-columns: minmax(135px, 1fr) 2fr; align-items: center; gap: 6px 16px; margin-bottom: 12px }
+.controls label { display: block }
+.baseline { background: var(--selected) }
+td > span { color: var(--muted); font-size: 13px }
+table + p { font-size: 13px; color: var(--muted); margin-top: 10px }
 .related { flex-wrap: wrap; gap: 0 8px }
 #back, [data-view=all] aside { display: none }
 [data-view=all] main { display: block; overflow: auto }
@@ -522,7 +553,16 @@ thead th { font-size: 13px; color: var(--muted); font-weight: 500 }
   .comparison { gap: 7px; font-size: 15px }
   .meta { row-gap: 4px }
   .study > .meta:has(a) + small { margin-top: 0 }
+  .controls { grid-template-columns: 1fr }
   table { font-size: 13px }
+  table:not(:has(th:nth-child(3))) th:first-child { width: 34% }
+  table:has(th:nth-child(3)) tbody tr { display: grid; grid-template-columns: 1fr 1fr }
+  table:has(th:nth-child(3)) tbody, table:has(th:nth-child(3)) thead { display: block }
+  table:has(th:nth-child(3)) thead tr { display: grid; grid-template-columns: 1fr 1fr }
+  table:has(th:nth-child(3)) thead th:first-child { display: none }
+  table:has(th:nth-child(3)) tbody th { grid-column: 1 / -1; border-bottom: 0 }
+  table:has(th:nth-child(3)) tbody th small { display: inline; margin-left: 7px }
+  table:has(th:nth-child(3)) td, table:has(th:nth-child(3)) th { text-align: left }
   th, td { padding: 5px 3px }
 }
 @media (max-width: 370px) {
