@@ -270,7 +270,7 @@ function delivered(scenario, model) {
     }
     const enabled = {
       usesDetector: (name, params) => name === 'stack_signal' &&
-        (!params || params.signal === probe.rule.when.params.signal),
+        (params?.signal === undefined || params.signal === probe.rule.when.params.signal),
     };
     const facts = stackFileFacts(enabled, root, 'build', 'edit', path, { oldText: before, newText: after });
     dispatch('start');

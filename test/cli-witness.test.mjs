@@ -250,6 +250,19 @@ test('--save-probes refuses the checkout and a path that is not a writable folde
 
 // ---------------- Input ----------------
 
+test('a replayed probe cannot start another billed witness check', { skip }, async t => {
+  const code = `import { spawnSync } from 'node:child_process';
+const nested = spawnSync(process.execPath, ${JSON.stringify([CLI, 'witness', ...CHECK, '--json'])}, { encoding: 'utf8' });
+console.log(nested.stdout);
+process.exitCode = nested.status;`;
+  const ws = project(t, { searches: [{ probes: [{ ...EMPTY, code }] }, { probes: [] }] });
+  const run = await ws.run([...CHECK, '--json']);
+  assert.equal(ws.launches().length, 1);
+  const [probe] = run.json().witnesses;
+  assert.equal(probe.exit_code, 2);
+  assert.match(JSON.parse(probe.output).error, /cannot start another/);
+});
+
 test('the task is the prompt, the spec, or the prompt followed by the spec', { skip }, async t => {
   const ws = project(t);
   const spec = ws.write('spec.md', '# Spec\nReturn 0 for an empty list.\n');
@@ -287,6 +300,9 @@ test('input that cannot be checked is an error before any model runs', { skip },
     [['--prompt', TASK, '--model', 'one'], /one or two/],
     [CHECK, /Unset GIT_DIR/, { GIT_DIR: join(ws.dir, '.git') }],
     [CHECK, /cannot start another/, { MODULATOR_REVIEW_DEPTH: '1' }],
+    [CHECK, /cannot start another/, { PI_MODULATOR_REVIEW_DEPTH: '1' }],
+    [CHECK, /cannot start another/, { MODULATOR_CLAUDE_REVIEW_DEPTH: '1' }],
+    [CHECK, /cannot start another/, { DSH_MODULATOR_REVIEW_DEPTH: '1' }],
   ]) {
     const run = await ws.run([...args, '--json'], env);
     assert.equal(run.code, 2, args.join(' '));

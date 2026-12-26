@@ -48,6 +48,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
+import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
@@ -1002,6 +1003,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const store = v2RecordStore;
 			const study = piStudyOptions({ stateDir, cwd: ctx.cwd });
 			v2Engine = createEngine({
+				modelProfiles: study || !process.env.MODULATOR_MODEL_PROFILES ? [] :
+					loadModelProfiles("pi", checkoutRoot(ctx.cwd), v2Registry),
 				...enginePackOptions(discovered, resolution),
 				disabledRules: disabledOptions.disabledRules,
 				...study?.engine,

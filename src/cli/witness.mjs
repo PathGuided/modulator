@@ -124,7 +124,8 @@ async function runWitness(flags, result, { env, signal, warn, progress }) {
   if (flags['state-dir'] !== undefined) throw new Error('Invalid option for witness: --state-dir');
   if (flags.cwd !== undefined && flags.repo !== undefined) throw new Error('Use either --cwd or --repo');
   // The other model may read instructions in the project to run this command.
-  if (Number(env.MODULATOR_REVIEW_DEPTH) > 0) throw new Error('A witness check or review cannot start another witness check.');
+  const depths = [env.MODULATOR_REVIEW_DEPTH, env.PI_MODULATOR_REVIEW_DEPTH, env.DSH_MODULATOR_REVIEW_DEPTH, env.MODULATOR_CLAUDE_REVIEW_DEPTH];
+  if (depths.some(depth => Number(depth) > 0)) throw new Error('A witness check or review cannot start another witness check.');
   checkGitEnvironment(env);
   const task = readTask(flags);
   const timeoutMs = readTimeout(flags['timeout-ms']);

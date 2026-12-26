@@ -28,7 +28,9 @@ export function score(plan, run) {
   if (run.planHash !== digest(plan)) throw new Error('Plan changed');
   checkDate(run.date);
   const rows = new Map();
+  const timed = run.outcomes.some(row => Object.hasOwn(row, 'elapsedMs'));
   for (const row of run.outcomes) {
+    if (timed && (!Number.isFinite(row.elapsedMs) || row.elapsedMs < 0)) throw new Error('Missing elapsed time');
     if (rows.has(key(row))) throw new Error('Duplicate assignment');
     if (!['P', 'F', 'I', 'C'].includes(row.mark) || !Number.isFinite(row.usd) || row.usd < 0) {
       throw new Error('Missing outcome or cost');
@@ -50,7 +52,8 @@ export function score(plan, run) {
           charges.push(row);
         }
       }
-      scores.push({ model, arm, marks, usd: sumUsd(charges) });
+      scores.push({ model, arm, marks, usd: sumUsd(charges),
+        ...(timed ? { elapsedMs: charges.reduce((sum, row) => sum + row.elapsedMs, 0) } : {}) });
     }
   }
   if (rows.size) throw new Error('Unexpected assignment');

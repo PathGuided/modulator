@@ -8,7 +8,6 @@
 import { execFileSync } from 'node:child_process';
 import {
   cpSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -21,7 +20,7 @@ import {
   unlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import {
   FINDING_SEVERITY_SET,
   REVIEW_OUTCOME_VERDICT_SET,
@@ -166,20 +165,24 @@ export function createIsolatedWorkspace({
       // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
       runGit(workspace, ['add', '--intent-to-add', '--all', '--force'], { timeoutMs, env });
     } else {
-      const projectFiles = git
-        ? [...runGit(root, ['ls-files', '-z'], { timeoutMs }).split('\0'), ...git.untracked_files]
-        : null;
-      // A folder with its own `.git` and no file in this project is another checkout.
-      const isOtherCheckout = (src, path) => projectFiles && path && existsSync(join(src, '.git')) &&
-        !projectFiles.some(file => file === path || file.startsWith(path + '/'));
+      // Even before the first commit, only expose files Git knows about. Include
+      // their parent directories so we never descend into unrelated checkouts.
+      const projectPaths = new Set(['', '.']);
+      if (git) {
+        const tracked = runGit(root, ['ls-files', '-z'], { timeoutMs }).split('\0');
+        for (const file of [...tracked, ...git.untracked_files]) {
+          for (let path = file; !projectPaths.has(path); path = posix.dirname(path)) {
+            projectPaths.add(path);
+          }
+        }
+      }
       cpSync(root, workspace, {
         recursive: true,
         verbatimSymlinks: true,
         filter(src) {
           const segments = relative(root, src).split(sep);
-          if (segments.includes('.git')) return false;
+          if (segments.includes('.git') || (git && !projectPaths.has(segments.join('/')))) return false;
           const stat = lstatSync(src);
-          if (stat.isDirectory() && isOtherCheckout(src, segments.join('/'))) return false;
           return stat.isDirectory() || stat.isFile() || stat.isSymbolicLink();
         },
       });

@@ -1867,7 +1867,7 @@ test('Review copies keep untracked links inside the project and leave out the ot
 });
 
 // node --test --test-name-pattern='nested checkouts' test/pi-adapter.test.mjs
-test('Snapshots and review copies leave out nested checkouts but no other folder', t => {
+test('Snapshots and review copies leave out nested checkouts and ignored files', t => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();
   t.after(cleanup);
   const git = (...args) => execFileSync('git', args, { cwd: repoDir, stdio: 'pipe' });
@@ -1876,7 +1876,8 @@ test('Snapshots and review copies leave out nested checkouts but no other folder
   git('clone', '-q', '.', nested[1]);
   git('init', '-q', nested[2]);
   git('init', '-q', nested[3]);
-  writeFileSync(join(repoDir, '.git/info/exclude'), 'ignored/\n');
+  writeFileSync(join(repoDir, '.git/info/exclude'), 'ignored/\n.env\n');
+  writeFileSync(join(repoDir, 'src/.env'), 'private');
   const editNested = text => nested.forEach(dir => writeFileSync(join(repoDir, dir, 'other.mjs'), text));
   editNested('one');
   const idle = captureGitObservation(repoDir);
@@ -1897,6 +1898,7 @@ test('Snapshots and review copies leave out nested checkouts but no other folder
       const root = join(copy.workspacePath, '..');
       assert.equal(readFileSync(join(root, 'README.md'), 'utf8'), 'edited\n');
       assert.equal(readFileSync(join(root, 'plain/new.mjs'), 'utf8'), 'new');
+      assert.equal(existsSync(join(root, 'src/.env')), false);
       assert.deepEqual(nested.filter(dir => existsSync(join(root, dir))), []);
     } finally {
       copy.cleanup();
@@ -1909,7 +1911,7 @@ test('Snapshots and review copies leave out nested checkouts but no other folder
   git('add', 'clone');
   assert.equal(captureGitObservation(repoDir).missing, 'git_diff_incomplete');
 
-  git('update-ref', '-d', 'HEAD'); // The project has no commits, so the whole folder is copied.
+  git('update-ref', '-d', 'HEAD'); // Without a commit, even the default review uses a snapshot.
   git('read-tree', '--empty');
   assert.equal(captureGitObservation(repoDir).missing, null);
   checkCopy(true);

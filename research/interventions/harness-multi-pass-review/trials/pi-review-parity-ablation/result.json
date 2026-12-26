@@ -1,0 +1,27 @@
+{
+  "planHash": "bba6f391f25ec933f783705b5579bf23e62cd9cc72ffe65ec041eca404f882ae",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "pi-main",
+      "marks": "PFFFCP",
+      "usd": 0.3106
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "pi-review-guide-r3",
+      "marks": "CPFFCP",
+      "usd": 0.4724
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "pi-review-exec-r3",
+      "marks": "PPFFPC",
+      "usd": 0.597
+    }
+  ],
+  "finding": "pi-review-guide-r3 tied pi-main at 2/6 (+1/-1, 2 cutoffs, avg 27.2m, $0.0787/run — +52% cost for +0 pp). pi-review-exec-r3 reached 3/6 (+2/-1, 1 cutoff at 37.7m on dev-ex-1, avg 31.5m, $0.0995/run — 2x the cost and time of Pi main-witness 5/6 rep-1 / 9/12 overall at $0.0483/run).",
+  "next": "Retire raising Pi default fresh-self-review to 3 subprocess passes; keep modulator-harness for in-process multi-pass self-review and --modulator-witness for Pi.",
+  "decision": "retire"
+}

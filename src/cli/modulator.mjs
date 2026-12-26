@@ -45,6 +45,8 @@ import {
   validateRulePack,
 } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
+import { loadModelProfiles } from '../config/model-profiles.mjs';
+import { profileRules } from '../core/model-profiles.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import {
   SILENT_TRIAL_VERDICTS,
@@ -231,6 +233,8 @@ Commands:
         --stack <a,b|none>     Comma-separated stack packs, or none (default: detected from project files)
         --pack <path>          Explicit extra rule pack JSON path (repeatable)
         MODULATOR_OPINIONS     Load comma-separated style packs (see packs/opinion)
+        MODULATOR_MODEL_PROFILES  Optional absolute path to an exported v2 reminder bundle
+        MODULATOR_PROFILE_CONTEXT  Exact provider/revision/reasoning context for that bundle
         --no-universal         Exclude bundled universal pack
         --packs-dir <path>     Override bundled packs directory
         --full-digest          Show full SHA-256 digests
@@ -539,6 +543,13 @@ function cmdExplain(flags, io) {
     combinedIssues.push(iss);
   }
   const ok = discovered.ok && resolution.ok;
+  const profiles = process.env.MODULATOR_MODEL_PROFILES && ok
+    ? loadModelProfiles(adapter.adapter_id, checkoutRoot(repoPath), registry, process.env, message => io.stderr(message + '\n'))
+    : [];
+  const reminders = profileRules(profiles.filter(p => !model || model === p.target.model), {
+    registry, capabilities, blocked: new Set(resolution.explain.map(r => r.rule_id)),
+  }).map(({ rule, pack_id, pack_digest, profileModel }) =>
+    ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
   if (flags.json) {
     io.stdout(
@@ -554,6 +565,7 @@ function cmdExplain(flags, io) {
           repo_path: discovered.repo_path,
           config_path: discovered.config_path,
           explain: resolution.explainReport,
+          ...(process.env.MODULATOR_MODEL_PROFILES ? { profile_reminders: reminders } : {}),
           warnings: resolution.structuredWarnings,
           errors: combinedErrors,
           issues: combinedIssues,
@@ -569,6 +581,9 @@ function cmdExplain(flags, io) {
       ...report, errors: report.errors.filter(error => !reasons.has(error)),
     }, { fullDigest: Boolean(flags['full-digest']) });
     const adapterLines = formatAdapterSummaryLines(adapter);
+    if (process.env.MODULATOR_MODEL_PROFILES) {
+      adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));
+    }
     const capIssues = combinedIssues.filter(i => i.code === 'UNSUPPORTED_CAPABILITY');
     if (capIssues.length) {
       adapterLines.push(`Capability Rejections (UNSUPPORTED_CAPABILITY, ${capIssues.length}): see Rejected Rules`);

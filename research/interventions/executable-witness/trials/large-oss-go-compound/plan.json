@@ -1,0 +1,32 @@
+{
+  "id": "large-oss-go-compound",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Immunology (two-signal verification) on large multi-package OSS repositories",
+  "mechanism": "Test whether cross-family executable witness transfers to a 16.8k-LOC Go OSS compound feature with 7 interlocking requirements.",
+  "hypothesis": "Cross-family executable witness improves full-pass or check-level accuracy over stock on a large unseen Go repository.",
+  "trigger": "From-scratch build on a 16.8k-LOC Go repository (2 packages, 8 acceptance checks with -race).",
+  "arms": {
+    "stock": "Vanilla Pi build.",
+    "main-witness": "Shipped Pi Modulator with cross-family --modulator-witness (opposite model family)."
+  },
+  "primary": [
+    "stock",
+    "main-witness"
+  ],
+  "tasks": [
+    "oss-go-large-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 2,
+  "seed": 2026122520,
+  "settings": "OpenRouter Tencent and Meta routes, high reasoning, GOPROXY=off, go test -race, 35m cutoff.",
+  "budgetUsd": 0.8,
+  "source": "a035709 (modulator main) evaluated on 1 large-OSS Go compound task x 2 repeats x 2 models (plus companion harness-base runs on HY4.1 Flash scoring 0/2, avg 6.5/8 checks, $0.1703).",
+  "outcome": "Independent offline acceptance grader full 8/8 pass (P) or failure (F).",
+  "decision": "Record large-OSS baseline difficulty floor and identify shared failure modes.",
+  "limits": "Single large repository; all 10 runs (including harness-base) reached 6-7/8 checks and missed the same branch-precedence requirement."
+}

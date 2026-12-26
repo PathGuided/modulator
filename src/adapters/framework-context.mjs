@@ -69,9 +69,9 @@ export function versionFacts(root, dir, name, range) {
   };
 }
 
-export function frameworkFacts(engine, cwd, role, tool, path) {
+export function frameworkFacts(engine, cwd, role, tool, path, model) {
   if (role !== 'build' || !path || !['read', 'edit', 'write'].includes(tool) ||
-      !engine.usesDetector?.('framework_source')) return {};
+      !engine.usesDetector?.('framework_source', {}, { model, role })) return {};
   const { ok, relPath } = resolveInsideCheckout(cwd, path);
   if (!ok || !/\.[cm]?[jt]sx?$/.test(relPath) || /\.(?:spec|test|d)\.[cm]?[jt]sx?$/.test(relPath)) return {};
   const segments = relPath.split('/');

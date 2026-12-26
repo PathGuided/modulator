@@ -3,6 +3,10 @@ import { createInterface } from 'node:readline';
 import { createHermesHandler } from './index.mjs';
 
 const handle = createHermesHandler();
+// A stopped gateway can signal this process. Delete the copies of open reviews first.
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.once(signal, () => handle.close().finally(() => process.exit()));
+}
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
   let request;
   try {
@@ -16,3 +20,4 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
     process.stdout.write(JSON.stringify(block ? { warning, block, message: warning } : { warning }) + '\n');
   }
 }
+await handle.close();

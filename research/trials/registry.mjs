@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { checkStudy, assessModels } from './decisions.mjs';
 
 export const digest = plan => createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 const present = s => typeof s === 'string' && s.trim().length > 0;
@@ -44,6 +45,7 @@ export function checkPlan(plan) {
   valid(plan.arms && typeof plan.arms === 'object' && !Array.isArray(plan.arms) && distinct(Object.keys(plan.arms)) &&
     Object.values(plan.arms).every(s => typeof s === 'string'), 'Invalid arms');
   valid(distinct(plan.primary) && plan.primary.length === 2 && plan.primary.every(a => Object.hasOwn(plan.arms, a)), 'Invalid comparison');
+  checkStudy(plan);
 }
 
 // One character per assigned outcome, including invalid answers and cutoffs.
@@ -54,7 +56,16 @@ export function summarize(plan, result) {
   valid(result.planHash === digest(plan), 'Plan changed');
   checkDate(result.date);
   valid(present(result.finding) && present(result.next), 'Missing interpretation');
-  valid(['advance', 'hold', 'retire', 'incomplete'].includes(result.decision), 'Missing decision');
+  if (result.byModel !== undefined) {
+    valid(result.decision === undefined && result.byModel && !Array.isArray(result.byModel) &&
+      Object.keys(result.byModel).length === plan.models.length && plan.models.every(model => {
+        const row = result.byModel[model];
+        return Object.hasOwn(result.byModel, model) && ['advance','hold','retire'].includes(row?.decision) &&
+          present(row.finding) && present(row.next);
+      }), 'Expected one decision, finding and next step per model');
+  } else {
+    valid(result.decision === 'incomplete' || (!plan.criteria && ['advance','hold','retire'].includes(result.decision)), 'Missing per-model decisions');
+  }
   if (result.decision === 'incomplete') {
     valid(money(result.knownUsd) && !result.scores, 'Report partial costs without comparisons');
     return [];
@@ -62,6 +73,7 @@ export function summarize(plan, result) {
   const size = plan.tasks.length * plan.repeats;
   const scores = result.scores;
   valid(Array.isArray(scores) && scores.length === plan.models.length * Object.keys(plan.arms).length, 'Incomplete scorecard');
+  const timed = scores.some(row => Object.hasOwn(row, 'elapsedMs'));
   const comparisons = [];
   for (const model of plan.models) {
     const group = scores.filter(row => row.model === model);
@@ -69,7 +81,8 @@ export function summarize(plan, result) {
     for (const arm of Object.keys(plan.arms)) {
       const matches = group.filter(row => row.arm === arm);
       valid(matches.length === 1 && base, 'Missing or duplicate model/arm');
-      const [{ marks, usd }] = matches;
+      const [{ marks, usd, elapsedMs }] = matches;
+      if (timed) valid(money(elapsedMs), 'Missing elapsed time');
       valid(typeof marks === 'string' && marks.length === size && /^[PFIC]+$/.test(marks), 'Invalid or missing outcomes');
       valid(money(usd), 'Missing cost');
       let gains = 0, losses = 0;
@@ -78,46 +91,62 @@ export function summarize(plan, result) {
         if (base.marks[i] === 'P' && marks[i] !== 'P') losses++;
       }
       comparisons.push({ model, arm, versus: base.arm, passes: marks.split('P').length - 1, size,
-        gains, losses, invalid: marks.split('I').length - 1, cutoffs: marks.split('C').length - 1, usd });
+        gains, losses, ...(timed ? { meanMs: elapsedMs / size } : {}), invalid: marks.split('I').length - 1, cutoffs: marks.split('C').length - 1, usd });
     }
   }
   checkBudget(plan, comparisons);
+  if (plan.criteria) {
+    for (const row of assessModels(plan, result, comparisons)) {
+      valid(row.decision !== 'advance' || row.status === 'promising', 'Cannot advance ' + row.model + ': ' + row.reasons.join(', '));
+    }
+  }
   return comparisons;
 }
 
-function listTrials(trials) {
-  for (const folder of readdirSync(trials, { withFileTypes: true })) {
-    if (!folder.isDirectory()) continue;
-    const id = folder.name;
-    const history = join(trials, id, 'history.md');
-    if (existsSync(history)) {
-      valid(!['plan.json', 'result.json'].some(name => existsSync(join(trials, id, name))), 'Keep historical notes separate from scored trials');
-      console.log(id, 'retrospective note', id + '/history.md', readFileSync(history, 'utf8').split('\n')[0]);
-      continue;
+const catalog = fileURLToPath(new URL('../interventions/', import.meta.url));
+
+export function* studies(root = catalog) {
+  for (const idea of readdirSync(root, { withFileTypes: true })) {
+    if (!idea.isDirectory()) continue;
+    const entry = join(root, idea.name);
+    const title = readFileSync(join(entry, 'README.md'), 'utf8').split('\n')[0];
+    const trials = join(entry, 'trials');
+    const folders = existsSync(trials) ? readdirSync(trials, { withFileTypes: true }).filter(f => f.isDirectory()) : [];
+    if (!folders.length) yield { key: idea.name, title, status: 'no trials' };
+    for (const { name: id } of folders) {
+      const key = idea.name + '/' + id;
+      const dir = join(trials, id);
+      const history = join(dir, 'history.md');
+      if (existsSync(history)) {
+        valid(!['plan.json', 'result.json'].some(name => existsSync(join(dir, name))), 'Keep historical notes separate from scored trials');
+        yield { key, title, status: 'retrospective note', note: readFileSync(history, 'utf8').split('\n')[0] };
+        continue;
+      }
+      const plan = JSON.parse(readFileSync(join(dir, 'plan.json')));
+      checkPlan(plan);
+      valid(plan.id === id, 'Folder does not match trial id');
+      const path = join(dir, 'result.json');
+      if (!existsSync(path)) {
+        yield { key, title, plan, status: 'planned' };
+        continue;
+      }
+      const result = JSON.parse(readFileSync(path));
+      const rows = summarize(plan, result);
+      yield { key, title, plan, result, rows, status: result.decision ?? 'per model', models: assessModels(plan, result, rows) };
     }
-    const plan = JSON.parse(readFileSync(join(trials, id, 'plan.json')));
-    checkPlan(plan);
-    valid(plan.id === id, 'Folder does not match trial id');
-    const path = join(trials, id, 'result.json');
-    const hasResult = existsSync(path);
-    const result = hasResult ? JSON.parse(readFileSync(path)) : null;
-    const rows = hasResult ? summarize(plan, result) : [];
-    console.log(id, plan.design, plan.stage, result?.decision ?? 'planned', digest(plan));
-    console.log(plan.field, plan.hypothesis);
-    if (rows?.length) console.table(rows);
-    if (result) console.log(result.finding, result.next);
   }
 }
 
 if (import.meta.main) {
-  const root = fileURLToPath(new URL('../interventions/', import.meta.url));
-  for (const folder of readdirSync(root, { withFileTypes: true })) {
-    if (!folder.isDirectory()) continue;
-    const entry = join(root, folder.name);
-    const title = readFileSync(join(entry, 'README.md'), 'utf8').split('\n')[0];
-    console.log('\n' + folder.name, title);
-    const trials = join(entry, 'trials');
-    if (existsSync(trials)) listTrials(trials);
-    else console.log('No trials recorded');
+  const entries = [...studies()];
+  if (process.argv.includes('--json')) console.log(JSON.stringify(entries, null, 2));
+  else for (const { key, title, note, plan, status, result, rows, models } of entries) {
+    console.log(key, title, status, note ?? '');
+    if (!plan) continue;
+    console.log(plan.design, plan.stage, digest(plan), plan.field, plan.hypothesis);
+    if (rows?.length) console.table(rows);
+    if (models?.length) console.table(models);
+    if (result) console.log(result.finding, result.next);
+    for (const [model, verdict] of Object.entries(result?.byModel ?? {})) console.log(model, verdict.finding, verdict.next);
   }
 }
