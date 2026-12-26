@@ -1,0 +1,59 @@
+{
+  "id": "types",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Resource rationality and sequential testing",
+  "mechanism": "Use the lowest available reasoning setting to avoid exhausting a fixed response allowance. Test a second policy that spends more only when the fast answer fails an observable check.",
+  "hypothesis": "Removing reasoning overhead can yield more accepted declarations than low reasoning at the same cap without giving up the ability to protect clean projects.",
+  "trigger": "Review a TypeScript declaration on a route that supports reasoning none. Escalation sees only completion, the type-only filter and visible compiler results.",
+  "arms": {
+    "low": "Low reasoning.",
+    "off": "Reasoning effort none."
+  },
+  "primary": [
+    "low",
+    "off"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "csv-layout",
+    "event-offset",
+    "relay-delay",
+    "preview-density",
+    "queue-envelope",
+    "cache-lifetime",
+    "upload-timing",
+    "regional-copy",
+    "print-receipt",
+    "audit-source",
+    "shortcut-policy",
+    "shard-range",
+    "cold-storage",
+    "catalog-tags",
+    "warehouse-contact",
+    "billing-result",
+    "map-center",
+    "invoice-unit",
+    "sensor-series",
+    "css-variable",
+    "flight-seat",
+    "badge-code",
+    "search-cursor",
+    "paint-rgb",
+    "metric-key",
+    "archive-codec",
+    "delivery-mode",
+    "route-params"
+  ],
+  "seed": 783197,
+  "repeats": 1,
+  "budgetUsd": 0.044,
+  "settings": "Pinned tencent/fp8 and pareto-inference/fp8, fallbacks disabled. Independent user messages with identical direct-review prompt, max_tokens 1536, temperature 0.3. Three workers per route. No retries. Stop dispatch on provider, transport or billing failure.",
+  "source": "Fresh calls on 28 consumer-triage projects. HY exhausted 54 of 56 prior allowances and DeepSeek also had cutoffs. Only these two routes support none. No outputs or costs reused from the earlier trial.",
+  "outcome": "Type-only modules must pass the local and external TypeScript 5.9.3 checks. Fail on cutoffs or invalid answers. Separately replay off then low on a missing, non-type-only or locally failing response. Charge both when escalating. Compare with escalation on the same number of randomly chosen tasks in expectation.",
+  "decision": "Advance off or the cascade per route only at 24/28 or better, with no lost passes against low, all ten correct originals preserved and at least three more passes or 25% lower cost per pass at equal or better acceptance. Require no higher cost per pass than low. For the cascade also require more passes than off and more than matched random escalation. Undefined cost holds.",
+  "limits": "One sample per condition. Reuses a task set selected after observing many cutoffs. Tests completion and code quality jointly. Compiler costs and latency excluded. The escalation policy uses independent recorded responses."
+}
