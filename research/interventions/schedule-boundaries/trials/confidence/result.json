@@ -1,0 +1,68 @@
+{
+  "planHash": "3acf45a461f359bd8c1448a75fa09cab8ca3040939cfafec40c7b7dd82bcd3da",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "plain",
+      "marks": "PPPPPPPP",
+      "usd": 0.00270141
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "estimate",
+      "marks": "PPPPPPPP",
+      "usd": 0.002474986
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "plain",
+      "marks": "PPPPPPPP",
+      "usd": 0.0016847995
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "estimate",
+      "marks": "PPPPPPPP",
+      "usd": 0.002694266
+    }
+  ],
+  "finding": "Score exact files. The separate verification comparison uses each delivered file once and counts reference reads.",
+  "next": "Test the limits of the structural assumption on independent workloads.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Requesting an estimate passed 8 compared with 8 without it. Lost passes totaled 0.",
+      "next": "Keep prompt selection separate from verification. See the paired verifier measurements."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Requesting an estimate passed 8 compared with 8 without it. Lost passes totaled 0.",
+      "next": "Keep prompt selection separate from verification. See the paired verifier measurements."
+    }
+  },
+  "verification": {
+    "meta/muse-ember-1.1": {
+      "valid": 16,
+      "wrong": 0,
+      "disagreements": 0,
+      "scan": 4608,
+      "bound": 1812,
+      "fallback": 6,
+      "high": 8,
+      "highWrong": 0,
+      "advance": false
+    },
+    "tencent/hy4.1-flash": {
+      "valid": 16,
+      "wrong": 0,
+      "disagreements": 0,
+      "scan": 4608,
+      "bound": 1812,
+      "fallback": 6,
+      "high": 8,
+      "highWrong": 0,
+      "advance": false
+    }
+  }
+}
