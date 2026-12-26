@@ -1,0 +1,9 @@
+# Fixed replay policy
+
+**Retrospective.** Published findings, including counts of confident mistakes, were already visible. Freeze this rule before computing its performance. Reuse observations at `73d79fd0` without fitting scores, selecting models or searching across budgets.
+
+- Apply the same policy separately to approval attribution, inventory attribution, length-balanced inventory attribution and review of a proposed asset index. The first three measure source errors only. Exclude unknown sources as abstentions. The fourth measures wrong accept or reject verdicts. Also track false accepts in that same audit sample. Never score a cutoff or invalid reply as a verdict. The asset editing task did not ask for confidence and is excluded.
+- Allocate floor(n / 4) audit slots for n eligible decisions in each workload, model and format. Take the least confident first. Average uniformly over ties at the cutoff. Report minimum and maximum errors found across those ties. Compare with the expected errors in a uniform sample without replacement of the same size from that same group. Do not pool ranks across routes or formats.
+- Sum expected detections within each workload, then divide by the number of observed errors. Report each model separately. Advance to prospective testing as a prioritization rule only if each workload improves on random by at least ten percentage points of recall and no model loses recall in any workload with observed errors. An error-free workload cannot establish improvement. Any escaping error under any tie resolution rules out relying on this policy alone for acceptance.
+
+This is a fixed-capacity screen for a batch already in hand. Flagging a response only brings it to an auditor. The exercise estimates neither successful repairs nor money saved. There is no untouched validation set.

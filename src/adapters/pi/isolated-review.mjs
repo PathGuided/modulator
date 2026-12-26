@@ -31,7 +31,10 @@ import {
   isPathOutsideCheckout,
 } from './observations.mjs';
 
-const DEFAULT_GIT_TIMEOUT_MS = 10_000;
+// Git writes the whole project for a review, which can take long. This is the limit for all steps
+// together, so that a stuck Git does not hold the agent for minutes.
+const COPY_TIMEOUT_MS = 60_000;
+const STATUS_TIMEOUT_MS = 10_000;
 const DEFAULT_GIT_MAX_BUFFER = 8 * 1024 * 1024;
 export const REVIEW_OPT_OUT_REASON = 'Additional review calls disabled by configuration';
 
@@ -40,7 +43,7 @@ function runGit(cwd, args, options = {}) {
     cwd,
     env: options.env,
     encoding: options.binary ? 'buffer' : 'utf8',
-    timeout: options.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS,
+    timeout: options.timeoutMs,
     maxBuffer: options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER,
     input: options.input,
     stdio: [options.input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
@@ -103,16 +106,18 @@ export function createIsolatedWorkspace({
   sessionId = 'session',
   baseSha = null,
   preferWorktree = true,
-  timeoutMs = DEFAULT_GIT_TIMEOUT_MS,
+  timeoutMs = COPY_TIMEOUT_MS,
 }) {
+  const deadline = Date.now() + timeoutMs;
+  const run = (dir, args, options) => runGit(dir, args, { ...options, timeoutMs: Math.max(1, deadline - Date.now()) });
   const absCwd = realpathSync.native(cwd);
-  const observation = captureGitObservation(absCwd, { timeoutMs });
+  const observation = captureGitObservation(absCwd, { timeoutMs: Math.min(timeoutMs, STATUS_TIMEOUT_MS) });
   const git = observation.git;
   if (!git && observation.missing === 'git_status_failed') {
     throw new Error('Cannot enumerate builder changes');
   }
   const root = git
-    ? runGit(absCwd, ['rev-parse', '--show-toplevel'], { timeoutMs }).replace(/\n$/, '')
+    ? run(absCwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '')
     : absCwd;
   const baseDir = resolveExternalBaseDir(scratchDir, root, 'reviews');
   const containerPath = mkdtempSync(join(baseDir, sanitizeSegment(sessionId) + '-'));
@@ -130,16 +135,16 @@ export function createIsolatedWorkspace({
       const repo = join(containerPath, 'repo.git');
       // A hook may have exported the builder's index or Git directory.
       const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-      runGit(containerPath, ['init', '--bare', '--template=', repo], { timeoutMs, env });
-      runGit(repo, ['config', 'core.autocrlf', 'false'], { timeoutMs, env });
+      run(containerPath, ['init', '--bare', '--template=', repo], { env });
+      run(repo, ['config', 'core.autocrlf', 'false'], { env });
       // Older protocols refuse a commit that no ref points to.
-      runGit(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', root, base], { timeoutMs, env });
-      runGit(repo, ['worktree', 'add', '--detach', workspace, base], { timeoutMs, env });
-      const patch = runGit(root, [
+      run(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', root, base], { env });
+      run(repo, ['worktree', 'add', '--detach', workspace, base], { env });
+      const patch = run(root, [
         'diff', '--no-ext-diff', '--no-textconv', '--binary', base, '--',
-      ], { timeoutMs, binary: true });
+      ], { binary: true });
       if (patch.length) {
-        runGit(workspace, ['apply', '--whitespace=nowarn'], { timeoutMs, env, input: patch });
+        run(workspace, ['apply', '--whitespace=nowarn'], { env, input: patch });
       }
 
       const links = [];
@@ -163,13 +168,13 @@ export function createIsolatedWorkspace({
       omittedLinks = removeOutsideLinks(workspace, links);
       // The copy contains only the base, patch and non-ignored untracked files.
       // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
-      runGit(workspace, ['add', '--intent-to-add', '--all', '--force'], { timeoutMs, env });
+      run(workspace, ['add', '--intent-to-add', '--all', '--force'], { env });
     } else {
       // Even before the first commit, only expose files Git knows about. Include
       // their parent directories so we never descend into unrelated checkouts.
       const projectPaths = new Set(['', '.']);
       if (git) {
-        const tracked = runGit(root, ['ls-files', '-z'], { timeoutMs }).split('\0');
+        const tracked = run(root, ['ls-files', '-z']).split('\0');
         for (const file of [...tracked, ...git.untracked_files]) {
           for (let path = file; !projectPaths.has(path); path = posix.dirname(path)) {
             projectPaths.add(path);

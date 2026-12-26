@@ -1,0 +1,27 @@
+{
+  "planHash": "fb6873575597f666fa7602c1e4621ba1cbb29d8e4b5954d19015886de8a46897",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "review",
+      "marks": "PPPP",
+      "usd": 0.0924
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "sweep",
+      "marks": "FPPF",
+      "usd": 0.0457
+    }
+  ],
+  "byModel": {
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "The review arm repaired the hidden write-failure check on four of four builds and the sweep arm on two. No build became accepted in either arm: every one still failed the crash and capacity check, which three of them had failed at an assertion about a refused batch that neither arm addresses. The review arm added one failing command-line check on one build. The two sweep misses hit the 15-minute limit while the model was still working through findings. Sweeps were slow because the scenarios made from 110 to more than 3,000 file-system calls per run. Both accepted builds stayed accepted; both of those sessions also hit the time limit and changed nothing. The two harm-check sessions cost $0.022 more.",
+      "next": "Keep the instruction, not the tool. For this model the write-failure repair alone does not rescue a build; the refused-batch defect needs its own test."
+    }
+  },
+  "finding": "The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set beforehand it is retired as tested. The second session itself repaired the targeted hidden check on every build in the review arm.",
+  "next": "Test a second session whose instruction is the same for every task."
+}

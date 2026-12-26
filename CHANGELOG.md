@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Model profiles add short reminders for one exact model, role, harness and provider setup, after the ordinary rules. They are off by default. Set `MODULATOR_MODEL_PROFILES` to an exported profile file outside the checkout and `MODULATOR_PROFILE_CONTEXT` to its `provider/revision/reasoning`. A profile cannot refuse a call or a finish, change a tool call or start a review, and new sessions ignore it after its expiry date (`research/trials/model-profiles.md`).
 
 ### Changed
+- `scripts/ab.mjs run` no longer stops a run after 30 minutes or a task's check after 10. Set `--timeout-min` to limit a run. A check that prints more than 1 MB no longer fails, and the runner tries to stop processes it leaves running.
 - Renamed the repository and package from `PathGuided/pi-modulator` (`@pathguided/pi-modulator`) to **`PathGuided/modulator`** (**`@pathguided/modulator`**) to reflect multi-harness support, while preserving the `pi-modulator` CLI alias and legacy state-directory detection.
 - Relicensed Modulator and its bundled skills from `GPL-3.0-only` to `Apache-2.0` (`LICENSE` and `NOTICE`), retaining the PostgreSQL License for PG17 source excerpts.
 - Replaced the unpublished npm install command with separate GitHub, HTTPS, and local checkout install instructions, plus a single-session extension-only flag (`pi -e ./extensions/modulator.ts`).
@@ -90,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Models in Cline, Strix and the Antigravity CLI no longer get the notice that Modulator has no review there. They could take it for an instruction, and the user never saw it.
 - A review counts when the end of the model's thinking, up to a `</think>` tag, comes before the verdict. Such a review was lost.
 - When a finish is refused, the TypeScript, Python, Go, Rust and Elixir packs now also say that `; echo` hides the result of a check.
+- Isolated reviews no longer fail in projects with tens of thousands of files, or on a busy machine. Copying the project for the reviewer can now take 60 seconds in total, instead of 10 seconds for each Git step.
 - Isolated Pi reviews no longer start or end with the text `[unavailable]`. A message that holds only facts nobody observed is recorded as suppressed (`facts_unavailable`) instead of being sent.
 - Preserved matched thinking settings and recorded DeepSeek tool-turn `reasoning_content` across paired control and treatment checkpoint continuations in `scripts/screen-checkpoints.mjs` and `src/eval/live-checkpoint-runner.mjs` (`--thinking`, `--reasoning-content-compat`). Automatic mode can include reasoning for DeepSeek models or hosts and when thinking is enabled. Use `--reasoning-content-compat never` to strip it for strict endpoints.
 - The TypeScript finish check is off in projects where nothing shows how to check types. Before, it could refuse the finish until the retry limit and prevent the self-review.

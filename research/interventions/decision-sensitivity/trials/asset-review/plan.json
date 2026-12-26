@@ -1,0 +1,57 @@
+{
+  "id": "asset-review",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Negative controls in epidemiology",
+  "mechanism": "Cross a decision-changing edit to a file with an irrelevant edit to the same item in guidance. Test whether explicit source fields reduce incorrect reversals.",
+  "hypothesis": "Separate fields let a reviewer respond to the deciding change while ignoring the placebo change more often than a fixed separator.",
+  "trigger": "Review a proposed asset patch before approval.",
+  "arms": {
+    "fixed": "Fixed guidance line between file and reminder.",
+    "fields": "Separate JSON strings keyed by file and reminder."
+  },
+  "primary": [
+    "fixed",
+    "fields"
+  ],
+  "tasks": [
+    "page-00",
+    "page-01",
+    "page-10",
+    "page-11",
+    "sprite-00",
+    "sprite-01",
+    "sprite-10",
+    "sprite-11",
+    "report-00",
+    "report-01",
+    "report-10",
+    "report-11",
+    "theme-00",
+    "theme-01",
+    "theme-10",
+    "theme-11",
+    "types-00",
+    "types-01",
+    "types-10",
+    "types-11",
+    "book-00",
+    "book-01",
+    "book-10",
+    "book-11"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 77390,
+  "settings": "OpenRouter only via meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively with allow_fallbacks false. Minimal reasoning on Meta and Mistral, low otherwise. Temperature 0.3, 1536 output tokens, independent calls, three workers per route, no retries. Stop on transport, route, charge or budget failure.",
+  "budgetUsd": 0.09,
+  "source": "New synthetic review.mjs fixtures after the source-twins patch study on main at 0d86f704. Six families with all four combinations of asset vs note in a saved file and an advisory example. Two families quote the separator. Three patches can omit a required item and three can add an unsupported item.",
+  "outcome": "P correct verdict, F wrong, C cutoff, I invalid. Count complete four-verdict families, incorrect reversals on guidance, unresponsive file pairs, false accepts by kind, false rejects, wrong verdicts at confidence >=90, total spend per correct verdict. Count unscorable pairs separately.",
+  "decision": "Advance per route for further testing with >=5 of 6 complete families, >=2 more complete families than fixed, no new false accepts on any ticket, no more false rejects, and lower cost per correct verdict if defined. No rollout.",
+  "limits": "One call per cell. Differences between calls include sampling noise. Deliberately balanced synthetic errors with a cheap oracle. No applied edits, natural error frequencies or claims about individual model reasoning."
+}

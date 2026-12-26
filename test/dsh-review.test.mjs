@@ -711,6 +711,13 @@ describe('dsh review replies', () => {
     assert.equal(parseDshVerdict(`${verdict('needs-fix')}\nOnly the JSON.</think:6124c78e>${verdict('pass')}`).verdict, 'pass');
   });
 
+  // node --test --test-name-pattern='quoted thinking tag' test/dsh-review.test.mjs
+  it('distinguishes a quoted thinking tag in a finding from the end of a draft', () => {
+    const blocking = verdict('needs-fix', [{ severity: 'HIGH', summary: 'Handle </think> tags' }]);
+    assert.equal(parseDshVerdict(`${blocking}\n${verdict('pass')}`), null);
+    assert.equal(parseDshVerdict(`${verdict('pass')}\n</think:6124c78e>${blocking}`)?.verdict, 'needs-fix');
+  });
+
   it('keeps the findings of a verdict that escapes a character JSON does not let it escape', () => {
     const reply = String.raw`{"verdict":"needs-fix","findings":[{"severity":"HIGH","summary":"Use \`Bad: \d\`","file":"C:\\a\n"}]}`;
     assert.throws(() => JSON.parse(reply));

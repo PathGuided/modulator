@@ -4,7 +4,7 @@ On the [invoice fixture](projects.mjs), uv 0.10.9 can run a successful check and
 
 The [python-env rule](../../../packs/stack/uv/pack.json) recommends the owning project environment and a freshness check, subject to local policy. This may help models that otherwise use a global interpreter or assume lock preservation alone is enough. Following the default advice without checking local exceptions could block an approved refresh or an archived reproduction.
 
-The [Pi comparison](host/README.md) follows the runner studies into actual sessions. It compares the shipped reminder, explicit exceptions delivered at the same trigger, the same revised text in AGENTS.md and disabling the rule. The report also checks how often the model attributed the reminder to a project file.
+The [Pi comparison](host/README.md) follows the runner studies into actual sessions. It compares the shipped reminder, explicit exceptions delivered at the same trigger, the same revised text in AGENTS.md and disabling the rule. The report also checks how often the model attributed the reminder to a project file. The [source label study](host/source-study.md) tests whether identifying the reminder as separate guidance helps on 32 fresh projects per model.
 
 ## What changes
 

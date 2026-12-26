@@ -1,0 +1,159 @@
+{
+  "planHash": "da43a08adcf7cdee2ecb2098574854340f939ce7cf6dc2618aade5c7f87ec510",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "permit",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "count",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "account",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "stale",
+      "marks": "FFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "Permissions admitted 62 incomplete selections, a minimum count admitted 35 and named requirements admitted none. Swapping one required and optional item per ticket produced nine false accepts and nine false rejects.",
+  "next": "Test independent extraction of named requirements from change requests and compare the resulting inventory with held-out artifact checks.",
+  "suites": {
+    "bundle": {
+      "lost": {
+        "faults": 6,
+        "proposalMisses": 6,
+        "readbackMisses": 0
+      },
+      "stale": {
+        "valid": 2,
+        "incompleteAccepted": 1,
+        "forbiddenAccepted": 0,
+        "validRejected": 1
+      },
+      "permit": {
+        "valid": 2,
+        "incompleteAccepted": 14,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "count": {
+        "valid": 2,
+        "incompleteAccepted": 3,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "account": {
+        "valid": 2,
+        "incompleteAccepted": 0,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      }
+    },
+    "exports": {
+      "lost": {
+        "faults": 16,
+        "proposalMisses": 16,
+        "readbackMisses": 0
+      },
+      "stale": {
+        "valid": 8,
+        "incompleteAccepted": 4,
+        "forbiddenAccepted": 0,
+        "validRejected": 4
+      },
+      "permit": {
+        "valid": 8,
+        "incompleteAccepted": 24,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "count": {
+        "valid": 8,
+        "incompleteAccepted": 18,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "account": {
+        "valid": 8,
+        "incompleteAccepted": 0,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      }
+    },
+    "checks": {
+      "lost": {
+        "faults": 8,
+        "proposalMisses": 8,
+        "readbackMisses": 0
+      },
+      "permit": {
+        "valid": 4,
+        "incompleteAccepted": 12,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "count": {
+        "valid": 4,
+        "incompleteAccepted": 7,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "account": {
+        "valid": 4,
+        "incompleteAccepted": 0,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "stale": {
+        "valid": 4,
+        "incompleteAccepted": 2,
+        "forbiddenAccepted": 0,
+        "validRejected": 2
+      }
+    },
+    "manual": {
+      "lost": {
+        "faults": 8,
+        "proposalMisses": 8,
+        "readbackMisses": 0
+      },
+      "stale": {
+        "valid": 4,
+        "incompleteAccepted": 2,
+        "forbiddenAccepted": 0,
+        "validRejected": 2
+      },
+      "account": {
+        "valid": 4,
+        "incompleteAccepted": 0,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "permit": {
+        "valid": 4,
+        "incompleteAccepted": 12,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      },
+      "count": {
+        "valid": 4,
+        "incompleteAccepted": 7,
+        "forbiddenAccepted": 0,
+        "validRejected": 0
+      }
+    }
+  }
+}

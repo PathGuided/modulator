@@ -1,0 +1,153 @@
+{
+  "migrations": {
+    "sourceCalls": 77,
+    "sourceUsd": 0.0400741865,
+    "observed": {
+      "meta/muse-ember-1.1": {
+        "correct": 18,
+        "falseAlarms": 0,
+        "wrong": [
+          {
+            "task": "move-8",
+            "arm": "initial"
+          },
+          {
+            "task": "move-11",
+            "arm": "initial"
+          },
+          {
+            "task": "move-7",
+            "arm": "initial"
+          },
+          {
+            "task": "move-9",
+            "arm": "initial"
+          },
+          {
+            "task": "move-6",
+            "arm": "initial"
+          },
+          {
+            "task": "move-10",
+            "arm": "initial"
+          }
+        ],
+        "detected": 0,
+        "cutoffs": 0
+      },
+      "tencent/hy4.1-flash": {
+        "correct": 5,
+        "falseAlarms": 0,
+        "wrong": [],
+        "detected": 0,
+        "cutoffs": 19
+      }
+    },
+    "all": {
+      "tickets": 24,
+      "total": 5760,
+      "flagged": 4896,
+      "byKind": {
+        "deletion": {
+          "total": 576,
+          "flagged": 576
+        },
+        "differentServices": {
+          "total": 4320,
+          "flagged": 4320
+        },
+        "sameService": {
+          "total": 864,
+          "flagged": 0
+        }
+      }
+    },
+    "affected": {
+      "tickets": 6,
+      "total": 1440,
+      "flagged": 1224,
+      "byKind": {
+        "deletion": {
+          "total": 144,
+          "flagged": 144
+        },
+        "differentServices": {
+          "total": 1080,
+          "flagged": 1080
+        },
+        "sameService": {
+          "total": 216,
+          "flagged": 0
+        }
+      }
+    }
+  },
+  "selections": {
+    "sourceCalls": 48,
+    "sourceUsd": 0.0135539795,
+    "observed": {
+      "meta/muse-ember-1.1": {
+        "correct": 23,
+        "falseAlarms": 0,
+        "wrong": [
+          {
+            "task": "delivery",
+            "arm": "control"
+          }
+        ],
+        "detected": 0,
+        "cutoffs": 0
+      },
+      "tencent/hy4.1-flash": {
+        "correct": 21,
+        "falseAlarms": 0,
+        "wrong": [
+          {
+            "task": "delivery",
+            "arm": "control"
+          }
+        ],
+        "detected": 0,
+        "cutoffs": 2
+      }
+    },
+    "all": {
+      "tickets": 12,
+      "total": 384,
+      "flagged": 192,
+      "byKind": {
+        "writableAddition": {
+          "total": 100,
+          "flagged": 0
+        },
+        "deletion": {
+          "total": 92,
+          "flagged": 0
+        },
+        "protectedAddition": {
+          "total": 192,
+          "flagged": 192
+        }
+      }
+    },
+    "affected": {
+      "tickets": 1,
+      "total": 32,
+      "flagged": 16,
+      "byKind": {
+        "protectedAddition": {
+          "total": 16,
+          "flagged": 16
+        },
+        "writableAddition": {
+          "total": 10,
+          "flagged": 0
+        },
+        "deletion": {
+          "total": 6,
+          "flagged": 0
+        }
+      }
+    }
+  }
+}

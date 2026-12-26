@@ -26,7 +26,7 @@ Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-co
 - [Rule Packs, Roles, and Repository Trust](#rule-packs-roles-and-repository-trust)
 - [Bundled Workflow Skills (`spec`, `build`, `review`, `rule`)](#bundled-workflow-skills-spec-build-review-rule)
 - [Authoring and Measuring Team Rules](#authoring-and-measuring-team-rules)
-- [Harness Support and Extensibility](#harness-support-and-extensibility)
+- [Supported Coding Agents](#supported-coding-agents)
 - [Research, Benchmarks, and PostgreSQL 17 Case Study](#research-benchmarks-and-postgresql-17-case-study)
 - [Documentation Map](#documentation-map)
 
@@ -219,7 +219,7 @@ To see whether the reminder helps, compare matched runs with [this rule active o
 
 ## Rule Packs, Roles, and Repository Trust
 
-Adapters collect evidence such as file excerpts, Git state, and compiler results. Rules use built-in [detectors](src/detectors/) and [transforms](src/transforms/) to act on that evidence. The [adapter's capabilities](#harness-support-and-extensibility) determine which actions it can carry out.
+Adapters collect evidence such as file excerpts, Git state, and compiler results. Rules use built-in [detectors](src/detectors/) and [transforms](src/transforms/) to act on that evidence. The [adapter's capabilities](#supported-coding-agents) determine which actions it can carry out.
 
 ### Roles and model billing
 
@@ -309,25 +309,31 @@ To mine recurring failures from existing transcripts and test whether a candidat
 
 ---
 
-## Harness Support and Extensibility
+## Supported Coding Agents
 
 Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>`.
 
-| Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
-| --- | --- | --- | --- |
-| **[Pi](extensions/modulator.ts)** (`>= 1.9`) | Interactive + headless + 4 skills | **7 / 7** (`tell`, `change_input`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`, `cancel_observation`) | 21/23 universal rules activate alongside [detected stacks](docs/cli-and-configuration.md#automatic-stack-packs). `inspect-diff` and `verify-after-edit` are off by default in every harness. |
-| **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** (`0.3.0-rc.4`) | Headless Cordis plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`, `isolated_review`) | 18/23 universal rules, including `fresh-self-review`, plus [detected stacks](docs/cli-and-configuration.md#automatic-stack-packs) activate by default. The three time-limit rules turn themselves off, because `dsh` already limits commands. |
-| **[Hermes Agent](docs/adapters/hermes-adapter.md)** (`1.1.1`) | Local plugin | **5 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish` after edits, `isolated_review`) | 18/23 universal rules activate. Hermes limits post-edit continuations. |
-| **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
-| **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/23 universal rules activate out of the box; the review rule is off. The three time-limit rules turn themselves off. |
-| **[Kilo Code](docs/adapters/kilo-adapter.md)** (`7.11.3`) | Headless `kilo run` plugin | **2 / 7** (`tell`, `refuse_call`) | The same rules as OpenCode 1.x. |
-| **[Claude Code](docs/adapters/claude-code-adapter.md)** (`2.1.358`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`), **4 / 7** with a configured reviewer (`isolated_review`) | 14/23 universal rules activate out of the box, 15 with a reviewer, plus the stack packs. The time-limit and long-output rules turn themselves off, because Claude Code already limits both. |
-| **[Codex](docs/adapters/codex-adapter.md)** (`0.180.0`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`; `isolated_review` with a reviewer) | 13/23 universal rules activate out of the box, plus the stack packs. The review rule is off until you choose a reviewer, and the time-limit and long-output rules turn themselves off. |
-| **[Antigravity CLI](docs/adapters/agy-adapter.md)** (`agy` `1.6.4`) | Plugin with lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | 14/23 universal rules activate out of the box, plus the stack packs. The review rule is off, and the time-limit and long-output rules turn themselves off. |
-| **[omp](docs/adapters/omp-adapter.md)** (`19.8.14`) | Extension | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI. |
-| **[Cursor](docs/adapters/cursor-adapter.md)** (CLI `2026.12.23`) | Hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI. |
-| **[Cline](docs/adapters/cline-adapter.md)** (CLI `3.0.77`) | Plugin | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI. |
-| **[Strix](docs/adapters/strix-adapter.md)** (`1.8.1`) | Python launcher | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | The same rules as the Antigravity CLI, for scans of a local folder. |
+| Coding agent | Checked version | Where it runs | Reminders | Refuses calls | Holds a finish | Shortens long output | Reviews a build | Second look and witness check | Universal rules on, of 23 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Pi](extensions/modulator.ts) | `>= 1.9` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
+| [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) | `0.3.0-rc.4` | Headless | Yes | Yes | Yes | Yes | Yes | Yes | 18 |
+| [Hermes Agent](docs/adapters/hermes-adapter.md) | `1.1.1` | Local plugin | Yes | Yes | After edits | Yes | Yes | No | 18 |
+| [OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x) | `2.6.7` | Terminal UI and `opencode run` | Yes | Yes | Yes | Yes | No | No | 17 |
+| [Claude Code](docs/adapters/claude-code-adapter.md) | `2.1.358` | Hooks | Yes | Yes | Yes | Built in | With a reviewer you choose | Yes | 14, or 15 with a reviewer |
+| [Codex](docs/adapters/codex-adapter.md) | `0.180.0` | Hooks | Yes | Yes | Yes | Built in | With a reviewer you choose | Second look only | 13, or 14 with a reviewer |
+| [Antigravity CLI (`agy`)](docs/adapters/agy-adapter.md) | `1.6.4` | Plugin | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Cline CLI](docs/adapters/cline-adapter.md) | `3.0.77` | Terminal UI and headless | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Cursor](docs/adapters/cursor-adapter.md) | CLI `2026.12.23` | Hooks, not yet checked with a model | Yes | Yes | Yes | Built in | No | No | 14 |
+| [omp](docs/adapters/omp-adapter.md) | `19.8.14` | `omp -p` | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Strix](docs/adapters/strix-adapter.md) | `1.8.1` | Headless scans of a local folder | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Kilo Code](docs/adapters/kilo-adapter.md) | `7.11.3` | `kilo run` | Yes | Yes | No | No | No | No | 10 |
+| [OpenCode 1.x](docs/adapters/opencode-adapter.md) | `1.18.31` | `opencode run` | Yes | Yes | No | No | No | No | 10 |
+
+- **Holds a finish:** the agent cannot end a `build` until the open checks pass, up to a [limit](packs/README.md#unresolved-checks-and-self-review). Without it, the finish checks of the stack packs are off too.
+- **Shortens long output:** "Built in" means that the agent already limits output itself, so Modulator turns its own rules off.
+- **Reviews a build**, **second look** and **witness check** are explained in [Review by another model](#review-by-another-model).
+- Only Pi lets Modulator change a call before it runs, for example to limit the time of a command. `inspect-diff` and `verify-after-edit` are off by default everywhere.
+- [`modulator-harness`](docs/headless-harness.md) is Modulator's own headless runner. It can hold a finish, review a build and run the second look and witness check.
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 

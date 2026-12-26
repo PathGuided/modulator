@@ -4068,6 +4068,20 @@ test('a project with no TypeScript compiler gets its review instead of a finish 
   assert.equal((await finish()).refused, true);
 });
 
+// node --test --test-name-pattern='slow Git' test/pi-adapter.test.mjs
+test('slow Git steps share one time limit when a review copies the project', { skip: process.platform === 'win32' }, t => {
+  const { repoDir, scratchDir, cleanup } = makeTempTsEsmGitRepo();
+  const { PATH } = process.env;
+  t.after(() => { process.env.PATH = PATH; cleanup(); });
+  const bin = join(scratchDir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  // Each step stays below the limit. Together they pass it.
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\nPATH='${PATH}'\ncase "$*" in *--bare*|*autocrlf*|*fetch*|*worktree*) sleep 0.7;; esac\nexec git "$@"\n`, { mode: 0o755 });
+  process.env.PATH = bin + delimiter + PATH;
+  assert.throws(() => createIsolatedWorkspace({ cwd: repoDir, scratchDir, timeoutMs: 2000 }), /ETIMEDOUT/);
+  assert.deepEqual(readdirSync(join(scratchDir, 'reviews')), [], 'the unfinished copy is removed');
+});
+
 // node --test --test-name-pattern='too large to track' test/pi-adapter.test.mjs
 test('a stack too large to track neither holds a finish nor blocks its review or other checks', async t => {
   // Committed entries without files on disk, as in a sparse checkout, count toward the 4,000-file limit.

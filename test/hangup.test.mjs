@@ -148,12 +148,32 @@ test('Ctrl+C during a check stops a child that outlives its shell', posixOnly, a
   assert.deepEqual(collectResults(join(root, 'out')), []);
 });
 
-test('the check output limit counts bytes across both streams', posixOnly, async t => {
-  const { root, exited } = startAb(t, false, {}, setup(t),
-    `node -e 'process.stdout.write("ü".repeat(350000)); process.stderr.write("ü".repeat(350000))'`);
+// node --test --test-name-pattern='prints a lot' test/hangup.test.mjs
+test('a check that prints a lot and leaves a server running still passes', { ...posixOnly, timeout: 120_000 }, async t => {
+  // Allow for slow process scans and keep both children alive beyond the test deadline.
+  const { root, pids, child, exited } = startAb(t, false, {}, setup(t), `
+    sleep 150 &
+    echo $! > "$TEST_DIR/server"
+    node -e '
+      const server = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 150000)"], {
+        detached: true, stdio: "ignore",
+      });
+      require("node:fs").writeFileSync(process.env.TEST_DIR + "/detached-server", server.pid + "\\n");
+      server.unref();
+      process.stdout.write("x".repeat(3000000));
+      process.stderr.write("last line");
+    '
+  `);
   writeFileSync(join(root, 'finish-pi'), '');
+  const server = await pidFrom(join(root, 'server'), child);
+  pids.push(server);
+  const detachedServer = await pidFrom(join(root, 'detached-server'), child);
+  pids.push(detachedServer);
   await exited;
-  assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [false]);
+  await assertStopped(server);
+  await assertStopped(detachedServer);
+  assert.deepEqual(collectResults(join(root, 'out')).map(result => result.pass), [true]);
+  assert.match(readFileSync(join(root, 'out', 'task', 'vanilla-1', 'check.log'), 'utf8'), /last line$/);
 });
 
 // node --test --test-name-pattern='hangup during Git setup' test/hangup.test.mjs

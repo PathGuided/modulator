@@ -93,14 +93,14 @@ export function parseModelJson(text) {
   }
 }
 
-/** The part of an answer after the last `</think>`. Some providers leave the end of the model's thinking in the text. */
-export const withoutThinking = (text) => text.replace(/^[\s\S]*<\/think[^>]*>/, '').trim();
+/** Some providers leave a draft ending in `</think>` or `</think:id>` before the answer. */
+export const THINKING_PREFIX = /^[\s\S]*<\/think(?::[^>]*)?>/;
 
 function parseFinalMessage(message) {
   if (message.stopReason !== 'stop' || !Array.isArray(message.content) ||
       message.content.some(b => b?.type === 'toolCall')) return null;
   const text = message.content.filter(b => b?.type === 'text').map(b => b.text).join('\n').trim();
-  for (const answer of [text, withoutThinking(text)]) {
+  for (const answer of [text, text.replace(THINKING_PREFIX, '').trim()]) {
     const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(answer);
     try {
       return parseModelJson(fence?.[1] ?? answer);
