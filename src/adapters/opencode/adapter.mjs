@@ -1107,6 +1107,17 @@ export function createOpenCodeHookController({
     const deliveryCtx = adapter.createDeliveryContext({ nested, toolResult: { text: rawText } });
     await evaluateAndDeliver(v2Event, deliveryCtx);
 
+    // A delegated check can resolve an existing finish obligation in another session on these files.
+    const { test_runs: runs, missing_observations: missing } = v2Event.observations;
+    if (caps.capabilities.refuse_finish && !missing && runs?.some((run) => run.passed)) {
+      for (const other of sessionMap.values()) {
+        if (other === st || !other.started || other.cwd !== st.cwd) continue;
+        engine.applySharedCheck({
+          ...v2Event, session_id: other.sessionId, turn: Math.max(1, other.turn), seq: other.seq++,
+        });
+      }
+    }
+
     if (adapter.getMode() !== 'active') {
       settleSessionTells(st.sessionId, callId, 'Adapter not in active mode');
       return { notes: [], ...deliveryCtx.toolResult };
@@ -1232,10 +1243,8 @@ export function createOpenCodeHookController({
     const deliveryCtx = adapter.createDeliveryContext();
     await evaluateAndDeliver(v2Event, deliveryCtx);
 
-    // Strict zero-mutation in silent mode: never throw or alter args.
-    if (currentMode !== 'active') return;
-
-    if (deliveryCtx.block?.block) {
+    // Silent mode observes the same file state but never blocks the call.
+    if (currentMode === 'active' && deliveryCtx.block?.block) {
       const reason = deliveryCtx.block.reason || 'Tool call refused by modulator.';
       closeBlockedCall(st, v2Event, reason);
       throw new Error(reason);

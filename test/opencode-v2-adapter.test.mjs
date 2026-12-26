@@ -166,6 +166,39 @@ test('OpenCode 2.x: the limit on held turns lets the session end, and the user l
   await host.cleanup();
 });
 
+test('OpenCode 2.x: a delegated check clears the parent only when it passes on the latest edit', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { stacks: ['typescript-node'] });
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('edit', { path: 'a.ts' });
+  await host.call('shell', TYPECHECK, exits(0), false, 'child-1', 'child');
+  assert.equal(await host.idle('child'), undefined);
+  assert.equal(await host.idle(), undefined);
+
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a: string = 2;\n');
+  await host.call('edit', { path: 'a.ts' });
+  await host.call('shell', TYPECHECK, exits(2), false, 'child-2', 'child');
+  assert.match(await host.idle(), TYPES_OPEN);
+  await host.cleanup();
+});
+
+test('OpenCode 2.x: silent mode records a passing typecheck without holding the turn', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { mode: 'silent', stacks: ['typescript-node'] });
+  await host.step();
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('edit', { path: 'a.ts' });
+  await host.call('shell', TYPECHECK, exits(0));
+  assert.equal(await host.idle(), undefined);
+  await host.cleanup();
+  const records = readRecords(files.stateDir).filter((r) => r.opportunity?.rule_id === 'ts-typecheck-before-finish');
+  assert.equal(records.at(-1)?.response.status, 'within_window');
+});
+
 test('OpenCode 2.x: the parent, not the subagent, answers for the edits of a subagent', async (t) => {
   const files = makeTypeScriptRepo(t);
   const host = await startPlugin(t, files, { stacks: ['typescript-node'] });
