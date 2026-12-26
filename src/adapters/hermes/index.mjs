@@ -17,6 +17,7 @@ import {
   buildPiAdapterCapabilities, checkoutRoot, createPiAdapter, createPiHookController, isPathOutsideCheckout,
 } from '../pi/index.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
+import { formatModulatorNotes } from '../reminder-format.mjs';
 import { fileCheckRules, stackDigestRoles } from '../stack-session.mjs';
 
 /** Hermes stops a tool call after 420 seconds by default, and the review runs inside one. */
@@ -95,7 +96,8 @@ async function toolResult(session, request) {
       return { result: JSON.stringify(data) };
     }
   }
-  return { result: [first, ...notes].join('\n\n') };
+  const formattedNotes = formatModulatorNotes(notes);
+  return { result: [first, formattedNotes].filter((part) => part.length > 0).join('\n\n') };
 }
 
 async function openSession({ cwd, session_id, model, can_review: canReview = false }, env, session) {

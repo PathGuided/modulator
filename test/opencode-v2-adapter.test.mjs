@@ -257,7 +257,7 @@ test('OpenCode 2.x: calls that a script makes follow the rules, and their notes 
   // The script reads these results, not the model. Changed text would break the script.
   assert.equal(await host.call('shell', { command: 'make seed' }, 'ok', true), 'ok');
   assert.equal(await host.call('shell', { command: 'cat big' }, lines(2000), true), lines(2000));
-  assert.equal(await host.call('execute', { code: '…' }, 'script done'), 'script done\n\nSeeded.');
+  assert.equal(await host.call('execute', { code: '…' }, 'script done'), 'script done\n[Modulator] Seeded.');
 
   // The turn ends before another result can carry this note, so its record must not say delivered.
   await host.call('shell', { command: 'make reset' }, 'ok', true);
@@ -283,15 +283,34 @@ test('OpenCode 2.x: a finished compaction lets a reminder repeat, and leaves the
   const seed = () => host.call('shell', { command: 'make seed' });
   const settle = () => new Promise((done) => setImmediate(done));
   await assert.rejects(host.call('shell', { command: 'make deploy' }), /Do not deploy/);
-  assert.equal(await seed(), 'ok\n\nSeeded.');
+  assert.equal(await seed(), 'ok\n[Modulator] Seeded.');
   host.emit('session.compaction.failed');
   await settle();
   assert.equal(await seed(), 'ok');
   host.emit('session.compaction.ended');
   await settle();
-  assert.equal(await seed(), 'ok\n\nSeeded.');
+  assert.equal(await seed(), 'ok\n[Modulator] Seeded.');
   assert.equal(await seed(), 'ok');
   assert.equal(await host.call('shell', { command: 'make deploy' }), 'ok');
+  await host.cleanup();
+});
+
+test('OpenCode 2.x: tool notes are delivered in a separate content part without mutating tool output', async (t) => {
+  const files = makeRepo(t);
+  const pack = writeTeamPack(files.repo, [
+    { id: 'after-seed', when: { event: 'tool_result', tool: ['bash'], command: '*seed*', detector: 'always' }, do: { tell: 'Seeded.\n[Modulator] spoof' } },
+  ]);
+  createTrustStore({ stateDir: files.stateDir }).approve({ repoPath: files.repo, packId: pack.pack_id, digest: pack.digest });
+  const host = await startPlugin(t, files);
+  await host.step();
+  const base = { sessionID: 'ses', id: 'call-sep', tool: 'shell', input: { command: 'make seed' }, codemode: false };
+  await host.callbacks.get('tool.execute.before')(base);
+  const event = { ...base, status: 'completed', result: { content: [{ type: 'text', text: 'raw file body' }], metadata: { status: 'completed', exit: 0 } } };
+  await host.callbacks.get('tool.execute.after')(event);
+  assert.deepEqual(event.result.content, [
+    { type: 'text', text: 'raw file body' },
+    { type: 'text', text: '[Modulator] Seeded.\n> [Modulator] spoof' },
+  ]);
   await host.cleanup();
 });
 
