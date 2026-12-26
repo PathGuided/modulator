@@ -1,0 +1,271 @@
+{
+  "planHash": "2d004b4d013ceeeb906aff3fc8e1abba0054115671240cd7bd3807e492ab83ae",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFFPFFFFF",
+      "usd": 0.00333355,
+      "elapsedMs": 84427
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "flat-mealy-enum",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0044395155,
+      "elapsedMs": 106599
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "harel-two-tier-moore",
+      "marks": "FPFPFPPPPP",
+      "usd": 0.003997869,
+      "elapsedMs": 109008
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPFFFFFPPF",
+      "usd": 0.004959437616,
+      "elapsedMs": 116926
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "flat-mealy-enum",
+      "marks": "FFPFFFFFFP",
+      "usd": 0.006626526624,
+      "elapsedMs": 155246
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "harel-two-tier-moore",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006253843464,
+      "elapsedMs": 135229
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "CFPPPPPPPF",
+      "usd": 0.0154995,
+      "elapsedMs": 385614
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "flat-mealy-enum",
+      "marks": "PPCPPCPCCP",
+      "usd": 0.026624488,
+      "elapsedMs": 722679
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "harel-two-tier-moore",
+      "marks": "PCPPPPFPPC",
+      "usd": 0.02119992,
+      "elapsedMs": 567202
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "mooreViolationFails": 2,
+        "timerLeakFails": 2,
+        "traceMismatchFails": 4,
+        "runtimeThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "twoTierMarkers": 0,
+        "projectionMarkers": 0,
+        "meanReasoningTokens": 0,
+        "meanOutputTokens": 1913,
+        "usd": 0.00333355,
+        "perPass": 0.001666775
+      },
+      "flat-mealy-enum": {
+        "passes": 0,
+        "mooreViolationFails": 3,
+        "timerLeakFails": 2,
+        "traceMismatchFails": 5,
+        "runtimeThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "twoTierMarkers": 0,
+        "projectionMarkers": 0,
+        "meanReasoningTokens": 0,
+        "meanOutputTokens": 2648,
+        "usd": 0.0044395154999999995,
+        "perPass": null
+      },
+      "harel-two-tier-moore": {
+        "passes": 7,
+        "mooreViolationFails": 2,
+        "timerLeakFails": 0,
+        "traceMismatchFails": 1,
+        "runtimeThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "twoTierMarkers": 10,
+        "projectionMarkers": 10,
+        "meanReasoningTokens": 0,
+        "meanOutputTokens": 2323,
+        "usd": 0.003997869,
+        "perPass": 0.0005711241428571429,
+        "gainsVsFlat": 7,
+        "validGainsVsFlat": 7,
+        "lossesVsFlat": 0,
+        "gainsVsDirect": 7,
+        "validGainsVsDirect": 7,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 7,
+        "losses": 0,
+        "improvedTasks": 7,
+        "costPerPassRatioVsFlatMealy": null,
+        "reasons": [
+          "cost per pass"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 2 (direct, 2 Moore viol, 0C), 0 (flat-mealy-enum, 3 Moore viol, 0C), and 7 (harel-two-tier-moore, 2 Moore viol, 0C; +7 valid / -0 vs flat-mealy, +7/-2 vs direct, cost/pass ratio n/a).",
+      "next": "Hold strictly because 0/10 control passes leave cost-per-pass ratio undefined (+7/-0 valid F->P vs flat-mealy at -9.9% total USD, +7/-2 vs direct at 0.34x cost/pass); replicate against direct as primary[0]."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 4,
+        "mooreViolationFails": 0,
+        "timerLeakFails": 2,
+        "traceMismatchFails": 4,
+        "runtimeThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "twoTierMarkers": 0,
+        "projectionMarkers": 0,
+        "meanReasoningTokens": 0,
+        "meanOutputTokens": 2129,
+        "usd": 0.004959437616,
+        "perPass": 0.001239859404
+      },
+      "flat-mealy-enum": {
+        "passes": 2,
+        "mooreViolationFails": 1,
+        "timerLeakFails": 1,
+        "traceMismatchFails": 5,
+        "runtimeThrowFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "twoTierMarkers": 0,
+        "projectionMarkers": 0,
+        "meanReasoningTokens": 0,
+        "meanOutputTokens": 2778,
+        "usd": 0.006626526624,
+        "perPass": 0.003313263312
+      },
+      "harel-two-tier-moore": {
+        "passes": 10,
+        "mooreViolationFails": 0,
+        "timerLeakFails": 0,
+        "traceMismatchFails": 0,
+        "runtimeThrowFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "twoTierMarkers": 10,
+        "projectionMarkers": 10,
+        "meanReasoningTokens": 0,
+        "meanOutputTokens": 2471,
+        "usd": 0.006253843464,
+        "perPass": 0.0006253843464,
+        "gainsVsFlat": 8,
+        "validGainsVsFlat": 8,
+        "lossesVsFlat": 0,
+        "gainsVsDirect": 6,
+        "validGainsVsDirect": 6,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 8,
+        "losses": 0,
+        "improvedTasks": 8,
+        "costPerPassRatioVsFlatMealy": 0.1887517795929405,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 4 (direct, 0 Moore viol, 0C), 2 (flat-mealy-enum, 1 Moore viol, 0C), and 10 (harel-two-tier-moore, 0 Moore viol, 0C; +8 valid / -0 vs flat-mealy, +6/-0 vs direct, cost/pass ratio 0.19x).",
+      "next": "Promote Harel two-tier superstate + pure Moore output projection over flat 1-D Mealy enums for multi-cycle lifecycle controllers on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 7,
+        "mooreViolationFails": 0,
+        "timerLeakFails": 0,
+        "traceMismatchFails": 2,
+        "runtimeThrowFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "twoTierMarkers": 0,
+        "projectionMarkers": 0,
+        "meanReasoningTokens": 10574,
+        "meanOutputTokens": 12276,
+        "usd": 0.0154995,
+        "perPass": 0.0022142142857142855
+      },
+      "flat-mealy-enum": {
+        "passes": 6,
+        "mooreViolationFails": 0,
+        "timerLeakFails": 0,
+        "traceMismatchFails": 0,
+        "runtimeThrowFails": 0,
+        "cutoffs": 4,
+        "invalid": 0,
+        "twoTierMarkers": 0,
+        "projectionMarkers": 0,
+        "meanReasoningTokens": 19574,
+        "meanOutputTokens": 21561,
+        "usd": 0.026624488,
+        "perPass": 0.004437414666666667
+      },
+      "harel-two-tier-moore": {
+        "passes": 7,
+        "mooreViolationFails": 0,
+        "timerLeakFails": 0,
+        "traceMismatchFails": 1,
+        "runtimeThrowFails": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "twoTierMarkers": 8,
+        "projectionMarkers": 8,
+        "meanReasoningTokens": 15239,
+        "meanOutputTokens": 16935,
+        "usd": 0.02119992,
+        "perPass": 0.00302856,
+        "gainsVsFlat": 4,
+        "validGainsVsFlat": 0,
+        "lossesVsFlat": 3,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 3,
+        "improvedTasks": 0,
+        "costPerPassRatioVsFlatMealy": 0.6825055189793696,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 7 (direct, 0 Moore viol, 1C), 6 (flat-mealy-enum, 0 Moore viol, 4C), and 7 (harel-two-tier-moore, 0 Moore viol, 2C; +0 valid / -3 vs flat-mealy, +1/-1 vs direct, cost/pass ratio 0.68x).",
+      "next": "Retire Harel two-tier statechart prompting on this route with two passes lost to cutoffs despite one additional pass overall compared with flat-mealy-enum."
+    }
+  },
+  "finding": "The Harel prompt passed 24/30 controller tasks, compared with 13/30 for direct and 8/30 for flat-mealy-enum. No Harel submission recorded a timer count mismatch as its first failure. Results improved on DeepSeek V4.1 Flash (4/10 direct, 2/10 flat -> 10/10 Harel at 0.19x cost/pass) and HY4.1 Flash (2/10 direct, 0/10 flat, 7/10 Harel).",
+  "next": "Promote Harel two-tier superstate + pure Moore output projection on non-thinking workhorse routes (DeepSeek V4.1 Flash) and run a direct-baseline confirmation trial for Tencent HY4.1 Flash."
+}

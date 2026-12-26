@@ -1,0 +1,51 @@
+{
+  "id": "discrepancy-triage-and-repair",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Philosophy of experimental science: Duhem-Quine underdetermination of falsification (Pierre Duhem 1906; W.V.O. Quine 1951) and epistemic blinding in software assay arbitration",
+  "mechanism": "When a coding agent observes a failing test assertion solve(x*) = A !== T, isolate pointwise specification adjudication from code and test anchors: Call 1 receives ONLY (Spec, x*)—zero exposure to currentSolve, A, or T—and traces Spec step-by-step to emit JSON {\"expected\": E}. A zero-token host gate compares E against A: if canonicalEqual(E, A), halt immediately in 1 short call keeping currentSolve untouched (0 code edits, 0% valid-code spoilage); otherwise run Call 2 to repair currentSolve against verified E.",
+  "hypothesis": "Epistemically isolated pointwise Duhem-Quine arbitration improves 160-vector functional accuracy by >=2 net valid tasks per model over a 1-call symmetric Duhem-Quine prompt warning (symmetric-duhem-warning) at <=1.50x cost per pass while outperforming standard test-failure repair—preventing false edits on valid implementations when test assertions are mistaken while blocking confirmation-bias exoneration on genuinely defective code.",
+  "trigger": "Post-test failure repair loop when an agent-authored unit test assertion solve(x*) === T fails against candidate implementation solve.js.",
+  "arms": {
+    "standard-test-failure-repair": "Standard 1-call test-failure repair loop: presents (Spec, currentSolve, x*, expected T, received A) and asks the model to fix solve.js.",
+    "symmetric-duhem-warning": "Matched 1-call Duhem-Quine warning control (primary[0]): presents (Spec, currentSolve, x*, T, A) and warns that either solve.js or test expectation T may be wrong, instructing the model to fix solve.js if defective or keep it unchanged if A conforms to Spec.",
+    "blinded-pointwise-duhem-arbitrator": "Epistemically isolated pointwise arbitrator (primary[1], up to 2 calls): Call 1 sees only (Spec, x*) and outputs JSON {\"expected\": E}; zero-token host gate halts immediately keeping currentSolve untouched if E === A, and calls Call 2 code repair only when E !== A."
+  },
+  "primary": [
+    "symmetric-duhem-warning",
+    "blinded-pointwise-duhem-arbitrator"
+  ],
+  "tasks": [
+    "sliding-kth-latency-sla-assay-fault",
+    "dag-slack-critical-budget-assay-fault",
+    "token-bucket-borrow-debt-assay-fault",
+    "lru-pinned-footprint-eviction-assay-fault",
+    "fenwick-coupon-waterfall-rebate-assay-fault",
+    "bipartite-seat-waitlist-cascade-assay-fault",
+    "epoch-fenced-job-outbox-impl-fault",
+    "tiered-margin-haircut-netting-impl-fault",
+    "causal-vector-clock-inbox-impl-fault",
+    "segmented-wal-compaction-retention-impl-fault",
+    "weighted-fair-deficit-scheduler-impl-fault",
+    "double-entry-fx-revaluation-ledger-impl-fault"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 904217,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Independent calls at temperature 0, max_tokens 24000, fenced ```json``` (Call 1) and ```js``` (code repair) extraction, bounded concurrency 2.",
+  "budgetUsd": 0.25,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.5
+  },
+  "source": "Twelve balanced discrepancy episodes (6 code-ok-test-wrong Assay-Fault episodes + 6 code-bug-test-right Impl-Fault episodes; 160 hidden oracle vectors each = 1,920 vectors total), strictly disjoint from scratch calibration probes (BurstRolloverQuota, EscrowBatchRelease, MarginalFeeClob, MvccSavepointStore, FenwickTaxLotLedger, SlidingCircuitBreaker, PreemptIntervalScheduler, HierarchicalQuotaLease) and prior interventions. Verified deterministically in check.mjs.",
+  "outcome": "Grade final solve.js (kept untouched if Call-1 gate halted, otherwise extracted JS module) against all 160 hidden oracle vectors in isolated node:vm. Mark P iff all 160 vectors match deepStrictEqual; mark C on finish_reason === 'length' cutoff; mark I on unparseable Call-1 JSON or missing/uncompilable JS module; mark F on runtime error or vector mismatch. Track Assay-Fault preservation (6 tasks), Impl-Fault rescues (6 tasks), Call-1 pointwise oracle accuracy, early 1-call halts, total calls, and USD per pass.",
+  "decision": "Evaluate per model route against symmetric-duhem-warning under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.5), additionally requiring non-inferior passes against standard-test-failure-repair to advance; retire if losses > validGains against symmetric-duhem-warning or arbitrator.passes < Math.min(standard.passes, warning.passes); otherwise hold.",
+  "limits": "Twelve single-module synchronous JavaScript stateful algorithms with small-integer concrete failing test inputs x* (repeats: 1, 108 jobs across the three lower-cost pinned OpenRouter routes). Pointwise LLM specification tracing requires x* to be small enough for reliable step-by-step mental execution; large binary payloads or 10,000-step stress inputs require an executable NaiveOracle instead."
+}
