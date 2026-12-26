@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **150** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 50 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 78 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **153** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 51 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 79 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
-| Planned / incomplete only | 0 | Active queue without scored trials yet |
+| Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **285** | 28 offline · 141 decision · 88 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.11** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **288** | 28 offline · 141 decision · 91 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.29** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (50)
+## Advancing / Showing Promise (51)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -31,6 +31,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [charnov-context-reset](interventions/charnov-context-reset/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for continue-polluted and 38/40 for… |
 | [constraint-loss](interventions/constraint-loss/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | The field disappearance check qualified on 1 of four routes. |
 | [factorial-grids](interventions/factorial-grids/README.md) | build | 8 (3/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
+| [maxmin-waterfilling-allocation](interventions/maxmin-waterfilling-allocation/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 30 model-task pairs, iterative progressive water-filling (Bertsekas & Gallager 1987; Moulin 2003) scored 24/30 vs 16/30 on direct and 18/30 on… |
 | [reasoning-exit](interventions/reasoning-exit/README.md) | build | 6 (4/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Reduced effort qualified for replication on 2 of 4 routes. |
 | [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/1) | Ember 1.1: advance + retire | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
 | [settled-readings](interventions/settled-readings/README.md) | build | 3 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-26 | On a second task, where one sentence decides whether this model's builds are accepted, six of six builds from the specification with voted readings w… |
@@ -79,7 +80,13 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (78)
+## Planned / In Progress (1)
+
+| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
+| --- | --- | :---: | --- | :---: | --- |
+| [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
+
+## Held / Mixed / Needs Follow-Up (79)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -94,6 +101,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [fault-sweep](interventions/fault-sweep/README.md) | build | 4 (0/1/2) | Ember 1.1: hold/retire; HY4.1 Flash: retire | 2026-12-26 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make writes fail and compare a retry w… |
 | [incremental-types](interventions/incremental-types/README.md) | build | 2 (1/1/0) | Mistral 5 Nano: hold | 2026-12-26 | Full and optional KEEP passed 28 and 27 of 28. |
 | [langsec-canonical-boundary](interventions/langsec-canonical-boundary/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | With ambiguous header trimming in one task, canonical-recognizer-firewall passed 15/40 services versus 14/40 for defensive-everywhere and 15/40 for d… |
+| [maranget-decision-tree-exhaustiveness](interventions/maranget-decision-tree-exhaustiveness/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Across 30 exhaustive Cartesian product-space evaluations, Maranget specificity ordering + total SSA phi-join constructors scored 22/30 vs 26/30 on di… |
 | [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
 | [same-moment-tables](interventions/same-moment-tables/README.md) | build | 5 (0/1/1) | Ember 1.1: hold/retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |

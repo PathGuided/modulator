@@ -1,10 +1,9 @@
 # Specification Clause-and-Trace Self-Explanation Protocol
 
-**Hold on Tencent HY4.1 Flash; retire on DeepSeek V4.1 Flash.** The structured clause-and-trace
-protocol did not beat the length-matched unstructured careful-recheck control by the registered
-`minNetGains: 2` margin: Tencent tied the control at `20/24` versus `19/24` (`+1` valid gain, `0`
-losses), while DeepSeek fell to `15/24` versus `20/24` (`0` valid gains, `5` losses) and paid
-`1.53×` cost per pass.
+**Hold on Tencent HY4.1 Flash and retire on DeepSeek V4.1 Flash.** On Tencent, the
+clause-and-trace protocol tied direct review at `20/24` and beat careful recheck (`19/24`)
+by one case, short of the registered two-case threshold. On DeepSeek, the protocol passed
+`15/24` cases against `20/24` for careful recheck and cost `1.53×` as much per pass.
 
 ## What failure did you observe, and where is the evidence?
 
@@ -60,7 +59,8 @@ structured enumeration cost `1.53×` per pass and lost `5` cases against the pro
 - **Where it could reverse or cause harm**: the structured protocol adds output tokens and can make
   the reviewer commit to wrong enumerations; on a model that already answers correctly much of the
   time, the extra structure costs `1.5×` per pass and can lose cases (DeepSeek `-5`). The
-  unstructured recheck is shorter and kept `20/24` on DeepSeek.
+  unstructured recheck produced fewer output tokens on DeepSeek (`7,235` versus `9,300`)
+  and passed `20/24` cases.
 
 ## Trial Results (`trials/relational-trace-pair/`)
 
@@ -94,10 +94,8 @@ execution (`cases.mjs`, verified in `check.mjs`); no raw model prose is stored i
 
 ### Interpretation
 
-The clause-and-trace self-explanation protocol is not a reliable review intervention: it showed a
-small `+1` valid-case improvement over unstructured careful recheck on Tencent, but regressed on
-DeepSeek and cost `1.25×–1.53×` more per pass. The unstructured careful-recheck block was at least
-as good and cheaper on both routes. No promotion.
+Neither route met the promotion criteria. Careful recheck cost less per pass on both
+routes. It passed one fewer case than the protocol on Tencent and five more on DeepSeek.
 
 ## Limits
 

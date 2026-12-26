@@ -137,7 +137,7 @@ export function analyze(log, trialId = TRIAL_ID) {
         validGains: m.validGains,
         losses: m.losses,
         improvedTasks: m.improvedTasks,
-        costPerPassRatioVsChecklist:
+        costPerPassRatioVsCarefulRecheck:
           m.costPerPass !== null && m.controlCost !== null ? m.costPerPass / m.controlCost : null,
         reasons: m.reasons,
       },
@@ -145,10 +145,10 @@ export function analyze(log, trialId = TRIAL_ID) {
       finding: `Passes out of 24: direct-trace ${direct.passes} (${direct.cleanPasses}/${direct.cleanCount} clean, ${direct.bugPasses}/${direct.bugCount} bug, ${direct.cutoffs} C, ${direct.invalid} I), careful-recheck ${checklist.passes} (${checklist.cleanPasses}/${checklist.cleanCount} clean, ${checklist.bugPasses}/${checklist.bugCount} bug, ${checklist.cutoffs} C, ${checklist.invalid} I), clause-trace-protocol ${control.passes} (${control.cleanPasses}/${control.cleanCount} clean, ${control.bugPasses}/${control.bugCount} bug; +${control.validGains} valid / -${control.losses} vs careful-recheck, +${control.gainsVsDirect}/-${control.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
       next:
         decision === 'advance'
-          ? 'Carry the control-law invariant review block into a build-stage multi-file controller review replication across the lower-cost routes.'
+          ? 'Replicate the clause-and-trace protocol against careful recheck in a build-stage trial on this route.'
           : decision === 'retire'
-            ? 'Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline.'
-            : 'Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication.',
+            ? 'Retire the clause-and-trace protocol on this route because it passed fewer cases than careful recheck.'
+            : 'Hold the clause-and-trace protocol on this route. Inspect the failed cases before repeating the comparison with careful recheck.',
     };
   }
 
@@ -161,7 +161,7 @@ export function analyze(log, trialId = TRIAL_ID) {
     ...card,
     byModel,
     finding: `Pooled passes across models: ${pooled.join(', ')}. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).`,
-    next: 'Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication.',
+    next: 'Replicate the clause-and-trace protocol at the build stage only on routes with an advance decision.',
   };
 
   summarize(plan, result);

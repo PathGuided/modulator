@@ -110,7 +110,7 @@
         "validGains": 1,
         "losses": 0,
         "improvedTasks": 1,
-        "costPerPassRatioVsChecklist": 1.2457663015009857,
+        "costPerPassRatioVsCarefulRecheck": 1.2457663015009857,
         "reasons": [
           "net gains",
           "distinct improved tasks"
@@ -118,7 +118,7 @@
       },
       "decision": "hold",
       "finding": "Passes out of 24: direct-trace 20 (8/8 clean, 12/16 bug, 0 C, 0 I), careful-recheck 19 (8/8 clean, 11/16 bug, 0 C, 0 I), clause-trace-protocol 20 (8/8 clean, 12/16 bug; +1 valid / -0 vs careful-recheck, +1/-1 vs direct, cost/pass ratio 1.25x).",
-      "next": "Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication."
+      "next": "Hold the clause-and-trace protocol on this route. Inspect the failed cases before repeating the comparison with careful recheck."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct-trace": {
@@ -184,7 +184,7 @@
         "validGains": 0,
         "losses": 5,
         "improvedTasks": 0,
-        "costPerPassRatioVsChecklist": 1.5328551440271736,
+        "costPerPassRatioVsCarefulRecheck": 1.5328551440271736,
         "reasons": [
           "net gains",
           "distinct improved tasks",
@@ -194,9 +194,9 @@
       },
       "decision": "retire",
       "finding": "Passes out of 24: direct-trace 19 (8/8 clean, 11/16 bug, 0 C, 0 I), careful-recheck 20 (8/8 clean, 12/16 bug, 0 C, 0 I), clause-trace-protocol 15 (8/8 clean, 7/16 bug; +0 valid / -5 vs careful-recheck, +0/-4 vs direct, cost/pass ratio 1.53x).",
-      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+      "next": "Retire the clause-and-trace protocol on this route because it passed fewer cases than careful recheck."
     }
   },
   "finding": "Pooled passes across models: direct-trace 39/48, careful-recheck 39/48, clause-trace-protocol 35/48. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).",
-  "next": "Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication."
+  "next": "Replicate the clause-and-trace protocol at the build stage only on routes with an advance decision."
 }
