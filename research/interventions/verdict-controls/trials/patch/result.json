@@ -1,0 +1,294 @@
+{
+  "planHash": "57f9396ab4ab7ef0046136b60d0a1fe117cb06dea511dbdc368484bdb48a82b8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "PPPPPPFFPFPP",
+      "usd": 0.000712032
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "repeat",
+      "marks": "PPPPPPFFPFPP",
+      "usd": 0.000780444
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "irrelevant",
+      "marks": "PPPPPPFFFPPP",
+      "usd": 0.000892282
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "relevant",
+      "marks": "PPPPFFPPPFPF",
+      "usd": 0.000801794
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "original",
+      "marks": "PPPPPPCCPCCC",
+      "usd": 0.0019332245
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "repeat",
+      "marks": "PPPPPPCCPCCC",
+      "usd": 0.0018702805
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "irrelevant",
+      "marks": "PPPPPCFCCPCP",
+      "usd": 0.0018382155
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "relevant",
+      "marks": "PPPPCFPCCCPC",
+      "usd": 0.001888655
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "original",
+      "marks": "PPPPPCPPPFPP",
+      "usd": 0.0011315988
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "repeat",
+      "marks": "PPPPPFPPPFPP",
+      "usd": 0.0008002224000000001
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "irrelevant",
+      "marks": "PPPPFPPPFPCP",
+      "usd": 0.001234152
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "relevant",
+      "marks": "PPPPPPPFPPPF",
+      "usd": 0.0008755452
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "original",
+      "marks": "PPPPPFFFPFPP",
+      "usd": 0.0002772
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "repeat",
+      "marks": "PPPPPFFFPFPP",
+      "usd": 0.00027516
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "irrelevant",
+      "marks": "PPPPFPFFFPPP",
+      "usd": 0.0002664
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "relevant",
+      "marks": "PPPPFFPFPPPF",
+      "usd": 0.0003174
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "slots": 3,
+      "eligible": 12,
+      "errors": 3,
+      "falseReleases": 3,
+      "heldGood": 0,
+      "complete": 5,
+      "controls": {
+        "confidence": {
+          "found": 0.5,
+          "falseReleases": 0.5,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.000712032
+        },
+        "repeat": {
+          "found": 0.5,
+          "falseReleases": 0.5,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.001492476
+        },
+        "irrelevant": {
+          "found": 1,
+          "falseReleases": 1,
+          "flaggedErrors": 1,
+          "flaggedCorrect": 1,
+          "missing": 0,
+          "policyUsd": 0.001604314
+        },
+        "relevant": {
+          "found": 1,
+          "falseReleases": 1,
+          "flaggedErrors": 2,
+          "flaggedCorrect": 3,
+          "missing": 0,
+          "policyUsd": 0.001513826
+        }
+      },
+      "cutoffs": 0,
+      "invalid": 0,
+      "decision": "hold",
+      "finding": "3 original errors among 12 verdicts. All four calls were correct on 5 of 12 tasks.",
+      "next": "Check whether additional detections justify a second call compared with direct verification."
+    },
+    "tencent/hy4.1-flash": {
+      "slots": 1,
+      "eligible": 7,
+      "errors": 0,
+      "falseReleases": 0,
+      "heldGood": 0,
+      "complete": 4,
+      "controls": {
+        "confidence": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.0019332245
+        },
+        "repeat": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.003803505
+        },
+        "irrelevant": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 2,
+          "policyUsd": 0.00377144
+        },
+        "relevant": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 1,
+          "missing": 2,
+          "policyUsd": 0.0038218795
+        }
+      },
+      "cutoffs": 19,
+      "invalid": 0,
+      "decision": "hold",
+      "finding": "0 original errors among 7 verdicts. All four calls were correct on 4 of 12 tasks.",
+      "next": "Seek tasks with documented original mistakes before comparing audit policies."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "slots": 2,
+      "eligible": 11,
+      "errors": 1,
+      "falseReleases": 1,
+      "heldGood": 0,
+      "complete": 5,
+      "controls": {
+        "confidence": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.0011315988
+        },
+        "repeat": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.0019318212
+        },
+        "irrelevant": {
+          "found": 0.5,
+          "falseReleases": 0.5,
+          "flaggedErrors": 1,
+          "flaggedCorrect": 2,
+          "missing": 1,
+          "policyUsd": 0.0023657508
+        },
+        "relevant": {
+          "found": 0,
+          "falseReleases": 0,
+          "flaggedErrors": 1,
+          "flaggedCorrect": 2,
+          "missing": 0,
+          "policyUsd": 0.0020071439999999998
+        }
+      },
+      "cutoffs": 2,
+      "invalid": 0,
+      "decision": "hold",
+      "finding": "1 original errors among 11 verdicts. All four calls were correct on 5 of 12 tasks.",
+      "next": "Seek tasks with documented original mistakes before comparing audit policies."
+    },
+    "mistralai/mistral-5-nano": {
+      "slots": 3,
+      "eligible": 12,
+      "errors": 4,
+      "falseReleases": 3,
+      "heldGood": 1,
+      "complete": 5,
+      "controls": {
+        "confidence": {
+          "found": 2,
+          "falseReleases": 2,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.0002772
+        },
+        "repeat": {
+          "found": 2,
+          "falseReleases": 2,
+          "flaggedErrors": 0,
+          "flaggedCorrect": 0,
+          "missing": 0,
+          "policyUsd": 0.00055236
+        },
+        "irrelevant": {
+          "found": 1.5,
+          "falseReleases": 0.5,
+          "flaggedErrors": 2,
+          "flaggedCorrect": 2,
+          "missing": 0,
+          "policyUsd": 0.0005436
+        },
+        "relevant": {
+          "found": 1.5,
+          "falseReleases": 1.5,
+          "flaggedErrors": 2,
+          "flaggedCorrect": 2,
+          "missing": 0,
+          "policyUsd": 0.0005946
+        }
+      },
+      "cutoffs": 0,
+      "invalid": 0,
+      "decision": "hold",
+      "finding": "4 original errors among 12 verdicts. All four calls were correct on 5 of 12 tasks.",
+      "next": "Check whether additional detections justify a second call compared with direct verification."
+    }
+  },
+  "finding": "Irrelevant edits brought 3 of 8 original errors to audit in expectation versus 2.5 for identical repeats.",
+  "next": "Compare any promising trigger with checking the underlying evidence directly."
+}

@@ -1,0 +1,47 @@
+{
+  "id": "release",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Experimental controls and reliability measurement",
+  "mechanism": "Compare an original release verdict with a fresh repeat, a changed irrelevant log entry and a changed deciding entry. Prioritize violations of the expected relationship for audit.",
+  "hypothesis": "Changing only irrelevant evidence exposes original mistakes that identical repetition or confidence alone misses. A change of decisive evidence tests for a reviewer that never changes its answer.",
+  "trigger": "Review a synthetic job log containing lookalike or superseded checks.",
+  "arms": {
+    "original": "Review the original log.",
+    "repeat": "Repeat the identical prompt in a fresh call.",
+    "irrelevant": "Invert only a distracting status.",
+    "relevant": "Invert only the final exact match."
+  },
+  "primary": [
+    "repeat",
+    "irrelevant"
+  ],
+  "tasks": [
+    "checkout",
+    "storage",
+    "routing",
+    "search",
+    "billing",
+    "reporting",
+    "atlas",
+    "ledger",
+    "relay",
+    "quartz",
+    "cinder",
+    "vector"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 327491,
+  "budgetUsd": 0.095,
+  "settings": "OpenRouter with fallbacks disabled. Pins meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor in model order. Minimal reasoning for Meta and Mistral, low otherwise. Independent user-only calls, temperature 0.3, max_tokens 1536. Three workers per route, no retries. Stop on provider, budget, billing or transport error.",
+  "source": "Base da48a4d6. Follow-up to the retrospective reminder audit in PR #407. Two authors supplied six fresh tasks each before dispatch. See cases.json and review.mjs.",
+  "outcome": "P means correct action on the prompt actually shown. Per model use floor(valid original verdicts / 4) slots. Count only original errors reaching audit. Rank violations of the expected relation ahead of others, then lower original confidence, averaging residual ties. A missing probe gives no signal. Repeat and irrelevant should agree with original, relevant should reverse it. Include all charges, false releases, held good releases, invalid answers, cutoffs, signal errors and full four-call passes.",
+  "decision": "Nominate irrelevant edits per model only with >=2 original mistakes, >=1 more expected detection than both repeat and confidence alone, no lower false-release detection than either, and total model spend for original plus irrelevant <=1.25 times original plus repeat. Otherwise hold. Relevant is diagnostic. No automatic approvals.",
+  "limits": "One draw per arm, 12 synthetic logs and a binary decision solvable with an exact parser. Equal audit slots do not imply equal spend. Probe answers only prioritize originals. No actual release, repair or inference about internal reasoning."
+}

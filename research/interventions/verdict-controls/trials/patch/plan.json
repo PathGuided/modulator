@@ -1,0 +1,47 @@
+{
+  "id": "patch",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Experimental controls and reliability measurement",
+  "mechanism": "Compare an original release verdict with a fresh repeat, a changed irrelevant log entry and a changed deciding entry. Prioritize violations of the expected relationship for audit.",
+  "hypothesis": "Changing only irrelevant evidence exposes original mistakes that identical repetition or confidence alone misses. A change of decisive evidence tests for a reviewer that never changes its answer.",
+  "trigger": "Review proposed asset indexes when the file and guidance may both quote the separator.",
+  "arms": {
+    "original": "Original fixed-label patch review.",
+    "repeat": "Identical prompt in another call.",
+    "irrelevant": "Toggle asset versus note only in the guidance.",
+    "relevant": "Toggle asset versus note only in the file."
+  },
+  "primary": [
+    "repeat",
+    "irrelevant"
+  ],
+  "tasks": [
+    "page-00",
+    "page-01",
+    "page-10",
+    "page-11",
+    "sprite-00",
+    "sprite-01",
+    "sprite-10",
+    "sprite-11",
+    "theme-00",
+    "theme-01",
+    "theme-10",
+    "theme-11"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 627315,
+  "budgetUsd": 0.085,
+  "settings": "OpenRouter with fallbacks disabled. Pins meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor in model order. Minimal reasoning for Meta and Mistral, low otherwise. Independent user-only calls, temperature 0.3, max_tokens 1536. Three workers per route, no retries. Stop on provider, budget, billing or transport error.",
+  "source": "After release at a39b8884. Use all four cells from both known copied-separator families (sprite and theme) and the first plain family (page) in decision-sensitivity. Reuse the prompt and grader on fresh calls. No selection by new grades.",
+  "outcome": "P means correct action on the prompt actually shown. Per model use floor(valid original verdicts / 4) slots. Count only original errors reaching audit. Rank violations of the expected relation ahead of others, then lower original confidence, averaging residual ties. A missing probe gives no signal. Repeat and irrelevant should agree with original, relevant should reverse it. Include all charges, false accepts and false rejections, invalid answers, cutoffs, signal errors and full four-call passes.",
+  "decision": "Nominate irrelevant edits per model only with >=2 original mistakes, >=1 more expected detection than both repeat and confidence alone, no lower false-accept detection than either, and total model spend for original plus irrelevant <=1.25 times original plus repeat. Otherwise hold. Relevant is diagnostic. No automatic approvals.",
+  "limits": "Known difficult tasks selected after seeing historical results. Three correlated families. Four new calls per original. Different arms across tasks can have identical text. The fixed delimiter may be copied within data. Results are conditional on this presentation, not natural incidence, a holdout or automatic clearance."
+}
