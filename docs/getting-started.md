@@ -43,7 +43,7 @@ modulator init --dry-run   # show the config without writing it
 modulator init
 ```
 
-It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `claude`, `codex`, `agy`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
+It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
 
 ```json
 {
@@ -204,6 +204,8 @@ Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL.
 MODULATOR_ROLE=build \
 opencode run "Inspect the repository and summarize its layout."
 ```
+
+Kilo Code uses the same plugin interface as OpenCode 1.x. See the [Kilo Code adapter guide](./adapters/kilo-adapter.md) for its plugin file and variables.
 
 OpenCode 2.x can hold a finish and shorten output. It needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
 

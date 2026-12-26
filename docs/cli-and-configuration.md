@@ -164,7 +164,7 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 }
 ```
 
-Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
+Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
 ## Unresolved checks in Pi
 
@@ -230,9 +230,9 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex, the Antigravity CLI and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md), `CODEX_MODULATOR_*` for the [Codex hooks](adapters/codex-adapter.md), and `AGY_MODULATOR_*` for the [Antigravity CLI](adapters/agy-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex, the Antigravity CLI, OpenCode and Kilo Code. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md), `CODEX_MODULATOR_*` for the [Codex hooks](adapters/codex-adapter.md), `AGY_MODULATOR_*` for the [Antigravity CLI](adapters/agy-adapter.md), and `KILO_MODULATOR_*` for [Kilo Code](adapters/kilo-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
+In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
 
