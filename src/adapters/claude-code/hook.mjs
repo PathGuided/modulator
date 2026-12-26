@@ -206,7 +206,7 @@ function activate(cfg, root, env, { host, payload, events }) {
   if (mode === 'off') return { mode };
   discovered.packs = packs;
   const chosen = disabledRuleOptions(discovered.config, env, `${host.envPrefix}_DISABLE_RULES`);
-  const adapterRules = Object.keys(host.disabledRules(cfg));
+  const adapterRules = Object.keys(host.disabledRules?.(cfg) ?? {});
   const disabledRules = [...new Set([...chosen.disabledRules, ...adapterRules])];
   const resolution = resolvePacks(discovered.packs, {
     registry,
@@ -215,6 +215,7 @@ function activate(cfg, root, env, { host, payload, events }) {
     repoPath: repoRoot,
     interactive: false,
     disabledRules,
+    disabledAutomaticRules: host.disabledAutomaticRules,
     disabledRulesSource: (id) => adapterRules.includes(id) ? `the ${host.name} adapter` : chosen.disabledRulesSource(id),
     repoBudgets: discovered.config?.budgets ?? null,
     sessionId: `${host.id}-activation`,

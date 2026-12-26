@@ -20,6 +20,7 @@ import { sha256Prefixed } from '../pi/observations.mjs';
 
 export const CLAUDE_CODE_ADAPTER_ID = 'claude-code';
 export const CLAUDE_CODE_ADAPTER_VERSION = '1.0.0';
+export const CLAUDE_CODE_DISPLAY_NAME = 'Claude Code Hook Adapter';
 const CLAUDE_CODE = Object.freeze({ id: CLAUDE_CODE_ADAPTER_ID, name: 'Claude Code' });
 
 /** What the lifecycle hooks can do. `isolated_review` is true only with a configured review command. */
@@ -61,8 +62,9 @@ export const MAX_CONTEXT_CHARS = 9500;
  * Build a validated `AdapterCapabilities` manifest. Refuses a capability that hooks cannot provide,
  * so a rule that needs one fails activation instead of doing nothing.
  */
-export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets = {}, host = CLAUDE_CODE } = {}) {
-  for (const flag of UNSUPPORTED_CAPABILITIES) {
+export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets = {}, display_name, host = CLAUDE_CODE } = {}) {
+  const unsupported = host.modelChecks === false ? [...UNSUPPORTED_CAPABILITIES, 'isolated_review'] : UNSUPPORTED_CAPABILITIES;
+  for (const flag of unsupported) {
     if (capabilities[flag] === true) {
       throw new Error(`${host.name} adapter cannot enable unsupported capability "${flag}" (Guarantee 2 fail-closed)`);
     }
@@ -72,7 +74,7 @@ export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets 
     schema_version: SCHEMA_VERSIONS.ADAPTER_CAPABILITIES,
     adapter_id: host.id,
     adapter_version: CLAUDE_CODE_ADAPTER_VERSION,
-    display_name: `${host.name} Hook Adapter`,
+    display_name: display_name ?? (host.id === CLAUDE_CODE_ADAPTER_ID ? CLAUDE_CODE_DISPLAY_NAME : `${host.name} Hook Adapter`),
     capabilities: effective,
     storage: { artifact_dir_outside_checkout: true, local_records_default: true },
     budgets: {

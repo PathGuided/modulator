@@ -26,7 +26,7 @@ export const CODEX_HOST = Object.freeze({
   name: 'Codex',
   envPrefix: 'CODEX_MODULATOR',
   modelChecks: false,
-  disabledRules: () => CODEX_BUILT_IN_RULES,
+  disabledAutomaticRules: CODEX_BUILT_IN_RULES,
   // Codex starts hooks in the folder of the session. The `cwd` of a command event is the folder of that command.
   projectDir: () => process.cwd(),
   // Without a session file (`--ephemeral`), no check can be seen to pass, so nothing may wait for one.

@@ -150,6 +150,7 @@ describe('Claude Code adapter contract', () => {
       tell: true, change_input: false, change_output: false, refuse_call: true, refuse_finish: true,
       isolated_review: false, cancel_observation: false,
     });
+    assert.equal(buildClaudeCodeAdapterCapabilities({ display_name: 'Custom' }).display_name, 'Custom');
     assert.equal(buildClaudeCodeAdapterCapabilities({ capabilities: { isolated_review: true } }).capabilities.isolated_review, true);
     for (const flag of ['change_input', 'change_output', 'cancel_observation']) {
       assert.throws(() => buildClaudeCodeAdapterCapabilities({ capabilities: { [flag]: true } }), new RegExp(flag));

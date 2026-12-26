@@ -120,7 +120,9 @@ describe('Codex payloads', () => {
   });
 
   it('refuses a capability that the hooks do not have', () => {
-    assert.throws(() => buildCodexAdapterCapabilities({ capabilities: { change_output: true } }), /Codex adapter cannot enable/);
+    for (const flag of ['change_output', 'isolated_review']) {
+      assert.throws(() => buildCodexAdapterCapabilities({ capabilities: { [flag]: true } }), /Codex adapter cannot enable/);
+    }
   });
 });
 
@@ -157,9 +159,9 @@ describe('Codex hook process', { concurrency: 4 }, () => {
     assert.deepEqual(await session.stop(), {});
   });
 
-  it('refuses a patch when a rule protects its second file', async (t) => {
+  it('refuses a patch when a team replacement protects its second file', async (t) => {
     const rule = {
-      id: 'protect-generated', pack: 'team', description: 'Protect generated files.',
+      id: 'use-edit-tools', pack: 'team', description: 'Protect generated files.',
       when: { event: 'tool_call', role: 'build', tool: ['edit', 'write'], path: 'generated/**', detector: 'always' },
       do: { refuse: 'Generated file.' },
     };

@@ -341,7 +341,7 @@ const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS
 
 function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered) {
   let limits;
-  let adapterRules = adapterName === 'codex' ? CODEX_BUILT_IN_RULES : {};
+  let adapterRules = {};
   if (adapterName === 'claude-code') {
     const root = checkoutRoot(repoPath ?? process.cwd());
     const config = discovered ? discovered.config : loadRepoConfig(root).config;
@@ -540,6 +540,7 @@ function cmdExplain(flags, io) {
     disabledRules: [...chosen.disabledRules, ...Object.keys(adapterRules)],
     disabledRulesSource: (id) => Object.hasOwn(adapterRules, id) ? 'adapter' : chosen.disabledRulesSource(id),
     builtInRules: BUILT_IN_RULES[adapter.id] ?? adapterRules,
+    disabledAutomaticRules: adapter.id === 'codex' ? CODEX_BUILT_IN_RULES : undefined,
     model,
     // Both headless plugins check enabled rules at startup before the model is known.
     checkCapabilitiesBeforeModel: headless,
