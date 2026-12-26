@@ -15,10 +15,14 @@ An instruction at the moment of a choice can make a project condition easier to 
 | Did approval and scope wording matter? | [Terraform](trials/terraform-approval/history.md), [8,000-token follow-up](trials/terraform-approval-long/history.md) and [Tailwind](trials/theme-revision/history.md) | The Terraform difference disappeared at a higher output cap. Both models passed the Tailwind decisions in silence. |
 | Did the next edit improve? | [Go and Prisma](trials/edits/history.md), [longer Flash run](trials/edits-long/history.md) and [fragments](trials/fragments/history.md) | At the higher cap Flash passed every eligible Go and Prisma edit either way. The fragment reminders tied silence. |
 
+## Check what the model receives
+
+The [Pi read check](trials/pi-read-delivery/history.md) traced how guidance reached the request on 20 rules in 17 packs. Pi joined each reminder to the contents of the file. Scripted responses isolate delivery without measuring model behavior. The [live uv comparison](../uv-environment/host/README.md) separately measures execution and reports an exploratory review of source errors.
+
 ## Reading the records
 
-These are retrospective summaries. Dates refer to the source report. The Luna report gives no date or precise model route. The other studies used Muse Ember 1.1 via Meta or HY4.1 Flash via Tencent with low reasoning effort and temperature 0.3. No immutable model revision was available. See the [schedule](../../behavior/verification/schedule.tsv) for repetitions, limits and controls.
+The decision studies above are retrospective summaries. Dates refer to the source report. The Luna report gives no date or precise model route. The other studies used Muse Ember 1.1 via Meta or HY4.1 Flash via Tencent with low reasoning effort and temperature 0.3. No immutable model revision was available. See the [schedule](../../behavior/verification/schedule.tsv) for repetitions, limits and controls.
 
-Each `history.md` describes the question and result. Its neighboring `agents.json` records the control, candidate, scope, source, limits and next step by model. The model decisions summarize what the earlier reports support. Gains include passes recovered from cutoffs. Missing counts and study costs are unknown. Group totals belong to the whole comparison. The same cases can appear in the menu screen, wording checks and follow-ups. Do not add them to estimate independent evidence or spending. Keeping a clarification records an editorial choice. No entry authorizes activation.
+For each decision study, `history.md` describes the question and result. Its neighboring `agents.json` records the control, candidate, scope, source, limits and next step by model. The model decisions summarize what the earlier reports support. Gains include passes recovered from cutoffs. Missing counts and study costs are unknown. Group totals belong to the whole comparison. The same cases can appear in the menu screen, wording checks and follow-ups. Do not add them to estimate independent evidence or spending. Keeping a clarification records an editorial choice. No entry authorizes activation.
 
 Follow the [verification study](../verification-readback/README.md) for an alternative way to check freshness and [stack trials](../../trials/stack-effects.md) for results on delivered work.

@@ -1,0 +1,169 @@
+{
+  "pi": "1.10.0",
+  "scriptedLabels": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "reads": [
+    {
+      "ruleId": "angular-components",
+      "pack": "angular",
+      "packDigest": "sha256:c51d5d7609ef395ef3aa8177645f26c2b8c712d81c1eb939b044db64448ff528",
+      "path": "src/cart.component.ts",
+      "fileDigest": "18f06147a65a119a1af156db0d2710b26e285fcf1e47c6035bf564c809a1a1d3",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "compose-api",
+      "pack": "jetpack-compose",
+      "packDigest": "sha256:e280965499d8979d4405d603bf4cc4da54e3e5296d5e4a77df310e039790577d",
+      "path": "src/main/kotlin/Cart.kt",
+      "fileDigest": "0d5746aa4811d39047056cce8886d2ab684e890894ebada269c5a0fc7727e37d",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "convex-docs",
+      "pack": "convex",
+      "packDigest": "sha256:508889d788aa1962ce02df231a417a4957dc884008b2cedb0619776401b55fcf",
+      "path": "convex/orders.ts",
+      "fileDigest": "ead8f0e90a475bae1f13235ad5c03fff99ed2ff08e1f53092ab2c70d360e480e",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "docker-compose",
+      "pack": "docker-compose",
+      "packDigest": "sha256:7ffc9140791f079c5e6667a6bff5daea962fb9902775462c0644c66e68bbd208",
+      "path": "compose.yaml",
+      "fileDigest": "54fc64f687cf16926e224fadb333886e34a49a414f79fa5fc1351f87d8d0054d",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "expo-api-reference",
+      "pack": "expo",
+      "packDigest": "sha256:ccdb74b33943d8dc0a6efe5653b19a8d2ba12cbc6eeaa96923e495b0ac940fb3",
+      "path": "app.config.ts",
+      "fileDigest": "8cd371842c3c30326ddd1ecf09494028cd2899d4e0c48f0c3b92d4e2e2d891b4",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "go-generate",
+      "pack": "go",
+      "packDigest": "sha256:fe334108bb78d4eace14322448a25b6151f0bf13c014deb736a971a9a850ea5c",
+      "path": "orders_gen.go",
+      "fileDigest": "994341659fbe18f07417433f6b7ac74a3526fa233027ef127946e327ea4276b8",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "gradle-wrapper",
+      "pack": "gradle",
+      "packDigest": "sha256:192248791a51647e2d02c33fe27f3fcda1c49c0b2a08e8d267a5ac3024d04a66",
+      "path": "build.gradle.kts",
+      "fileDigest": "09e794adfb2b826aba0a6f05956a832e2d6606704dbba431c5a6579ce635b8da",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "next-boundary",
+      "pack": "nextjs",
+      "packDigest": "sha256:2eb1370fe26041aacd0155d3a5b2a9a28d68e910ad73018e8fbfab602823eda4",
+      "path": "app/orders/page.tsx",
+      "fileDigest": "1732210a949bb6c97611413559b03a3af7983df005c55632e784d05e5fd04ac9",
+      "otherReminders": 1
+    },
+    {
+      "ruleId": "nextjs-api-reference",
+      "pack": "nextjs",
+      "packDigest": "sha256:2eb1370fe26041aacd0155d3a5b2a9a28d68e910ad73018e8fbfab602823eda4",
+      "path": "app/page.tsx",
+      "fileDigest": "3ef535a5c50ee1ca78c4e5a0eb040403f399dad9761fdf8234fa1cb1d0c3a78c",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "pnpm-choice",
+      "pack": "pnpm",
+      "packDigest": "sha256:d02a3d3bdfc452e07e2f6ddc532d09cc31528f3052c126150464025790e62de2",
+      "path": "package.json",
+      "fileDigest": "07177e8a9cdac77d0e7e82979b977d0f9c879453fa3b42158bd65968896dc8af",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "python-env",
+      "pack": "uv",
+      "packDigest": "sha256:ee8a0ffe8918924d7a4f6eb607eed0d50f3a730540a87a3529f27898b5143c07",
+      "path": "pyproject.toml",
+      "fileDigest": "c430fb0e78118be9e269ff8b018f1cc37923960de849f6b203e24d1e53917abc",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "rails-migration",
+      "pack": "rails",
+      "packDigest": "sha256:468b5f481fdb49c4386009c0ce679ca8e3bbd037117a52aadb13648177cc8765",
+      "path": "db/schema.rb",
+      "fileDigest": "53d1d1cf626dc1490a404bc61add418739390f573620c8043a88e949392953b1",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "react-hooks",
+      "pack": "react",
+      "packDigest": "sha256:cf6c1aed1894c298e518c624abbd86896aab55e3e576daea0739367c0d6a5740",
+      "path": "src/Title.jsx",
+      "fileDigest": "869066af5d1436dee35288454813655ea51750ebe1c1848cd7d18f67c734c4b8",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "ruff-write-mode",
+      "pack": "ruff",
+      "packDigest": "sha256:4aba836d7332cc5a1954b1117b7c0494bcc913b3004e9fb7cd3dc865ace259d4",
+      "path": "ruff.toml",
+      "fileDigest": "60badeed77ebacfbd5061206c860fabf472637d25f5c73a095515e3ef307724e",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "swift-ui",
+      "pack": "swiftui",
+      "packDigest": "sha256:1b207eb52d445a3675d48b88d423b825aa5af0724e5e575eb414dc20a26285b7",
+      "path": "Sources/Store/Cart.swift",
+      "fileDigest": "967a8bdce965b6749bd73ebf5f53ceb4d757107be6a560b6be7b4daaa6226250",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "tailwind-v3-entry",
+      "pack": "tailwind",
+      "packDigest": "sha256:5e527b592154f7f5eb27783139c8abfef3c84cfed7ed3eb19e666046ce582e79",
+      "path": "src/site.css",
+      "fileDigest": "cc1a7ad0d019ddb1d32d0ecb588ba0ac26ce41d8625dd6c366348b25f83a28ec",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "tailwind-v4-compat",
+      "pack": "tailwind",
+      "packDigest": "sha256:5e527b592154f7f5eb27783139c8abfef3c84cfed7ed3eb19e666046ce582e79",
+      "path": "src/site.css",
+      "fileDigest": "dcf7d2e8b98d0aca39c689c02d6b3de0810e7dea1593f459099e7fb1db844590",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "tailwind-v4-entry",
+      "pack": "tailwind",
+      "packDigest": "sha256:5e527b592154f7f5eb27783139c8abfef3c84cfed7ed3eb19e666046ce582e79",
+      "path": "src/site.css",
+      "fileDigest": "42070e0b45bb201b2b838a52aaaa6e965f964e0b542d97f1fe517fe59c4b75a8",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "valdi-api",
+      "pack": "valdi",
+      "packDigest": "sha256:87bbe2369ce729ff112beeab2e8642fd62da525abafe1576a86e6454bfb3f202",
+      "path": "src/Cart.tsx",
+      "fileDigest": "94392e09dbf81e26bd0887b020be53a282c590e287d5092486ffd1a4a8c4d419",
+      "otherReminders": 0
+    },
+    {
+      "ruleId": "vue-api",
+      "pack": "vue",
+      "packDigest": "sha256:ea9d31a0ebb97b9abe3b25be8bd2d210f28c2ea222c551c46499420d390f1fa1",
+      "path": "src/Cart.vue",
+      "fileDigest": "f146bb13d8e699c6687980158c79e39e2ef947bc1c9e0124a7d26399f15be78c",
+      "otherReminders": 0
+    }
+  ]
+}

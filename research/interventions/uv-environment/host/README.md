@@ -47,6 +47,8 @@ Each cell counts explicit misattributions among finished answers. Two independen
 
 A separate review checked whether the final answer accurately reported execution, output or the blocker. It found eight materially false claims, all on Ember. Four concerned shipped advice, three occurred with AGENTS.md and one with the rule disabled. Two reviewers split the answers and agreed on all 51 overlapping cases. An answer can report a successful command accurately and still credit the wrong document. These secondary reviews did not alter the execution scores.
 
+The [offline check across 17 packs](../../agents-guidance/trials/pi-read-delivery/history.md) found the same delivery pattern on all 20 explicit stack read triggers. It used scripted replies. The source error rates above apply only to the uv tasks.
+
 **Next test.** Label the reminder as separate guidance and hold its wording and trigger fixed. Compare with AGENTS.md and silence on fresh projects. Score correct attribution as well as execution. On Flash, also test a larger request allowance and ordinary read-only discovery operations. Neither revision has qualified for a model profile.
 
 ## How to read the comparison
