@@ -1,0 +1,49 @@
+{
+  "id": "temporal-interval-canonicalization",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Temporal Interval Logic & Computational Geometry (James F. Allen, Commun. ACM 1983; Edsger W. Dijkstra, EWD831 1982; Bentley & Ottmann, IEEE Trans. Comput. 1979)",
+  "mechanism": "Replaces ad-hoc pairwise inclusive/exclusive endpoint branching with a 3-stage pipeline: (1) ingress normalization of all mixed inclusive/half-open spans into Dijkstra half-open [lo, hi) coordinates in one atomic discrete unit, (2) coordinate-compressed elementary cell sweep [coords[i], coords[i+1]) with attribute-aware coalescing, and (3) egress projection back to the required output convention.",
+  "hypothesis": "Across 10 mixed-convention temporal, billing, concurrency, compliance, SLA, firewall, promotion, gate-turnaround, and video-timeline tasks (80 seeded cases per task), dijkstra-half-open-sweep reduces off-by-one adjacency, multi-hole containment split, and deduplication errors, significantly lifting exact pass rates over direct synthesis (primary baseline) and matched boundary-caution prose (interval-boundary-caution).",
+  "trigger": "Discrete temporal, scheduling, calendar, billing, IP-range, or timeline tasks combining multiple intervals, mixed inclusive/exclusive conventions, subtractions, overrides, or conditional coalescing.",
+  "tasks": [
+    "calendar-availability-blackout",
+    "utility-tariff-tier-billing",
+    "seat-concurrency-breach-spans",
+    "retention-freeze-gap-finder",
+    "override-schedule-flattener",
+    "sla-business-hours-elapsed",
+    "cidr-integer-firewall-compiler",
+    "promo-eligibility-milestone-overlap",
+    "turnaround-buffer-gate-resolver",
+    "timeline-ripple-splice-cutter"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122672,
+  "budgetUsd": 0.14,
+  "arms": {
+    "direct": "1 call (primary baseline): exact domain problem specification and function signature only.",
+    "interval-boundary-caution": "1 call (matched-attention prose control): adds general reminder to pay close attention to inclusive vs exclusive endpoints, touching vs overlapping boundaries, nested containment splits, empty ranges, and sorting.",
+    "dijkstra-half-open-sweep": "1 call (treatment): enforces 3-stage Dijkstra half-open [lo, hi) ingress canonicalization, coordinate-compressed elementary cell sweep with attribute-aware coalescing, and egress projection."
+  },
+  "primary": [
+    "direct",
+    "dijkstra-half-open-sweep"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Pinned single-provider OpenRouter routes (allow_fallbacks: false) across the 3 low-cost workhorse endpoints: tencent/hy4.1-flash -> tencent/fp8 (Tencent, reasoning: none), deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 (Pareto Inference, reasoning: none), mistralai/mistral-5-nano -> mistral/contributor (Mistral, reasoning: minimal). Single call per cell (temperature 0.2, maxTokens 24000, fenced js block) graded inside an IIFE-isolated node:vm sandbox (350ms timeout per case, caller-input immutability verification) across 80 seeded multi-interval test cases per task (800 cases total).",
+  "source": "Frozen blind node:vm grader and 3-arm prompt builder in research/interventions/allen-half-open-sweep/evaluator.mjs (sha256 53acd28f3ada646cf719cff6cbe21b51b17a9e4521c9f76262825ca9749a989a) and 10 disjoint mixed-convention interval tasks + reference oracles in tasks-part1.mjs (sha256 49e64b15984b05d5aaf721561e9940b0252d7309b672a8dc7da8cebca72353cd), tasks-part2.mjs (sha256 8421dfd5ed74f01288ec391773a7faa40384964903011cf7282ea71966869d78), and tasks.mjs (sha256 c4a7ec36c9533f6164053cda88893435e29f28ceb6b0c0c31e6c488b62053562), calibrated beforehand on disjoint scratch probes (33.3% direct baseline, 0 cutoffs).",
+  "outcome": "Binary exact pass (P) across all 80 seeded adversarial cases per task within 350ms without mutating input; otherwise boundary/split/timeout/mutation failure (F), compile/missing-function invalid (I), or max_tokens cutoff (C), plus live OpenRouter USD spend and latency.",
+  "decision": "Per-model verdict in result.byModel against primary baseline direct (and audited against active prose control interval-boundary-caution): advance iff status is promising (>= +2 net valid F->P gains across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.35x direct) AND strictly beats or ties interval-boundary-caution; hold if neutral or sub-threshold positive; retire if net harmful.",
+  "limits": "Requires a discrete coordinate unit (integers, milliseconds, minutes, frames, IP addresses) for [a, b] -> [a, b + 1) ingress mapping; reverses on continuous real-valued open/closed topological intervals (a, b) vs [a, b] where no discrete +1 successor exists."
+}
