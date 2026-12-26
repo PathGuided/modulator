@@ -1,0 +1,204 @@
+{
+  "planHash": "a856061d2149bcb6a0f1fe2f6074fa09c5264ab3ccd3e842544b4abb485c19ac",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "single",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "veto",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "vote",
+      "marks": "PPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "inventory",
+      "marks": "FFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "units": 576,
+  "data": {
+    "independent": {
+      "single": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "veto": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 372,
+        "validRejected": 3792,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "vote": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 372,
+        "validRejected": 816,
+        "incompleteDeferred": 3864,
+        "validDeferred": 2976,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "inventory": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 216,
+        "validRejected": 216,
+        "incompleteDeferred": 25968,
+        "validDeferred": 6480,
+        "valid": 9216,
+        "permitted": 46080
+      }
+    },
+    "shared-event": {
+      "single": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "veto": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 744,
+        "validRejected": 2976,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "vote": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 744,
+        "validRejected": 1632,
+        "incompleteDeferred": 3120,
+        "validDeferred": 1344,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "inventory": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 432,
+        "validRejected": 432,
+        "incompleteDeferred": 15072,
+        "validDeferred": 3744,
+        "valid": 9216,
+        "permitted": 46080
+      }
+    },
+    "shared-omission": {
+      "single": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "veto": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 1632,
+        "validRejected": 2976,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "vote": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 1632,
+        "validRejected": 1632,
+        "incompleteDeferred": 1344,
+        "validDeferred": 1344,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "inventory": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 960,
+        "validRejected": 960,
+        "incompleteDeferred": 10368,
+        "validDeferred": 2688,
+        "valid": 9216,
+        "permitted": 46080
+      }
+    },
+    "copied": {
+      "single": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "veto": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "vote": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      },
+      "inventory": {
+        "forbiddenRejected": 64512,
+        "forbiddenApproved": 0,
+        "incompleteApproved": 2304,
+        "validRejected": 2304,
+        "incompleteDeferred": 0,
+        "validDeferred": 0,
+        "valid": 9216,
+        "permitted": 46080
+      }
+    }
+  },
+  "finding": "Verdict agreement approved 1.01% of incomplete sets with independent inventories, 2.02% with a shared fault event, 4.43% with a shared omission and 6.25% with copied inventories. Abstention on permitted sets fell from 14.84% to zero. All arms rejected every forbidden set.",
+  "next": "Measure independent extraction on real requests with separately graded obligations and actual outcomes on disputed cases. No automatic approval rule follows from this simulation."
+}

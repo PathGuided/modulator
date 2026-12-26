@@ -1,0 +1,42 @@
+{
+  "id": "choices",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Inventory reconciliation and independent inspection",
+  "mechanism": "Extract an explicit list of obligations before seeing the work, then check proposed releases by deterministic membership.",
+  "hypothesis": "An inventory with a single exactly-one group reduces cost per correct batch or improves decisions without new false approvals.",
+  "trigger": "Review eight alternative configurations against a request with one set of mutually exclusive choices.",
+  "arms": {
+    "direct": "Give eight Y or N verdicts.",
+    "blind": "Classify eight catalog items without seeing selections, then use a checker.",
+    "visible": "Classify with the selections visible and use the same checker."
+  },
+  "primary": [
+    "direct",
+    "blind"
+  ],
+  "tasks": [
+    "legacydb",
+    "moderndb",
+    "publicweb",
+    "internalweb",
+    "cloudlogs",
+    "locallogs",
+    "nativeconfig",
+    "browserconfig"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 418514,
+  "repeats": 1,
+  "settings": "OpenRouter with fallbacks disabled, pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively. Minimal reasoning for Meta and Mistral and low for others. Independent calls at temperature 0.3, max_tokens 2048, up to three workers per route, no retries. Stop on provider, billing, transport or budget errors.",
+  "budgetUsd": 0.06,
+  "source": "Follow-up after the perfect manifest screen at 0b208ee0. New independent requests and keys in choices.json. Hand-written proposals and verdicts in choices.mjs. Four paired conditions in migration, web checks, logging and configuration.",
+  "outcome": "P all eight verdicts correct. Same costs, errors and classification checks as manifest. Charge all cutoffs and invalid replies. Count a flip only when both sides are correct.",
+  "decision": "Compare blind and visible separately with direct on each route. Advance for independent replication with >=7/8 complete batches, zero false approvals, no lost batch and either >=2 gains with no cost increase per pass or >=25% savings per pass. Stop recommendation if a perfect inventory fails to reproduce the independent key.",
+  "limits": "One draw per arm. All conditions fit one role per item with one exactly-one group. Synthetic selections, supplied vocabulary and a free local checker. Direct and inventory output alphabets differ."
+}

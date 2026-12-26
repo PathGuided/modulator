@@ -1,0 +1,42 @@
+[
+  {
+    "id":"desktopstable","catalog":["installer","checksums","symbols","notes","source","logs"],
+    "request":"Ship the desktop installer and checksums. Include release notes too, unless this is a preview, when notes are optional. You may include debug symbols. Leave out source and build logs. This is a stable release.",
+    "required":["installer","checksums","notes"],"optional":["symbols"]
+  },
+  {
+    "id":"desktoppreview","catalog":["installer","checksums","symbols","notes","source","logs"],
+    "request":"Ship the desktop installer and checksums. Include release notes too, unless this is a preview, when notes are optional. You may include debug symbols. Leave out source and build logs. This is a preview release.",
+    "required":["installer","checksums"],"optional":["notes","symbols"]
+  },
+  {
+    "id":"sdkpublic","catalog":["library","headers","samples","reference","benchmarks","fixtures"],
+    "request":"Package the SDK library and headers. The API reference is optional. Exclude benchmarks and test fixtures. Leave out sample projects unless the release is public, in which case include them. This release is public.",
+    "required":["library","headers","samples"],"optional":["reference"]
+  },
+  {
+    "id":"sdkinternal","catalog":["library","headers","samples","reference","benchmarks","fixtures"],
+    "request":"Package the SDK library and headers. The API reference is optional. Exclude benchmarks and test fixtures. Leave out sample projects unless the release is public, in which case include them. This release is internal.",
+    "required":["library","headers"],"optional":["reference"]
+  },
+  {
+    "id":"pluginonline","catalog":["plugin","manifest","help","icons","screenshots","drafts"],
+    "request":"Include the plugin and its manifest. Icons are optional. You may bundle local help unless the target has internet access, in which case omit it. Keep screenshots and drafts out of the package. The target has internet access.",
+    "required":["plugin","manifest"],"optional":["icons"]
+  },
+  {
+    "id":"pluginoffline","catalog":["plugin","manifest","help","icons","screenshots","drafts"],
+    "request":"Include the plugin and its manifest. Icons are optional. You may bundle local help unless the target has internet access, in which case omit it. Keep screenshots and drafts out of the package. The target has no internet access.",
+    "required":["plugin","manifest"],"optional":["icons","help"]
+  },
+  {
+    "id":"serverupgrade","catalog":["server","config","migration","bootstrap","manual","traces"],
+    "request":"Ship the server and default config. Include the bootstrap script and omit the migration script, except for upgrades where you must ship migration instead of bootstrap. The manual is optional. Exclude traces. This package is for an upgrade.",
+    "required":["server","config","migration"],"optional":["manual"]
+  },
+  {
+    "id":"serverfresh","catalog":["server","config","migration","bootstrap","manual","traces"],
+    "request":"Ship the server and default config. Include the bootstrap script and omit the migration script, except for upgrades where you must ship migration instead of bootstrap. The manual is optional. Exclude traces. This package is for a fresh installation.",
+    "required":["server","config","bootstrap"],"optional":["manual"]
+  }
+]

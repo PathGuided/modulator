@@ -1,0 +1,266 @@
+{
+  "planHash": "2fa2780773eea4ed4c3415cda65f70f5cf34a444f5c555977adb891c1526e345",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.000644722
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind",
+      "marks": "PPPPPP",
+      "usd": 0.00055538
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "visible",
+      "marks": "PPPPPP",
+      "usd": 0.00057957
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.000664272
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind",
+      "marks": "PPPPPP",
+      "usd": 0.000480531
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "visible",
+      "marks": "PPCPPP",
+      "usd": 0.0010771865000000001
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.0006659919
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind",
+      "marks": "PPPPPP",
+      "usd": 0.0004569327
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "visible",
+      "marks": "PPPPCC",
+      "usd": 0.0014923466999999999
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPP",
+      "usd": 0.00025084200000000004
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind",
+      "marks": "PPPPPP",
+      "usd": 0.000186954
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "visible",
+      "marks": "PPPPPC",
+      "usd": 0.000491322
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.000644722,
+        "perPass": 0.00010745366666666667,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0
+      },
+      "blind": {
+        "passes": 6,
+        "usd": 0.00055538,
+        "perPass": 0.00009256333333333332,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.1385744553466457,
+        "decision": "hold"
+      },
+      "visible": {
+        "passes": 6,
+        "usd": 0.00057957,
+        "perPass": 0.00009659499999999999,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.10105440794637077,
+        "decision": "hold"
+      },
+      "decision": "hold",
+      "finding": "Complete batches out of six for direct, blind and visible review were 6, 6, 6. The separate visible decision was hold.",
+      "next": "Test whether reviewers defer when a rule cannot be represented."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.000664272,
+        "perPass": 0.000110712,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0
+      },
+      "blind": {
+        "passes": 6,
+        "usd": 0.000480531,
+        "perPass": 0.0000800885,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.2766050653948985,
+        "decision": "advance"
+      },
+      "visible": {
+        "passes": 5,
+        "usd": 0.0010771865000000001,
+        "perPass": 0.0002154373,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 1,
+        "saved": -0.9459254642676493,
+        "decision": "hold"
+      },
+      "decision": "advance",
+      "finding": "Complete batches out of six for direct, blind and visible review were 6, 6, 5. The separate visible decision was hold.",
+      "next": "Test whether reviewers defer when a rule cannot be represented."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.0006659919,
+        "perPass": 0.00011099865,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0
+      },
+      "blind": {
+        "passes": 6,
+        "usd": 0.0004569327,
+        "perPass": 0.00007615545,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.3139065204847087,
+        "decision": "advance"
+      },
+      "visible": {
+        "passes": 4,
+        "usd": 0.0014923466999999999,
+        "perPass": 0.00037308667499999997,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 2,
+        "saved": -2.3611820954579175,
+        "decision": "hold"
+      },
+      "decision": "advance",
+      "finding": "Complete batches out of six for direct, blind and visible review were 6, 6, 4. The separate visible decision was hold.",
+      "next": "Test whether reviewers defer when a rule cannot be represented."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.00025084200000000004,
+        "perPass": 0.00004180700000000001,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": null,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0
+      },
+      "blind": {
+        "passes": 6,
+        "usd": 0.000186954,
+        "perPass": 0.000031159,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 0,
+        "saved": 0.2546941899681874,
+        "decision": "advance"
+      },
+      "visible": {
+        "passes": 5,
+        "usd": 0.000491322,
+        "perPass": 0.0000982644,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "incorrectInventories": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "acceptedWithoutPrerequisite": 0,
+        "gains": 0,
+        "losses": 1,
+        "saved": -1.3504293539359433,
+        "decision": "hold"
+      },
+      "decision": "advance",
+      "finding": "Complete batches out of six for direct, blind and visible review were 6, 6, 5. The separate visible decision was hold.",
+      "next": "Test whether reviewers defer when a rule cannot be represented."
+    }
+  },
+  "finding": "The primary decision compares a blind inventory with direct review.",
+  "next": "Check unsupported requirements before using the checker."
+}
