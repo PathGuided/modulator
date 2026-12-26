@@ -8,4 +8,6 @@ The agent writes one scenario module with three functions: `setup(dir)` prepares
 
 The prediction is that builds stop failing hidden checks about failed writes and killed processes. The sweep cannot find defects outside that class, so it can turn a rejected build into an accepted one only when every failing check belongs to the class. Possible harms: a scenario that observes the wrong thing gives false confidence, a legitimate difference after recovery (a later time stamp, for example) reads as a finding and the agent "fixes" correct code, and the repair breaks behavior that worked.
 
+In the paid test the models wrote usable scenarios, but the sweep repaired no more builds than a second session told to write the same tests by hand ([Ember](trials/repair-ember/result.json), [HY4.1 Flash](trials/repair-hy41/result.json)). That second session repaired the targeted hidden check on all eight builds and turned two rejected Ember builds into accepted ones. The tool is retired as tested. The instruction is the finding to follow up.
+
 Run the tool's tests with `node --test research/interventions/fault-sweep/fault-sweep.test.mjs`.

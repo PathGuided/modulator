@@ -1,0 +1,27 @@
+{
+  "planHash": "480210ffaaf95edf671836f2107215be81b2a245e1769be4f7317c4402efeee2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "PPPP",
+      "usd": 0.1242
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "sweep",
+      "marks": "PPFP",
+      "usd": 0.0912
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "The review arm repaired the hidden write-failure check on four of four builds and the sweep arm on three. Each arm turned the same two builds from rejected to accepted; those two failed nothing outside this class. The other two stayed rejected on checks neither arm addresses. Neither arm added a failing check. The sweep arm cost $0.023 per session against $0.031 and changed 6 to 15 KB against 26 to 44 KB. Ember wrote a usable scenario in every session. The miss was a long scenario that started from an empty state folder: its first sweep reported no findings, so the session changed nothing that mattered. One sweep session hit the time limit. Both accepted builds stayed accepted, but their sweeps reported up to 50 and 85 findings before the repair, so findings from a model-written scenario do not mark a build the grader rejects. The two harm-check sessions cost $0.045 more.",
+      "next": "Keep the instruction, not the tool: a second session that names one failure class and the retry comparison. Test whether an instruction that does not name the class in advance does the same on other tasks."
+    }
+  },
+  "finding": "The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set beforehand it is retired as tested. The second session itself repaired the targeted hidden check on every build in the review arm.",
+  "next": "Test a second session whose instruction is the same for every task."
+}
