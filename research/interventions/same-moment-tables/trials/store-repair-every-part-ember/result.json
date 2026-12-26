@@ -1,0 +1,27 @@
+{
+  "planHash": "0e70480657c18f3532e4b67c99e1bca5fe5e95645f92823659adca143dba6cb2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "moment-tables",
+      "marks": "PPFFFPPPPP",
+      "usd": 0.2314
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "every-part",
+      "marks": "FPPPFPPPPP",
+      "usd": 0.2625
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "The session told to assert every stated part of a row turned three of the five rejected builds into accepted ones; the session with the earlier instruction turned two. Held by the rule in the plan, which asked for four. The rule was tightened in review after the sessions had run, to require also more repairs than the control; as first written two outcomes met both the advance and the retire condition. Either wording gives a hold here. Both arms left all five accepted builds accepted. Ten sessions cost $0.26 with the added sentences and $0.23 without. The control arm is the instruction that repaired none of the same five builds in the first trial an hour earlier, so the same instruction on the same builds gave none of five and then two of five. Against that spread a difference of three to two shows nothing about the added sentences.",
+      "next": "Do not repeat this on the same builds. Two sessions with one instruction on one build can end differently, so a repair comparison on five builds needs several sessions per build or more builds before one extra repair means anything. The scripted rows are the steadier part of this idea: use them to choose among builds or to check a session's result, and test that on a second task."
+    }
+  },
+  "finding": "With one assertion asked for every stated part of a table row, a session repaired three of five rejected `dev-ts-2` builds; the earlier instruction, run again on the same builds, repaired two, after none in the first trial. Held by the rule in the plan; the difference is inside the spread between two runs of one instruction.",
+  "next": "Do not repeat this on the same builds. Two sessions with one instruction on one build can end differently, so a repair comparison on five builds needs several sessions per build or more builds before one extra repair means anything. The scripted rows are the steadier part of this idea: use them to choose among builds or to check a session's result, and test that on a second task."
+}

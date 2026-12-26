@@ -35,6 +35,6 @@
   "budgetUsd": 0.8,
   "source": "This branch. The ten builds, the tables and the `moment-tables` instruction are those of the first repair trial in this folder, unchanged. The `every-part` instruction adds three sentences to it, written after reading how the sessions of that trial tested the deciding row on these same builds: they asserted the part of the result a call returns and left out the part no call returns. The added sentences name no rule, row or call of this task.",
   "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. The marks are in the order of the task list: five rejected builds, then five accepted ones.",
-  "decision": "Advance when `every-part` turns at least four of the five rejected builds into accepted ones and leaves all five accepted builds accepted. Retire when it repairs no more rejected builds than `moment-tables`. Otherwise hold.",
+  "decision": "Advance when `every-part` turns at least four of the five rejected builds into accepted ones, leaves all five accepted builds accepted, and repairs more rejected builds than `moment-tables`. Retire when it repairs no more rejected builds than `moment-tables`. Otherwise hold.",
   "limits": "The added sentences were written from the failure seen on these builds, so a gain here is a result on the builds it was developed on and needs a second task. One task, one model, ten builds. In the first trial a review repaired four of the five rejected builds; this trial does not run it again and cannot show a gain over review."
 }
