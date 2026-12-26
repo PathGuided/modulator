@@ -1,0 +1,49 @@
+{
+  "id": "ddmin-shrink",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Automated debugging science (Andreas Zeller & Ralf Hildebrandt, IEEE TSE 2002: ddmin delta debugging) and cognitive working-memory load (Sweller 1988)",
+  "mechanism": "Before prompting a model to repair a stateful module caught by differential fuzzing or NaiveOracle property checks, run Zeller's zero-LLM chunk-partition ddmin algorithm locally in node:vm (~95ms, 0 LLM tokens, zero oracle source exposure) to shrink the 36-operation failing stress trace down to a provably 1-minimal subsequence ops* of 3-6 operations where removing any single operation eliminates the failure.",
+  "hypothesis": "On 129-167 line stateful JavaScript modules where only a concise domain overview and top-level conservation invariants are documented and a 36-operation differential fuzzer trace fails at step k in [30, 34] amidst 29-33 distractor operations, delivering the provably 1-minimal ddmin counterexample (mean 4.9 ops) improves verified repair accuracy by >=2 net gains at <=1.25x cost per pass over prefix-truncated traces while compressing reasoning tokens.",
+  "trigger": "A differential oracle (`modulator witness` / `NaiveOracle`) or randomized stateful property fuzzer catches a multi-operation failing trace of length >= 20.",
+  "arms": {
+    "raw-fuzz-trace": "Standard differential-fuzzer failure report showing the full 36-operation trace, the first failing step index k, and expected vs actual return/snapshot deltas at step k.",
+    "prefix-truncated-trace": "Zero-token baseline control that drops post-failure suffix operations after step k while retaining all k preceding operations (30-34 operations).",
+    "ddmin-1minimal-trace": "Zero-LLM Zeller ddmin 1-minimal counterexample shrinker (`ddmin.mjs`) reducing the 36-operation trace via black-box step comparison in node:vm down to a provably 1-minimal 3-6 operation subsequence ops* plus its expected vs actual delta."
+  },
+  "primary": [
+    "prefix-truncated-trace",
+    "ddmin-1minimal-trace"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "margin-collar-rollover",
+    "cloud-spot-preemption",
+    "cdn-tier-demotion",
+    "syndicate-coupon-split",
+    "zns-flash-coalesce",
+    "repo-collateral-sub",
+    "cat-treaty-holdback",
+    "spectrum-bid-fold",
+    "charter-bunker-novate",
+    "wafer-shuttle-burn"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914207,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash to eliminate reasoning-length cutoffs, low for DeepSeek V4.1 Flash, and minimal for Mistral 5 Nano. Fresh single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.35,
+  "source": "Ten prospective 129-167 line stateful JavaScript modules with multi-step interaction bugs, 36-operation differential fuzzer traces failing at steps 30-34 (shrunk by ddmin.mjs to provably 1-minimal 3-6 op counterexamples, mean 4.9 ops), and terminal-trace band-aid decoys verified against 200 seeded random differential traces, strictly disjoint from calibration domains (hotel reservation folios and fitness studio class passes).",
+  "outcome": "A pass (P) requires valid fenced JS matching the black-box reference across the full 36-op trace, the 1-minimal counterexample, and 200 hidden 28-step seeded randomized differential fuzz traces in node:vm. Report P/F/I/C marks, terminal_trace_bandaid counts, input/output/reasoning tokens, USD spend, and cost per pass.",
+  "decision": "Evaluate ddmin-1minimal-trace against prefix-truncated-trace using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) and require non-inferiority against raw-fuzz-trace (passes >= raw-fuzz-trace.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous stateful JS engines (10 tasks, repeats: 1, 90 calls across 3 pinned workhorse models). Shrinking executes ~100-215 deterministic VM probes (~60-210ms); impure I/O workloads require deterministic replay stubs."
+}
