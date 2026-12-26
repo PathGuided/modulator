@@ -173,6 +173,8 @@ Studies of coding agents informed this design. They used other harnesses and tas
 - Plans in summaries are often guesses. In [another study](https://arxiv.org/abs/2610.20927), two thirds of the open tasks that summaries listed had no source in what the agent had seen, so the note must say what was not checked.
 - Dropping old tool output works about as well as summarizing it and costs less, both on [SWE-bench](https://arxiv.org/abs/2508.21433) and on [Terminal-Bench](https://arxiv.org/abs/2609.26779).
 
+One result points the other way. In the [first study above](https://arxiv.org/abs/2610.31778), no method did better than OpenCode's default summary, and methods that removed more content cost some models up to 20 points on its benchmarks.
+
 ## Second look
 
 `--second-look <provider/model[:thinking]>` adds one check by another model at the end of an active build:
