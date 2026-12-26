@@ -1,0 +1,114 @@
+{
+  "planHash": "6381a2ce313baa93871eb3e2770ed6540ad80095c3ca585128d243b26eb72f53",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.008390282,
+      "elapsedMs": 53789
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "single-factor-trace",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.010345048,
+      "elapsedMs": 64107
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "pairwise-covering-trace",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.01063169,
+      "elapsedMs": 69892
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.002848696,
+      "elapsedMs": 75305
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "single-factor-trace",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.0036823495,
+      "elapsedMs": 89056
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "pairwise-covering-trace",
+      "marks": "FFFFFPPFFFFF",
+      "usd": 0.0037033885,
+      "elapsedMs": 101269
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFPPPFFFFF",
+      "usd": 0.0043773966,
+      "elapsedMs": 81084
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "single-factor-trace",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.005628422664,
+      "elapsedMs": 115347
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "pairwise-covering-trace",
+      "marks": "PIFFPPPFFFFF",
+      "usd": 0.0054316962,
+      "elapsedMs": 113119
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.006449268,
+      "elapsedMs": 165114
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "single-factor-trace",
+      "marks": "PFFFFPPFFFFF",
+      "usd": 0.01580526,
+      "elapsedMs": 439732
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "pairwise-covering-trace",
+      "marks": "PFFFPPPFFFFF",
+      "usd": 0.018852204,
+      "elapsedMs": 518940
+    }
+  ],
+  "finding": "Across 144 calls ($0.096146, zero cutoffs), 1-way feature vectors passed at 87.5%-96.9% while 2-way+ collision vectors passed at only 35.9%-41.6%, confirming feature-interaction dominance; however, unverified pre-code pairwise matrices did not beat single-factor traces (14/48 vs 15/48 passes) and caused two task regressions on HY4.1 Flash despite +90 more sub-vector collision passes.",
+  "next": "Pair t=2 covering array generation with executable test execution during a tool-enabled build/repair turn rather than unverified mental pre-code prediction.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Passed 4/12 across direct, single-factor-trace, and pairwise-covering-trace (31/32 1-way, 707/1699 collision vectors in all arms) with zero gains or losses and +2.8% cost per pass over single-factor-trace.",
+      "next": "Test executing generated t=2 pairwise test suites against candidate code in a tool-assisted repair pass."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Dropped from 4/12 in direct and single-factor-trace to 2/12 in pairwise-covering-trace (0 gains, 2 losses on delegation-acl and cache-singleflight), even though sub-vector collision accuracy rose from 612/1699 to 702/1699; self-authored pairwise predictions without an oracle encoded misread corner cases into previously passing engines.",
+      "next": "Retire unverified pre-code pairwise mental tracing on HY4.1 Flash; require runtime execution before mutating implementation logic."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both single-factor-trace and pairwise-covering-trace improved over direct (4/12 vs 3/12, rescuing delegation-acl), with 0 net gains between the two trace controls, -3.5% cost per pass, and 1 invalid syntax output on saga-orchestrator.",
+      "next": "Test executable t=2 covering tests in a multi-turn coding loop on DeepSeek V4.1 Flash."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Recovered cache-singleflight over single-factor-trace (4/12 vs 3/12, +1 valid gain, 0 losses, 10.5% lower cost per pass than single-factor-trace) while matching direct (4/12 at 2.92x direct cost), falling short of the 2-gain advancement criterion.",
+      "next": "Evaluate t=2 covering arrays only as post-build executable test harnesses rather than pre-code prose reasoning."
+    }
+  }
+}
