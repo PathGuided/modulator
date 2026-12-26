@@ -1,0 +1,33 @@
+{
+  "planHash": "09b2b5bc45e303cb4094bd7254f15242884a1a87fea994d5844821bc518be266",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "columns",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00413036
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "rows",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003549434
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "moves",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002637264
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Explicit IDs passed 12 of 12. The moves arm passed 12. The executor arm gained 0 and lost 0 passes. Gains include 0 corrected permitted errors and 0 avoided cutoffs.",
+      "next": "Replicate any positive route on unrelated transformations before adoption. Inspect clipping and incorrect rules separately."
+    }
+  },
+  "finding": "A bounded interpreter applies the proposed moves without seeing the grading table. Each arm has its own call and charge.",
+  "next": "Replicate any positive route on unrelated transformations before adoption. Inspect clipping and incorrect rules separately."
+}

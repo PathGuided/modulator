@@ -1,0 +1,44 @@
+{
+  "planHash": "031ee36092c01302a577c14d15215633315d93e29a75787db82602f5cc7a06d6",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "FFFFPPPFPPPPPPPP",
+      "usd": 0.009404348
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "maps",
+      "marks": "FFFFPPPFPPPPPPPP",
+      "usd": 0.0075519639999999996
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "CCCCPPPCPPPPPPPP",
+      "usd": 0.011661709
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "maps",
+      "marks": "CCCCCICCIIIIIIIP",
+      "usd": 0.0113366585
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Explicit IDs passed 11 of 16. The maps arm passed 11. The executor arm gained 0 and lost 0 passes. Gains include 0 corrected permitted errors and 0 avoided cutoffs.",
+      "next": "Replicate any positive route on unrelated transformations before adoption. Inspect clipping and incorrect rules separately."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Explicit IDs passed 11 of 16. The maps arm passed 1. The executor arm gained 0 and lost 10 passes. Gains include 0 corrected permitted errors and 0 avoided cutoffs.",
+      "next": "Replicate any positive route on unrelated transformations before adoption. Inspect clipping and incorrect rules separately."
+    }
+  },
+  "finding": "The executor expands proposed rule tables without seeing the grading target. Each arm has its own call and charge.",
+  "next": "Replicate any positive route on unrelated transformations before adoption. Inspect clipping and incorrect rules separately."
+}

@@ -1,0 +1,59 @@
+{
+  "id": "shards",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Conservation laws and independent verification",
+  "mechanism": "If the job inventory or per-service shard balance changes, review the complete proposal. No solution, confidence, rule or feature flags enter the alarm.",
+  "hypothesis": "An independent conservation check preserves all corrections from full review, including confident mistakes, with at least 25% lower total model cost per correct file.",
+  "trigger": "New shard assignment on unchanged inputs. All arms enforce the same ID range before writing numeric arrays to an isolated file.",
+  "arms": {
+    "full": "Review all valid proposals in a fresh chat.",
+    "conserve": "Review only if any job is missing, duplicated or unknown, or any shard lacks exactly one job per service.",
+    "inventory": "Review only inventory mismatch.",
+    "random": "Review first six tasks shuffled with seed 1191.",
+    "hybrid": "Review any alarm plus those same random tickets.",
+    "none": "No second call."
+  },
+  "primary": [
+    "full",
+    "conserve"
+  ],
+  "tasks": [
+    "move-1",
+    "move-2",
+    "move-3",
+    "move-4",
+    "move-5",
+    "move-6",
+    "move-7",
+    "move-8",
+    "move-9",
+    "move-10",
+    "move-11",
+    "move-12",
+    "move-13",
+    "move-14",
+    "move-15",
+    "move-16",
+    "move-17",
+    "move-18",
+    "move-19",
+    "move-20",
+    "move-21",
+    "move-22",
+    "move-23",
+    "move-24"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 61478,
+  "settings": "OpenRouter via Meta and Tencent respectively, provider pinned, no fallback, low reasoning, temperature 0.3, max 4096 output tokens. Four workers. Run full jobs only. No retries. Each valid first edit receives a fresh review without confidence or alarm. Replay policies against shared proposals and reviews.",
+  "budgetUsd": 0.55,
+  "source": "79dce48 plus shards.mjs, check.mjs and this plan committed before collection. Four migration rules with six variants each. Every input stays unchanged.",
+  "outcome": "P only if all final shard memberships match the independent table, ignoring order within shards. F wrong or blocked, I invalid, C cutoff. Invalid first replies terminate all arms. Report review charges and total model cost per pass including failures. Count lost passes, wrong writes, alarm misses, corrections, spoils and initial self-reports >=90%.",
+  "decision": "Per model advance conservation to replication only at >=25% savings per pass vs full, no lost passes, no additional wrong writes, at least two natural corrections from full review of >=90% confident errors and more retained full-review corrections than uniform random selection in expectation at the same number of reviews among valid proposals. Other arms exploratory. Stop dispatch on transport, route, billing or budget error. No profile changes.",
+  "limits": "Synthetic shards, one draw per model per ticket, correlated variants. Equal-service swaps can pass both invariants. Shared replay omits local computation. Actual cost is counted once, scorecard arms overlap. The budget covers both sums separately."
+}

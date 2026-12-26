@@ -1,0 +1,42 @@
+{
+  "id": "priority",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Operational semantics and bounded instruction sets",
+  "mechanism": "Reuse the conditional operation executor on five ordered priorities per project with edge and legacy flags. The control writes final IDs without transposing rows.",
+  "hypothesis": "The improvement on Ember transfers to ordering fallback priorities with at least two additional passes or 25% savings per pass, with no lost passes or extra wrong writes.",
+  "trigger": "Reorder the five fallback IDs on each of eight projects. Twelve new instructions. Same flag and project inputs for both arms.",
+  "arms": {
+    "direct": "Return eight arrays of final IDs in source row order.",
+    "moves": "Return at most eight conditional instructions in the closed vocabulary."
+  },
+  "primary": [
+    "direct",
+    "moves"
+  ],
+  "tasks": [
+    "order-1",
+    "order-2",
+    "order-3",
+    "order-4",
+    "order-5",
+    "order-6",
+    "order-7",
+    "order-8",
+    "order-9",
+    "order-10",
+    "order-11",
+    "order-12"
+  ],
+  "models": [
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 823124,
+  "settings": "OpenRouter via Meta pinned with no fallback, low reasoning, temperature 0.3, 8192 output tokens on both arms, four workers, paired shuffled schedule, fresh single turns, no retries.",
+  "budgetUsd": 0.18,
+  "source": "3138ea4 plus priority.mjs, moves.mjs and check-priority.mjs registered before collection. Replication after the positive operations screen on Ember. Five slots instead of four, new conditions and language, no output transposition. Grade against independent hand-specified slot tables.",
+  "outcome": "Exact file after applying edits, preserving project and priority order. F wrong or blocked, I invalid schema or moves, C cutoff. Include all charges, paired gains, losses, savings per pass and cheaper joint passes.",
+  "decision": "Replicate on Ember only with zero lost passes, no increase in wrong writes, and either two extra passes without higher cost per pass or >=25% savings per pass with >=10 passes and >=6 cheaper joint passes. Report whether gains fix valid errors. Stop dispatch on route, budget, billing or transport failure. No runtime changes.",
+  "limits": "Same author, model and operation family, twelve new synthetic cases, one draw per arm. The direct answer is longer and simpler to align than in the previous task. Excludes local executor and engineering costs."
+}
