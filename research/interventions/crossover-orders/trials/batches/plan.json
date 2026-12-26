@@ -1,0 +1,29 @@
+{
+  "id": "batches",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Balanced experimental designs",
+  "mechanism": "The first position-balanced square from positions.mjs covering all 15 unordered batch pairs and maximizing directed neighbors among those squares.",
+  "hypothesis": "For adapters flushing pairs, testing all pairings recovers at least a quarter of the remaining misses of each comparator. A streaming adapter can reverse that preference.",
+  "trigger": "A ledger adapter changes how trial outcomes reach the paired scorer. Processing in disjoint pairs must be known before choosing the schedule.",
+  "arms": {
+    "random": "Sample six distinct orders uniformly without replacement.",
+    "spread": "Shift labels of 021453 modulo six as in the call and explain studies.",
+    "batch": "Relabel the six orders 012345 103254 241530 354102 435021 520413."
+  },
+  "primary": ["random", "batch"],
+  "tasks": [
+    "original", "reverse",
+    "batch-price", "batch-clock", "batch-cap", "batch-status", "batch-task", "batch-sticky",
+    "stream-price", "stream-clock", "stream-cap", "stream-status", "stream-task", "stream-sticky"
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 32,
+  "seed": 17571,
+  "settings": "Six distinct orders per adapter. Cache all 720 outcomes, enumerate every structured relabeling and use exact random probabilities. Record seeded suites separately. Stop on any clean error, invisible fault or identical batch trigger vectors.",
+  "budgetUsd": 0,
+  "source": "4773e08b research/trials/paired.mjs. Fresh synthetic ledger and adapters in batches.mjs frozen with this plan. The design comes from prior exploratory enumeration in positions.mjs.",
+  "outcome": "An order detects a fault if the scored marks, costs, elapsed totals or other scorecard fields differ from the manual oracle. Pass a mutant when any order detects it. Pass clean adapters only with no mismatches. Evaluate means separately for six batch faults and their streaming counterparts.",
+  "decision": "Advance only for two-row batching if batch catches strictly more expected batch faults than each comparator, recovers at least 25% of each comparator's six-minus-mean gap and loses at most 15 percentage points on any batch fault against either. Require zero false alarms. Report streaming results separately as a scope check.",
+  "limits": "The scorer is real. The ledger, transport, charges and faults are synthetic. Faults deliberately include pair collisions. Equal weighting does not estimate their prevalence. No inference about live model behavior or wall time."
+}
