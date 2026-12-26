@@ -1,0 +1,48 @@
+{
+  "planHash": "a3c7b4e5b565cd854f7ad91e400177592f1e8abde4f6e5cbb7e40a95be3f8501",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.006148534,
+      "elapsedMs": 39055
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00517129,
+      "elapsedMs": 32989
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005389236,
+      "elapsedMs": 158445
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004362294,
+      "elapsedMs": 141872
+    }
+  ],
+  "finding": "Both formats passed every replication case. Neither route reached the required reduction in cost per pass.",
+  "next": "Keep both routes on hold. Evaluate a smaller view only if there is evidence that additional columns cost more than they save.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ten joint passes were cheaper. Savings of 15.9% fell below the threshold.",
+      "next": "Keep both routes on hold. Evaluate a smaller view only if there is evidence that additional columns cost more than they save."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Ten joint passes were cheaper. Savings of 19.1% fell below the threshold.",
+      "next": "Keep both routes on hold. Evaluate a smaller view only if there is evidence that additional columns cost more than they save."
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "planHash": "690a556eabbb5a29a3a9b45cc1cc9bd13a2339059645468bcd592a8b6097f55d",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.0044016920000000005,
+      "elapsedMs": 30278
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.003357336,
+      "elapsedMs": 25764
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.004467108,
+      "elapsedMs": 145915
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPCPPPP",
+      "usd": 0.0037084954999999998,
+      "elapsedMs": 139702
+    }
+  ],
+  "finding": "Neither route cleared the efficiency rule for the preview and export workflow. Flash lost a pass to a cutoff.",
+  "next": "Keep profiles unchanged. Test whether summarizing the inventory first cuts context costs.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Correct exports 8 to 8. Cost per pass savings 23.7%. 6 cheaper joint passes and 0 lost passes. Efficiency threshold missed.",
+      "next": "Keep profiles unchanged. Test whether summarizing the inventory first cuts context costs."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Correct exports 8 to 7. Cost per pass savings 5.1%. 5 cheaper joint passes and 1 lost passes. Efficiency threshold missed.",
+      "next": "Keep profiles unchanged. Test whether summarizing the inventory first cuts context costs."
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Metrology and statistical process control",
+  "mechanism": "Convert mixed measurements into common units and display changes without applying release policy.",
+  "hypothesis": "The tool increases complete correct outcomes or lowers cost per accepted outcome without losing a previously correct result.",
+  "trigger": "When auditing latency and memory regressions.",
+  "arms": {
+    "control": "Columns are service, baseline p95, candidate p95, baseline RSS, candidate RSS.",
+    "tool": "Columns are service, then p95 in ms, then RSS in KiB. Each metric has four columns: baseline, candidate, signed change, percentage change. Percentage changes are rounded down to four decimal places, preserving all whole-percent cutoffs."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "ingest",
+    "compiler",
+    "search",
+    "editor",
+    "media",
+    "network",
+    "pipeline",
+    "storage"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 71048,
+  "settings": "OpenRouter Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, 8000 tokens per call, fresh conversations. Up to four concurrent jobs in assignment order. No retries. Stop dispatch on error, wrong route, unverified billing or budget risk.",
+  "budgetUsd": 0.11,
+  "source": "Base b508c4d. Use research/interventions/unit-normalization/screen.mjs (SHA-256 602e4df0eb3637a8f125f67f70bcdf01d1d2723e5b7fdb501234baf70d161700) and pilot.mjs (1e93cc27dadedb5499b3c35798375910f811f0d59fe6be83a5ba0d44b99c8195). Use messages(task, arms[arm]), compile(task, text, arm) if exported and grade(task, compiled or text). Both task sets frozen before the pilot.",
+  "outcome": "Exact set of services exceeding the specified budget conditions. P for accepted, F for valid wrong, I for invalid, C for cutoff. Charge all attempts. Report each model separately.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Run both phases on both routes to expose regressions. Assess each route independently. Require zero losses, at least 7/8 tool passes and either registered accuracy criteria or at least 25% lower cost per pass with 6 cheaper joint passes. Also report completion under the fixed cap separately if at least 2 misses become passes including cutoffs with no higher cost per pass. Require the same endpoint in both phases for a replicated benefit. Reserve registry advancement for accuracy criteria. Leave interrupted phases unscored.",
+  "limits": "Conversion and changes are a bundle. Thresholds are known, with no measurement noise or missing observations. One draw per task and arm. Fixtures share a task format. Provider revisions can change. Development study only. No automatic deployment."
+}

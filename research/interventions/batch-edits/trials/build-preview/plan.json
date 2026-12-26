@@ -1,0 +1,45 @@
+{
+  "id": "build-preview",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Industrial batch control and independent verification",
+  "mechanism": "Add scoped selection to an explicit row editor. Both arms must inspect a preview and authorize export against the same snapshot.",
+  "hypothesis": "A rule can reduce full-session charges on broad edits enough to pay for its instructions and preview, even with sparse and zero-match tickets.",
+  "trigger": "One literal setting change across an existing inventory.",
+  "arms": {
+    "control": "Use {\"rows\":[1,3],\"field\":\"setting\",\"value\":\"new\"} to preview a change by 1-based row number. List every selected number, or [] for none.",
+    "tool": "Use {\"rows\":[1,3],\"field\":\"setting\",\"value\":\"new\"} by 1-based row number ([] for none), OR {\"select\":[{\"where\":{\"env\":[\"test\",\"dev\"]},\"except\":{\"ring\":[\"gold\"]}}],\"field\":\"setting\",\"value\":\"new\"}. Select unions clauses. Match all keys and any listed exact string per key. Empty where matches all. Optional except excludes matches from its own clause only."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "label-printers",
+    "voice-packs",
+    "webhook-backoff",
+    "tile-prefetch",
+    "connection-pools",
+    "package-mirrors",
+    "event-redaction",
+    "archive-storage"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 19831,
+  "settings": "OpenRouter Meta and Tencent respectively with no fallback. Fresh chat per assignment, temperature 0.3, low reasoning, max 4096 tokens per turn, up to three turns. Four concurrent assignments in schedule order. No retries. Stop dispatch on transport, route, billing, runner or budget error.",
+  "budgetUsd": 0.16,
+  "source": "Modulator cd55614 build-fixtures.mjs and build.mjs committed alongside this plan. Casework 3260eeb edit in both arms. Control translates row numbers to exact IDs. Harness supplies fixed tool descriptions, holds the snapshot and relays the same preview fields.",
+  "outcome": "Exact final JSON array after export. P correct, F wrong export, I no export within three turns, C generation cutoff. Count every charged call. Report selector use, lost passes, time and cost per pass per route.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Assess separately by model. Accuracy follows registry criteria. Efficiency requires at least 7/8 tool passes, zero lost passes, at least six cheaper joint passes and 25% lower cost per pass. A positive screen warrants independent replication only. Leave interrupted runs unscored.",
+  "limits": "Small synthetic JSON file builds with fixed action menus, no shell, scripting, open-ended tool discovery or repository navigation. No hidden tasks. One draw. Prompt length differs. The agent authorizes export and the harness executes. No automatic profile activation."
+}

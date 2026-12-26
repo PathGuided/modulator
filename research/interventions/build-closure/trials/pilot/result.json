@@ -1,0 +1,48 @@
+{
+  "planHash": "7e0af9ecc5fdaaa09267fa39151cbb51c1def53cceda24435a711fb043d9b497",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.0026373860000000002,
+      "elapsedMs": 21698
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.003207388,
+      "elapsedMs": 26920
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.0026009985,
+      "elapsedMs": 90307
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.003581546,
+      "elapsedMs": 133870
+    }
+  ],
+  "finding": "Both models passed every case. Delegating expansion increased costs on both routes.",
+  "next": "Repeat on disjoint graphs to check the cost increase.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Cost per pass rose 21.6% with no change in acceptance.",
+      "next": "Repeat on disjoint graphs to check the cost increase."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Cost per pass rose 37.7% with no change in acceptance.",
+      "next": "Repeat on disjoint graphs to check the cost increase."
+    }
+  }
+}

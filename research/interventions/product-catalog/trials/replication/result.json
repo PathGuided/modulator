@@ -1,0 +1,48 @@
+{
+  "planHash": "7444754de1f58e45de8f0fcd0a5dd589f05683482d13a13ca3de96b9c0d2fcbd",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00490315,
+      "elapsedMs": 35814
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0032606700000000002,
+      "elapsedMs": 31191
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0053438655,
+      "elapsedMs": 190489
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00313265,
+      "elapsedMs": 132544
+    }
+  ],
+  "finding": "Acceptance was perfect in both arms on both routes. Both met the efficiency threshold in this phase. Only Ember also met it in the pilot.",
+  "next": "Compare the catalog and full graph with the same scheduler, tickets and cache states.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "All plans were correct. Ten pairs were cheaper with the catalog and cost per pass fell 33.5%.",
+      "next": "Compare the catalog and full graph with the same scheduler, tickets and cache states."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "All plans were correct. Eleven pairs were cheaper with the catalog and cost per pass fell 41.4%.",
+      "next": "Compare the catalog and full graph with the same scheduler, tickets and cache states."
+    }
+  }
+}

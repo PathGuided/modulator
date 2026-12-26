@@ -1,0 +1,48 @@
+{
+  "planHash": "b57a8b3844ca547d87e7352e468d13b72b1f9090ee2ea1c2700c91de2b91d4cd",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPFPP",
+      "usd": 0.00352275,
+      "elapsedMs": 29122
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.00219793,
+      "elapsedMs": 21362
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.003509243,
+      "elapsedMs": 123191
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPCPPPP",
+      "usd": 0.00502643,
+      "elapsedMs": 181944
+    }
+  ],
+  "finding": "Ember met the efficiency threshold. Flash lost one correct task to a cutoff and paid more per correct plan.",
+  "next": "Check the same comparison on tickets and graphs authored separately.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "The catalog fixed station-signs and cut cost per pass by 45.4%. One correction was below the accuracy threshold.",
+      "next": "Check the same comparison on tickets and graphs authored separately."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "The catalog reached the token cap on printer-fleet. Cost per pass rose 63.7%.",
+      "next": "Check the same comparison on tickets and graphs authored separately."
+    }
+  }
+}
