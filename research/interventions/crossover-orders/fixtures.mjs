@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { DEFAULT_BUDGETS } from '../../../src/contracts/index.mjs';
-import { resolveStartCandidates, resolveToolResultCandidates } from '../../../src/core/conflicts.mjs';
+import { resolveStartCandidates, resolveToolCallCandidates, resolveToolResultCandidates } from '../../../src/core/conflicts.mjs';
 import { createSessionState } from '../../../src/core/state.mjs';
 
 function candidate(pack_layer, rule) {
@@ -93,4 +93,38 @@ export function selected(fixture, transform, order) {
     candidates,session:createSessionState('crossover'),event:fixture.event,budgets:fixture.budgets,
   });
   return result.filter(r=>r.status==='selected').map(r=>id(r.candidate));
+}
+
+export function call() {
+  // Only fields used by the tool-call resolver and the simulated adapter.
+  const action = (pack_layer, action_type, id) => ({
+    action_type, proposed_bytes: 16, resolvedRule: {pack_layer, rule: {id}},
+  });
+  const refuses = c => c.action_type === 'refuse';
+  const changes = c => c.action_type === 'change';
+  const tells = c => c.action_type === 'tell';
+  return {
+    inputs: [
+      action('team', 'refuse', 'require-ticket'),
+      action('stack', 'refuse', 'require-check'),
+      action('team', 'change', 'normalize-path'),
+      action('universal', 'change', 'quote-path'),
+      action('stack', 'tell', 'check-location'),
+      action('universal', 'tell', 'check-name'),
+    ],
+    resolve: resolveToolCallCandidates, event: {turn: 2, tool: 'write'}, budgets: DEFAULT_BUDGETS,
+    expected: ['require-ticket'],
+    controls,
+    faults: {
+      'skip-first-refusal': xs => refuses(xs[0]) ? xs.slice(1) : xs,
+      'skip-final-refusal': xs => refuses(xs.at(-1)) ? xs.slice(0,-1) : xs,
+      'first-refusal-sticks': skipAfter(1, (a,b) => refuses(a) && refuses(b)),
+      'change-locks-layer': skipAfter(1, (a,b) => changes(a) && sameLayer(a,b)),
+      'stale-refusal': skipAfter(2, (a,b) => refuses(a) && refuses(b)),
+      'stale-change': skipAfter(2, (a,b) => changes(a) && sameLayer(a,b)),
+      'stale-advice': skipAfter(3, (a,b) => tells(a) && refuses(b)),
+      'change-then-tell': xs => xs.filter((c,i) =>
+        i < 2 || !(changes(xs[i-2]) && tells(xs[i-1]) && refuses(c))),
+    },
+  };
 }

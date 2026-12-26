@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { createSeededRng } from '../../../src/eval/stats.mjs';
 import { assignments,score } from '../../trials/paired.mjs';
-import { start,edit,selected } from './fixtures.mjs';
+import { start,edit,call,selected } from './fixtures.mjs';
 
 function permutations(xs) {
   return xs.length ? xs.flatMap(x=>permutations(xs.filter(y=>y!==x)).map(ys=>[x,...ys])) : [[]];
@@ -11,7 +11,13 @@ function permutations(xs) {
 const positions=[0,1,2,3,4,5];
 const orders=permutations(positions);
 const keys=new Map(orders.map((xs,i)=>[xs.join(''),i]));
-const templates={cyclic:positions,williams:[0,1,5,2,4,3]};
+// Each different modular offset yields six different ordered pairs under label shifts.
+const coverage = row => [1,2,3].map(k =>
+  6 * new Set(row.slice(k).map((x,i) => (x-row[i]+6)%6)).size);
+const spread = orders.find(row => coverage(row).every((count,i) => count === 6*(5-i)));
+const templates = {cyclic:positions, williams:[0,1,5,2,4,3], spread};
+assert.deepEqual(coverage(templates.williams), [30,12,18]);
+assert.deepEqual(spread, [0,2,1,4,5,3]);
 function schedule(arm, labels) {
   return positions.map(shift=>keys.get(templates[arm].map(i=>labels[(i+shift)%6]).join('')));
 }
@@ -43,7 +49,8 @@ function evaluate(id,fixture) {
     fails[name]=outcomes;
   }
   const detects=(name,suite)=>suite.some(i=>fails[name][i]);
-  const designs=Object.fromEntries(Object.keys(templates).map(arm=>[arm,orders.map(o=>schedule(arm,o))]));
+  const structured = Object.keys(plan.arms).filter(arm => arm !== 'random');
+  const designs = Object.fromEntries(structured.map(arm => [arm, orders.map(o => schedule(arm,o))]));
   const details=Object.keys(fixture.faults).map(name=>{
     const revealing=sum(fails[name]);
     const rates=Object.fromEntries(Object.entries(designs).map(([arm,suites])=>
@@ -51,13 +58,17 @@ function evaluate(id,fixture) {
     return {name,revealing,random:randomDetection(revealing),...rates};
   });
   const expected=Object.fromEntries(Object.keys(plan.arms).map(arm=>[arm,sum(details.map(d=>d[arm]))]));
-  const minGain=Math.min(...details.map(d=>d.williams-d.random));
-  const advance=expected.williams>=expected.random+1 && expected.williams>=expected.cyclic && minGain>=-0.15;
+  const treatment = plan.primary[1];
+  const minGain = Math.min(...details.map(d => d[treatment]-d.random));
+  const beatsComparison = treatment === 'spread'
+    ? expected.spread > expected.williams
+    : expected.williams >= expected.cyclic;
+  const advance = expected[treatment] >= expected.random+1 && beatsComparison && minGain >= -0.15;
   // The registry records a finite seeded replay. The decision uses the exact means above.
   const random=createSeededRng(plan.seed);
   const repeats=Array.from({length:plan.repeats},()=>{
     const labels=orders[Math.floor(random()*orders.length)];
-    return {random:sample(random),cyclic:schedule('cyclic',labels),williams:schedule('williams',labels)};
+    return {random:sample(random), ...Object.fromEntries(structured.map(arm => [arm,schedule(arm,labels)]))};
   });
   const outcomes=jobs.map(job=>{
     const detected=detects(job.task,repeats[job.repeat-1][job.arm]);
@@ -68,7 +79,7 @@ function evaluate(id,fixture) {
   return {id,expected,minGain,advance,details,card};
 }
 
-for (const [id,fixture] of [['start',start()],['edit',edit()]]) {
+for (const [id,fixture] of [['start',start()],['edit',edit()],['call',call()]]) {
   const {card,...summary}=evaluate(id,fixture);
   if (process.argv.includes('--check')) {
     const result=read(id,'result');
