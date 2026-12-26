@@ -1,0 +1,253 @@
+{
+  "planHash": "0064e4f6b8ec460935e4078fc67ba2fb9aa833de3c502eecfcbf3d0465a5b93e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFFFPPPFP",
+      "usd": 0.0008569655000000001,
+      "elapsedMs": 30467
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "sliding-window-efficiency-advice",
+      "marks": "PPPPFPPFPP",
+      "usd": 0.00111845,
+      "elapsedMs": 39707
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "lemire-cursor-monotonic-deque",
+      "marks": "PFPPPPFPFP",
+      "usd": 0.001218643,
+      "elapsedMs": 36031
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPFFFPPPF",
+      "usd": 0.001408716432,
+      "elapsedMs": 32322
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "sliding-window-efficiency-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0020700594,
+      "elapsedMs": 58790
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lemire-cursor-monotonic-deque",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.002010987,
+      "elapsedMs": 50271
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFFFPFPPF",
+      "usd": 0.00237492,
+      "elapsedMs": 60968
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "sliding-window-efficiency-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00290844,
+      "elapsedMs": 83614
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "lemire-cursor-monotonic-deque",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.0026664,
+      "elapsedMs": 61472
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.0008569655,
+        "perPass": 0.0001713931,
+        "meanElapsedMs": 3046.7,
+        "quadraticShiftOrRescanTimeouts": 3,
+        "duplicateTieOrBoundaryBugs": 1,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3486,
+        "outputTokens": 5231,
+        "reasoningTokens": 0
+      },
+      "sliding-window-efficiency-advice": {
+        "passes": 8,
+        "usd": 0.00111845,
+        "perPass": 0.00013980625,
+        "meanElapsedMs": 3970.7,
+        "quadraticShiftOrRescanTimeouts": 0,
+        "duplicateTieOrBoundaryBugs": 2,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3936,
+        "outputTokens": 6980,
+        "reasoningTokens": 0
+      },
+      "lemire-cursor-monotonic-deque": {
+        "passes": 7,
+        "usd": 0.001218643,
+        "perPass": 0.00017409185714285712,
+        "meanElapsedMs": 3603.1,
+        "quadraticShiftOrRescanTimeouts": 1,
+        "duplicateTieOrBoundaryBugs": 2,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9986,
+        "outputTokens": 6186,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 3,
+        "lossesVsDirect": 1,
+        "validNetGainsVsDirect": 2,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 3,
+        "validNetGainsVsAdvice": -1,
+        "costRatioVsDirect": 1.0157460081115117,
+        "costRatioVsAdvice": 1.245236583792621,
+        "extraUsdPerAttempt": 0.00003616775,
+        "extraMeanMs": 556.4000000000001
+      },
+      "decision": "hold",
+      "finding": "Amortized sliding-window passes out of 10 were 5 (direct), 8 (sliding-window-efficiency-advice), and 7 (lemire-cursor-monotonic-deque), with net valid gains +2 vs direct and -1 vs advice (1.02x cost/pass vs direct).",
+      "next": "Retain lemire-cursor-monotonic-deque selectively where V8 Array.shift() quadratic degradation or delayed-window boundary bugs occur."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 4,
+        "usd": 0.001408716432,
+        "perPass": 0.000352179108,
+        "meanElapsedMs": 3232.2,
+        "quadraticShiftOrRescanTimeouts": 5,
+        "duplicateTieOrBoundaryBugs": 1,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3356,
+        "outputTokens": 5670,
+        "reasoningTokens": 0
+      },
+      "sliding-window-efficiency-advice": {
+        "passes": 10,
+        "usd": 0.0020700594,
+        "perPass": 0.00020700594,
+        "meanElapsedMs": 5879,
+        "quadraticShiftOrRescanTimeouts": 0,
+        "duplicateTieOrBoundaryBugs": 0,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3806,
+        "outputTokens": 8475,
+        "reasoningTokens": 0
+      },
+      "lemire-cursor-monotonic-deque": {
+        "passes": 9,
+        "usd": 0.002010987,
+        "perPass": 0.000223443,
+        "meanElapsedMs": 5027.1,
+        "quadraticShiftOrRescanTimeouts": 0,
+        "duplicateTieOrBoundaryBugs": 1,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 10066,
+        "outputTokens": 6641,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 5,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 1,
+        "validNetGainsVsAdvice": -1,
+        "costRatioVsDirect": 0.6344584188111465,
+        "costRatioVsAdvice": 1.0794038084124542,
+        "extraUsdPerAttempt": 0.00006022705680000001,
+        "extraMeanMs": 1794.9000000000005
+      },
+      "decision": "hold",
+      "finding": "Amortized sliding-window passes out of 10 were 4 (direct), 10 (sliding-window-efficiency-advice), and 9 (lemire-cursor-monotonic-deque), with net valid gains +5 vs direct and -1 vs advice (0.63x cost/pass vs direct).",
+      "next": "Retain lemire-cursor-monotonic-deque selectively where V8 Array.shift() quadratic degradation or delayed-window boundary bugs occur."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.00237492,
+        "perPass": 0.000474984,
+        "meanElapsedMs": 6096.8,
+        "quadraticShiftOrRescanTimeouts": 5,
+        "duplicateTieOrBoundaryBugs": 0,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3400,
+        "outputTokens": 18601,
+        "reasoningTokens": 13975
+      },
+      "sliding-window-efficiency-advice": {
+        "passes": 10,
+        "usd": 0.00290844,
+        "perPass": 0.000290844,
+        "meanElapsedMs": 8361.4,
+        "quadraticShiftOrRescanTimeouts": 0,
+        "duplicateTieOrBoundaryBugs": 0,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3820,
+        "outputTokens": 22900,
+        "reasoningTokens": 17824
+      },
+      "lemire-cursor-monotonic-deque": {
+        "passes": 8,
+        "usd": 0.0026664,
+        "perPass": 0.0003333,
+        "meanElapsedMs": 6147.2,
+        "quadraticShiftOrRescanTimeouts": 0,
+        "duplicateTieOrBoundaryBugs": 1,
+        "scaleValueMismatches": 0,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9860,
+        "outputTokens": 18769,
+        "reasoningTokens": 13988,
+        "validGainsVsDirect": 3,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 3,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 2,
+        "validNetGainsVsAdvice": -2,
+        "costRatioVsDirect": 0.7017078470011622,
+        "costRatioVsAdvice": 1.1459751619424847,
+        "extraUsdPerAttempt": 0.00002914800000000002,
+        "extraMeanMs": 50.399999999999636
+      },
+      "decision": "hold",
+      "finding": "Amortized sliding-window passes out of 10 were 5 (direct), 10 (sliding-window-efficiency-advice), and 8 (lemire-cursor-monotonic-deque), with net valid gains +3 vs direct and -2 vs advice (0.70x cost/pass vs direct).",
+      "next": "Retain lemire-cursor-monotonic-deque selectively where V8 Array.shift() quadratic degradation or delayed-window boundary bugs occur."
+    }
+  },
+  "finding": "Across 30 streaming window evaluations (N = 45,000, W = 15,000 and 360x360 2D matrices), Lemire cursor-indexed monotonic deques scored 24/30 vs 14/30 on direct and 28/30 on sliding-window-efficiency-advice.",
+  "next": "Apply cursor-indexed { coord, val } monotonic deques on sliding-window extrema, prefix-sum, and bounded-hop DP tasks; use dual heaps or order-statistic trees instead when sliding medians or arbitrary quantiles (p50/p95) are required."
+}
