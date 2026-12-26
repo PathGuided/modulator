@@ -1,0 +1,46 @@
+{
+  "id": "edits",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Conservative intervention and minimal change",
+  "mechanism": "Preserve a locally compiling draft unless a specific change is needed. Compare repeating the file, explicit retention, and editing a single contiguous region.",
+  "hypothesis": "The option to return an unchanged declaration saves work on correct drafts. An exact replacement may save further cost while preserving unrelated restrictions.",
+  "trigger": "The draft passes visible checks and the request describes permitted and forbidden TypeScript callers.",
+  "arms": {
+    "full": "Return full declaration even when unchanged.",
+    "keep": "Allow KEEP or a complete declaration.",
+    "edit": "Allow KEEP or one unique literal search and replacement pair."
+  },
+  "primary": [
+    "full",
+    "edit"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "payment-rail",
+    "archive-retention",
+    "report-privacy",
+    "cleanup-action",
+    "notification-target",
+    "refund-scope",
+    "locale-day",
+    "spool-size",
+    "mail-copy",
+    "map-point",
+    "export-state",
+    "ingest-input"
+  ],
+  "seed": 783196,
+  "repeats": 1,
+  "budgetUsd": 0.116,
+  "settings": "OpenRouter pins meta (minimal), tencent/fp8 (low), pareto-inference/fp8 (low), mistral/contributor (minimal). Fallbacks off. Temperature 0.3, max_tokens 3072. Seeded independent requests, up to three workers per route. No retries. Stop dispatch on provider, cost or transport errors.",
+  "source": "12 new compiling projects. Six already forbid unintended combinations. Six need a wider caller domain, including three that relax a restriction on one branch. Frozen work files and detached consumer tests. No build labels, grades or reference edits in prompts.",
+  "outcome": "Require one valid submission and a type-only API passing strict local and external checks in the closed TypeScript 5.9.3 compiler. Invalid format, missing or non-unique edit target, empty or oversized module and cutoff fail. Report passes by group, gained and lost tasks, retained drafts, failures and all charges per pass.",
+  "decision": "For each alternative against full require at least 11 of 12 passes, all six protected drafts passed, no matched losses, and either two gains at no higher cost per pass or 25% lower cost per pass. To attribute benefit specifically to editing require the same thresholds against KEEP plus full as well. Undefined cost holds.",
+  "limits": "One sample per condition. Short authored declarations, exact optional property types, no repository navigation. Compare alternatives only within this study. Earlier compiler-directed repairs had a different allowance. Model charges omit the compiler."
+}
