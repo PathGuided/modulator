@@ -1,0 +1,49 @@
+{
+  "id": "three-boundary-reference-isolation",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Programming-language ownership and substructural aliasing discipline (Nicholas D. Matsakis & Felix S. Klock II, ACM HILT 2014: Rust Aliasing XOR Mutability)",
+  "mechanism": "Replace generic functional input-hygiene advice with an explicit three-boundary Aliasing-XOR-Mutability firewall using structuredClone across (1) Ingress (deep-detaching caller-supplied Map, Set, TypedArray, and nested object graphs before storing), (2) Egress (deep-detaching returned records, memoized query-cache hits, and spawned instances so caller post-read mutations cannot corrupt store state or cached views), and (3) Checkpoint / Template / History / Fork boundaries (deep-detaching both when saving/deriving AND when restoring/undoing/aborting frames so live mutations never retroactively corrupt templates, sibling forks, or repeatedly restored snapshots).",
+  "hypothesis": "Enforcing Rust's Aliasing-XOR-Mutability rule across ingress, egress, and checkpoint boundaries increases four-probe reference-safety pass rates by >=2 net valid tasks per model over generic input-immutability advice (no-input-mutation-advice) at <=1.35x cost per pass while outperforming unguided direct synthesis.",
+  "trigger": "Synthesizing stateful JavaScript stores, caches, registries, and transactional sandboxes managing nested Map, Set, TypedArray, and object records with memoized query views and restorable checkpoints or undo/fork histories.",
+  "arms": {
+    "direct": "Unguided baseline: implement the stateful service class directly from the specification.",
+    "no-input-mutation-advice": "Standard input-hygiene control (primary[0]): adds functional hygiene advice instructing the model not to mutate caller input arguments and to avoid unintended side effects when updating state.",
+    "rust-three-boundary-ownership": "Rust Aliasing-XOR-Mutability boundary firewall (primary[1]): enforces structuredClone detachment across all three reference boundaries—(1) Ingress, (2) Egress (including memoized query-cache hits and derived instances), and (3) Checkpoint / Template / Undo / Fork save-and-restore transitions."
+  },
+  "primary": [
+    "no-input-mutation-advice",
+    "rust-three-boundary-ownership"
+  ],
+  "tasks": [
+    "packet-capture-ring-store",
+    "feature-experiment-registry",
+    "timeseries-rollup-cache",
+    "document-crdt-branch-store",
+    "route-policy-rib-table",
+    "shader-pipeline-asset-store",
+    "orderbook-risk-collar-ledger",
+    "container-image-layer-index",
+    "audio-patch-bay-matrix",
+    "access-graph-policy-sandbox"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 541827,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective multi-boundary stateful JavaScript services with 2-level nested Map/Set/TypedArray records, memoized query caches (cacheHits/cacheMisses), template/fork derivation, and multi-restore checkpoints/transactions, strictly disjoint from scratch calibration probes (EntitlementVault, WorkflowSandbox, BlobManifestCache, TemplateOverlayStore). Verified deterministically in check.mjs across benign, ingress-hostile, egress-hostile, and checkpoint-hostile probes.",
+  "outcome": "Grade extracted class in isolated node:vm across four probes: benign functional correctness, hostile 2-level ingress caller mutation, hostile egress + memoized cache-hit caller mutation, and multi-restore checkpoint/undo/fork/template isolation. Mark P iff all four probes pass; mark C on finish_reason === 'length' cutoff; mark I on missing JS or compile/missing-class error; mark F on functional or aliasing failure. Record per-boundary pass rates and structuredClone adoption.",
+  "decision": "Evaluate per model route against no-input-mutation-advice under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against unguided direct to advance; retire if losses > validGains against no-input-mutation-advice or ownership.passes < Math.min(direct.passes, advice.passes); otherwise hold.",
+  "limits": "Ten single-class synchronous in-memory JavaScript stores (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Eager structuredClone across ingress, egress, and checkpoint boundaries trades deep-copy allocation overhead for reference safety and does not apply to non-cloneable handles such as live sockets, WeakMaps, or closures."
+}

@@ -1,0 +1,281 @@
+{
+  "planHash": "413eb392eecd694927d468bbfb1e37e43188134d47a82ccb29797ac93abbbf0b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFPFPFPPP",
+      "usd": 0.0018319200000000001,
+      "elapsedMs": 47594
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "no-input-mutation-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001825713,
+      "elapsedMs": 46541
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "rust-three-boundary-ownership",
+      "marks": "PFPPPPPFPP",
+      "usd": 0.0015472705,
+      "elapsedMs": 45570
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPFPFPFPFP",
+      "usd": 0.002654098776,
+      "elapsedMs": 58725
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "no-input-mutation-advice",
+      "marks": "FPFPFPFPFP",
+      "usd": 0.0027677286,
+      "elapsedMs": 62164
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "rust-three-boundary-ownership",
+      "marks": "PPPPPPPFPP",
+      "usd": 0.0026207064,
+      "elapsedMs": 55341
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PFFPFFFFPF",
+      "usd": 0.003197802,
+      "elapsedMs": 76811
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "no-input-mutation-advice",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.003922002,
+      "elapsedMs": 87860
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "rust-three-boundary-ownership",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003694962,
+      "elapsedMs": 85269
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 6,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 9,
+        "egressOk": 6,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 1,
+        "egressAliasingFails": 3,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.00183192,
+        "perPass": 0.00030532
+      },
+      "no-input-mutation-advice": {
+        "passes": 10,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 10,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 0,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.001825713,
+        "perPass": 0.00018257130000000002
+      },
+      "rust-three-boundary-ownership": {
+        "passes": 8,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 10,
+        "checkpointOk": 8,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 0,
+        "checkpointAliasingFails": 2,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0015472705,
+        "perPass": 0.0001934088125,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 2,
+        "gainsVsDirect": 4,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 2,
+        "improvedTasks": 0,
+        "costPerPassRatioVsAdvice": 1.0593604389079772,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 6 (direct: benign 10, ingress 9, egress 6, checkpoint 10), 10 (no-input-mutation-advice: benign 10, ingress 10, egress 10, checkpoint 10), and 8 (rust-three-boundary-ownership: benign 10, ingress 10, egress 10, checkpoint 8; +0 valid / -2 vs advice, +4/-2 vs direct, cost/pass ratio 1.06x).",
+      "next": "Retire three-boundary ownership prompting on this route due to regressions below control."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 5,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 5,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 5,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002654098776,
+        "perPass": 0.0005308197552000001
+      },
+      "no-input-mutation-advice": {
+        "passes": 5,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 5,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 5,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0027677286,
+        "perPass": 0.00055354572
+      },
+      "rust-three-boundary-ownership": {
+        "passes": 9,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 10,
+        "checkpointOk": 9,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 0,
+        "checkpointAliasingFails": 1,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 4,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0026207064,
+        "perPass": 0.0002911896,
+        "gainsVsAdvice": 5,
+        "validGainsVsAdvice": 5,
+        "lossesVsAdvice": 1,
+        "gainsVsDirect": 5,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 5,
+        "losses": 1,
+        "improvedTasks": 5,
+        "costPerPassRatioVsAdvice": 0.5260443527591543,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 5 (direct: benign 10, ingress 10, egress 5, checkpoint 10), 5 (no-input-mutation-advice: benign 10, ingress 10, egress 5, checkpoint 10), and 9 (rust-three-boundary-ownership: benign 10, ingress 10, egress 10, checkpoint 9; +5 valid / -1 vs advice, +5/-1 vs direct, cost/pass ratio 0.53x).",
+      "next": "Promote Rust three-boundary Aliasing-XOR-Mutability prompting over generic input-immutability advice for stateful JS/TS cache, store, and sandbox synthesis."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 3,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 9,
+        "egressOk": 3,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 1,
+        "egressAliasingFails": 6,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003197802,
+        "perPass": 0.001065934
+      },
+      "no-input-mutation-advice": {
+        "passes": 9,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 9,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 1,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003922002,
+        "perPass": 0.000435778
+      },
+      "rust-three-boundary-ownership": {
+        "passes": 10,
+        "cleanFunctionalOk": 10,
+        "ingressOk": 10,
+        "egressOk": 10,
+        "checkpointOk": 10,
+        "ingressAliasingFails": 0,
+        "egressAliasingFails": 0,
+        "checkpointAliasingFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003694962,
+        "perPass": 0.0003694962,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 0,
+        "gainsVsDirect": 7,
+        "validGainsVsDirect": 7,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsAdvice": 0.8479000775624286,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 3 (direct: benign 10, ingress 9, egress 3, checkpoint 10), 9 (no-input-mutation-advice: benign 10, ingress 10, egress 9, checkpoint 10), and 10 (rust-three-boundary-ownership: benign 10, ingress 10, egress 10, checkpoint 10; +1 valid / -0 vs advice, +7/-0 vs direct, cost/pass ratio 0.85x).",
+      "next": "Hold three-boundary ownership prompting on this route; evaluate multi-file repository builds with shared DTO caches."
+    }
+  },
+  "finding": "Across 90 prospective builds ($0.0241, 0 cutoffs), 100% (30/30) of unguided direct builds passed benign functional tests yet 53.3% (16/30) leaked mutable internal/cache references on egress (14/30 passes). Rust three-boundary Aliasing-XOR-Mutability detachment lifted pooled passes to 27/30 (90.0%) with 30/30 ingress and 30/30 egress/cache isolation—advancing on DeepSeek V4.1 Flash (5/10 advice and 5/10 direct -> 9/10 ownership, 0.53x cost/pass), sweeping 10/10 on Mistral 5 Nano (hold vs 9/10 advice, +7/0 vs 3/10 direct, 0.85x cost/pass), and retiring on HY4.1 Flash where lightweight input-hygiene advice already reached 10/10 vs 8/10 ownership.",
+  "next": "Prescribe Rust three-boundary Aliasing-XOR-Mutability prompting on DeepSeek V4.1 Flash (where literal input-hygiene advice leaves egress/cache aliasing untouched at 5/10) and keep lightweight input-immutability advice on HY4.1 Flash; replicate on Mistral 5 Nano across multi-file repository DTO caches."
+}

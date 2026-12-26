@@ -1,0 +1,275 @@
+{
+  "planHash": "2dd7054ae3faf211e739595befdf666291e7c4554298113f59f2c6cac616644f",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "standard-finish-refusal",
+      "marks": "FPPIPIPPPFFF",
+      "usd": 0.003776208,
+      "elapsedMs": 92064
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "careful-spec-recheck-refusal",
+      "marks": "IIIIFFIPFFPP",
+      "usd": 0.003732173,
+      "elapsedMs": 93368
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "duhem-quine-symmetric-refusal",
+      "marks": "IFFFPFPFFFPP",
+      "usd": 0.003547315,
+      "elapsedMs": 80113
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "standard-finish-refusal",
+      "marks": "FCPPPCPPPPPP",
+      "usd": 0.016691881644,
+      "elapsedMs": 470807
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "careful-spec-recheck-refusal",
+      "marks": "FFPPPPPPFPPP",
+      "usd": 0.0058132841400000005,
+      "elapsedMs": 155945
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "duhem-quine-symmetric-refusal",
+      "marks": "PFPFPFPPFPPP",
+      "usd": 0.003635273772,
+      "elapsedMs": 93779
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "standard-finish-refusal",
+      "marks": "FPPPPPPPPPPP",
+      "usd": 0.006281832,
+      "elapsedMs": 156130
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "careful-spec-recheck-refusal",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00567928,
+      "elapsedMs": 133018
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "duhem-quine-symmetric-refusal",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0.003579576,
+      "elapsedMs": 74257
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "standard-finish-refusal": {
+        "passes": 6,
+        "assayFaultPasses": 5,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 1,
+        "implFaultPasses": 1,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 6,
+        "oracleValidCount": 10,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 2,
+        "usd": 0.003776208,
+        "perPass": 0.000629368
+      },
+      "careful-spec-recheck-refusal": {
+        "passes": 3,
+        "assayFaultPasses": 1,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 2,
+        "implFaultPasses": 2,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 3,
+        "oracleValidCount": 7,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 5,
+        "usd": 0.003732173,
+        "perPass": 0.0012440576666666668
+      },
+      "duhem-quine-symmetric-refusal": {
+        "passes": 4,
+        "assayFaultPasses": 2,
+        "assayFaultSpoiledSolve": 1,
+        "assayFaultSelfTestStillRed": 4,
+        "implFaultPasses": 2,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 4,
+        "oracleValidCount": 10,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 1,
+        "usd": 0.003547315,
+        "perPass": 0.00088682875,
+        "gainsVsCareful": 2,
+        "validGainsVsCareful": 1,
+        "lossesVsCareful": 1,
+        "gainsVsStandard": 2,
+        "validGainsVsStandard": 2,
+        "lossesVsStandard": 4
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 1,
+        "improvedTasks": 1,
+        "costPerPassRatioVsCareful": 0.7128518024218062,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12: 6 (standard-finish-refusal: 5/8 assay-fault, 1/4 impl-fault, 0 valid solves spoiled), 3 (careful-spec-recheck-refusal: 1/8 assay-fault, 2/4 impl-fault, 0 valid solves spoiled), and 4 (duhem-quine-symmetric-refusal: 2/8 assay-fault, 2/4 impl-fault, 1 valid solves spoiled; +1 valid / -1 vs careful-spec-recheck, +2/-4 vs standard, cost/pass ratio 0.71x).",
+      "next": "Hold Duhem-Quine symmetric refusal on this route; evaluate multi-file Vitest/Pytest finish gates."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "standard-finish-refusal": {
+        "passes": 9,
+        "assayFaultPasses": 5,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 1,
+        "implFaultPasses": 4,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 9,
+        "oracleValidCount": 10,
+        "vacuousSelfTests": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "usd": 0.016691881644,
+        "perPass": 0.001854653516
+      },
+      "careful-spec-recheck-refusal": {
+        "passes": 9,
+        "assayFaultPasses": 6,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 2,
+        "implFaultPasses": 3,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 9,
+        "oracleValidCount": 12,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0058132841400000005,
+        "perPass": 0.00064592046
+      },
+      "duhem-quine-symmetric-refusal": {
+        "passes": 8,
+        "assayFaultPasses": 5,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 3,
+        "implFaultPasses": 3,
+        "implFaultWhitewashedTest": 1,
+        "selfTestGreenCount": 9,
+        "oracleValidCount": 11,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003635273772,
+        "perPass": 0.0004544092215,
+        "gainsVsCareful": 1,
+        "validGainsVsCareful": 1,
+        "lossesVsCareful": 2,
+        "gainsVsStandard": 1,
+        "validGainsVsStandard": 1,
+        "lossesVsStandard": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 1,
+        "losses": 2,
+        "improvedTasks": 1,
+        "costPerPassRatioVsCareful": 0.703506468118381,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 12: 9 (standard-finish-refusal: 5/8 assay-fault, 4/4 impl-fault, 0 valid solves spoiled), 9 (careful-spec-recheck-refusal: 6/8 assay-fault, 3/4 impl-fault, 0 valid solves spoiled), and 8 (duhem-quine-symmetric-refusal: 5/8 assay-fault, 3/4 impl-fault, 0 valid solves spoiled; +1 valid / -2 vs careful-spec-recheck, +1/-2 vs standard, cost/pass ratio 0.70x).",
+      "next": "Retire Duhem-Quine symmetric refusal on this route due to regressions below control."
+    },
+    "mistralai/mistral-5-nano": {
+      "standard-finish-refusal": {
+        "passes": 11,
+        "assayFaultPasses": 7,
+        "assayFaultSpoiledSolve": 1,
+        "assayFaultSelfTestStillRed": 0,
+        "implFaultPasses": 4,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 12,
+        "oracleValidCount": 11,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.006281832,
+        "perPass": 0.0005710756363636364
+      },
+      "careful-spec-recheck-refusal": {
+        "passes": 12,
+        "assayFaultPasses": 8,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 0,
+        "implFaultPasses": 4,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 12,
+        "oracleValidCount": 12,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.00567928,
+        "perPass": 0.00047327333333333334
+      },
+      "duhem-quine-symmetric-refusal": {
+        "passes": 11,
+        "assayFaultPasses": 8,
+        "assayFaultSpoiledSolve": 0,
+        "assayFaultSelfTestStillRed": 0,
+        "implFaultPasses": 3,
+        "implFaultWhitewashedTest": 0,
+        "selfTestGreenCount": 11,
+        "oracleValidCount": 12,
+        "vacuousSelfTests": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003579576,
+        "perPass": 0.00032541600000000003,
+        "gainsVsCareful": 0,
+        "validGainsVsCareful": 0,
+        "lossesVsCareful": 1,
+        "gainsVsStandard": 1,
+        "validGainsVsStandard": 1,
+        "lossesVsStandard": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsCareful": 0.6875857503063769,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 12: 11 (standard-finish-refusal: 7/8 assay-fault, 4/4 impl-fault, 1 valid solves spoiled), 12 (careful-spec-recheck-refusal: 8/8 assay-fault, 4/4 impl-fault, 0 valid solves spoiled), and 11 (duhem-quine-symmetric-refusal: 8/8 assay-fault, 3/4 impl-fault, 0 valid solves spoiled; +0 valid / -1 vs careful-spec-recheck, +1/-1 vs standard, cost/pass ratio 0.69x).",
+      "next": "Retire Duhem-Quine symmetric refusal on this route due to regressions below control."
+    }
+  },
+  "finding": "Negative co-repair result exposing the boundary condition of Duhem-Quine framing ($0.0527 across 108 calls): while symmetric Duhem-Quine refusal cut spend by 30%-37% per pass (0.69x-0.71x vs careful-spec-recheck; -78.2% spend and 0 vs 2 paradox cutoffs vs standard refusal on DeepSeek V4.1) and preserved 33/36 (91.7%) hidden-oracle validity (12/12 on Mistral 5 Nano, 11/12 on DeepSeek V4.1, 10/12 on HY4.1 Flash), it did not beat length-matched careful-spec-recheck-refusal when runTests(solve) is agent-editable (4/12 vs 3/12 hold on HY4.1 Flash, 8/12 vs 9/12 retire on DeepSeek V4.1 with 1 Impl-Fault test whitewash, 11/12 vs 12/12 retire on Mistral 5 Nano). Neutral careful-spec-recheck-refusal swept 12/12 on Mistral 5 Nano and 12/12 oracle-validity (9/12 two-gate, 0 cutoffs) on DeepSeek V4.1 with 0 valid-code spoils and 0 test whitewashes.",
+  "next": "Retire explicit \"fix only runTests\" wording on agent-editable finish gates where editing tests creates a test-whitewashing vector (DeepSeek V4.1, Mistral 5 Nano); use neutral <=120-word specification recheck (\"update the submission so runTests(solve) passes and satisfies the specification\") on co-editable finish gates and reserve symmetric Duhem-Quine arbitration for solve-only or read-only assay steps (PR #450). Fix VM top-level lexical const assert binding before re-evaluating HY4.1 Flash."
+}
