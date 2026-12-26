@@ -58,9 +58,10 @@ import {
   checkoutRoot,
   extractDshErrorCode,
   extractDshExitCode,
-  extractPathFromInput,
   isPathOutsideCheckout,
   normalizeDshToolName,
+  appliedPatchPaths,
+  readDshCalls,
   readDshCommand,
   readDshFinalMessage,
   readDshResult,
@@ -968,6 +969,12 @@ export function attachDshModulator(ctx, options = {}) {
     return null;
   }
 
+  /** What a call does, each with its own ID: one item, or one for each file of a patch. */
+  function readCalls(nativeToolName, input, callId, cwd) {
+    return readDshCalls(nativeToolName, input, cwd)
+      .map((call, index) => ({ ...call, callId: index === 0 ? callId : boundedCallId(`${callId}:${index}`) }));
+  }
+
   function evaluateToolCallOnce(exec) {
     const tokenKey = exec.token ?? `${exec.agent?.session?.id ?? 'default'}:${exec.callId ?? 'call'}`;
     if (callByToken.has(tokenKey)) {
@@ -984,52 +991,53 @@ export function attachDshModulator(ctx, options = {}) {
       exec.arguments && typeof exec.arguments === 'object' && !Array.isArray(exec.arguments)
         ? exec.arguments
         : {};
-    const pathVal = extractPathFromInput(inputObj, st.cwd);
+    const calls = readCalls(exec.name, structuredClone(inputObj), callId, st.cwd);
     const { command: commandVal, readable, powerShell } = readDshCommand(exec.name, inputObj);
     const callIdx = st.turnCallIndex++;
     const turnCount = Math.max(1, callIdx + 1);
 
-    const observations = captureObservationsForEvent({
-      cwd: st.cwd,
-      eventType: 'tool_call',
-      role: st.role,
-      tool: toolName,
-      path: pathVal ?? null,
-      command: readable,
-      elapsedMs: elapsedMs(st),
-      maxElapsedMs,
-    });
-
-    const v2Event = recordEvent({
-      schema_version: SCHEMA_VERSIONS.EVENT,
-      session_id: st.id,
-      phase: st.phase,
-      role: st.role,
-      turn: st.turn,
-      seq: nextSeq(st),
-      type: 'tool_call',
-      model: st.model,
-      call_id: callId,
-      tool: toolName,
-      input: structuredClone(inputObj),
-      ...(pathVal ? { path: pathVal } : {}),
-      ...(commandVal ? { command: commandVal } : {}),
-      call_index: callIdx,
-      turn_call_count: turnCount,
-      observations,
-      timestamp: makeTimestamp(),
-    });
-
     const deliveryCtx = adapter.createDeliveryContext();
-    evaluateAndDeliver(v2Event, deliveryCtx);
+    for (const call of calls) {
+      const observations = captureObservationsForEvent({
+        cwd: st.cwd,
+        eventType: 'tool_call',
+        role: st.role,
+        tool: toolName,
+        path: call.path ?? null,
+        command: readable,
+        elapsedMs: elapsedMs(st),
+        maxElapsedMs,
+      });
+
+      const v2Event = recordEvent({
+        schema_version: SCHEMA_VERSIONS.EVENT,
+        session_id: st.id,
+        phase: st.phase,
+        role: st.role,
+        turn: st.turn,
+        seq: nextSeq(st),
+        type: 'tool_call',
+        model: st.model,
+        call_id: call.callId,
+        tool: toolName,
+        input: structuredClone(call.input),
+        ...(call.path ? { path: call.path } : {}),
+        ...(commandVal ? { command: commandVal } : {}),
+        call_index: callIdx,
+        turn_call_count: turnCount,
+        observations,
+        timestamp: makeTimestamp(),
+      });
+
+      evaluateAndDeliver(v2Event, deliveryCtx);
+    }
 
     const tracked = {
       tokenKey,
       sessionId: st.id,
       callId,
       tool: toolName,
-      input: structuredClone(inputObj),
-      path: pathVal,
+      calls,
       command: commandVal,
       readable,
       startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable, powerShell),
@@ -1133,44 +1141,47 @@ export function attachDshModulator(ctx, options = {}) {
 
       const callId = tracked?.callId ?? boundedCallId(exec.callId ?? `call-${st.seq + 1}`);
       const toolName = tracked?.tool ?? normalizeDshToolName(exec.name);
+      const settleCalls = (reason) => (tracked?.calls ?? [{ callId }]).flatMap((call) => settleSessionTells(st.id, call.callId, reason));
 
       // Call did not reach execution (denied by pre-execute, policy, approval, or guard).
       if (!executed) {
-        settleSessionTells(st.id, callId, 'Tool call denied before execution');
+        settleCalls('Tool call denied before execution');
         if (tracked?.blocked) {
           const deniedSummary = captureOutputSummary(tracked.blockReason ?? 'Tool call denied');
-          const deniedEvent = recordEvent({
-            schema_version: SCHEMA_VERSIONS.EVENT,
-            session_id: st.id,
-            phase: st.phase,
-            role: st.role,
-            turn: st.turn,
-            seq: nextSeq(st),
-            type: 'tool_result',
-            model: st.model,
-            call_id: callId,
-            tool: toolName,
-            ...(tracked.path ? { path: tracked.path } : {}),
-            ...(tracked.command ? { command: tracked.command } : {}),
-            call_index: tracked.callIndex,
-            turn_call_count: tracked.turnCallCount,
-            is_error: true,
-            exit_code: null,
-            ...deniedSummary,
-            observations: { elapsed_ms: elapsedMs(st), facts: { tool_blocked: true } },
-            timestamp: makeTimestamp(),
-          });
-          const decision = engine.evaluate(deniedEvent);
-          if (decision.mode === 'active' && decision.actions.length > 0) {
-            engine.reportDelivery(
-              decision.actions.map(({ record_id, rule_id }) => ({
-                record_id,
-                rule_id,
-                status: 'failed',
-                injected_bytes: 0,
-                failure_reason: 'Blocked calls have no executable tool result',
-              })),
-            );
+          for (const call of tracked.calls) {
+            const deniedEvent = recordEvent({
+              schema_version: SCHEMA_VERSIONS.EVENT,
+              session_id: st.id,
+              phase: st.phase,
+              role: st.role,
+              turn: st.turn,
+              seq: nextSeq(st),
+              type: 'tool_result',
+              model: st.model,
+              call_id: call.callId,
+              tool: toolName,
+              ...(call.path ? { path: call.path } : {}),
+              ...(tracked.command ? { command: tracked.command } : {}),
+              call_index: tracked.callIndex,
+              turn_call_count: tracked.turnCallCount,
+              is_error: true,
+              exit_code: null,
+              ...deniedSummary,
+              observations: { elapsed_ms: elapsedMs(st), facts: { tool_blocked: true } },
+              timestamp: makeTimestamp(),
+            });
+            const decision = engine.evaluate(deniedEvent);
+            if (decision.mode === 'active' && decision.actions.length > 0) {
+              engine.reportDelivery(
+                decision.actions.map(({ record_id, rule_id }) => ({
+                  record_id,
+                  rule_id,
+                  status: 'failed',
+                  injected_bytes: 0,
+                  failure_reason: 'Blocked calls have no executable tool result',
+                })),
+              );
+            }
           }
         }
         return next();
@@ -1179,12 +1190,11 @@ export function attachDshModulator(ctx, options = {}) {
       // Delegate downstream first so `dsh-spill-policy` (prepend) observes our final rewrite.
       const downstream = await next();
       if (downstream?.kind === 'block') {
-        settleSessionTells(st.id, callId, 'Tool output blocked by downstream policy');
+        settleCalls('Tool output blocked by downstream policy');
         return downstream;
       }
 
-      const inputObj = tracked?.input ?? (exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {});
-      const pathVal = tracked?.path ?? extractPathFromInput(inputObj, st.cwd);
+      const inputObj = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
       const { command: commandVal, readable } = tracked ?? readDshCommand(exec.name, inputObj);
       const originalContent = Array.isArray(downstream?.content)
         ? downstream.content.map((b) => structuredClone(b))
@@ -1203,58 +1213,6 @@ export function attachDshModulator(ctx, options = {}) {
         errorCode,
       });
 
-      const observations = captureObservationsForEvent({
-        cwd: st.cwd,
-        eventType: 'tool_result',
-        extraFacts: {
-          ...frameworkFacts(engine, st.cwd, st.role, toolName, pathVal, st.model),
-          ...stackFileFacts(engine, st.cwd, st.role, toolName, pathVal, inputObj, st.model),
-        },
-        ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
-        role: st.role,
-        tool: toolName,
-        path: pathVal ?? null,
-        writtenContent: inputObj.content,
-        command: checked.command,
-        commandUnreadable: Boolean(commandVal) && !checked.command,
-        isError,
-        exitCode: checked.exitCode,
-        errorCode,
-        outputExcerpt: annotatedExcerpt,
-        outputText: rawText,
-        toolInput: inputObj,
-        elapsedMs: elapsedMs(st),
-        maxElapsedMs,
-        diffReads: st.diffReads,
-        diffOutput: rawText,
-        diffTruncated: outputSummary.output_bytes >= DSH_BASH_CAPTURE_BYTES,
-      });
-
-      const v2Event = recordEvent({
-        schema_version: SCHEMA_VERSIONS.EVENT,
-        session_id: st.id,
-        phase: st.phase,
-        role: st.role,
-        turn: st.turn,
-        seq: nextSeq(st),
-        type: 'tool_result',
-        model: st.model,
-        call_id: callId,
-        tool: toolName,
-        ...(pathVal ? { path: pathVal } : {}),
-        ...(commandVal ? { command: commandVal } : {}),
-        call_index: tracked?.callIndex ?? 0,
-        turn_call_count: tracked?.turnCallCount ?? 1,
-        is_error: isError,
-        exit_code: checked.exitCode,
-        output_excerpt: annotatedExcerpt,
-        output_bytes: outputSummary.output_bytes,
-        output_lines: outputSummary.output_lines,
-        truncated: outputSummary.truncated,
-        observations,
-        timestamp: makeTimestamp(),
-      });
-
       const deliveryCtx = adapter.createDeliveryContext({
         toolResult: {
           text: rawText,
@@ -1262,15 +1220,71 @@ export function attachDshModulator(ctx, options = {}) {
           isError,
         },
       });
-      evaluateAndDeliver(v2Event, deliveryCtx);
-      shareCheck(st, v2Event);
+      const applied = exec.name === 'apply_patch' ? appliedPatchPaths(result?.value, st.cwd) : null;
+      for (const call of tracked?.calls ?? readCalls(exec.name, inputObj, callId, st.cwd)) {
+        const fileError = applied && call.path ? !applied.has(call.path) : isError;
+        const observations = captureObservationsForEvent({
+          cwd: st.cwd,
+          eventType: 'tool_result',
+          extraFacts: {
+            ...frameworkFacts(engine, st.cwd, st.role, toolName, call.path, st.model),
+            ...stackFileFacts(engine, st.cwd, st.role, toolName, call.path, call.input, st.model),
+          },
+          ...st.stackSession.contexts(tracked?.startDigests, exitCode, checked.exitCode),
+          role: st.role,
+          tool: toolName,
+          path: call.path ?? null,
+          writtenContent: call.input.content,
+          command: checked.command,
+          commandUnreadable: Boolean(commandVal) && !checked.command,
+          isError: fileError,
+          exitCode: checked.exitCode,
+          errorCode,
+          outputExcerpt: annotatedExcerpt,
+          outputText: rawText,
+          toolInput: call.input,
+          elapsedMs: elapsedMs(st),
+          maxElapsedMs,
+          diffReads: st.diffReads,
+          diffOutput: rawText,
+          diffTruncated: outputSummary.output_bytes >= DSH_BASH_CAPTURE_BYTES,
+        });
+
+        const v2Event = recordEvent({
+          schema_version: SCHEMA_VERSIONS.EVENT,
+          session_id: st.id,
+          phase: st.phase,
+          role: st.role,
+          turn: st.turn,
+          seq: nextSeq(st),
+          type: 'tool_result',
+          model: st.model,
+          call_id: call.callId,
+          tool: toolName,
+          ...(call.path ? { path: call.path } : {}),
+          ...(commandVal ? { command: commandVal } : {}),
+          call_index: tracked?.callIndex ?? 0,
+          turn_call_count: tracked?.turnCallCount ?? 1,
+          is_error: fileError,
+          exit_code: checked.exitCode,
+          output_excerpt: annotatedExcerpt,
+          output_bytes: outputSummary.output_bytes,
+          output_lines: outputSummary.output_lines,
+          truncated: outputSummary.truncated,
+          observations,
+          timestamp: makeTimestamp(),
+        });
+
+        evaluateAndDeliver(v2Event, deliveryCtx);
+        shareCheck(st, v2Event);
+      }
 
       // Strict silent-mode zero-mutation guarantee.
       if (effectiveMode === 'silent') {
         return downstream;
       }
 
-      const allowedCallNotes = settleSessionTells(st.id, callId);
+      const allowedCallNotes = settleCalls();
       const allNoteTexts = [...allowedCallNotes, ...deliveryCtx.additionalContexts].filter(
         (t) => typeof t === 'string' && t.length > 0,
       );
