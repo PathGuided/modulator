@@ -80,7 +80,8 @@ print(json.dumps(seen))
 
 /** One Strix scan of a real Git checkout: the real launcher and hook program, with a stand-in for Strix. */
 function createProject(t, files = FILES) {
-  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'strix-adapter-')));
+  // The translated `cd` must still name one directory when the host path contains spaces.
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'strix adapter-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const cwd = join(outer, 'repo');
   const stateDir = join(outer, 'state');
@@ -175,7 +176,7 @@ describe('Strix launcher', () => {
     assert.equal(last, finish.output);
   });
 
-  it('counts a command that the model polls once it has ended', (t) => {
+  it('counts a polled command once it ends in a checkout whose host path contains spaces', (t) => {
     const poll = (output) => ({ tool: 'write_stdin', input: '{"session_id": 7, "chars": ""}', output });
     const start = typecheck(result('Process running with session ID 7'), { tty: true });
     for (const [end, isHeld] of [[exited(0), false], [exited(2), true], [exited(1, 'write_stdin failed: no session'), true]]) {

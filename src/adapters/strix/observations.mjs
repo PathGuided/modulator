@@ -8,6 +8,7 @@ import { posix } from 'node:path';
 import { patchPaths } from '../patch-paths.mjs';
 
 const WORKSPACE = '/workspace';
+const shellQuote = (text) => /^[\w./:@+-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`;
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Replace a folder in a text, but not a longer name that starts with it. */
 const replaceFolder = (text, from, to) => text.replace(new RegExp(`${escapeRegExp(from)}(?![\\w-]|\\.\\w)`, 'g'), () => to);
@@ -26,13 +27,16 @@ function readCommand({ cmd, workdir }, event) {
   if (typeof cmd !== 'string') return null;
   const folder = posix.resolve(WORKSPACE, workdir || '.');
   // Without a `workdir`, a command starts above the project and usually begins with `cd <project>`.
-  const absolute = cmd.replace(/^(\s*cd\s+)(["']?)([^\s"';&|]+)\2/, (text, cd, _, target) => {
-    const path = posix.resolve(folder, target);
-    return hostPath(path, folder, event) === path ? text : cd + path;
-  });
-  const command = replaceFolder(absolute, event.mount, event.project);
-  const cwd = hostPath('.', folder, event);
-  return { cwd: folder === WORKSPACE && command !== absolute ? event.project : cwd, tool_name: 'Bash', tool_input: { command } };
+  const cd = /^(\s*cd\s+)(["']?)([^\s"';&|]+)\2(?=\s|[;&|]|$)/.exec(cmd);
+  const target = cd && posix.resolve(folder, cd[3]);
+  const directory = target && hostPath(target, folder, event);
+  const translate = (text) => replaceFolder(text, event.mount, event.project);
+  // A host parent folder can contain spaces even when the mount has none.
+  const command = directory !== target
+    ? cd[1] + shellQuote(directory) + translate(cmd.slice(cd[0].length))
+    : translate(cmd);
+  const cwd = folder === WORKSPACE && command !== cmd ? event.project : hostPath('.', folder, event);
+  return { cwd, tool_name: 'Bash', tool_input: { command } };
 }
 
 /** The files of a patch: patch text, or operations as JSON. */
