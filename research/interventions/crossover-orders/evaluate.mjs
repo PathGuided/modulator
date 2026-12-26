@@ -27,10 +27,10 @@ function sample(random) {
   return [...picked];
 }
 
-// For k revealing permutations, count the complement of drawing six misses.
-function randomDetection(k) {
+// For k revealing permutations, count the complement of drawing only misses.
+function randomDetection(k, budget=6) {
   let miss=1;
-  for (let i=0;i<6;i++) miss*=Math.max(0,orders.length-k-i)/(orders.length-i);
+  for (let i=0;i<budget;i++) miss*=Math.max(0,orders.length-k-i)/(orders.length-i);
   return 1-miss;
 }
 
@@ -76,7 +76,21 @@ function evaluate(id,fixture) {
     return {...job,usd:0,mark:detected===fault?'P':'F'};
   });
   const card=score(plan,{planHash,date:new Date().toISOString().slice(0,10),outcomes});
-  return {id,expected,minGain,advance,details,card};
+  const result = {id,expected,minGain,advance,details,card};
+  if (process.argv.includes('--explore') && treatment === 'williams') {
+    // Revisit the original examples only after scoring the registered designs.
+    const suites = orders.map(o => schedule('spread',o));
+    result.exploratory = Object.fromEntries(details.map(({name}) =>
+      [name, suites.filter(s => detects(name,s)).length / orders.length]));
+    result.exploratory.total = sum(Object.values(result.exploratory));
+  }
+  if (process.argv.includes('--explore') && treatment === 'spread') {
+    const randomAt = n => sum(details.map(d => randomDetection(d.revealing,n)));
+    let budget = 1;
+    while (budget < orders.length && randomAt(budget) < expected.spread) budget++;
+    result.exploratory = {budget, before:randomAt(budget-1), at:randomAt(budget)};
+  }
+  return result;
 }
 
 for (const [id,fixture] of [['start',start()],['edit',edit()],['call',call()]]) {
