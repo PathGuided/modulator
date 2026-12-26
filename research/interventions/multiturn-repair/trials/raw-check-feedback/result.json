@@ -1,0 +1,8 @@
+{
+  "planHash": "f46a7bc9865272881e6b8a18fcac3ab0d306c18d7f4f248ce61743d944589d43",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.035,
+  "finding": "The run timed out after 600 seconds. One run also crashed while preparing feedback. Known charges total $0.035. Any additional charges at timeout are unknown. The interrupted run cannot establish the effect of feedback specificity.",
+  "next": "Register a new trial with the corrected task specifications, checks and feedback handling. Retain one receipt and outcome per assignment."
+}

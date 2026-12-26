@@ -1,66 +1,34 @@
-# Does temperature moderate the Schmitt-trigger hysteresis benefit? (Replication of #469)
+# Does temperature affect the cost of delayed model escalation?
 
-**CRITICAL NEGATIVE RESULT: The #469 hysteresis benefit (42% cost savings) is a sampling-temperature artifact.** At production temperature 0, hysteresis is **3.4x MORE expensive** than immediate escalation. The #469 advance decision should be **reversed**.
+**Retire this policy for the tested setup.** At temperature zero, hysteresis cost 3.42 times as much per pass as immediate escalation at the same pass rate. At 0.7, it cost 11.4% less per pass and lost one task. It gained no passes at either temperature.
 
-## Research Question
+The [earlier six-task study](../schmitt-hysteresis/README.md) held the candidate against fixed-cheap. Its secondary comparison found 42% lower cost per pass than immediate escalation at 0.5. This study uses a different task set and omits fixed-cheap, so it cannot reverse that decision or explain the earlier savings.
 
-Trial #469 showed Schmitt-trigger hysteresis saving 42% cost at temperature 0.5. But at production temperature 0, retries are deterministic — same prompt produces same output. Does the hysteresis benefit survive?
+## What the observations show
 
-## Design
+Each policy started on HY4.1 Flash and stopped on success or after three attempts. Immediate escalation switches tiers after one failure. Hysteresis retries once on the same tier before switching. Cost per pass includes spending on failed tasks.
 
-2×2 factorial: **temperature** (0 vs 0.7) × **policy** (immediate-escalate vs hysteresis). 8 tasks, up to 3 attempts each, starting from hy4.1-flash.
+| Temperature | Policy | Passed | Attempts | Total USD | USD per pass |
+|---|---|---:|---:|---:|---:|
+| 0 | Immediate | 6/8 | 13 | 0.0017020015 | 0.00028367 |
+| 0 | Hysteresis | 6/8 | 14 | 0.0058244631 | 0.00097074 |
+| 0.7 | Immediate | 7/8 | 12 | 0.0016049072 | 0.00022927 |
+| 0.7 | Hysteresis | 6/8 | 14 | 0.0012186778 | 0.00020311 |
 
-## Results
+The [observations](trials/temperature-moderation/observations.json) record 53 attempts costing $0.0103500496. At zero, both policies failed `hard-event-cancel-priority` after three attempts. The difference on that task ($0.005368 versus $0.001276) accounts for 99% of the cost gap. At 0.7 only immediate escalation passed that task.
 
-| Temperature | Policy | Pass | Cost/Pass |
-|-------------|--------|------|-----------|
-| **0** (production) | immediate-escalate | 6/8 | $0.000284 |
-| **0** (production) | hysteresis | 6/8 | **$0.000971 (3.4x worse)** |
-| **0.7** | immediate-escalate | 7/8 | $0.000229 |
-| **0.7** | hysteresis | 6/8 | $0.000203 (11.4% savings, but lower pass rate) |
+## Limits
 
-## Key Finding
+- No hysteresis assignment passed on its second attempt. The records contain task totals without individual replies, model receipts or per-attempt charges. They cannot establish that retries were identical or that sampling variation caused the difference.
+- All seven failures occurred on two tasks with incomplete specifications in [services.mjs](services.mjs). The LRU grader calls `has()` although the prompt requests only `get()` and `set()`. The event grader expects `emit()` to return an array of handler results. The prompt leaves its return value unspecified. We cannot tell which failures those gaps caused.
+- There was one observation per task, policy and temperature. A replication should specify both contracts and retain per-attempt evidence.
 
-**Hysteresis requires sampling variation to function.** At temperature 0:
-- Retries produce identical output (deterministic)
-- Hysteresis wastes calls retrying the same failing output before escalating
-- On `hard-event-cancel-priority`: hysteresis spent $0.005368 vs immediate's $0.001276 (**4.2x more**)
+## Offline verification
 
-At temperature 0.7:
-- Retry variation allows occasional retry success
-- But pass rate is LOWER (6/8 vs 7/8) — variation helps both policies differently
-- Savings (11.4%) are much smaller than #469's 42% (small-sample artifact)
+The [original plan](trials/temperature-moderation/original-plan.json) describes both temperatures but provides only eight score positions per policy. The [retrospective plan](trials/temperature-moderation/plan.json) preserves the original digest and uses two blocks of eight marks in task order, first at zero and then at 0.7. Each block represents a different temperature. The registry counts 13/16 versus 12/16 across blocks.
 
-## Impact on #469
-
-The #469 PR (#469) reported "ADVANCE" for hysteresis-based escalation. This replication **reverses** that decision:
-- #469 used temperature 0.5 and 6 tasks (small sample)
-- This trial used temperature 0 and 0.7 with 8 tasks
-- At production temperature 0, hysteresis is actively harmful
-
-**Recommendation**: Update PR #469 with this replication result. Do not deploy hysteresis-based model escalation.
-
-## Mechanism Explanation
-
-```
-Temperature 0 (deterministic):
-  Attempt 1 (hy4.1): FAIL → output A
-  Attempt 2 (hy4.1, hysteresis): FAIL → output A (IDENTICAL — wasted call)
-  Attempt 3 (deepseek, hysteresis): PASS
-  Total: 2 hy4.1 calls + 1 deepseek call
-
-  Attempt 1 (hy4.1, immediate): FAIL → output A
-  Attempt 2 (deepseek, immediate): PASS
-  Total: 1 hy4.1 call + 1 deepseek call  ← 1 fewer call
-
-Temperature 0.7 (stochastic):
-  Attempt 1 (hy4.1): FAIL → output A
-  Attempt 2 (hy4.1, hysteresis): PASS → output B (DIFFERENT — variation helped)
-  Total: 2 hy4.1 calls (cheaper than escalating)
-```
-
-## Offline reproduction
+From the repository root, check the saved grades and charges against the scorecard without contacting a provider or executing model replies.
 
 ```sh
-node research/interventions/schmitt-replication/run.mjs
+node research/interventions/schmitt-replication/check.mjs
 ```

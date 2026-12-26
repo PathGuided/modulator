@@ -1,21 +1,24 @@
 {
   "id": "temperature-moderation",
-  "design": "prospective",
+  "design": "retrospective",
   "stage": "build",
   "field": "Control theory / experimental design — does sampling temperature moderate the Schmitt-trigger hysteresis benefit for model escalation?",
-  "mechanism": "2×2 factorial: temperature (0 vs 0.7) × escalation policy (immediate vs hysteresis). At temperature 0, retries produce identical output (deterministic), so hysteresis should provide zero benefit and waste one extra call. At temperature 0.7, retries vary, so hysteresis can save cost by retrying before escalating.",
-  "hypothesis": "The hysteresis cost savings observed in trial #469 (42% at temperature 0.5) will NOT replicate at temperature 0 (production setting) because deterministic retries produce identical output. The benefit is an artifact of sampling variation, not a robust process improvement.",
+  "mechanism": "Compare escalating immediately with retrying once on the starting model at two sampling temperatures.",
+  "hypothesis": "The cost per pass advantage observed for hysteresis at temperature 0.5 in the earlier study may disappear at zero.",
   "trigger": "Multi-attempt coding task where the escalation policy determines model selection after each failure.",
   "arms": {
     "immediate-escalate": "Escalate on every failure: hy4.1 → deepseek → ember.",
     "hysteresis": "Escalate after 2 consecutive failures, de-escalate after 1 success."
   },
-  "primary": ["immediate-escalate", "hysteresis"],
+  "primary": [
+    "immediate-escalate",
+    "hysteresis"
+  ],
   "criteria": {
     "minNetGains": 1,
     "minImprovedTasks": 1,
     "maxLosses": 1,
-    "maxCostPerPassRatio": 2.0
+    "maxCostPerPassRatio": 2
   },
   "tasks": [
     "easy-fizzbuzz",
@@ -27,13 +30,20 @@
     "hard-lease-renewal",
     "hard-event-cancel-priority"
   ],
-  "models": ["tencent/hy4.1-flash"],
-  "repeats": 1,
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 2,
   "seed": 951733,
-  "settings": "2×2 factorial: temperature (0, 0.7) × policy (immediate-escalate, hysteresis). 8 tasks, up to 3 attempts each. Starting model: hy4.1-flash. OpenRouter pinned providers, allow_fallbacks: false. max_tokens 24000. Stop early on pass.",
-  "budgetUsd": 0.50,
-  "source": "From main at 347542cf. 8 original JavaScript modules (3 easy, 3 medium, 2 hard). Follow-up to trial #469 (schmitt-hysteresis) which showed 42% cost savings at temperature 0.5. Tests whether the benefit replicates at production temperature 0.",
+  "settings": "2×2 factorial: temperature (0, 0.7) × policy (immediate-escalate, hysteresis). 8 tasks, up to 3 attempts each. Starting model: hy4.1-flash. OpenRouter pinned providers, allow_fallbacks: false. max_tokens 24000. Stop early on pass. The two scorecard blocks correspond to temperatures 0 and 0.7 in that order, with one observation per task and policy in each block.",
+  "budgetUsd": 0.5,
+  "source": "Reconstructed from observations.json. The prospective original-plan.json specified both temperatures but allocated only one block of marks. Its digest is recorded in originalPlanHash.",
   "outcome": "Per task-temperature-policy cell: P if any attempt passes, F if all fail. Cost = sum of attempt costs. Primary comparison: hysteresis vs immediate-escalate cost per pass at each temperature.",
-  "decision": "If hysteresis saves cost at temperature 0.7 but NOT at temperature 0, the #469 benefit is a sampling artifact. If hysteresis saves cost at BOTH temperatures, the benefit is robust. Advance if the temperature interaction is clearly demonstrated.",
-  "limits": "8 tasks, 2 temperatures, 2 policies, single starting model. Temperature 0.7 (not 0.5 as in #469) for stronger variation signal. Results may not generalize to other temperature values."
+  "decision": "Report cost per pass and paired outcomes separately at each temperature. Retain the original quality thresholds. A change in the direction of the cost difference alone cannot establish a cause.",
+  "limits": "One run per cell. The records retain total costs and attempt counts without individual replies, providers or charges. Two graders check behavior missing from the prompts. The blocks differ in temperature.",
+  "temperatures": [
+    0,
+    0.7
+  ],
+  "originalPlanHash": "f9d1493b2d5e8646fe3d86639045ceb0daf9ef326ac16e407585e70528a1af03"
 }

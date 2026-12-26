@@ -1,28 +1,54 @@
 {
-  "planHash": "f9d1493b2d5e8646fe3d86639045ceb0daf9ef326ac16e407585e70528a1af03",
+  "planHash": "bcc7e6ea8883c4afe6c609a51f6264c88414cb8ae173f602d5e32833114a67ed",
   "date": "2026-12-26",
   "scores": [
-    { "model": "tencent/hy4.1-flash", "arm": "immediate-escalate", "usd": 0.003307, "marks": "PPPPPPPP" },
-    { "model": "tencent/hy4.1-flash", "arm": "hysteresis", "usd": 0.007043, "marks": "PPPPPPPP" }
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "immediate-escalate",
+      "usd": 0.0033069087,
+      "marks": "PPPPPFPFPPPPPFPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hysteresis",
+      "usd": 0.0070431409,
+      "marks": "PPPPPFPFPPPPPFPF"
+    }
   ],
-  "finding": "CRITICAL NEGATIVE RESULT: The Schmitt-trigger hysteresis benefit from trial #469 (42% cost savings) is entirely a sampling-temperature artifact. At production temperature 0, hysteresis is 3.4x MORE expensive than immediate escalation ($0.000971 vs $0.000284 per pass) because deterministic retries produce identical output. At temperature 0.7, hysteresis shows 11.4% savings but LOWER pass rate (6/8 vs 7/8). The #469 advance decision should be REVERSED. Do not deploy hysteresis-based escalation at production temperature 0.",
-  "next": "Reverse the #469 advance decision. Hysteresis requires temperature > 0 to function, which conflicts with production determinism. The #469 PR should be updated with this replication result.",
+  "finding": "Hysteresis cost 3.42 times as much per pass at zero with both policies passing 6/8. At 0.7 it cost 11.4% less per pass but passed 6/8 versus 7/8. The event task accounts for the only loss and 99% of the cost gap at zero.",
+  "next": "Keep this policy out of deployment. Specify the LRU and event contracts completely and retain per-attempt evidence in any replication.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "2x2 factorial (temperature x policy) definitively shows the hysteresis benefit is temperature-dependent. At temp 0: hysteresis costs 3.4x more ($0.000971 vs $0.000284/pass) with equal pass rate (6/8). At temp 0.7: hysteresis saves 11.4% but has lower pass rate (6/8 vs 7/8). The #469 advance was a small-sample artifact at temp 0.5. Hysteresis provides no robust benefit and is actively harmful at production temperature 0.",
-      "next": "Retire hysteresis-based escalation. Update the #469 PR with this replication result."
+      "finding": "Hysteresis had zero gains and one loss over 16 paired assignments. Neither temperature met the gain criteria. The aggregate observations cannot identify identical retries or isolate a temperature effect.",
+      "next": "Keep this policy out of deployment. Specify the LRU and event contracts completely and retain per-attempt evidence in any replication."
     }
   },
   "temperatureInteraction": {
     "temp0": {
-      "immediate": { "passed": 6, "total": 8, "costPerPass": 0.000284 },
-      "hysteresis": { "passed": 6, "total": 8, "costPerPass": 0.000971 },
+      "immediate": {
+        "passed": 6,
+        "total": 8,
+        "costPerPass": 0.0002836669
+      },
+      "hysteresis": {
+        "passed": 6,
+        "total": 8,
+        "costPerPass": 0.0009707439
+      },
       "costMultiplier": 3.42
     },
     "temp0.7": {
-      "immediate": { "passed": 7, "total": 8, "costPerPass": 0.000229 },
-      "hysteresis": { "passed": 6, "total": 8, "costPerPass": 0.000203 },
+      "immediate": {
+        "passed": 7,
+        "total": 8,
+        "costPerPass": 0.0002292725
+      },
+      "hysteresis": {
+        "passed": 6,
+        "total": 8,
+        "costPerPass": 0.000203113
+      },
       "savings": "11.4%"
     }
   }
