@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { tasks,fixture,expected,expand } from './priority.mjs';
+import * as layout from './layout.mjs';
 
 const programs=[
   [['edge','AE'],['!edge','BC']],
@@ -23,7 +24,6 @@ for (const task of tasks) {
 }
 console.log('Verified all twelve priority transformations and vocabulary isolation.');
 
-import * as layout from './layout.mjs';
 for (const task of layout.tasks) {
   const e=layout.fixture(task);
   const rows=expected(e);

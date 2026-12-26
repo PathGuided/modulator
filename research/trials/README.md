@@ -20,6 +20,8 @@ The [Casework build trials](casework-builds.md) report what happened when agents
 
 [Seven intervention studies](seven-transfers.md) compare selective review, preset edits, reusable checks, conversation compaction, model routing and execution permissions.
 
+[Checking CI shard migrations](../interventions/conservation-checks/README.md) compares review triggers, job lists and executable moves. It includes a replication on ordered fallback priorities.
+
 ## Handoff for another agent
 
 > Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.

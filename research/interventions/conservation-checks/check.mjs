@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { tasks,fixture,target,alarms } from './shards.mjs';
+import { needsReview } from './analyze.mjs';
 for (const task of tasks) {
   const example=fixture(task), groups=example.rows.map(r=>r.jobs);
   const result=[[],[],[],[]];
@@ -29,3 +30,14 @@ for (const task of tasks) {
   assert.equal(alarms(groups,result).missing,true);
 }
 console.log('Checked every migration against explicit slot operations and both kinds of swap.');
+
+for (const task of tasks) {
+  assert.equal(needsReview('full',task,{}),false);
+  for (const missing of [true,false]) {
+    for (const unbalanced of [true,false]) {
+      const signal={missing,unbalanced};
+      assert.equal(needsReview('inventory',task,signal),missing);
+      assert.equal(needsReview('conserve',task,signal),missing||unbalanced);
+    }
+  }
+}

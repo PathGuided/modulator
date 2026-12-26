@@ -1,0 +1,92 @@
+{
+  "planHash": "03f84f16e737324b566943415021e4047971565ff0e4d75228406dfdc1b581ea",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPFFFFFFFPPPPPPPPPPPP",
+      "usd": 0.026094918
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "conserve",
+      "marks": "PPPPPFFFFFFPPPPPPPPPPPPP",
+      "usd": 0.01278522
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "inventory",
+      "marks": "PPPPPFFFFFFPPPPPPPPPPPPP",
+      "usd": 0.01278522
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "random",
+      "marks": "PPPPPFFFFFFPPPPPPPPPPPPP",
+      "usd": 0.017162592
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "hybrid",
+      "marks": "PPPPPFFFFFFPPPPPPPPPPPPP",
+      "usd": 0.017162592
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "none",
+      "marks": "PPPPPFFFFFFPPPPPPPPPPPPP",
+      "usd": 0.01278522
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "CCCCCCCCCCCCPCPCCPCPCCPC",
+      "usd": 0.0139792685
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "conserve",
+      "marks": "CCCCCCCCCCCCPCPCCPCPCCPC",
+      "usd": 0.0129629955
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "inventory",
+      "marks": "CCCCCCCCCCCCPCPCCPCPCCPC",
+      "usd": 0.0129629955
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "random",
+      "marks": "CCCCCCCCCCCCPCPCCPCPCCPC",
+      "usd": 0.01331648
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hybrid",
+      "marks": "CCCCCCCCCCCCPCPCCPCPCCPC",
+      "usd": 0.01331648
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "none",
+      "marks": "CCCCCCCCCCCCPCPCCPCPCCPC",
+      "usd": 0.0129629955
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Conservation triggered 0 reviews and preserved 17 of 17 full-review passes. It caught 0 of 6 wrong permitted edits. Full review corrected 0 high-confidence errors.",
+      "next": "Keep the guard and examine whether changing the action representation helps."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Conservation triggered 0 reviews and preserved 5 of 5 full-review passes. It caught 0 of 0 wrong permitted edits. Full review corrected 0 high-confidence errors.",
+      "next": "Keep the guard and examine whether changing the action representation helps."
+    }
+  },
+  "finding": "Conservation of inventory and service balance cannot detect all wrong permutations. The same two calls supply the replay for each valid proposal.",
+  "next": "Keep the guard and examine whether changing the action representation helps."
+}
