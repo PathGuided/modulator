@@ -56,6 +56,7 @@ import {
 } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
+import { resolveFamilyPolicy } from '../config/family-policy.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import {
@@ -606,6 +607,7 @@ function cmdExplain(flags, io) {
   }).map(({ rule, pack_id, pack_digest, profileModel }) =>
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
+  const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model, { env: process.env }) : null;
   if (flags.json) {
     io.stdout(
       `${JSON.stringify(
@@ -620,6 +622,7 @@ function cmdExplain(flags, io) {
           repo_path: discovered.repo_path,
           config_path: discovered.config_path,
           explain: resolution.explainReport,
+          ...(familyPolicy ? { family_policy: familyPolicy } : {}),
           ...(process.env.MODULATOR_MODEL_PROFILES ? { profile_reminders: reminders } : {}),
           warnings: resolution.structuredWarnings,
           errors: combinedErrors,
@@ -636,6 +639,10 @@ function cmdExplain(flags, io) {
       ...report, errors: report.errors.filter(error => !reasons.has(error)),
     }, { fullDigest: Boolean(flags['full-digest']) });
     const adapterLines = formatAdapterSummaryLines(adapter);
+    if (familyPolicy) {
+      const names = familyPolicy.active.map((p) => `${p.id} (${p.source})`).join(', ') || 'none';
+      adapterLines.push(`Model family policy (${familyPolicy.family ?? 'unknown'}${familyPolicy.enabled ? '' : ', off'}): ${names}`);
+    }
     if (process.env.MODULATOR_MODEL_PROFILES) {
       adapterLines.push('Applicable model reminders: ' + (reminders.map(r => r.model + ' (' + r.role + ') ' + r.rule_id).join(', ') || 'none'));
     }
