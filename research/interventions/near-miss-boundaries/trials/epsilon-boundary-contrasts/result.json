@@ -1,0 +1,114 @@
+{
+  "planHash": "8ef416d5bf21ea35fce30d9a57ee80152a7725bd0bce34a0f4ae164b587eb266",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005559758,
+      "elapsedMs": 39174
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "worked-examples",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.010025336,
+      "elapsedMs": 63278
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "near-miss-pairs",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.009720778,
+      "elapsedMs": 67056
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPFPPFPF",
+      "usd": 0.001790126,
+      "elapsedMs": 54993
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "worked-examples",
+      "marks": "PPCFPPPFPP",
+      "usd": 0.008517295,
+      "elapsedMs": 290098
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "near-miss-pairs",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.0042973265,
+      "elapsedMs": 131029
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.003148515,
+      "elapsedMs": 69594
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "worked-examples",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.006845713776,
+      "elapsedMs": 158363
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "near-miss-pairs",
+      "marks": "PPPFFPPFPF",
+      "usd": 0.005085461664,
+      "elapsedMs": 117434
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005412708,
+      "elapsedMs": 136064
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "worked-examples",
+      "marks": "PPCPPPIIPI",
+      "usd": 0.017095968,
+      "elapsedMs": 456152
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "near-miss-pairs",
+      "marks": "FIPPPPPPPP",
+      "usd": 0.016473948000000002,
+      "elapsedMs": 440394
+    }
+  ],
+  "finding": "Across 120 single-turn calls ($0.093973 total), epsilon-boundary near-miss pairs showed strong model-family divergence: on Tencent HY4.1 Flash (thinking off), near-miss-pairs rose to 9/10 passes versus 7/10 on both direct and worked-examples while cutting cost per pass by 60.8% relative to worked-examples ($0.00048 vs $0.00122), missing advancement by one non-cutoff valid gain (+2 F->P, +1 C->P, -1 P->F vs worked-examples). On DeepSeek V4.1 Flash (thinking off), pre-code boundary derivation triggered prose over-commitment harm (6/10 vs 9/10 on both controls). On mandatory-reasoning endpoints, direct already hit 10/10 on both Muse Ember 1.1 and Mistral 5 Nano, while visible prose scaffolds induced fence corruption on Mistral (8/10 near-miss, 6/10 worked-examples).",
+  "next": "Retire near-miss-pairs on deepseek/deepseek-v4.1-flash-1214 and mistralai/mistral-5-nano. Hold on meta/muse-ember-1.1 (10/10 direct ceiling) and run a targeted multi-repeat replication on tencent/hy4.1-flash where minimal epsilon-contrasts halved token bloat compared with worked-examples and gained +2 net passes over both baselines.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Passed 10/10 ($0.00097/pass), recovering waterfill-apportion (F->P) over worked-examples (9/10, $0.00111/pass, 12.7% savings) with 0 losses, but tied direct (10/10 at $0.00056/pass) at 1.75x cost.",
+      "next": "Hold; direct minimal-reasoning synthesis already reaches 10/10 without visible pre-code contrast scaffolding."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Reached 9/10 ($0.00048/pass, 0 cutoffs) versus 7/10 on worked-examples ($0.00122/pass, 1 cutoff; +2 F->P on waterfill-apportion and weighted-cooldown-dp, +1 C->P on sla-outage, -1 P->F on hunk-coalescer) and 7/10 on direct ($0.00026/pass; +3 F->P on modular-arcs, weighted-cooldown-dp, shift-deadline, -1 P->F). Because C->P does not count as a valid behavioral gain against worked-examples, net valid gain was +1 (< +2 threshold).",
+      "next": "Hold for a dedicated 2-repeat HY4.1 Flash follow-up; minimal epsilon-pairs delivered half the token footprint of worked-examples (2,826 vs 5,854 mean output tokens) and +2 net passes over direct."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Dropped to 6/10 ($0.00085/pass) from 9/10 on both worked-examples ($0.00076/pass; 0 gains, 3 P->F losses on modular-arcs, weighted-cooldown-dp, shift-deadline) and direct (9/10, $0.00035/pass; 0 gains, 3 losses), confirming the predicted prose boundary-miscommitment failure mode.",
+      "next": "Retire pre-synthesis prose boundary contrast prompts on DeepSeek V4.1 Flash; prefer direct synthesis."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Scored 8/10 ($0.00206/pass; 1 F, 1 invalid fence) versus 6/10 on worked-examples ($0.00285/pass; 1 cutoff, 3 invalid fences; 0 F->P valid gains, 4 C/I->P recoveries, 2 losses) and trailed 10/10 on direct ($0.00054/pass) at 3.8x cost per pass as mandatory hidden reasoning plus visible prose inflated mean output from 4,235 to 13,407 tokens.",
+      "next": "Retire visible pre-code worked-example and near-miss CoT scaffolds on Mistral 5 Nano where mandatory minimal reasoning already solves 10/10 directly."
+    }
+  }
+}

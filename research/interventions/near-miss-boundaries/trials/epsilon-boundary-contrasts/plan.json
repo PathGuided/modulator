@@ -1,0 +1,47 @@
+{
+  "id": "epsilon-boundary-contrasts",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Structural concept learning and Variation Theory (Winston 1970 MIT AI-TR-231 Near-Misses; Marton 2014)",
+  "mechanism": "Before emitting code, identify the 5 sharpest decision boundaries, interval endpoints, rounding midpoints, or tie-breakers across the specification and host primitives, construct a minimal contrasting near-miss pair (x-, x+) differing by 1 minimal unit across each boundary so the active branch or output flips, and derive both exact outputs before writing the implementation.",
+  "hypothesis": "Deriving minimal epsilon-boundary near-miss pairs increases independent oracle pass rates over both direct synthesis and a matched 5-example worked-examples active chain-of-thought control on interval, quantization, and tie-breaking tasks. Committing to a misread boundary in prose or incurring extra output tokens could harm pass rate or cost per pass.",
+  "trigger": "Single-turn algorithm synthesis from temporal, quantization, tie-break, and interval specifications against pre-loaded host primitives, immediately prior to emitting JavaScript code.",
+  "arms": {
+    "direct": "Synthesize function solve(input) directly from the specification inside a single fenced ```js``` block.",
+    "worked-examples": "Before emitting the fenced ```js``` block, construct 5 concrete worked input/output examples exercising the specification and pre-loaded host class and trace their expected outputs step-by-step.",
+    "near-miss-pairs": "Before emitting the fenced ```js``` block, identify the 5 sharpest decision boundaries, interval endpoints, rounding midpoints, or tie-breakers across the specification and host class; for each, construct a minimal contrasting near-miss pair (x-, x+) differing by the smallest unit across which the branch or output flips, and derive both exact outputs."
+  },
+  "primary": ["worked-examples", "near-miss-pairs"],
+  "tasks": [
+    "rebate-staircase",
+    "funding-collar",
+    "sla-outage",
+    "waterfill-apportion",
+    "modular-arcs",
+    "hunk-coalescer",
+    "anomaly-neighborhood",
+    "weighted-cooldown-dp",
+    "bitemporal-clawback",
+    "shift-deadline"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 202612262,
+  "settings": "Pinned OpenRouter single-provider routes (meta -> Meta, tencent/fp8 -> Tencent, pareto-inference/fp8 -> Pareto Inference, mistral/contributor -> Mistral) with allow_fallbacks: false, temperature 0.2, max_tokens 24000, minimum supported reasoning effort per endpoint (minimal on Muse Ember 1.1 and Mistral 5 Nano; none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214), single-turn fenced ```js``` extraction, concurrency 3 in paired.mjs scheduled order.",
+  "budgetUsd": 0.35,
+  "source": "Based on bc5ae46c. Uses adjacent tasks.mjs (SHA-256 74e8202a3a6a61f4af3b9b22b3a408d0c89bd1ecbe375bdaee51049a679f2417), calibrated beforehand on two strictly disjoint scratch tasks (62.5% direct baseline, 0 cutoffs).",
+  "outcome": "Grade extracted solve(input) against the hidden 26-vector deterministic reference oracle per task in tasks.mjs. Mark P only if all 26 test vectors match deepStrictEqual; C on length cutoff; I on missing or uncompilable JS block; F on any runtime exception or output mismatch.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "decision": "Advance a model to multi-file Pi build tasks only if near-miss-pairs reaches promising status under criteria against worked-examples AND strictly exceeds direct in pass count. Retire a model if status is harmful against worked-examples or if near-miss-pairs scores strictly fewer passes than both worked-examples and direct. Hold otherwise.",
+  "limits": "Ten single-module JavaScript tasks against encapsulated in-memory host classes with one draw per model/task/arm pair. Self-derived prose contrasts are not mechanically checked before code emission, and single-turn synthesis does not measure interactive test-execution loops."
+}

@@ -1,0 +1,114 @@
+{
+  "planHash": "90a5965be8fe877a18bbbce058f8b505aa174ecbcb5204525667c91ed3742d05",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "test-gate",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.015757352,
+      "elapsedMs": 87994
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind-self-recheck",
+      "marks": "PFPPPPPPFP",
+      "usd": 0.031341044,
+      "elapsedMs": 166655
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "spiked-assay-gate",
+      "marks": "PFPPPPPPFP",
+      "usd": 0.033371456,
+      "elapsedMs": 184935
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "test-gate",
+      "marks": "FPPFFFPFFP",
+      "usd": 0.00994238,
+      "elapsedMs": 218670
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind-self-recheck",
+      "marks": "FPPPFFFFFF",
+      "usd": 0.011740265,
+      "elapsedMs": 248520
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "spiked-assay-gate",
+      "marks": "FPPPPFPFFF",
+      "usd": 0.0115656635,
+      "elapsedMs": 261258
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "test-gate",
+      "marks": "FPPPFPCFCP",
+      "usd": 0.02321387208,
+      "elapsedMs": 494883
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind-self-recheck",
+      "marks": "FIPPFCPPFP",
+      "usd": 0.037692144,
+      "elapsedMs": 735611
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "spiked-assay-gate",
+      "marks": "FPPPPCPFFP",
+      "usd": 0.0301996665,
+      "elapsedMs": 667143
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "test-gate",
+      "marks": "PFPPPCPCFP",
+      "usd": 0.017665676,
+      "elapsedMs": 477474
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind-self-recheck",
+      "marks": "PPCPPPPCFP",
+      "usd": 0.03542856,
+      "elapsedMs": 925543
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "spiked-assay-gate",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.03137616,
+      "elapsedMs": 803981
+    }
+  ],
+  "finding": "Across 120 assignments (217 API calls, $0.289294 total, 28.7 ms mean zero-token spiker runtime), every single passing Turn 1 self-test suite across all four models left surviving spikes (0/70 zero-spike early accepts; 4.6 mean surviving spikes out of 12). Against blind-self-recheck (which spoiled 4 passing Turn 1 implementations on DeepSeek and Mistral while rescuing 0), spiked-assay-gate localized Turn 2 edits—rescuing circuit-gate on DeepSeek (6/10 vs 5/10 at 19.9% lower spend) and eliminating two Turn 2 reasoning cutoffs on Mistral (9/10 vs 7/10 at 31.1% lower cost per pass)—but fell short of two valid F->P Turn 2 rescues on every route and regressed 9/10 -> 8/10 against 1-turn test-gate on Muse Ember 1.1.",
+  "next": "Retire spiked-assay-gate on meta/muse-ember-1.1 where 1-turn test-gate already passes 9/10 at half the cost. Hold on mistralai/mistral-5-nano, deepseek/deepseek-v4.1-flash-1214, and tencent/hy4.1-flash pending a higher-threshold spike filter (triggering Turn 2 only on Tier 0/1 blank or boundary spikes, or pairing with Turn 1 escrow rollback).",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Tied blind-self-recheck at 8/10 (0 gains, 0 losses; $0.00417 vs $0.00392 per pass) and trailed 1-turn test-gate (9/10 at $0.00175 per pass). All 10 Turn 1 suites left 2-9 surviving spikes, doubling call count without rescuing reactive-sheet or concurrency-pool.",
+      "next": "Keep standard 1-turn-when-green test-gate on Muse Ember 1.1; do not hold finish on surviving syntactic spikes."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Scored 5/10 ($0.00231/pass) versus 3/10 on blind-self-recheck ($0.00391/pass, +2 F->P paired differences) and 4/10 on test-gate ($0.00249/pass). Mechanistic audit shows runTests threw on Turn 1 in all 10 spiked-assay-gate draws, so surviving-spike feedback fired 0/10 times and the +2 edge reflects Turn 1 sampling variance rather than Turn 2 spike rescues.",
+      "next": "Hold rather than advance; re-test with multi-repeat pairing or pre-validated test-runner scaffolding so HY4.1 Flash reaches the spike-evaluation stage."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Scored 6/10 ($0.00503/pass) versus 5/10 on both blind-self-recheck ($0.00754/pass, 33.2% lower cost/pass) and test-gate (5/10, $0.00464/pass). Surviving-spike localization rescued circuit-gate from Turn 1 F to Turn 2 P and avoided blind-self-recheck's invalid-code spoilage on concurrency-pool, but net valid F->P gain (+0 after 1 F->P gain, 1 I->P recovery, and 1 P->F loss on dependency-dag) missed the +2 threshold.",
+      "next": "Hold; combine spike localization with post-Turn-2 escrow rollback so a Turn 2 edit cannot lose a passing Turn 1 solution."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Reached 9/10 passes with 0 cutoffs ($0.00349/pass) versus 7/10 on blind-self-recheck ($0.00506/pass, 2 cutoffs) and 6/10 on test-gate ($0.00294/pass, 2 cutoffs). Focused spike targets prevented the two Turn 2 24k-token reasoning cutoffs that blind-self-recheck caused on sliding-dedup and dependency-dag, but both paired gains over blind-self-recheck were C->P cutoff avoidances rather than F->P behavioral corrections.",
+      "next": "Hold; replicate with 2-3 repeats on non-cutoff tasks to test whether spike localization yields >= 2 F->P rescues over test-gate without Turn 2 cost inflation."
+    }
+  }
+}
