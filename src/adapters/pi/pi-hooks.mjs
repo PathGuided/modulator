@@ -24,6 +24,7 @@ import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { canonicalizeRepoPath, withStoreLock } from '../../packs/local-files.mjs';
 import {
+  ISOLATED_REVIEW_PHASE,
   ROLE_SET,
   RUN_MODE_SET,
   SCHEMA_VERSIONS,
@@ -348,9 +349,9 @@ function formatModelLabel(model) {
   return 'unknown-model';
 }
 
-function defaultPhaseForRole(role) {
+function defaultPhaseForRole(role, reviewDepth = 0) {
   if (role === 'build') return 'build-1';
-  if (role === 'review') return 'review-1';
+  if (role === 'review') return reviewDepth > 0 ? ISOLATED_REVIEW_PHASE : 'review-1';
   return 'chat';
 }
 
@@ -439,7 +440,7 @@ export function createPiHookController({
   let sessionCwd = cwd;
   let sessionId = sanitizeSessionId('pi-session');
   let role = ROLE_SET.has(initialRole) ? initialRole : 'chat';
-  let phase = defaultPhaseForRole(role);
+  let phase = defaultPhaseForRole(role, reviewDepth);
   let model = 'unknown-model';
   let startedAtMs = clock();
   let turn = 0;
@@ -700,7 +701,7 @@ export function createPiHookController({
       };
     }
     role = next;
-    phase = defaultPhaseForRole(role);
+    phase = defaultPhaseForRole(role, reviewDepth);
     verdictRefused = false;
     if (role === 'build' && pausedAt) {
       const now = markHead(sessionCwd);
@@ -734,7 +735,7 @@ export function createPiHookController({
 
     if (event.role && ROLE_SET.has(event.role)) {
       role = event.role;
-      phase = defaultPhaseForRole(role);
+      phase = defaultPhaseForRole(role, reviewDepth);
     }
     if (event.phase) phase = sanitizePhase(event.phase, phase);
     if (event.mode && RUN_MODE_SET.has(event.mode)) {

@@ -503,7 +503,7 @@ test('init reports Pi provider names and never a credential', t => {
 let recordNumber = 0;
 /** A stored record. `at` is its minute, `total` the running session cost. */
 function record({ session = 'build-1', rule, action = 'tell', target = 'output', event = 'tool_result', seq, turn = seq, at = seq,
-  mode = 'active', role = 'build', phase = 'build', suppressed = null, status, response = 'none', obligation = null, artifact, total = null }) {
+  mode = 'active', role = 'build', phase = 'build', suppressed = null, status, response = 'none', obligation = null, artifact, total = null, replacedBy = null }) {
   return {
     schema_version: SCHEMA_VERSIONS.RECORD, record_id: `rec-${++recordNumber}`, session_id: session, phase, role, mode,
     opportunity: {
@@ -515,7 +515,7 @@ function record({ session = 'build-1', rule, action = 'tell', target = 'output',
       status: status ?? (suppressed ? 'not_attempted' : mode === 'active' ? 'delivered' : 'proposed'), injected_bytes: 0,
       ...(status === 'failed' && { failure_reason: 'Stopped' }), ...(artifact && { stored_artifact_path: artifact }),
     },
-    response: { status: response },
+    response: { status: response, ...(replacedBy && { detail: `Superseded by newer matching trigger at turn 2 (seq ${replacedBy}).` }) },
     cost: { direct: { injected_bytes: 0 }, total: total && { review_sessions: 0, retry_count: 0, ...total } },
     trace: { incomplete: false, redacted: false, replayable: true, timestamp: new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString() },
   };
@@ -545,6 +545,20 @@ const BUILD = () => [
   record({ ...review, seq: 10, turn: 2, response: 'unknown', obligation: 'r1', total: { elapsed_ms: 30_000, spend_usd: 0.002 } }),
 ];
 
+test('summary counts a held check as passed when a later edit replaced it and the newer check passed', t => {
+  const ws = workspace(t);
+  const rule = 'ts-typecheck-before-finish';
+  store(ws, [
+    record({ rule, ...hold, seq: 1, response: 'incomplete', obligation: 'a', replacedBy: 2 }),
+    record({ rule, seq: 2, response: 'incomplete', suppressed: 'session_limit', obligation: 'b', replacedBy: 3 }),
+    record({ rule, seq: 3, response: 'within_window', suppressed: 'session_limit', obligation: 'c' }),
+    record({ rule, ...hold, seq: 4, response: 'incomplete', obligation: 'd', replacedBy: 5 }),
+    record({ rule, seq: 5, response: 'miss', suppressed: 'session_limit', obligation: 'e' }),
+  ]);
+  const { checks, later_passed } = ws.run(['summary', '--json']).json().session.finish_holds;
+  assert.deepEqual([checks, later_passed], [2, 1]);
+});
+
 test('summary counts what the latest session did', t => {
   const ws = workspace(t);
   store(ws, [...BUILD(), record({ session: 'older', rule: 'missing-path', seq: 0, at: -5 })]);
@@ -566,6 +580,18 @@ test('summary counts what the latest session did', t => {
   const text = ws.run(['summary']);
   assert.equal(text.code, 0);
   assert.ok(text.stdout.trimEnd().split('\n').length <= 8, text.stdout);
+});
+
+// node --test --test-name-pattern='summary shows the build' test/cli-init.test.mjs
+test('summary shows the build and not the review that it started, but a review by the user counts', t => {
+  const ws = workspace(t);
+  const latest = () => ws.run(['summary', '--json']).json().session.session_id;
+  store(ws, [record({ session: 'reviewer', rule: 'trace-callers', seq: 20, role: 'review', phase: 'isolated-review' })]);
+  assert.equal(latest(), 'reviewer');
+  store(ws, BUILD());
+  assert.equal(latest(), 'build-1');
+  store(ws, [record({ session: 'by-user', rule: 'trace-callers', seq: 30, role: 'review', phase: 'review-1' })]);
+  assert.equal(latest(), 'by-user');
 });
 
 test('summary reads review verdicts and blocking findings from captured events', t => {

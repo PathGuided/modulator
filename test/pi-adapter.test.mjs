@@ -1516,6 +1516,11 @@ test('Review failure, timeout, non-recursiveness, and exhausted budget ceilings 
     assert.equal(nestedSpawned, false);
     assert.equal(recFinish.accepted, false);
     assert.match(recFinish.reason, /Recursive review blocked/);
+    // The records of a review that a build started differ from those of a review by the user.
+    for (const [reviewDepth, phase] of [[0, 'review-1'], [1, 'isolated-review']]) {
+      const review = createPiHookController({ adapter: recAdapter, engine: recEngine, cwd: env.repoDir, role: 'review', reviewDepth });
+      assert.equal(review.getState().phase, phase);
+    }
 
     // 4. Exhausted parent spend budget prevents spawning review.
     let overBudgetSpawned = false;
