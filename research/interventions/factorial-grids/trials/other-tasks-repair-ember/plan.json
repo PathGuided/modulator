@@ -1,0 +1,41 @@
+{
+  "id": "other-tasks-repair-ember",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Design of experiments (factorial designs) and combinatorial interaction testing",
+  "mechanism": "A second session that reviews requirement by requirement tests each rule alone. Rows that cross two rules at the boundary give it expected results the builder did not write, at the place where the builds fail.",
+  "hypothesis": "On rejected builds of four development tasks that were not used to write the prompts, more builds are accepted after a second session that turns the acceptance tables into tests than after a requirement-by-requirement review.",
+  "trigger": "After the build session has ended. One further session of the same model in the same repository state.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. Check it against the specification, and fix what you find.\n\nWork through the specification section by section. For each requirement:\n- find the code that implements it,\n- find the test that covers it,\n- compare the exact wording of the requirement with what the code does: names, values, order, error codes and messages,\n- note every requirement that has no test or a test that checks less than the requirement states.\n\nPick the three requirements the specification says most about and the existing tests cover least. For each one, write a test that checks what the specification states: the reported result, the state left behind and what the next operation does. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "grid": "Preparation: Step 1, pairs: Below is a software specification with line numbers. Some rules are stated in one place but change how a rule in another place must be implemented: an exception, an extra condition, a different way of counting, an ordering, a limit that also applies elsewhere. A developer who implements the second rule from its own section alone would get it wrong.\n\nList every such pair whose two lines are at least 15 lines apart. For each pair give:\n- target: the line number of the rule that is affected,\n- source: the line number of the line stated elsewhere that changes it,\n- why: one sentence that says what the developer would get wrong.\n\nDo not list pairs where the target line already states the change or points to it. Answer with a JSON array only, most consequential pairs first, at most 25 pairs.\n\nStep 2, grids, for the first nine pairs, three pairs per call: Below is a software specification with line numbers, then a list of line pairs. In each pair the second line changes how the rule on the first line must be implemented.\n\nA test that varies one thing at a time cannot show whether two rules are combined correctly. For each pair, design a small factorial grid:\n1. Name two or three quantities that an input can vary and that the two lines together depend on, for example how many items the first rule counts, how many of those the second line leaves out, or whether a condition of the second line holds. At least one quantity must come from each line.\n2. Give each quantity two or three levels that straddle the point where the result changes: just below it, exactly at it, just above it. Choose the levels so that the grid has combinations where one quantity alone decides the result and combinations where only the quantities together decide it.\n3. State the rule that gives the result for any combination. Derive it from the text of the specification only.\n4. List every combination of levels, each with a concrete input and the exact result: counts, codes, order, fields.\nIf the specification does not determine the results, set determined to false instead of guessing.\n\nAnswer with a JSON array only, no other text, one object per pair: {\"target\": n, \"source\": n, \"determined\": true|false, \"factors\": [{\"name\": \"...\", \"levels\": [..]}], \"rule\": \"...\", \"cells\": [{\"levels\": [..], \"input\": \"...\", \"result\": \"...\"}]}.\n\nA script writes, under each affected rule, the line that changes it and the table: the rule for any combination, then one row per combination with its input and result. One note at the top of the file says that the tables were derived from the specification, not from an implementation, and that the specification text decides when a row disagrees with it.\n\nSecond session: The repository holds an implementation of the specification at {spec}. Check it against the acceptance tables in the specification, and fix what you find.\n\nUnder some rules the specification has a note that starts with \"Acceptance table\". Each row gives an input and the exact result for one combination of quantities that two rules depend on. For each table, write one test per row that builds the stated input and checks the stated result. Run the tests. A failing row means the implementation is wrong, unless the row disagrees with the text of the specification; then the text decides and you drop that row. Fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "grid"
+  ],
+  "tasks": [
+    "dev-js-2-build-1",
+    "dev-js-2-build-2",
+    "dev-js-2-build-3",
+    "dev-js-2-build-4",
+    "dev-ts-2-build-1",
+    "dev-ts-2-build-2",
+    "dev-ts-2-build-3",
+    "dev-ts-2-build-4",
+    "dev-ts-1-build-1",
+    "dev-ts-1-build-2",
+    "dev-js-3-build-1"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 11,
+  "settings": "OpenRouter pinned route, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. The review arm reads the original specification; the grid arm reads the specification with tables. Both arms of a build start from the same saved patch.",
+  "budgetUsd": 1.2,
+  "source": "This branch. Saved builds of this model from earlier studies that the hidden grader rejected: the first four in path order for dev-js-2 and dev-ts-2, and every one for dev-ts-1 (two) and dev-js-3 (one). Some were used in the fault sweep and guide-word trials.",
+  "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. Also reported per task, and cost.",
+  "decision": "Advance when the grid arm has at least three more accepted builds than the review arm. Retire when it has no more accepted builds than the review arm. Otherwise hold.",
+  "limits": "Eleven builds, one session per build and arm. In an earlier trial the review repaired both dev-ts-2 builds it was given, so the control is strong on that task. Harm to accepted builds is not tested here. One model. The pair-listing and grid prompts were fixed on the validator task before any grid for these tasks was written, and nobody checked these tables against a correct implementation. Tables cover the first nine pairs of each specification, or fewer where the model marked a pair as not determined."
+}

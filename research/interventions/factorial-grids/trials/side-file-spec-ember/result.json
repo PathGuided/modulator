@@ -1,0 +1,27 @@
+{
+  "planHash": "6d6c4df21ffbec3dea15628f17f361355b2baeef80f8f9a94dfc9e7657bc53f3",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "FFFPPFPPPPFFPPP",
+      "usd": 0.8172
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "side-file",
+      "marks": "FFFPPPFPPPFFFPP",
+      "usd": 0.7006
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Eight of fifteen builds were accepted with the tables in a side file and nine of fifteen from the original specification. By task, side file against original: `dev-js-1` one of three against none, `dev-js-2` none against one, `dev-ts-2` one against two, `dev-ts-1` three against three, `dev-js-3` three against three. Every side-file session opened the side file, twelve of the fifteen exactly once at the start, so the builder read the tables in one piece before it wrote code and did not look a rule up when it worked on it. The gain on the validator task that the tables gave inside the specification, three of three, did not appear: one of three. On the four other tasks seven of twelve side-file builds were accepted; originals in this and the earlier trial were accepted twenty times of twenty-four and builds with the tables inside the specification five of twelve. A build cost $0.047 with the side file and $0.054 without.",
+      "next": "Do not ship the tables as a file the builder reads at the start. A builder reads a file once whether it is the specification or a file next to it; to reach it at the moment it works on a rule, the content has to arrive at that moment, as a message during the session or as a second session."
+    }
+  },
+  "finding": "Moving the acceptance tables to a file beside the specification kept neither property that was wanted: the validator task gained one build of three instead of three of three, and the other four tasks had seven accepted builds of twelve against nine for the originals. Retired by the rule in the plan.",
+  "next": "Do not ship the tables as a file the builder reads at the start. A builder reads a file once whether it is the specification or a file next to it; to reach it at the moment it works on a rule, the content has to arrive at that moment, as a message during the session or as a second session."
+}

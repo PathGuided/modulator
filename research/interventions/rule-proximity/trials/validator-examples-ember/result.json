@@ -1,0 +1,27 @@
+{
+  "planHash": "89386727bdd02d81376560755e80106b5c27cd249baea7cfaf01651c16d6d5e5",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "FFF",
+      "usd": 0.1903
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "examples",
+      "marks": "FFF",
+      "usd": 0.1745
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "No build was accepted in either arm; all six failed the same hidden check. Checked afterwards against the reference solution, 48 of the 50 worked examples state the correct result. They are accurate but each varies one thing, and the builds fail where two quantities reach the limit together. The six preparation calls cost $0.03 more.",
+      "next": "Replace the two cases per pair with every combination of levels around the boundary; see the factorial grids idea."
+    }
+  },
+  "finding": "Worked boundary examples beside the copied lines did not produce more accepted builds, so by the rule set beforehand they are retired as tested.",
+  "next": "Replace the two cases per pair with every combination of levels around the boundary; see the factorial grids idea."
+}

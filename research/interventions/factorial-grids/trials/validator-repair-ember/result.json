@@ -1,0 +1,27 @@
+{
+  "planHash": "0f17cfe11943a4f1ff5ca55aa877e66208245999b6a014413e4804181924a21b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "PPFFFF",
+      "usd": 0.3545
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "grid",
+      "marks": "PPPPPP",
+      "usd": 0.1428
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "The session with acceptance tables turned all five rejected builds into accepted ones; the requirement-by-requirement review turned one. The build that was accepted before stayed accepted in both arms. Table sessions took about two minutes and $0.024 each and changed 2 to 5 KB; review sessions took five to nine minutes and $0.059 each. Neither arm added a failing check. All five rejected builds failed the same hidden check, so this shows the tables repair that defect, not that they repair rejected builds in general.",
+      "next": "Replicate on saved rejected builds of other tasks, where the failing checks differ and nobody has checked the tables."
+    }
+  },
+  "finding": "Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the rule set beforehand the idea advances for this model.",
+  "next": "Replicate on saved rejected builds of other tasks, where the failing checks differ and nobody has checked the tables."
+}
