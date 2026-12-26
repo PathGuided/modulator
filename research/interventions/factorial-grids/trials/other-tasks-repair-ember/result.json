@@ -1,0 +1,27 @@
+{
+  "planHash": "05937ec368649c46b55dd1b1ac6008d3819e3db65286a8d67b501f4fc4c239be",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "PFFFPPPPFFP",
+      "usd": 0.4135
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "grid",
+      "marks": "FFFFFFFFFFF",
+      "usd": 0.2709
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "The session with acceptance tables turned none of eleven rejected builds into an accepted one; the requirement-by-requirement review turned six: one of four on `dev-js-2`, all four on `dev-ts-2`, none of two on `dev-ts-1` and the one on `dev-js-3`. Table sessions were short, about two and a half minutes and $0.025, and two of them changed nothing because the build already satisfied every row. On one `dev-ts-2` build the table session repaired the failing check and broke another. On that task 53 of the 59 table rows agree with the reference solution, so the rows were mostly right; they did not reach the defects these builds have, which a review finds. A session told to work only from the tables gives up the review.",
+      "next": "Do not replace the review with the tables. Test the tables as an addition to the review on the same builds."
+    }
+  },
+  "finding": "On four tasks that were not used to write the prompts, a second session that works only from the acceptance tables repaired none of eleven rejected builds against six for a plain review, so by the rule set beforehand it is retired in that form.",
+  "next": "Do not replace the review with the tables. Test the tables as an addition to the review on the same builds."
+}
