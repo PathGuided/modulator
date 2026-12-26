@@ -1,0 +1,49 @@
+{
+  "id": "mixed-edits",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Human factors and medication safety",
+  "mechanism": "Remove a manual transcription step by giving the editor a reference to a source field in an immutable snapshot.",
+  "hypothesis": "The reference option remains cheaper per accepted patch when a change also requires new text and protecting a frozen rule.",
+  "trigger": "When presenting flat JSON files for an exact value transfer.",
+  "arms": {
+    "literal": "Use a JSON string for the new value. Example for entering text into field 4: [[4,\"new text\"]].",
+    "reference": "Use a source field number to copy its original value exactly, or a JSON string for a literal. Example for copying field 7 into field 4: [[4,7]]."
+  },
+  "primary": [
+    "literal",
+    "reference"
+  ],
+  "tasks": [
+    "django",
+    "docker-compose",
+    "elixir",
+    "expo",
+    "flutter",
+    "git",
+    "go",
+    "nextjs",
+    "pnpm",
+    "prisma",
+    "rails",
+    "react"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 391329,
+  "settings": "OpenRouter Meta and Tencent respectively. Fresh conversations, temperature 0.3, low reasoning, 8000 output tokens, four concurrent jobs in scheduled order, no fallback or retries. Stop dispatch on route, transport, billing or budget error. Report interrupted runs unscored.",
+  "budgetUsd": 0.16,
+  "source": "Public packs/stack at 2b84fd2. Use the first twelve stack names in alphabetical order with at least three rules. Read the first three rules in each. Adjacent screen.mjs 20a5721db90e9519946078e099559b8f2a24b99cffdf50a4621566319bd7a3c6 and JSON array of control user messages in task order 7e3ed44c4f5d6c2c990c41b44cd5000568d56de892fb22e2b7d16967f2ba4b3a (SHA-256). Use messages(task, arm text), compile with its tool and grade the resulting documents independently.",
+  "outcome": "P only for a complete exact match of all documents including unchanged fields. F for wrong documents. I for invalid edits and C for cutoff. Cost per pass includes all charges. Count cheaper jobs only where both patches pass.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Apply registry criteria to accuracy per model. For the separate efficiency comparison frozen in the pilot, require at least 11/12 reference passes, no paired losses, at least 25% lower cost per pass and at least 10 cheaper joint passes out of 12. Hold accuracy unless all registry criteria pass. No automatic profile activation.",
+  "limits": "Real rule text in a simulated publishing task. Each task copies four values, generates two labels and preserves a frozen rule. Tasks share one template. One draw per arm and route. No shell or scripting, no formal holdout or whole-session cost estimate. Provider revisions may change."
+}
