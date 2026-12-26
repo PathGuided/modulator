@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { clipText, createIsolatedWorkspace } from '../pi/isolated-review.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
-import { parseReviewVerdict } from '../pi/spawn-review.mjs';
+import { parseModelJson, parseReviewVerdict } from '../pi/spawn-review.mjs';
 
 export const DSH_REVIEW_TIMEOUT_MS = 15 * 60_000;
 export const DSH_SECOND_LOOK_TIMEOUT_MS = 3 * 60_000;
@@ -176,7 +176,7 @@ function jsonObjects(text) {
     let next = start + 1;
     if (end > 0) {
       try {
-        found.push(JSON.parse(text.slice(start, end + 1)));
+        found.push(parseModelJson(text.slice(start, end + 1)));
         next = end + 1;
       } catch { /* Not JSON, for example quoted code. */ }
     }
