@@ -1,0 +1,88 @@
+{
+  "planHash": "9051df5b8c0f4674b7681c838602f3f00cf6ba468c1265e6be9621d976deb657",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full-history-failfast",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.0022387815,
+      "elapsedMs": 41180
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "memoryless-charnov-failfast",
+      "marks": "PPFPPFFFFP",
+      "usd": 0.00177223,
+      "elapsedMs": 56117
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "glover-tabu-syndrome-reset",
+      "marks": "PPPPPPPFFF",
+      "usd": 0.0020717065,
+      "elapsedMs": 45386
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "full-history-failfast",
+      "marks": "PPFPPPCPPP",
+      "usd": 0.014683114799999999,
+      "elapsedMs": 368343
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "memoryless-charnov-failfast",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.01020620646,
+      "elapsedMs": 339234
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "glover-tabu-syndrome-reset",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.008746046532,
+      "elapsedMs": 271278
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full-history-failfast",
+      "marks": "PPFPPPCPPP",
+      "usd": 0.00662178,
+      "elapsedMs": 172051
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "memoryless-charnov-failfast",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.0074401319999999995,
+      "elapsedMs": 195709
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "glover-tabu-syndrome-reset",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.006118218,
+      "elapsedMs": 150621
+    }
+  ],
+  "finding": "In brownfield code-plus-tests Turn-2 repair without an inline specification cheat-sheet ($0.0599 spend; combined study spend $0.1162 <= $0.16), memoryless Charnov resets exposed a sharp nearby reversal on Tencent HY4.1 Flash (collapsing from 9/10 full-history to 5/10 memoryless-charnov-failfast when Attempt 0's Probe_A falsifier was wiped). Augmenting the Charnov reset with the $0-LLM Glover Tabu Syndrome Ledger lifted HY4.1 Flash from 5/10 to 7/10 (+3 valid F->P gains, 1 loss, net +2, 0.84x cost-per-pass -> advance), eliminated 100% of full-history Turn-2 CoT cutoffs across all 30 jobs (0 vs 2 cutoffs), and reduced spend and latency on both DeepSeek V4.1 (8/10 at $0.0087 vs $0.0102 memoryless [-14.3%] and $0.0147 full-history [-40.4%]) and Mistral 5 Nano (8/10 at $0.0061 vs $0.0074 memoryless [-17.8%] and $0.0066 full-history [-7.6%]).",
+  "next": "Advance glover-tabu-syndrome-reset over memoryless Charnov resets on Tencent HY4.1 Flash whenever Charnov context resets are used under fail-fast test suites (noting full-history-failfast still scored 9/10 on HY4.1 at +36% higher input tokens when only 1 prior turn had elapsed, so trigger Charnov+Glover resets only after >=2 failed turns as in PR #420). Hold on DeepSeek V4.1 and Mistral 5 Nano for multi-turn cost/cutoff reduction (-14% to -40% spend, 0 cutoffs).",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Cleared all pre-registered advancement criteria against memoryless-charnov-failfast (7/10 vs 5/10, +3 valid F->P gains on gitignore-negation-anchoring, wfq-idle-virtual-clock, and interval-tax-wash-sale, 1 loss on circuit-breaker-halfopen-probing, net +2 gains, 0.84x cost-per-pass: $0.00030 vs $0.00035, status: promising). Note that 1-turn full-history-failfast scored 9/10 ($0.00224, with 1 pure 2-cycle oscillation on hierarchical-quota-transfer rescued by glover-tabu), confirming Charnov resets should never fire memorylessly after Turn 1.",
+      "next": "Embed the $0-LLM Glover Tabu Syndrome Ledger inside HY4.1 Flash's advancing charnov-context-reset transform (triggered after >=2 failed repair turns) so resets never discard previously repaired fail-fast probes."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Matched 8/10 accuracy of both memoryless-charnov-failfast and full-history-failfast with 0 cutoffs (eliminating full-history's Turn-2 cutoff on interval-tax-wash-sale) while reducing total spend by 14.3% vs memoryless ($0.00875 vs $0.01021) and 40.4% vs full-history ($0.00875 vs $0.01468) and cutting latency by 20%-26% (status: inconclusive on pass-count gain).",
+      "next": "Hold on DeepSeek V4.1; evaluate as a cost-and-cutoff-saving context compaction rule on longer (>=3-turn) fail-fast repair loops."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Matched 8/10 accuracy of both controls with 0 cutoffs (eliminating full-history's Turn-2 cutoff on interval-tax-wash-sale) while achieving the lowest spend and fastest latency of all three arms ($0.00612 vs $0.00744 memoryless [-17.8%] and $0.00662 full-history [-7.6%]; 150.6s vs 195.7s and 172.1s, status: inconclusive).",
+      "next": "Hold on Mistral 5 Nano; test on >=3-turn multi-file fail-fast debugging where accumulated assistant CoT triggers repeated length cutoffs."
+    }
+  }
+}
