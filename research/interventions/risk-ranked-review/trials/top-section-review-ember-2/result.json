@@ -1,0 +1,27 @@
+{
+  "planHash": "c673ae37e72355ea4adb00cdfb49afd6b8bd8ce91f01d166569ffdf8f304a464",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "PFFFFFPFFPP",
+      "usd": 0.5269
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "top-section-review",
+      "marks": "PPFFFFFFFPP",
+      "usd": 0.3638
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "The review of one section turned four of eleven new rejected builds into accepted ones, and so did the review of the whole specification. By task, one section against whole: `dev-js-1` two of five against one, `dev-js-2` none of four against one, `dev-ts-2` two of two in both. The difference of the first trial, nine of fourteen against five, did not repeat. Over both trials the one-section review repaired thirteen of twenty-five builds and the whole review nine of twenty-five; in a third run on the first fourteen builds the whole review repaired seven. Three accepted builds given the one-section session stayed accepted ($0.10 for the three). A session cost $0.033 for one section and $0.048 for the whole specification.",
+      "next": "Do not prefer the one-section review on this evidence. It costs about a quarter less per session and repaired as many builds as the whole review here, which is a reason to use it only where cost per session matters. The forecast itself held on the new builds: eleven of twelve fail in the section ranked first."
+    }
+  },
+  "finding": "On eleven rejected builds that no earlier trial had used, a second session that reviews only the section ranked first repaired four, the same as a second session that reviews the whole specification. Retired by the rule in the plan; the first trial's difference of four builds did not repeat.",
+  "next": "Do not prefer the one-section review on this evidence. It costs about a quarter less per session and repaired as many builds as the whole review here, which is a reason to use it only where cost per session matters. The forecast itself held on the new builds: eleven of twelve fail in the section ranked first."
+}
