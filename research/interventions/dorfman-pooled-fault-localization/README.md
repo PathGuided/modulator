@@ -42,3 +42,17 @@ Run these commands from the repository root without API access:
 node research/interventions/dorfman-pooled-fault-localization/check.mjs
 node research/interventions/dorfman-pooled-fault-localization/analyze.mjs
 ```
+
+### Verify Casework against the same fixtures
+
+Build [Casework PR #5](https://github.com/PathGuided/casework/pull/5) and put the binary on your PATH, or pass its path as the first argument. From the Modulator repository root, run
+
+```sh
+node research/interventions/dorfman-pooled-fault-localization/casework.mjs
+```
+
+The adapter runs each requested subset on the same 64 seeded records as the trial and reports the first invariant violation. Casework starts with an empty control, tests the full group and searches the remaining stages after each finding. It checks each failure alone and repeats it in two fresh adapters. The verifier compares the result with the planted faults and separately tests all 160 stages individually. Those audit calls run outside Casework.
+
+[Casework 657524f](https://github.com/PathGuided/casework/commit/657524f06af78156f85e09f5a0663b6b60136b6c) found both faults in all ten fixtures, with no extra findings or unresolved stages. It used 10–12 search probes per fixture under a 16-probe limit. The 112 search probes, 10 initial controls and 80 confirmation requests totaled 202 adapter requests. The registered trial used a different search with a 10-probe limit and averaged 9.3 probes.
+
+This check measures localization only. A passing group is informative when a group fails exactly when at least one member fails alone. Interactions can violate that assumption. The check makes no model calls and establishes neither a repair gain nor an end-to-end speedup.

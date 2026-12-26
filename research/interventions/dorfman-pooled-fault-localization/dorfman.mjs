@@ -170,10 +170,7 @@ function compileModuleFn(code, fnName, timeoutMs = 400) {
 // using ONLY the public invariant predicate `task.checkRecInvariant(rec, st)` (zero cleanCode access!).
 const ASSAY_CACHE = new Map();
 
-export function getTaskDiagnostics(task) {
-  if (ASSAY_CACHE.has(task.id)) return ASSAY_CACHE.get(task.id);
-
-  const t0 = performance.now();
+export function createPoolAssay(task) {
   const { ctx, fn: bugFn } = compileModuleFn(task.buggyCode, task.fnName, 400);
   assert.equal(typeof bugFn, 'function', `${task.id}: buggyCode failed to compile`);
   ctx.__bugFn = bugFn;
@@ -192,6 +189,36 @@ export function getTaskDiagnostics(task) {
   // 1. Deterministic 64-record integration batch (used by end-to-end-composite-failure AND Dorfman subset assays)
   const assayRng = mulberry32(0x5500 + task.seedOffset);
   const batch64 = Array.from({ length: 64 }, (_, i) => task.genRec(assayRng, i));
+
+  const assayPool = (poolIds) => {
+    const out = runBuggyInVm(batch64, poolIds);
+    for (let i = 0; i < batch64.length; i++) {
+      const chk = task.checkRecInvariant(batch64[i], out.outStates[i]);
+      if (!chk.ok) {
+        return {
+          defective: true,
+          witness: {
+            enabledIds: poolIds,
+            recordIndex: i,
+            input: batch64[i],
+            postStageState: out.outStates[i],
+            massDrift: chk.massDrift,
+            auditDrift: chk.auditDrift,
+            negativeBucket: chk.negBucket,
+          },
+        };
+      }
+    }
+    return { defective: false, witness: null };
+  };
+  return { assayPool, unitIds, runBuggyInVm, batch64 };
+}
+
+export function getTaskDiagnostics(task) {
+  if (ASSAY_CACHE.has(task.id)) return ASSAY_CACHE.get(task.id);
+
+  const t0 = performance.now();
+  const { assayPool, unitIds, runBuggyInVm, batch64 } = createPoolAssay(task);
 
   // End-to-end composite report (1 probe across all 64 records, all 16 units active)
   const compOut = runBuggyInVm(batch64, null);
@@ -283,27 +310,7 @@ export function getTaskDiagnostics(task) {
   const d0 = performance.now();
   const dorfman = hwangBinarySplitAssay(
     unitIds,
-    (poolIds) => {
-      const out = runBuggyInVm(batch64, poolIds);
-      for (let i = 0; i < batch64.length; i++) {
-        const chk = task.checkRecInvariant(batch64[i], out.outStates[i]);
-        if (!chk.ok) {
-          return {
-            defective: true,
-            witness: {
-              enabledIds: poolIds,
-              recordIndex: i,
-              input: batch64[i],
-              postStageState: out.outStates[i],
-              massDrift: chk.massDrift,
-              auditDrift: chk.auditDrift,
-              negativeBucket: chk.negBucket,
-            },
-          };
-        }
-      }
-      return { defective: false, witness: null };
-    },
+    assayPool,
     MAX_DORFMAN_PROBES,
   );
   const dorfmanMs = performance.now() - d0;
