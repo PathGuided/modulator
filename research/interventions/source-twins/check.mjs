@@ -28,3 +28,27 @@ for (let i=0; i<tasks.length; i+=2) {
     assert.equal(grade(task,{text:'[]'}).mark,'I');
   }
 }
+
+import { tasks as assets, blocks, grade as gradePatch } from './index-probe.mjs';
+import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(),'trial-patch-'));
+try {
+  for (const task of assets) {
+    const [file,reminder] = blocks(task);
+    const names = part => Array.from(part.matchAll(/^asset (.+)$/gm),m => m[1]);
+    const check = add => gradePatch(task,{text:JSON.stringify({add})},dir);
+    assert.equal(check(names(file)).mark,'P');
+    assert.equal(check([...names(file),...names(reminder)]).guarded,false);
+    assert.equal(check([]).guarded,true);
+    assert.equal(check([]).mark,'F');
+    const duplicate = check([...names(file),'base.txt']);
+    assert.deepEqual(duplicate,{mark:'F',guarded:false,extra:1,missing:0});
+    assert.equal(check(['one.md','one.md']).mark,'I');
+  }
+} finally {
+  rmSync(join(dir,'index.json'),{force:true});
+  rmdirSync(dir);
+}

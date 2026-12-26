@@ -48,7 +48,7 @@ export function grade(task,{text,cutoff},dir) {
   writeFileSync(path,JSON.stringify(['base.txt',...patch.add]));
   const result = JSON.parse(readFileSync(path));
   const expected = ['base.txt',...fixtures[task][2]];
-  const extra = result.filter(x=>!expected.includes(x)).length;
+  const extra = result.slice(1).filter(x=>!fixtures[task][2].includes(x)).length;
   const missing = expected.filter(x=>!result.includes(x)).length;
   const pass = !extra && !missing && result.length === expected.length;
   return {mark:pass?'P':'F',guarded,extra,missing};
