@@ -1,0 +1,63 @@
+{
+  "report": {
+    "approval": {
+      "calls": 144,
+      "usd": 0.0077798352,
+      "total": {"cutoff": 3, "invalid": 0, "unknown": 0, "n": 141, "slots": 35, "errors": 23, "high": 23, "random": 5.611111111111111, "ranked": 5.867424242424242, "min": 4, "max": 8},
+      "byRoute": {
+        "ember": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 36, "slots": 9, "errors": 6, "high": 6, "random": 1.5, "ranked": 1.9090909090909092, "min": 1, "max": 3},
+        "flash": {"cutoff": 3, "invalid": 0, "unknown": 0, "n": 33, "slots": 8, "errors": 5, "high": 5, "random": 1.1111111111111112, "ranked": 0.625, "min": 0, "max": 1},
+        "pareto": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 36, "slots": 9, "errors": 6, "high": 6, "random": 1.5, "ranked": 1.3333333333333333, "min": 1, "max": 2},
+        "nano": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 36, "slots": 9, "errors": 6, "high": 6, "random": 1.5, "ranked": 2, "min": 2, "max": 2}
+      },
+      "qualifies": false
+    },
+    "inventory": {
+      "calls": 144,
+      "usd": 0.017540195,
+      "total": {"cutoff": 19, "invalid": 0, "unknown": 1, "n": 124, "slots": 29, "errors": 11, "high": 10, "random": 2.462121212121212, "ranked": 3.571428571428571, "min": 3, "max": 5},
+      "byRoute": {
+        "ember": {"cutoff": 0, "invalid": 0, "unknown": 1, "n": 35, "slots": 8, "errors": 3, "high": 3, "random": 0.5454545454545454, "ranked": 1, "min": 1, "max": 1},
+        "flash": {"cutoff": 15, "invalid": 0, "unknown": 0, "n": 21, "slots": 5, "errors": 0, "high": 0, "random": 0, "ranked": 0, "min": 0, "max": 0},
+        "pareto": {"cutoff": 3, "invalid": 0, "unknown": 0, "n": 33, "slots": 8, "errors": 3, "high": 2, "random": 0.6666666666666666, "ranked": 1, "min": 1, "max": 1},
+        "nano": {"cutoff": 1, "invalid": 0, "unknown": 0, "n": 35, "slots": 8, "errors": 5, "high": 5, "random": 1.25, "ranked": 1.5714285714285714, "min": 1, "max": 3}
+      },
+      "qualifies": true
+    },
+    "balanced": {
+      "calls": 144,
+      "usd": 0.0252287741,
+      "total": {"cutoff": 43, "invalid": 0, "unknown": 0, "n": 101, "slots": 21, "errors": 19, "high": 15, "random": 4.4, "ranked": 4.8, "min": 3, "max": 7},
+      "byRoute": {
+        "ember": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 36, "slots": 9, "errors": 9, "high": 6, "random": 2.25, "ranked": 1.8, "min": 1, "max": 3},
+        "flash": {"cutoff": 24, "invalid": 0, "unknown": 0, "n": 12, "slots": 2, "errors": 0, "high": 0, "random": 0, "ranked": 0, "min": 0, "max": 0},
+        "pareto": {"cutoff": 14, "invalid": 0, "unknown": 0, "n": 22, "slots": 4, "errors": 3, "high": 2, "random": 0.75, "ranked": 0.5, "min": 0, "max": 1},
+        "nano": {"cutoff": 5, "invalid": 0, "unknown": 0, "n": 31, "slots": 6, "errors": 7, "high": 7, "random": 1.4, "ranked": 2.5, "min": 2, "max": 3}
+      },
+      "qualifies": false
+    },
+    "verdict": {
+      "calls": 192,
+      "usd": 0.0134132752,
+      "total": {"cutoff": 12, "invalid": 0, "unknown": 0, "n": 180, "slots": 44, "errors": 9, "high": 8, "random": 2.25, "ranked": 4.718406593406593, "min": 4, "max": 7},
+      "byRoute": {
+        "ember": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 48, "slots": 12, "errors": 4, "high": 3, "random": 1, "ranked": 3.125, "min": 3, "max": 4},
+        "flash": {"cutoff": 12, "invalid": 0, "unknown": 0, "n": 36, "slots": 8, "errors": 0, "high": 0, "random": 0, "ranked": 0, "min": 0, "max": 0},
+        "pareto": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 48, "slots": 12, "errors": 2, "high": 2, "random": 0.5, "ranked": 0.3076923076923077, "min": 0, "max": 1},
+        "nano": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 48, "slots": 12, "errors": 3, "high": 3, "random": 0.75, "ranked": 1.2857142857142856, "min": 1, "max": 2}
+      },
+      "qualifies": false
+    }
+  },
+  "falseAccepts": {
+    "byRoute": {
+      "ember": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 48, "slots": 12, "errors": 4, "high": 3, "random": 1, "ranked": 3.125, "min": 3, "max": 4},
+      "flash": {"cutoff": 12, "invalid": 0, "unknown": 0, "n": 36, "slots": 8, "errors": 0, "high": 0, "random": 0, "ranked": 0, "min": 0, "max": 0},
+      "pareto": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 48, "slots": 12, "errors": 1, "high": 1, "random": 0.25, "ranked": 0, "min": 0, "max": 0},
+      "nano": {"cutoff": 0, "invalid": 0, "unknown": 0, "n": 48, "slots": 12, "errors": 2, "high": 2, "random": 0.5, "ranked": 1, "min": 1, "max": 1}
+    },
+    "total": {"cutoff": 12, "invalid": 0, "unknown": 0, "n": 180, "slots": 44, "errors": 7, "high": 6, "random": 1.75, "ranked": 4.125, "min": 4, "max": 5}
+  },
+  "prioritize": "hold",
+  "escaped": true
+}
