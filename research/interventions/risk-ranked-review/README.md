@@ -10,13 +10,16 @@ The [forecast scored on saved builds](trials/saved-builds-forecast/history.md) i
 
 ## Result
 
-[One trial](trials/top-section-review-ember/result.json) on `openrouter-meta/meta/muse-ember-1.1`, fourteen rejected builds of four tasks:
+Two trials on `openrouter-meta/meta/muse-ember-1.1`. Counts are rejected builds that the hidden grader accepted after the second session.
 
-| Second session | Rejected builds accepted afterwards | Cost per session |
-|---|---|---|
-| Review of the section ranked first | 9 of 14 | $0.033 |
-| Review of the whole specification | 5 of 14 | $0.041 |
+| Trial | Review of the section ranked first | Review of the whole specification | Decision |
+|---|---|---|---|
+| [Fourteen builds of four tasks](trials/top-section-review-ember/result.json) | 9 of 14 | 5 of 14 | Advance |
+| [Eleven new builds of three tasks](trials/top-section-review-ember-2/result.json) | 4 of 11 | 4 of 11 | Retire |
+| Both | 13 of 25 | 9 of 25 | |
 
-The gain is on the two tasks where the whole review repaired nothing: two of five builds of `dev-js-1` and two of four of `dev-js-2`. On the other two tasks both sessions repaired every build. Four accepted builds stayed accepted after the one-section session. Advanced by the rule in the plan.
+The first trial's difference did not repeat on new builds, and its whole-review arm was on the low side: the same review repaired seven of those fourteen builds in an earlier trial. Taken together the one-section review is not shown to repair more builds. It repaired as many at about a quarter less cost per session, $0.033 against $0.041 to $0.048, and none of seven accepted builds given the one-section session was broken.
 
-The difference is four builds on one model. The whole review repaired seven of the same fourteen builds in an earlier trial, so its five here is on the low side of what it does. Two builds were left out because the forecast named the wrong section for their task; a user cannot know that beforehand, and on such a specification the one-section review is a session spent in the wrong place. The forecast was scored on the same five specifications the builds come from.
+The forecast is the part that held. On 104 rejected saved builds the section ranked first holds a failed hidden check in 83%, and of twelve new rejected builds eleven fail there. Knowing where a build fails did not make the repair more likely: on the validator task the one-section sessions read the section that holds the defect and four of ten found it.
+
+Three builds were left out of the two trials because the forecast named a section in which they do not fail, so neither trial measures what a wrong forecast costs. The forecast was scored on the same five specifications the builds come from.

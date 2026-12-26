@@ -1,0 +1,52 @@
+{
+  "id": "executable-collision-probes",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "NIST combinatorial interaction testing (Kuhn, Wallace & Gallo, IEEE TSE 2004) and Popperian executable counterexample filtering",
+  "mechanism": "Direct an independent executable witness pass to enumerate 3 to 5 interacting modifier/override pairs and write 3 self-contained JavaScript probes targeting distinct 2-way (t=2) collisions; filter probes at zero token cost in node:vm against candidate C0 so only reproduced counterexamples trigger non-coercive builder repair.",
+  "hypothesis": "Targeting executable witness probes at 2-way (t=2) modifier and late-clause override collisions increases confirmed counterexample recall and end-to-end repair pass rates over Modulator's freeform 3-probe executable witness on 1-way-green candidate builds without regressing valid control builds.",
+  "trigger": "When running an independent executable witness and zero-token sandbox reproduction filter on a stateful candidate implementation that already passes basic single-feature checks.",
+  "arms": {
+    "static-self-repair": "Review the candidate implementation statically against the specification (notes under 100 words), fix any specification defect or return valid code unchanged, and output the complete function in a single fenced ```js code block.",
+    "freeform-executable-witness": "Call 1 writes up to 3 self-contained executable JavaScript probes (probe1, probe2, probe3; pre-code notes under 100 words) throwing only on specification violations. Host node:vm executes probes against C0 at zero token cost and drops passing, non-calling, or invalid probes; only if >= 1 probe throws on C0 does Call 2 deliver the failing probe(s) non-coercively for builder repair (otherwise C0 is retained untouched at 1-call cost).",
+    "pairwise-collision-witness": "Identical zero-token node:vm filter and Call 2 non-coercive builder repair as freeform-executable-witness, except Call 1 first lists 3 to 5 interacting modifier/override pairs (under 100 words) and writes 3 self-contained executable probes where each probe drives a multi-step sequence activating a distinct 2-way (t=2) modifier/operation collision."
+  },
+  "primary": [
+    "freeform-executable-witness",
+    "pairwise-collision-witness"
+  ],
+  "tasks": [
+    "bgp-route-flap",
+    "kafka-consumer-rebalance",
+    "oauth-refresh-family",
+    "kubernetes-hpa-cooldown",
+    "postgres-mvcc-vacuum",
+    "stripe-subscription-proration",
+    "raft-pre-vote-lease",
+    "cdn-surrogate-purge",
+    "pci-pan-tokenization",
+    "smtp-greylist-dkim",
+    "git-lfs-lock-verify",
+    "webrtc-ice-nomination"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 200422,
+  "budgetUsd": 0.4,
+  "settings": "OpenRouter with allow_fallbacks: false via single-provider pins meta (meta/muse-ember-1.1, reasoning minimal), tencent/fp8 (tencent/hy4.1-flash, reasoning none), pareto-inference/fp8 (deepseek/deepseek-v4.1-flash-1214, reasoning none), and mistral/contributor (mistralai/mistral-5-nano, reasoning minimal) — each route's minimum supported thinking level per docs/current-pinned-providers.md. Temperature 0.2, max_tokens 24000, fresh single-turn requests per call, up to 3 concurrent workers in seeded assignment order, strict provider attribution and live USD cost verification across 1-call and 2-call arms.",
+  "source": "Base 11d063d0. Uses research/interventions/collision-pair-witness/cases.mjs (SHA-256 094b2880a358d803cf042996a93fa9bc97eb48a5997d470caae1b0f137738e69) and screen.mjs (SHA-256 d30ef8a248e6defbe575cb86dfc2b4bc45d429622a0eb0ed56cdadfbf68978af): 9 collision-buggy C0 builds (100% 1-way green, failing 2-way+ collisions) plus 3 100%-valid C0 controls. Calibrated beforehand on two disjoint tasks (62.5% baseline pass rate, 0 cutoffs).",
+  "outcome": "In static-self-repair, grade the single reply via gradeReply (C on length cutoff, I on missing/unparseable function, P/F against ~142 multi-step sequences per task in an isolated node:vm context with 300ms timeout). In freeform-executable-witness and pairwise-collision-witness, mark C if Call 1 hits a length cutoff; otherwise execute probe1, probe2, and probe3 against C0 in a zero-token node:vm sandbox (250ms timeout, dropping probes that pass, fail to compile, time out, or never invoke the target function). If 0 probes throw on C0, retain C0 untouched at 1-call cost and grade C0; if >= 1 probe throws on C0, deliver only confirmed failing probe(s) non-coercively to Call 2 repair, sum Call 1 + Call 2 USD and elapsedMs, and grade Call 2 via gradeReply. Also record 1-way vs 2-way+ sub-scores and offline oracle counterexample precision/recall.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "decision": "Assess each model independently against freeform-executable-witness. Advance a model if pairwise-collision-witness satisfies all registered criteria against freeform-executable-witness and achieves at least as many passes as static-self-repair. Retire a model if pairwise-collision-witness incurs strictly more losses than valid gains against freeform-executable-witness. Hold otherwise.",
+  "limits": "Twelve fixed single-module stateful JavaScript candidate builds (9 1-way-green collision-buggy builds and 3 oracle-valid controls) using same-model witness and repair to isolate witness probe targeting without cross-model routing confounds. Single draw per cell (repeats = 1) at temperature 0.2."
+}

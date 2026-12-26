@@ -23,10 +23,11 @@ for (const task of TASKS) {
   const starterGrade = gradeShadowSubmission(task.id, '```js\n' + task.starterCode + '\n```', false);
   assert.equal(starterGrade.mark, 'F', `${task.id}: starter should mark F`);
 
-  // 3. Verify testDriver actually contains at least one mid-operation abort check ({ ok: false } followed by snapshot)
+  // A driver that only aborts can accept a method that always rejects.
   const oracleTrace = task.testDriver(evalFactory(task.oracleCode, task.fnName));
-  const abortChecks = oracleTrace.filter((item, idx) => idx % 2 === 0 && item && item.ok === false);
-  assert.ok(abortChecks.length >= 1, `${task.id}: expected >=1 mid-batch abort check`);
+  const results = oracleTrace.filter((_, idx) => idx % 2 === 0);
+  assert.ok(results.some(r => r.ok === false), `${task.id}: expected an abort`);
+  assert.ok(results.some(r => r.ok === true), `${task.id}: expected a commit`);
 
   // 4. Cutoff and invalid replies graded properly
   assert.equal(gradeShadowSubmission(task.id, '```js\n' + task.oracleCode + '\n```', true).mark, 'C');
@@ -39,5 +40,21 @@ for (const task of TASKS) {
   const pShadow = buildShadowPrompt(task.id, 'shadow-frame-commit');
   assert.ok(pRollback.length > pDirect.length && pShadow.length > pDirect.length);
 }
+
+// The recorded shard trial never placed S2. Keep its limits reproducible.
+const shard = TASKS.find(t => t.id === 'shard-ring-migration');
+const factory = evalFactory(shard.oracleCode, shard.fnName);
+const recorded = shard.testDriver(factory, { recordedSetup: true });
+assert.deepEqual([recorded[0].ok, recorded[2].ok], [false, false]);
+assert.equal(recorded[1].shards.S2, undefined);
+
+const [abort, beforeCommit, commit, afterCommit] = shard.testDriver(factory);
+assert.equal(abort.ok, false);
+assert.equal(beforeCommit.shards.S1.primaryNode, 'N1');
+assert.equal(beforeCommit.shards.S2.primaryNode, 'N2');
+assert.equal(beforeCommit.nodes.N4.peakGb, 0);
+assert.equal(commit.ok, true);
+assert.equal(afterCommit.shards.S1.primaryNode, 'N2');
+assert.equal(afterCommit.shards.S2.primaryNode, 'N4');
 
 console.log('shadow-paging-commits check.mjs: all 8 transactional oracles, abort-leak detectors, and graders passed.');

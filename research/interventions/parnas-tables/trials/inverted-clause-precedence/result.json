@@ -1,0 +1,114 @@
+{
+  "planHash": "77da48527980c5cb8a614e785f2c9dd3fc2b58cf0d10683af8ca88a11d3e0ae9",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "FFFPPFFFPP",
+      "usd": 0.00643724,
+      "elapsedMs": 40792
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-checklist",
+      "marks": "PFFPPFFFPP",
+      "usd": 0.007808334,
+      "elapsedMs": 52018
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "parnas-table",
+      "marks": "PFFFPFFFPP",
+      "usd": 0.008344658,
+      "elapsedMs": 53848
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFFFFPFFP",
+      "usd": 0.0018747225,
+      "elapsedMs": 47914
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose-checklist",
+      "marks": "PFFPPFPFFF",
+      "usd": 0.00298392,
+      "elapsedMs": 77651
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "parnas-table",
+      "marks": "FFFFFPPFFP",
+      "usd": 0.0032184925,
+      "elapsedMs": 79076
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFFPFPPFFF",
+      "usd": 0.00296263458,
+      "elapsedMs": 55592
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prose-checklist",
+      "marks": "PFFPPPFFFF",
+      "usd": 0.00436223322,
+      "elapsedMs": 99601
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "parnas-table",
+      "marks": "PFFPPFPFPP",
+      "usd": 0.0052850583,
+      "elapsedMs": 114400
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PFFPPPFFPP",
+      "usd": 0.007295316,
+      "elapsedMs": 194412
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "prose-checklist",
+      "marks": "PFFPPPFFPP",
+      "usd": 0.011058216000000001,
+      "elapsedMs": 315298
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "parnas-table",
+      "marks": "PCFFPPFFPP",
+      "usd": 0.016482816,
+      "elapsedMs": 487519
+    }
+  ],
+  "finding": "Direct synthesis passed 17/40 (42.5%) on fresh happy-path-first tasks across four routes. The earlier 95.8% baseline used different tasks, so the effect of clause order alone is unknown. SCR condition tables advanced on DeepSeek V4.1 Flash 1214 (6/10 vs 4/10 prose-checklist and 4/10 direct, -19.2% cost per pass vs checklist), but lost passes relative to prose-checklist on Muse Ember 1.1, HY4.1 Flash, and Mistral 5 Nano.",
+  "next": "Replicate parnas-table on DeepSeek V4.1 Flash 1214 in multi-file build tasks with inverted or scattered override clauses; retire parnas-table on Ember 1.1, HY4.1 Flash, and Mistral 5 Nano.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Prose-checklist lifted Ember from 4/10 direct to 5/10 (1385/1400 collision vectors, 98.9%), whereas parnas-table regressed to 4/10 (0 gains, 1 loss on pacemaker-blanking-gate, 1326/1400 collisions) at +33.6% cost per pass.",
+      "next": "Retire parnas-table for Muse Ember 1.1; prefer lightweight prose checklists when Ember synthesizes inverted-precedence specs."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Prose-checklist lifted HY4.1 Flash from 3/10 direct to 4/10 (1353/1400 collisions), while parnas-table fell back to 3/10 (+2 valid gains on blood-bank-crossmatch and aircraft-deicing-holdover outweighed by 3 losses and 1233/1400 collisions).",
+      "next": "Retire parnas-table for HY4.1 Flash on this task set after a net loss of one pass against the checklist."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Advanced from 4/10 in direct (1234/1400 collisions) and 4/10 in prose-checklist (1324/1400) to 6/10 in parnas-table (1363/1400 collisions): +3 valid gains (water-lock-sluice, customs-bonded-release, aircraft-deicing-holdover), 1 loss (blood-bank-crossmatch), +2 net gains, and 19.2% lower cost per pass than prose-checklist ($0.000881 vs $0.001091).",
+      "next": "Advance parnas-table for DeepSeek V4.1 Flash 1214 to independent build-stage replication on repository tasks with non-hierarchical policy specs."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Direct and prose-checklist each passed 6/10. The table passed 5/10, losing pacemaker-blanking-gate at 78.9% higher cost per pass than the checklist. Its 24,000-token cutoff was on subsea-blowout-preventer, which both baselines failed.",
+      "next": "Retire parnas-table for Mistral 5 Nano on this task set."
+    }
+  }
+}

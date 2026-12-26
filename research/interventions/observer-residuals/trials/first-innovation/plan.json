@@ -1,0 +1,48 @@
+{
+  "id": "first-innovation",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Optimal estimation and control engineering (Luenberger 1964 state observers; Kalman 1960 innovation residuals)",
+  "mechanism": "Monitor stateful integration test transitions t = 0..24 against public contract conservation and bijection invariants locally in Node.js (observer.mjs, zero extra LLM calls) and append only the First Non-Zero Innovation Residual at step t* (~150 tokens) to tool_result instead of terminal-only assertion diffs or full 24-step raw state dumps.",
+  "hypothesis": "Pinpointing the earliest transition t* where a public domain invariant residual becomes non-zero improves single-turn repair pass rates over terminal step-24 assertion errors by >=2 net gains across >=2 distinct tasks without exceeding 1.25x cost per pass, while outperforming or matching verbose 24-step raw state dumps at lower token volume.",
+  "trigger": "Single-turn code repair after a 24-step integration test failure on a 75-110 line stateful JavaScript module whose 2 unit tests already pass.",
+  "arms": {
+    "terminal-error": "Standard test-runner terminal step-24 final snapshot mismatch assertion output.",
+    "full-trace-dump": "Terminal assertion mismatch plus the full 24-step raw post-operation state snapshot log (verbose log control).",
+    "first-residual": "Terminal assertion mismatch plus the compact First Non-Zero Innovation Residual at transition t* emitted by observer.mjs."
+  },
+  "primary": [
+    "terminal-error",
+    "first-residual"
+  ],
+  "tasks": [
+    "escrow-slash",
+    "shard-rebalance",
+    "orderbook-amend",
+    "wal-compactor",
+    "token-vesting",
+    "circuit-credits",
+    "scheduler-quota",
+    "inventory-ledger"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 731504,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Reasoning effort minimal for Meta and Mistral and low for Tencent and DeepSeek. Fresh single-turn calls at temperature 0.2, max_tokens 24000, fenced ```js``` output parsed by extractJsCode, bounded concurrency 3.",
+  "budgetUsd": 0.35,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "source": "Eight prospective 75-110 line stateful JavaScript modules across disjoint domains (escrow, sharding, margin orderbook, WAL compaction, token vesting, API credit streams, fair-queue CPU scheduling, bonded warehouse), strictly disjoint from calibration domains (print spooler and compressed cache). All observer checks evaluate generic public contract invariants without oracle peeking.",
+  "outcome": "A pass (P) requires valid fenced JS defining the factory, passing both unit tests, and passing the 24-step integration test plus two hidden adversarial multi-step sequences with zero invariant residuals and exact state parity in node:vm. Report P/F/I/C marks, failure categories, reasoning/output tokens, total USD, and cost per pass across all three arms.",
+  "decision": "Apply registered per-model advancement criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) comparing first-residual against terminal-error, and report active comparison against full-trace-dump. Advance promising routes, retire harmful routes, and hold inconclusive routes.",
+  "limits": "Requires explicit public domain conservation or structural bijection invariants exposed via state snapshots; bugs that preserve all declared invariants while computing a wrong pure scalar formula produce zero observer residual. Single draw per task/arm/model (96 total calls)."
+}

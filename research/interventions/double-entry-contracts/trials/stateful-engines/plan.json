@@ -1,0 +1,48 @@
+{
+  "id": "stateful-engines",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Forensic accounting (Pacioli 1494 double-entry trial balance) and software verification (Meyer 1992 Design by Contract)",
+  "mechanism": "Before closing a build-and-self-test finish gate on a stateful module, instruct the agent to wire an internal assertTrialBalance() method checking conserved quantity equations and bidirectional index isomorphism at the exit of every mutating public operation, then exercise 10 multi-step scenarios inside runSelfTests(createEngine) with one bounded repair turn if any invariant or test throws.",
+  "hypothesis": "Instrumenting every mutating method with an internal double-entry trial-balance invariant catches silent state drift that black-box return-value assertions miss on 10-scenario self-tests, increasing independent 40-sequence conservation oracle pass rates over both standard smoke finish-gating and a matched 10-scenario black-box return-value active control.",
+  "trigger": "Building a multi-operation stateful JavaScript module (order books, arena allocators, tiered caches, lock graphs, hierarchical budgets, retry queues, seat pools, bidirectional indexes) under a bounded up-to-2-turn Modulator finish-gate loop.",
+  "arms": {
+    "smoke-gate": "Standard finish-gate baseline: build createEngine + basic runSelfTests(createEngine); host runs runSelfTests + 3 smoke checks and holds finish once for Turn-2 repair if an exception throws.",
+    "extended-return-tests": "Matched active control: build createEngine + 10 multi-step black-box return-value test sequences in runSelfTests(createEngine); same up-to-2-turn host finish gate.",
+    "double-entry-trial-balance": "Pacioli internal trial-balance instrumentation: wire assertTrialBalance() (conserved totals + bidirectional index isomorphism) at the exit of every mutating method + 10 multi-step scenarios in runSelfTests(createEngine); same up-to-2-turn host finish gate."
+  },
+  "primary": [
+    "extended-return-tests",
+    "double-entry-trial-balance"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "escrow-orderbook",
+    "arena-quota-allocator",
+    "tiered-pin-cache",
+    "shared-lock-waitgraph",
+    "org-budget-tree",
+    "visibility-retry-queue",
+    "subscription-seat-packs",
+    "alias-tag-index"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 729341,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor in model order with allow_fallbacks: false. Reasoning effort minimal on Meta and Mistral, none on Tencent, low on DeepSeek. Temperature 0.2, max_tokens 24000, fenced JS output parsed via extractJsCode, up to 2 turns per assignment (Turn 2 triggered solely when Turn 1 fails runSelfTests or 3 basic smoke checks in node:vm), seeded assignment order via paired.mjs, bounded concurrency 3. Stop on provider mismatch, transport error, or budget overrun.",
+  "budgetUsd": 0.35,
+  "source": "From main at bc5ae46c. Eight newly authored disjoint stateful JavaScript engines and 40-sequence conservation oracles in engines.mjs, verified offline by check.mjs after disjoint 2-task scratch calibration.",
+  "outcome": "P requires the final createEngine implementation to match the independent reference oracle across all 40 multi-step adversarial and seeded-random sequences (exact return values, atomic error rejection without partial mutation, and exact summary conservation views) with zero uncaught runtime or assertion exceptions.",
+  "decision": "Advance double-entry-trial-balance per model only when it meets the registered primary criteria against extended-return-tests (>=2 net F->P gains across >=2 tasks, <=1 lost pass, <=1.35x total model cost per pass) and achieves at least as many passes as smoke-gate. Retire on harmful net regression (>1 lost pass or losses > validGains against extended-return-tests); otherwise hold.",
+  "limits": "Eight self-contained in-memory JavaScript engines with one seeded run per model-task-arm cell and at most one repair turn; buggy user-written assertTrialBalance() checks left enabled inside mutating methods can cause false-positive self-aborts on valid inputs, which are scored honestly as failures."
+}

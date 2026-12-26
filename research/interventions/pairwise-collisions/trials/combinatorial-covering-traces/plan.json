@@ -1,0 +1,52 @@
+{
+  "id": "combinatorial-covering-traces",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Industrial experimental design and combinatorial software testing (Taguchi Orthogonal Arrays; NIST Kuhn, Wallace & Gallo, IEEE TSE 2004)",
+  "mechanism": "Before writing stateful multi-operation engine code, extract interacting boolean/categorical modifiers and resolve a 6-row t=2 pairwise collision covering matrix where every row simultaneously activates at least two potentially conflicting rules or lifecycle states.",
+  "hypothesis": "Resolving a 6-row t=2 pairwise feature-collision matrix before emitting code increases full-suite pass rates and 2-way+ collision sub-vector accuracy on stateful multi-command engines compared with a length-matched 6-scenario single-factor trace control.",
+  "trigger": "Before synthesizing a stateful multi-command JavaScript engine with 5-6 orthogonal feature modifiers (TTL expiration, fencing epochs, idempotency replay, cascading revocation, dirty write-behind, backorder skip-ahead, or deferred erasure).",
+  "arms": {
+    "direct": "Implement the specified JavaScript function directly from the specification. Output only a single fenced ```js code block.",
+    "single-factor-trace": "Before writing code, trace 6 concrete 1-factor test scenarios—each exercising one specification operation or modifier rule in isolation while keeping other modifiers at their normal defaults—and write down the exact expected return value and post-state for each scenario (keep the trace under 350 words). Then output the implementation in a single fenced ```js code block.",
+    "pairwise-covering-trace": "Before writing code, list the specification's interacting boolean/categorical modifiers and trace a 6-row t=2 Pairwise Collision Matrix (NIST Kuhn et al. 2004) where EVERY row activates at least two potentially conflicting modifiers or lifecycle states simultaneously, resolving the exact expected return value and post-state at each 2-way collision from the specification (keep the matrix under 350 words). Then output the implementation in a single fenced ```js code block."
+  },
+  "primary": [
+    "single-factor-trace",
+    "pairwise-covering-trace"
+  ],
+  "tasks": [
+    "delegation-acl",
+    "saga-orchestrator",
+    "fx-netting-house",
+    "lease-scheduler",
+    "cache-singleflight",
+    "rate-limiter-quota",
+    "event-sourced-projection",
+    "inventory-backorder",
+    "secret-rotation",
+    "webhook-outbox",
+    "consent-lineage",
+    "auction-escrow"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 200406,
+  "budgetUsd": 0.35,
+  "settings": "OpenRouter with allow_fallbacks: false via single-provider pins meta (meta/muse-ember-1.1, reasoning minimal), tencent/fp8 (tencent/hy4.1-flash, reasoning none), pareto-inference/fp8 (deepseek/deepseek-v4.1-flash-1214, reasoning none), and mistral/contributor (mistralai/mistral-5-nano, reasoning minimal) — each route's minimum supported thinking level per docs/current-pinned-providers.md. Temperature 0.2, max_tokens 24000, fresh single-turn requests, up to 3 concurrent workers in seeded assignment order, strict provider attribution and live USD cost verification.",
+  "source": "Base bc5ae46c. Uses research/interventions/pairwise-collisions/cases.mjs (SHA-256 8e48e92f9a52901cc03800e055d0f481702efcfb0629779036b215159807edbd) and screen.mjs (SHA-256 92db034927bc3e5c605be6003ec179d9dde8944e6573b160c0b9e7fa5f63122b). Calibrated beforehand on strictly disjoint tasks (print spooler & elevator controller, 37.5% direct pass rate, 0 cutoffs).",
+  "outcome": "Extract the fenced JavaScript block via extractJsCode and execute ~144 multi-step command sequences per task against the independent reference oracle in an isolated node:vm context (300ms timeout). Mark P only if every step of every 1-way and 2-way+ collision sequence matches exact return reply and post-state; F on any mismatch or runtime error; I on missing/unparseable function; C on length cutoff. Also record 1-way vs 2-way+ collision sub-vector pass counts.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "decision": "Assess each model independently against single-factor-trace. Advance a model if it satisfies all registered criteria against single-factor-trace and achieves at least as many passes as direct. Retire a model if pairwise-covering-trace incurs strictly more losses than valid gains against single-factor-trace. Hold otherwise.",
+  "limits": "Twelve single-function stateful JavaScript multi-command engines without multi-file repository edits or interactive test execution. Single draw per cell (repeats = 1) at temperature 0.2. Minimum supported reasoning effort per endpoint isolates explicit pre-code trace design from hidden reasoning loops."
+}

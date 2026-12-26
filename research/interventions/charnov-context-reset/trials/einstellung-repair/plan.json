@@ -1,0 +1,50 @@
+{
+  "id": "einstellung-repair",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Behavioral ecology (Charnov 1976 marginal value patch-leaving) and cognitive psychology (Luchins 1942 Einstellung mental set)",
+  "mechanism": "When a multi-turn repair session accumulates two failed edit-test turns, leave the polluted conversation patch and restart in a fresh single-turn context containing the original specification, original buggy module, and a zero-LLM deterministically extracted Falsified-Attempt Fact Table (compact code diffs paired with exact failing test outputs, stripping 100% of prior assistant rationales).",
+  "hypothesis": "Stripping prior assistant rationales while retaining falsified diff-to-failure facts increases full-contract repair passes over continuing inside the 5-message polluted session without suffering the trap-repetition losses of an amnesic blank restart, while using fewer input tokens than continuing the polluted thread.",
+  "trigger": "Turn 3 of an iterative bug-repair loop after Attempt 1 cleared the initial bug report and failed edge case E1, and Attempt 2 cleared E1 and failed interaction case E2.",
+  "arms": {
+    "continue-polluted": "Standard 5-message multi-turn repair trajectory retaining both prior assistant rationales, partial patches, and test outputs.",
+    "blank-restart": "Amnesic fresh single-turn session receiving only the specification, original buggy code, and initial bug report.",
+    "charnov-fact-reset": "Fresh single-turn session receiving the specification, original buggy code, initial bug report, and a zero-LLM deterministic Falsified-Attempt Fact Table (diffs + E1/E2 failures, zero assistant prose)."
+  },
+  "primary": [
+    "continue-polluted",
+    "charnov-fact-reset"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "semver-caret-precedence",
+    "mvcc-snapshot-reader",
+    "drr-fair-packet-scheduler",
+    "gitignore-rule-evaluator",
+    "watermark-window-aggregator",
+    "dag-critical-slack",
+    "rbac-scoped-inheritance",
+    "http-content-negotiation",
+    "piece-table-undo-buffer",
+    "rolling-circuit-breaker"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 418209,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor in model order with allow_fallbacks: false. Reasoning effort minimal on Meta and Mistral, none on Tencent, low on DeepSeek. Temperature 0.2, max_tokens 24000, fenced JS output parsed via extractJsCode, seeded assignment order via paired.mjs, bounded concurrency 3, no retries on graded outputs. Stop on provider mismatch, transport error, or budget overrun.",
+  "budgetUsd": 0.25,
+  "source": "From main at bc5ae46c. Ten newly authored disjoint stateful and algorithmic JavaScript repair tasks in tasks.mjs, verified offline by check.mjs after disjoint 2-task scratch calibration.",
+  "outcome": "P requires the returned JavaScript module to pass 100% of the task's hidden verification suite (initial bug report, E1, E2, and all latent contract invariants) in an isolated node:vm sandbox. Record trap-1/trap-2 repetition, latent-invariant failures, input/output tokens, cutoffs, invalid replies, and USD cost per pass.",
+  "decision": "Advance charnov-fact-reset per model only when it meets the registered primary criteria against continue-polluted (>=2 net F->P gains across >=2 tasks, <=1 lost pass, <=1.25x cost per pass) and achieves at least as many passes as blank-restart. Retire on harmful net regression (>1 lost pass or losses > validGains against primary control); otherwise hold.",
+  "limits": "Single Turn-3 intervention point over pre-constructed realistic 2-failure repair histories rather than free-running Turn 1-2 trajectories; ten self-contained single-file JavaScript modules with one draw per model-task-arm cell."
+}

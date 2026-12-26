@@ -1,0 +1,114 @@
+{
+  "planHash": "ffc03caaaa4c9657584e516e72a7c71cb464988f1321de7fd581a882c77430cb",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00516669,
+      "elapsedMs": 38163
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose-checklist",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0074336260000000005,
+      "elapsedMs": 48621
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "parnas-table",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.007924588,
+      "elapsedMs": 52633
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.001760501,
+      "elapsedMs": 41797
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose-checklist",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.002689427,
+      "elapsedMs": 68438
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "parnas-table",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.0034630855,
+      "elapsedMs": 89790
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.002700093996,
+      "elapsedMs": 46762
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prose-checklist",
+      "marks": "PPFPPPFPPPPP",
+      "usd": 0.0045265599,
+      "elapsedMs": 86860
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "parnas-table",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.0051976575,
+      "elapsedMs": 107039
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003714474,
+      "elapsedMs": 96130
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "prose-checklist",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00618357,
+      "elapsedMs": 178246
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "parnas-table",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.015133362000000001,
+      "elapsedMs": 426094
+    }
+  ],
+  "finding": "Across 144 calls ($0.065894, zero cutoffs), specifications whose paragraphs already ordered high-priority safety latches ahead of defaults reached near-ceiling in direct synthesis (46/48 passes), and no route reached two net gains over the checklist. The checklist lost one pass on DeepSeek (45/48 overall) that the table recovered (46/48) at higher output cost.",
+  "next": "Run a prospective follow-up trial on happy-path-first specifications where normal operations precede cross-cutting override and invariant paragraphs without top-down precedence cues.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Passed 12/12 in direct, prose-checklist, and parnas-table with zero cutoffs; parnas-table added 6.6% cost per pass over prose-checklist and 53.4% over direct.",
+      "next": "Re-evaluate on happy-path-first specifications with inverted paragraph precedence."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Passed 11/12 in all three arms (missing clearing-margin-gate collision vectors 62/144 in each arm) with zero cutoffs; parnas-table cost 28.8% more per pass than prose-checklist.",
+      "next": "Re-evaluate on happy-path-first specifications where prose paragraph order conflicts with override precedence."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Passed 11/12 in direct and parnas-table versus 10/12 in prose-checklist (+1 valid gain on warehouse-agv-zone where prose-checklist dropped to 35/143 collisions, 0 losses, +4.4% cost per pass), short of the 2-gain threshold.",
+      "next": "Re-evaluate on happy-path-first specifications with larger baseline collision headroom."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Passed 12/12 across all three arms with zero cutoffs, but parnas-table expanded internal reasoning and cost 2.45x prose-checklist (4.07x direct).",
+      "next": "Re-evaluate on happy-path-first specifications while tracking Mistral 5 Nano reasoning inflation."
+    }
+  }
+}

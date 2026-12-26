@@ -1,0 +1,114 @@
+{
+  "planHash": "f7aeba4eb303b39dc9274302da6662fa2fc984b132676dc7e3c52c2b88c0442b",
+  "date": "2026-12-26",
+  "finding": "Direct synthesis passed 18/48 tasks, the top-down checklist passed 14/48 and bottom-up hoisting passed 13/48 against the original oracle. The wind-turbine-pitch oracle disagrees with the prompt on repeated storm inputs in 67/140 collision sequences. Excluding that task gives 18/44, 14/44 and 13/44 respectively. Hoisting improved collision accuracy on DeepSeek V4.1 Flash from 70.6% to 80.1% but lost all three checklist passes on HY4.1 Flash. No model cleared the +2 net-gain threshold.",
+  "next": "Hold linear dominator hoisting on Muse Ember, DeepSeek V4.1 Flash and Mistral 5 Nano, and retire it on HY4.1 Flash. Correct the wind latch oracle before reuse. Test whether ranked guards lead to early returns that skip independent counter updates.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "bottom-up-dominator-hoist recovered 1 task lost by top-down-checklist (5/12 vs 4/12, +1 gain / 0 losses, 1,481/1,680 vs 1,479/1,680 collision vectors, -18.5% cost/pass) at virtually identical output length (2,465 vs 2,398 mean tokens), but trailed direct synthesis (6/12, 1,488/1,680 collision vectors, $0.009881) and missed the +2 net-gain threshold.",
+      "next": "Keep direct synthesis on Muse Ember 1.1; avoid 160-word pre-code prose summaries that compress away secondary guard conditions."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Although bottom-up-dominator-hoist reached 37/37 (100%) on 1-way vectors (up from 34/37), full-task passes fell from 3/12 in top-down-checklist (and 2/12 in direct) to 0/12 (0 gains / 3 losses, 942/1,680 vs 977/1,680 collision vectors).",
+      "next": "Retire O(k) linear dominator hoisting on HY4.1 Flash under reasoning=none; test post-code executable witness verification rather than pre-code rank chains."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "bottom-up-dominator-hoist beat top-down-checklist on full tasks (3/12 vs 2/12, +2 gains / 1 loss, -37.2% cost/pass) and raised 2-way+ collision accuracy by +9.5 percentage points (1,345/1,680 = 80.1% vs 1,186/1,680 = 70.6%, and +8.3pp above direct's 1,207/1,680 = 71.8%) at similar output lengths (1,546 vs 1,559 tokens), but a loss on lithography-wafer-chuck kept net gain at +1 below direct's 4/12.",
+      "next": "Hold linear hoisting on DeepSeek V4.1 Flash. Compare it with multi-column condition tables on tasks that exercise independent counter updates."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "bottom-up-dominator-hoist tied top-down-checklist at 5/12 (0 gains / 0 losses, both below direct's 6/12) while increasing 24,000-token reasoning cutoffs from 1/12 to 3/12 (mean output 15,365 vs 13,576 tokens in top-down-checklist and 9,992 in direct).",
+      "next": "Hold on Mistral 5 Nano; avoid pre-code reverse-scan instructions that amplify internal minimal-effort thinking length."
+    }
+  },
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "FFFPPFFPFPPP",
+      "usd": 0.009880692,
+      "elapsedMs": 66204
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "top-down-checklist",
+      "marks": "FFFFPFFPFPFP",
+      "usd": 0.010642502,
+      "elapsedMs": 75718
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "bottom-up-dominator-hoist",
+      "marks": "FFFPPFFPFPFP",
+      "usd": 0.010840964,
+      "elapsedMs": 74981
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFPFFPFFFF",
+      "usd": 0.0026985355,
+      "elapsedMs": 71687
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "top-down-checklist",
+      "marks": "FFFPFPFPFFFF",
+      "usd": 0.002947159,
+      "elapsedMs": 121652
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bottom-up-dominator-hoist",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0.0033542485,
+      "elapsedMs": 91242
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFPFPFPFFFP",
+      "usd": 0.0039634506,
+      "elapsedMs": 86800
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "top-down-checklist",
+      "marks": "FFFPFFFPFFFF",
+      "usd": 0.00493197444,
+      "elapsedMs": 114997
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bottom-up-dominator-hoist",
+      "marks": "FFFPPFFFFPFF",
+      "usd": 0.004642954488,
+      "elapsedMs": 110128
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FCFPPFFPFPPP",
+      "usd": 0.015014994,
+      "elapsedMs": 418075
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "top-down-checklist",
+      "marks": "FCFPPFFPFPFP",
+      "usd": 0.020144257999999998,
+      "elapsedMs": 550379
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bottom-up-dominator-hoist",
+      "marks": "FCFPPFFPCPCP",
+      "usd": 0.022798386,
+      "elapsedMs": 627690
+    }
+  ]
+}

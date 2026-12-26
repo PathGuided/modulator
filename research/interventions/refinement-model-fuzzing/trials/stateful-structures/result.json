@@ -1,0 +1,114 @@
+{
+  "planHash": "fc781a1501bcc83cde3c5317e8477f40218cf526266859bd8a0ba3ddc32a4e0b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "unit-test-gate",
+      "marks": "PPPPFFPP",
+      "usd": 0.023406836,
+      "elapsedMs": 125159
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "adversarial-hand-tests",
+      "marks": "PPPPPPPP",
+      "usd": 0.028000284,
+      "elapsedMs": 148747
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "naive-refinement-fuzz",
+      "marks": "FPPPPPPP",
+      "usd": 0.014981572,
+      "elapsedMs": 86918
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "unit-test-gate",
+      "marks": "FFFPFFFF",
+      "usd": 0.0108258185,
+      "elapsedMs": 227283
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "adversarial-hand-tests",
+      "marks": "FPFPFFFF",
+      "usd": 0.014995264,
+      "elapsedMs": 298965
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "naive-refinement-fuzz",
+      "marks": "FPPPFFPF",
+      "usd": 0.0078511565,
+      "elapsedMs": 154785
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "unit-test-gate",
+      "marks": "FPPPPCPP",
+      "usd": 0.0273317454,
+      "elapsedMs": 786378
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "adversarial-hand-tests",
+      "marks": "FPPFPPPP",
+      "usd": 0.034519556448000005,
+      "elapsedMs": 939703
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "naive-refinement-fuzz",
+      "marks": "PPPPPPPP",
+      "usd": 0.0227987622,
+      "elapsedMs": 711537
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "unit-test-gate",
+      "marks": "CPFCCCPP",
+      "usd": 0.022044852,
+      "elapsedMs": 678990
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "adversarial-hand-tests",
+      "marks": "PPPPPPPP",
+      "usd": 0.021755886000000002,
+      "elapsedMs": 627552
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "naive-refinement-fuzz",
+      "marks": "PPPPPCPP",
+      "usd": 0.015373026,
+      "elapsedMs": 462087
+    }
+  ],
+  "finding": "Fuzzing triggered repairs on 12/12 first-turn failures and 0/19 passes under the recorded grader, which missed order matching and subtree headroom. Hand tests triggered repairs on 14/24 passes. Pooled cost per pass fell 43.2%. Tencent and DeepSeek met the thresholds on those grades.",
+  "next": "Verify matching and minimum headroom on fresh submissions before relying on these grades. The recorded holds for Ember and Mistral deviate from the planned retirement of harmful results.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ember passed 7/8 with fuzzing, 8/8 with hand tests and 6/8 with unit tests. Fuzzing triggered repairs on four failures and recovered three. Hand tests triggered repairs on four graded passes.",
+      "next": "Test allowing up to 2 local VM counterexample repair turns on Ember 1.1 where cost-per-pass is already 38.9% lower than adversarial hand tests."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "HY4.1 Flash passed 4/8 with fuzzing, 2/8 with hand tests and 1/8 with unit tests. Fuzzing triggered repairs on all seven initial failures and recovered three. Cost per pass fell 73.8% versus hand tests.",
+      "next": "Advance brute-force refinement differential fuzzing to multi-file stateful build tasks on Tencent HY4.1 Flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "DeepSeek passed 8/8 with fuzzing and 6/8 with each control. Cost per pass fell 50.5% versus hand tests. The two gains were coalescing-interval-map and limit-order-book. The recorded grader never exercised trade matching.",
+      "next": "Verify two-sided order matching before using the recorded gain to support a build-stage evaluation."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Mistral passed 7/8 with fuzzing, 8/8 with hand tests and 3/8 with unit tests. Fuzzing recovered one failure and had one cutoff. Hand tests triggered repairs on five graded passes.",
+      "next": "Hold pending prompt-conciseness tuning on Mistral 5 Nano to eliminate the single Turn-1 cutoff while preserving its 19.2% cost-per-pass reduction."
+    }
+  }
+}

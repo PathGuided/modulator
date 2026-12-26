@@ -1,0 +1,334 @@
+{
+  "planHash": "3bace4080454376e5ccee6b11b9af8ac05caa67037d0d1d62bee0e3b9141d159",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct-fix",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.002786688,
+      "elapsedMs": 20724
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "positive-repro-trace",
+      "marks": "PPPPPFPPPI",
+      "usd": 0.004897596,
+      "elapsedMs": 34974
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "negative-control-pair",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.004787744,
+      "elapsedMs": 35232
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct-fix",
+      "marks": "PPPPPFPPPF",
+      "usd": 0.001027524,
+      "elapsedMs": 35357
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "positive-repro-trace",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.002588911,
+      "elapsedMs": 73140
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "negative-control-pair",
+      "marks": "PPPPPFPPPF",
+      "usd": 0.0026500350000000002,
+      "elapsedMs": 88979
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct-fix",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.006344547048,
+      "elapsedMs": 205447
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "positive-repro-trace",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.01325512188,
+      "elapsedMs": 404599
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "negative-control-pair",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.011171377008,
+      "elapsedMs": 413995
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct-fix",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.004293966,
+      "elapsedMs": 107266
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "positive-repro-trace",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.005628522,
+      "elapsedMs": 137873
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "negative-control-pair",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.005694162,
+      "elapsedMs": 163828
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "directFix": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.002786688,
+        "perPass": 0.000309632,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 708
+      },
+      "positiveReproTrace": {
+        "passes": 8,
+        "size": 10,
+        "usd": 0.004897596,
+        "perPass": 0.0006121995,
+        "clearedBug": 9,
+        "passedVisible": 9,
+        "passedPosGen": 9,
+        "collateralShifts": 1,
+        "invalid": 1,
+        "cutoffs": 0,
+        "meanOutTokens": 1341
+      },
+      "negativeControlPair": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.004787744,
+        "perPass": 0.0005319715555555556,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1221
+      },
+      "vsPositiveReproTrace": {
+        "gains": 1,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 0.8689513068134743
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 1.7180767994120618
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / positive-repro-trace / negative-control-pair): 9, 8, 9; over-broad collateral shifts: 1, 1, 1 (vs positive-repro-trace: +0/-0).",
+      "next": "Hold default adoption on this route; evaluate converting generated negative-control inputs into executable unit tests."
+    },
+    "tencent/hy4.1-flash": {
+      "directFix": {
+        "passes": 8,
+        "size": 10,
+        "usd": 0.001027524,
+        "perPass": 0.0001284405,
+        "clearedBug": 9,
+        "passedVisible": 9,
+        "passedPosGen": 9,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 468
+      },
+      "positiveReproTrace": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.002588911,
+        "perPass": 0.0002876567777777778,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1567
+      },
+      "negativeControlPair": {
+        "passes": 8,
+        "size": 10,
+        "usd": 0.0026500350000000002,
+        "perPass": 0.00033125437500000003,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 2,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 1598
+      },
+      "vsPositiveReproTrace": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "netValidGains": -1,
+        "improvedTasks": 0,
+        "costRatio": 1.1515611679968913
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 2.5790492484847074
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / positive-repro-trace / negative-control-pair): 8, 9, 8; over-broad collateral shifts: 1, 1, 2 (vs positive-repro-trace: +0/-1).",
+      "next": "Hold default adoption on this route; evaluate converting generated negative-control inputs into executable unit tests."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "directFix": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.006344547048,
+        "perPass": 0.000704949672,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 2668
+      },
+      "positiveReproTrace": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.01325512188,
+        "perPass": 0.00147279132,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 5812
+      },
+      "negativeControlPair": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.011171377008,
+        "perPass": 0.001241264112,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 4810
+      },
+      "vsPositiveReproTrace": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 0.8427970039910337
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 1.7607840123940082
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / positive-repro-trace / negative-control-pair): 9, 9, 9; over-broad collateral shifts: 1, 1, 1 (vs positive-repro-trace: +0/-0).",
+      "next": "Hold default adoption on this route; evaluate converting generated negative-control inputs into executable unit tests."
+    },
+    "mistralai/mistral-5-nano": {
+      "directFix": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.004293966,
+        "perPass": 0.0004771073333333333,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 3216
+      },
+      "positiveReproTrace": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.0056285219999999995,
+        "perPass": 0.0006253913333333333,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 4311
+      },
+      "negativeControlPair": {
+        "passes": 9,
+        "size": 10,
+        "usd": 0.005694162,
+        "perPass": 0.0006326846666666666,
+        "clearedBug": 10,
+        "passedVisible": 10,
+        "passedPosGen": 10,
+        "collateralShifts": 1,
+        "invalid": 0,
+        "cutoffs": 0,
+        "meanOutTokens": 4347
+      },
+      "vsPositiveReproTrace": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 1.0116620313467728
+      },
+      "vsDirectFix": {
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "netValidGains": 0,
+        "improvedTasks": 0,
+        "costRatio": 1.3260845567943482
+      },
+      "decision": "hold",
+      "finding": "Full-contract passes out of 10 (direct-fix / positive-repro-trace / negative-control-pair): 9, 9, 9; over-broad collateral shifts: 1, 1, 1 (vs positive-repro-trace: +0/-0).",
+      "next": "Hold default adoption on this route; evaluate converting generated negative-control inputs into executable unit tests."
+    }
+  },
+  "finding": "Across 40 model-task pairs per arm, full-contract passes shifted from 35/40 (direct-fix) and 35/40 (positive-repro-trace) to 35/40 (negative-control-pair), while over-broad collateral regressions shifted from 4/40 and 4/40 to 5/40 (0/4 routes met advancement criteria).",
+  "next": "Test executing agent-authored negative-control probes as permanent regression assertions in multi-turn repository builds."
+}

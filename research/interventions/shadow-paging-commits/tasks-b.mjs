@@ -374,7 +374,7 @@ export const SHADOW_TASKS_B = [
     },
   };
 }`,
-    testDriver(fn) {
+    testDriver(fn, { recordedSetup = false } = {}) {
       const r = fn();
       const out = [];
       r.addNode('N1', 'rackA', 100);
@@ -382,9 +382,10 @@ export const SHADOW_TASKS_B = [
       r.addNode('N3', 'rackA', 100); // same rackA as N1!
       r.addNode('N4', 'rackC', 100);
       r.placeInitialShard('S1', 60, 'N1', ['N2']);
-      r.placeInitialShard('S2', 60, 'N2', []);
+      // The recorded trial requested 60 GB with only 40 GB left, so S2 was absent.
+      r.placeInitialShard('S2', recordedSetup ? 60 : 40, 'N2', []);
 
-      // 1. Fail at action 3 due to rack anti-affinity (N3 is on rackA with S1's primary N1, after action 1 moved S2 N2->N4 bumping N4.peakGb 0->60!):
+      // After two valid actions, adding N3 conflicts with the primary on rack A.
       out.push(r.executeAtomicRebalance('P-fail-rack', [
         { kind: 'movePrimary', shardId: 'S2', toNode: 'N4' },
         { kind: 'dropReplica', shardId: 'S1', nodeId: 'N2' },
@@ -392,7 +393,7 @@ export const SHADOW_TASKS_B = [
       ]));
       out.push(structuredClone(r.snapshot()));
 
-      // 2. Succeed chained swap (S2 moves N2->N4 freeing N2; S1 moves primary N1->N4? No, N4 would be 120>100 -> addReplica S2 on N1 (60+40? S2 is 60, 120>100) -> S1 adds replica on N4 (60<=100) after S2 stays on N2):
+      // Moving S1 to rack B makes the final replica on rack A valid.
       out.push(r.executeAtomicRebalance('P-ok', [
         { kind: 'dropReplica', shardId: 'S1', nodeId: 'N2' },
         { kind: 'movePrimary', shardId: 'S2', toNode: 'N4' },

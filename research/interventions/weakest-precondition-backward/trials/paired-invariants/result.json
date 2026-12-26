@@ -1,0 +1,114 @@
+{
+  "planHash": "5680bae31e910bee2d8a5ad4fdae0e0774ffe0d285374bb41d4a5cc23110586e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004036966,
+      "elapsedMs": 33160
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "forward-branch-trace",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.006754172,
+      "elapsedMs": 58364
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "backward-wp-trace",
+      "marks": "PPPPPPPPFPPP",
+      "usd": 0.006673182,
+      "elapsedMs": 56505
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFPFPFFFFFPF",
+      "usd": 0.0012456265,
+      "elapsedMs": 27964
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "forward-branch-trace",
+      "marks": "FPFPPPPPPCPC",
+      "usd": 0.00997512,
+      "elapsedMs": 242458
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "backward-wp-trace",
+      "marks": "PPPPPPPPFPPP",
+      "usd": 0.004549785,
+      "elapsedMs": 143670
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00496467288,
+      "elapsedMs": 188878
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "forward-branch-trace",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.0114262272,
+      "elapsedMs": 439418
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "backward-wp-trace",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.008454793248,
+      "elapsedMs": 315740
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002499334,
+      "elapsedMs": 51896
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "forward-branch-trace",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.003982334,
+      "elapsedMs": 103837
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "backward-wp-trace",
+      "marks": "PPFPPPPPPPPP",
+      "usd": 0.004319814,
+      "elapsedMs": 106654
+    }
+  ],
+  "finding": "Backward weakest-precondition tracing outperformed forward branch tracing on non-thinking HY4.1 Flash (11/12 vs 8/12 passes, 4/12 direct; -66.8% cost/pass, 0 cutoffs vs 2 forward fan-out cutoffs) and recovered DeepSeek V4.1 Flash from a forward-trace regression back to 12/12 at -32.1% cost/pass, while mandatory-reasoning models (Ember 1.1, Mistral 5 Nano) already hit 12/12 under direct review.",
+  "next": "Retire outer WP trace prompting on Ember 1.1 and Mistral 5 Nano where native minimal reasoning saturates 130-line invariant checks; replicate backward WP tracing on multi-file 300-500 line modules for non-thinking HY4.1 Flash where cutoff-free net gains can be evaluated without ceiling saturation.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Ember passed 12/12 under both direct ($0.00404) and forward-branch-trace ($0.00675) versus 11/12 under backward-wp-trace ($0.00667, 1 false accept on snapshot-gc-compactor-bug).",
+      "next": "Retire explicit outer trace prompts on Ember 1.1 for single-module invariant verification; native minimal reasoning already achieves 12/12 at half the token spend."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "With internal thinking off, HY4.1 Flash jumped from 4/12 under direct (6/6 false rejects on safe twins) and 8/12 under forward-branch-trace ($0.00998, 2 length cutoffs and 2 false accepts) to 11/12 under backward-wp-trace ($0.00455, -66.8% cost/pass, 0 cutoffs, 5/6 twin pairs solved). Held under pre-registered criteria because 2 of the 4 paired gains over forward-branch-trace recovered forward-fan-out cutoffs (leaving 2 valid F->P gains minus 1 P->F loss = +1 net valid gain vs minNetGains=2).",
+      "next": "Replicate on 20 paired modules with strict token-bounded forward controls on HY4.1 Flash before runtime profile promotion."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Backward-wp-trace passed 12/12 ($0.00846, 3,001 mean output tokens) versus 11/12 under forward-branch-trace ($0.01143, 4,186 mean output tokens; +1 valid F->P rescue on escrow-waterfall-bug, 0 losses, -32.1% cost/pass), matching 12/12 direct ($0.00496).",
+      "next": "Hold for harder multi-module tasks where DeepSeek V4.1 direct review drops below ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Backward-wp-trace tied forward-branch-trace at 11/12 ($0.00432 vs $0.00398, both missing escrow-waterfall-bug) while direct review passed 12/12 at $0.00250.",
+      "next": "Retire outer trace scaffolding on Mistral 5 Nano for self-contained module invariant checks."
+    }
+  }
+}
