@@ -1,0 +1,88 @@
+{
+  "planHash": "46e7104bd20970a7a8ca68cf02ff5bc390dfb4be0040bafb74822cd3328c615d",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPFPFFFFP",
+      "usd": 0.0017298415,
+      "elapsedMs": 54077
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "interval-boundary-caution",
+      "marks": "FPPPPFFPFP",
+      "usd": 0.0018600475,
+      "elapsedMs": 52419
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "dijkstra-half-open-sweep",
+      "marks": "PPPPFPFPPP",
+      "usd": 0.001989894,
+      "elapsedMs": 55891
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.002736765,
+      "elapsedMs": 59145
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "interval-boundary-caution",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.003189984264,
+      "elapsedMs": 66354
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "dijkstra-half-open-sweep",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0031614714,
+      "elapsedMs": 62071
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPFPFPPPP",
+      "usd": 0.004684842,
+      "elapsedMs": 114729
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "interval-boundary-caution",
+      "marks": "PPPPPFPFPP",
+      "usd": 0.003711462,
+      "elapsedMs": 82946
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "dijkstra-half-open-sweep",
+      "marks": "PPPPFFPFPP",
+      "usd": 0.006665322,
+      "elapsedMs": 159379
+    }
+  ],
+  "finding": "Across 90 single-call builds ($0.0297 total, 0 cutoffs, 0 invalids across 800 seeded test cases), dijkstra-half-open-sweep lifted tencent/hy4.1-flash from 3/10 to 8/10 (+6/-1 vs direct at 56.9% lower cost-per-pass, cutting boundary/split errors 6x from 6 -> 1 and beating matched prose control interval-boundary-caution 8/10 vs 6/10, +3/-1) and lifted deepseek/deepseek-v4.1-flash-1214 from 9/10 to 10/10 (+1/-0 vs both direct and interval-boundary-caution). By contrast, on mandatory-reasoning mistralai/mistral-5-nano (already 8/10 direct), the 3-stage blueprint inflated output tokens 1.41x (3,656 -> 5,148) and induced domain-predicate slips (8/10 -> 7/10, +1/-2).",
+  "next": "Advance dijkstra-half-open-sweep to an independent holdout mixed-convention interval trial on tencent/hy4.1-flash; hold on deepseek/deepseek-v4.1-flash-1214 (10/10 ceiling, evaluate on harder 2D/multi-resource interval tasks where direct <= 65%); retire on mistralai/mistral-5-nano.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Surged from 3/10 direct ($0.0017) and 6/10 interval-boundary-caution ($0.0019) to 8/10 ($0.0020), achieving +6/-1 valid F->P gains over direct (+5 net across 6 tasks) and +3/-1 over active prose control at 0.43x cost-per-pass ($0.000249 vs $0.000577), reducing boundary/split errors from 6/10 to 1/10.",
+      "next": "Run an independent holdout validation trial on tencent/hy4.1-flash before promoting dijkstra-half-open-sweep to its temporal/interval step profile."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Reached 10/10 ($0.0032, 0 boundary/split errors across all 800 seeded cases), improving +1/-0 over direct (9/10, $0.0027, rescuing calendar-availability-blackout) and +1/-0 over interval-boundary-caution (9/10, $0.0032, rescuing sla-business-hours-elapsed); sub-threshold (+1 < +2) due to 9/10 baseline ceiling.",
+      "next": "Hold; re-test on higher-complexity bitemporal or resource-constrained interval scheduling where deepseek/deepseek-v4.1-flash-1214 direct baseline is <= 65%."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Regressed 8/10 -> 7/10 (+1/-2 vs direct, $0.0067 vs $0.0047; 8/10 on interval-boundary-caution at $0.0037): prescribing the 3-stage pipeline expanded reasoning+code output 1.41x (3,656 -> 5,148 mean tokens) and introduced a domain index-ordering inversion (retraction.index < span.index) on override-schedule-flattener.",
+      "next": "Retire dijkstra-half-open-sweep for mistralai/mistral-5-nano, whose built-in minimal reasoning trace already handles 8/10 discrete interval tasks natively."
+    }
+  }
+}
