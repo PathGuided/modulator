@@ -1,0 +1,42 @@
+{
+  "id": "manifest",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Information foraging",
+  "mechanism": "Retrieve only the exact entry named as a precedent. Compare the full manifest and another entry in the same field matched in character length.",
+  "hypothesis": "Named examples preserve full-file accuracy, beat irrelevant examples and reduce model charges per correct edit.",
+  "trigger": "Before one sparse merge on a manifest ticket naming an existing entry.",
+  "arms": {
+    "full": "Complete input.",
+    "matched": "One requested precedent.",
+    "unrelated": "One alternative precedent from the same field."
+  },
+  "primary": [
+    "full",
+    "matched"
+  ],
+  "tasks": [
+    "core-branch",
+    "edge-branch",
+    "lint-hill",
+    "test-hill",
+    "data-moss",
+    "view-moss",
+    "blue-pull",
+    "gold-pull",
+    "pack-reed",
+    "ship-reed"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 723061,
+  "settings": "OpenRouter Meta and Tencent respectively, pinned with no fallback. Temperature 0.3, low reasoning, 4096 output tokens. Up to three workers, one fresh call per scheduled assignment, no retries.",
+  "budgetUsd": 0.04,
+  "source": "969baab plus exemplars.mjs and check.mjs registered before collection. Ten new synthetic manifest tickets across five paired conventions. Last pair requires an override.",
+  "outcome": "P exact parsed file vs independent hand-authored target. F wrong, I invalid, C cutoff. Count wrong files, invalids, cutoffs, gains, losses, cheaper joint passes, billed token counts and total model cost per pass.",
+  "decision": "Advance per model to fresh replication only with >=9/10 matched passes, zero lost full passes or extra wrong files, >=2 gains in total passes vs unrelated, >=25% lower USD per pass vs full and >=7 cheaper joint passes vs full. Stop dispatch on transport, route, billing or budget error.",
+  "limits": "Built to require an explicit precedent. Missing information in unrelated inputs can make the ticket underdetermined. Match by characters and report provider token counts. One draw per variant and related tasks. No local retrieval or tooling spend. No runtime changes."
+}

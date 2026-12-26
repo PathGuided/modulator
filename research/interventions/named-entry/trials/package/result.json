@@ -1,0 +1,8 @@
+{
+  "planHash": "285a373b02c0efcbc1c2bb333db7cda0971d41998b02e94bcec669017eb7a24d",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.0036290745,
+  "finding": "HTTP 502 interrupted the Flash block. Twenty Ember and eight Flash receipts were available. The failed call has unknown cost. Reserve an additional $0.001. Eleven jobs were never sent. No grades enter this result.",
+  "next": "Retain the complete Ember block separately. Exclude every Flash response from this comparison. Use new tasks for Flash."
+}

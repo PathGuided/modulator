@@ -1,0 +1,27 @@
+{
+  "planHash": "84652660d7a017c2ed724d3d05ffbc95e50d02e4e628c8a8e190990e0f62be9e",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001686102
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "named",
+      "marks": "PPPPPPPFPP",
+      "usd": 0.000810475
+    }
+  ],
+  "finding": "New Flash tickets under a separate plan. No observations carried over.",
+  "next": "Test ambiguous names and retrieval fallback before considering deployment.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Named lookup passed 9/10 vs 10/10 with the full file. It lost one pass and reduced cost per pass by 46.6%.",
+      "next": "Test ambiguous names and retrieval fallback before considering deployment."
+    }
+  }
+}

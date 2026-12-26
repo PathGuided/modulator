@@ -1,0 +1,56 @@
+{
+  "planHash": "b732abff56c70129c2444debfc768ab291b6ade93b02a250008db5c01a848dd8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.00181916
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "matched",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0013066199999999999
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "unrelated",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.00645652
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0025421099999999998
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "matched",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0016053795
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "unrelated",
+      "marks": "CCFCCCCFCF",
+      "usd": 0.005113524
+    }
+  ],
+  "finding": "Exact entry retrieval on explicit references. The unrelated control can lack information required for a correct answer. See the per-model comparisons.",
+  "next": "Test retrieval from real files with ambiguous references and charge for finding the example.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Named entries passed 10/10 versus 9 full and 0 unrelated. Savings per pass vs full were 35.4%. The named entry cost less on 8 of 9 joint passes.",
+      "next": "Test retrieval from real files with ambiguous references and charge for finding the example."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Named entries passed 10/10 versus 10 full and 0 unrelated. Savings per pass vs full were 36.8%. The named entry cost less on 8 of 10 joint passes.",
+      "next": "Test retrieval from real files with ambiguous references and charge for finding the example."
+    }
+  }
+}

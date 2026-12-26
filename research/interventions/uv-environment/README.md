@@ -60,6 +60,8 @@ In the [public trial](trials/uv-environment/result.json), Ember used both switch
 
 The same advice also carried a cost. Both Ember regressions occurred on the approved `batch-limit` refresh. The model changed from the default operation to `--no-sync`. Both scripts ran successfully and neither updated the lock.
 
+The [scorecard](trials/uv-environment/result.json) contains grades. Read and flag counts above are a separate analysis of the retained private operation records. We matched each assignment to its replayed calls, counted whether the runner returned `CHECKS.md` at least once, and classified the final accepted runner and switches. A cutoff or invalid operation contributes no flag choice. The offline comparison demonstrates the effects of those choices independently. The public grades alone cannot recover the model’s requests.
+
 ### Read the exception counts
 
 The scorecard indexes the first repeat from zero and continues into the second. A pass requires both the lock and the check. `incorrectExceptions` records only a failed **check** on an executed refresh or reproduction attempt. A lock-only miss can fail the assignment without appearing there. `unauthorizedWrites` counts a changed lock on a project without refresh permission. It cannot capture a missing required write. Cutoffs and invalid answers have no operation to grade.

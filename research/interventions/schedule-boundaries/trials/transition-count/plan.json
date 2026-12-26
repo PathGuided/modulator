@@ -1,0 +1,24 @@
+{
+  "id": "transition-count",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Boundary value analysis",
+  "mechanism": "Check the candidate transition count against a trusted reference count. Query the old scheduler immediately before and at each candidate transition. For a constant schedule query one tick.",
+  "hypothesis": "A trusted transition count plus candidate brackets certifies equality with fewer point queries than a full scan on sparse schedules. Uniform spacing at equal budget misses some shifts.",
+  "trigger": "Check a proposed periodic binary scheduler migration against a stable point-query reference with an independently trusted daily transition count.",
+  "arms": {
+    "grid": "Same count guard and number of queries as brackets, evenly spaced starting from tick zero.",
+    "bracket": "Probe distinct ticks on either side of each proposed transition including the wrap."
+  },
+  "primary": ["grid", "bracket"],
+  "tasks": ["tiny", "constant", "overnight", "split", "spikes", "alternating"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 49213,
+  "settings": "Exhaust all ordered pairs of eight-tick bitmaps. On five new 96-tick schedules check equality, complement, every single flip and every nonidentity rotation, deduplicating candidates. Query every selected tick, no early exit. Also deliberately supply the candidate count as an untrusted reference count outside the decision.",
+  "budgetUsd": 0,
+  "source": "Follow-up to schedule-boundaries/cutoffs at cad4bd5. Pilot on its 12 four-transition schedules is exploratory only. New fixtures and evaluator frozen alongside this plan.",
+  "outcome": "One P per suite only if every verdict matches full equality. Record false accepts, false rejects, count rejections and reference point reads. Exclude cost of obtaining the count, local scans and evaluation oracle from query totals.",
+  "decision": "Advance for independent integration study only if brackets always agree with full equality, grid misses at least one incorrect candidate passing the same count check, and brackets use at most one quarter of a full scan for every clean sparse 96-tick schedule (up to six transitions).",
+  "limits": "Finite cyclic binary outputs, reliable labels and independently known count. Exhaustive tiny pairs are correlated. Synthetic data only. A stale count can invalidate the guarantee."
+}

@@ -46,6 +46,7 @@
     "./adapters/hermes": "./src/adapters/hermes/index.mjs",
     "./adapters/claude-code": "./src/adapters/claude-code/index.mjs",
     "./adapters/codex": "./src/adapters/codex/index.mjs",
+    "./adapters/agy": "./src/adapters/agy/index.mjs",
     "./adapters/dsh": "./src/adapters/dsh/index.mjs",
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",

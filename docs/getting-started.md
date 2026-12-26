@@ -2,7 +2,7 @@
 
 Choose the path that matches what you want to do first:
 
-- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex, or OpenCode for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
+- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex, Antigravity CLI, or OpenCode for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
 - **[Track B: `$0` disposable sandbox lab (10 minutes)](#track-b-0-disposable-sandbox-lab)** — explore the `modulator` CLI, `.modulator/pack.json` trust approval, local rule distillation, offline PG17 replay, and adapter compatibility checks without an API key or permanent changes to your home directory.
 
 **Contents**
@@ -14,6 +14,7 @@ Choose the path that matches what you want to do first:
   - [Hermes Agent](#hermes-agent)
   - [Claude Code (`3/7` capabilities, `4/7` with a reviewer)](#claude-code-37-capabilities-47-with-a-reviewer)
   - [Codex (`3/7` capabilities)](#codex-37-capabilities)
+  - [Antigravity CLI (`3/7` capabilities)](#antigravity-cli-37-capabilities)
   - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
   - [What runs in each setup](#what-runs-in-each-setup)
   - [See what a session did with `modulator summary`](#see-what-a-session-did-with-modulator-summary)
@@ -42,7 +43,7 @@ modulator init --dry-run   # show the config without writing it
 modulator init
 ```
 
-It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `claude`, `codex`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
+It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `claude`, `codex`, `agy`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
 
 ```json
 {
@@ -179,6 +180,16 @@ CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
 
 Codex asks you to review the hooks at the first start. Trust them there before you use `codex exec`, which skips untrusted hooks without a message. In the `build` role, a finish is held while a required check is open. See the [Codex adapter guide](./adapters/codex-adapter.md).
 
+### Antigravity CLI (`3/7` capabilities)
+
+`modulator init` prints two commands. The first adds a small plugin to `agy`, and the second starts a build:
+
+```sh
+AGY_MODULATOR_ROLE=build agy
+```
+
+The plugin runs in every `agy` session. Without the variable, a session gets only the safety and recovery rules. In the `build` role, a finish is held while a required check is open. See the [Antigravity CLI adapter guide](./adapters/agy-adapter.md).
+
 ### OpenCode (`2/7` capabilities, headless)
 
 Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL. OpenCode 1.x does not support `change_output`, `refuse_finish` or `isolated_review`, so the plugin turns the bundled rules that need them off and names them when it starts. In particular, nothing holds a `build` open until its checks pass:
@@ -208,6 +219,7 @@ If you name a stack with `MODULATOR_STACK` on 1.x, activation stops when that st
 | `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.3.0-rc.4`, headless | Self-review, optional second look and witness check, held finishes |
 | Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review, second look and witness check only if you turn them on |
 | Codex with the hooks and the `build` role | Workspace facts, help after failed commands, reminders, refused searches, stack checks, held finishes, and reviews if you choose a reviewer. It cannot shorten output. | `0.180.0` | Held finishes |
+| Antigravity CLI with the plugin and the `build` role | Workspace facts, help after failed calls, reminders, refused searches, stack checks and held finishes. It cannot shorten output or review a build. | `1.6.4` | Held finishes |
 | Hermes Agent with the `build` role | Workspace facts, reminders, shorter long output, refused searches, stack checks, held finishes and self-review | `1.1.1` | Self-review, held finishes |
 | OpenCode 1.x with `MODULATOR_ROLE=build` | Workspace facts, help after failed calls, reminders and refused searches outside the project. It does not mention tests that start to fail, and it cannot hold a finish or shorten output. | `1.18.31`, `opencode run` | None |
 | OpenCode 2.x with `MODULATOR_ROLE=build` | The same as 1.x, and shorter long output, stack checks and held finishes | `2.6.7` | Held finishes |

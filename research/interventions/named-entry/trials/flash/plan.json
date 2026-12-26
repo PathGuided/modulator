@@ -1,0 +1,40 @@
+{
+  "id": "flash",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Information foraging",
+  "mechanism": "Show only the explicitly requested existing manifest entry. Hold sparse editor, output shape, grading and task fixed.",
+  "hypothesis": "A named precedent retains every full-input success and saves >=25% per correct edit.",
+  "trigger": "A request names one existing key and one new sibling.",
+  "arms": {
+    "full": "All of package.json.",
+    "named": "One named entry nested under its field."
+  },
+  "primary": [
+    "full",
+    "named"
+  ],
+  "tasks": [
+    "bridge",
+    "addon",
+    "stack",
+    "contract",
+    "parse",
+    "trace",
+    "runner",
+    "publish",
+    "check",
+    "verify"
+  ],
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 410563,
+  "settings": "OpenRouter, pinned Meta and Tencent respectively, no fallback. Low reasoning, 4096 maximum output tokens, temperature 0.3. Three workers, one fresh call per assignment, no retries.",
+  "budgetUsd": 0.02,
+  "source": "Fresh sibling requests on the same public file after the interrupted package trial. Only Flash, no reuse of earlier jobs. See flash.mjs. Select the same named-entry policy before observing new replies.",
+  "outcome": "Exact parsed JSON final file in disposable directory vs hand-authored target. P pass, F wrong, I invalid, C cutoff. Count total charges per pass including failures, gains and losses, and cheaper joint passes.",
+  "decision": "Advance per model with >=9 named passes, no losses or extra wrong edits, >=25% lower model spend per pass and >=7 cheaper joint passes. Stop on billing, provider, transport or budget errors. No activation.",
+  "limits": "All tasks name a valid entry and a fresh key. One public file, hypothetical changes, one draw per task and arm. No file existence, execution or package integration checks. No unrelated arm in this follow-up."
+}

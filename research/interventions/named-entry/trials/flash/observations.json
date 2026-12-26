@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-26",
+  "planHash": "84652660d7a017c2ed724d3d05ffbc95e50d02e4e628c8a8e190990e0f62be9e",
+  "outcomes": [
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"stack","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000112778,"input":910,"output":576,"ms":3398},"usd":0.000112778,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"check","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000142881,"input":903,"output":792,"ms":5088},"usd":0.000142881,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"trace","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000070482,"input":111,"output":474,"ms":3499},"usd":0.000070482,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"parse","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000061806,"input":112,"output":412,"ms":3934},"usd":0.000061806,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"runner","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0000728775,"input":898,"output":295,"ms":3479},"usd":0.0000728775,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"verify","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000073362,"input":113,"output":494,"ms":3793},"usd":0.000073362,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"publish","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000223242,"input":100,"output":1564,"ms":9187},"usd":0.000223242,"mark":"F"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"check","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0000890285,"input":107,"output":607,"ms":3758},"usd":0.0000890285,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"stack","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0000495805,"input":128,"output":321,"ms":2924},"usd":0.0000495805,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"runner","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0000414695,"input":105,"output":269,"ms":2480},"usd":0.0000414695,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"trace","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0001375775,"input":900,"output":755,"ms":4797},"usd":0.0001375775,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"addon","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0001198035,"input":906,"output":627,"ms":4824},"usd":0.0001198035,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"addon","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000043821,"input":120,"output":282,"ms":2504},"usd":0.000043821,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"parse","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000081553,"input":901,"output":356,"ms":2501},"usd":0.000081553,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"publish","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000441655,"input":897,"output":2920,"ms":15382},"usd":0.000441655,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"contract","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0001081015,"input":106,"output":743,"ms":4818},"usd":0.0001081015,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"bridge","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0001354345,"input":903,"output":739,"ms":4447},"usd":0.0001354345,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"bridge","arm":"named","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.000049582,"input":116,"output":324,"ms":3393},"usd":0.000049582,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"contract","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0002784995,"input":896,"output":1759,"ms":11207},"usd":0.0002784995,"mark":"P"},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"verify","arm":"full","call":{"provider":"Tencent","model":"tencent/hy4.1-flash","usd":0.0001630425,"input":905,"output":935,"ms":5437},"usd":0.0001630425,"mark":"P"}
+  ]
+}

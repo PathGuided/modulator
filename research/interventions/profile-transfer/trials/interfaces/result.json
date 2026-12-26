@@ -1,0 +1,92 @@
+{
+  "planHash": "3ad3a752b460fcb1d98e8f812f7a84889e814849f32cad6679ec1fec4aea1431",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "either",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "own",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "other",
+      "marks": "PPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "both",
+      "marks": "PPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "never",
+      "marks": "PPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "either",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "own",
+      "marks": "PPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "other",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "both",
+      "marks": "PPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "never",
+      "marks": "PPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "finding": "Ember chose the same interfaces under both policies. Flash lost one pass and paid more per success when restricted to its own pilot winners.",
+  "next": "Use source successes to nominate additional target tests. Collect new target evidence before changing defaults.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Both selected the same four tools and passed all 60 assignments.",
+      "next": "Use source successes to nominate additional target tests. Collect new target evidence before changing defaults."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Own 59/60 versus 60/60 shared. Cost per pass rose 64.7%.",
+      "next": "Use source successes to nominate additional target tests. Collect new target evidence before changing defaults."
+    }
+  }
+}
