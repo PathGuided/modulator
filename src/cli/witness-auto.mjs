@@ -1,5 +1,5 @@
-// `modulator init --witness auto`: choose a witness of another model family among the models that this
-// computer can already use. Pi's files and the environment also hold credentials. Only names and the
+// `modulator init --witness auto` and `modulator witness`: choose a witness among the models that this
+// computer can already use, for `init` one of another family than the build's. Pi's files and the environment also hold credentials. Only names and the
 // presence of a credential leave the functions that read them, never a value.
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -136,6 +136,10 @@ function inCatalog(name, catalog) {
   return catalog.filter((other) => pattern.test(other)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1) ?? null;
 }
 
+/** The models to try from one provider, the preferred ones first. */
+const candidatesOf = ({ name, preferred, listed }, catalog) =>
+  [...preferred.map((id) => inCatalog(`${name}/${id}`, catalog)), ...listed].filter(Boolean);
+
 /** The model that builds use, as far as the configuration tells. */
 function findBuildModel(env, configured, harnesses) {
   const settings = fromPiFile(env, 'settings.json', ({ defaultProvider, defaultModel }) => ({ provider: defaultProvider, model: defaultModel }), {});
@@ -174,9 +178,9 @@ export async function chooseWitness({ env = process.env, harnesses, loadCatalog 
   }
 
   const catalog = harnesses.includes('pi') ? await loadCatalog() : null;
-  for (const { name, preferred, listed } of configured) {
-    const candidates = [...preferred.map((id) => inCatalog(`${name}/${id}`, catalog)), ...listed].filter(Boolean);
-    const model = candidates.find((candidate) => {
+  for (const provider of configured) {
+    const { name, listed } = provider;
+    const model = candidatesOf(provider, catalog).find((candidate) => {
       const family = modelFamily(candidate);
       return family && family !== build.family && candidate !== build.model;
     });
@@ -190,4 +194,19 @@ export async function chooseWitness({ env = process.env, harnesses, loadCatalog 
     ].filter(Boolean).join(' '), checked);
   }
   return choice('self', `The providers with a credential (${configured.map(({ name }) => name).join(', ')}) offer no known model of another family than ${build.family ?? 'the build\'s'}, ${own}. Add a second model family for a stronger check.`);
+}
+
+/**
+ * Choose the model for `modulator witness`, which does not know what model made the change. It is the first one from
+ * a provider that has a credential, or null. The result names no credential.
+ */
+export async function chooseStandaloneWitness({ env = process.env, loadCatalog = loadPiCatalog }) {
+  const configured = listConfigured(env);
+  if (!configured.length) return { model: null, reason: "No provider with a credential was found in Pi's configuration or the environment." };
+  const catalog = await loadCatalog();
+  for (const provider of configured) {
+    const [model] = candidatesOf(provider, catalog);
+    if (model) return { model, reason: `${provider.name} has a credential. A model of another family than the one that made the change gives a stronger check.` };
+  }
+  return { model: null, reason: `The providers with a credential (${configured.map(({ name }) => name).join(', ')}) have no model that Modulator knows.` };
 }

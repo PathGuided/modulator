@@ -2,6 +2,7 @@
 // Pure-ESM CLI for PathGuided Modulator (`modulator`, alias `pi-modulator`).
 // Subcommands:
 //   init       — Detect stacks and harnesses, write `.modulator/config.json`, and print how to start.
+//   witness    — Let another model test a change in any Git checkout with probes that Modulator runs again.
 //   summary    — Show what Modulator did in the latest session.
 //   detectors  — List all trusted detectors with events, params schema, expect support, and facts.
 //   transforms — List all built-in transforms with targets and params schema.
@@ -88,6 +89,7 @@ import {
 } from '../replay/index.mjs';
 import { checkInitFlags, cmdInit } from './init.mjs';
 import { cmdSummary } from './session-summary.mjs';
+import { cmdWitness } from './witness.mjs';
 
 const HELP_TEXT = `modulator — PathGuided Modulator CLI (alias: pi-modulator)
 
@@ -115,6 +117,25 @@ Commands:
                                and a .bak copy, and refuses a file inside the project
         --dry-run              Show the changes without writing any file
         --force                Replace an existing project config that differs
+        --json                 Emit structured JSON output
+
+  witness (--spec <path> | --prompt <text>) [options]
+      Check a finished change against its task, in any Git checkout and with any coding agent. Another
+      model writes probes in a disposable copy, and Modulator reports only those that fail again in a
+      fresh copy. Needs Pi on PATH to run the model, which its provider bills. The checkout and its
+      index stay as they are. Exit code 0: no violation found, or no change. 1: a probe failed.
+      2: wrong options, or a model did not finish its check.
+      Options:
+        --spec <path>          File with the task or specification
+        --prompt <text>        Task as text. With --spec, it comes before the file
+        --model <provider/model[:thinking][,model2]|auto> One or two models (default: MODULATOR_WITNESS, then
+                               witness_models in ~/.config/modulator/config.json, then auto). "auto" takes
+                               a model from a provider that you have credentials for
+        --base <git-ref>       Check everything that differs from this commit (default: HEAD, so only
+                               uncommitted changes)
+        --cwd <dir>            Directory in the checkout (default: cwd; --repo also works)
+        --timeout-ms <ms>      Time limit for the whole check (default: 10 minutes for each model's search)
+        --save-probes <dir>    Keep the failing probes in this directory, which must be outside the checkout
         --json                 Emit structured JSON output
 
   summary [options]
@@ -333,6 +354,7 @@ const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
 const commands = {
   init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'witness', 'write-user-config', 'dry-run', 'force'],
+  witness: [1, 'spec', 'prompt', 'model', 'base', 'cwd', 'timeout-ms', 'save-probes'],
   summary: [1, 'session', 'file', 'records-dir'],
   detectors: [1],
   transforms: [1],
@@ -2474,6 +2496,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
 
   try {
     if (command === 'init') return await cmdInit(flags, out);
+    if (command === 'witness') return await cmdWitness(flags, out);
     if (command === 'summary') return cmdSessionSummary(flags, out);
     if (command === 'detectors') return cmdDetectors(flags, out);
     if (command === 'transforms') return cmdTransforms(flags, out);

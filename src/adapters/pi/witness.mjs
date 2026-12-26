@@ -480,7 +480,7 @@ function codeBlock(text) {
 }
 
 /** The end of the output, where runners print what failed. */
-function failureOutput({ run }, max) {
+export function failureOutput({ run }, max) {
   const text = cleanBlock(run.output);
   const how = run.status === 'timeout' ? 'It did not end within the time limit.' : `It failed with ${run.code === null ? 'a signal' : `exit code ${run.code}`}.`;
   if (!text) return `${how} There was no output.`;

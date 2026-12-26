@@ -4,6 +4,7 @@ Reference for the `modulator` CLI (`pi-modulator` remains installed as an alias)
 
 **Contents**
 - [Local CLI (`modulator`)](#local-cli-modulator)
+- [Standalone witness check (`modulator witness`)](#standalone-witness-check-modulator-witness)
 - [Authoring and validating `.modulator/` rule packs](#authoring-and-validating-modulator-rule-packs)
 - [Distilling and evaluating candidate rules locally](#distilling-and-evaluating-candidate-rules-locally)
 - [Managing pack approvals](#managing-pack-approvals)
@@ -37,6 +38,39 @@ modulator scorecard --markdown
 ```sh
 modulator replay docs/pg17-sysver/index.html --run vanilla-1 --verify-determinism --scorecard
 ```
+
+## Standalone witness check (`modulator witness`)
+
+`modulator witness` runs the [witness check](#witness-check-in-pi) once on a change in a Git checkout. It needs no session, hook or project setup, so it also works after a build in OpenCode, Hermes Agent, Codex, Cursor or Aider, in a script and in CI. Another model writes probes in a disposable copy of the project. Modulator runs each probe again in a fresh copy and reports only those that fail there too.
+
+```sh
+modulator witness --spec spec.md                                   # uncommitted changes
+modulator witness --prompt "Return 0 for an empty list" --model provider/model-a,other-provider/model-b
+modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)" --json > witness.json
+modulator witness --spec spec.md --save-probes /tmp/probes         # keep the failing probes
+```
+
+| Option | Purpose |
+| --- | --- |
+| `--spec <path>`, `--prompt <text>` | The task that the change must meet. At least one is required. With both, the prompt comes first. |
+| `--model <model[,model]\|auto>` | One or two `provider/model[:thinking]` names. Each checks the same change. |
+| `--base <git-ref>` | Check everything that differs from this commit, committed or not. The default is `HEAD`, so only uncommitted changes count. |
+| `--cwd <dir>` | A directory in the checkout. The check always covers the whole repository. `--spec` and `--save-probes` stay relative to the current directory. |
+| `--timeout-ms <ms>` | Time limit for the whole check. Without it, each model's search has [the usual limit](#cross-harness-settings) of ten minutes. |
+| `--save-probes <dir>` | Keep the failing probes in this directory, which must be outside the checkout. Existing files stay. If the report names a path in the repository for a probe, copy it there before you run its command. |
+| `--json` | Print one JSON object on stdout: `ok`, `status` (`pass`, `fail`, `no-change` or `error`), `root`, `base_sha`, `models`, `checks`, `witnesses`, `cost_usd` and `elapsed_ms`, with `saved_probes` and `error` if they apply. `cost_usd` is `null` if a cost is not known. Wrong option names are reported on stderr only. |
+
+**Models.** The first of these that is set decides: `--model`, `MODULATOR_WITNESS`, `witness_models` in [your own config](#your-own-defaults-for-pi), then `auto`. `auto` takes a model from a provider that has a credential in Pi's configuration or the environment, and prints its name. It does not know which model made the change, so name one of another family if you can. `self` is an error, because there is no build model.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | No probe failed, or there is no change to check. |
+| `1` | At least one probe failed again in a fresh copy, even if another model did not finish. |
+| `2` | The check is not complete: wrong options, no Git checkout, no usable model, or a model that failed or ran out of time. |
+
+**On a branch**, use the merge base as in the example. With `--base main`, commits that `main` got later look like changes that the branch removed. In CI, fetch enough history for the merge base, for example with `fetch-depth: 0` in `actions/checkout`.
+
+The command needs `pi` on `PATH`, because Pi runs the models. The [cost, limits and safety notes](#witness-check-in-pi) of the check in Pi apply: each provider bills several requests and receives the task and the files that its model reads, and the copies are not a sandbox. In CI, do not run it on changes from people you do not trust. The checkout and its Git index stay as they are. The failing probes are evidence to compare with the specification, and a pass does not prove that the change is correct.
 
 ## Authoring and validating `.modulator/` rule packs
 
@@ -211,7 +245,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `MODULATOR_STACK` | `PI_MODULATOR_STACK`, `DSH_MODULATOR_STACK`, `OPENCODE_MODULATOR_STACK` | `--modulator-stack <names\|none>` | [detected](#automatic-stack-packs) | Enable comma-separated bundled stack packs (e.g. `typescript-node,elixir`), or `none`. |
 | `MODULATOR_DISABLE_RULES` | `PI_MODULATOR_DISABLE_RULES`, `DSH_MODULATOR_DISABLE_RULES`, `OPENCODE_MODULATOR_DISABLE_RULES` | *(config / env)* | *(none)* | Disable comma-separated rule IDs after pack resolution, in addition to `disabled_rules` in `.modulator/config.json`. |
 | `MODULATOR_STATE_DIR` | `PI_MODULATOR_STATE_DIR`, `DSH_MODULATOR_STATE_DIR`, `OPENCODE_MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
-| `MODULATOR_WITNESS` | `PI_MODULATOR_WITNESS`, `DSH_MODULATOR_WITNESS`, `CLAUDE_MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-defaults-for-pi), otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. |
+| `MODULATOR_WITNESS` | `PI_MODULATOR_WITNESS`, `DSH_MODULATOR_WITNESS`, `CLAUDE_MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-defaults-for-pi), otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. [`modulator witness`](#standalone-witness-check-modulator-witness) reads the shared variable and your own config, and does not accept `self`. |
 | `MODULATOR_WITNESS_TIMEOUT_MS` | `PI_MODULATOR_WITNESS_TIMEOUT_MS`, `DSH_MODULATOR_WITNESS_TIMEOUT_MS`, `CLAUDE_MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
 | `MODULATOR_USER_CONFIG` | — | *(env only)* | `~/.config/modulator/config.json` | Use another file for [your own defaults](#your-own-defaults-for-pi) in Pi, `dsh` and Claude Code. An empty value uses none. |
 | `MODULATOR_SHADOW=1` | — | — | `0` | Observe proposed actions without injecting messages or blocking calls (`silent` in v2, `shadow` in v1). |
@@ -246,7 +280,7 @@ To use the same models in every session, put them in `~/.config/modulator/config
 }
 ```
 
-All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. `self` stands for the build's own model. **It turns on the billed witness check for each `build` in Pi, [`dsh`](adapters/dsh-adapter.md#witness-check) and [Claude Code](adapters/claude-code-adapter.md#witness-check).** Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`; `dsh` and Claude Code ignore those two. OpenCode and `modulator-harness` do not read this file.
+All settings are optional. `witness_models` is an array or a comma-separated string with one or two models. `self` stands for the build's own model. **It turns on the billed witness check for each `build` in Pi, [`dsh`](adapters/dsh-adapter.md#witness-check) and [Claude Code](adapters/claude-code-adapter.md#witness-check).** [`modulator witness`](#standalone-witness-check-modulator-witness) reads it too. Only Pi reads `second_look_model`, which turns the second look on for each `build`, and `review_model`; `dsh` and Claude Code ignore those two. OpenCode and `modulator-harness` do not read this file.
 
 A command-line flag or plugin option comes first, then the variable of the harness, such as `PI_MODULATOR_WITNESS`, the shared `MODULATOR_*` variable, and this file. An empty variable means no model, so you can turn the witness check off for one session:
 
