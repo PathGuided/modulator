@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **108** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **110** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 37 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 51 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 53 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
-| **Total logged trials** | **225** | 27 offline · 106 decision · 75 build · 0 holdout · 17 notes |
-| **Recorded trial spend** | **$38.38** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **227** | 27 offline · 108 decision · 75 build · 0 holdout · 17 notes |
+| **Recorded trial spend** | **$38.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (37)
 
@@ -66,7 +66,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (51)
+## Held / Mixed / Needs Follow-Up (53)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -88,7 +88,9 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [adjoint-roundtrip-fuzz](interventions/adjoint-roundtrip-fuzz/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Round-trip fuzzing passed 16/40 jobs versus 13/40 for each control. |
 | [assay-spiking](interventions/assay-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Spike feedback left all 22 oracle grades unchanged. |
 | [back-translation](interventions/back-translation/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Blinded back-translation did not clear the advancement thresholds over matched two-call double-direct review on the 4 tested routes (222 pinned calls… |
+| [bounded-falsification-budget](interventions/bounded-falsification-budget/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Single-call depth-bounded falsification (BMC(k = 3)) tests whether an explicit concrete-counterexample stopping rule cures universal-proof reasoning… |
 | [build-closure](interventions/build-closure/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed every case. |
+| [callsite-subcontract-audit](interventions/callsite-subcontract-audit/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Multi-file PR review comparing a Liskov Call-Site Subcontract Matrix against standard PR review and a matched-length Ticket-vs-Diff Hunk Audit across… |
 | [causal-write-observers](interventions/causal-write-observers/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Zero-LLM ES6 Proxy backward causal-write observers test whether augmenting step-t* public innovation residuals with upstream entity write histories o… |
 | [codd-normalization-state](interventions/codd-normalization-state/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | E.F. Codd 3NF/BCNF single-source-of-truth state normalization tests whether eliminating redundant cached counters and deriving summaries via pure rea… |
 | [collision-pair-witness](interventions/collision-pair-witness/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Across 12 stateful candidate builds (9 1-way-green collision-buggy C0 builds + 3 oracle-valid C0 controls; 144 paired assignments / 225 live API call… |

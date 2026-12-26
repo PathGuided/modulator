@@ -1,0 +1,52 @@
+{
+  "id": "multi-file-pr-subcontracts",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Behavioral subtyping and Design by Contract (Liskov & Wing, TOPLAS 1994; Meyer 1992)",
+  "mechanism": "Before rendering a multi-file pull request verdict, build an explicit Liskov Call-Site Subcontract Matrix across all untouched consumer files (worker.js, gateway.js, audit.js) that call or consume values from modified functions in src/core.js—comparing each caller's pre-PR postcondition expectation (undefined-vs-null ES6 defaults, Map key types, tie-break ordering, zero-activity row completeness, defensive cloning vs reference aliasing, accounting field identities) against post-PR diff behavior.",
+  "hypothesis": "On 4-file pull requests where src/core.js satisfies the feature ticket in isolation while silently weakening an implicit postcondition relied upon by one of three untouched consumer modules, constructing a Liskov Call-Site Subcontract Matrix yields >=2 net paired accuracy gains with 0 losses and <=1.35x cost per pass against a matched-length Ticket-vs-Diff Hunk Audit active control.",
+  "trigger": "Single-call multi-file pull request review of a feature ticket, a unified diff on src/core.js, and three untouched repository consumer modules (src/worker.js, src/gateway.js, src/audit.js) without sandbox test execution.",
+  "arms": {
+    "direct": "Standard single-call pull request review of feature ticket, src/core.js unified diff, and untouched consumer files returning JSON {verdict, brokenConsumer}.",
+    "ticket-diff-audit": "Matched-length active control writing a <=250-word Ticket-vs-Diff Hunk Audit checking every hunk of src/core.js against ticket requirements before returning JSON {verdict, brokenConsumer}.",
+    "liskov-callsite-matrix": "Behavioral-subtyping treatment writing a <=250-word Liskov Call-Site Subcontract Matrix comparing pre-PR vs post-PR postconditions at every external call site across worker.js, gateway.js, and audit.js before returning JSON {verdict, brokenConsumer}."
+  },
+  "primary": [
+    "ticket-diff-audit",
+    "liskov-callsite-matrix"
+  ],
+  "tasks": [
+    "ledger-cursor-bug",
+    "ledger-cursor-ok",
+    "artifact-cache-bug",
+    "artifact-cache-ok",
+    "rate-federation-bug",
+    "rate-federation-ok",
+    "circuit-router-bug",
+    "circuit-router-ok",
+    "schema-migrator-bug",
+    "schema-migrator-ok",
+    "escrow-split-bug",
+    "escrow-split-ok"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 642815,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Minimum supported reasoning effort per endpoint so visible audit tables drive verification without multi-file reasoning timeouts: minimal for Meta and Mistral, none for Tencent and DeepSeek. Fresh independent single-turn calls at temperature 0.2, max_tokens 8192, bounded concurrency 2. Enforce live provider attribution and budgetUsd ceiling.",
+  "budgetUsd": 0.25,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Twelve prospective 4-file pull request review tasks across six disjoint repository domains (ledger-cursor, artifact-cache, rate-federation, circuit-router, schema-migrator, escrow-split), balanced 6 buggy (-bug: 2 worker.js, 2 gateway.js, 2 audit.js) and 6 valid (-ok), strictly disjoint from seven scratch calibration repositories. Every 4-file repository is linked and executed together inside node:vm in check.mjs proving -ok passes ticket + all 3 consumers and -bug passes ticket + 2 consumers while breaking uniquely its labeled brokenConsumer.",
+  "outcome": "A pass (P) requires exact JSON verdict ('accept' with brokenConsumer null on -ok PRs; 'reject' with exact brokenConsumer 'worker.js'|'gateway.js'|'audit.js' on -bug PRs). Report passes, false accepts, false rejects, wrong-consumer rejections, invalid replies (I), length cutoffs (C), token usage, and USD per correct verdict across all three arms.",
+  "decision": "Apply pre-registered per-model criteria comparing liskov-callsite-matrix against ticket-diff-audit (minNetGains: 2, minImprovedTasks: 2, maxLosses: 0, maxCostPerPassRatio: 1.35), additionally requiring non-inferiority against direct (passes >= direct.passes) to advance; retire if losses > validGains against ticket-diff-audit; otherwise hold.",
+  "limits": "4-file repositories (~280-360 lines across src/core.js, src/worker.js, src/gateway.js, src/audit.js) where all consumer modules are supplied in context; single draw per task/arm/model (144 calls). Larger repositories require an import/reference search pass (e.g. ripgrep/LSP find-references) to gather external call sites before constructing the Liskov matrix."
+}
