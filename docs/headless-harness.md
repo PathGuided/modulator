@@ -124,7 +124,7 @@ The harness loads the installed Pi as a library (tested with Pi 1.10) and reads 
 
 ## How it works
 
-By default, the model has one tool, `bash`. Each command runs in a new shell with a timeout that the model can set. After each batch of commands, the model sees the turn, context size, cost and time used. The conversation is stored in `transcript.json`, and the model can edit that file to remove content it no longer needs. There is no automatic compaction.
+By default, the model has one tool, `bash`. Each command runs in a new shell with a timeout that the model can set. After each batch of commands, the model sees the turn, context size, cost and time used. The conversation is stored in `transcript.json`, and the model can edit that file to remove content it no longer needs. When the conversation nearly fills the context window, the harness [shortens it](#long-sessions).
 
 With `--pi-tools`, the model also gets `read`, `edit` and `write` from the installed Pi, with Pi's descriptions, limits and error messages. Modulator handles these calls as it does in Pi. Reviews, including self-reviews, get `read` but not `edit` or `write`, as in Pi. They still have `bash`.
 
@@ -141,6 +141,37 @@ By default, an active build needs a passing self-review of its current changes, 
 Each review is told to read every changed and new file in full and to keep going after its first finding, to check exact values, names, error paths and empty or missing cases against the request even when an existing helper or test accepts something else, to follow changed values to their callers and see how limits, ordering, retries, cancellation and filtering combine, and to report only concrete defects as blocking.
 
 The builder gets what the reviewer reported for each finding: the summary and, when given, the evidence, the harm, the suggested correction and further detail. Long text is cut and marked, and every finding keeps its number.
+
+## Long sessions
+
+When the conversation reaches 80% of the model's context window, the harness shortens it and the build continues. It also does this once when the provider refuses a request because it is too long. Reviews work the same way.
+
+First, the model writes a note to itself: which requirements are done and what shows it, decisions the spec left open, approaches it rejected, and its next step. This costs one extra request, which counts toward `--budget`. After a refusal there is no room for it. The conversation then contains:
+
+| Part | What the model sees |
+|---|---|
+| The spec | Every word, unchanged. |
+| Messages from you in a [continued session](#continue-a-session) | Every word. |
+| What changed | The files that differ from the starting commit, read from Git at that moment. |
+| Older steps | The model's own words, the end of each long thought, and every tool call in order. Results of up to 500 characters stay. Longer ones and the text of edits are removed. |
+| The note | As the model wrote it. |
+| The latest steps | Unchanged, up to 10% of the window or 20,000 tokens. If the last step alone is larger than a quarter of the window, its results are cut in the middle. |
+
+The model is told that the older steps show what it said and did, not how the files are now, and that it must check every requirement of the spec against the code before it reports.
+
+If the older steps grow past a quarter of the window, the oldest tool calls are left out first, then the oldest words of the model. The harness shortens original steps only once, and never summarizes a summary.
+
+Modulator's limits, open finish checks and review count do not change. A rule may repeat a reminder that was removed. The full conversation stays in `events.jsonl`, with a `compaction` event for each time it was shortened.
+
+### Why it works this way
+
+Studies of coding agents informed this design. They used other harnesses and tasks. We have not yet measured its effect on finished builds.
+
+- Summaries lose instructions. In [real coding sessions](https://arxiv.org/abs/2610.31778), rules about how to work and what not to touch were dropped about six times as often as descriptions of what to build. [Keeping such rules apart from the summary](https://arxiv.org/abs/2608.11242) preserved over 90% of them, compared with 17%.
+- Rewording changes decisions. In [an experiment with Pi](https://arxiv.org/abs/2611.38421), an agent kept to its earlier decision in 24 of 35 runs when its own words were kept, and in 13 of 35 with a summary.
+- Knowing the right file is not enough. In [a study of interrupted repairs](https://arxiv.org/abs/2610.31710), summaries kept the file and the code names but lost the progress, and 5% to 64% of repairs failed that succeeded with the full conversation.
+- Plans in summaries are often guesses. In [another study](https://arxiv.org/abs/2610.20927), two thirds of the open tasks that summaries listed had no source in what the agent had seen, so the note must say what was not checked.
+- Dropping old tool output works about as well as summarizing it and costs less, both on [SWE-bench](https://arxiv.org/abs/2508.21433) and on [Terminal-Bench](https://arxiv.org/abs/2609.26779).
 
 ## Second look
 
@@ -234,7 +265,7 @@ The result is printed as JSON and saved as `result.json` in `runs/` under the Mo
 
 Each run also has an `events.jsonl` file in the format of `pi --mode json`, so `modulator replay` can read it. Each self-review has its own file in a `review-N` folder. Compared with Pi:
 
-- It adds `harness_start`, `modulator` (each delivered rule action), `second_look` (with `--second-look`), `witness` (with `--witness`) and `harness_end` (the result).
+- It adds `harness_start`, `modulator` (each delivered rule action), `compaction` (when it [shortens the conversation](#long-sessions)), `second_look` (with `--second-look`), `witness` (with `--witness`) and `harness_end` (the result).
 - It leaves out `message_start`, `message_update`, `tool_execution_*` and `agent_end`.
 
 | Outcome | Exit code | Meaning |

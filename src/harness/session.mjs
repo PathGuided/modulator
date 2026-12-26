@@ -10,6 +10,7 @@ import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
+import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest } from './compaction.mjs';
 import { startModulator } from './modulator.mjs';
 import { SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
@@ -115,7 +116,7 @@ export async function runSession({
   const sessionId = `${role}-${basename(runDir)}`;
   const transcriptPath = join(runDir, 'transcript.json');
   // Pi's `--mode json` events, so tools that read Pi transcripts read these too.
-  // Only `modulator`, `second_look`, `witness`, `harness_start` and `harness_end` are not Pi events.
+  // Only `modulator`, `compaction`, `second_look`, `witness`, `harness_start` and `harness_end` are not Pi events.
   const log = event => appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
   const logMessage = message => log({ type: 'message_end', message });
   const now = () => new Date().toISOString();
@@ -129,8 +130,9 @@ export async function runSession({
   if (role !== 'build') witness = null;
   const reviewReplaced = mode === 'active' && Boolean(witness?.replacesReview);
   let settled = null; // The accepted finish that a second look or witness reopened.
-  const earlierSecondLook = saved?.messages.some(message =>
-    message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(SECOND_LOOK_MARK));
+  const earlierSecondLook = saved?.messages.some(({ role: from, content }) => from === 'user' &&
+    // Shortening the conversation makes it one of several blocks.
+    [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
   async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
     const result = await runSession({
@@ -176,11 +178,14 @@ export async function runSession({
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
   let turn = earlierTurns;
+  let compactedTurns = saved?.compactedTurns ?? 0;
   const withFindings = review => review?.verdict === 'needs-fix' ? { ...review, findings: listFindings(review) } : review;
   // Only an active run gates on a review.
   let lastReview = mode === 'active' ? withFindings(restoredReview) : null;
   let refused = 0;
-  let context = 0;
+  // The size up to the last reply. Results after it are estimated.
+  let context = saved ? estimateTokens(messages) : 0;
+  let shortenAt = compactAt(contextWindow);
   let report = '';
   log({ type: 'harness_start', timestamp: now(), run: { role, model, mode, baseSha, system, ...(saved && { earlierTurns }) } });
   log({ type: 'agent_start' });
@@ -199,6 +204,7 @@ export async function runSession({
     const complete = unanswered ? messages.slice(0, -1) : messages;
     writeFileSync(join(runDir, 'session.json'), JSON.stringify({
       version: SESSION_VERSION, startCommit: baseSha, task, messages: complete, ...(events && { events }),
+      ...(events && compactedTurns && { compactedTurns }),
     }), { mode: 0o600 });
   }
 
@@ -308,6 +314,7 @@ export async function runSession({
         const problem = transcriptProblem(edited, calls.map(call => call.id));
         if (problem) throw new Error(problem);
         messages = edited;
+        context = estimateTokens(messages);
         note = ' | transcript edit applied';
       }
     } catch (error) {
@@ -447,17 +454,60 @@ export async function runSession({
 
   // Pi returns only the last response. Charge and record each provider attempt
   // here so a paid transient failure counts before the next request.
-  async function request() {
+  async function send(conversation) {
     signal.throwIfAborted();
     if (spend.usd >= spend.limit) throw new Error('Spending limit reached before retry.');
-    const reply = await complete({ systemPrompt: system, messages, tools: [BASH_TOOL, ...fileTools.map(tool => tool.declaration)] }, { signal, sessionId });
-    logMessage(reply);
-    controller.onMessageEnd({ message: reply });
+    const reply = await complete({ systemPrompt: system, messages: conversation, tools: [BASH_TOOL, ...fileTools.map(tool => tool.declaration)] }, { signal, sessionId });
     for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) usage[key] += reply.usage?.[key] ?? 0;
     const cost = reply.usage?.cost?.total ?? 0;
     usage.cost.total += cost;
     spend.usd += cost;
     return reply;
+  }
+
+  async function request() {
+    const reply = await send(messages);
+    logMessage(reply);
+    controller.onMessageEnd({ message: reply });
+    return reply;
+  }
+
+  const contextNow = () => context + estimateTokens(messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1));
+
+  /** Replace older steps with a record of them. Returns whether the conversation is shorter now. */
+  async function shorten(reason) {
+    const before = messages;
+    const tokensBefore = contextNow();
+    const spent = spend.usd;
+    let note = '';
+    // Without a reply there is nothing to note. After a refusal there is no room to ask.
+    if (reason === 'threshold' && messages.some(message => message.role === 'assistant')) {
+      const question = { role: 'user', content: noteRequest(role), timestamp: Date.now() };
+      try {
+        const reply = await retry(() => send([...messages, question]), signal);
+        if (!['error', 'aborted'].includes(reply.stopReason)) note = textOf(reply);
+      } catch { /* The record is useful without the note. */ }
+      if (signal.aborted) return false;
+    }
+    // A refusal shows that the real limit is lower than this conversation.
+    const window = reason === 'refused' ? Math.min(contextWindow || Infinity, tokensBefore) : contextWindow;
+    const result = compact(messages, { window, role, note, changed: changedFiles(cwd, baseSha ?? 'HEAD') });
+    if (result) {
+      ({ messages, tokens: context } = result);
+      // A refused request has already started a turn but added no reply.
+      const completed = reason === 'refused' ? turn - 1 : turn;
+      compactedTurns = completed - messages.filter(message => message.role === 'assistant').length;
+      const entries = list => () => list.map(message => ({ type: 'message', message }));
+      // Rules may repeat the reminders that are gone.
+      controller.onSessionCompact({}, { sessionManager: { getEntries: entries(before), buildContextEntries: entries(messages) } });
+      save();
+    }
+    shortenAt = compactAt(contextWindow, contextNow());
+    log({
+      type: 'compaction', timestamp: now(), reason, shortened: Boolean(result), tokens_before: tokensBefore, tokens_after: contextNow(),
+      steps: result?.steps, left_out: result?.leftOut, note, cost_usd: spend.usd - spent,
+    });
+    return Boolean(result);
   }
 
   try {
@@ -470,6 +520,10 @@ export async function runSession({
       }
       if (spend.usd >= spend.limit) return await end('out-of-budget', { reason: `Spending limit of $${spend.limit.toFixed(2)} reached.` });
       if (turn - earlierTurns >= maxTurns) return await end('turn-limit', { reason: `Turn limit reached. New turns: ${maxTurns}.` });
+      if (contextNow() >= shortenAt) {
+        await shorten('threshold');
+        continue; // The note may have reached a limit.
+      }
 
       turn += 1;
       log({ type: 'turn_start' });
@@ -477,6 +531,9 @@ export async function runSession({
       let reply;
       try {
         reply = await retry(request, signal);
+        if (reply.stopReason === 'error' && isTooLong(reply.errorMessage ?? '') && await shorten('refused')) {
+          reply = await retry(request, signal);
+        }
       } catch (error) {
         if (signal.aborted || spend.usd >= spend.limit) continue;
         return await end('error', { reason: error?.message ?? String(error) });

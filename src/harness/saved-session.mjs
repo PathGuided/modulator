@@ -1,6 +1,7 @@
 // Reads a build session that another run saved or a person wrote. The file is
 // untrusted: it is checked before any paid request, and nothing in it is run.
 import { readFileSync, statSync } from 'node:fs';
+import { isRecord } from './compaction.mjs';
 import { boundedCallId, extractCommandFromInput, extractPathFromInput } from '../adapters/pi/pi-hooks.mjs';
 import { captureOutputSummary } from '../adapters/pi/observations.mjs';
 import { SCHEMA_VERSIONS, validateEvent } from '../contracts/index.mjs';
@@ -102,7 +103,7 @@ function readMessages(saved, tools) {
 }
 
 /** Keep the events up to the last retained message. The file may hold a longer session. */
-function readEvents(saved, messages) {
+function readEvents(saved, messages, compactedTurns) {
   if (!Array.isArray(saved)) throw new Error('"events" must be an array.');
   const turnOf = new Map();
   let last = null;
@@ -121,7 +122,9 @@ function readEvents(saved, messages) {
   const failed = new Set(messages.filter(message => message.isError).map(message => message.toolCallId));
   const retained = new Set();
   const retainedTurns = new Set();
-  let turns = 0;
+  // The retained suffix can begin with a text-only finish. No tool event then
+  // tells us its original turn. Ignore the offset if the record was cut too.
+  let turns = compactedTurns;
   for (const message of messages) {
     const calls = callsOf(message);
     if (message.role === 'assistant') turns += 1;
@@ -197,9 +200,14 @@ export function parseSession(session, tools) {
     : isText(content) ? content : content.filter(block => block.type === 'text').map(block => block.text).join('\n');
   if (!task.trim()) throw new Error('The first message has no task.');
   const observed = session.events !== undefined;
+  const compactedTurns = observed && isRecord(messages[1]) ? session.compactedTurns ?? 0 : 0;
+  if (!Number.isSafeInteger(compactedTurns) || compactedTurns < 0 || compactedTurns > Number.MAX_SAFE_INTEGER - messages.length) {
+    throw new Error('"compactedTurns" must be a nonnegative safe turn count.');
+  }
   return {
     startCommit: session.startCommit, task, messages, observed,
-    ...(observed ? readEvents(session.events, messages) : eventsFromMessages(messages)),
+    ...(compactedTurns && { compactedTurns }),
+    ...(observed ? readEvents(session.events, messages, compactedTurns) : eventsFromMessages(messages)),
   };
 }
 
