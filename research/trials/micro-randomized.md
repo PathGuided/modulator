@@ -48,7 +48,7 @@ node research/trials/micro.mjs score "$STUDY/rows.jsonl" batch-calls none
 node --test research/trials/micro.test.mjs
 ```
 
-`rows` expects each session folder to hold `state/ab-build.jsonl` and `state/records/`. It prints one line per decision point with its arm, turn, outcome and `prior`, the number of reminders of that rule already selected for sending in the session. The outcome is `null`, and left out of the rates, when it cannot be read: the session ended inside the window, the expectation was met in the reminder's own turn, or a timeout or cancellation interrupted the window.
+`rows` expects each session folder to hold `state/ab-build.jsonl` and `state/records/`. It prints one line per decision point with its arm, turn, outcome and `prior`, the number of reminders of that rule already selected for sending in the session. The outcome is `null`, and left out of the rates, when it cannot be read: the session ended inside the window, the expectation was met in the reminder's own turn, or a timeout, cancellation or missing observation interrupted the window. An interruption after the deadline leaves the outcome intact. Interrupted records without an interruption turn remain excluded because their timing is unknown.
 
 `score` reports each arm and compares every arm with the base arm.
 

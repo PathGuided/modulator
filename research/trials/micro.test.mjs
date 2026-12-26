@@ -1,6 +1,10 @@
 // Run alone: node --test research/trials/micro.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { computePackDigest, createStubAdapterCapabilities, SCHEMA_VERSIONS, validateRecord } from '../../src/contracts/index.mjs';
+import { createEngine } from '../../src/core/index.mjs';
+import { createDefaultRegistry } from '../../src/detectors/index.mjs';
 import { compare, decisionPoints, score } from './micro.mjs';
 
 const record = (seq, turn, status, observed = null, reason = null) => ({
@@ -43,6 +47,48 @@ test('an interrupted expectation stays unreadable even if the session continues'
     const interrupted = { ...record(10, 5, 'incomplete', null, 'study_withheld'),
       trace: { incomplete_reasons: [reason] } };
     assert.equal(decisionPoints(log, [interrupted])[0].y, null, reason);
+  }
+});
+
+test('only interruptions through the deadline remove a completed batch-calls miss', () => {
+  const universal = JSON.parse(readFileSync(new URL('../../packs/universal/pack.json', import.meta.url)));
+  const pack = {
+    schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'example', layer: 'universal',
+    version: '1.0.0', owner: 'test', rules: universal.rules.filter(r => r.id === 'batch-calls'),
+  };
+  pack.digest = computePackDigest(pack);
+
+  function scoreFinish(turn, finish_status) {
+    const log = [];
+    const engine = createEngine({
+      packs: [pack], registry: createDefaultRegistry(), capabilities: createStubAdapterCapabilities(),
+      microRandomize: {
+        seed: 'study', rules: { 'batch-calls': { arms: { none: null, shipped: true } } },
+        onAssign: row => log.push({ type: 'micro', ...row }),
+      },
+    });
+    let seq = 0;
+    const event = (turn, type, extra) => engine.evaluate({
+      schema_version: SCHEMA_VERSIONS.EVENT, session_id: 's1', phase: 'build-1', role: 'build',
+      model: 'test-model', turn, seq: seq++, type, call_id: null, ...extra,
+    });
+    event(0, 'start');
+    for (let t = 2; t <= 8; t++) {
+      const call = { tool: 'read', turn_call_count: 1, call_id: 'c' + t };
+      event(t, 'tool_call', call);
+      event(t, 'tool_result', { ...call, is_error: false });
+    }
+    event(turn, 'finish', { finish_status, finish_kind: 'stop' });
+    log.push({ type: 'finish', turn });
+    const records = engine.getRecords();
+    for (const record of records) assert.ok(validateRecord(record).ok);
+    return decisionPoints(log, records).find(row => row.turn === 5).y;
+  }
+
+  assert.equal(scoreFinish(9, 'accepted'), 0);
+  for (const status of ['cancelled', 'timeout']) {
+    assert.equal(scoreFinish(8, status), null, status);
+    assert.equal(scoreFinish(9, status), 0, status);
   }
 });
 

@@ -34,8 +34,12 @@ export function decisionPoints(log, records) {
     const end = turn + window;
     const inWindow = sameRule.filter(r => r.opportunity.turn >= turn && r.opportunity.turn <= end);
     // Superseded and interrupted expectations can both be incomplete. Only the latter lose evidence.
-    const unreadable = end > lastTurn || inWindow.some(r =>
-      hasInterruptingReason(r.trace) || r.response.status === 'unknown' || r.response.observed_at_turn === turn);
+    const unreadable = end > lastTurn || inWindow.some(({ trace, response }) => {
+      if (response.observed_at_turn === turn) return true;
+      // A cooldown record can remain open beyond this draw's deadline. Older records lack timing.
+      if (hasInterruptingReason(trace)) return (response.interrupted_at_turn ?? turn) <= end;
+      return response.status === 'unknown';
+    });
     const met = sameRule.some(({ response: { observed_at_turn: at } }) => at > turn && at <= end);
     const prior = sent[rule] ?? 0;
     if (record.decision.status === 'selected') sent[rule] = prior + 1;

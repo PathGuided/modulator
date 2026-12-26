@@ -1639,7 +1639,7 @@ const DELIVERY_ALLOWED = new Set([
 ]);
 const INPUT_REWRITE_ALLOWED = new Set(['before_sha256', 'after_sha256', 'summary']);
 const RESPONSE_ALLOWED = new Set([
-  'status', 'expected_within_turns', 'observed_at_turn',
+  'status', 'expected_within_turns', 'observed_at_turn', 'interrupted_at_turn',
   'turns_after_delivery', 'deadline_turn', 'cleared_finish_gate', 'detail',
 ]);
 const COST_ALLOWED = new Set(['direct', 'total']);
@@ -1861,6 +1861,7 @@ export function validateRecord(record) {
       }
       if (Object.hasOwn(r, 'expected_within_turns')) checkNullableNumber(r.expected_within_turns, 1, Number.MAX_SAFE_INTEGER, true, `${rp}.expected_within_turns`, issues);
       if (Object.hasOwn(r, 'observed_at_turn')) checkNullableNumber(r.observed_at_turn, 0, Number.MAX_SAFE_INTEGER, true, `${rp}.observed_at_turn`, issues);
+      if (Object.hasOwn(r, 'interrupted_at_turn')) checkNullableNumber(r.interrupted_at_turn, 0, Number.MAX_SAFE_INTEGER, true, `${rp}.interrupted_at_turn`, issues);
       if (Object.hasOwn(r, 'turns_after_delivery')) checkNullableNumber(r.turns_after_delivery, 0, Number.MAX_SAFE_INTEGER, true, `${rp}.turns_after_delivery`, issues);
       if (Object.hasOwn(r, 'deadline_turn')) checkNullableNumber(r.deadline_turn, 0, Number.MAX_SAFE_INTEGER, true, `${rp}.deadline_turn`, issues);
       if (Object.hasOwn(r, 'cleared_finish_gate') && typeof r.cleared_finish_gate !== 'boolean') {

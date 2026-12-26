@@ -552,6 +552,7 @@ export function createEngine({
     };
     if (obligationArmed) {
       response.expected_within_turns = expectedWithinTurns ?? null;
+      if (interrupted) response.interrupted_at_turn = event.turn;
       if (deadlineTurn !== null && deadlineTurn !== undefined) {
         response.deadline_turn = deadlineTurn;
       }
