@@ -70,7 +70,7 @@ modulator init             # write .modulator/config.json and print the start co
 modulator summary          # after a session: held finishes, reviews and spend
 ```
 
-`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, Hermes Agent, OpenCode or Claude Code. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
+`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, Hermes Agent, OpenCode, Claude Code or Codex. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
 
 For a check by another model, start with the [witness check](#review-by-another-model): the model writes probes against the finished build, and Modulator runs them itself. Let `init` choose the model and save it once, and every `build` in Pi, `dsh` and Claude Code uses it:
 
@@ -129,13 +129,14 @@ Inspect or change behavior at any time:
 /modulator off                  # Disable all modulation hooks for the session
 ```
 
-### 4. Run in DeepSeek Harness (`dsh`), Hermes Agent, Claude Code or OpenCode
+### 4. Run in DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex or OpenCode
 
-These adapters live in this repository with zero runtime npm dependencies: plugins for `dsh` and OpenCode (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and hooks for Claude Code (`src/adapters/claude-code/hook.mjs`). They accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
+These adapters live in this repository with zero runtime npm dependencies: plugins for `dsh` and OpenCode (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and hooks for Claude Code and Codex (`src/adapters/claude-code/hook.mjs` and `src/adapters/codex/hook.mjs`). They accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
 - **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`5/7` capabilities). An active build can start a billed review. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it.
 - **[Hermes Agent adapter guide](docs/adapters/hermes-adapter.md)** (`5/7` capabilities). Hermes can ask for another turn after file edits and review a build once.
 - **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `4/7` on OpenCode 2.x)
 - **[Claude Code adapter guide](docs/adapters/claude-code-adapter.md)** (`3/7` capabilities, `4/7` with a reviewer). Reviews are off by default.
+- **[Codex adapter guide](docs/adapters/codex-adapter.md)** (`3/7` capabilities). It has no model review.
 - **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
 
 ### 5. Run one unattended build or review (experimental)
@@ -252,7 +253,7 @@ A `build` can use one model for its isolated review and another for a second loo
 | [Claude Code](docs/adapters/claude-code-adapter.md#witness-check) | Off until you choose a reviewer | `CLAUDE_MODULATOR_REVIEW_MODEL` | `CLAUDE_MODULATOR_SECOND_LOOK` | `CLAUDE_MODULATOR_WITNESS` | `witness_models` |
 | [`modulator-harness`](docs/headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` or `MODULATOR_WITNESS` | Nothing |
 
-Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode has none of these checks. After a build in either, run [`modulator witness`](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) for a standalone witness check. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
+Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode and Codex have none of these checks. After a build in any of the three, run [`modulator witness`](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) for a standalone witness check. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
 
 [Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. `dsh`, Claude Code and `modulator witness` use `witness_models` from this file too, and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
 
@@ -301,7 +302,7 @@ To mine recurring failures from existing transcripts and test whether a candidat
 
 ## Harness Support and Extensibility
 
-Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2|hermes|claude-code>`.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex>`.
 
 | Harness | Surface | Capabilities (`7`) | Default Universal Pack Compatibility |
 | --- | --- | --- | --- |
@@ -311,6 +312,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | **[OpenCode](docs/adapters/opencode-adapter.md)** (`1.18.31`) | Headless `opencode run` plugin | **2 / 7** (`tell`, `refuse_call`) | 10/23 universal rules activate out of the box; output-rewrite, finish-refusal, and review rules are off. The three time-limit rules turn themselves off, because OpenCode already limits commands. |
 | **[OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x)** (`2.6.7`) | Terminal UI and `opencode run` plugin | **4 / 7** (`tell`, `change_output`, `refuse_call`, `refuse_finish`) | 17/23 universal rules activate out of the box; the review rule is off. The three time-limit rules turn themselves off. |
 | **[Claude Code](docs/adapters/claude-code-adapter.md)** (`2.1.358`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`), **4 / 7** with a configured reviewer (`isolated_review`) | 14/23 universal rules activate out of the box, 15 with a reviewer, plus the stack packs. The time-limit and long-output rules turn themselves off, because Claude Code already limits both. |
+| **[Codex](docs/adapters/codex-adapter.md)** (`0.180.0`) | Lifecycle hooks | **3 / 7** (`tell`, `refuse_call`, `refuse_finish`) | 13/23 universal rules activate out of the box, plus the stack packs. The review rule is off, and the time-limit and long-output rules turn themselves off. |
 
 In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
 
@@ -335,7 +337,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 | **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, `MODULATOR_*` env vars, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
 | **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and rule-by-rule guides for [Universal](packs/universal/README.md), [TypeScript on Node](packs/stack/typescript-node/README.md), and [Elixir](packs/stack/elixir/README.md). |
 | **[Headless Harness (experimental)](docs/headless-harness.md)** | Set up `modulator-harness`, build from a spec or review a pull request unattended, and read the results. |
-| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [Hermes guide](docs/adapters/hermes-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), [Claude Code guide](docs/adapters/claude-code-adapter.md), and adding new harness adapters. |
+| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [Hermes guide](docs/adapters/hermes-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), [Claude Code guide](docs/adapters/claude-code-adapter.md), [Codex guide](docs/adapters/codex-adapter.md), and adding new harness adapters. |
 | **[Evaluation Protocols](docs/evaluation/README.md)** | Evidence hierarchy, [blind holdout contract](docs/evaluation/grader-and-holdout-contract.md), [timing & frontier protocol](docs/evaluation/timing-and-frontier-protocol.md), and [TypeScript stack plan](docs/evaluation/typescript-node-stack-eval.md). |
 | **[Examples & PG17 Replay](examples/README.md)** | [PostgreSQL 17 write-up & 3-command local grader](examples/pg17-sysver/README.md), [v2 offline replay analysis](docs/replay/pg17-v2-replay.md), and custom `tasks.json` setup. |
 | **[Archived v0.1 Compatibility](docs/v1-compatibility.md)** | Running legacy `pathguided-modulator-profile/v1` profiles (`deepseek-official-v2`, `deepseek-isoquant-v2`) in Pi. |

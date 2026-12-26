@@ -2,6 +2,7 @@
 // Claude Code hook command for Modulator. Claude Code starts it once per lifecycle event, with the event
 // as JSON on stdin, and reads the answer as JSON from stdout. It always exits 0: an answer of `{}`
 // changes nothing, and is also the answer to a malformed event or an internal error.
+// Codex sends almost the same events, so its adapter (`../codex/`) runs this code with its own `host`.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
@@ -56,6 +57,20 @@ const MAX_PROMPTS = 50;
 const MAX_PROMPT_CHARS = 20_000;
 const MAX_TRANSCRIPT_BYTES = 32 * 1024 * 1024;
 
+/** What differs between the hosts that run these hooks. */
+export const CLAUDE_CODE_HOST = Object.freeze({
+  id: 'claude-code',
+  name: 'Claude Code',
+  envPrefix: 'CLAUDE_MODULATOR',
+  modelChecks: true, // Reviews and the witness check.
+  disabledRules: claudeCodeDisabledRules,
+  projectDir: (env) => env.CLAUDE_PROJECT_DIR,
+  /** Capabilities that depend on the session. */
+  sessionCapabilities: () => ({}),
+  /** The payload as Claude Code events. One Codex patch gives one event for each file. */
+  readEvents: (payload) => [payload],
+});
+
 /** A setting that the user must correct. The hook then stops the session's work instead of ignoring it. */
 class ActivationError extends Error {}
 
@@ -69,31 +84,32 @@ function parseMode(raw, name) {
   return value;
 }
 
-/** Read the settings. A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. */
-export function resolveHookConfig(env = process.env) {
-  const pick = (name) => pickEnv(env, `CLAUDE_MODULATOR_${name}`, `MODULATOR_${name}`);
+/** Read the settings. A variable of the host, such as `CLAUDE_MODULATOR_ROLE`, replaces the shared `MODULATOR_*` one. */
+export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST) {
+  const own = (name) => `${host.envPrefix}_${name}`;
+  const pick = (name) => pickEnv(env, own(name), `MODULATOR_${name}`);
   const role = String(pick('ROLE') ?? '').trim().toLowerCase() || 'chat';
   if (!['chat', 'build', 'ambient'].includes(role)) {
-    throw new ActivationError(`Invalid CLAUDE_MODULATOR_ROLE "${pick('ROLE')}". Use chat or build. Reviews start from the build role.`);
+    throw new ActivationError(`Invalid ${own('ROLE')} "${pick('ROLE')}". Use chat or build.${host.modelChecks ? ' Reviews start from the build role.' : ''}`);
   }
-  const rawMax = env.CLAUDE_MODULATOR_MAX_FINISH_REFUSALS?.trim();
+  const rawMax = env[own('MAX_FINISH_REFUSALS')]?.trim();
   const maxFinishRefusals = rawMax ? Number(rawMax) : DEFAULT_MAX_FINISH_REFUSALS;
   if (!Number.isInteger(maxFinishRefusals) || maxFinishRefusals < 0 || maxFinishRefusals > HOST_MAX_FINISH_REFUSALS) {
-    throw new ActivationError(`CLAUDE_MODULATOR_MAX_FINISH_REFUSALS must be a whole number from 0 to ${HOST_MAX_FINISH_REFUSALS} (got "${rawMax}").`);
+    throw new ActivationError(`${own('MAX_FINISH_REFUSALS')} must be a whole number from 0 to ${HOST_MAX_FINISH_REFUSALS} (got "${rawMax}").`);
   }
-  const stopSeconds = Number(env.CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS?.trim() || DEFAULT_STOP_TIMEOUT_SECONDS);
+  const stopSeconds = Number(env[own('STOP_TIMEOUT_SECONDS')]?.trim() || DEFAULT_STOP_TIMEOUT_SECONDS);
   if (!(stopSeconds >= 60 && stopSeconds <= 24 * 3600)) {
-    throw new ActivationError(`CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS must be from 60 to 86400 (got "${env.CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS}").`);
+    throw new ActivationError(`${own('STOP_TIMEOUT_SECONDS')} must be from 60 to 86400 (got "${env[own('STOP_TIMEOUT_SECONDS')]}").`);
   }
-  let review;
+  let review = { review: null, secondLook: null };
   try {
-    review = resolveReviewConfig(env);
+    if (host.modelChecks) review = resolveReviewConfig(env);
   } catch (error) {
     throw new ActivationError(error.message);
   }
   return {
     role: role === 'ambient' ? 'chat' : role,
-    autoBuild: env.CLAUDE_MODULATOR_AUTO_BUILD?.trim() === '1',
+    autoBuild: env[own('AUTO_BUILD')]?.trim() === '1',
     mode: parseMode(pick('MODE'), 'MODULATOR_MODE'),
     stateDir: resolve(pick('STATE_DIR')?.trim() || defaultStateDir()),
     stacks: parseStackChoice(pick('STACK')),
@@ -141,9 +157,9 @@ function withReviewRules(loaded, cfg) {
 }
 
 // The CLI and the hooks must agree on which reviews the adapter can run.
-export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = []) {
+export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = [], host = CLAUDE_CODE_HOST) {
   const mode = cfg.mode ?? parseMode(config?.mode, 'mode in .modulator/config.json') ?? 'active';
-  if (mode === 'active') addWitnessCheck(cfg, env, repoRoot);
+  if (mode === 'active' && host.modelChecks) addWitnessCheck(cfg, env, repoRoot);
 
   const limits = {
     capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
@@ -170,7 +186,7 @@ function currentEdit(payload, root) {
 }
 
 /** Load the packs and create the engine, as the other adapters do at the start of a session. */
-function activate(cfg, root, env, payload) {
+function activate(cfg, root, env, { host, payload, events }) {
   const repoRoot = checkoutRoot(root);
   if (!isPathOutsideCheckout(cfg.stateDir, repoRoot)) {
     throw new ActivationError(`MODULATOR_STATE_DIR must be outside the repository checkout (${repoRoot}): ${cfg.stateDir}`);
@@ -181,33 +197,34 @@ function activate(cfg, root, env, payload) {
     stacks: cfg.stacks,
     opinions: cfg.opinions,
     detectStacks: cfg.stacks === null,
-    currentEdit: cfg.stacks === null ? currentEdit(payload, root) : undefined,
+    currentEdit: cfg.stacks === null ? events.map((event) => currentEdit(event, root)).find(Boolean) : undefined,
     registry,
     includeFailedTeamPacks: true,
   });
-  const { mode, limits, packs } = prepareClaudeReviews(cfg, env, repoRoot, discovered.config, discovered.packs);
+  const { mode, limits, packs } = prepareClaudeReviews(cfg, env, repoRoot, discovered.config, discovered.packs, host);
+  Object.assign(limits.capabilities, host.sessionCapabilities(payload));
   if (mode === 'off') return { mode };
   discovered.packs = packs;
-  const chosen = disabledRuleOptions(discovered.config, env, 'CLAUDE_MODULATOR_DISABLE_RULES');
-  const adapterRules = Object.keys(claudeCodeDisabledRules(cfg));
+  const chosen = disabledRuleOptions(discovered.config, env, `${host.envPrefix}_DISABLE_RULES`);
+  const adapterRules = Object.keys(host.disabledRules(cfg));
   const disabledRules = [...new Set([...chosen.disabledRules, ...adapterRules])];
   const resolution = resolvePacks(discovered.packs, {
     registry,
-    capabilities: buildClaudeCodeAdapterCapabilities(limits),
+    capabilities: buildClaudeCodeAdapterCapabilities({ ...limits, host }),
     trustStore: createTrustStore({ stateDir: cfg.stateDir }),
     repoPath: repoRoot,
     interactive: false,
     disabledRules,
-    disabledRulesSource: (id) => adapterRules.includes(id) ? 'the Claude Code adapter' : chosen.disabledRulesSource(id),
+    disabledRulesSource: (id) => adapterRules.includes(id) ? `the ${host.name} adapter` : chosen.disabledRulesSource(id),
     repoBudgets: discovered.config?.budgets ?? null,
-    sessionId: 'claude-code-activation',
+    sessionId: `${host.id}-activation`,
   });
   if (!discovered.ok || !resolution.ok) {
     throw new ActivationError([...new Set([...discovered.errors, ...resolution.errors])].join('; '));
   }
 
   const adapter = createClaudeCodeAdapter({
-    mode, capabilities: limits.capabilities, budgets: structuredClone(resolution.effectiveBudgets.effective),
+    mode, host, capabilities: limits.capabilities, budgets: structuredClone(resolution.effectiveBudgets.effective),
   });
   const recordStore = createAdapterRecordStore({
     stateDir: cfg.stateDir, repoPath: repoRoot, localOnly: Boolean(discovered.config?.local_only), mode,
@@ -216,7 +233,7 @@ function activate(cfg, root, env, payload) {
     mode, repoRoot, resolution, adapter, recordStore,
     budgets: adapter.getCapabilities().budgets,
     newEngine: (recordSink) => createEngine({
-      modelProfiles: loadModelProfiles('claude-code', repoRoot, registry, env),
+      modelProfiles: loadModelProfiles(host.id, repoRoot, registry, env),
       ...enginePackOptions(discovered, resolution),
       disabledRules: [...disabledRules, ...resolution.builtInRules],
       registry, capabilities: adapter.getCapabilities(), mode, recordSink,
@@ -450,7 +467,7 @@ function onCompacted({ st, engine }) {
   return { contexts: [st.start_text] };
 }
 
-function onSessionStart(session, payload, { cfg, active }) {
+function onSessionStart(session, payload, { cfg, active, host }) {
   const { st } = session;
   // A resumed conversation still has the start text and the reminders.
   if (st.started) return payload.source === 'compact' ? onCompacted(session) : { contexts: [] };
@@ -461,7 +478,7 @@ function onSessionStart(session, payload, { cfg, active }) {
   const { unsupportedRules, warnings } = active.resolution;
   const notices = [...warnings, ...cfg.witness.warnings.map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
   if (unsupportedRules.length) {
-    notices.push(`modulator: Claude Code hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
+    notices.push(`modulator: ${host.name} hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
   }
   return { contexts, notice: notices.join('\n') || null };
 }
@@ -935,27 +952,40 @@ function refuseActivation(eventName, message, mode) {
   return toHookOutput(eventName, { block: { reason } });
 }
 
-/** Answer one hook event. Returns the JSON for Claude Code. */
-export async function handleHook(payload, env = process.env) {
+/** Combine what the events of one hook say. A refusal of one file refuses the whole patch. */
+function mergeAnswers(answers) {
+  const texts = (pick) => [...new Set(answers.map(pick).filter(Boolean))].join('\n');
+  const reason = texts(({ block }) => block?.reason);
+  return {
+    contexts: [...new Set(answers.flatMap(({ contexts = [] }) => contexts))],
+    block: reason ? { reason } : null,
+    notice: texts(({ notice }) => notice) || null,
+  };
+}
+
+/** Answer one hook event. Returns the JSON for the host. */
+export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_HOST) {
   const eventName = payload?.hook_event_name;
   if (isInsideReview(env) || !HOOK_EVENTS.includes(eventName)) return {};
   if (typeof payload.session_id !== 'string' || !payload.session_id) return {};
-  if (eventName.includes('Tool') && !normalizeClaudeToolName(payload.tool_name)) return {};
+  const events = host.readEvents(payload)
+    .filter((event) => !eventName.includes('Tool') || normalizeClaudeToolName(event.tool_name));
+  if (!events.length) return {};
 
   const startedAt = Date.now();
   let cfg = null;
   try {
-    cfg = resolveHookConfig(env);
+    cfg = resolveHookConfig(env, host);
     if (cfg.mode === 'off') return {};
-    const candidate = env.CLAUDE_PROJECT_DIR?.trim() || payload.cwd;
+    const candidate = host.projectDir(env)?.trim() || payload.cwd;
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
     const root = realpathSync.native(candidate);
-    const active = activate(cfg, root, env, payload);
+    const active = activate(cfg, root, env, { host, payload, events });
     if (active.mode === 'off') return {};
 
     const sessionId = normalizeSessionId(payload.session_id);
-    const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot });
-    const context = { cfg, active, payload, env, root, sessionId, startedAt };
+    const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot, host });
+    const context = { cfg, host, active, payload, env, root, sessionId, startedAt };
     /** Run `work` with the session under its lock. What it returns is used only after the state is saved. */
     context.inSession = (work) => store.update(sessionId, (saved) => {
       let session;
@@ -973,7 +1003,10 @@ export async function handleHook(payload, env = process.env) {
     });
 
     const said = eventName === 'Stop' ? await onStop(context)
-      : context.inSession((session) => HANDLERS[eventName](session, payload, context));
+      : context.inSession((session) => mergeAnswers(events.map((event) => {
+        const answer = HANDLERS[event.hook_event_name](session, event, context);
+        return event.problem ? { ...answer, notice: noticeOnce(session.st, 'event-problem', event.problem) } : answer;
+      })));
     if (eventName === 'SessionStart') {
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
@@ -986,12 +1019,13 @@ export async function handleHook(payload, env = process.env) {
   }
 }
 
-async function main() {
+/** Run as a hook program: read one event from stdin and write the answer to stdout. */
+export async function main(host = CLAUDE_CODE_HOST) {
   let output = {};
   try {
     const chunks = [];
     for await (const chunk of process.stdin) chunks.push(chunk);
-    output = await handleHook(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    output = await handleHook(JSON.parse(Buffer.concat(chunks).toString('utf8')), process.env, host);
   } catch (error) {
     process.stderr.write(`modulator: ignored a hook event that is not valid JSON (${error.message})\n`);
   }

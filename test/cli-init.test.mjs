@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'claude', 'hermes');
+  ws.install('pi', 'dsh', 'opencode', 'claude', 'codex', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'claude', 'hermes', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'claude', 'codex', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
@@ -153,6 +153,18 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home } });
   const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
   assert.ok(existsSync(JSON.parse(name)));
+});
+
+test('the Codex command from init saves hook settings that name the hook program for each event', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('codex');
+  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home, PATH: process.env.PATH } });
+  const hooks = readFileSync(join(ws.home, 'modulator-codex.toml'), 'utf8');
+  assert.deepEqual([...hooks.matchAll(/(\w+)=\[\{(?:matcher="[^"]*",)?hooks=/g)].map(([, event]) => event),
+    ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
+  const programs = [...hooks.matchAll(/,command=("(?:[^"\\]|\\.)*")/g)].map(([, text]) => /^node '(.*)'$/.exec(JSON.parse(text))[1]);
+  assert.ok(programs.length === 5 && programs.every(existsSync));
 });
 
 // node --test --test-name-pattern='Claude Code' test/cli-init.test.mjs

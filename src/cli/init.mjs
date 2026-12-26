@@ -14,7 +14,7 @@ import {
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
 import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
-const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code', hermes: 'Hermes Agent' });
+const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', hermes: 'Hermes Agent' });
 const MAX_USER_CONFIG_BYTES = 64 * 1024; // A larger file is ignored.
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -197,6 +197,19 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, env }) {
         + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would run through Pi, which is not on PATH, so install Pi first.` : ''),
     };
   }
+  if (id === 'codex') {
+    const adapter = pathToFileURL(sourcePath('../adapters/codex/index.mjs')).href;
+    const print = `import(${JSON.stringify(adapter)}).then(m => console.log(m.buildCodexHooks()))`;
+    return {
+      commands: [
+        `node -e ${shellQuote(print)} > "$HOME/modulator-codex.toml"`,
+        'CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"',
+      ],
+      note: 'Create the settings file once. It adds hooks for the sessions you start with it. Codex asks you to trust them at the first start. '
+        + 'Trust them before you use codex exec, which skips untrusted hooks without a message. '
+        + 'Codex has no model review through Modulator.',
+    };
+  }
   const harness = findCommand('modulator-harness', env) ? 'modulator-harness' : `node ${shellQuote(sourcePath('./harness.mjs'))}`;
   const mode = config.mode === 'active' ? '' : ` --mode ${config.mode}`; // The harness does not read the mode in the config.
   return {
@@ -265,11 +278,13 @@ export async function cmdInit(flags, io, env = process.env) {
   if (stacks.length && !own) notes.push('The stacks list replaces automatic detection. Run "modulator init --force" after you add a stack.');
   const checkout = checkoutRoot(root);
   if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
-    notes.push(`dsh, Hermes, OpenCode and Claude Code read the config at the checkout root, ${checkout}.`);
+    notes.push(`dsh, Hermes, OpenCode, Claude Code and Codex read the config at the checkout root, ${checkout}.`);
   }
   if (witness) {
     if (!hasPi) notes.push('Pi is not on PATH. Install it before running the Pi witness command.');
-    if (found.some(({ id }) => id === 'opencode')) notes.push('OpenCode has no witness check, so its command leaves the models out.');
+    for (const { id, name } of found) {
+      if (id === 'opencode' || id === 'codex') notes.push(`${name} has no witness check, so its command leaves the models out.`);
+    }
     if (hasPi) notes.push('modulator-harness does not read the user config. Pass --witness or set MODULATOR_WITNESS for each build.');
     notes.push('Witness models saved in the user config also run, and are billed, in dsh and Claude Code builds. DSH_MODULATOR_WITNESS="" and CLAUDE_MODULATOR_WITNESS="" turn them off there.');
     if (config.mode !== 'active') notes.push(`The witness check does not run in ${config.mode} mode.`);
@@ -343,7 +358,7 @@ export async function cmdInit(flags, io, env = process.env) {
     `Stacks: ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none found, so the general rules apply'}`,
     `Mode:   ${config.mode}`,
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
-    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, claude, hermes). Install one, then run init again.']),
+    ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, claude, codex, hermes). Install one, then run init again.']),
     ...setup,
     ...(saved.length ? ['', ...saved] : []),
     ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),

@@ -86,7 +86,7 @@ modulator facts --json
 
 To hold a finish until a command has passed on the files you name, start from the example in [Require a command after editing files](../packs/README.md#require-a-command-after-editing-files).
 
-Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2|hermes|claude-code`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
+Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2|hermes|claude-code|codex`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
 
 ```sh
 modulator rule init --repo . --id my-team
@@ -164,7 +164,7 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 }
 ```
 
-Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes|claude-code>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
+Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
 ## Unresolved checks in Pi
 
@@ -212,7 +212,7 @@ In the table, a JavaScript dependency means an entry in `dependencies` or `devDe
 | `Package.swift` with a declared Apple platform and a production target | [`swiftui`](mobile-signals.md) |
 | `pubspec.yaml` with a direct Flutter SDK dependency | [`flutter`](mobile-signals.md) |
 
-- **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode and Claude Code, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
+- **Where it looks:** the folder where Pi started, or the checkout root in DSH, OpenCode, Claude Code and Codex, and files tracked by Git up to three folders below it. It skips `node_modules`, `deps`, `_build`, `vendor`, `test`, `tests`, `fixtures`, `__fixtures__` and `examples`, links that leave the project, and files over 1 MiB. A malformed `package.json` is ignored.
 - Detection normally checks root markers first, then up to 200 tracked candidates per name or marker group, ordered by depth and path. Terraform configuration filenames come from the Git index even at the root. If your project falls outside that range, set `MODULATOR_STACK` explicitly or use `modulator explain --stack typescript-node` to inspect a specific stack.
 - Discovery also skips `package.json`, `tsconfig.json` and Valdi Bazel markers in `__tests__`, `dist`, `.next` and `.expo`. A link to one of these files cannot establish ownership. A tracked target in an eligible workspace package still counts at its own path.
 - **When the rules apply:** only in `build`. Changes are tracked from the moment the session enters `build`.
@@ -230,9 +230,9 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, and `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md), and `CODEX_MODULATOR_*` for the [Codex hooks](adapters/codex-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
+In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
 
