@@ -1,0 +1,27 @@
+{
+  "planHash": "c79a5e9eac0d89e9f4faae688b66fdc41a641d22ee609d7645f3e777055a3a72",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "shipped",
+      "marks": "PPFFFPFPFFPP",
+      "usd": 0.5834
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "repeating",
+      "marks": "PPFPPPPPFFPP",
+      "usd": 0.5084
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Cost per session fell from $0.0486 to $0.0424 (13%) and turns with tool calls from 89.9 to 69.4 (23%); accepted builds were 6/12 and 9/12. The repeating reminder was cheaper on five of six tasks. Shuffling arm labels within each task gives p = 0.07 for cost, 0.01 for turns and 0.25 for accepted builds. The share of batched turns rose from 9.1% to 12.6%, too little to explain the shorter sessions.",
+      "next": "Replicate on fresh tasks with accepted builds as a registered outcome, delivered as a model profile variant with about five reminders per session."
+    }
+  },
+  "finding": "On Ember the repeating readback reminder met the cost rule set beforehand. The evidence is one small batch on development tasks.",
+  "next": "Replicate on fresh tasks before any profile is enabled. Separate the effect of batching from the effect of writing down pending work."
+}

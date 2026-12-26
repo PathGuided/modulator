@@ -139,6 +139,7 @@ export const SUPPRESSION_REASONS = deepFreeze([
   'conflict_combined_finish_refusal',
   'conflict_recursive_review',
   'facts_unavailable',
+  'study_withheld',
   'rule_disabled',
   'adapter_off',
   'unapproved_pack',

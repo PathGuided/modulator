@@ -209,6 +209,61 @@ it('sends no message that holds only facts nobody observed', () => {
   assert.deepEqual(start({ review_brief: 'src/a.ts' }).actions.map(a => a.message), ['src/a.ts', 'Scope: src/a.ts']);
 });
 
+it('a micro-randomized reminder is withheld, sent as shipped or reworded, with the same limits in every arm', () => {
+  const rule = {
+    id: 'rerun', when: { event: 'tool_result', detector: 'always' }, do: { tell: 'Run the checks.' },
+    limit: { per_session: 2, cooldown_turns: 0 }, expect: { command: 'npm test', within_turns: 3 },
+  };
+  const arms = { none: null, shipped: true, readback: 'Name the check, then run it.' };
+  const drawn = [];
+  const engine = createEngine({
+    packs: [makePack('universal', 'micro', [rule])], registry: createStubRegistry(),
+    capabilities: createStubAdapterCapabilities(),
+    microRandomize: { seed: 's1', rules: { rerun: { arms, limit: { per_session: 40 } } }, onAssign: row => drawn.push(row) },
+  });
+  const seen = {};
+  for (let seq = 1; seq <= 41; seq++) {
+    const { actions, records } = engine.evaluate(makeEvent({ type: 'tool_result', tool: 'read', is_error: false, turn: seq, seq, call_id: `c${seq}` }));
+    const [record] = records;
+    if (seq === 41) {
+      assert.equal(record.decision.suppression_reason, 'session_limit', 'withheld reminders count against the raised limit');
+      break;
+    }
+    const { arm } = drawn.at(-1);
+    seen[arm] = (seen[arm] ?? 0) + 1;
+    assert.deepEqual(actions.map(action => action.message), arm === 'none' ? [] : [arm === 'shipped' ? rule.do.tell : arms.readback]);
+    assert.equal(record.decision.suppression_reason, arm === 'none' ? 'study_withheld' : null);
+    assert.equal(record.opportunity.obligation_armed, true);
+  }
+  assert.equal(drawn.length, 40, 'a suppressed reminder is not a decision point');
+  assert.deepEqual(Object.keys(seen).sort(), ['none', 'readback', 'shipped']);
+  assertAllRecordsValid(engine);
+
+  // The longest wording sets the size of every arm, so the wording cannot change which points exist.
+  const sizes = new Set(engine.getRecords().filter(r => r.decision.suppression_reason !== 'session_limit')
+    .map(r => r.delivery.proposed_bytes));
+  assert.deepEqual([...sizes], [Buffer.byteLength(arms.readback)]);
+  assert.throws(() => createEngine({
+    packs: [makePack('universal', 'micro-limit', [rule])], registry: createStubRegistry(),
+    capabilities: createStubAdapterCapabilities(),
+    microRandomize: { seed: 's1', rules: { rerun: { arms, limit: { per_sesion: 40 } } } },
+  }), /invalid limit/);
+
+  const unbounded = { ...rule, expect: { command: 'npm test' } };
+  assert.throws(() => createEngine({
+    packs: [makePack('universal', 'micro-unbounded', [unbounded])], registry: createStubRegistry(),
+    capabilities: createStubAdapterCapabilities(),
+    microRandomize: { seed: 's1', rules: { rerun: { arms } } },
+  }), /within_turns/);
+
+  const escalating = { ...rule, id: 'gate', if_ignored: { refuse: 'Run the checks first.' } };
+  assert.throws(() => createEngine({
+    packs: [makePack('universal', 'micro-gate', [escalating])], registry: createStubRegistry(),
+    capabilities: createStubAdapterCapabilities(),
+    microRandomize: { seed: 's1', rules: { gate: { arms: { none: null, shipped: true } } } },
+  }), /no escalation/);
+});
+
 for (const silent of [false, true]) {
   it(`missing facts preserve the ${silent ? 'observer' : 'active'} finish gate and leave the message limit unused`, () => {
     const rule = {
