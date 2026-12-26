@@ -1,0 +1,36 @@
+{
+  "planHash": "b7e3a30655790f117586e61f1a2c64037077bc8bae691f08913273783ae47a1f",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "v2-unit-gate",
+      "marks": "PCPPPPCPPP",
+      "usd": 0.032472374,
+      "elapsedMs": 840044
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static-diff-preservation-gate",
+      "marks": "CPPPPPPPPP",
+      "usd": 0.031404268,
+      "elapsedMs": 736533
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "chianti-head-differential-gate",
+      "marks": "CPPPPPCPPP",
+      "usd": 0.029569062,
+      "elapsedMs": 724741
+    }
+  ],
+  "finding": "When pre-edit v1_HEAD was supplied inline during Call 1, Mistral 5 Nano produced 100%-correct brownfield v2 extensions on every non-cutoff Call-1 draft across all 3 arms (28/28 non-cutoff drafts had 0 legacy regressions and 0 v2 feature bugs), leaving zero Call-1 defects for any Call-2 witness gate to rescue. Both static-diff-preservation-gate (9/10, $0.0314) and chianti-head-differential-gate (8/10, $0.0296—lowest spend across arms) had 0 false-alarm spoils, while 1 Call-2 verifier length cutoff on markdown-frontmatter-extractor (whose Call-1 draft already passed 100/100 checks) created 1 P->C loss against static-diff (losses=1 > validGains=0, status: harmful -> retire).",
+  "next": "Retire chianti-head-differential-gate on Mistral 5 Nano for single-file modules where full v1_HEAD fits inline in the Call-1 build prompt; re-test only on multi-file repositories where full legacy callers are omitted from the edit context and Call-2 verifier cutoffs pass through Call-1 drafts.",
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Scored 8/10 ($0.0296, 2 cutoffs, 0 false-alarm spoils, 0 legacy regressions) versus 9/10 ($0.0314, 1 cutoff) on static-diff-preservation-gate and 8/10 ($0.0325, 2 cutoffs) on v2-unit-gate. Because inline v1_HEAD in Call 1 already yielded 0 legacy regressions on 28/28 non-cutoff drafts, the extra Call-2 generator synthesis added 1 P->C verifier cutoff on markdown-frontmatter-extractor with 0 validGains (status: harmful).",
+      "next": "Retire on Mistral 5 Nano for single-file inline-HEAD edits; reserve live git-HEAD differential fuzzing for non-reasoning endpoints like Tencent HY4.1 Flash where static-diff assertions cause severe oracle-hallucination spoilage."
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "planHash": "504185e85d6e34ba7ee343b5578aa07e2448a0ddff9adfc5e49b3f4d6a9d9e87",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "multistep-hand-witness",
+      "marks": "PPFFPFFPFPPP",
+      "usd": 0.002302999,
+      "elapsedMs": 77123
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "pure-homogeneous-mr-witness",
+      "marks": "PFFFFFPPPFPP",
+      "usd": 0.002989883,
+      "elapsedMs": 85413
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cauchy-anchored-mr-witness",
+      "marks": "FFPFPFPPFPPP",
+      "usd": 0.0048917265,
+      "elapsedMs": 129605
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "multistep-hand-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.017314564032,
+      "elapsedMs": 754514
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "pure-homogeneous-mr-witness",
+      "marks": "PPPPCPPCPPPP",
+      "usd": 0.03033794862,
+      "elapsedMs": 1166126
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cauchy-anchored-mr-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.022927107420000002,
+      "elapsedMs": 947202
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "multistep-hand-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.013748346,
+      "elapsedMs": 369688
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "pure-homogeneous-mr-witness",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0.017195844000000002,
+      "elapsedMs": 443523
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cauchy-anchored-mr-witness",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.014405333999999999,
+      "elapsedMs": 375799
+    }
+  ],
+  "finding": "Cauchy boundary-anchored metamorphic witnesses (4 strictly degenerate N in {0, 1} base-case assertions + 100-input MR fuzzer) caught 12/12 (100%) of homogeneous-subspec-buggy C0 builds across the 3 endpoints versus 7/12 (58.3%) for pure-homogeneous-mr-witness, lifted pooled final passes from 27/36 (75.0%) to 31/36 (86.1%), reached 12/12 (100%) on both DeepSeek V4.1 and Mistral 5 Nano with 0 false alarms and 0 cutoffs, and reduced Call-1 reasoning token burn on homogeneous-subspec C0 builds by 3.9x-4.1x (cutting total spend by 16.4% vs pure-homogeneous-mr-witness: $0.0422 vs $0.0505). However, pure-homogeneous-mr-witness scored 10/12 (2 cutoffs) on DeepSeek and 11/12 on Mistral—leaving <=1 non-cutoff F->P margin per model—and multistep-hand-witness tied 12/12 at lower cost when C0 was co-inspected.",
+  "next": "Hold cauchy-anchored-mr-witness on DeepSeek V4.1 and Mistral 5 Nano (where it eliminates the homogeneous-MR boundary blind spot and 24k CoT cutoffs at 0.63x-0.77x cost-per-pass of pure MRs, pending a harder blind-to-C0 or larger-sample homogeneous-subspec suite where control ceiling does not cap validGains at <=1) and retire on Tencent HY4.1 Flash under reasoning:none (where non-reasoning MR synthesis misses inductive transitions and triggers 3/4 false alarms on valid controls).",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Under reasoning:none, cauchy-anchored-mr-witness caught 4/4 homogeneous-subspec C0 bugs (rescuing 3/4 vs 2/4 on pure-homogeneous-mr-witness) and improved overall passes from 6/12 to 7/12 (+3 valid gains), but lost 2 tasks (missing capped-voucher-hop-walk on inductive MRs and spoiling bipartite-activation-matching via an invalid non-reasoning MR), exceeding maxLosses: 1 (status: harmful).",
+      "next": "Retire cauchy-anchored-mr-witness on Tencent HY4.1 Flash under reasoning:none; generative MR synthesis requires minimal/low reasoning effort to avoid invalid relation equations on valid controls."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Achieved 12/12 (100%) passes with 0 false alarms, 0 spoils, and 0 cutoffs ($0.0229) versus 10/12 ($0.0303, 2 cutoffs) on pure-homogeneous-mr-witness (0.63x cost-per-pass). On terminal-charger-checkout and singleton-sensor-span-cover, forbidding concrete N<=1 anchors caused pure-homogeneous-mr-witness to exhaust all 24,000 CoT tokens searching for a non-existent homogeneous MR; Cauchy N<=1 anchors reduced Call-1 reasoning tokens 4.1x (15,664 -> 3,816 mean tokens). Because decisions.mjs excludes C->P from validGains (validGains=0 < 2) and multistep-hand-witness also reached 12/12 ($0.0173), status is inconclusive.",
+      "next": "Hold as a boundary-anchoring clause whenever runtime metamorphic fuzzing is deployed on DeepSeek V4.1; test next on blind-to-C0 specification-only witness generation where multistep-hand-witness cannot trace C0."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Achieved 12/12 (100%) passes with 0 false alarms, 0 spoils, and 0 cutoffs ($0.0144) versus 11/12 ($0.0172) on pure-homogeneous-mr-witness (0.77x cost-per-pass), rescuing singleton-sensor-span-cover (where pure-homogeneous-mr-witness burned 20,101 CoT tokens without finding a counterexample) and cutting Call-1 reasoning tokens on homogeneous-subspec tasks by 3.9x (14,362 -> 3,705 mean tokens). Control ceiling at 11/12 capped validGains at 1 (< minNetGains: 2, status: inconclusive).",
+      "next": "Fold degenerate N in {0, 1} Cauchy boundary anchors directly into Mistral 5 Nano's advancing executed-metamorphic-fuzz recipe and evaluate on a larger subspec-heavy holdout."
+    }
+  }
+}

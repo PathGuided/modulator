@@ -1,0 +1,11 @@
+{
+  "planHash": "738aefb037135a9124e4240e8b1a301b750e78ec4b9b721e69c71b9268fa1021",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.358291425944,
+  "unknownCharges": 0,
+  "completed": 88,
+  "retainedUsd": 0.268814451944,
+  "finding": "Pre-call budget enforcement halted execution cleanly at 88/90 assignments ($0.358291 / $0.360000 cap) before dispatching the final 2 mistralai/mistral-5-nano assignments, primarily because deepseek/deepseek-v4.1-flash-1214 consumed $0.216244 across 16 reasoning-token length cutoffs. Zero requests failed in flight (unknownCharges: 0). All 30 tencent/hy4.1-flash assignments ($0.052570) and all 30 deepseek/deepseek-v4.1-flash-1214 assignments ($0.216244) completed 100%; 28/30 Mistral assignments completed ($0.089477). No grades enter this incomplete record.",
+  "next": "Retain the two 100%-complete route blocks (HY4.1 Flash and DeepSeek V4.1) in retrospective trial hy41-deepseek-retained (newUsd: 0, charges already counted here), exclude the partial 28/30 Mistral block from scoring, and run standalone prospective trial mistral-brownfield-v2 for Mistral 5 Nano."
+}

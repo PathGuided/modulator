@@ -1,0 +1,63 @@
+{
+  "planHash": "498bbf1ce9c417529e000f67ebf010edcc5c9875c5ece5727e19a0598f93c1c1",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "v2-unit-gate",
+      "marks": "FPPPPCPPPP",
+      "usd": 0.020945924,
+      "elapsedMs": 433801
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static-diff-preservation-gate",
+      "marks": "FPFPPFPFFP",
+      "usd": 0.0145096015,
+      "elapsedMs": 289987
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "chianti-head-differential-gate",
+      "marks": "FPPPPCPPFP",
+      "usd": 0.0171144935,
+      "elapsedMs": 354832
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "v2-unit-gate",
+      "marks": "CCPCCPCPCC",
+      "usd": 0.080694587124,
+      "elapsedMs": 2753172
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "static-diff-preservation-gate",
+      "marks": "CCCPPPCPPC",
+      "usd": 0.070202435112,
+      "elapsedMs": 2159532
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "chianti-head-differential-gate",
+      "marks": "CPPPPCCPCP",
+      "usd": 0.065347410708,
+      "elapsedMs": 2319956
+    }
+  ],
+  "newUsd": 0,
+  "finding": "On Tencent HY4.1 Flash (effort: none), static-diff-preservation-gate hallucinated hand-computed legacy expectations when reading v1_HEAD statically, triggering 7 false alarms and spoiling 3 already-passing Call-1 builds into 4/10 legacy-regressed modules (7/10 Call-1 -> 5/10 final, zsh.0145). Replacing hand-computed legacy expectations with live compiled git HEAD differential fuzzing (chianti-head-differential-gate) eliminated 100% of static-diff spoilage (0/10 spoiled) and 100% of final legacy regressions (0/10 vs 4/10 on static-diff and 1/10 on v2-unit-gate), lifting HY4.1 Flash from 5/10 to 7/10 (+2 valid F->P gains, 0 losses, 0.84x cost-per-pass, status: promising -> advance). On DeepSeek V4.1, chianti-head-differential-gate achieved the highest pass count (6/10 vs 5/10 static-diff vs 3/10 v2-unit-gate) and lowest cost (zsh.0653 vs zsh.0702 vs zsh.0807) by cutting Call-2 verification CoT cutoffs from 6 (v2-unit-gate) and 4 (static-diff) down to 1, but 2 Call-1 stochastic cutoffs registered as P->C losses (status: harmful -> retire).",
+  "next": "Advance chianti-head-differential-gate on Tencent HY4.1 Flash (where live v1Head(x) execution eliminates static-diff oracle-hallucination spoilage and legacy regressions—pair with a Call-2 cutoff pass-through fallback so semver-constraint-resolver Call-2 cutoff preserves its passing Call-1 draft for 8/10+ passes). Retire the cutoff-rejecting finish-gate wrapper on DeepSeek V4.1 until Call-2 verifier cutoffs default to accepting Call-1 v2Draft rather than failing the build.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Cleared all pre-registered advancement thresholds against static-diff-preservation-gate (7/10 vs 5/10, +2 valid F->P gains on cron-window-coalescer and rate-limit-quota-script, 0 P->F losses, 0.84x cost-per-pass: zsh.00244 vs zsh.00290, status: promising). Eliminated 100% of static-diff false-alarm spoilage (0/10 vs 3/10 spoiled) and 100% of final legacy regressions (0/10 vs 4/10 on static-diff and 1/10 on v2-unit-gate; note v2-unit-gate scored 8/10 at zsh.0209 by rescuing csv-schema-coercer v2 logic while leaving config-env-interpolator legacy-broken).",
+      "next": "Advance live git-HEAD differential fuzzing for brownfield edits on Tencent HY4.1 Flash, adding graceful pass-through when Call-2 verifier synthesis hits max_tokens (which would preserve semver-constraint-resolver for 8/10 with 0 legacy regressions)."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Chianti live differential fuzzing eliminated hand-computed legacy oracle CoT spin in Call 2—reducing Call-2 verifier length cutoffs from 6/10 (v2-unit-gate) and 4/10 (static-diff) down to 1/10, improving passes from 3/10 and 5/10 to 6/10 at lower total spend (zsh.0653 vs zsh.0702 and zsh.0807). However, 3 Call-1 build cutoffs on recursive parser tasks produced 2 P->C transitions relative to static-diff (losses=2 > maxLosses: 1, validGains=0, status: harmful).",
+      "next": "Retire strict verifier-cutoff rejection on DeepSeek V4.1; in production finish gates, treat a Call-2 verifier length cutoff as non-blocking pass-through of Call-1 v2Draft."
+    }
+  }
+}
