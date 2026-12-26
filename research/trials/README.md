@@ -10,6 +10,8 @@ The [intervention catalog](../interventions/README.md) describes ideas. This fra
 
 An intervention can advance for one model while another model holds or retires it. Use [model-specific decisions and runtime profiles](model-profiles.md) to register thresholds, compare reminder combinations, check for regressions and inspect evidence by model. Existing trials retain their original decisions.
 
+The [paired tool comparisons](tool-comparisons.md) also track cost per correct outcome, including how often both methods succeeded and the tool cost less. Run `node research/trials/tool-comparisons.mjs` to inspect the results offline.
+
 ## Handoff for another agent
 
 > Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.
