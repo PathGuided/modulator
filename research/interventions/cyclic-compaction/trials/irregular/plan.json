@@ -1,0 +1,24 @@
+{
+  "id": "irregular",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Materials fatigue testing",
+  "mechanism": "Use the previously selected schedule of one isolated start, ten compactions in sequence and a final full raw prefix.",
+  "hypothesis": "The mixed schedule retains all raw-prefix detections and exposes additional faults involving earlier compaction records on irregular inputs.",
+  "trigger": "Test a compaction adapter against loss or duplication of instructions.",
+  "arms": {
+    "prefix": "Run each unshortened prefix from scratch.",
+    "mixed": "At the same twelve calls, isolate the first step, cycle steps two through eleven, then check all twelve unshortened steps."
+  },
+  "primary": ["prefix", "mixed"],
+  "tasks": ["current", "serialized", "forget-head", "repeat-head", "strip-last", "merge-blocks", "trim-wide", "reverse-raw", "drop-long", "drop-first-array", "drop-list", "drop-plain"],
+  "models": ["offline/deterministic"],
+  "repeats": 32,
+  "seed": 20531,
+  "settings": "Generate the same 32 deterministic histories for every adapter, varying user message type, role, Unicode and assistant length. Finish all calls. Stop on a missing compaction or a failed clean control.",
+  "budgetUsd": 0,
+  "source": "Modulator 58ed15a compactor. Run irregular.mjs committed with this plan. The mixed schedule was chosen on the previous rotation study.",
+  "outcome": "A pass means a detector rejects an injected mutation or accepts an unmodified control. Count consistent detections across all 32 histories, paired losses and estimated input on current.",
+  "decision": "Positive offline result if mixed detects at least two additional mutations on all 32 histories with zero lost prefix detections, zero false alarms and lower mean estimated input. Further evaluation only.",
+  "limits": "Synthetic adapters and generated sessions. Five changes target prior records so prefix inputs alone cannot expose them. Histories reuse a common template. Estimated input is not provider spending."
+}
