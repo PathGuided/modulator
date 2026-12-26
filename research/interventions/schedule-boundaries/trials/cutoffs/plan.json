@@ -1,0 +1,43 @@
+{
+  "id": "cutoffs",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Boundary value analysis",
+  "mechanism": "Place four legacy observations at exact local schedule cutoffs. The same labels at interior points control for the number of examples and length.",
+  "hypothesis": "Transition examples prevent errors on individual ticks or lower total model charges per correct schedule without introducing losses.",
+  "trigger": "Before translating a daily local run window with a nested pause to inclusive five-minute UTC slot ranges.",
+  "arms": {
+    "interior": "Move each labeled observation 30 minutes into its own region.",
+    "boundary": "Show the exact cut point for each of four transitions."
+  },
+  "primary": [
+    "interior",
+    "boundary"
+  ],
+  "tasks": [
+    "index-a",
+    "index-b",
+    "cache-a",
+    "cache-b",
+    "sync-a",
+    "sync-b",
+    "report-a",
+    "report-b",
+    "images-a",
+    "images-b",
+    "archive-a",
+    "archive-b"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 70216,
+  "settings": "OpenRouter via pinned Meta and Tencent respectively, no fallback or retries. Fresh chats, temperature 0.3, low reasoning, 4096 output tokens, up to three workers.",
+  "budgetUsd": 0.04,
+  "source": "969baab plus schedule.mjs and check.mjs registered before calls. Six synthetic schedules with paired reversal of all four inclusivity decisions. Hand-derived UTC target independent of example selection.",
+  "outcome": "P all 288 tick decisions correct in saved JSON, F wrong schedule, I malformed, C cutoff. Report paired losses, gains, wrong ticks per valid file, endpoint-only misses, cutoffs and total model cost per pass including failures.",
+  "decision": "Stop on route, budget, billing or transport failure. Advance per model only with no lost passes, no additional wrong files and either two extra passes without higher cost per pass or at least 25% savings per pass, ten passes and eight cheaper joint passes. Distinguish actual schedule fixes from delivery gains.",
+  "limits": "One sample per condition per model. Six related pairs, no DST, no deployment. Exact boundary labels require a reliable old scheduler. Label acquisition and local processing are unpriced. Equal text length does not ensure equal token count."
+}

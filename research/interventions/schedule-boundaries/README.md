@@ -1,0 +1,5 @@
+# Do examples at schedule boundaries prevent bad migrations?
+
+The [contrastive case study](../contrastive-cases/README.md) saw every model choose useful regression tests. An agent translating a schedule can still have the right shape but miss one tick. The [compaction study](../cyclic-compaction/README.md) illustrates the cost of a missed threshold. Its longest history stopped just before a failure.
+
+[Boundary value analysis](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf#page=40) motivates testing a change in behavior at the transition. Here an agent sees four legacy UTC observations before translating local scheduling rules. Compare the exact four cutoff times with four observations half an hour inside the same behavioral regions. Both prompts have the same text length and run/skip labels. No model chooses the examples. Seeing a cutoff could resolve an endpoint ambiguity, or the model could misinterpret a single observation as the beginning of an entire run.
