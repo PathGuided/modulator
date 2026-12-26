@@ -1,0 +1,49 @@
+{
+  "id": "replication",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Industrial batch control",
+  "mechanism": "Delegate matching and exclusions to a selector operating on a fixed inventory.",
+  "hypothesis": "The tool increases complete correct outcomes or lowers cost per accepted outcome without losing a previously correct result.",
+  "trigger": "When applying one setting across a fleet of related deployments.",
+  "arms": {
+    "control": "Return {\"rows\":[2,5],\"value\":\"new setting\"} with all selected row numbers as integers, in any order. A row number refers to the first column. The same value applies to every selected row.",
+    "tool": "Return {\"select\":[{\"where\":{\"env\":[\"stage\",\"test\"]},\"except\":{\"ring\":[\"gold\"]}}],\"value\":\"new setting\"}. Each clause has a required where map and an optional except map. Map keys are inventory field names (row numbers cannot be used) and values are nonempty arrays of exact strings. Match ALL keys and ANY listed value per key. An empty map matches all rows. Each clause selects matching where rows minus matching except rows. Take the union of all clauses, so exclusions are local to a clause. The same value applies to every selected row."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "replica-retention",
+    "replica-release",
+    "replica-delivery",
+    "replica-replicas",
+    "replica-search",
+    "replica-reports",
+    "replica-fallback",
+    "replica-tasks",
+    "replica-logging",
+    "replica-routing",
+    "replica-assets",
+    "replica-cache"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 71045,
+  "settings": "OpenRouter Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, 8000 tokens per call, fresh conversations. Up to four concurrent jobs in assignment order. No retries. Stop dispatch on error, wrong route, unverified billing or budget risk.",
+  "budgetUsd": 0.16,
+  "source": "Base b508c4d. Use research/interventions/batch-edits/screen.mjs (SHA-256 2a742aac6be6627039c34305e9eed742e46c4abdbcb7b2c8fa5c1886c10e2854) and replication.mjs (c879204ab51c329c0c7eb571eae8f145275c39628070c92dcb4612b9b109a23d). Use messages(task, arms[arm]), compile(task, text, arm) if exported and grade(task, compiled or text). Both task sets frozen before the pilot.",
+  "outcome": "Exact updated inventory, including preservation of all other values and rows. P for accepted, F for valid wrong, I for invalid, C for cutoff. Charge all attempts. Report each model separately.",
+  "criteria": {
+    "minNetGains": 5,
+    "minImprovedTasks": 5,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Run both phases on both routes to expose regressions. Assess each route independently. Require zero losses, at least 11/12 tool passes and either registered accuracy criteria or at least 25% lower cost per pass with 10 cheaper joint passes. Also report completion under the fixed cap separately if at least 5 misses become passes including cutoffs with no higher cost per pass. Require the same endpoint in both phases for a replicated benefit. Reserve registry advancement for accuracy criteria. Leave interrupted phases unscored.",
+  "limits": "Synthetic inventories have structured fields and requests expressible by the selector language. No live infrastructure changes. One draw per task and arm. Fixtures share a task format. Provider revisions can change. Development study only. No automatic deployment."
+}
