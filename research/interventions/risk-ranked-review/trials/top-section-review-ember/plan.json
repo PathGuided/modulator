@@ -1,0 +1,46 @@
+{
+  "id": "top-section-review-ember",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software fault distribution and risk-based inspection",
+  "mechanism": "Rejected builds fail in one section of the specification, and a forecast from the text names that section for most of them. A review of the whole specification spreads one session over every requirement; a review of the named section spends the session on the rules where the defect is.",
+  "hypothesis": "More rejected builds are accepted after a second session that reviews only the section the forecast ranks first than after a second session that reviews the whole specification.",
+  "trigger": "After the build session has ended. One further session of the same model in the same repository state.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. Check it against the specification, and fix what you find.\n\nWork through the specification section by section. For each requirement:\n- find the code that implements it,\n- find the test that covers it,\n- compare the exact wording of the requirement with what the code does: names, values, order, error codes and messages,\n- note every requirement that has no test or a test that checks less than the requirement states.\n\nPick the three requirements the specification says most about and the existing tests cover least. For each one, write a test that checks what the specification states: the reported result, the state left behind and what the next operation does. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "top-section-review": "Preparation, before the build and without seeing it: Below is a software specification with line numbers, then a list of its sections. A coding agent will implement the whole specification in one session, write its own tests, and stop when they pass. A separate hidden test suite, written by someone else from the same specification, then checks the result. Forecast where the implementation will be wrong. For each section give the probability, from 0 to 1, that the finished implementation violates at least one rule stated in that section while the agent's own tests still pass. Base the forecast on the text: rules that depend on rules in other sections, exact limits and counts, behaviour after a failure, order of events, identity versus equality, and anything a quick reading would get wrong. Sections that only describe scope or list files should get a low probability. Do not give every section the same number. The section with the highest probability is used.\n\nSecond session: The repository holds an implementation of the specification at {spec}. Implementations of this specification most often go wrong in the section \"{section}\". Check the code against that section only, and fix what you find.\n\nGo through the section one sentence at a time. For each sentence that states a rule, a limit, an order or an exception:\n- find the code that implements it,\n- work out what the code must do from the sentence and from any other section that mentions the same quantity or the same step,\n- compare that with what the code does: names, values, order, error codes and messages, what is left behind after a failure,\n- when they differ, write a test that states what the specification requires, see it fail, and fix the implementation, not the test.\n\nDo not review other sections. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "top-section-review"
+  ],
+  "tasks": [
+    "dev-js-1-fresh-1",
+    "dev-js-1-fresh-3",
+    "dev-js-1-fresh-4",
+    "dev-js-1-fresh-5",
+    "dev-js-1-fresh-6",
+    "dev-js-2-build-1",
+    "dev-js-2-build-2",
+    "dev-js-2-build-3",
+    "dev-js-2-build-4",
+    "dev-ts-2-build-1",
+    "dev-ts-2-build-2",
+    "dev-ts-2-build-3",
+    "dev-ts-2-build-4",
+    "dev-ts-1-build-1",
+    "dev-ts-1-build-2",
+    "dev-js-3-build-1"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 15,
+  "settings": "OpenRouter pinned route, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. Both arms read the original specification. Both arms of a build start from the same saved patch. The forecast is the one scored in the offline trial of this idea, made by the same model.",
+  "budgetUsd": 2.2,
+  "source": "Branch research/rule-proximity. The sixteen builds are the rejected builds used in the trial of a review with acceptance tables. Both arms run again; no earlier session is reused.",
+  "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. Also reported per task, cost, and the same one-section session on four builds that were accepted before, one for each of the four tasks other than the validator.",
+  "decision": "Advance when the one-section arm has at least three more accepted builds than the review arm and no task has two fewer. Retire when it has no more accepted builds than the review arm. Otherwise hold.",
+  "limits": "Written after the forecast was scored on saved builds, which include these sixteen. On dev-ts-1 the forecast names a section in which neither of the two builds fails, so the one-section arm is expected to repair neither. One model, one session per build and arm. The requirement-by-requirement review repaired seven of these sixteen builds in the earlier trial."
+}
