@@ -131,9 +131,28 @@ function isPowerShellTool(toolName) {
  * applies to the second file of a patch.
  */
 export function readDshCalls(nativeToolName, input, cwd) {
-  const paths = nativeToolName === 'apply_patch' ? patchPaths(input.input) : [];
+  const paths = nativeToolName === 'apply_patch' ? patchPaths(input.input, { preserveUpdateContext: true }) : [];
   const inputs = paths.length > 0 ? paths.map((path) => ({ path })) : [input];
   return inputs.map((each) => ({ input: each, path: extractPathFromInput(each, cwd) }));
+}
+
+// A stopped DSH patch can return a normal tool result. A failed move may
+// still have written the destination before the source deletion failed.
+export function appliedPatchPaths(value, cwd) {
+  if (value?.phase !== 'commit' || !Array.isArray(value.operations)) return null;
+  const applied = new Set();
+  const add = path => {
+    const name = extractPathFromInput({ path }, cwd);
+    if (name) applied.add(name);
+  };
+  for (const operation of value.operations) {
+    if (operation.status === 'completed') {
+      add(operation.path);
+      add(operation.destination);
+    }
+    for (const change of operation.changes ?? []) add(change.path);
+  }
+  return applied;
 }
 
 /**

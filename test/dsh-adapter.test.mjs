@@ -938,24 +938,44 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     writeFileSync(join(cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
     createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack });
     const cordis = createCordisMock({ cwd });
+    const events = [];
     const handle = attachDshModulator(cordis.ctx, {
+      onEvent: event => events.push(event),
       cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, stacks: ['typescript-node'], disabledRules: WITHOUT_REVIEW,
     });
     t.after(() => handle.dispose());
     const agent = cordis.makeAgent('patch');
     await cordis.preStep(agent);
     let call = 0;
-    const patch = (lines, change = () => {}) => cordis.invokeTool({
+    const patch = (lines, change = () => {}, value = undefined) => cordis.invokeTool({
       agent, callId: `patch-${++call}`, name: 'apply_patch', args: { input: ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') },
       execute: async () => {
         change();
-        return { content: [{ type: 'text', text: 'Success.' }], isError: false };
+        return { content: [{ type: 'text', text: 'Success.' }], isError: false, value };
       },
     });
     const refused = await patch(['*** Add File: notes.txt', '+a', '*** Update File: generated/api.ts', '@@', '-a', '+b']);
     assert.equal(refused.executed, false);
     assert.match(refused.deniedReason, /Generated file/);
 
+    const docs = await patch(['*** Update File: docs/example.md', '@@', ' *** Update File: generated/api.ts', '-a', '+b']);
+    assert.equal(docs.executed, true);
+
+    await patch([
+      '*** Add File: notes.txt', '+a',
+      '*** Update File: src/old.txt', '*** Move to: src/new.txt', '@@', '-a', '+b',
+      '*** Update File: src/app.ts', '@@', '-a', '+b',
+    ], undefined, {
+      phase: 'commit',
+      operations: [
+        { path: 'notes.txt', status: 'completed' },
+        { path: 'src/old.txt', destination: 'src/new.txt', status: 'failed', changes: [{ path: join(cwd, 'src/new.txt') }] },
+        { path: 'src/app.ts', status: 'skipped' },
+      ],
+    });
+    assert.deepEqual(events.filter(e => e.type === 'tool_result').slice(-4).map(e => [e.path, e.is_error]), [
+      ['notes.txt', false], ['src/old.txt', true], ['src/new.txt', false], ['src/app.ts', true],
+    ]);
     const isOpen = () => handle.engine.getOpenObligations(agent.session.id).some(o => o.rule_id === 'ts-typecheck-before-finish');
     assert.equal(isOpen(), false);
     const applied = await patch(['*** Add File: notes.txt', '+a', '*** Update File: src/app.ts', '@@', '-a', '+b'], () => {

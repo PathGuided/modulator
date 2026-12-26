@@ -60,6 +60,7 @@ import {
   extractDshExitCode,
   isPathOutsideCheckout,
   normalizeDshToolName,
+  appliedPatchPaths,
   readDshCalls,
   readDshCommand,
   readDshFinalMessage,
@@ -1219,7 +1220,9 @@ export function attachDshModulator(ctx, options = {}) {
           isError,
         },
       });
+      const applied = exec.name === 'apply_patch' ? appliedPatchPaths(result?.value, st.cwd) : null;
       for (const call of tracked?.calls ?? readCalls(exec.name, inputObj, callId, st.cwd)) {
+        const fileError = applied && call.path ? !applied.has(call.path) : isError;
         const observations = captureObservationsForEvent({
           cwd: st.cwd,
           eventType: 'tool_result',
@@ -1234,7 +1237,7 @@ export function attachDshModulator(ctx, options = {}) {
           writtenContent: call.input.content,
           command: checked.command,
           commandUnreadable: Boolean(commandVal) && !checked.command,
-          isError,
+          isError: fileError,
           exitCode: checked.exitCode,
           errorCode,
           outputExcerpt: annotatedExcerpt,
@@ -1262,7 +1265,7 @@ export function attachDshModulator(ctx, options = {}) {
           ...(commandVal ? { command: commandVal } : {}),
           call_index: tracked?.callIndex ?? 0,
           turn_call_count: tracked?.turnCallCount ?? 1,
-          is_error: isError,
+          is_error: fileError,
           exit_code: checked.exitCode,
           output_excerpt: annotatedExcerpt,
           output_bytes: outputSummary.output_bytes,

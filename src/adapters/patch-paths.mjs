@@ -2,9 +2,16 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 /** Every path that a patch adds, updates, deletes or moves to, once each and in order. */
-export function patchPaths(patch) {
-  const paths = String(patch ?? '').split('\n')
-    .map((line) => /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/s.exec(line.trim())?.[1].trim())
-    .filter(Boolean);
-  return [...new Set(paths)];
+export function patchPaths(patch, { preserveUpdateContext = false } = {}) {
+  const paths = new Set();
+  let updating = false;
+  for (const line of String(patch ?? '').split('\n')) {
+    // In a DSH update, the first space marks unchanged text, even if it looks like a header.
+    const header = updating && preserveUpdateContext ? line.trimEnd() : line.trim();
+    const match = /^\*\*\* ((?:Add|Update|Delete) File|Move to): (.+)$/s.exec(header);
+    if (!match) continue;
+    if (match[1] !== 'Move to') updating = match[1] === 'Update File';
+    paths.add(match[2].trim());
+  }
+  return [...paths];
 }
