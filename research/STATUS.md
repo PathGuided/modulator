@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **84** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **85** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 32 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 34 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
-| **Total logged trials** | **196** | 27 offline · 90 decision · 66 build · 0 holdout · 13 notes |
+| Proposed / baseline notes only | 8 | 2 with no trials yet, 6 retrospective notes |
+| **Total logged trials** | **197** | 27 offline · 90 decision · 66 build · 0 holdout · 14 notes |
 | **Recorded trial spend** | **$30.87** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (32)
@@ -120,7 +120,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [perturbation-capped-witness](interventions/perturbation-capped-witness/README.md) | build | 1 (0/0/1) | hy4-flash: retire | 2026-12-25 | Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe… |
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
 
-## Proposed & Baseline Notes (7)
+## Proposed & Baseline Notes (8)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
@@ -128,6 +128,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [graduated-assistance](interventions/graduated-assistance/README.md) | 0 | — | Graduated assistance after a failed public check — No trials logged yet. |
 | [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
 | [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
+| [repeated-and-crossover-panels](interventions/repeated-and-crossover-panels/README.md) | 1 | — | Panels for results that must stay the same and for what a failed step leaves behind — Do repeated-measures and crossover panels flag the builds a hidden grader rejects? |
 | [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
 | [verifier-abstention](interventions/verifier-abstention/README.md) | 2 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
 | [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
