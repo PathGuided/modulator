@@ -7,7 +7,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
+import fs, {
   chmodSync,
   existsSync,
   mkdirSync,
@@ -22,6 +22,7 @@ import {
   watch,
   writeFileSync,
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -3022,5 +3023,29 @@ test('without a UI, the notice of the default chat role goes to stderr, and JSON
     });
     assert.equal(printed.filter((text) => text.includes('--modulator-role build')).length, count, mode);
     assert.equal(run.events.filter((event) => event.type === 'entry_appended').length, count, mode);
+  }
+});
+
+// node --test --test-name-pattern='print mode' test/v2-e2e.test.mjs
+test('print mode writes the summary of a build that ends with the completion tool', async (t) => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const printed = [];
+  t.mock.method(fs, 'writeSync', (fd, text) => printed.push([fd, text]));
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const complete = () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('modulator_complete_build', { summary: 'Nothing to change.', tests_run: [] })], { stopReason: 'toolUse' },
+  );
+  for (const [mode, response, expected] of [
+    ['print', complete, [[1, 'Nothing to change.\n']]],
+    ['json', complete, []],
+    ['print', reply, []], // Pi prints this text itself.
+  ]) {
+    printed.length = 0;
+    await runV2PiSession({
+      workspace, ui: false, mode, prompts: ['one'], responses: [response], env: { PI_MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    });
+    assert.deepEqual(printed, expected, mode);
   }
 });

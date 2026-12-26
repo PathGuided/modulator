@@ -8,7 +8,7 @@
 // `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested.
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
@@ -314,6 +314,18 @@ function userMessageText(content: string | { type: string; text?: string }[], fo
 	const skill = parseSkillBlock(text);
 	if (!skill?.name.startsWith("modulator-")) return text;
 	return forQuote ? skill.userMessage ?? "" : `/skill:${skill.name} ${skill.userMessage ?? ""}`.trim();
+}
+
+/**
+ * `pi -p` prints the last assistant text. A build that ends with the completion tool has none, so print its summary.
+ * Pi sends `process.stdout` to stderr in this mode, so this writes to the file descriptor.
+ */
+function printBuildSummary(ctx: ExtensionContext) {
+	const last = ctx.sessionManager.getBranch().findLast((entry) => entry.type === "message");
+	const message = last?.type === "message" ? last.message : undefined;
+	if (message?.role !== "toolResult" || message.toolName !== "modulator_complete_build") return;
+	const { ok, summary } = (message.details ?? {}) as Record<string, any>;
+	if (ok && typeof summary === "string" && summary.trim()) writeSync(1, `${summary.trim()}\n`);
 }
 
 function userMessages(ctx: ExtensionContext, forQuote: boolean): string[] {
@@ -2038,6 +2050,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (engineKind === "v2" && (event as any)?.aborted && v2Controller) {
 				await v2Controller.onCancelOrTimeout({ reason: "Agent aborted" });
 			}
+			if (ctx.mode === "print") printBuildSummary(ctx);
 			showStatus(ctx);
 		});
 
