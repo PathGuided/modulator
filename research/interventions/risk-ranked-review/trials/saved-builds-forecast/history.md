@@ -20,7 +20,7 @@
 
 The two models agree on the first section for two of the five specifications. On two others the second model ranks a section first that the builds do not fail in, a summary of the acceptance criteria in one case, and ranks the section that fails second. Taking two sections gives 84% with either forecast. The 72 rejected builds that the first model did not write fail in its first-ranked section in 79% of cases.
 
-By task, for the section ranked first: `dev-js-1` 33 of 34, `dev-js-2` 23 of 28, `dev-ts-2` 17 of 17, `dev-js-3` 12 of 14, `dev-ts-1` 1 of 11. On `dev-ts-1` the forecast ranked the cancellation section first and the rejected builds fail in the section on the resource governor, which is the longest.
+By task, for the section ranked first: `dev-js-1` 33 of 34, `dev-js-2` 23 of 28, `dev-ts-2` 17 of 17, `dev-js-3` 12 of 14, `dev-ts-1` 1 of 11. On `dev-ts-1` the forecast ranked one section first and the rejected builds fail in another, which is the longest.
 
 The probabilities themselves are not usable. The mean forecast is 0.62 and the observed share of builds that fail a section is 0.10. Over the 59 sections that a hidden check tests, the rank correlation between forecast and observed failure share is 0.41 for one model and 0.33 for the other. The forecast finds the worst section among its first two and says little about the order of the rest. Its margin over taking the two longest sections is nine points.
 
