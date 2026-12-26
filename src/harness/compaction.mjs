@@ -89,8 +89,12 @@ export function changedFiles(cwd, base = 'HEAD') {
   }
 }
 
+// A UTF-16 slice can leave half a character at a cut. Other JSON readers
+// reject unpaired surrogates when the saved conversation is loaded.
+const tail = (text, length) => text.slice(-length).toWellFormed();
+
 const cutMiddle = (text, max) => text.length <= max ? text
-  : `${text.slice(0, max / 2)} [${text.length - max} characters removed] ${text.slice(-max / 2)}`;
+  : `${text.slice(0, max / 2).toWellFormed()} [${text.length - max} characters removed] ${tail(text, max / 2)}`;
 
 function describeCall({ name, arguments: input }) {
   if (name === 'bash') return cutMiddle(String(input.command ?? ''), COMMAND);
@@ -118,7 +122,7 @@ function stepsOf(messages) {
     return blocksOf(message).flatMap(block => {
       if (block.type === 'thinking') {
         const thought = block.thinking.trim();
-        return thought ? [`[you thought] ${thought.length > THOUGHT_END ? '... ' : ''}${thought.slice(-THOUGHT_END)}`] : [];
+        return thought ? [`[you thought] ${thought.length > THOUGHT_END ? '... ' : ''}${tail(thought, THOUGHT_END)}`] : [];
       }
       if (block.type === 'toolCall') {
         const result = results.get(block.id);

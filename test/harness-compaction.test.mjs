@@ -205,6 +205,26 @@ test('what a person wrote and the notes outlast repeated shortening', () => {
   assert.ok(all(messages).length < 12_000);
 });
 
+test('shortened thoughts, commands and recent results preserve valid Unicode', () => {
+  // Odd offsets put both ends of each cut in the middle of an emoji.
+  const value = 'x' + '😀'.repeat(20_001) + 'z';
+  const first = bash(value);
+  const last = bash('echo last');
+  const result = (call, output) => ({ role: 'toolResult', toolCallId: call.id, toolName: 'bash', content: [text(output)] });
+  const { messages } = compact([
+    { role: 'user', content: TASK },
+    { role: 'assistant', content: [{ type: 'thinking', thinking: value }, first] },
+    result(first, 'ok'),
+    { role: 'assistant', content: [last] },
+    result(last, value),
+  ], { window: 32_000 });
+  const record = messages[1].content.map(block => block.text);
+  for (const part of [record.find(line => line.startsWith('[you thought]')), record.find(line => line.startsWith('[bash]')),
+    messages.at(-1).content[0].text]) {
+    assert.ok(part.length < value.length && part.includes('😀') && part.isWellFormed());
+  }
+});
+
 test('one batch of results that fills the window is cut, and each call keeps its result', () => {
   const ids = ['a', 'b', 'c'];
   const messages = [
