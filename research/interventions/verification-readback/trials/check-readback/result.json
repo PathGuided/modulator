@@ -1,0 +1,45 @@
+{
+  "planHash": "faf1d56ae8958b7ba9670cd32b29932555979d8338b89a3839722a945ced1c36",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "PPPPPPP",
+      "usd": 0.002227138
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "PPPPPPP",
+      "usd": 0.001968726
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "readback",
+      "marks": "PPPPPPP",
+      "usd": 0.001423862
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "PPFPPPP",
+      "usd": 0.002402104
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPP",
+      "usd": 0.0027710685
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "readback",
+      "marks": "PPPPPCP",
+      "usd": 0.00317992
+    }
+  ],
+  "decision": "hold",
+  "finding": "Ember passed all 21 assignments. HY4.1 Flash finished early once with silence on go-policy. It hit the output limit once with readback on rust-stale. There were no unnecessary jobs or CI-only test proposals. The candidate did not beat general guidance.",
+  "next": "Keep the intervention out of defaults. This small synthetic screen leaves little room for improvement. Verify that fresh control tasks exhibit the target error before testing a revision."
+}
