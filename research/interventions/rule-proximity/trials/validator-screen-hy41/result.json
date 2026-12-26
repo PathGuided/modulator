@@ -1,0 +1,27 @@
+{
+  "planHash": "9e911cfc15640db7a49afcfc998e6055e16398dccd494bcef7e8303f4aff9665",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "original",
+      "marks": "FFF",
+      "usd": 0.1083
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "annotated",
+      "marks": "FFF",
+      "usd": 0.1323
+    }
+  ],
+  "byModel": {
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "No build was accepted in either arm. The annotated builds failed two, three and three hidden checks; the original builds failed three, four and six. That difference was not an outcome set beforehand and three builds per arm cannot establish it. One annotated build hit the 22-minute limit. The pair-listing call cost $0.004 more.",
+      "next": "This model is several checks short on this task, so a change aimed at interactions between rules cannot show on accepted builds here. A count of failed hidden checks would be the outcome to set beforehand."
+    }
+  },
+  "finding": "Copying a distant line under the rule it changes did not produce more accepted builds, so by the rule set beforehand it is retired for this model.",
+  "next": "This model is several checks short on this task, so a change aimed at interactions between rules cannot show on accepted builds here. A count of failed hidden checks would be the outcome to set beforehand."
+}

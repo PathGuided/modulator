@@ -1,0 +1,27 @@
+{
+  "planHash": "938dc8a0de9755a9a50c10f56789b45d79d4fff4b59621836f2a58a0082b4863",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "FPF",
+      "usd": 0.1764
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "annotated",
+      "marks": "FFF",
+      "usd": 0.1646
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "No build from the annotated specification was accepted; one of three from the original was. All five rejected builds failed the same hidden check, at the assertion where the limit of 100 problems meets rows that are dropped for changed paths. The annotated builds had the exception directly under the limit rule and still counted rows toward the limit before dropping them. The pair-listing call cost $0.006 more.",
+      "next": "The builder reads both rules and still combines them in the wrong order. State what the two rules give together instead of placing them together."
+    }
+  },
+  "finding": "Copying a distant line under the rule it changes did not produce more accepted builds, so by the rule set beforehand it is retired for this model.",
+  "next": "The builder reads both rules and still combines them in the wrong order. State what the two rules give together instead of placing them together."
+}
