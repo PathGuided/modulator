@@ -128,7 +128,8 @@ function fixes(text, pyproject) {
     if (match[1] === 'extend' || options.has(match[1]) || !/^(true|false)$/.test(match[2])) return false;
     options.set(match[1], match[2] === 'true');
   }
-  return options.get('fix') === true || (options.get('fix-only') === true && !options.has('fix'));
+  // Ruff's fix-only setting implies fixes even with an explicit fix = false.
+  return options.get('fix') === true || options.get('fix-only') === true;
 }
 
 export function ruffProject(root, path) {

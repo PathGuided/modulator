@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/ab.mjs` keeps the candidate pack out of the files and Git history of every arm, and stops before any model call when none of its rules can fire. The transcript audit flags more ways to reach study files. Do not compare runs from before and after this change.
 
 ### Fixed
+- The Ruff reminder now warns about automatic edits when a project sets both `fix = false` and `fix-only = true`. Ruff can still change files and suppress remaining diagnostics in this configuration.
 - An untracked link to a folder, such as a shared `node_modules`, no longer stops the isolated Pi review. Untracked links that lead outside the project or to a missing target are left out of the review copy, and the reviewer is told which ones.
 - Isolated Pi reviews no longer start with the text `[unavailable]`. A message that holds only facts nobody observed is recorded as suppressed (`facts_unavailable`) instead of being sent.
 - Preserved matched thinking settings and recorded DeepSeek tool-turn `reasoning_content` across paired control and treatment checkpoint continuations in `scripts/screen-checkpoints.mjs` and `src/eval/live-checkpoint-runner.mjs` (`--thinking`, `--reasoning-content-compat`). Automatic mode can include reasoning for DeepSeek models or hosts and when thinking is enabled. Use `--reasoning-content-compat never` to strip it for strict endpoints.

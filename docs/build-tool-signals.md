@@ -16,6 +16,8 @@ A direct child build qualifies when the owning settings file names its module in
 
 **`ruff-write-mode`** responds to reading a Python file or dedicated Ruff config under a local automatic-fix setting. Check effective flags before choosing a lint command. For inspection, keep the original files intact. For authorized repairs, scope fixes and review the resulting diff.
 
+Ruff’s [`fix-only` setting](https://docs.astral.sh/ruff/settings/#fix-only) implies fixes and hides remaining violations, even alongside `fix = false`. In the [Ruff 0.14.10 fixtures](../research/interventions/ruff-write-mode/README.md), `ruff check --no-fix` still changed files in that mode. For a read-only lint report, use `ruff check --no-fix --no-fix-only` on the intended paths.
+
 The nearest package must explicitly enable `fix` or `fix-only`. The adapter checks `.ruff.toml`, `ruff.toml` and then the `[tool.ruff]` section in `pyproject.toml`. A closer Python manifest stops inheritance. Reading a shared `pyproject.toml` alone stays quiet. An installed dependency, formatting settings or `unsafe-fixes` alone cannot trigger this reminder. The check skips inherited settings via `extend`, ambiguous booleans and unusual TOML forms. It cannot determine the actual CLI overrides or files selected by a later command.
 
 ## Test the decisions
