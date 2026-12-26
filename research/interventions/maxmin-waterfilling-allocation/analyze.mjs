@@ -133,10 +133,10 @@ export function analyze(log, trialId = 'progressive-capped-fair-allocation') {
       decision,
       finding: `Constrained fair-allocation passes out of 10 were ${directArm.passes} (direct), ${adviceArm.passes} (allocation-invariants-advice), and ${wfArm.passes} (progressive-waterfilling-loop), with net valid gains ${validNetGainsVsDirect >= 0 ? '+' : ''}${validNetGainsVsDirect} vs direct and ${validNetGainsVsAdvice >= 0 ? '+' : ''}${validNetGainsVsAdvice} vs advice (${ratioTxt}).`,
       next: decision === 'advance'
-        ? 'Inject the Bertsekas-Gallager / Moulin progressive bottleneck-freezing loop and unsaturated-only largest-remainder rounding rule on constrained rationing, quota, and waterfall tasks.'
+        ? 'Replicate the observed gain with order-independent grading before using the progressive loop on constrained allocation tasks.'
         : decision === 'retire'
-          ? 'Do not apply progressive-waterfilling-loop guidance on this route.'
-          : 'Retain progressive-waterfilling-loop only where baseline multi-wave cap-and-floor conservation fails.',
+          ? 'Recheck the recorded retirement with order-independent grading. The reported GPU loss may reflect key order alone.'
+          : 'Recheck multi-wave cap and floor failures with order-independent grading.',
     };
   }
 
@@ -149,7 +149,7 @@ export function analyze(log, trialId = 'progressive-capped-fair-allocation') {
     ...card,
     byModel,
     finding: `Across ${totalCells} model-task pairs, iterative progressive water-filling (Bertsekas & Gallager 1987; Moulin 2003) scored ${totWf}/${totalCells} vs ${totDirect}/${totalCells} on direct and ${totAdvice}/${totalCells} on prose allocation-invariants-advice.`,
-    next: 'Apply progressive bottleneck-freezing water-filling on divisible/integer rationing tasks with floors, individual caps, and hierarchical group caps; avoid on indivisible 0/1 knapsack bundle packing.',
+    next: 'Confirm these historical decisions with order-independent grading before applying them. The original grader could reject correct allocations on key order alone, and the submissions are unavailable for rescoring.',
   };
 
   const comparisons = summarize(plan, finalResult);

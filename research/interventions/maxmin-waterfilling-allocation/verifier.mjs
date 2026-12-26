@@ -13,6 +13,14 @@ export function stripModuleBoilerplate(code) {
     .replace(/module\.exports\s*=\s*[^;]+;?/g, '');
 }
 
+// Pass the comparator into the verifier so it runs inside the same timed context.
+function sameAllocation(actual, expected) {
+  if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false;
+  const keys = Object.keys(expected);
+  return Object.keys(actual).length === keys.length &&
+    keys.every(id => Object.hasOwn(actual, id) && actual[id] === expected[id]);
+}
+
 export function evaluateWaterfillingCandidate(code, fnName, verifierSource, timeoutMs = 500) {
   const clean = stripModuleBoilerplate(code);
   const ctx = vm.createContext({ structuredClone });
@@ -24,7 +32,7 @@ export function evaluateWaterfillingCandidate(code, fnName, verifierSource, time
     if (typeof ${fnName} !== "function") {
       throw new Error("[RuntimeOrApi] Missing function ${fnName}");
     }
-    return (${verifierSource})(${fnName});
+    return (${verifierSource})(${fnName}, ${sameAllocation});
   })();`;
 
   try {

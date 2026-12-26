@@ -35,6 +35,8 @@ Frozen plan hash: `8e8dcab5524148e767e3a6e9ef813716c9b4e6796678cb9162624c1e49e1a
 
 ### Per-Model Paired Outcomes
 
+**Grading limitation.** The original verifier compared serialized records. It could reject a correct allocation solely because the participant keys appeared in a different order. The reported GPU quota loss on Mistral drove its `retire` decision. The log retains failure categories without submissions, so we cannot separate order-only failures from wrong allocations or recompute verdicts for any route. The tables and offline analysis preserve the original marks. Confirm the findings with the corrected grader, which compares exact participant IDs and amounts in any order, before acting on them.
+
 | Model (Pinned Route) | `direct` (`primary[0]`) | `allocation-invariants-advice` | `progressive-waterfilling-loop` (`primary[1]`) | Valid `F->P` Gains / Losses vs `direct` | Valid `F->P` Gains / Losses vs `advice` | Cost / Pass Ratio vs `direct` | Verdict |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `tencent/hy4.1-flash` (`tencent/fp8`, `effort=none`) | `2/10` (`$0.00201`) | `4/10` (`$0.00224`) | **`9/10`** (`$0.00257`) | **`+7 / -0` (`net +7`)** | **`+5 / -0` (`net +5`)** | **`0.28x`** (`0.51x` vs advice) | **`advance`** |
@@ -42,7 +44,7 @@ Frozen plan hash: `8e8dcab5524148e767e3a6e9ef813716c9b4e6796678cb9162624c1e49e1a
 | `mistralai/mistral-5-nano` (`mistral/contributor`, `effort=minimal`) | `8/10` (`2` cutoffs, `$0.02374`) | `7/10` (`3` cutoffs, `$0.02742`) | `8/10` (**`0` cutoffs**, `$0.01804`) | `+0 / -1`* (`+1` `C->P` rescue) | `+0 / -2`* (`+3` `C->P` rescues) | `0.76x` (`0.58x` vs advice) | **`retire`** |
 | **Pooled (`30` pairs/arm)** | **`16/30` (`53.3%`)** | **`18/30` (`60.0%`)** | **`24/30` (`80.0%`)** | **`+9 / -2` (`+10` raw incl. `C->P`)** | **`+7 / -4` (`+10` raw incl. `C->P`)** | — | **`1 advance, 1 hold, 1 retire`** |
 
-*\*Note on strict cutoff accounting (`mistralai/mistral-5-nano`):* `progressive-waterfilling-loop` matched `direct` on total passes (`8/10` vs `8/10`) and beat `allocation-invariants-advice` (`8/10` vs `7/10`) while eliminating **`100%` of 32k-token cutoffs** (`2 -> 0` vs `direct`, `3 -> 0` vs `advice`), cutting reasoning tokens by `27.8%` (`185,370 -> 133,758`, and `-38.3%` vs `advice`'s `216,958`) and cutting cost/pass to `0.76x` (`-31.6%` mean latency: `70.0s -> 47.8s`). Under `decisions.mjs`'s strict non-cutoff rule (`C -> P` rescues are excluded from `validGains`), `0` non-cutoff `F->P` gains against `1` `P->F` regression (an object-key insertion-order mismatch on `cloud-gpu-quota-allocator`) yields `retire` on `mistral-5-nano`.
+*\*Note on strict cutoff accounting (`mistralai/mistral-5-nano`):* `progressive-waterfilling-loop` matched `direct` on total passes (`8/10` vs `8/10`) and beat `allocation-invariants-advice` (`8/10` vs `7/10`) while eliminating **`100%` of 32k-token cutoffs** (`2 -> 0` vs `direct`, `3 -> 0` vs `advice`), cutting reasoning tokens by `27.8%` (`185,370 -> 133,758`, and `-38.3%` vs `advice`'s `216,958`) and cutting cost/pass to `0.76x` (`-31.6%` mean latency: `70.0s -> 47.8s`). Under `decisions.mjs`'s strict non-cutoff rule (`C -> P` rescues are excluded from `validGains`), `0` non-cutoff `F->P` gains against `1` `P->F` regression (a reported object-key insertion-order mismatch on `cloud-gpu-quota-allocator`) yields `retire` on `mistral-5-nano`.
 
 ### Failure-Mode & Cutoff Breakdown
 
@@ -54,7 +56,7 @@ Frozen plan hash: `8e8dcab5524148e767e3a6e9ef813716c9b4e6796678cb9162624c1e49e1a
 
 ### Key Scientific Insights
 
-1. **Zero Algorithmic Rationing Failures on Non-Reasoning `HY4.1 Flash` (`2/10 -> 9/10`, `0.28x` cost/pass):** Without CoT deliberation (`effort = none`), `HY4.1 Flash` defaulted to 1-pass or 2-pass `Math.min(cap, share)` clamping (`6` conservation/water-level failures on `direct`, `6` on `allocation-invariants-advice`). Supplying the parametric bottleneck-ratio loop $\alpha = \min(\text{rem}/\sum w, \min \text{indRem}_i/w_i, \min \text{grpRem}_g/\sum_{i\in g} w_i)$ reduced stranded-supply and water-level failures to **`0/10`** (its lone failure on `tax-rebate-pool-distributor` was a `const grpRem` reassignment `TypeError`).
+1. **Zero Recorded Conservation or Water-Level Failures on `HY4.1 Flash` (`2/10 -> 9/10`, `0.28x` cost/pass):** Without CoT deliberation (`effort = none`), `HY4.1 Flash` defaulted to 1-pass or 2-pass `Math.min(cap, share)` clamping (`6` conservation/water-level failures on `direct`, `6` on `allocation-invariants-advice`). Supplying the parametric bottleneck-ratio loop $\alpha = \min(\text{rem}/\sum w, \min \text{indRem}_i/w_i, \min \text{grpRem}_g/\sum_{i\in g} w_i)$ reduced stranded-supply and water-level failures to **`0/10`** (its lone failure on `tax-rebate-pool-distributor` was a `const grpRem` reassignment `TypeError`).
 2. **Vague Invariant Reminders Trigger CoT Cutoff Anxiety on `Mistral 5 Nano` (`2 -> 3` cutoffs on `advice`, `0` on `waterfill`):** Telling `Mistral 5 Nano` to conserve supply across all caps without giving the parametric loop increased 32,000-token reasoning cutoffs from `2/10` (`direct`) to `3/10` (`advice`, `$0.0274`). Providing the exact $\le N + |G|$-wave convergence loop eliminated every cutoff (`0/10`) and saved `$0.0094` (`34.2%`) over `advice`.
 
 ## Limitations

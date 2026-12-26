@@ -36,7 +36,7 @@ function distributeSurplusRebates(poolDollars, households, bracketCaps) {
   for (const h of households) rebates[h.id] = h.eligible ? h.baseFloor : 0;
   return { rebates, carryoverDollars: 0 };
 }`,
-    verifierSource: `((distributeSurplusRebates) => {
+    verifierSource: `((distributeSurplusRebates, sameAllocation) => {
       const hh = [
         { id: 'H1', bracket: 'TIER_HI', baseFloor: 20, householdCap: 100, shareWeight: 4, eligible: true },
         { id: 'H2', bracket: 'TIER_HI', baseFloor: 20, householdCap: 100, shareWeight: 1, eligible: true },
@@ -56,7 +56,7 @@ function distributeSurplusRebates(poolDollars, households, bracketCaps) {
       const sum = Object.values(r.rebates).reduce((a, b) => a + b, 0);
       if (sum !== 251 || r.carryoverDollars !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       const exp = { H1: 60, H2: 30, H3: 50, H4: 56, H5: 55, H6: 0 };
-      if (JSON.stringify(r.rebates) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.rebates));
+      if (!sameAllocation(r.rebates, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.rebates));
       return true;
     })`,
   },
@@ -95,7 +95,7 @@ function dispatchBatteryDischargeWatts(loadDemandWatts, batteries, phaseBreakerW
   for (const b of batteries) dispatched[b.id] = 0;
   return { dispatched, gridImportWatts: loadDemandWatts };
 }`,
-    verifierSource: `((dispatchBatteryDischargeWatts) => {
+    verifierSource: `((dispatchBatteryDischargeWatts, sameAllocation) => {
       const bats = [
         { id: 'B1', phase: 'L1', keepAliveWatts: 100, maxInverterWatts: 900, socWeight: 3, online: true },
         { id: 'B2', phase: 'L1', keepAliveWatts: 100, maxInverterWatts: 900, socWeight: 1, online: true },
@@ -114,7 +114,7 @@ function dispatchBatteryDischargeWatts(loadDemandWatts, batteries, phaseBreakerW
       const sum = Object.values(r.dispatched).reduce((a, b) => a + b, 0);
       if (sum !== 1901 || r.gridImportWatts !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       const exp = { B1: 700, B2: 300, B3: 300, B4: 301, B5: 300 };
-      if (JSON.stringify(r.dispatched) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.dispatched));
+      if (!sameAllocation(r.dispatched, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.dispatched));
       return true;
     })`,
   },
@@ -158,7 +158,7 @@ function reallocateApiRateLimits(globalRpsBudget, services) {
   }
   return { granted, unclaimedRps: globalRpsBudget - used };
 }`,
-    verifierSource: `((reallocateApiRateLimits) => {
+    verifierSource: `((reallocateApiRateLimits, sameAllocation) => {
       const svcs = [
         { id: 'quiet_auth', reservedRps: 200, maxBurstRps: 400, currentDemandRps: 30,  tierWeight: 5 }, // effCap=30, effFloor=30 (frees 170!)
         { id: 'burst_s1',   reservedRps: 50,  maxBurstRps: 80,  currentDemandRps: 500, tierWeight: 4 }, // effCap=80, effFloor=50 (+30)
@@ -172,7 +172,7 @@ function reallocateApiRateLimits(globalRpsBudget, services) {
       const sum = Object.values(r.granted).reduce((a, b) => a + b, 0);
       if (sum !== 401 || r.unclaimedRps !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       const exp = { quiet_auth: 30, burst_s1: 80, burst_s2: 110, burst_s3: 91, burst_s4: 90 };
-      if (JSON.stringify(r.granted) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.granted));
+      if (!sameAllocation(r.granted, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.granted));
       return true;
     })`,
   },
@@ -215,7 +215,7 @@ function allocateVaccineVials(totalVials, clinics, coldChainHubCaps) {
   for (const c of clinics) vials[c.id] = c.baselineVials;
   return { vials, reserveStock: 0 };
 }`,
-    verifierSource: `((allocateVaccineVials) => {
+    verifierSource: `((allocateVaccineVials, sameAllocation) => {
       const clinics = [
         { id: 'C1', hubId: 'NORTH', baselineVials: 10, freezerCap: 100, riskScore: 3 },
         { id: 'C2', hubId: 'NORTH', baselineVials: 10, freezerCap: 100, riskScore: 1 },
@@ -228,7 +228,7 @@ function allocateVaccineVials(totalVials, clinics, coldChainHubCaps) {
       // C4 caps at baseline 4 (rem = 27 across C1,C2,C3,C5 -> 6.75 each -> floors 6*4=24 + 3 remainders by riskScore C3(4), C1(3), C5(2) > C2(1) -> C3=7, C1=7, C5=7, C2=6!)
       const shortRes = allocateVaccineVials(31, clinics, hubs);
       const expShort = { C1: 7, C2: 6, C3: 7, C4: 4, C5: 7 };
-      if (JSON.stringify(shortRes.vials) !== JSON.stringify(expShort)) throw new Error('[WaterLevelOrTie] shortage got ' + JSON.stringify(shortRes.vials));
+      if (!sameAllocation(shortRes.vials, expShort)) throw new Error('[WaterLevelOrTie] shortage got ' + JSON.stringify(shortRes.vials));
 
       // Surplus multi-wave hub+freezer test (baselines = 44, totalVials = 181 -> rem = 137):
       // Wave 1 (sumW=12): C3 hits freezer 34 (+24) at alpha = 24/4 = 6! Consumes 72, rem = 65.
@@ -239,7 +239,7 @@ function allocateVaccineVials(totalVials, clinics, coldChainHubCaps) {
       //   Wave 3 (active C4[2], C5[2], sumW=4): rem=5 -> +2.5 each -> C4=37, C5=42!
       const surpRes = allocateVaccineVials(193, clinics, hubs);
       const expSurp = { C1: 55, C2: 25, C3: 34, C4: 37, C5: 42 };
-      if (JSON.stringify(surpRes.vials) !== JSON.stringify(expSurp) || surpRes.reserveStock !== 0) {
+      if (!sameAllocation(surpRes.vials, expSurp) || surpRes.reserveStock !== 0) {
         throw new Error('[WaterLevelOrTie] surplus got ' + JSON.stringify(surpRes));
       }
       return true;
@@ -280,7 +280,7 @@ function allocateCargoHoldKg(availablePayloadKg, bookings, bayMaxKg) {
   for (const b of bookings) upliftedKg[b.bookingId] = 0;
   return { upliftedKg, unusedPayloadKg: availablePayloadKg };
 }`,
-    verifierSource: `((allocateCargoHoldKg) => {
+    verifierSource: `((allocateCargoHoldKg, sameAllocation) => {
       const bks = [
         { bookingId: 'AWB1', bay: 'FWD', guaranteedKg: 100, tenderedKg: 800, yieldWeight: 3, customsCleared: true },
         { bookingId: 'AWB2', bay: 'FWD', guaranteedKg: 100, tenderedKg: 800, yieldWeight: 1, customsCleared: true },
@@ -300,7 +300,7 @@ function allocateCargoHoldKg(availablePayloadKg, bookings, bayMaxKg) {
       const sum = Object.values(r.upliftedKg).reduce((a, b) => a + b, 0);
       if (sum !== 1601 || r.unusedPayloadKg !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       const exp = { AWB1: 550, AWB2: 250, AWB3: 260, AWB4: 271, AWB5: 270, AWB_HOLD: 0 };
-      if (JSON.stringify(r.upliftedKg) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.upliftedKg));
+      if (!sameAllocation(r.upliftedKg, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.upliftedKg));
       return true;
     })`,
   },

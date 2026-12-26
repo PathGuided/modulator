@@ -128,7 +128,7 @@
       },
       "decision": "advance",
       "finding": "Constrained fair-allocation passes out of 10 were 2 (direct), 4 (allocation-invariants-advice), and 9 (progressive-waterfilling-loop), with net valid gains +7 vs direct and +5 vs advice (0.28x cost/pass vs direct).",
-      "next": "Inject the Bertsekas-Gallager / Moulin progressive bottleneck-freezing loop and unsaturated-only largest-remainder rounding rule on constrained rationing, quota, and waterfall tasks."
+      "next": "Replicate the observed gain with order-independent grading before using the progressive loop on constrained allocation tasks."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -191,7 +191,7 @@
       },
       "decision": "hold",
       "finding": "Constrained fair-allocation passes out of 10 were 6 (direct), 7 (allocation-invariants-advice), and 7 (progressive-waterfilling-loop), with net valid gains +1 vs direct and +0 vs advice (0.82x cost/pass vs direct).",
-      "next": "Retain progressive-waterfilling-loop only where baseline multi-wave cap-and-floor conservation fails."
+      "next": "Recheck multi-wave cap and floor failures with order-independent grading."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -254,9 +254,9 @@
       },
       "decision": "retire",
       "finding": "Constrained fair-allocation passes out of 10 were 8 (direct), 7 (allocation-invariants-advice), and 8 (progressive-waterfilling-loop), with net valid gains -1 vs direct and -2 vs advice (0.76x cost/pass vs direct).",
-      "next": "Do not apply progressive-waterfilling-loop guidance on this route."
+      "next": "Recheck the recorded retirement with order-independent grading. The reported GPU loss may reflect key order alone."
     }
   },
   "finding": "Across 30 model-task pairs, iterative progressive water-filling (Bertsekas & Gallager 1987; Moulin 2003) scored 24/30 vs 16/30 on direct and 18/30 on prose allocation-invariants-advice.",
-  "next": "Apply progressive bottleneck-freezing water-filling on divisible/integer rationing tasks with floors, individual caps, and hierarchical group caps; avoid on indivisible 0/1 knapsack bundle packing."
+  "next": "Confirm these historical decisions with order-independent grading before applying them. The original grader could reject correct allocations on key order alone, and the submissions are unavailable for rescoring."
 }

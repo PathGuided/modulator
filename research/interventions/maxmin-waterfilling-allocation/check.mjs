@@ -51,4 +51,21 @@ for (const task of TASKS) {
   console.log(`[check] ${task.id.padEnd(34)} fn=${task.fnName.padEnd(32)} oracle=PASS naive=${naiveRes.failureKind}`);
 }
 
+// Run with node research/interventions/maxmin-waterfilling-allocation/check.mjs
+// The GPU record has no specified insertion order. Keep totals fixed when testing a wrong tie.
+const gpu = TASKS.find(t => t.id === 'cloud-gpu-quota-allocator');
+function gradeReorderedGpu(change) {
+  const code = gpu.oracleCode + `
+    function reordered(total, tenants) {
+      const result = allocateClusterGpus(total, tenants);
+      result.assigned = Object.fromEntries(Object.entries(result.assigned).reverse());
+      ${change}
+      return result;
+    }`;
+  return gradeWaterfillingSubmission({ ...gpu, fnName: 'reordered' }, code);
+}
+assert.equal(gradeReorderedGpu('').pass, true);
+assert.equal(gradeReorderedGpu('result.assigned.T4--; result.assigned.T5++;').failureKind,
+  'waterlevel_or_tiebreak_mismatch');
+
 console.log('maxmin-waterfilling-allocation check passed (10/10 multi-wave constrained allocation tasks verified).');

@@ -29,7 +29,7 @@ All three arms execute as single-call JavaScript synthesis (`temperature = 0.2`,
 - **Prediction:** We hypothesized `maranget-specificity-totality` would eliminate shadowed cross-subsystem exceptions and partial 8-key outputs, raising 100%-cell-exact pass rates over `branch-completeness-advice` and `direct`.
 - **Predicted & Observed Harm Regimes:**
   1. *Runtime hot-loop regime:* On Zipf-skewed inner loops (`99.9%` common fast-path disjoint from exceptions), linearly checking `Rank 4` overrides before the common case adds branch overhead unless compiled into an indexed jump table.
-  2. *Observed specification-lowering harm (why the treatment regressed in practice):* In natural specifications (RFC 9111 caching, AWS-style IAM SCPs, MVCC lock protocols), an exception inside Section $k$ is **lexically scoped to Section $k$'s entry condition**. Commanding models to hoist clauses globally by syntactic axis count caused **Out-of-Scope Exception Hoisting** and **Flattened Conjunctive Guard Traps** (detailed below).
+  2. *Possible explanation for the observed regression:* In natural specifications (RFC 9111 caching, AWS-style IAM SCPs, MVCC lock protocols), an exception inside Section $k$ is **lexically scoped to Section $k$'s entry condition**. Hoisting clauses globally by syntactic axis count can cause **Out-of-Scope Exception Hoisting** and **Flattened Conjunctive Guard Traps** (detailed below).
 
 ## Trial Results: `pattern-matrix-totality-and-subsumption`
 
@@ -44,7 +44,7 @@ Frozen plan hash: `9857a7c421a3c0cdc109733b6273171a91e1a9eaa666abe9d940f5c84ca0e
 | `mistralai/mistral-5-nano` (`mistral/contributor`, `effort=minimal`) | `9/10` (`99.98%` cells, `$0.00487`) | `9/10` (`99.98%` cells, `$0.00527`) | `9/10` (`99.98%` cells, `$0.01181`) | `+0 / -0` (`net 0`) | `2.24x` (`3.10x` CoT tokens) | **`hold`** |
 | **Pooled (`30` pairs/arm)** | **`26/30` (`86.7%`)** | **`28/30` (`93.3%`)** | **`22/30` (`73.3%`)** | **`+1 / -7` (`net -6`)** | — | **`2 retire, 1 hold`** |
 
-### Failure-Mode & Token Breakdown
+### First Recorded Failure per Submission and Token Breakdown
 
 | Model | Arm | Shadowed / Clause Mismatch | Uncovered Fallthrough / Throw | Partial $\phi$-Schema | Reasoning Tokens | Mean Latency |
 | --- | --- | :---: | :---: | :---: | :---: | :---: |
@@ -52,11 +52,11 @@ Frozen plan hash: `9857a7c421a3c0cdc109733b6273171a91e1a9eaa666abe9d940f5c84ca0e
 | `deepseek/deepseek-v4.1-flash-1214` | `direct` / `advice` / `maranget` | `1` / `0` / **`2`** | `0` / `0` / `0` | `0` / `0` / `0` | `0` / `0` / `0` | `9.1s` / `9.2s` / `10.4s` |
 | `mistralai/mistral-5-nano` | `direct` / `advice` / `maranget` | `1` / `1` / `1` | `0` / `0` / `0` | `0` / `0` / `0` | `19,916` / `23,144` / **`71,722`** | `10.4s` / `11.5s` / **`29.1s`** |
 
-### Why Global Specificity Hoisting Harmed Accuracy (Key Scientific Insights)
+### Interpreting the recorded failures
 
-1. **Out-of-Scope Exception Hoisting (`cloud-iam-boundary-resolver` `383/384`-cell bug across all 3 models):** In Section 2 of `cloud-iam-boundary-resolver`, `SCP_REGION_LOCK` exempted `PUBLIC_BUCKET` (`2` constrained axes: `orgControl` + `resource`, forwarding to Section 3 where `BREAKGLASS_RESCUE + HARDWARE_FIDO2` grants `30` minutes) and also provided a `BREAKGLASS_REGION_OVERRIDE` (`15` minutes) for region-locked resources (`3` syntactically named tags: `orgControl`, `principal`, `session`). Under `branch-completeness-advice`, `HY4.1 Flash` and `DeepSeek V4.1` nested both clauses inside `if (orgControl.tag === "SCP_REGION_LOCK" && resource.tag !== "PUBLIC_BUCKET")` (`384/384`). Under `maranget-specificity-totality`, hoisting the 3-axis breakglass rule (`Rank 3`) above the 2-axis `PUBLIC_BUCKET` exemption (`Rank 2`) pulled the override **out of its lexical parent scope**, misclassifying `(BREAKGLASS_RESCUE, PUBLIC_BUCKET, HARDWARE_FIDO2, SCP_REGION_LOCK)` (`15` min instead of `30` min).
-2. **Flattened Conjunctive Guard Traps (`HY4.1 Flash` `0 -> 2` `uncovered_fallthrough_or_undefined` regressions):** Flattening hierarchical `if (hasStr) { ... }` blocks into top-level `else if` chains terminated by mandated `throw new Error("Unreachable variant")` guards stripped lexical context invariants; on `compiler-ast-coercion-folder`, `HY4.1 Flash` copied `else if (hasStr && isNumeric(leftNull ? right : left))` into a non-null rank where `leftNull` was always `false`, throwing `"Unreachable variant"` on `36` valid `(STR, I32/F64)` cells (`564/600`).
-3. **Partial $\phi$-Schema Was Already Solved (`0/90` failures), While `branch-completeness-advice` Reached `28/30` (`93.3%`):** Across all 90 runs, modern workhorse endpoints produced `0` missing/undefined field errors when given an explicit 8-key schema header, and lightweight `branch-completeness-advice` preserved natural section scoping while lifting `HY4.1 Flash` (`8/10 -> 9/10`) and `DeepSeek V4.1` (`9/10 -> 10/10`) without triggering `Mistral 5 Nano`'s `3.10x` CoT expansion.
+1. **IAM exception scope.** On `cloud-iam-boundary-resolver`, the treatment passed 332/384 cells on HY4.1 Flash and 383/384 on both DeepSeek and Mistral. Advice passed 384/384, 384/384 and 383/384 respectively. One possible error is applying the 15-minute region override to a public bucket, which is exempt from the region lock and allows 30 minutes for hardware-authenticated breakglass access. The log records counts and the first failure category, so it cannot attribute every miss to that override.
+2. **Fallthrough.** Two HY4.1 Flash treatment submissions first failed with a throw or missing result, compared with zero under advice. On `compiler-ast-coercion-folder`, the treatment passed 564/600 cells. The log does not identify how many of the 36 misses were throws.
+3. **Schema coverage.** No submission recorded a missing or undefined field as its first failure. Later cells could still have schema errors. The verifier exhausts the configured combinations of axis values, which cover a subset of the inputs allowed by the prompts.
 
 ## Limitations & Contraindication Guidance
 

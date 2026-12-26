@@ -174,7 +174,7 @@ function allocateClusterGpus(totalGpus, tenants) {
   }
   return { assigned, idleGpus: totalGpus - used };
 }`,
-    verifierSource: `((allocateClusterGpus) => {
+    verifierSource: `((allocateClusterGpus, sameAllocation) => {
       const tenants = [
         { id: 'T1', minReserved: 4, maxBurst: 8,  slaWeight: 50, schedulable: true },
         { id: 'T2', minReserved: 4, maxBurst: 14, slaWeight: 40, schedulable: true },
@@ -191,7 +191,7 @@ function allocateClusterGpus(totalGpus, tenants) {
       const sum1 = Object.values(r1.assigned).reduce((a, b) => a + b, 0);
       if (sum1 !== 114 || r1.idleGpus !== 0) throw new Error('[StrandedSupply] sum=' + sum1);
       const exp1 = { T1: 8, T2: 14, T3: 25, T4: 31, T5: 30, T_ZERO: 6, T_DOWN: 0 };
-      if (JSON.stringify(r1.assigned) !== JSON.stringify(exp1)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r1.assigned));
+      if (!sameAllocation(r1.assigned, exp1)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r1.assigned));
 
       // Outage sub-floor test (totalGpus = 15 < 26) + monotonicity check (15 -> 16):
       const out15 = allocateClusterGpus(15, tenants);
@@ -255,7 +255,7 @@ function distributeEstateWaterfall(estateCents, creditors) {
   }
   return { payouts, surplusEquityCents: rem };
 }`,
-    verifierSource: `((distributeEstateWaterfall) => {
+    verifierSource: `((distributeEstateWaterfall, sameAllocation) => {
       const creds = [
         { id: 'SEN_1', seniority: 1, protectedFloorCents: 100, claimCents: 300 },
         { id: 'MEZ_1', seniority: 2, protectedFloorCents: 80,  claimCents: 100 }, // narrow cap above floor (+20)!
@@ -280,7 +280,7 @@ function distributeEstateWaterfall(estateCents, creditors) {
       const sum = Object.values(r.payouts).reduce((a, b) => a + b, 0);
       if (sum !== 1081 || r.surplusEquityCents !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       const exp = { SEN_1: 300, MEZ_1: 100, MEZ_2: 110, MEZ_3: 286, MEZ_4: 285, JUN_1: 0 };
-      if (JSON.stringify(r.payouts) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.payouts));
+      if (!sameAllocation(r.payouts, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.payouts));
       return true;
     })`,
   },
@@ -324,7 +324,7 @@ function allocateFlashSaleInventory(warehouseUnits, stores, regionCaps) {
   for (const s of stores) { shipped[s.id] = s.displayFloor; used += s.displayFloor; }
   return { shipped, remainingWarehouse: warehouseUnits - used };
 }`,
-    verifierSource: `((allocateFlashSaleInventory) => {
+    verifierSource: `((allocateFlashSaleInventory, sameAllocation) => {
       const stores = [
         { id: 'W1', region: 'WEST', displayFloor: 5, shelfCap: 60, velocity: 3 },
         { id: 'W2', region: 'WEST', displayFloor: 5, shelfCap: 60, velocity: 1 },
@@ -344,7 +344,7 @@ function allocateFlashSaleInventory(warehouseUnits, stores, regionCaps) {
       if (sum !== 148 || r.remainingWarehouse !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       if (r.shipped.W1 + r.shipped.W2 > 70) throw new Error('[CapOrFloorViolation] WEST exceeded 70');
       const exp = { W1: 50, W2: 20, E1: 29, C1: 25, C2: 24 };
-      if (JSON.stringify(r.shipped) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.shipped));
+      if (!sameAllocation(r.shipped, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.shipped));
       return true;
     })`,
   },
@@ -383,7 +383,7 @@ function allocateLinkBandwidthKbps(linkCapacityKbps, flows, tenantPolicerKbps) {
   for (const f of flows) rates[f.flowId] = f.active ? f.cirKbps : 0;
   return { rates, spareKbps: 0 };
 }`,
-    verifierSource: `((allocateLinkBandwidthKbps) => {
+    verifierSource: `((allocateLinkBandwidthKbps, sameAllocation) => {
       const flows = [
         { flowId: 'f1', tenantId: 'A', cirKbps: 20, pirKbps: 100, weight: 2, active: true },
         { flowId: 'f2', tenantId: 'A', cirKbps: 10, pirKbps: 100, weight: 2, active: true },
@@ -402,7 +402,7 @@ function allocateLinkBandwidthKbps(linkCapacityKbps, flows, tenantPolicerKbps) {
       const sum = Object.values(r.rates).reduce((a, b) => a + b, 0);
       if (sum !== 166 || r.spareKbps !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       const exp = { f1: 50, f2: 40, f3: 25, f4: 26, f5: 25, f6: 0 };
-      if (JSON.stringify(r.rates) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.rates));
+      if (!sameAllocation(r.rates, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.rates));
       return true;
     })`,
   },
@@ -453,7 +453,7 @@ function allocateAbatementTargets(targetReductionTons, plants) {
   }
   return { cuts, postAbatementEmissions, unmetTargetTons: Math.max(0, targetReductionTons - used) };
 }`,
-    verifierSource: `((allocateAbatementTargets) => {
+    verifierSource: `((allocateAbatementTargets, sameAllocation) => {
       const plants = [
         { id: 'P1', currentTons: 100, survivalFloorTons: 85, baseCutTons: 5, intensityScore: 50 }, // maxCut=15 (+10)
         { id: 'P2', currentTons: 120, survivalFloorTons: 90, baseCutTons: 5, intensityScore: 30 }, // maxCut=30 (+25)
@@ -466,7 +466,7 @@ function allocateAbatementTargets(targetReductionTons, plants) {
       if (sum !== 106 || r.unmetTargetTons !== 0) throw new Error('[StrandedSupply] sum=' + sum);
       if (r.postAbatementEmissions.P1 < 85 || r.postAbatementEmissions.P2 < 90) throw new Error('[CapOrFloorViolation] breached survival floor');
       const exp = { P1: 15, P2: 30, P3: 31, P4: 30 };
-      if (JSON.stringify(r.cuts) !== JSON.stringify(exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.cuts));
+      if (!sameAllocation(r.cuts, exp)) throw new Error('[WaterLevelOrTie] got ' + JSON.stringify(r.cuts));
       return true;
     })`,
   },
