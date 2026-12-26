@@ -2,7 +2,7 @@
 
 **26 December 2026** · Ember is `meta/muse-ember-1.1` through Meta. Flash is `tencent/hy4.1-flash` through Tencent FP8. These OpenRouter labels do not identify immutable model revisions.
 
-**Ember showed the clearest behavioral improvement on stale uv locks.** It stopped before running the check in 15 of 16 cases with the reminder, up from 3. It also completed fewer authorized refreshes. Flash caught every stale lock with or without help. The Terraform address reminder also earned a second experiment on Ember. Neither pilot establishes a model-specific default.
+**Ember showed the clearest behavioral improvement on stale uv locks.** It stopped before running the check in 15 of 16 cases with the reminder, up from 3. It also completed fewer authorized refreshes. Flash caught every stale lock with or without help. The Terraform address reminder also earned a second experiment on Ember. Neither pilot establishes a model-specific default. See the [fresh project results](stack-replications.md) before acting on a pilot. The [Terraform gain did not repeat](terraform-replication.md).
 
 ## Shipped rules
 

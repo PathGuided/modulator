@@ -10,7 +10,7 @@ The [intervention catalog](../interventions/README.md) describes ideas. This fra
 
 An intervention can advance for one model while another model holds or retires it. Use [model-specific decisions and runtime profiles](model-profiles.md) to register thresholds, compare reminder combinations, check for regressions and inspect evidence by model. Existing trials retain their original decisions.
 
-See [which stack rules helped each model](stack-effects.md) for paired results on submitted patches, against the actual fallback when a specific rule is disabled.
+See [which stack rules helped each model](stack-effects.md) for paired results on submitted patches and runner choices. The [fresh project comparisons](stack-replications.md) test which gains repeated, how exception wording affected authorized work and where a cheaper intervention lost a passing result.
 
 The [paired tool comparisons](tool-comparisons.md) also track cost per correct outcome, including how often both methods succeeded and the tool cost less. Run `node research/trials/tool-comparisons.mjs` to inspect the results offline.
 
