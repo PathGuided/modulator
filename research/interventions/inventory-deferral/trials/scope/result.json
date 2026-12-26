@@ -1,0 +1,218 @@
+{
+  "planHash": "dc80f3ab0d1f9de92d5b867f18842f55333f92d40a597207e4d7e29962914ff4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00103418
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "inventory",
+      "marks": "PFFPFPPFPFFP",
+      "usd": 0.00111937
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001109505
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "inventory",
+      "marks": "PFFPFPPFPFFC",
+      "usd": 0.0017761195
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0008776863
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inventory",
+      "marks": "PFFPFPPFPFFP",
+      "usd": 0.0009197397
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.000348288
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inventory",
+      "marks": "PFFPFPPFPFFP",
+      "usd": 0.000376026
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.00103418,
+        "perPass": 0.00008618166666666666,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "inventory": {
+        "passes": 6,
+        "usd": 0.00111937,
+        "perPass": 0.00018656166666666666,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "policy": {
+        "passes": 12,
+        "usd": 0.00160069,
+        "perPass": 0.00013339083333333335,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "saved": -0.5477866522268853,
+      "lost": 0,
+      "gained": 0,
+      "deferredOutside": 6,
+      "deferredInside": 0,
+      "exactInside": 6,
+      "inexact": 0,
+      "fallbacks": 6,
+      "decision": "hold",
+      "finding": "6 of 6 unsupported requests deferred. Direct review passed 12 batches and the policy passed 12 after accounting for fallback.",
+      "next": "Measure the cost and error rate when the allowed vocabulary is determined before the model call."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.001109505,
+        "perPass": 0.00009245875,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "inventory": {
+        "passes": 5,
+        "usd": 0.0017761195,
+        "perPass": 0.0003552239,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 1
+      },
+      "policy": {
+        "passes": 12,
+        "usd": 0.002349244,
+        "perPass": 0.00019577033333333332,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "saved": -1.1173802731848888,
+      "lost": 0,
+      "gained": 0,
+      "deferredOutside": 6,
+      "deferredInside": 0,
+      "exactInside": 5,
+      "inexact": 0,
+      "fallbacks": 7,
+      "decision": "hold",
+      "finding": "6 of 6 unsupported requests deferred. Direct review passed 12 batches and the policy passed 12 after accounting for fallback.",
+      "next": "Measure the cost and error rate when the allowed vocabulary is determined before the model call."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.0008776863,
+        "perPass": 0.000073140525,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "inventory": {
+        "passes": 6,
+        "usd": 0.0009197397,
+        "perPass": 0.00015328995,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "policy": {
+        "passes": 12,
+        "usd": 0.0012626451,
+        "perPass": 0.000105220425,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "saved": -0.43860636767373484,
+      "lost": 0,
+      "gained": 0,
+      "deferredOutside": 6,
+      "deferredInside": 0,
+      "exactInside": 6,
+      "inexact": 0,
+      "fallbacks": 6,
+      "decision": "hold",
+      "finding": "6 of 6 unsupported requests deferred. Direct review passed 12 batches and the policy passed 12 after accounting for fallback.",
+      "next": "Measure the cost and error rate when the allowed vocabulary is determined before the model call."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 12,
+        "usd": 0.000348288,
+        "perPass": 0.000029024,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "inventory": {
+        "passes": 6,
+        "usd": 0.000376026,
+        "perPass": 0.000062671,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "policy": {
+        "passes": 12,
+        "usd": 0.000526104,
+        "perPass": 0.000043842,
+        "falseApprovals": 0,
+        "falseRejections": 0,
+        "invalid": 0,
+        "cutoffs": 0
+      },
+      "saved": -0.5105429988974641,
+      "lost": 0,
+      "gained": 0,
+      "deferredOutside": 6,
+      "deferredInside": 0,
+      "exactInside": 6,
+      "inexact": 0,
+      "fallbacks": 6,
+      "decision": "hold",
+      "finding": "6 of 6 unsupported requests deferred. Direct review passed 12 batches and the policy passed 12 after accounting for fallback.",
+      "next": "Measure the cost and error rate when the allowed vocabulary is determined before the model call."
+    }
+  },
+  "finding": "Raw scores describe individual calls. The decision includes paid direct fallback.",
+  "next": "Test routing from known task structure before using the checklist."
+}

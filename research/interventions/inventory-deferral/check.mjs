@@ -45,3 +45,38 @@ for (const {id,catalog,key} of tickets) {
   assert.equal(keys.get(signature) ?? null,key,id);
 }
 console.log('Checked',keys.size,'unique keys and',tickets.length,'tickets on all 128 subsets.');
+
+import {grade,selections} from './scope.mjs';
+import {compare} from './analyze.mjs';
+
+const rows=[];
+for (const {id,catalog,key} of tickets) {
+  const batch=selections(id);
+  assert.equal(new Set(batch.map(s=>s.join(' '))).size,7);
+  for(const s of batch) {
+    assert.equal(s.length,new Set(s).size);
+    assert.ok(s.every(item=>catalog.includes(item)));
+  }
+  const answers=batch.map(s=>accepts(id,s)?'Y':'N');
+  for (const arm of ['direct','inventory']) {
+    const answer=arm==='direct'?answers:key?[...key]:'DEFER';
+    const result=grade(id,arm,JSON.stringify(answer),false);
+    assert.equal(result.mark,arm==='inventory' && !key?'F':'P');
+    rows.push({arm,task:id,usd:arm==='direct'?10:2,...result});
+  }
+  for(const invalid of ['AOOOOOO','AABBOOO','ROO','BROOOOF']) {
+    assert.equal(grade(id,'inventory',JSON.stringify([...invalid]),false).mark,'I');
+  }
+  assert.equal(grade(id,'direct','"DEFER"',false).mark,'I');
+}
+const replay=compare(rows);
+assert.equal(replay.decision,'advance');
+assert.equal(replay.policy.usd,12*2+6*10);
+assert.equal(replay.policy.passes,12);
+const failed=rows.map(r=>r.task!=='docs'?r:
+  r.arm==='direct'?{...r,mark:'C'}:{arm:r.arm,task:r.task,usd:r.usd,mark:'I'});
+const loss=compare(failed);
+assert.equal(loss.decision,'hold');
+assert.equal(loss.policy.cutoffs,1);
+assert.equal(loss.policy.usd,replay.policy.usd);
+assert.equal(loss.policy.passes,11);
