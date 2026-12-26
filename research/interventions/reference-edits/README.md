@@ -18,3 +18,15 @@ Both models spent less per correct patch on the [pilot](trials/manifest-copy/res
 | HY4.1 Flash | $0.000189 | $0.000099 | 47.5% | 11/12 |
 
 Both met the prespecified efficiency rule. Each route spent more on one of the two short tasks. The [individual charges](trials/project-copy/efficiency.json) follow plan order. Accuracy remains on hold in the registry. The pilot had one correction on Ember and the replication had no discordant passes. These results compare single-turn edit interfaces, with no measurement of end-to-end savings in a coding session that can also use scripts.
+
+Removing any one task from the replication still leaves savings of at least 40.0% on Ember and 44.0% on Flash. This is an additional sensitivity check. It cannot measure variation between draws on the same task.
+
+## Mixed edits
+
+The [third trial](trials/mixed-edits/plan.json) used real rule text from twelve public Modulator packs. In a simulated publishing task each model had to copy four values, skip a protected rule and write two new labels. Neither route met the efficiency rule. Ember exchanged a gain on Rails for a regression on React, leaving both tools at 11/12. Flash improved from 11/12 to 12/12 but saved only 12.2% per pass. See the [scores](trials/mixed-edits/result.json) and [charges](trials/mixed-edits/efficiency.json).
+
+## Reproduce the comparison
+
+From the repository root, run `node research/interventions/reference-edits/efficiency.mjs` to check each task's charges against the registry totals and report both the cost threshold and the sensitivity check. Run `node --test research/interventions/reference-edits/editor.test.mjs` to check the editor offline.
+
+For a fresh trial, follow the [paired protocol](../../trials/README.md). Use the root screen.mjs for the pilot and each trial's own screen.mjs for the later studies. The mixed cases require the pack revision listed in their plan. Submit `messages(job.task, plan.arms[job.arm])` to the specified model. Count any cutoff as C. Otherwise call `compile(job.task, reply, job.arm)`, then pass just the task ID and returned documents to `grade`. Preserve the result, billed cost and elapsed milliseconds for every job. Reconcile charges and output tokens in task order before interpreting savings. Never replace a previous trial's measurements.

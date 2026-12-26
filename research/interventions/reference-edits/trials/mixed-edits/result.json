@@ -1,0 +1,48 @@
+{
+  "planHash": "d593a0778557a20c1911ab985ee3333fd7063ac5346f0566c4be2848d267d336",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "literal",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0.00574162,
+      "elapsedMs": 39702
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reference",
+      "marks": "PPPPPPPPPPPF",
+      "usd": 0.004220046,
+      "elapsedMs": 31732
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "literal",
+      "marks": "PPPPPPFPPPPP",
+      "usd": 0.004305027,
+      "elapsedMs": 145355
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "reference",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004124045,
+      "elapsedMs": 144139
+    }
+  ],
+  "finding": "Neither model met the registered accuracy or efficiency criteria for mixed edits. The successful replication for direct copies does not carry over to these conditions.",
+  "next": "Keep mixed edits out of deployment. Evaluate the copy-only option in a host with existing editing and scripting tools.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ember passed 11 in each arm. References recovered rails and lost react. Cost per pass fell 26.5% but only eight joint passes were cheaper.",
+      "next": "Keep mixed edits out of deployment. Evaluate the copy-only option in a host with existing editing and scripting tools."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash improved from 11 to 12 with one correction on go. Cost per pass fell 12.2% and seven joint passes were cheaper.",
+      "next": "Keep mixed edits out of deployment. Evaluate the copy-only option in a host with existing editing and scripting tools."
+    }
+  }
+}
