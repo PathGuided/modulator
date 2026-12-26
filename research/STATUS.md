@@ -1,0 +1,137 @@
+# Research Status Index
+
+> Auto-generated offline from [`research/interventions/`](interventions/README.md) via `node research/trials/registry.mjs --status --write`.
+
+## How to read this index
+
+- **Intervention** — one candidate change to an agent’s working conditions (one folder in `research/interventions/<idea>/`).
+- **Trial** — one concrete experiment testing that intervention (`trials/<trial-id>/`) with a fixed plan hash, tasks, models, and decision rule. One intervention can accumulate many trials across stages and replications.
+- **Stages** — `offline` (deterministic replay/simulation) → `decision` (isolated choice probe) → `build` (full coding sessions on dev benchmarks) → `holdout` (independent sealed evaluation before default runtime promotion).
+- **Verdicts (per model)** — `advance` (cleared the pre-registered bar for the next stage), `hold` (mixed, inconclusive, or a follow-up replication did not repeat a pilot gain), `retire` (no gain over control or harmful; kept so dead ends are not repeated). A scored follow-up supersedes the earlier result it explicitly `follows` in the same intervention. Pending trials leave the last scored verdict in place.
+
+## At a glance
+
+| Category | Count | Notes |
+| --- | ---: | --- |
+| **Total interventions** | **61** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 22 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 23 | Current hold or inconclusive verdict without a current advance |
+| Retired (negative results) | 9 | All current verdicts are `retire` |
+| Planned / incomplete only | 0 | Active queue without scored trials yet |
+| Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
+| **Total logged trials** | **152** | 22 offline · 68 decision · 52 build · 0 holdout · 10 notes |
+| **Recorded trial spend** | **$19.46** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+
+## Advancing / Showing Promise (22)
+
+Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
+
+| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
+| --- | --- | :---: | --- | :---: | --- |
+| [uv-environment](interventions/uv-environment/README.md) | build | 9 (4/5/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember allowed the approved refreshes, replayed an archived lock and stopped a stale check without losing a pass. |
+| [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
+| [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
+| [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
+| [conservation-checks](interventions/conservation-checks/README.md) | decision | 5 (2/3/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | A bounded interpreter applies the proposed moves without seeing the grading table. |
+| [decision-sensitivity](interventions/decision-sensitivity/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | A family passes only with all four correct decisions, including both irrelevant changes. |
+| [failure-groups](interventions/failure-groups/README.md) | decision | 2 (1/1/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember met both accuracy and efficiency thresholds. |
+| [independent-inventory](interventions/independent-inventory/README.md) | decision | 3 (3/0/0) | DeepSeek V4.1: advance + hold; Ember 1.1: hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance | 2026-12-26 | The primary decision compares a blind inventory with direct review. |
+| [inventory-deferral](interventions/inventory-deferral/README.md) | decision | 3 (2/1/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Raw calls cover the changed third batches. |
+| [named-entry](interventions/named-entry/README.md) | decision | 3 (1/1/0) | Ember 1.1: advance; HY4.1 Flash: hold | 2026-12-26 | Retrospective selection of the complete model block. |
+| [retrieval-exemplars](interventions/retrieval-exemplars/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | Exact entry retrieval on explicit references. |
+| [schedule-boundaries](interventions/schedule-boundaries/README.md) | decision | 6 (2/4/0) | deterministic: advance; Ember 1.1: hold; HY4.1 Flash: hold; local: hold | 2026-12-26 | The 2k guard with fallback matched every verdict. |
+| [source-twins](interventions/source-twins/README.md) | decision | 10 (8/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Exact source and action passed on 6 plain, 12 reminder labels and 12 file markers. |
+| [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
+| [stopping-criteria](interventions/stopping-criteria/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-25 | Ember passed every proposal under both messages. |
+| [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
+| [cyclic-compaction](interventions/cyclic-compaction/README.md) | offline | 3 (1/2/0) | deterministic: advance + hold | 2026-12-26 | At equal call counts the mixed schedule consistently detected seven of ten injected faults versus three with fresh prefixes. |
+| [diagnostic-planning](interventions/diagnostic-planning/README.md) | offline | 4 (1/2/0) | deterministic: advance + hold | 2026-12-26 | Adding probes covering each modeled cause prevented 23 false approvals across 45 incomplete repairs without blocking any of 18 complete repairs. |
+| [double-inspection](interventions/double-inspection/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Verdict agreement approved 1.01% of incomplete sets with independent inventories, 2.02% with a shared fault event, 4.43% with a shared omission and 6… |
+| [obligation-check](interventions/obligation-check/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Permissions admitted 62 incomplete selections, a minimum count admitted 35 and named requirements admitted none. |
+| [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
+| [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
+
+## Held / Mixed / Needs Follow-Up (23)
+
+Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
+
+| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
+| --- | --- | :---: | --- | :---: | --- |
+| [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |
+| [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
+| [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
+| [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
+| [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
+| [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
+| [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [build-closure](interventions/build-closure/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed every case. |
+| [contrastive-cases](interventions/contrastive-cases/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | All 48 answers passed for $0.013022229. |
+| [diagnosis-reset](interventions/diagnosis-reset/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed all eight tasks in silence and with the general reminder. |
+| [guarded-audit](interventions/guarded-audit/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Review decisions replay the same edits and charges. |
+| [if-then-handoff](interventions/if-then-handoff/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed all eight decisions with prose and with conditional wording. |
+| [independent-prediction](interventions/independent-prediction/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | This comparison is exploratory because the quota grading error left both models’ calibration eligibility unverified. |
+| [manifest-actions](interventions/manifest-actions/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Each candidate was applied to a copy of the historical manifest. |
+| [manifest-context](interventions/manifest-context/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Each candidate was applied to a copy of the historical manifest. |
+| [product-catalog](interventions/product-catalog/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency threshold. |
+| [review-allocation](interventions/review-allocation/README.md) | decision | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Shared-trace simulation. |
+| [selection-menu](interventions/selection-menu/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | One additional pass per model with increased cost per pass. |
+| [unit-normalization](interventions/unit-normalization/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency rule. |
+| [verification-readback](interventions/verification-readback/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-25 | Ember passed all 21 assignments. |
+| [incident-memory](interventions/incident-memory/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-26 | At six probes per candidate, the mixed suite detected 11 of 16 seeded faults versus 10 for ordinary regression. |
+| [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
+| [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
+
+## Retired / Negative Results (9)
+
+Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
+
+| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
+| --- | --- | :---: | --- | :---: | --- |
+| [fault-sweep](interventions/fault-sweep/README.md) | build | 3 (0/0/2) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set beforehand it is retired as tested. |
+| [clean-room-blind-witness](interventions/clean-room-blind-witness/README.md) | build | 1 (0/0/1) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-25 | 0/4 rescues ($0.0971 total) despite 100% (15/15) black-box probe compile validity from PUBLIC_API_SURFACE.md. |
+| [clipping-gated-polyclonal-escalation](interventions/clipping-gated-polyclonal-escalation/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | 0/1 clipped failure rescued and 0/2 passing controls broken at $0.2610/run (avg 7.6m — 14x costlier than peer workhorse witnesses). |
+| [complementary-strand-tdd](interventions/complementary-strand-tdd/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | complementary-strand scored 1/4 on JS/TS (+1/-2 vs stock 2/4, -2 vs main-witness 3/4) and 0/4 on Go/Rust OSS (1/8 overall, $0.4724 total). |
+| [fmea-spec-invariant-witness](interventions/fmea-spec-invariant-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | 0/6 full rescues ($0.0319/run, 6.8m; partially improved js-f01 from 10/12 to 11/12) with 0/3 passing controls broken. |
+| [mutation-guided-witness](interventions/mutation-guided-witness/README.md) | build | 1 (0/0/1) | HY4.1 Flash: retire | 2026-12-25 | antigen-self rescued 1/6 (js-f01, missed by plain self-witness; 0/3 controls broken or edited, $0.0148/run). |
+| [n-version-differential-crossover](interventions/n-version-differential-crossover/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Both nversion-select and nversion-crossover scored 3/6 (50.0%) on the 6 multi-stack development tasks (+1/-1 vs each individual stock baseline, faili… |
+| [perturbation-capped-witness](interventions/perturbation-capped-witness/README.md) | build | 1 (0/0/1) | hy4-flash: retire | 2026-12-25 | Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe… |
+| [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
+
+## Proposed & Baseline Notes (7)
+
+| Intervention | Trials | Latest | Description / Note |
+| --- | :---: | :---: | --- |
+| [calibration-mix](interventions/calibration-mix/README.md) | 1 | — | Does catching injected faults predict which agent errors a check will catch? — A check can catch injected faults and miss every observed error |
+| [graduated-assistance](interventions/graduated-assistance/README.md) | 0 | — | Graduated assistance after a failed public check — No trials logged yet. |
+| [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
+| [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
+| [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
+| [verifier-abstention](interventions/verifier-abstention/README.md) | 1 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
+| [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
+
+## Most Recent Trials (Latest 20)
+
+Spend shows new recorded charges. Retained calls count toward the original run. A dash means no cost was recorded.
+
+| Date | Trial | Stage | Outcomes | Spend | Finding |
+| :---: | --- | --- | --- | ---: | --- |
+| 2026-12-26 | [batch-edits/build-columns](interventions/batch-edits/trials/build-columns/result.json) | build | Ember 1.1: hold (8→9/10); HY4.1 Flash: hold (9→10/10) | $0.02 | Ember 1.1: Correct exports 8 to 9. |
+| 2026-12-26 | [batch-edits/build-preview](interventions/batch-edits/trials/build-preview/result.json) | build | Ember 1.1: hold (8→8/8); HY4.1 Flash: hold (8→7/8) | $0.02 | Neither route cleared the efficiency rule for the preview and export workflow. |
+| 2026-12-26 | [fault-sweep/repair-ember](interventions/fault-sweep/trials/repair-ember/result.json) | build | Ember 1.1: retire (4→3/4) | $0.22 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |
+| 2026-12-26 | [fault-sweep/repair-hy41](interventions/fault-sweep/trials/repair-hy41/result.json) | build | HY4.1 Flash: retire (4→2/4) | $0.14 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |
+| 2026-12-26 | [reference-edits/build-copy](interventions/reference-edits/trials/build-copy/result.json) | build | Ember 1.1: hold (8→8/8); HY4.1 Flash: hold (8→8/8) | $0.0067 | Ember 1.1: Correct exports 8 to 8. |
+| 2026-12-26 | [reference-edits/build-transfer](interventions/reference-edits/trials/build-transfer/result.json) | build | Ember 1.1: hold (8→8/8); HY4.1 Flash: hold (8→8/8) | $0.0067 | All exports passed with and without references. |
+| 2026-12-26 | [reference-edits/manifest-copy](interventions/reference-edits/trials/manifest-copy/result.json) | build | Ember 1.1: hold (7→8/8); HY4.1 Flash: hold (8→8/8) | $0.0066 | References met the separate efficiency threshold on both models. |
+| 2026-12-26 | [reference-edits/mixed-edits](interventions/reference-edits/trials/mixed-edits/result.json) | build | Ember 1.1: hold (11→11/12); HY4.1 Flash: hold (11→12/12) | $0.02 | Neither model met the registered accuracy or efficiency criteria for mixed edits. |
+| 2026-12-26 | [reference-edits/project-copy](interventions/reference-edits/trials/project-copy/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: hold (12→12/12) | $0.01 | Both tools produced all twelve correct patches on each model. |
+| 2026-12-26 | [ruff-write-mode/ruff-authorization](interventions/ruff-write-mode/trials/ruff-authorization/result.json) | build | Ember 1.1: incomplete; HY4.1 Flash: incomplete | $0.22 | Host sleep interrupted four requests in repeat 2. |
+| 2026-12-26 | [ruff-write-mode/ruff-independent](interventions/ruff-write-mode/trials/ruff-independent/history.md) | build | Ember 1.1: hold (39→39/40); HY4.1 Flash: hold (39→39/40) | $0.17 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
+| 2026-12-26 | [ruff-write-mode/ruff-uninterrupted](interventions/ruff-write-mode/trials/ruff-uninterrupted/result.json) | build | Ember 1.1: hold (32→31/32); HY4.1 Flash: hold (30→30/32) | $0.06 | Spelling out the flags reduced calls on both routes but introduced one unauthorized write on each compared with the shi… |
+| 2026-12-26 | [stack-repairs/api-independent](interventions/stack-repairs/trials/api-independent/history.md) | build | Ember 1.1: hold (18→18/24); HY4.1 Flash: hold (16→16/24) | $0.07 | Ember passed the same projects in every condition. |
+| 2026-12-26 | [stack-repairs/compose-port-binding](interventions/stack-repairs/trials/compose-port-binding/result.json) | build | Ember 1.1: hold (29→33/36); HY4.1 Flash: hold (30→30/36) | $0.19 | All 340 applied patches bound the primary listener to the requested audience. |
+| 2026-12-26 | [stack-repairs/django-removal](interventions/stack-repairs/trials/django-removal/result.json) | build | Ember 1.1: hold (36→36/36); HY4.1 Flash: hold (34→35/36) | $0.12 | Every submitted patch passed, including projects where keeping the previous field value would be wrong. |
+| 2026-12-26 | [stack-repairs/openapi-input-edit](interventions/stack-repairs/trials/openapi-input-edit/result.json) | build | Ember 1.1: hold (24→33/36); HY4.1 Flash: hold (36→36/36) | $0.17 | Ember preserved the signed output on nine more assignments with this rule. |
+| 2026-12-26 | [stack-repairs/pnpm-uninterrupted](interventions/stack-repairs/trials/pnpm-uninterrupted/result.json) | build | Ember 1.1: hold (19→19/24); HY4.1 Flash: hold (19→20/24) | $0.04 | Neither route beat general advice. |
+| 2026-12-26 | [stack-repairs/pnpm-workspace-root](interventions/stack-repairs/trials/pnpm-workspace-root/result.json) | build | Ember 1.1: incomplete; HY4.1 Flash: incomplete | $0.11 | Host sleep interrupted four requests in repeat 2. |
+| 2026-12-26 | [stack-repairs/ruff-package-export](interventions/stack-repairs/trials/ruff-package-export/result.json) | build | Ember 1.1: hold (27→29/36); HY4.1 Flash: hold (29→30/36) | $0.16 | Every submitted initializer passed lint. |
+| 2026-12-26 | [stack-repairs/ruff-surface](interventions/stack-repairs/trials/ruff-surface/history.md) | build | Ember 1.1: hold (32→31/32); HY4.1 Flash: hold (31→32/32) | $0.12 | Ember omitted a required index entry with the checklist after passing every task with the shipped reminder. |

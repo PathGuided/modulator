@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -178,7 +178,21 @@ export function* studies(root = catalog) {
 
 if (import.meta.main) {
   const entries = [...studies()];
-  if (process.argv.includes('--agents')) {
+  if (process.argv.includes('--status')) {
+    const { summarizeStatus, renderStatusMarkdown } = await import('./status.mjs');
+    const summary = summarizeStatus(entries);
+    if (process.argv.includes('--json')) console.log(JSON.stringify(summary, null, 2));
+    else {
+      const md = renderStatusMarkdown(summary);
+      if (process.argv.includes('--write')) {
+        const out = fileURLToPath(new URL('../STATUS.md', import.meta.url));
+        writeFileSync(out, md, 'utf8');
+        console.log('Wrote ' + out);
+      } else {
+        process.stdout.write(md);
+      }
+    }
+  } else if (process.argv.includes('--agents')) {
     const { report } = await import('./agents.mjs');
     const { stackEffects } = await import('./stack-effects.mjs');
     await report(entries, stackEffects(entries), process.argv.slice(2));
