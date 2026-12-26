@@ -11,6 +11,7 @@ The prompt experiment below found no additional passes. The follow-ups use sched
 1. A [trusted transition count](transition-count.md) lets a checker verify a schedule by inspecting both sides of each proposed change.
 2. The [number of configured run windows](transition-bound.md) supplies a cheaper upper bound. When proposed changes leave room for additional transitions, the checker falls back to a scan.
 3. The [live verification studies](confidence.md) compare that checker with a scan on files from Ember and Flash. They separately test whether asking for confidence affects the files.
+4. The [local cost comparison](local-cost.md) includes configuration reads, stale submissions and a direct reconstruction baseline. The checker saved queries but missed the elapsed time target.
 
 ## Hold boundary examples on both routes
 
