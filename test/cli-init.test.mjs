@@ -128,9 +128,9 @@ test('init finds harnesses on PATH without running them', t => {
   const ws = workspace(t);
   assert.deepEqual(ws.run(['init', '--dry-run', '--json']).json().harnesses, []);
   assert.equal(ws.run(['init', '--dry-run']).code, 0);
-  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'hermes');
+  ws.install('pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'cursor', 'hermes');
   const ids = ws.run(['init', '--dry-run', '--json'], { PATH: ['', 'relative', ws.bin].join(delimiter) }).json().harnesses.map(({ id }) => id);
-  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'hermes', 'modulator-harness']);
+  assert.deepEqual(ids, ['pi', 'dsh', 'opencode', 'kilo', 'claude', 'codex', 'agy', 'cursor', 'hermes', 'modulator-harness']);
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
@@ -163,6 +163,18 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home } });
   const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
   assert.ok(existsSync(JSON.parse(name)));
+});
+
+test('the Cursor command from init adds hooks that start the hook program', { skip: process.platform === 'win32' }, t => {
+  const ws = workspace(t);
+  ws.install('cursor-agent');
+  const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  assert.equal(id, 'cursor');
+  execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
+  const { hooks } = JSON.parse(readFileSync(join(ws.home, '.cursor/hooks.json'), 'utf8'));
+  for (const [{ command: hook }] of Object.values(hooks)) {
+    assert.equal(execFileSync('/bin/sh', ['-c', hook], { input: '{}', encoding: 'utf8' }), '{}\n');
+  }
 });
 
 test('the agy command from init writes a plugin that runs the hook program for each event', { skip: process.platform === 'win32' }, t => {

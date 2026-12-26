@@ -51,6 +51,7 @@
     "./adapters/dsh/plugin": "./src/adapters/dsh/plugin.mjs",
     "./adapters/opencode": "./src/adapters/opencode/index.mjs",
     "./adapters/opencode/plugin": "./src/adapters/opencode/plugin.mjs",
+    "./adapters/cursor": "./src/adapters/cursor/index.mjs",
     "./adapters/kilo": "./src/adapters/kilo/index.mjs",
     "./adapters/kilo/plugin": "./src/adapters/kilo/plugin.mjs",
     "./replay": "./src/replay/index.mjs",
