@@ -1,0 +1,46 @@
+{
+  "id": "fixes",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Signal detection and residual analysis",
+  "mechanism": "Execute the proposed examples once. Show only disagreements to the contract reviewer. Keep the original indices and agreement labels.",
+  "hypothesis": "Removing already satisfied guesses reduces verification costs without sacrificing correct fault reports or inducing false alarms.",
+  "trigger": "A reviewer has six candidate test expectations and access to execution against one implementation.",
+  "arms": {
+    "all": "Show all six expectations with observed agreement.",
+    "residual": "Omit expectations already met by the implementation."
+  },
+  "primary": [
+    "all",
+    "residual"
+  ],
+  "seed": 619225,
+  "budgetUsd": 0.032,
+  "settings": "Pinned OpenRouter, fallbacks disabled. Meta meta and Mistral mistral/contributor minimal, Tencent tencent/fp8 and DeepSeek pareto-inference/fp8 low. Temperature 0.3, max_tokens 1024, isolated user messages, up to three workers per route, seeded schedule, no retries. Stop dispatch on transport, pin or billing failure.",
+  "source": "Six fixed behavioral contracts on real Modulator revisions versus their parents. The fixtures in reusable-expectations/history document historical outputs and purpose-built guesses. The implementation labels and answer keys stay hidden. Fresh calls only.",
+  "outcome": "Pass for 0 on clean code or a differing and contract-valid ID on faulty code. Score all charges, matched gains and losses, clean false alarms, missed faults, wrong accusations, cutoffs, invalid replies and complete pairs.",
+  "decision": "Advance residual per route for follow-up if at least 80% pass, no matched losses, no wrong accusations including on clean code, and either two or more gains at no higher cost per pass or at least 25% lower cost per pass. Undefined costs hold.",
+  "limits": "One draw. Hand-picked historical behaviors and synthetic guesses. List length can vary with implementation. Separate calls from the history trial. No automation of test generation or runtime changes.",
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "pytest-correct",
+    "pytest-buggy",
+    "launchers-correct",
+    "launchers-buggy",
+    "pidraft-correct",
+    "pidraft-buggy",
+    "dshdraft-correct",
+    "dshdraft-buggy",
+    "ruff-correct",
+    "ruff-buggy",
+    "client-correct",
+    "client-buggy"
+  ],
+  "repeats": 1,
+  "follows": "test-recognition/menu"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "history",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Repeated measures and calibration",
+  "mechanism": "Judge six proposed expectations once without observing the implementation. Reuse those six bits as a fixed reference for two independent executions of the same probes.",
+  "hypothesis": "A single reusable reference lowers cost per correctly reviewed pair without losing fault detections or falsely flagging correct code.",
+  "trigger": "Two revisions share an unchanged contract, inputs and proposed outputs. Only implementation behavior changes.",
+  "arms": {
+    "direct": "Two independent residual reviews, one per implementation.",
+    "reuse": "One six-bit expectation judgment, then take the first predicted-valid disagreement on each implementation or zero if none."
+  },
+  "primary": [
+    "direct",
+    "reuse"
+  ],
+  "tasks": [
+    "pytest",
+    "launchers",
+    "pidraft",
+    "dshdraft",
+    "ruff",
+    "client"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 619224,
+  "budgetUsd": 0.027,
+  "settings": "Pinned OpenRouter, fallbacks disabled. Meta meta and Mistral mistral/contributor minimal, Tencent tencent/fp8 and DeepSeek pareto-inference/fp8 low. Temperature 0.3. Direct gets 1024 tokens per review, reuse 1536 tokens total. Seeded blocks of independent calls, clean then faulty within direct, up to three workers per route. No retries. Stop dispatch on transport, route or billing failure.",
+  "source": "Six fixed behavioral contracts on real Modulator revisions versus their parents. The fixtures in reusable-expectations/history document historical outputs and purpose-built guesses. The implementation labels and answer keys stay hidden. Fresh calls only.",
+  "outcome": "A pair passes only with 0 on clean code and a valid disagreement ID on faulty code. Cutoff takes precedence over invalid format then wrong choice. Keep all charges. Report paired changes, false alarms, faulty detections, failed calls, wrong on both and exact six-bit accuracy.",
+  "decision": "Advance reuse per route for another trial only at 6/6, no lost pairs, zero clean false alarms, no fewer fault detections, all 6 exact masks and at least 25% lower USD per passing pair. Undefined costs hold.",
+  "limits": "Only six selected behavioral changes, some from related code. Fixed inputs and explicit contracts are purpose-built. Paired reviews share a reference and change evidence, format and total allowance. No claim about finding unknown faults or cost of producing tests.",
+  "follows": "reusable-expectations/varied"
+}
