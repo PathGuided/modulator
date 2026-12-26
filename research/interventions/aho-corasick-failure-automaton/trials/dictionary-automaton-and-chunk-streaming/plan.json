@@ -1,0 +1,49 @@
+{
+  "id": "dictionary-automaton-and-chunk-streaming",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Stringology & multi-pattern finite automata (Alfred V. Aho & Margaret J. Corasick, Commun. ACM 1975: Prefix Trie, Breadth-First Failure Links, and Dictionary-Suffix Output-Link Closure)",
+  "mechanism": "Instruct the agent to implement multi-pattern dictionary and streaming scanners around an explicit Aho-Corasick (1975) automaton: build a root-0 prefix trie over normalized patterns, compute level-order BFS failure links fail[v] together with O(1) dictionary-suffix output links dictLink[v] = ownOutputs[fail[v]].length ? fail[v] : dictLink[fail[v]] so internal substring matches surface without failure transitions, and maintain a persistent (state, globalOffset) cursor across chunk splits.",
+  "hypothesis": "Across 10 multi-pattern dictionary and chunk-streaming tasks (K = 2,500 shared-prefix patterns over 50,000-unit streams with nested internal substrings and arbitrary 1-unit chunk splits), explicit Aho-Corasick BFS failure and dictionary-suffix output closure raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic multi-pattern streaming advice.",
+  "trigger": "An implementation task requires scanning text or binary streams against a large multi-pattern dictionary with overlapping/nested terms, linear-time throughput, or chunked streaming ingestion.",
+  "arms": {
+    "direct": "Exact functional class specification and streaming dictionary contract only.",
+    "multipattern-streaming-advice": "Same specification plus a matched-attention prose reminder to avoid O(K*N) per-pattern scans, report overlapping and nested internal substring matches, and preserve global offsets across arbitrary 1-unit chunk splits.",
+    "aho-corasick-output-closure": "Same specification plus explicit Aho-Corasick (1975) Prefix Trie, BFS fail + dictLink Output-Suffix Closure, and Persistent (state, globalOffset) Stream Cursor architecture."
+  },
+  "primary": [
+    "direct",
+    "aho-corasick-output-closure"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "dlp-secret-severity-stream",
+    "biomedical-ner-mention-extractor",
+    "genomic-kmer-motif-indexer",
+    "binary-magic-header-carver",
+    "longest-leftmost-macro-expander",
+    "identifier-boundary-lint-scanner",
+    "priority-taxonomy-span-resolver",
+    "clinical-whitespace-phrase-tagger",
+    "firewall-category-quota-monitor",
+    "log-cooccurrence-episode-detector"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19750601,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective multi-pattern dictionary and chunked streaming tasks spanning DLP secret severity streams, case-folded biomedical NER extractors, FASTA genomic motif locus indexers, binary Uint8Array magic-header carvers, leftmost-longest macro template expanders, JS/TS identifier-boundary linters, priority taxonomy span resolvers, whitespace-collapsed clinical phrase taggers, per-signature-capped firewall monitors, and grouped log co-occurrence correlators, strictly disjoint from scratch calibration tasks (plagiarism shingle matchers, URL proxy counters, word-bounded keyword scanners, sliding ungrouped signature detectors, weighted tag scorers, mask redactors).",
+  "outcome": "A pass (P) requires valid fenced JS passing all 3 isolated node:vm verification gates: Gate 1 (Internal Substring & Overlapping Dictionary Exactness, e.g. 'abcdef'+'bcd' on 'abcde'), Gate 2 (Adversarial 1-Char/1-Byte Chunk-Split Equivalence), and Gate 3 (2,500 Deep Shared-Prefix Patterns x 50,000-Unit Stream Scale Gate within 350ms). Track P/F/I/C marks, failure taxonomy (missing_output_closure_or_overlap, chunk_boundary_split_hazard, scale_timeout_or_quadratic_blowup), gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate aho-corasick-output-closure against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against multipattern-streaming-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript multi-pattern dictionary and streaming modules (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Single-pattern exact search (K = 1, where native SIMD indexOf / Boyer-Moore avoids trie compilation overhead) or approximate fuzzy edit-distance matching (Levenshtein distance d >= 2, where Myers bit-parallel vectors replace exact prefix automata)."
+}
