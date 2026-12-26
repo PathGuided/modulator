@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { score } from '../../trials/paired.mjs';
 import { sumUsd, digest } from '../../trials/registry.mjs';
-import { tasks } from './screen.mjs';
+import assert from 'node:assert/strict';
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)));
 const plan = id => read('./trials/' + id + '/plan.json');
@@ -21,15 +21,21 @@ function rank(train, test) {
   return [...test].sort((a, b) => value(b) - value(a)).slice(0, 6).map(r => r.task);
 }
 
-export function analyze(log) {
-  const a = plan('surprise'), b = plan('value');
+export function analyze(log, suffix = '') {
+  const a = plan('surprise' + suffix), b = plan('value' + suffix);
+  const { tasks } = a;
+  assert.deepEqual(b.tasks, tasks.slice(12));
+  assert.deepEqual(a.models, b.models);
+  assert.equal(tasks.length, 24);
   if (log.planHash !== digest(a) || log.outcomes.length !== a.models.length * tasks.length) throw new Error('Unmatched study');
-  const policy = { surprise: [], value: [] };
+  const policy = { [a.id]: [], [b.id]: [] };
   const summary = [];
   for (const model of a.models) {
     const rows = tasks.map(task => log.outcomes.find(r => r.model === model && r.task === task));
     for (const r of rows) {
-      if (!r || ![1,2].includes(r.calls.length) || r.calls.some(c => c.model !== model || c.usd <= 0) ||
+      const provider = model === 'meta/muse-ember-1.1' ? 'Meta' : 'Tencent';
+      if (!r || r.arm !== 'always' || r.repeat !== 1 || r.calls.length !== (['P','F'].includes(r.initial) ? 2 : 1) ||
+          r.calls.some(c => c.model !== model || c.provider !== provider || !Number.isFinite(c.usd) || c.usd <= 0) ||
           Math.abs(sumUsd(r.calls) - r.usd) > 1e-10) throw new Error('Incomplete call trace');
     }
     const train = rows.slice(0,12), test = rows.slice(12);
@@ -63,6 +69,14 @@ export function analyze(log) {
 }
 
 if (import.meta.main) {
-  const data = analyze(read(process.argv[2] ?? './trials/surprise/traces.json'));
+  const suffix = process.argv.includes('--replication') ? '-replication' : '';
+  const data = analyze(read('./trials/surprise' + suffix + '/traces.json'), suffix);
+  if (process.argv.includes('--check')) {
+    for (const [i, name] of ['surprise','value'].entries()) {
+      const saved = read('./trials/' + name + suffix + '/result.json');
+      const { planHash, date, scores } = saved;
+      assert.deepEqual(data.cards[i], { planHash, date, scores });
+    }
+  }
   console.log(JSON.stringify(data,null,2));
 }

@@ -1,0 +1,45 @@
+{
+  "id": "value-replication",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Value of information",
+  "mechanism": "Fit incremental pass probability per expected review dollar by signal on alerts and parcels. Spend six review slots on the highest predicted returns on backups and documents. No test labels or realized test costs enter ranking.",
+  "hypothesis": "Training-only review allocation can beat equally frequent checks and preserve all successes of full review.",
+  "trigger": "Choose six reviews among a batch of twelve equally important proposals.",
+  "arms": {
+    "alternating": "Review test positions 1,3,5,7,9,11.",
+    "value": "Rank by training gain per review dollar with two neutral pseudo-observations per signal. Ties follow task order.",
+    "always": "Review all valid proposals.",
+    "never": "Use original proposals."
+  },
+  "primary": [
+    "alternating",
+    "value"
+  ],
+  "tasks": [
+    "backups-gain",
+    "backups-noise",
+    "backups-swap",
+    "backups-reorder",
+    "backups-lose",
+    "backups-same-class",
+    "documents-same-class",
+    "documents-lose",
+    "documents-reorder",
+    "documents-exchange",
+    "documents-swap",
+    "documents-steady"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 39836,
+  "settings": "OpenRouter Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, max 4096 output tokens per turn. Four concurrent jobs, fresh chats. Use always jobs from paired schedule only. Observe both outcomes on the same proposal. No retries. Stop dispatch on route, transport, billing, budget or runner error. No additional requests. Reuse surprise-replication logs. Priority groups are ID discrepancy, otherwise flag change, otherwise quiet.",
+  "budgetUsd": 0.32,
+  "source": "Same editor and frozen policy as edf4f2c, with independent replication.mjs SHA-256 fe2b3358278877b933381d0854673065bc7da0f71a97e8d6594115835ccb53e9. Shift labels withheld.",
+  "outcome": "P exact array, F wrong, I invalid, C cutoff. Invalid initial generation ends all policies. Count per-model pass losses vs always, skipped wrong patches, review calls and model charges per pass. Shared calls count in each estimated policy, only once in total billing.",
+  "decision": "Positive per model if at least two more passes than alternating and than the exact uniform random expectation, no losses vs always and at least 15% lower cost per pass vs always. Compare counts and actual cost. Otherwise hold.",
+  "limits": "Small batch. Uniform random expectation is the mean of full and no review pass counts for a half-budget sample. Training and test share stress patterns. Costs exclude amortizing training. Retrospective policy simulation on prospectively specified traces. No production activation. Independent inventories and changed order, including harmless changes to flags. Refit on new calibration families. Require positive screens on both data sets for replication."
+}

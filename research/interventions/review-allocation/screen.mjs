@@ -1,3 +1,4 @@
+import * as replication from './replication.mjs';
 // One fresh proposal and one review per ticket. Policies share both potential
 // outcomes. The host edits disposable arrays only, never a live inventory.
 import { isDeepStrictEqual } from 'node:util';
@@ -67,7 +68,7 @@ function grade({ after, expected }, ids) {
 }
 
 export async function run({ task }, reply) {
-  const f = fixture(task);
+  const f = tasks.includes(task) ? fixture(task) : replication.fixture(task);
   const messages = [{ role: 'user', content: [
     f.request, 'Set mode only on qualifying rows. A flag of 1 means present. Return only a JSON array of unique 1-based row numbers. Order does not matter.',
     table(f.before, f.flags),
