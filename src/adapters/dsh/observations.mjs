@@ -24,6 +24,7 @@ import {
   startFacts,
 } from '../pi/observations.mjs';
 import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
+import { patchPaths } from '../patch-paths.mjs';
 
 export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
 
@@ -108,19 +109,31 @@ const DSH_POWERSHELL_TOOL_NAMES = new Set([
 /**
  * Normalize DeepSeek Harness native tool names to Pi Modulator v2 canonical tool vocabulary.
  * `dsh` names its file-finder tool `glob` (mapped to `find`) and its Windows shell tool
- * `pwsh` / `powershell` (with or without `.exe`, case-insensitive; mapped to `bash`), so
+ * `pwsh` / `powershell` (with or without `.exe`, case-insensitive; mapped to `bash`), and its patch
+ * tool `apply_patch` (mapped to `edit`), so
  * universal rules, detectors, and test-run capture apply identically across platforms.
  */
 export function normalizeDshToolName(toolName) {
   const raw = typeof toolName === 'string' ? toolName.trim() : '';
   if (!raw) return 'unknown';
   if (raw === 'glob') return 'find';
+  if (raw === 'apply_patch') return 'edit';
   if (isPowerShellTool(raw)) return 'bash';
   return raw.slice(0, 128);
 }
 
 function isPowerShellTool(toolName) {
   return typeof toolName === 'string' && DSH_POWERSHELL_TOOL_NAMES.has(toolName.trim().toLowerCase());
+}
+
+/**
+ * List what a call does. A patch counts as one edit for each file it names, so that a rule about a path also
+ * applies to the second file of a patch.
+ */
+export function readDshCalls(nativeToolName, input, cwd) {
+  const paths = nativeToolName === 'apply_patch' ? patchPaths(input.input) : [];
+  const inputs = paths.length > 0 ? paths.map((path) => ({ path })) : [input];
+  return inputs.map((each) => ({ input: each, path: extractPathFromInput(each, cwd) }));
 }
 
 /**

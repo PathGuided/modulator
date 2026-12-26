@@ -924,6 +924,48 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal((await cordis.turnStopping(agent)).length, 1);
   });
 
+  // node --test --test-name-pattern='dsh patch' test/dsh-adapter.test.mjs
+  it('a dsh patch counts as an edit of each file it names', async (t) => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    const cwd = ws.repoDir;
+    const pack = makePack('protect-generated', 'team', [{
+      id: 'protect-generated', pack: 'team',
+      when: { event: 'tool_call', role: 'build', tool: ['edit', 'write'], path: 'generated/**', detector: 'always' },
+      do: { refuse: 'Generated file.' },
+    }]);
+    mkdirSync(join(cwd, '.modulator'), { recursive: true });
+    writeFileSync(join(cwd, '.modulator', 'pack.json'), JSON.stringify(pack));
+    createTrustStore({ stateDir: ws.stateDir }).approve({ repoPath: cwd, pack });
+    const cordis = createCordisMock({ cwd });
+    const handle = attachDshModulator(cordis.ctx, {
+      cwd, stateDir: ws.stateDir, role: 'build', mode: 'active', env: {}, stacks: ['typescript-node'], disabledRules: WITHOUT_REVIEW,
+    });
+    t.after(() => handle.dispose());
+    const agent = cordis.makeAgent('patch');
+    await cordis.preStep(agent);
+    let call = 0;
+    const patch = (lines, change = () => {}) => cordis.invokeTool({
+      agent, callId: `patch-${++call}`, name: 'apply_patch', args: { input: ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') },
+      execute: async () => {
+        change();
+        return { content: [{ type: 'text', text: 'Success.' }], isError: false };
+      },
+    });
+    const refused = await patch(['*** Add File: notes.txt', '+a', '*** Update File: generated/api.ts', '@@', '-a', '+b']);
+    assert.equal(refused.executed, false);
+    assert.match(refused.deniedReason, /Generated file/);
+
+    const isOpen = () => handle.engine.getOpenObligations(agent.session.id).some(o => o.rule_id === 'ts-typecheck-before-finish');
+    assert.equal(isOpen(), false);
+    const applied = await patch(['*** Add File: notes.txt', '+a', '*** Update File: src/app.ts', '@@', '-a', '+b'], () => {
+      writeFileSync(join(cwd, 'src/app.ts'), 'export const a: number = 1;');
+    });
+    assert.equal(applied.executed, true);
+    assert.equal(isOpen(), true);
+    assert.equal((await cordis.turnStopping(agent)).length, 1);
+  });
+
   // node --test --test-name-pattern='dsh team file check' test/dsh-adapter.test.mjs
   it('a dsh team file check needs a finished, passing command on the current files', async (t) => {
     const ws = makeTempWorkspace();
