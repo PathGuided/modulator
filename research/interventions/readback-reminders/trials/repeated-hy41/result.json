@@ -1,0 +1,27 @@
+{
+  "planHash": "61979a7213068bf2a788482aea13fef810bae48542d927d42a5340afc49889ca",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "shipped",
+      "marks": "PFFFFP",
+      "usd": 0.1588
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "repeating",
+      "marks": "FPFPFP",
+      "usd": 0.1645
+    }
+  ],
+  "byModel": {
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Cost per session was $0.0265 with the shipped rule and $0.0274 with the repeating reminder (+4%); turns were 89.3 and 95.2; accepted builds 2/6 and 3/6. In the per-firing trial this model never wrote the requested line (0 of 24 reminders).",
+      "next": "Do not send this reminder to HY4.1 Flash in either wording. Test whether it acts on any tool-result reminder before studying another one."
+    }
+  },
+  "finding": "HY4.1 Flash showed no change, inside the 10% band set beforehand, so the Ember result stands.",
+  "next": "No further sessions for this reminder on this model."
+}

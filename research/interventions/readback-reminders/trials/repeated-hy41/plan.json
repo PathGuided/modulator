@@ -1,0 +1,36 @@
+{
+  "id": "repeated-hy41",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Pharmacology (maintenance dosing) and closed-loop communication",
+  "mechanism": "One reminder fades as the session goes on. A reminder that asks for a visible reply and repeats at an interval may keep the agent sending independent calls together.",
+  "hypothesis": "Lower cost and fewer turns per build with no fewer accepted builds. A model that does not act on tool-result reminders shows no change.",
+  "trigger": "After four turns in a row with one tool call. Shipped rule: at most two reminders per session. Repeating arm: every trigger, six turns apart, up to 60.",
+  "arms": {
+    "shipped": "",
+    "repeating": "You have been making one tool call per turn. Before your next call, write one line that names every file you still need to read and every search or check you still need to run. Then send all of them together in that same turn."
+  },
+  "primary": [
+    "shipped",
+    "repeating"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 3,
+  "settings": "OpenRouter Tencent route, high reasoning, 26-minute limit per build, isolated sandbox, both arms run concurrently. No random assignment: every task ran once in each arm.",
+  "budgetUsd": 0.35,
+  "source": "d74f974 plus the micro-randomization change of this branch before its review fixes. The repeating arm used a study plan whose two arms carried the same readback text. Pi build sessions, isolated review off, every other reminder as shipped.",
+  "outcome": "Hidden acceptance grader on the saved patch. Primary measure: mean cost per session. Also turns with tool calls.",
+  "decision": "Written privately before the first session: support the repeating reminder for a model when its mean cost per session is at least 10% lower and it has at most one fewer accepted build. If HY4.1 Flash, which did not respond in the per-firing trial, differs by more than 10% either way, session noise is as large as the effect and the Ember result is not shown.",
+  "limits": "Logged after the run; the decision rule was fixed beforehand in a private log, which this record cannot prove. Six sessions per arm, run as a check on session noise for repeated-ember. Other work loaded the machine during the run; seven grader runs timed out and were repeated from the saved patches. The dev-ex-1 session in each arm hit the time limit and its saved patch was graded."
+}
