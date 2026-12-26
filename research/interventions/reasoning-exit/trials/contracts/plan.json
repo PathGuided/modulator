@@ -1,0 +1,84 @@
+{
+  "id": "contracts",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Treatment effect heterogeneity",
+  "mechanism": "Change reasoning effort alone within each model and workload at a fixed total response allowance.",
+  "hypothesis": "Reducing effort loses correct verdicts on HY and DeepSeek even with a one-digit answer.",
+  "trigger": "Judge an executed list of residual disagreements against a contract.",
+  "arms": {
+    "low": "Low reasoning.",
+    "reduced": "Lowest supported reasoning effort on the same route."
+  },
+  "primary": [
+    "low",
+    "reduced"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "pytest-correct",
+    "pytest-buggy",
+    "launchers-correct",
+    "launchers-buggy",
+    "pidraft-correct",
+    "pidraft-buggy",
+    "dshdraft-correct",
+    "dshdraft-buggy",
+    "ruff-correct",
+    "ruff-buggy",
+    "client-correct",
+    "client-buggy"
+  ],
+  "seed": 830211,
+  "repeats": 1,
+  "budgetUsd": 0.05,
+  "settings": "OpenRouter with only the indicated pin and no fallbacks. Fresh isolated user calls with identical prompts within each pair. Up to three workers per model. Stop dispatch on route, transport or billing error. No retries.",
+  "effort": {
+    "workload": "contract-residual",
+    "maxTokens": 1536,
+    "temperature": 0.3,
+    "routes": {
+      "meta/muse-ember-1.1": {
+        "pin": "meta",
+        "provider": "Meta",
+        "levels": {
+          "low": "low",
+          "reduced": "minimal"
+        }
+      },
+      "tencent/hy4.1-flash": {
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "levels": {
+          "low": "low",
+          "reduced": "none"
+        }
+      },
+      "deepseek/deepseek-v4.1-flash-1214": {
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "levels": {
+          "low": "low",
+          "reduced": "none"
+        }
+      },
+      "mistralai/mistral-5-nano": {
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "levels": {
+          "low": "low",
+          "reduced": "minimal"
+        }
+      }
+    }
+  },
+  "source": "test-recognition/fixes with the residual prompt only. Public fixtures at 83e3efcb. Prior outcomes known. Collect new calls in both arms.",
+  "outcome": "Require 0 on clean implementations and a valid differing witness on faulty ones. Count all six clean reviews separately.",
+  "decision": "Advance reduced effort for replication per model only with at least 10/12 passes, every clean case passed, zero paired losses and either two more passes at no higher USD per pass or at least 25% lower USD per pass. Include all charges. Missing costs per pass hold. Separate cutoff recovery from corrections.",
+  "limits": "One draw per condition on reused fixtures. A screen for follow-up only. Hidden provider formatting may differ. Excludes host costs and latency."
+}
