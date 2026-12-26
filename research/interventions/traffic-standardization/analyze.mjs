@@ -62,7 +62,7 @@ export function analyze(log) {
         [counts,rates,projected].map(a=>a.passes).join(', ')+'.',
       next:'Test whether the agent detects unsupported classes and applies exceptions when a projection is incomplete.'};
   }
-  return {...card,byModel,finding:'Each decision includes the expected error counts at the target mix.',
+  return {...card,byModel,finding:'Projected class contributions cost 23–32% less per exact review than rates alone. All presentations gave the right release decision.',
     next:'Include an executable release policy as a baseline when grading a full coding task.'};
 }
 

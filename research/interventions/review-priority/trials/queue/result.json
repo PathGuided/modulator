@@ -49,7 +49,7 @@
       "surprise": 0.004730764
     }
   },
-  "finding": "Prioritizing changed IDs then changed flags cleared the timing thresholds for both models. Each second saved on wrong proposals added 1.02 to 1.17 seconds of waiting on correct ones across the shuffled scenarios.",
+  "finding": "In replay, prioritizing changes cut time to correction by 31–48% but increased mean waiting time for correct proposals by 36–50%. Each second saved on wrong proposals added 1.02 to 1.17 seconds of waiting on correct ones across the shuffled scenarios.",
   "next": "Test queue policies under live arrivals only with an explicit cost of delayed corrections relative to delayed approvals. Bound the mean wait for correct proposals and retain all reviews.",
   "byModel": {
     "meta/muse-ember-1.1": {
