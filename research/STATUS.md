@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **153** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **154** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 51 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 78 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 79 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 12 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **288** | 28 offline · 140 decision · 92 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.29** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **289** | 28 offline · 141 decision · 92 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.30** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (51)
 
@@ -86,7 +86,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (78)
+## Held / Mixed / Needs Follow-Up (79)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -122,6 +122,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [cauchy-metamorphic-witness](interventions/cauchy-metamorphic-witness/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Cauchy boundary-anchored metamorphic witnesses (4 strictly degenerate N in {0, 1} base-case assertions + 100-input MR fuzzer) caught 12/12 (100%) of… |
 | [causal-write-observers](interventions/causal-write-observers/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Zero-LLM ES6 Proxy backward causal-write observers test whether augmenting step-t* public innovation residuals with upstream entity write histories o… |
 | [chess-async-interleaving](interventions/chess-async-interleaving/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Microsoft CHESS-style controlled deferred-promise schedule exploration tests whether explicit LIFO, mid-await arrival, and transient-rejection schedu… |
+| [clause-trace-protocol](interventions/clause-trace-protocol/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold | 2026-12-26 | Pooled passes across models: direct-trace 39/48, careful-recheck 39/48, clause-trace-protocol 35/48. |
 | [codd-normalization-state](interventions/codd-normalization-state/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | E.F. Codd 3NF/BCNF single-source-of-truth state normalization tests whether eliminating redundant cached counters and deriving summaries via pure rea… |
 | [collision-pair-witness](interventions/collision-pair-witness/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Across 12 stateful candidate builds (9 1-way-green collision-buggy C0 builds + 3 oracle-valid C0 controls; 144 paired assignments / 225 live API call… |
 | [cone-of-influence](interventions/cone-of-influence/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Deterministic 1-hop Cone-of-Influence slicing (slicer.mjs) compares cross-function patch review accuracy and cost per correct verdict against full-mo… |
