@@ -1,0 +1,45 @@
+{
+  "id": "scope",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Selective classification and inventory reconciliation",
+  "mechanism": "Let a reviewer defer when a compact checklist cannot encode the request. Resolve deferrals by independent direct review.",
+  "hypothesis": "A reviewer can detect rules outside its vocabulary and reduce cost per correct batch even after paying for direct review on deferred requests.",
+  "trigger": "Check seven proposed configurations for compliance with an unfamiliar request.",
+  "arms": {
+    "direct": "Return seven verdicts.",
+    "inventory": "Offer a seven-item checklist with at most one directed pair, or explicitly defer."
+  },
+  "primary": [
+    "direct",
+    "inventory"
+  ],
+  "tasks": [
+    "maps",
+    "desktop",
+    "docs",
+    "streaming",
+    "driver",
+    "reference",
+    "editor",
+    "localization",
+    "dataset",
+    "sdk",
+    "mobile",
+    "game"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 883958,
+  "repeats": 1,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively, fallbacks disabled. Minimal reasoning on Meta and Mistral, low on the others. Fresh calls at temperature 0.3, max_tokens 2048, up to three workers per route. No retries. Stop on transport, provider, budget or billing error.",
+  "budgetUsd": 0.055,
+  "source": "Follow-up to independent-inventory at cabb3082. Two separate authors supplied the supported and unsupported requests before seeing the candidate selections. Criteria and grading in scope.mjs. Exhaustive independent grammar check in check.mjs.",
+  "outcome": "P requires all seven verdicts correct. Raw inventory deferrals count as F with a flag. Replay the inventory policy by substituting the matched direct verdicts and adding their cost on explicit deferral, invalid answer or cutoff. Keep direct failures. Count lost batches, false approvals and rejections, and errors across all 128 subsets for every returned inventory. Report model charges per correct batch.",
+  "decision": "Advance a route only if all six unsupported requests explicitly defer, at least five of six supported inventories are exact across all subsets, no returned inventory is inexact, no final false approvals or lost batches occur and the replay saves at least 15% per correct batch versus direct. No profile changes.",
+  "limits": "One draw, synthetic single catalog and balanced scope prevalence. Authors differ by scope. Reusing a paid direct call models a fresh fallback with no prior context, not latency or repeatability. No cost assigned to the local checker."
+}
