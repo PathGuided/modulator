@@ -1,6 +1,6 @@
 # Epidemiological negative-control probes against collateral repair regressions
 
-**Hold `negative-control-pair` across all four pinned routes.** Across 120 prospective calls (`$0.065126`, zero cutoffs, one invalid fence on `positive-repro-trace`), full-contract passes were identical across `direct-fix` (`35/40`), `positive-repro-trace` (`35/40`), and `negative-control-pair` (`35/40`). When the complete boundary contract was supplied inline alongside a single-file policy function, all four routes already enforced nearly every guard clause on `direct-fix` (`8–9/10`), leaving no headroom for pre-patch negative-control prose to beat silence while adding `1.33x–2.58x` cost per pass over `direct-fix` (though costing `13–16%` less per pass than `positive-repro-trace` on Ember and DeepSeek).
+**Hold `negative-control-pair` across all four pinned routes.** Across 120 prospective calls (`$0.065126`, zero cutoffs, one invalid fence on `positive-repro-trace`), full-contract passes were identical across `direct-fix` (`35/40`), `positive-repro-trace` (`35/40`), and `negative-control-pair` (`35/40`). When the complete boundary contract was supplied inline alongside a single-file policy function, all four routes already enforced nearly every guard clause on `direct-fix` (`8–9/10`), leaving little room for improvement. The negative-control arm cost `1.33x–2.58x` as much per pass as `direct-fix` (though costing `13–16%` less per pass than `positive-repro-trace` on Ember and DeepSeek).
 
 ## Observed failure and evidence
 
@@ -42,7 +42,9 @@ We predicted `negative-control-pair` would catch over-broad guard relaxations an
 
 ## Limitations and offline reproduction
 
-Ten single-file JavaScript policy/boundary functions, one draw per model/task/arm, single-turn generation without interactive test execution, and ceiling saturation (`9/9` on unambiguous tasks). Run offline checks from the repository root:
+Each model made one single-turn repair per task and arm across ten JavaScript functions, without interactive test execution. Excluding the ambiguous `tenant-cache-purge` task leaves 35/36 passes per arm. On the remaining nine tasks, HY4.1 Flash scored 8/9 with `direct-fix` and `negative-control-pair`, and Ember scored 8/9 with `positive-repro-trace`. All other model and arm combinations scored 9/9. The registered scores include all ten tasks.
+
+Run offline checks from the repository root:
 
 ```sh
 node research/interventions/negative-control-probes/check.mjs

@@ -37,12 +37,12 @@ We predicted `differential-rule-out` would lower the symptomatic band-aid trap r
 ### Key scientific takeaways
 
 1. **Confirming root-cause CoT induced premature closure:** Asking models to explain the failing trace and verify against the three confirming smoke tests (`root-cause-cot`) *increased* symptomatic band-aid traps on three of four routes (`8/40 -> 12/40`), most starkly on non-thinking HY4.1 Flash (`4/10 -> 6/10` traps, passes dropping `6/10 -> 3/10`). Explaining why a localized patch satisfies visible tests reinforced commitment to the band-aid.
-2. **Disconfirmation repaired CoT's confirmation bias, halving band-aid traps (`12/40 -> 6/40`):** On HY4.1 Flash, `differential-rule-out` recovered `+3/-0` tasks over `root-cause-cot` (`quota-forest-move`, `router-table-remount`, `breaker-pool-rebalance`) and lowered cost per pass by `42%` vs `root-cause-cot` (`$0.000520` vs `$0.000898`), meeting all pre-registered criteria against the primary CoT control (`passes >= direct-fix`). On `escrow-hold-capture`, however, almost every route across all three arms (`11/12` calls) fell into the post-`setFloor` hold-capture band-aid.
+2. **Differential rule-out halved band-aid traps relative to root-cause CoT (`12/40 -> 6/40`).** On HY4.1 Flash, `differential-rule-out` recovered `+3/-0` tasks over `root-cause-cot` (`quota-forest-move`, `worker-slot-handoff`, `breaker-pool-rebalance`) and lowered cost per pass by `42%` vs `root-cause-cot` (`$0.000520` vs `$0.000898`), meeting all pre-registered criteria against the primary CoT control (`passes >= direct-fix`). On `escrow-hold-capture`, however, all 12 repairs across the four routes and three arms fell into the post-`setFloor` hold-capture band-aid.
 3. **Why unconditional first-pass deployment is NOT warranted:** Although `differential-rule-out` beat `root-cause-cot` (`31/40` vs `27/40`), `direct-fix` achieved `32/40` overall and tied `differential-rule-out` on HY4.1 Flash (`6/10` vs `6/10`, `+1/-1`) at `$0.000287` vs `$0.000520` per pass (`differential-rule-out` reduced HY4.1 band-aid traps from `4` to `2` while losing `2` visible passes on over-complicated edits). Routes with native internal reasoning (DeepSeek, Mistral, Ember) already solved `8–9/10` directly. Thus, differential disconfirmation should only be tested next as a *post-failure escalation* (after a fast direct patch fails a test or invariant check), never as an unconditional first-turn wrapper.
 
 ## Limitations and offline reproduction
 
-Tasks are single-file 65–95 line JavaScript state machines evaluated in one turn without interactive test execution (`repeats: 1`, 10 tasks per arm). Run offline checks from the repository root:
+The ten JavaScript state machines span 57–76 lines each. Each model attempted each task once per arm, in a single turn without interactive test execution. Run offline checks from the repository root:
 
 ```sh
 node research/interventions/differential-rule-out/check.mjs

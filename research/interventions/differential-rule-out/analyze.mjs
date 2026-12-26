@@ -124,8 +124,9 @@ export function analyze(log) {
     ...card,
     byModel,
     finding:
-      `Across 40 model-task pairs per arm, full-contract passes rose from ${totalDirect}/40 (direct-fix) and ${totalCot}/40 (root-cause-cot) to ${totalDiff}/40 (differential-rule-out), ` +
-      `while visible-only symptomatic band-aid traps shifted from ${trapsDirect}/40 and ${trapsCot}/40 to ${trapsDiff}/40 (${advancedCount}/4 routes met advancement criteria).`,
+      `Differential rule-out passed ${totalDiff}/40 repairs, compared with ${totalCot}/40 for root-cause CoT and ${totalDirect}/40 for direct fixes. ` +
+      `Visible-only band-aid traps occurred in ${trapsDiff}/40, ${trapsCot}/40 and ${trapsDirect}/40 repairs, respectively. ` +
+      `${advancedCount}/4 routes met the advancement criteria.`,
     next:
       'Test conditional activation in multi-turn coding sessions when a localized repair touches a shared stateful invariant.',
   };
