@@ -1,0 +1,40 @@
+{
+  "planHash": "9f6470514134ce8623457a3092a0601b99c90ec29dde1bbf771df6d65bf67627",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "individual-testing",
+      "usd": 0,
+      "marks": "P"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "hamming-pooled",
+      "usd": 0,
+      "marks": "P"
+    }
+  ],
+  "finding": "Pooling localized all eight faults in five logical runs each versus eight individually, missing the 50% reduction target. The observed reduction was 37.5%. The added all-functions pool distinguishes a clean module from a fault at index zero. The original rule would retire a result this far below target. The hold applies only to this retrospective variant.",
+  "next": "Measure per-run overhead and total compute independently before drawing conclusions about cost.",
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "Pooling localized all eight faults in five logical runs each versus eight individually, missing the 50% reduction target. The observed reduction was 37.5%. The added all-functions pool distinguishes a clean module from a fault at index zero. The original rule would retire a result this far below target. The hold applies only to this retrospective variant.",
+      "next": "Measure per-run overhead and total compute independently before drawing conclusions about cost."
+    }
+  },
+  "validationDetails": {
+    "poolConstruction": "Verified for N=4 (3 pools) and N=8 (4 pools: 3 bit + 1 parity)",
+    "decodeLogic": "Verified for all 8 indices plus all-pass case",
+    "endToEnd": "Synthetic faults injected at each of 8 positions, all correctly localized",
+    "efficiency": "5 runs (Hamming) vs 8 runs (individual) = 37.5% reduction for N=8",
+    "scalability": "Projected single-fault run counts from ceil(log2(N))+2 versus N give 62.5% savings at N=16, 78.1% at N=32, 87.5% at N=64 and 93.0% at N=128."
+  },
+  "limitations": [
+    "Single-fault assumption (multiple faults need superimposed codes)",
+    "Offline validation only — no live model calls",
+    "Test executions are VM function calls (near-zero cost); real savings depend on per-test overhead",
+    "Functions must be independently testable in isolation and in groups"
+  ]
+}
