@@ -2,7 +2,11 @@
 
 **Modulator should help a less capable model produce work that survives independent scrutiny.**
 
-Event-driven runtime rules, completion gates, and isolated review for coding agents—built by [PathGuided](https://pathguided.com) and evaluated in the [Workhorses research study](https://pathguided.com/reports/workhorses).
+Event-driven runtime rules, completion gates, and isolated review for coding agents, built by [PathGuided](https://pathguided.com) and evaluated in the [Workhorses research study](https://pathguided.com/reports/workhorses).
+
+[**Science**](#an-empirical-science-of-coding-agent-intervention) · [**Install**](#install) · [**How It Intervenes**](#how-modulator-intervenes) · [**Roles & Reviews**](#roles-and-model-billing) · [**Supported Agents**](#supported-coding-agents) · [**Docs**](#documentation-map) · [**Support Our Research →**](https://pathguided.com/support)
+
+> **Support our research:** Modulator, its rule packs, and our intervention trials (including null results and regressions) are published openly under Apache-2.0. Help fund independent model evaluations and open benchmarks at **[pathguided.com/support](https://pathguided.com/support)**.
 
 `AGENTS.md` gives an agent static instructions at Turn 0. Over long sessions, low-cost models drift back to trained habits—patching source files through `bash`, skipping typechecks, or stopping with regressions—and upfront instructions cannot react to live tool errors. Modulator hooks into the agent loop to intervene only when an event occurs, adding **zero mid-session tokens on healthy turns**:
 
@@ -16,19 +20,7 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | A `build` is about to finish | Let one or two other models try to break it, and pass on only the failures that Modulator reproduced ([witness check](#review-by-another-model), off by default). |
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
-Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and headless as a zero-dependency plugin for **[DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md)** and **[OpenCode](docs/adapters/opencode-adapter.md)**. It also runs through hooks in **[Claude Code](docs/adapters/claude-code-adapter.md)** and **[Hermes Agent](docs/adapters/hermes-adapter.md)**. New harnesses connect to the same engine and `.modulator/` rule packs through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
-
-**Contents**
-- [An empirical science of coding-agent intervention](#an-empirical-science-of-coding-agent-intervention)
-- [Install and Quickstart](#install)
-- [How It Complements `AGENTS.md`](#how-it-complements-agentsmd)
-- [How Modulator Intervenes](#how-modulator-intervenes)
-- [Rule Packs, Roles, and Repository Trust](#rule-packs-roles-and-repository-trust)
-- [Bundled Workflow Skills (`spec`, `build`, `review`, `rule`)](#bundled-workflow-skills-spec-build-review-rule)
-- [Authoring and Measuring Team Rules](#authoring-and-measuring-team-rules)
-- [Supported Coding Agents](#supported-coding-agents)
-- [Research, Benchmarks, and PostgreSQL 17 Case Study](#research-benchmarks-and-postgresql-17-case-study)
-- [Documentation Map](#documentation-map)
+Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and through zero-dependency plugins or hooks across **[12 coding agents](#supported-coding-agents)** including DeepSeek Harness (`dsh`), Hermes Agent, OpenCode, Claude Code, Codex, Antigravity CLI, Cursor, Cline, and Strix. New hosts connect through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
 
 ---
 
@@ -40,21 +32,19 @@ Our broader ambition is to develop an empirical science of coding-agent interven
 
 Consider an agent that has already run the right tests. Will a reminder help it recognize that it can stop, or prompt it to repeat the work? What happens if the code has changed since the tests passed?
 
-We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. The [test of an intervention](docs/evaluation/README.md) is whether it helps the model deliver better work on unfamiliar tasks.
+We [compare the same decisions with and without guidance](research/behavior/verification/findings.md), count both gains and regressions, and measure the cost. We [assess each model separately](research/trials/model-profiles.md) and require independent grading on unfamiliar tasks before a set of reminders becomes an opt-in runtime profile.
 
-A uv reminder helped Ember 1.1 stop on stale locks but sometimes blocked approved updates. In a [follow-up on 24 projects](research/trials/stack-replications.md#test-of-the-exception-wording), spelling out when to allow exceptions took Ember from 14 to 24 passes. HY4.1 Flash went from 23 to 24 when a response that had hit the token limit completed. We deliberately included 15 projects that needed an exception.
+Read the **[research and case studies overview](research/README.md)** (covering the [Workhorses 28-scenario study](https://pathguided.com/reports/workhorses), [10,000-project `AGENTS.md` mining](research/behavior/README.md), [exception-wording replications](research/trials/stack-replications.md), and the [PostgreSQL 17 C temporal tables archive](examples/pg17-sysver/README.md)), [explore proposed interventions](research/interventions/README.md), [record a trial](research/trials/README.md), or **[support ongoing trials](https://pathguided.com/support)**.
 
-We [assess each model separately](research/trials/model-profiles.md) and require independent validation before a set of reminders can become an opt-in runtime profile.
-
-[Explore proposed interventions](research/interventions/README.md) or [record a trial](research/trials/README.md).
+---
 
 ## Install
 
-Requires Node.js `>= 22.19.0` (plus Pi `>= 1.9` when running inside Pi). The package installs directly from GitHub or a local checkout rather than the public npm registry.
+Requires Node.js `>= 22.19.0` (plus Pi `>= 1.9` when running inside Pi). The package installs from GitHub or a local checkout rather than the public npm registry.
 
-### 1. Try the `$0` offline demo (no API key or harness install required)
+### 1. Try the `$0` offline demo (no API key or agent install required)
 
-Clone the repository and run the scripted walkthrough. It exercises `.modulator/` trust approval, `edit-mismatch` recovery, large-output offloading, and a TypeScript finish gate across active vs. silent sessions with zero network requests:
+Exercises `.modulator/` trust approval, `edit-mismatch` recovery, large-output offloading, and a TypeScript finish gate across active vs. silent sessions with zero network requests:
 
 ```sh
 git clone https://github.com/PathGuided/modulator.git
@@ -67,113 +57,45 @@ npm run demo
 Run `npm link` once in the checkout to get the `modulator` command. Then, in your project:
 
 ```sh
-modulator init --dry-run   # preview the config
-modulator init             # write .modulator/config.json and print the start commands
-modulator summary          # after a session: held finishes, reviews and spend
+modulator init --dry-run                           # preview the config
+modulator init                                     # write .modulator/config.json and print start commands
+modulator init --witness auto --write-user-config  # optional: save a witness for builds
+modulator summary                                  # after a session: held finishes, reviews and spend
 ```
 
-`init` detects the project's stacks and prints the start commands for each harness it finds on `PATH`: Pi, `dsh`, Hermes Agent, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI, omp, Cursor, Cline or Strix. It starts and installs nothing. Add `--review-model <provider/model>` or `--second-look <provider/model>` to include [review by another model](#review-by-another-model) in the commands.
+`init` detects the project's stacks and prints start commands for every supported coding agent it finds on `PATH`, without starting or installing anything. See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
 
-For a check by another model, start with the [witness check](#review-by-another-model): the model writes probes against the finished build, and Modulator runs them itself. Let `init` choose the model and save it once, and every `build` in Pi, `dsh` and Claude Code uses it:
-
-```sh
-modulator init --witness auto --write-user-config
-```
-
-`auto` picks a model of another family than your build's from the providers you already have credentials for, and says why. With one family, it saves `self`: a new session of the build's own model writes the probes. You can also name the model with `--witness <provider/model>` or `--witness self`. The check makes extra requests, which the provider bills.
-
-See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
-
-To run the witness check without a session, use `modulator witness`. It works in any Git repository, after any coding agent (OpenCode, Hermes Agent, Codex, Cursor) and in CI. It needs [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) on `PATH` to run the model, which its provider bills:
+### 3. Run in Pi
 
 ```sh
-modulator witness --spec spec.md --model provider/model                 # uncommitted changes
-modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)"   # a whole branch
-```
-
-It exits with `0` if it found no violation, `1` if a probe failed and `2` if the check could not finish. See [options and model choice](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness).
-
-### 3. Install in Pi (`7/7` capabilities + 4 skills)
-
-Choose **one** install method to load the extension and all four bundled skills:
-
-```sh
-# From GitHub
 pi install git:github.com/PathGuided/modulator
-
-# Or from a local checkout (run from the parent directory; keep the checkout in place)
-pi install ./modulator
-
-# Or load just the extension for a single session from the checkout root
-pi -e ./extensions/modulator.ts
-```
-
-Modulator starts in the low-cost **`chat`** role, which only helps the agent recover from failed tool calls and trims long output. It leaves out the finish checks, workspace facts, edit and batching reminders, stack checks, and self-review. For coding work, start Pi in **`build`**:
-
-```sh
 pi --modulator-role build
 ```
 
-> **Extra cost:** the first time the agent stops with uncommitted changes in the checkout or commits it made during the build, `build` can start one self-review session, which your model provider bills. Add `--modulator-no-review` to skip it. Self-review and some other `build` rules [do not apply to frontier models](#roles-and-model-billing).
-
-If you did not choose a role, Modulator shows one notice per session when the agent first edits a source file in a Git repository, because `chat` does not check that code. To stay in `chat` without the notice, start with `--modulator-role chat`.
-
-To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. `/modulator build` switches a session that is already open; the workspace facts then arrive with your next prompt. A new session returns to the role you started Pi with.
-
-Inspect or change behavior at any time:
+Modulator defaults to the lightweight `chat` role (`0` start bytes, tool recovery and output trimming only). Use `build` for coding work, or export `MODULATOR_ROLE=build` in your shell profile to start there every time. Finishing a `build` with changes on a workhorse model can start one billed self-review; add `--modulator-no-review` to skip it (see [roles and model billing](#roles-and-model-billing)).
 
 ```text
 /modulator status               # Current role, mode, model, and active packs
 /modulator explain              # Active, overridden, disabled, and rejected rules
 /modulator build                # Switch this session to build (/modulator chat to switch back)
-/modulator stack none           # Stop loading stack packs automatically
 /modulator silent               # Observe rules at 0 injected bytes (/modulator active to re-enable)
 /modulator off                  # Disable all modulation hooks for the session
 ```
 
-### 4. Run in DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex, Antigravity CLI or OpenCode
+### 4. Run in other coding agents, CI, or headless scripts
 
-These adapters live in this repository with zero runtime npm dependencies: plugins for `dsh` and OpenCode (`src/adapters/dsh/plugin.mjs` and `src/adapters/opencode/plugin.mjs`) and hooks for Claude Code, Codex and the Antigravity CLI (`hook.mjs` in `src/adapters/claude-code/`, `src/adapters/codex/` and `src/adapters/agy/`). They accept shared `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`). Follow the setup snippets in:
-- **[DeepSeek Harness (`dsh`) adapter guide](docs/adapters/dsh-adapter.md)** (`5/7` capabilities). An active build can start a billed review. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it.
-- **[Hermes Agent adapter guide](docs/adapters/hermes-adapter.md)** (`5/7` capabilities). Hermes can ask for another turn after file edits and review a build once.
-- **[OpenCode adapter guide](docs/adapters/opencode-adapter.md)** (`2/7` capabilities, `4/7` on OpenCode 2.x)
-- **[Kilo Code adapter guide](docs/adapters/kilo-adapter.md)** (`2/7` capabilities). It runs the OpenCode plugin code.
-- **[Claude Code adapter guide](docs/adapters/claude-code-adapter.md)** (`3/7` capabilities, `4/7` with a reviewer). Reviews are off by default.
-- **[Codex adapter guide](docs/adapters/codex-adapter.md)** (`3/7` capabilities, or `4/7` with a reviewer).
-- **[Antigravity CLI (`agy`) adapter guide](docs/adapters/agy-adapter.md)** (`3/7` capabilities). It has no model review.
-- **[omp adapter guide](docs/adapters/omp-adapter.md)** (`3/7` capabilities). It has no model review.
-- **[Cursor adapter guide](docs/adapters/cursor-adapter.md)** (`3/7` capabilities). It has no model review, and does not hold a finish in the print mode of the CLI.
-- **[Cline adapter guide](docs/adapters/cline-adapter.md)** (`3/7` capabilities). It has no model review, and does not run in the editor extensions.
-- **[Strix adapter guide](docs/adapters/strix-adapter.md)** (`3/7` capabilities). Strix is an agent for security tests. Modulator covers its scans of a local folder and has no model review there.
-- **[Getting Started walkthrough](docs/getting-started.md)** (2-minute harness quickstarts, [what runs in each setup](docs/getting-started.md#what-runs-in-each-setup) + `$0` disposable sandbox lab)
-
-### 5. Run one unattended build or review (experimental)
-
-`modulator-harness` is experimental, and its options and output can change. It needs no interface: give it a spec or a pull request and it returns a JSON result. It uses the models and credentials you configured for Pi. See the **[headless harness guide](docs/headless-harness.md)**.
-
-```sh
-npm link                                        # once, from this checkout (also adds `modulator`)
-cd /path/to/your-project                        # a clean Git checkout
-modulator-harness build ../spec.md --budget 2
-modulator-harness review 41
-```
-
----
-
-## How It Complements `AGENTS.md`
-
-Keep project architecture, domain terminology, and local commands in `AGENTS.md`. Use Modulator for behaviors that static Turn-0 text cannot enforce or supply:
-
-1. **Live runtime context:** Injecting the actual lines around a failed edit (`edit-mismatch`), nearby files when a path is missing (`missing-path`), or workspace toolchain facts (`environment-facts`).
-2. **Mechanical completion gates:** Refusing to settle a `build` or `review` turn while tests have regressed from an earlier green run (`green-checkpoint`), TypeScript/Elixir edits lack a passing compiler check on the current revision, or a review marks a real bug advisory (`escalate-advisory`).
-3. **Fresh-context verification:** Spawning an isolated same-model review session on a clean copy of the workspace when a `build` finishes (`fresh-self-review`).
-4. **Per-rule measurement:** Recording every opportunity, suppression reason, byte count, and follow-up compliance window locally outside your repository.
-
-In PathGuided's 28-scenario [Workhorses research study](https://pathguided.com/reports/workhorses), combining runtime guards with isolated verification raised coding pass rates across low-cost workhorse models by an average of 18.5 percentage points without weight training. Whether *pure fixed-text trigger timing alone* outperforms placing the exact same static reminder in `AGENTS.md` at Turn 0 remains an open question—the [timing protocol](docs/evaluation/timing-and-frontier-protocol.md) isolates that variable separately from live runtime facts and isolated review.
+- **Other coding agents:** Pick your agent in **[Supported Coding Agents](#supported-coding-agents)** below for its setup guide, or follow the [2-minute quickstarts](docs/getting-started.md).
+- **Standalone witness check (`modulator witness`):** Check uncommitted changes or a branch after any coding agent or in CI. You need `pi` on `PATH`. Replace `provider/model` with your model or use `--model auto` (see [options and exit codes](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness)).
+  ```sh
+  modulator witness --spec spec.md --model provider/model --base "$(git merge-base origin/main HEAD)"
+  ```
+- **Unattended builds and PR reviews (experimental):** `modulator-harness build ../spec.md --budget 2` or `modulator-harness review 41` returns a JSON result using your Pi credentials. See the [headless harness guide](docs/headless-harness.md).
 
 ---
 
 ## How Modulator Intervenes
+
+Keep project architecture, domain terminology, and local commands in `AGENTS.md`. Use Modulator for live runtime context, completion gates, isolated reviews, and local measurement that static Turn-0 instructions cannot supply.
 
 Start with a behavior you want to change, such as an agent declaring a build complete after tests pass but before checking types. Three questions help you choose an intervention.
 
@@ -183,7 +105,7 @@ Start with a behavior you want to change, such as an agent declaring a build com
 | --- | --- | --- |
 | Universal | Across languages and frameworks | Show the current file excerpt when an edit misses its target. |
 | Stack | A language, runtime, or framework | Require a passing typecheck after TypeScript changes. |
-| Team | One repository | Ask for rollback verification after edits to `db/migrations/`. |
+| Team | One repository (`.modulator/pack.json`) | Ask for rollback verification after edits to `db/migrations/`. |
 
 If rules share an ID, the team rule takes precedence over the stack rule, and the stack rule over the universal rule.
 
@@ -203,7 +125,7 @@ If rules share an ID, the team rule takes precedence over the stack rule, and th
 | **Tell** | Give the agent a reminder or fresh evidence, such as the lines around a failed edit. |
 | **Change** | Adjust a tool input under the same approval rules, or save a large log outside the checkout and return a compact reference that preserves errors. |
 | **Refuse** | Block a tool call or hold completion open while a required check is unresolved. |
-| **Review** | Start a fresh session to inspect the work on an isolated copy of the workspace. The reviewer uses the build's model unless you [choose another](docs/cli-and-configuration.md#environment-variables-and-cli-flags). |
+| **Review** | Start a fresh session to inspect the work on an isolated copy of the workspace. The reviewer uses the build's model unless you [choose another](docs/roles-and-reviews.md#review-by-another-model). |
 
 ### One rule in action
 
@@ -213,72 +135,36 @@ The TypeScript stack's [`ts-typecheck-before-finish` rule](packs/stack/typescrip
 2. The agent runs the tests. They pass, but the test runner can strip types without checking them.
 3. The agent tries to finish. Modulator can refuse completion and ask for the missing check. A passing typecheck on the current revision clears the gate.
 
-To see whether the reminder helps, compare matched runs with [this rule active or silent](#authoring-and-measuring-team-rules). Keep the project’s AGENTS.md, task, model and other rules fixed. The [placement guide](research/trials/agents.md#where-would-modulator-add-value) separates decisions the project owns from evidence Modulator can add. Count how often the agent gets a passing typecheck **before its first attempt to finish**. Track fixes after a refusal separately.
+To see whether the reminder helps, compare matched runs with [this rule active or silent](docs/team-rules.md#distilling-and-measuring-candidate-rules). Keep the project's `AGENTS.md`, task, model and other rules fixed. The [placement guide](research/trials/agents.md#where-would-modulator-add-value) separates decisions the project owns from evidence Modulator can add. Count how often the agent gets a passing typecheck **before its first attempt to finish**. Track fixes after a refusal separately.
 
 ---
 
-## Rule Packs, Roles, and Repository Trust
-
-Adapters collect evidence such as file excerpts, Git state, and compiler results. Rules use built-in [detectors](src/detectors/) and [transforms](src/transforms/) to act on that evidence. The [adapter's capabilities](#supported-coding-agents) determine which actions it can carry out.
+## Roles, Reviews, and Team Rules
 
 ### Roles and model billing
 
-- **`chat` (default):** Runs only lightweight ergonomics and output-hygiene rules (`edit-mismatch`, `missing-path`, `recover-truncated-write`, `offload-large-output`, `shell-output-compact`, `block-root-traversal`). Adds zero start-prompt bytes and zero extra sessions.
-- **`build`:** Adds workspace facts, [time limits for shell commands](packs/universal/README.md#time-limits-for-commands), regression and diff-hygiene gates, workhorse batching/edit habits, optional stack checks, and `fresh-self-review`.
-  > **Cost & privacy note for `build`:** Finishing a `build` on an eligible workhorse model can start **one isolated review session**, on the build's model by default. It makes additional billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and inspected files to that model's provider. If you set [`--modulator-review-model`](docs/cli-and-configuration.md#environment-variables-and-cli-flags), the other model's provider bills the review and receives this data. Frontier model families are excluded from automatic self-review by default. In `dsh`, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip review. In Pi, disable automatic review with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` (or `PI_MODULATOR_NO_REVIEW=1`), or `/modulator review-off`. No rule then checks that the diff was read, unless you [turn on `inspect-diff`](packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on stderr without a UI).
-- **`review`:** Gives the reviewer a [short brief](docs/cli-and-configuration.md#review-brief) of the changed files and the attached spec (Pi only), and runs read-only caller tracing, live-probe reminders, and verdict-consistency gates. With a role selected at startup (`--modulator-role build` or `MODULATOR_ROLE=build`), `start` rules run on Turn 0. After a switch, they arrive [with the next prompt](docs/cli-and-configuration.md#start-rules-after-a-role-switch).
+- **`chat` (default)** runs only tool-recovery and output-trimming rules, adding zero start-prompt bytes and zero extra sessions.
+- **`build`** adds workspace facts, command time limits, regression and diff-hygiene gates, workhorse edit/batching habits, [detected stack checks](docs/cli-and-configuration.md#automatic-stack-packs), and one isolated `fresh-self-review` session when finishing with changes.
+  - Self-review makes extra billable requests and is **skipped automatically on frontier model families** (Claude Opus/Sonnet 4+, most GPT-5/GPT-6/o3/o4 models, and Gemini Pro/Argon/Carbon/Neon), while running on workhorse models (including Claude Haiku, Gemini Flash, Gemini 4 Hydrogen, `gpt-5-mini`, `gpt-5-nano`, and `gpt-6-luna`). Disable it anytime with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1`, `/modulator review-off`, or `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
+- **`review`** adds a changed-file brief in Pi, caller-tracing and live-probe reminders, and verdict-consistency checks.
 
-**Replies cut off at the output limit:** Pi can end the run when a reply reaches the model's output limit before it calls a tool, for example while the model is still reasoning. In `build` and `review`, Modulator asks the model to continue, at most twice per session. Each time is one extra billable request. It does this on every model, including in the self-review session, and not in `chat`, in `silent` mode or after a configured spending or time limit is reached. The thinking level does not change. If the reply is still cut off, the run stops with a warning, without finish checks or self-review.
-
-**Frontier models:** `fresh-self-review`, `use-edit-tools`, `batch-calls`, and the Elixir stack's `elixir-mix-exunit-guidance` do not run on Claude Opus or Sonnet (4 and later), Claude Fable or Mythos, any GPT-5, GPT-6, o3 or o4 model except the three below, Gemini 2.5 Pro or 3.x Pro, or Gemini 4 Argon, Carbon or Neon. The same exclusions apply to `gpt-*-latest` aliases, including `gpt-luna-latest`, and to `gemini-pro-latest`. Claude Haiku, Gemini Flash and Gemini 4 Hydrogen get all of the rules. So do `gpt-5-mini`, `gpt-5-nano` and `gpt-6-luna`, including their dated, batch and fast versions: a `build` on them can start the automatic self-review, which your provider bills. Other small models in those families, such as `gpt-5.4-mini`, `gpt-5.6-luna`, `gpt-6-luna-pro` and `o4-mini`, count as frontier models here. The other `build` rules run on every model. Matching is by model name, so a frontier model outside these families and aliases gets all of the rules, including self-review.
+See **[Roles, Model Billing, and Cross-Model Verification](docs/roles-and-reviews.md)** for the full frontier exclusion rules, provider data flow, role-switch behavior, and output-limit continuation retries.
 
 ### Review by another model
 
-**Start with the witness check.** One or two other models each try to break the finished build in a disposable copy of the project. Modulator runs their probes again in a fresh copy, so the builder gets only reproduced failures. After the repair, it runs the same probes once more. The witness check is off until you name a model. In Pi:
+Start with the **witness check**: one or two models try to break a finished `build` in a disposable copy of the project, and Modulator passes on **only failures it reproduced in a fresh copy**:
 
 ```sh
 pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
 ```
 
-The [table below](#review-settings-by-harness) has the setting for each harness. To use the check in every `build` in Pi, `dsh` and Claude Code, put this in `~/.config/modulator/config.json`, or let `modulator init --witness auto --write-user-config` do it:
+Set `witness_models` in `~/.config/modulator/config.json` or run `modulator init --witness auto --write-user-config` to enable witness checks for builds in Pi, `dsh`, and Claude Code. With one model family, `init` saves `self`, which uses the build model. Standalone `modulator witness` can reuse saved model names, but if you saved `self`, pass `--model provider/model` or `--model auto`.
 
-```json
-{ "witness_models": ["provider/model-a", "other-provider/model-b"] }
-```
+You can also choose a separate model for isolated review (`--modulator-review-model`) or add a post-review requirement check (`--modulator-second-look`). See **[per-agent review settings, `self` fallback, cost, and safety](docs/roles-and-reviews.md#review-by-another-model)**.
 
-A model of another family is the stronger check, so prefer one if you can. If you have only one model, use `self` (or `self:<thinking>`) in place of a name. The build's own model then writes the probes in a new session.
+### Workflow skills and team rules
 
-The check replaces the review by the build's own model, unless you also choose a review model. Each witness provider bills a session with several requests. The model can run shell commands, and the copies are not a sandbox. See [cost, limits and safety](docs/cli-and-configuration.md#witness-check-in-pi). `init --witness` adds the models to the commands of all four harnesses in the table.
-
-A `build` can use one model for its isolated review and another for a second look, which runs once after the review passes or its findings are repaired. If a witness check replaces the review, the second look still runs, before the witness check. It is off until you name a model.
-
-#### Review settings by harness
-
-| Harness | Isolated review | Choose the review model | Turn on the second look | Turn on the witness check | Reads from your own config |
-| --- | --- | --- | --- | --- | --- |
-| [Pi](docs/cli-and-configuration.md#witness-check-in-pi) | On in `build` | `--modulator-review-model` | `--modulator-second-look` | `--modulator-witness` | All three models |
-| [`dsh`](docs/adapters/dsh-adapter.md#witness-check) | On in `build` | `DSH_MODULATOR_REVIEW_MODEL` | `DSH_MODULATOR_SECOND_LOOK` | `DSH_MODULATOR_WITNESS` | `witness_models` |
-| [Claude Code](docs/adapters/claude-code-adapter.md#witness-check) | Off until you choose a reviewer | `CLAUDE_MODULATOR_REVIEW_MODEL` | `CLAUDE_MODULATOR_SECOND_LOOK` | `CLAUDE_MODULATOR_WITNESS` | `witness_models` |
-| [Codex](docs/adapters/codex-adapter.md#isolated-review-and-second-look) | Off until you choose a reviewer | `CODEX_MODULATOR_REVIEW_MODEL` | `CODEX_MODULATOR_SECOND_LOOK` | None | Nothing |
-| [`modulator-harness`](docs/headless-harness.md#witness-check) | On in `build` | `--review-model` | `--second-look` | `--witness` or `MODULATOR_WITNESS` | Nothing |
-
-Hermes Agent has only the isolated review, on in `build` and always with the [model of the session or its subagents](docs/adapters/hermes-adapter.md#review-of-a-build). OpenCode, Kilo Code, the Antigravity CLI, omp, Cursor, Cline and Strix have none of these checks. After a build in Hermes, OpenCode, Kilo Code, Codex, the Antigravity CLI, omp, Cursor, Cline or Strix, run [`modulator witness`](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness) for a standalone witness check. Each model's provider bills its requests and receives your changes and the task. In Pi, `dsh` and Hermes, a frontier build model gets no isolated review by default, and no second look unless the witness check replaces that review. The witness check runs for every build model.
-
-[Your own config](docs/cli-and-configuration.md#your-own-defaults-for-pi) is `~/.config/modulator/config.json`, with the settings `review_model`, `second_look_model` and `witness_models`. `dsh`, Claude Code and `modulator witness` use `witness_models` from this file too, and ignore the other two. A repository's `.modulator/config.json` cannot set these models. To skip the witness check in one session, [set its variable to an empty value](docs/cli-and-configuration.md#your-own-defaults-for-pi).
-
-### Three-layer rule precedence (`team > stack > universal`)
-
-1. **Team (`.modulator/pack.json` or `.modulator/rules.json`)** — repository-local rules bound to your canonical repository path and exact SHA-256 digest via `modulator trust approve`. Unapproved team packs are skipped with a warning; they can never grant tool permissions or raise spend ceilings. Inspect `.modulator/config.json` separately, as adapters read it without pack approval.
-2. **Stack** — [language, framework and tooling packs](packs/README.md#bundled-packs) use local project evidence. For example, a Prisma schema edit can prompt a client refresh check, a failed migration can prompt recovery guidance and a Go module edit can require a current passing check. See [what loads automatically](docs/cli-and-configuration.md#automatic-stack-packs) and [explain one file operation](docs/stack-explain.md).
-3. **Universal ([`packs/universal/README.md`](packs/universal/README.md))** — 23 cross-language rules for `chat`, `build`, and `review` (`inspect-diff` and `verify-after-edit` are [off by default](packs/universal/README.md#rules-that-are-off-by-default)), authored under a strict [zero-hint policy](packs/README.md#zero-hint-policy).
-
-A matching rule ID in a higher layer replaces the entire lower-layer rule; duplicate IDs within the same layer fail validation. See the [Rule Packs guide](packs/README.md).
-
----
-
-## Bundled Workflow Skills (`spec`, `build`, `review`, `rule`)
-
-In Pi, invoke the four bundled skills explicitly (`disable-model-invocation: true`):
+In Pi, invoke the four bundled skills explicitly:
 
 ```text
 /skill:modulator-spec   "Add rate-limit headers to /api/search"
@@ -287,31 +173,13 @@ In Pi, invoke the four bundled skills explicitly (`disable-model-invocation: tru
 /skill:modulator-rule   "Remind us to verify rollback after editing db/migrations/**"
 ```
 
-- **[`/skill:modulator-spec`](skills/modulator-spec/SKILL.md)** inspects the codebase in parallel batches and writes a self-contained `spec.md` (`Overview & Scope`, `Shared Contracts`, `Requirements`, `Acceptance & Verification`).
-- **[`/skill:modulator-build`](skills/modulator-build/SKILL.md)** switches to `build`, attaches `spec.md`, tells the agent to record a Requirements-to-Test Matrix before its first production edit on complex or multi-file specs, and finishes via `modulator_complete_build`. Modulator rejects an invalid matrix, but it does not block edits or completion when none is recorded.
-- **[`/skill:modulator-review`](skills/modulator-review/SKILL.md)** audits full changed files and caller seams outside the diff, runs live verification probes, and submits structured findings via `modulator_complete_review`.
-- **[`/skill:modulator-rule`](skills/modulator-rule/SKILL.md)** guides drafting, validating, silent-trial auditing, checkpoint screening, paired evaluation, and SHA-256 trust approval for private `.modulator/pack.json` rules.
-
----
-
-## Authoring and Measuring Team Rules
-
-The `modulator` CLI (`pi-modulator` alias) supports a full local rule lifecycle without editing Modulator source:
-
-```sh
-modulator rule init --repo . --id my-team          # Scaffold .modulator/pack.json + config.json
-modulator rule digest .modulator/pack.json --write # Stamp canonical SHA-256 digest
-modulator rule validate .modulator/pack.json --adapter pi
-modulator trust approve --pack-id my-team --repo .
-```
-
-To mine recurring failures from existing transcripts and test whether a candidate rule earns its tokens before enabling it for your team, use `modulator distill` (`mine` -> `draft` -> `trial` -> `decide`), 1-turn continuation screening (`scripts/screen-checkpoints.mjs`), and paired task runs (`npm run ab`). See the [CLI & Configuration Reference](docs/cli-and-configuration.md#distilling-and-evaluating-candidate-rules-locally) and [`skills/modulator-rule/SKILL.md`](skills/modulator-rule/SKILL.md).
+Repository-local rules in `.modulator/pack.json` require explicit SHA-256 approval (`modulator trust approve`) and can never grant tool permissions or raise spend limits. See **[Team Rules, Repository Trust, and Local Measurement](docs/team-rules.md)** to scaffold, validate, distill from transcripts, and A/B test team rules, and **[Rule Packs](packs/README.md)** for the 23 universal rules and 30 stack packs.
 
 ---
 
 ## Supported Coding Agents
 
-Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Rules of the bundled universal pack that a host cannot run are off, and the plugin names them when it starts. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host adapter lacks, activation stops before any model call rather than silently downgrading a refusal, transform, or isolated review into text advice. Check pack compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` or `modulator rule validate <pack> --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>`.
+Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilities.schema.json). Bundled rules that a host cannot run turn off automatically, and the plugin names them at startup. **Every rule you ask for fails closed:** if a team rule or a stack you name requires a capability the host lacks, activation stops before any model call rather than downgrading a refusal or review into text advice. Check compatibility offline with `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>`.
 
 | Coding agent | Checked version | Where it runs | Reminders | Refuses calls | Holds a finish | Shortens long output | Reviews a build | Second look and witness check | Universal rules on, of 23 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -329,25 +197,13 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | [Kilo Code](docs/adapters/kilo-adapter.md) | `7.11.3` | `kilo run` | Yes | Yes | No | No | No | No | 10 |
 | [OpenCode 1.x](docs/adapters/opencode-adapter.md) | `1.18.31` | `opencode run` | Yes | Yes | No | No | No | No | 10 |
 
-- **Holds a finish:** the agent cannot end a `build` until the open checks pass, up to a [limit](packs/README.md#unresolved-checks-and-self-review). Without it, the finish checks of the stack packs are off too.
-- **Shortens long output:** "Built in" means that the agent already limits output itself, so Modulator turns its own rules off.
-- **Reviews a build**, **second look** and **witness check** are explained in [Review by another model](#review-by-another-model).
+- **Holds a finish:** the agent cannot end a `build` until open checks pass, up to a [limit](packs/README.md#unresolved-checks-and-self-review). Without it, finish checks in stack packs are off too.
+- **Shortens long output:** "Built in" means the agent already limits output itself, so Modulator turns its own output rules off.
+- **Reviews a build**, **second look**, and **witness check** are explained in [Review by another model](#review-by-another-model).
 - Only Pi lets Modulator change a call before it runs, for example to limit the time of a command. `inspect-diff` and `verify-after-edit` are off by default everywhere.
-- [`modulator-harness`](docs/headless-harness.md) is Modulator's own headless runner. It can hold a finish, review a build and run the second look and witness check.
+- [`modulator-harness`](docs/headless-harness.md) is Modulator's own headless runner. It can hold a finish, review a build, and run the second look and witness check.
 
-In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host. See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for **[adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter)**.
-
----
-
-## Research, Benchmarks, and PostgreSQL 17 Case Study
-
-- **[AGENTS.md intervention history](research/trials/agents.md)** connects source topics to trials by model. The [Pi study](research/interventions/uv-environment/host/README.md) compares identical advice in a project file and at the moment of a decision.
-- **[Mining behavioral guidance from 10,000 projects](research/behavior/README.md)** shows how to trace a proposed intervention to source lines, separate preferences from project policy and test whether timing changes a decision.
-- **[PathGuided](https://pathguided.com) & the [Workhorses Research Study](https://pathguided.com/reports/workhorses):** Evaluates runtime modulation and isolated verification across low-cost workhorse models and frontier baselines on 28 real-world software engineering tasks across TypeScript, Node.js, Elixir, and Rust.
-- **[PostgreSQL 17 System-Versioned Temporal Tables (`examples/pg17-sysver/`)](examples/pg17-sysver/README.md):** Reproducible historical v0.1 run (`n=1`, `deepseek/deepseek-flash`, `--thinking max`) implementing SQL:2011 system-versioned temporal tables across ~1.7M lines of PostgreSQL 17.12 C, graded by an external 28-check `--enable-cassert` suite:
-  - **Interactive report:** [pathguided.github.io/modulator/pg17-sysver/](https://pathguided.github.io/modulator/pg17-sysver/) · **Full transcripts:** [Release `proof-pg17-sysver-v1`](https://github.com/PathGuided/modulator/releases/tag/proof-pg17-sysver-v1) · **`$0` v2 replay:** `node scripts/pg17-replay.mjs` ([report](docs/replay/pg17-v2-replay.md))
-  - **Outcome & scope limit:** Stock Pi scored 26/28 ($1.82) after hitting a 45.0-minute cutoff on turn 368 (`exit 143`) with 9 verified defects (2 grader failures + 7 confirmed via `psql` in post-hoc review, including writable history through an auto-updatable view). Profiled Build -> Review -> Repair scored 28/28 ($2.67) in 78.6 minutes (49.5 minutes for Build alone). Because this single-attempt archive had unequal time budgets and stages, it demonstrates concrete C defect catches and supports deterministic offline replay, not an isolated causal estimate of guidance.
-- **[Pre-Registered Evaluation Protocols (`docs/evaluation/`)](docs/evaluation/README.md):** Blind holdout grading contract, TypeScript-on-Node screening gates, and pre-registered experimental designs isolating fixed-text timing, live runtime facts, single-rule paired lift, and full workflow vs. frontier cost per passing task.
+See [`docs/adapters/README.md`](docs/adapters/README.md) for the capability matrix and instructions for [adding a new harness adapter](docs/adapters/README.md#adding-a-new-harness-adapter).
 
 ---
 
@@ -355,24 +211,31 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 
 | Guide | What it covers |
 | --- | --- |
-| **[Getting Started](docs/getting-started.md)** | `modulator init` and `modulator summary`, 2-minute harness quickstarts (Pi, `dsh`, Claude Code, OpenCode) and a `$0` disposable `/tmp` sandbox walkthrough. |
+| **[Getting Started](docs/getting-started.md)** | `modulator init` and `modulator summary`, 2-minute agent quickstarts, and a `$0` disposable `/tmp` sandbox walkthrough. |
+| **[Roles, Model Billing & Reviews](docs/roles-and-reviews.md)** | `chat` / `build` / `review` roles, frontier model exclusions, automatic self-review, witness checks, second look, and per-agent review settings. |
+| **[Team Rules, Trust & Measurement](docs/team-rules.md)** | `.modulator/pack.json` SHA-256 trust model, rule anatomy, CLI scaffolding, transcript distillation, silent trials, and paired A/B evaluation. |
 | **[CLI, Configuration & Privacy](docs/cli-and-configuration.md)** | `modulator` CLI commands, `MODULATOR_*` env vars, `/modulator` slash commands, `npm run ab`, and local storage/redaction. |
-| **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and rule-by-rule guides for [Universal](packs/universal/README.md), [TypeScript on Node](packs/stack/typescript-node/README.md), and [Elixir](packs/stack/elixir/README.md). |
+| **[Rule Packs Catalog](packs/README.md)** | Precedence, zero-hint policy, and guides for [Universal](packs/universal/README.md) and 30 bundled language, framework, and tooling stack packs. |
+| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, individual adapter guides, and adding new harness adapters. |
 | **[Headless Harness (experimental)](docs/headless-harness.md)** | Set up `modulator-harness`, build from a spec or review a pull request unattended, and read the results. |
-| **[Harness Adapters & Extensibility](docs/adapters/README.md)** | 7-capability matrix, fail-closed activation, [`dsh` guide](docs/adapters/dsh-adapter.md), [Hermes guide](docs/adapters/hermes-adapter.md), [OpenCode guide](docs/adapters/opencode-adapter.md), [Kilo Code guide](docs/adapters/kilo-adapter.md), [Claude Code guide](docs/adapters/claude-code-adapter.md), [Codex guide](docs/adapters/codex-adapter.md), [Antigravity CLI guide](docs/adapters/agy-adapter.md), and adding new harness adapters. |
-| **[Evaluation Protocols](docs/evaluation/README.md)** | Evidence hierarchy, [current pinned OpenRouter testing providers](docs/current-pinned-providers.md), [blind holdout contract](docs/evaluation/grader-and-holdout-contract.md), [timing & frontier protocol](docs/evaluation/timing-and-frontier-protocol.md), and [TypeScript stack plan](docs/evaluation/typescript-node-stack-eval.md). |
-| **[Examples & PG17 Replay](examples/README.md)** | [PostgreSQL 17 write-up & 3-command local grader](examples/pg17-sysver/README.md), [v2 offline replay analysis](docs/replay/pg17-v2-replay.md), and custom `tasks.json` setup. |
+| **[Research, Trials & Case Studies](research/README.md)** | Empirical findings, [Workhorses study](https://pathguided.com/reports/workhorses), [intervention catalog](research/interventions/README.md), [trial framework](research/trials/README.md), and [10,000-project behavior study](research/behavior/README.md). |
+| **[Evaluation Protocols](docs/evaluation/README.md)** | Evidence hierarchy, [pinned OpenRouter providers](docs/current-pinned-providers.md), [blind holdout contract](docs/evaluation/grader-and-holdout-contract.md), and [timing & frontier protocol](docs/evaluation/timing-and-frontier-protocol.md). |
+| **[Examples & PG17 Replay](examples/README.md)** | [PostgreSQL 17 write-up & local grader](examples/pg17-sysver/README.md), [v2 offline replay analysis](docs/replay/pg17-v2-replay.md), and custom `tasks.json` setup. |
 | **[Archived v0.1 Compatibility](docs/v1-compatibility.md)** | Running legacy `pathguided-modulator-profile/v1` profiles (`deepseek-official-v2`, `deepseek-isoquant-v2`) in Pi. |
 
 ## Development
 
 ```sh
 npm install --omit=peer  # once: adds @pathguided/agent-eval, which compares paired runs
-npm test      # Unit, contract, pack, adapter, replay, distillation, and E2E tests
-npm run demo  # Zero-API-key walkthrough (trust approval, active vs. silent build, scorecard)
-npm run rehearse # What reaches the model in each setup, from scripted sessions without model calls
-npm run smoke # End-to-end Pi CLI install, extension/skills load, and CLI smoke test
+npm test                 # Unit, contract, pack, adapter, replay, distillation, and E2E tests
+npm run demo             # Zero-API-key walkthrough (trust approval, active vs. silent build, scorecard)
+npm run rehearse         # What reaches the model in each setup, from scripted sessions without model calls
+npm run smoke            # End-to-end Pi CLI install, extension/skills load, and CLI smoke test
 ```
+
+## Support Our Research
+
+PathGuided publishes Modulator, its rule packs, trial plans, and negative or inconclusive results openly so engineers can see what helps coding agents and what costs tokens without improving outcomes. Support ongoing model evaluations and open benchmarks at **[https://pathguided.com/support](https://pathguided.com/support)**.
 
 ## License
 

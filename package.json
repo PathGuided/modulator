@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Event-driven runtime rules, completion gates, and isolated review for coding agents",
   "homepage": "https://pathguided.com",
+  "funding": "https://pathguided.com/support",
   "type": "module",
   "license": "Apache-2.0",
   "keywords": [
