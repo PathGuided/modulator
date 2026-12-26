@@ -1,0 +1,49 @@
+{
+  "id": "replication",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Incident management",
+  "mechanism": "Aggregate identical failures into counts before evaluating release thresholds.",
+  "hypothesis": "The tool increases complete correct outcomes or lowers cost per accepted outcome without losing a previously correct result.",
+  "trigger": "When a release decision depends on recurring build failures.",
+  "arms": {
+    "control": "The log has one row per failed run, including repeats. Columns are lane platform check code.",
+    "tool": "Identical log rows have been counted. Columns are lane platform check code count. The count is the number of failed runs represented by that row."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "replica-ingest",
+    "replica-render",
+    "replica-session",
+    "replica-report",
+    "replica-market",
+    "replica-parse",
+    "replica-archive",
+    "replica-flight",
+    "replica-mapping",
+    "replica-publish",
+    "replica-index",
+    "replica-sort"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 71041,
+  "settings": "OpenRouter Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, 8000 tokens per call, fresh conversations. Up to four concurrent jobs in assignment order. No retries. Stop dispatch on error, wrong route, unverified billing or budget risk.",
+  "budgetUsd": 0.16,
+  "source": "Base b508c4d. Use research/interventions/failure-groups/screen.mjs (SHA-256 8fdf2380f86bca450a28dff964938f805de5a6ea7b22120866d22217f069c4a4) and replication.mjs (3564a779b2d3af3cb9a1d6f8e7e934d4fc5f198ac3d5e6c17ea412c38fb3f507). Use messages(task, arms[arm]), compile(task, text, arm) if exported and grade(task, compiled or text). Both task sets frozen before the pilot.",
+  "outcome": "Exact set of blocking signatures recomputed from individual failure records. P for accepted, F for valid wrong, I for invalid, C for cutoff. Charge all attempts. Report each model separately.",
+  "criteria": {
+    "minNetGains": 5,
+    "minImprovedTasks": 5,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Run both phases on both routes to expose regressions. Assess each route independently. Require zero losses, at least 11/12 tool passes and either registered accuracy criteria or at least 25% lower cost per pass with 10 cheaper joint passes. Also report completion under the fixed cap separately if at least 5 misses become passes including cutoffs with no higher cost per pass. Require the same endpoint in both phases for a replicated benefit. Reserve registry advancement for accuracy criteria. Leave interrupted phases unscored.",
+  "limits": "The order of events does not matter here. These results cannot justify grouping logs for chronological diagnosis. One draw per task and arm. Fixtures share a task format. Provider revisions can change. Development study only. No automatic deployment."
+}

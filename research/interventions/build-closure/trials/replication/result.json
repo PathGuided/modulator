@@ -1,0 +1,48 @@
+{
+  "planHash": "9f1c8d695e58fa90462b3782899c6605a9e4d54c9c6e6566a7e9ef2631fc817f",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002733654,
+      "elapsedMs": 23356
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00378151,
+      "elapsedMs": 31025
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002410272,
+      "elapsedMs": 101974
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.004098236,
+      "elapsedMs": 157650
+    }
+  ],
+  "finding": "All answers passed. Expansion remained more expensive on the fresh graphs.",
+  "next": "Test a catalog view that only displays information needed to choose products.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Cost per pass rose 38.3% with no change in acceptance.",
+      "next": "Test a catalog view that only displays information needed to choose products."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Cost per pass rose 70.0% with no change in acceptance.",
+      "next": "Test a catalog view that only displays information needed to choose products."
+    }
+  }
+}
