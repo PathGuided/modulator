@@ -1,6 +1,8 @@
 # Can Hamming-pooled verification localize faults in O(log N) test runs instead of O(N)?
 
-**Offline validation: PASS. Hamming-pooled testing localizes single faults in 5 test runs vs 8 for individual testing (37.5% reduction for N=8) with 100% accuracy across all 8 fault positions.** For larger N, savings grow (ceil(log2(N))+2 vs N).
+**Retrospective hold.** Both methods located all eight injected faults. With one fault, pooling used five logical runs instead of eight, a 37.5% reduction.
+
+The [original plan](https://github.com/PathGuided/modulator/blob/f1d43f4c77b85827fbdf59944f700ff3136c9a1b/research/interventions/hamming-syndrome/trials/pooled-verification/plan.json) specified three bit pools and one confirmation. It required retirement below 50% savings. The implementation added an all-functions pool to distinguish a clean module from a fault at index zero. Five runs miss the original target. The hold applies to this modified protocol alone.
 
 ## Concept
 
@@ -36,7 +38,9 @@ Offline deterministic validation. No model calls. Synthetic faults injected at e
 | Localization accuracy | 8/8 (100%) | 8/8 (100%) |
 | Reduction | — | **37.5%** |
 
-### Scalability
+A logical run returns one pass or fail. A pool checks its members until one fails. On a clean module the four pools make 20 function calls versus eight individually. The trial did not measure time or compute savings.
+
+### Projected single-fault run counts for ceil(log2(N)) + 2
 
 | N (functions) | Individual Runs | Hamming Runs | Reduction |
 |---------------|----------------|--------------|-----------|
@@ -50,7 +54,7 @@ Offline deterministic validation. No model calls. Synthetic faults injected at e
 
 1. **Single-fault assumption**: Exactly one function is buggy. Matches prior Finding 13 ("most failures are one stated requirement implemented wrongly"). Multiple simultaneous faults require more complex pool designs (superimposed codes, disjunct matrices).
 2. **Independent testability**: Each function must be testable in isolation and in groups. Functions with shared state or ordering dependencies may not pool cleanly.
-3. **Offline validation only**: Test executions are VM function calls (near-zero cost). Real-world savings depend on test execution cost — compilation, integration tests, and end-to-end tests have significant per-run overhead where pooling provides real value.
+3. **Offline validation only**: Test executions are VM function calls (near-zero cost). Whether shared setup costs outweigh repeated function calls remains open.
 4. **No live model component**: This validates the host-side mechanism. A follow-up live trial would have models generate multi-function modules and measure real-world verification cost savings.
 
 ## Next Steps

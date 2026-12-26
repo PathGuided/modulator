@@ -78,76 +78,24 @@ const oracleModule = oracleFactory();
   assert.equal(result.testRuns, 4, 'Hamming pooled should use 4 pool runs when all pass (3 bit + 1 parity)');
 }
 
-// Test 3: Inject a bug into each function one at a time, verify Hamming localizes correctly
-for (let faultyIdx = 0; faultyIdx < 8; faultyIdx++) {
-  // Create a buggy version by replacing one function with a wrong implementation
-  const buggyCode = svc.oracleCode.replace(
-    new RegExp(`(${svc.functionNames[faultyIdx]}: [^,]+)`),
-    `${svc.functionNames[faultyIdx]}: () => 'BUGGY'`
-  );
+// A single wrong answer must be localized and confirmed at every position.
+for (const [index, name] of svc.functionNames.entries()) {
+  const buggyModule = oracleFactory();
+  buggyModule[name] = () => 'BUGGY';
 
-  let buggyFactory;
-  try {
-    buggyFactory = loadModuleFactory(buggyCode, svc.sandboxExtra);
-  } catch {
-    // If the regex replacement didn't work, create a manual bug
-    const manualBug = svc.oracleCode.replace(
-      svc.functionNames[faultyIdx],
-      svc.functionNames[faultyIdx] + '_buggy'
-    ).replace(
-      'return {',
-      `return { ${svc.functionNames[faultyIdx]}: () => 'BUGGY',`
-    );
-    buggyFactory = loadModuleFactory(manualBug, svc.sandboxExtra);
-  }
+  const individual = individualTesting(buggyModule, svc);
+  assert.equal(individual.allPass, false, name);
+  assert.deepEqual(individual.faultyIndices, [index], name);
+  assert.equal(individual.testRuns, 8, name);
 
-  const buggyModule = buggyFactory();
-
-  // Individual testing should find the fault
-  const indivResult = individualTesting(buggyModule, svc);
-  assert.equal(indivResult.allPass, false, `Function ${faultyIdx} bug should be detected by individual testing`);
-  assert.ok(indivResult.faultyIndices.includes(faultyIdx), `Individual testing should identify function ${faultyIdx} as faulty`);
-
-  // Hamming pooled testing should localize the fault
-  const hammingResult = hammingPooledTesting(buggyModule, svc);
-  assert.equal(hammingResult.allPass, false, `Function ${faultyIdx} bug should be detected by Hamming pooling`);
-  assert.equal(hammingResult.decodedIndex, faultyIdx, `Hamming should decode to function ${faultyIdx}, got ${hammingResult.decodedIndex}`);
-  assert.ok(hammingResult.testRuns <= 5, `Hamming should use <=5 runs (4 pools + 1 confirm), got ${hammingResult.testRuns}`);
+  const pooled = hammingPooledTesting(buggyModule, svc);
+  assert.equal(pooled.allPass, false, name);
+  assert.equal(pooled.decodedIndex, index, name);
+  assert.equal(pooled.confirmedIndex, index, name);
+  assert.equal(pooled.testRuns, 5, name);
 }
 
-// Test 4: Efficiency comparison
-{
-  // Create a module with function 3 buggy
-  const buggyCode = svc.oracleCode.replace(
-    'truncate: (s, n) => s.length > n ? s.slice(0, n) + \'=\' : s,',
-    'truncate: (s, n) => s.slice(0, n),'
-  );
-  // If the above replace doesn't match, use a simpler approach
-  const simpleBug = svc.oracleCode.replace(
-    /truncate:.*$/m,
-    'truncate: (s, n) => "WRONG",'
-  );
-
-  let buggyFactory;
-  try {
-    buggyFactory = loadModuleFactory(simpleBug, svc.sandboxExtra);
-    const buggyModule = buggyFactory();
-
-    const indivResult = individualTesting(buggyModule, svc);
-    const hammingResult = hammingPooledTesting(buggyModule, svc);
-
-    console.log(`\nEfficiency comparison (1 fault in 8 functions):`);
-    console.log(`  Individual testing: ${indivResult.testRuns} test runs`);
-    console.log(`  Hamming pooled:     ${hammingResult.testRuns} test runs (${hammingResult.testRuns < 8 ? 'SAVINGS' : 'no savings'})`);
-    console.log(`  Reduction:          ${((1 - hammingResult.testRuns / indivResult.testRuns) * 100).toFixed(1)}%`);
-
-    assert.ok(hammingResult.testRuns < indivResult.testRuns, 'Hamming should use fewer test runs');
-  } catch (e) {
-    console.log(`Note: Could not create buggy variant for efficiency test: ${e.message}`);
-  }
-}
-
-// Test 5: Prompt construction
+// Prompt construction
 {
   const prompt = buildPrompt(svc);
   assert.ok(prompt.includes(svc.spec), 'Prompt should include spec');
@@ -159,4 +107,4 @@ console.log(`\nOK: Hamming pooling mechanism verified.`);
 console.log(`  - Pool construction correct for N=4 and N=8`);
 console.log(`  - Decode logic correct for all 8 indices`);
 console.log(`  - End-to-end localization works for single faults in all 8 positions`);
-console.log(`  - Efficiency: Hamming uses <=5 runs vs 8 for individual testing (37.5%+ reduction)`);
+console.log(`  - Efficiency: Hamming uses 5 logical runs vs 8 for individual testing (37.5% reduction)`);

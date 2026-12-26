@@ -202,7 +202,7 @@ export function individualTesting(module, svc) {
   };
 }
 
-// Hamming-pooled testing: use log2(N) pooled tests (log2(N) test runs)
+// Hamming-pooled testing: one pool per bit, the all-functions pool and an optional confirmation
 export function hammingPooledTesting(module, svc) {
   const n = svc.functionNames.length;
   const pools = hammingPools(n);
@@ -217,7 +217,7 @@ export function hammingPooledTesting(module, svc) {
 
   const allPass = poolResults.every(r => r);
   const decodedIndex = decodeFaultyIndex(poolResults, n);
-  
+
   // Confirm step: only if a fault was detected
   let confirmedIndex = -1;
   let confirmRuns = 0;
