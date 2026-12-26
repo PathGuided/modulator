@@ -1,0 +1,26 @@
+{
+  "id": "subsets",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Inventory reconciliation",
+  "mechanism": "Check both what was allowed to appear and what must be present in the resulting artifact. Optional items cannot substitute for required ones.",
+  "hypothesis": "Identity checks on a trusted inventory close omissions that permission and minimum-count checks miss. Swapping one required and one optional item can defeat this even when totals and permissions remain correct.",
+  "trigger": "Verify a newly generated six-item release selection against a known independent contract.",
+  "arms": {
+    "permit": "Allow only required or optional entries.",
+    "count": "Also require at least as many entries as required.",
+    "account": "Require each named obligation in addition to permission.",
+    "stale": "Use accounting after swapping the first required and first optional entry."
+  },
+  "primary": ["permit", "account"],
+  "tasks": ["manual", "bundle", "checks", "exports"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 19072,
+  "settings": "Enumerate all 64 subsets per ticket. Evaluate the same readback under all four policies. Separately submit each valid selection but lose each required entry in turn during writing. Compare accounting on the proposal and readback for these fault injections.",
+  "budgetUsd": 0,
+  "source": "New six-entry selection fixtures, named inventories and independently listed valid output bitmaps frozen with this plan in subsets.mjs at registration.",
+  "outcome": "P only when all subset verdicts match the listed valid outputs. Count accepted incomplete, accepted forbidden and rejected valid selections. Report lost-write errors separately.",
+  "decision": "Advance to independent inventory extraction research if accounting always agrees, permission and count each admit at least one incomplete set per ticket, stale inventory makes both error types per ticket and proposal checks miss lost writes caught on readback.",
+  "limits": "Enumerated finite selections only. The known requirements are supplied manually. No content, order, model behavior, repair, runtime costs or natural failure rates."
+}
