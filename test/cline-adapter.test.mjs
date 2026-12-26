@@ -2,7 +2,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -225,7 +225,7 @@ describe('Cline plugin file', () => {
     assert.throws(() => writeClinePlugin(project), /outside/);
     assert.equal(existsSync(join(outside, 'plugins/modulator.js')), false);
 
-    rmSync(join(project, '.cline'));
+    unlinkSync(join(project, '.cline'));
     mkdirSync(join(project, '.cline/plugins'), { recursive: true });
     const target = join(project, 'own.js');
     writeFileSync(target, 'mine');
