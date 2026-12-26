@@ -20,7 +20,7 @@
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
 | **Total logged trials** | **211** | 27 offline · 100 decision · 69 build · 0 holdout · 15 notes |
-| **Recorded trial spend** | **$32.57** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Recorded trial spend** | **$33.07** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (35)
 
@@ -29,7 +29,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
 | [charnov-context-reset](interventions/charnov-context-reset/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for continue-polluted and 38/40 for… |
-| [factorial-grids](interventions/factorial-grids/README.md) | build | 8 (2/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
+| [factorial-grids](interventions/factorial-grids/README.md) | build | 8 (3/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
 | [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/1) | Ember 1.1: advance + retire | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
 | [uv-environment](interventions/uv-environment/README.md) | build | 9 (4/5/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember allowed the approved refreshes, replayed an archived lock and stopped a stale check without losing a pass. |
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
@@ -163,6 +163,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [factorial-grids/review-plus-grid-ember](interventions/factorial-grids/trials/review-plus-grid-ember/result.json) | build | Ember 1.1: hold (7→8/16) | $1.33 | Adding the acceptance tables to a review session repaired all five rejected validator builds, where the review alone re… |
 | 2026-12-26 | [factorial-grids/side-file-spec-ember](interventions/factorial-grids/trials/side-file-spec-ember/result.json) | build | Ember 1.1: retire (9→8/15) | $1.52 | Moving the acceptance tables to a file beside the specification kept neither property that was wanted: the validator ta… |
 | 2026-12-26 | [factorial-grids/validator-repair-ember](interventions/factorial-grids/trials/validator-repair-ember/result.json) | build | Ember 1.1: advance (2→6/6) | $0.50 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six a… |
+| 2026-12-26 | [factorial-grids/validator-repair-ember-new-builds](interventions/factorial-grids/trials/validator-repair-ember-new-builds/result.json) | build | Ember 1.1: advance (1→4/6) | $0.50 | On three rejected builds that no earlier trial had used and on which a table row fails, a second session from the accep… |
 | 2026-12-26 | [factorial-grids/validator-spec-ember](interventions/factorial-grids/trials/validator-spec-ember/result.json) | build | Ember 1.1: advance (0→3/3) | $0.35 | Three of three builds from the specification with factorial acceptance tables were accepted against none of three from… |
 | 2026-12-26 | [fault-sweep/repair-ember](interventions/fault-sweep/trials/repair-ember/result.json) | build | Ember 1.1: retire (4→3/4) | $0.22 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |
 | 2026-12-26 | [fault-sweep/repair-hy41](interventions/fault-sweep/trials/repair-hy41/result.json) | build | HY4.1 Flash: retire (4→2/4) | $0.14 | The sweep repaired no more builds than a second session told to write the same tests by hand, so by the rule set before… |
@@ -171,4 +172,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [reference-edits/manifest-copy](interventions/reference-edits/trials/manifest-copy/result.json) | build | Ember 1.1: hold (7→8/8); HY4.1 Flash: hold (8→8/8) | $0.0066 | References met the separate efficiency threshold on both models. |
 | 2026-12-26 | [reference-edits/mixed-edits](interventions/reference-edits/trials/mixed-edits/result.json) | build | Ember 1.1: hold (11→11/12); HY4.1 Flash: hold (11→12/12) | $0.02 | Neither model met the registered accuracy or efficiency criteria for mixed edits. |
 | 2026-12-26 | [reference-edits/project-copy](interventions/reference-edits/trials/project-copy/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: hold (12→12/12) | $0.01 | Both tools produced all twelve correct patches on each model. |
-| 2026-12-26 | [risk-ranked-review/top-section-review-ember](interventions/risk-ranked-review/trials/top-section-review-ember/result.json) | build | Ember 1.1: advance (5→9/14) | $1.03 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, agains… |

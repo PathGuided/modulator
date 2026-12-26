@@ -1,0 +1,27 @@
+{
+  "planHash": "a9f48ee7f6e197f40c9511cf0f6f26e3e84119463e45acecc425610c1071ec5b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "FFFFFP",
+      "usd": 0.3363
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "grid",
+      "marks": "PPPFFP",
+      "usd": 0.168
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "On the three rejected builds on which a table row fails, the session that works from the tables turned all three into accepted builds and the review session none. Advanced by the rule in the plan. The two builds that the hidden grader rejects on a different check stayed rejected in both arms, and the accepted build stayed accepted in both. A table session took 2.3 to 4.5 minutes and cost $0.021 to $0.041; a review session took 3.8 to 6.3 minutes and cost $0.037 to $0.065. With the five builds of the two earlier repair trials, a table session has now repaired eight of eight distinct rejected builds that have this defect; a review session repaired one of those five in each earlier trial and none of the three here.",
+      "next": "Use the rows as the gate: a second session from the tables is worth starting when a row fails on the build, and it did nothing for builds that fail elsewhere. The script that ran the rows here was written against the reference solution; a session has to learn the same by writing the tests, which these sessions did. One task and one model still."
+    }
+  },
+  "finding": "On three rejected builds that no earlier trial had used and on which a table row fails, a second session from the acceptance tables repaired all three and a review session none; two builds rejected on another check and one accepted build came out the same in both arms.",
+  "next": "Use the rows as the gate: a second session from the tables is worth starting when a row fails on the build, and it did nothing for builds that fail elsewhere. The script that ran the rows here was written against the reference solution; a session has to learn the same by writing the tests, which these sessions did. One task and one model still."
+}
