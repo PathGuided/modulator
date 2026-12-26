@@ -1240,7 +1240,9 @@ const CHECK_LOG_BYTES = 16 * 1024 * 1024;
 function runCheck(command, { cwd, env }) {
   // Keep the group addressable even if Ctrl+C makes the shell exit first.
   const detached = process.platform !== 'win32';
-  const child = spawn('sh', ['-c', command], { cwd, env, detached, stdio: ['ignore', 'pipe', 'pipe'] });
+  // Track POSIX servers that start their own group and outlive the check shell.
+  const launch = detached ? spawnPi : spawn;
+  const child = launch('sh', ['-c', command], { cwd, env, detached, stdio: ['ignore', 'pipe', 'pipe'] });
   return new Promise((resolvePromise, reject) => {
     const output = { stdout: { chunks: [], bytes: 0 }, stderr: { chunks: [], bytes: 0 } };
     let cancelled = false;

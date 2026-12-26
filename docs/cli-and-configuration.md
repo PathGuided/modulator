@@ -485,7 +485,9 @@ npm run ab -- bundle ./modulator-ab --out ./modulator-ab/proof-bundle.zip
 
 A run has no time limit, and neither does the task's check. To stop runs that take too long, set `--timeout-min <minutes>`. It covers all stages of one run but not the check. A run stopped this way counts as failed.
 
-Press Ctrl+C to stop a run, together with Pi, the commands it started, or the task's check. A check has two seconds to clean up before it is killed. Processes that a check leaves running are stopped when it ends. The interrupted run gets no result. Closing the terminal does the same if the run prints to it. A run whose standard output and standard error both go somewhere else, as with `nohup npm run ab -- run ... &`, ignores the hangup and continues. Stop it with `SIGTERM`.
+When a check ends, the runner tries to stop processes it left running. On POSIX, it can find a server in a separate process group by its inherited environment. If the server clears that environment or the OS hides it, the check must stop the server itself.
+
+Press Ctrl+C to stop a run, together with Pi, the commands it started, or the task's check. A check has two seconds to clean up before it is killed. The interrupted run gets no result. Closing the terminal does the same if the run prints to it. A run whose standard output and standard error both go somewhere else, as with `nohup npm run ab -- run ... &`, ignores the hangup and continues. Stop it with `SIGTERM`.
 
 `scripts/ab.mjs` supports product-vs-frontier (`p0-stock`..`p3-frontier`), guidance-timing (`t0-none`..`t4-yoked-reminder`), single-rule (`rule-enabled`, `rule-disabled`, `rule-silent` with `--candidate-pack` and `--candidate-digest`), and legacy `vanilla,profiled` arms, plus `blind-export`, `blind-import`, and `analyze`. Keep graders outside the target checkout via `$AB_TASK_DIR`, and inspect any generated `proof-bundle.zip` before sharing—`bundle` omits working trees and `.env` files, but performs no free-text secret redaction on logs or patches. See [`docs/evaluation/README.md`](evaluation/README.md) for isolation and blinding requirements.
 
