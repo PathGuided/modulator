@@ -164,7 +164,9 @@ describe('Cline plugin', () => {
 
   it('tells the model the project facts once, and again after a compaction', async (t) => {
     const session = createSession(t);
-    assert.match(await session.prompt(), /typecheck/);
+    const start = await session.prompt();
+    assert.match(start, /typecheck/);
+    assert.doesNotMatch(start, /cannot run these rules/, 'Cline shows this text to the model, not to the user');
     await session.request();
     assert.equal(await session.prompt(), undefined);
     session.compact();

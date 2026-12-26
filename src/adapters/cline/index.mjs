@@ -18,6 +18,7 @@ export const CLINE_BUILT_IN_RULES = Object.freeze({
   'offload-large-output': HAS_OUTPUT_LIMIT,
   'shell-output-compact': HAS_OUTPUT_LIMIT,
   'batch-calls': 'the adapter does not observe which calls ran in one batch',
+  'fresh-self-review': 'Cline has no review through Modulator',
 });
 
 export const CLINE_HOST = Object.freeze({

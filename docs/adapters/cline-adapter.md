@@ -43,6 +43,7 @@ The adapter turns these bundled rules off itself:
 - `limit-root-search-time`, `limit-test-time` and `limit-command-time`: Cline already stops a command after 30 seconds.
 - `offload-large-output` and `shell-output-compact`: Cline already limits command output.
 - `batch-calls`: the adapter does not observe which calls ran in one batch.
+- `fresh-self-review`: Cline has no review through Modulator.
 
 ## Finishes
 

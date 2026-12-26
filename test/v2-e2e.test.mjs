@@ -1974,6 +1974,7 @@ test('v2 review receives every user request when no spec is attached and the bui
   const prompt = readPrompt();
   assert.match(prompt, /The route must be called \/metrics[^]*Add that route/);
   assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
+  assert.doesNotMatch(prompt, /\[unavailable\]/);
 });
 
 // node --test --test-name-pattern='v2 reply cut off' test/v2-e2e.test.mjs

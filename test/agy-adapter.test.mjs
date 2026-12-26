@@ -122,7 +122,9 @@ describe('agy payloads', () => {
 describe('agy hook process', { concurrency: 4 }, () => {
   it('holds a finish until the typecheck passes on the current code', async (t) => {
     const session = createSession(t);
-    assert.match(textsOf(await session.start()).join(), /typecheck/);
+    const start = textsOf(await session.start()).join();
+    assert.match(start, /typecheck/);
+    assert.doesNotMatch(start, /cannot run these rules/, 'agy shows this text to the model, not to the user');
     await session.edit('src/app.ts', BAD);
     const held = await session.stop();
     assert.deepEqual(Object.keys(held), ['decision', 'reason']);

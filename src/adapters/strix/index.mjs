@@ -15,6 +15,7 @@ export const STRIX_BUILT_IN_RULES = Object.freeze({
   'offload-large-output': HAS_OUTPUT_LIMIT,
   'shell-output-compact': HAS_OUTPUT_LIMIT,
   'batch-calls': 'the adapter does not observe which calls ran in one batch',
+  'fresh-self-review': 'Strix has no review through Modulator',
 });
 
 export const STRIX_HOST = Object.freeze({
