@@ -1,6 +1,6 @@
 # Blinded code-to-spec back-translation in static patch review
 
-**Retire on Tencent HY4.1 Flash; hold on Muse Ember 1.1, DeepSeek V4.1 Flash 1214, and Mistral 5 Nano.** Across 222 pinned calls ($0.200828), hiding the intended specification during first-pass behavioral extraction (`back-translate`) reached 12/12 on DeepSeek V4.1 Flash while cutting two-call spend by 33.4% ($0.016996 vs $0.025532 for `double-direct`) and eliminating control cutoffs, and tied 12/12 on Ember 1.1. However, DeepSeek's single gain over `double-direct` recovered a control cutoff rather than correcting a completed wrong verdict (`validGains = 0`), Mistral 5 Nano suffered one back-translation drift false rejection on `lease-pool-ok` (12/12 → 11/12), and removing specification visibility deprived HY4.1 Flash of an early defect-stopping target, causing 12/12 Call-1 reasoning cutoffs at 24,000 tokens (3/12 → 0/12, retired).
+**Retire on Tencent HY4.1 Flash and hold on the other three routes under the registered rule.** Across 222 calls ($0.200828), HY4.1 Flash hit the first-call token limit on all 12 blinded tasks. On DeepSeek V4.1 Flash, back-translation cost 33.4% less than `double-direct` and completed one extra task. That task had an ambiguous contract. Excluding the affected pair, both arms matched all 10 remaining labels. Ember tied on all 12 tasks and Mistral 5 Nano rejected one valid module.
 
 ## Observed failure and evidence
 
@@ -18,7 +18,7 @@ Borrowing Brislin's protocol for static code review is an **analogy, not prior e
 
 ## What changes for the agent, and what stays fixed
 
-In the [registered plan](trials/blind-contract-diff/plan.json), each model evaluates 12 self-contained JavaScript modules (140–200 lines, 4–5 interacting functions each) across six paired domains (`lease-pool`, `rate-window`, `config-cascade`, `order-book`, `event-dedup`, and `rollup-tree`, strictly disjoint from `prosecutor-judge` and scratch calibration). Within each domain, `-bug` violates uniquely one clause of the 6-clause specification `S` via a cross-helper contract mismatch (e.g., checking slot capacity before existing-owner renewal at full capacity, deleting aged-out transaction IDs needed for cross-window refunds, `null` tombstones bypassing locked-key protection across helpers, resetting time priority on hidden-reserve increases, registering rejected sequence events in the idempotency window, and double-counting common-ancestor spend during intra-tree reparenting), while `-ok` satisfies all six clauses using compact non-obvious representations.
+The [registered plan](trials/blind-contract-diff/plan.json) pairs a seeded defect (`-bug`) with an intended valid implementation (`-ok`) in each of six domains. The [actual modules](fixtures.mjs) span 82–137 lines with 4–7 named functions including the entry point. The grader expects a single clause for each seeded defect. The rollup pair illustrates a limitation of that assumption.
 
 - **`direct` (1 call, baseline)**: Standard review of `(S, C)` emitting `{"verdict": "accept" | "reject", "clause": "C1".."C6" | null}`.
 - **`double-direct` (2 calls, primary active control)**: Call 1 audits `(S, C)` across `C1`–`C6`; Call 2 (fresh context) receives `(S, C)` plus Call 1's sanitized structured draft to emit the final verdict.
@@ -30,7 +30,7 @@ All [four pinned OpenRouter routes](../../../docs/current-pinned-providers.md) (
 
 ## Predictions and potential harms
 
-We predicted `back-translate` would improve paired accuracy over `double-direct` by exposing cross-helper execution order without spec-anchoring. We predicted two potential harms: (1) **unguided extraction blowup** — without `S` to bound relevance, verbose reasoning models might spend their entire output budget documenting every helper branch in Call 1; and (2) **abstraction loss in `S'`** — an imprecise summary in `S'` could bias Call 2 toward false rejection on unconventional `-ok` code despite access to `C`. Both predicted harms occurred on specific routes.
+We predicted `back-translate` would improve paired accuracy over `double-direct` by exposing cross-helper execution order without spec-anchoring. We predicted two potential harms: (1) **unguided extraction blowup** — without `S` to bound relevance, verbose reasoning models might spend their entire output budget documenting every helper branch in Call 1; and (2) **abstraction loss in `S'`** — an imprecise summary in `S'` could bias Call 2 toward false rejection on unconventional `-ok` code despite access to `C`. The logs show cutoffs and a false rejection. They do not identify the underlying reasoning or retain the extracted summary.
 
 ## Results
 
@@ -51,15 +51,28 @@ The [scorecard](trials/blind-contract-diff/result.json) and [anonymized observat
 | Mistral 5 Nano | `double-direct` | 12 | 6 / 6 | 0 / 0 / 0 | 0 | $0.004374 | $0.000365 | control | — |
 | Mistral 5 Nano | `back-translate` | 11 | 6 / 5 | 0 / 1 / 0 | 0 | $0.010375 | $0.000943 | +0 / −1 | **hold** |
 
-### Route-divergent mechanisms
+### Sensitivity to the rollup contract
 
-1. **Why HY4.1 Flash retired (`3/12 → 0/12`, 12 Call-1 cutoffs): specification visibility acts as a reasoning stopping condition.** With `S` visible in `direct`, HY4.1 Flash terminated reasoning as soon as it found a violated clause (`5/6` `-bug` passes, averaging $0.00045 on solved bugs), cutting off mainly on valid `-ok` code (`5/6` `-ok` cutoffs plus 1 false rejection on `rate-window-ok`). Blinded to `S` in `back-translate` Call 1, HY4.1 Flash had no clause target to stop against and hit the 24,000-token ceiling on all `12/12` modules (including all `6` `-bug` modules).
-2. **Why DeepSeek V4.1 Flash improved completeness and dropped two-call cost by 33.4% (held under cutoff-exclusion rules).** On DeepSeek, evaluating `S` and `C` together caused 24,000-token equivalence-proof cutoffs on `order-book-ok` (`direct`) and `rollup-tree-ok` (`double-direct`, 906.8 s total). Decomposing the task into blinded descriptive extraction (`S'`) followed by contract diffing completed all `12/12` tasks in 648.9 s (-28.4% latency) and reduced cost per pass by 39.0% versus `double-direct` ($0.001416 vs $0.002321). Because `decisions.mjs` rightly excludes control cutoffs (`C → P`) from `validGains`, DeepSeek remains on `hold`.
-3. **Back-translation drift on Mistral 5 Nano (`12/12 → 11/12`).** On `lease-pool-ok` (flat `\0`-delimited composite-expiry map with lazy peer counting), Mistral Nano passed in both `direct` and `double-direct` ($0.001560 and $0.004374) but false-rejected `C4` in `back-translate` ($0.010375) after Call 1's summary slightly misrepresented release cleanup.
+The table reports exact matches to the registered labels. In both `rollup-tree` tasks, C1 asks for a node’s own spend plus **all descendants’ subtree totals**. In a three-node chain with direct spends 0, 0, 1, caps of 10 and no patches, that gives the root 2. Both candidates and the [oracle](oracles.mjs) sum immediate children’s subtree totals and return 1. The oracle checks the intended behavior, so passing it cannot establish that `rollup-tree-ok` satisfies the written C1.
+
+Excluding both tasks gives these matches out of 10 (`passesWithoutRollup`). This diagnostic leaves the original prompts, grades, costs and decisions intact.
+
+| Model | direct | double-direct | back-translate |
+| --- | ---: | ---: | ---: |
+| Ember 1.1 | 10 | 10 | 10 |
+| HY4.1 Flash | 4 | 2 | 0 |
+| DeepSeek V4.1 Flash | 9 | 10 | 10 |
+| Mistral 5 Nano | 10 | 10 | 9 |
+
+### Observations by route
+
+- HY4.1 Flash reached the 24,000-token cap on every blinded first call. With the specification visible, `direct` matched five of six bug labels at an average of $0.000686 per match. The pattern is consistent with the specification providing a stopping point.
+- DeepSeek’s only extra match over `double-direct` was a control cutoff on `rollup-tree-ok`. The registered comparison excludes cutoff recoveries from `validGains`. Across all 12 tasks, spend fell from $0.025532 to $0.016996.
+- On `lease-pool-ok`, Mistral 5 Nano accepted in `direct` ($0.000199) and `double-direct` ($0.000391) but rejected under C4 in `back-translate` ($0.001567). The retained observations cannot establish whether the first call misrepresented release cleanup.
 
 ## Limitations and offline reproduction
 
-All 12 modules are self-contained single-file JavaScript fixtures (140–200 lines) with one draw per cell. Single-call `direct` already reached 12/12 on Ember 1.1 and Mistral 5 Nano and 11/12 on DeepSeek V4.1 Flash, leaving ceiling-limited room to measure false-approval reductions on those three routes; testing larger multi-file diffs with cross-module imports is necessary before generalizing. Back-translation is strictly contraindicated for unguided long-chain reasoners such as HY4.1 Flash unless Call 1 is bounded by an explicit structural schema or token budget.
+Each cell has one draw on a single-file fixture. Single-call review already matched 11–12 labels on three routes. Larger multi-file trials would be needed to measure false-approval reductions there. A future trial should specify immediate children in C1 and verify that reading on a three-level chain before dispatch.
 
 Verify all 12 module fixtures against independent `node:vm` reference oracles, confirm Call-1 epistemic blinding, and reproduce `result.json` offline from the repository root:
 

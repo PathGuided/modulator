@@ -1,6 +1,6 @@
 # Adversarial Prosecutor-Judge separation with rhetoric stripping in static review
 
-**Hold on all four pinned routes.** Across 229 calls ($0.149880), asymmetric Prosecutor-Judge review achieved 6/6 exact bug attributions on Tencent HY4.1 Flash (rescuing two wrong-clause attributions and one cutoff from `double-neutral`) and recovered one second-pass spoilage error on Mistral 5 Nano (10/12 → 11/12), while tying 12/12 on Muse Ember 1.1. However, instructing an adversarial Prosecutor to prove unbreakability before abstaining triggered 24,000-token reasoning cutoffs on bug-free modules (6/6 valid tasks on HY4.1 Flash and 1/6 on DeepSeek V4.1 Flash), preventing any route from reaching the registered +2 net-gain threshold.
+**Hold on all four pinned routes.** Across 229 calls ($0.149880), Prosecutor-Judge matched more seeded clause labels than `double-neutral` on HY4.1 Flash and Mistral 5 Nano. Every gain over a completed control came from a different clause choice on a module both arms rejected. When scoring accept/reject alone, the candidate tied or trailed the control on every route. The Prosecutor reached the token limit on six valid modules on HY4.1 Flash and one on DeepSeek.
 
 ## Observed failure and evidence
 
@@ -22,7 +22,7 @@ These human studies provide an **analogy, not direct evidence** for language-mod
 
 ## What changes for the agent, and what stays fixed
 
-In the [registered plan](trials/dialectical-dry-trace/plan.json), every model reviews 12 self-contained multi-helper JavaScript modules (145–205 lines, 4–5 functions each) across six paired engineering domains (`cron-blackout`, `shard-rebalance`, `promo-stack`, `stream-join`, `quota-lease`, and `mvcc-store`). Each domain shares an identical 6-clause black-box contract (`C1`–`C6`): the `-bug` variant contains a cross-helper contract defect violating a single clause, while the `-ok` variant implements all six clauses validly using unconventional representations (free-window subtraction, cacheless matrix scans, index-isomorphic Hamilton tie-breaking, XOR stream bit-indexing, conservation-law slack scalars, and reverse version-log scans).
+The [registered plan](trials/dialectical-dry-trace/plan.json) pairs a seeded defect (`-bug`) with an intended valid implementation (`-ok`) in each of six domains. The [actual modules](fixtures.mjs) span 90–152 lines with 4–8 named functions including the entry point. The grader expects one clause per defect even when several contractual obligations overlap.
 
 - **`direct` (1 call, baseline)**: Neutral static review of `(S, C)` returning `{"verdict": "accept" | "reject", "clause": "C1".."C6" | null}`.
 - **`double-neutral` (2 calls, primary active control)**: Call 1 performs a structured clause-by-clause check of `(S, C)`; Call 2 (fresh context) receives `(S, C)` plus Call 1's sanitized structured draft and emits the final verdict.
@@ -41,7 +41,7 @@ We predicted `prosecutor-judge` would catch cross-helper defects missed by neutr
 
 The [scorecard](trials/dialectical-dry-trace/result.json) and [anonymized observations](trials/dialectical-dry-trace/observations.json) cover 144 scheduled jobs (229 API calls, **$0.149880** total against a $0.35 budget). The primary registered comparison is **`prosecutor-judge` versus `double-neutral`** (`minNetGains: 2`, `minImprovedTasks: 2`, `maxLosses: 0`, `maxCostPerPassRatio: 1.35`).
 
-| Model | Arm | Passes / 12 | Bug (`6`) / OK (`6`) | False accept / False reject / Wrong clause | Cutoffs | Arm USD | USD / pass | vs `double-neutral` (`+valid / -loss`) | Decision |
+| Model | Arm | Passes / 12 | Bug (`6`) / OK (`6`) | False accept / False reject / Clause mismatch | Cutoffs | Arm USD | USD / pass | vs `double-neutral` (`+valid / -loss`) | Decision |
 | --- | --- | ---: | :---: | :---: | ---: | ---: | ---: | :---: | :---: |
 | Ember 1.1 | `direct` | 12 | 6 / 6 | 0 / 0 / 0 | 0 | $0.003071 | $0.000256 | — | — |
 | Ember 1.1 | `double-neutral` | 12 | 6 / 6 | 0 / 0 / 0 | 0 | $0.005998 | $0.000500 | control | — |
@@ -56,15 +56,31 @@ The [scorecard](trials/dialectical-dry-trace/result.json) and [anonymized observ
 | Mistral 5 Nano | `double-neutral` | 10 | 4 / 6 | 1 / 0 / 1 | 0 | $0.004341 | $0.000434 | control | — |
 | Mistral 5 Nano | `prosecutor-judge` | 11 | 5 / 6 | 1 / 0 / 0 | 0 | $0.004745 | $0.000431 | +1 / −0 | **hold** |
 
+### Sensitivity to overlapping clauses
+
+The table counts exact matches to the seeded labels. The prompt allows a reviewer to name a violated clause. All five `wrong_clause` responses rejected a defective module and cited a defensible alternative to the seeded C3.
+
+- In `cron-blackout-bug`, consider one lane, a blackout at [0, 1) and a higher-priority job occupying [1, 2). A one-tick job with earliest start 0 and deadline 3 lands at tick 1. This violates both feasibility (C3) and earliest feasible selection (C2), which requires tick 2.
+- In `shard-rebalance-bug`, move two unpinned, ungrouped tenants of weight 1 from a draining shard with a move limit of 2. After the first move, the code wrongly excludes the empty group’s destination (C3). With one empty destination of capacity 10 it skips the second move (C4). Adding another empty destination of capacity 5 makes it choose that shard over one with 9 free units (C2).
+
+Counting only accept/reject gives these matches out of 12 (`verdictMatches`). Cutoffs still earn no credit. This diagnostic preserves the original grades and decisions and cannot establish the reasoning behind a clause choice.
+
+| Model | direct | double-neutral | prosecutor-judge |
+| --- | ---: | ---: | ---: |
+| Ember 1.1 | 12 | 12 | 12 |
+| HY4.1 Flash | 5 | 7 | 6 |
+| DeepSeek V4.1 Flash | 12 | 12 | 11 |
+| Mistral 5 Nano | 12 | 11 | 11 |
+
 ### Key diagnostic findings
 
-1. **Concrete counterexample construction acted as a self-falsifying proof-of-work on valid code, but caused search cutoffs on verbose reasoners.** Across all 17 completed `-ok` Prosecutor calls (`6` Ember, `5` DeepSeek, `6` Mistral Nano), the Prosecutor filed **zero** false-alarm briefs (`prosecutorFilingsOnOk = 0`): requiring concrete `args` plus a state trace forced Call 1 to falsify its own suspicions on unconventional `-ok` modules before filing. However, proving universal unbreakability drove Tencent HY4.1 Flash to the 24,000-token limit on all `6/6` valid `-ok` tasks (losing `stream-join-ok` and `mvcc-store-ok` where `double-neutral` finished) and caused one Call-1 cutoff on DeepSeek (`shard-rebalance-ok`), nearly doubling DeepSeek's two-call spend ($0.019172 vs $0.009789).
-2. **Adversarial input targeting sharpened clause attribution on defective modules where neutral second-guessing drifted.** On HY4.1 Flash, `double-neutral` misattributed both `cron-blackout-bug` and `shard-rebalance-bug` to `C2` (selection priority) instead of `C3` (feasibility/anti-affinity) and cut off on `mvcc-store-bug`; `prosecutor-judge` passed all `6/6` defective tasks with exact clause attribution (reducing cost per pass by 20.3% vs `double-neutral`). On Mistral 5 Nano, `double-neutral` degraded 1-call `direct` (`12/12` → `10/12`) by misattributing `cron-blackout-bug` to `C2` and false-approving `shard-rebalance-bug` (where `relocateDrainingTenants` inserted `""` into `activeGroups`); `prosecutor-judge` recovered `cron-blackout-bug` (`11/12`), while both two-call arms missed `shard-rebalance-bug` (`C4` vs `C3` on DeepSeek; false accept on Nano).
-3. **Single-call `direct` outperformed `double-neutral` on three routes.** On Ember, DeepSeek, and Mistral Nano, 1-call `direct` scored `12/12` at less than half the cost of either two-call policy, demonstrating that unconditional second-pass review can introduce over-verification spoilage when baseline accuracy is already high.
+- The Prosecutor filed no cases on 17 completed first calls for valid modules. The Judge therefore had no false filings to overrule. Seven other first calls on valid modules reached the cap, including all six on HY4.1 Flash.
+- On HY4.1 Flash, the candidate completed `mvcc-store-bug` where the control cut off, but lost `stream-join-ok` and `mvcc-store-ok` to cutoffs. On Mistral 5 Nano both two-call arms accepted `shard-rebalance-bug`.
+- Single-call review tied the control on Ember and matched more registered labels on DeepSeek and Mistral. Every completed `double-neutral` failure retained its first draft’s verdict and clause. These separate runs do not show that a second pass reversed a correct draft.
 
 ## Limitations and offline reproduction
 
-Each route received one draw per module on 12 synthetic single-file modules (145–205 lines). Single-file tasks did not trigger enough baseline false approvals on Ember, DeepSeek, or Mistral Nano to create +2 headroom above 1-call `direct`, and HY4.1 Flash's 24,000-token cutoffs on valid code dominate its error budget. Results apply strictly to non-executing static review; whenever a disposable sandbox is available, executing the Prosecutor's JSON `args` directly in a runtime witness is strictly cheaper and eliminates mental dry-tracing.
+Each cell has one draw on a synthetic single-file module. The trial measures static review only. A future trial should accept every demonstrably violated clause or ask reviewers to identify a specific cause and check that the labels distinguish it.
 
 Verify all 12 module fixtures against independent `node:vm` reference oracles, check rhetoric-stripping invariants, and reproduce `result.json` offline from the repository root:
 

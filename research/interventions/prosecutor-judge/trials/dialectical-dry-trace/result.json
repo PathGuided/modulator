@@ -101,6 +101,7 @@
       "arms": {
         "direct": {
           "passes": 12,
+          "verdictMatches": 12,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -113,6 +114,7 @@
         },
         "double-neutral": {
           "passes": 12,
+          "verdictMatches": 12,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -125,6 +127,7 @@
         },
         "prosecutor-judge": {
           "passes": 12,
+          "verdictMatches": 12,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -140,7 +143,7 @@
           "judgeWrongOverrules": 0
         }
       },
-      "finding": "Passes out of 12 were 12 (direct), 12 (double-neutral), and 12 (prosecutor-judge), with 0 valid gain(s) and 0 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "finding": "Registered label matches out of 12 were 12 (direct), 12 (double-neutral), and 12 (prosecutor-judge). Counting only accept/reject because clauses overlap gives 12, 12, 12 out of 12 in the same order.",
       "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
     },
     "tencent/hy4.1-flash": {
@@ -156,6 +159,7 @@
       "arms": {
         "direct": {
           "passes": 5,
+          "verdictMatches": 5,
           "bugPasses": 5,
           "okPasses": 0,
           "falseAccepts": 0,
@@ -168,6 +172,7 @@
         },
         "double-neutral": {
           "passes": 5,
+          "verdictMatches": 7,
           "bugPasses": 3,
           "okPasses": 2,
           "falseAccepts": 0,
@@ -180,6 +185,7 @@
         },
         "prosecutor-judge": {
           "passes": 6,
+          "verdictMatches": 6,
           "bugPasses": 6,
           "okPasses": 0,
           "falseAccepts": 0,
@@ -195,7 +201,7 @@
           "judgeWrongOverrules": 0
         }
       },
-      "finding": "Passes out of 12 were 5 (direct), 5 (double-neutral), and 6 (prosecutor-judge), with 2 valid gain(s) and 2 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "finding": "Registered label matches out of 12 were 5 (direct), 5 (double-neutral), and 6 (prosecutor-judge). Counting only accept/reject because clauses overlap gives 5, 7, 6 out of 12 in the same order.",
       "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -213,6 +219,7 @@
       "arms": {
         "direct": {
           "passes": 12,
+          "verdictMatches": 12,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -225,6 +232,7 @@
         },
         "double-neutral": {
           "passes": 11,
+          "verdictMatches": 12,
           "bugPasses": 5,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -237,6 +245,7 @@
         },
         "prosecutor-judge": {
           "passes": 10,
+          "verdictMatches": 11,
           "bugPasses": 5,
           "okPasses": 5,
           "falseAccepts": 0,
@@ -252,7 +261,7 @@
           "judgeWrongOverrules": 0
         }
       },
-      "finding": "Passes out of 12 were 12 (direct), 11 (double-neutral), and 10 (prosecutor-judge), with 0 valid gain(s) and 1 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "finding": "Registered label matches out of 12 were 12 (direct), 11 (double-neutral), and 10 (prosecutor-judge). Counting only accept/reject because clauses overlap gives 12, 12, 11 out of 12 in the same order.",
       "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
     },
     "mistralai/mistral-5-nano": {
@@ -268,6 +277,7 @@
       "arms": {
         "direct": {
           "passes": 12,
+          "verdictMatches": 12,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -280,6 +290,7 @@
         },
         "double-neutral": {
           "passes": 10,
+          "verdictMatches": 11,
           "bugPasses": 4,
           "okPasses": 6,
           "falseAccepts": 1,
@@ -292,6 +303,7 @@
         },
         "prosecutor-judge": {
           "passes": 11,
+          "verdictMatches": 11,
           "bugPasses": 5,
           "okPasses": 6,
           "falseAccepts": 1,
@@ -307,7 +319,7 @@
           "judgeWrongOverrules": 0
         }
       },
-      "finding": "Passes out of 12 were 12 (direct), 10 (double-neutral), and 11 (prosecutor-judge), with 1 valid gain(s) and 0 loss(es) versus double-neutral (Judge overruled 0/0 Prosecutor false alarm(s) on valid modules).",
+      "finding": "Registered label matches out of 12 were 12 (direct), 10 (double-neutral), and 11 (prosecutor-judge). Counting only accept/reject because clauses overlap gives 12, 11, 11 out of 12 in the same order.",
       "next": "Hold until Judge dry-tracing is tested on larger diffs or paired with schema-checked concrete trace tables."
     }
   },

@@ -24,6 +24,8 @@ function armDiagnostics(rows) {
   const usd = sumUsd(rows);
   return {
     passes,
+    // C1 sums all descendants' subtree totals. The oracle sums immediate children's totals.
+    passesWithoutRollup: count(rows, (r) => TASK_BY_ID.get(r.task).domain !== 'rollup-tree' && r.mark === 'P'),
     bugPasses,
     okPasses,
     falseAccepts,
@@ -113,11 +115,10 @@ export function buildResult(plan, log) {
     const ddPass = arms['double-direct'].passes;
     const btPass = arms['back-translate'].passes;
 
+    const withoutRollup = Object.values(arms).map((arm) => arm.passesWithoutRollup);
     const finding =
-      `Passes out of 12 were ${dPass} (direct), ${ddPass} (double-direct), and ${btPass} (back-translate), ` +
-      `with ${row.validGains} valid gain(s) and ${row.losses} loss(es) versus double-direct ` +
-      `(false accepts ${arms['double-direct'].falseAccepts} -> ${arms['back-translate'].falseAccepts}, ` +
-      `false rejects ${arms['double-direct'].falseRejects} -> ${arms['back-translate'].falseRejects}).`;
+      `Registered label matches out of 12 were ${dPass} (direct), ${ddPass} (double-direct), and ${btPass} (back-translate). ` +
+      `Excluding both rollup tasks because C1 and the oracle disagree gives ${withoutRollup.join(', ')} out of 10 in the same order.`;
 
     const next =
       decision === 'advance'

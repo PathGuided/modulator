@@ -102,6 +102,7 @@
       "arms": {
         "direct": {
           "passes": 12,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -114,6 +115,7 @@
         },
         "double-direct": {
           "passes": 12,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -126,6 +128,7 @@
         },
         "back-translate": {
           "passes": 12,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -137,7 +140,7 @@
           "costPerPass": 0.0009625183333333334
         }
       },
-      "finding": "Passes out of 12 were 12 (direct), 12 (double-direct), and 12 (back-translate), with 0 valid gain(s) and 0 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 0).",
+      "finding": "Registered label matches out of 12 were 12 (direct), 12 (double-direct), and 12 (back-translate). Excluding both rollup tasks because C1 and the oracle disagree gives 10, 10, 10 out of 10 in the same order.",
       "next": "Hold until tested on larger multi-file patches or combined with targeted dry-trace verification on disputed clauses."
     },
     "tencent/hy4.1-flash": {
@@ -155,6 +158,7 @@
       "arms": {
         "direct": {
           "passes": 5,
+          "passesWithoutRollup": 4,
           "bugPasses": 5,
           "okPasses": 0,
           "falseAccepts": 0,
@@ -167,6 +171,7 @@
         },
         "double-direct": {
           "passes": 3,
+          "passesWithoutRollup": 2,
           "bugPasses": 3,
           "okPasses": 0,
           "falseAccepts": 0,
@@ -179,6 +184,7 @@
         },
         "back-translate": {
           "passes": 0,
+          "passesWithoutRollup": 0,
           "bugPasses": 0,
           "okPasses": 0,
           "falseAccepts": 0,
@@ -190,7 +196,7 @@
           "costPerPass": null
         }
       },
-      "finding": "Passes out of 12 were 5 (direct), 3 (double-direct), and 0 (back-translate), with 0 valid gain(s) and 3 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 0).",
+      "finding": "Registered label matches out of 12 were 5 (direct), 3 (double-direct), and 0 (back-translate). Excluding both rollup tasks because C1 and the oracle disagree gives 4, 2, 0 out of 10 in the same order.",
       "next": "Do not use blinded back-translation on this route; direct specification visibility outperformed blinded extraction."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -206,6 +212,7 @@
       "arms": {
         "direct": {
           "passes": 11,
+          "passesWithoutRollup": 9,
           "bugPasses": 6,
           "okPasses": 5,
           "falseAccepts": 0,
@@ -218,6 +225,7 @@
         },
         "double-direct": {
           "passes": 11,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 5,
           "falseAccepts": 0,
@@ -230,6 +238,7 @@
         },
         "back-translate": {
           "passes": 12,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -241,7 +250,7 @@
           "costPerPass": 0.00141633765
         }
       },
-      "finding": "Passes out of 12 were 11 (direct), 11 (double-direct), and 12 (back-translate), with 0 valid gain(s) and 0 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 0).",
+      "finding": "Registered label matches out of 12 were 11 (direct), 11 (double-direct), and 12 (back-translate). Excluding both rollup tasks because C1 and the oracle disagree gives 9, 10, 10 out of 10 in the same order.",
       "next": "Hold until tested on larger multi-file patches or combined with targeted dry-trace verification on disputed clauses."
     },
     "mistralai/mistral-5-nano": {
@@ -259,6 +268,7 @@
       "arms": {
         "direct": {
           "passes": 12,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -271,6 +281,7 @@
         },
         "double-direct": {
           "passes": 12,
+          "passesWithoutRollup": 10,
           "bugPasses": 6,
           "okPasses": 6,
           "falseAccepts": 0,
@@ -283,6 +294,7 @@
         },
         "back-translate": {
           "passes": 11,
+          "passesWithoutRollup": 9,
           "bugPasses": 6,
           "okPasses": 5,
           "falseAccepts": 0,
@@ -294,7 +306,7 @@
           "costPerPass": 0.0009431901818181819
         }
       },
-      "finding": "Passes out of 12 were 12 (direct), 12 (double-direct), and 11 (back-translate), with 0 valid gain(s) and 1 loss(es) versus double-direct (false accepts 0 -> 0, false rejects 0 -> 1).",
+      "finding": "Registered label matches out of 12 were 12 (direct), 12 (double-direct), and 11 (back-translate). Excluding both rollup tasks because C1 and the oracle disagree gives 10, 10, 9 out of 10 in the same order.",
       "next": "Hold until tested on larger multi-file patches or combined with targeted dry-trace verification on disputed clauses."
     }
   },

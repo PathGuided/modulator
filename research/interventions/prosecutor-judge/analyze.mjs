@@ -46,6 +46,8 @@ function armDiagnostics(rows, armName) {
 
   return {
     passes,
+    // Some defects violate several clauses. Keep the registered grades for decisions.
+    verdictMatches: count(rows, (r) => r.verdict === TASK_BY_ID.get(r.task).expected.verdict),
     bugPasses,
     okPasses,
     falseAccepts,
@@ -133,12 +135,10 @@ export function buildResult(plan, log) {
     const dPass = arms.direct.passes;
     const dnPass = arms['double-neutral'].passes;
     const pjPass = arms['prosecutor-judge'].passes;
-    const pj = arms['prosecutor-judge'];
-
+    const verdicts = Object.values(arms).map((arm) => arm.verdictMatches);
     const finding =
-      `Passes out of 12 were ${dPass} (direct), ${dnPass} (double-neutral), and ${pjPass} (prosecutor-judge), ` +
-      `with ${row.validGains} valid gain(s) and ${row.losses} loss(es) versus double-neutral ` +
-      `(Judge overruled ${pj.judgeOverruledFalseAlarms}/${pj.prosecutorFilingsOnOk} Prosecutor false alarm(s) on valid modules).`;
+      `Registered label matches out of 12 were ${dPass} (direct), ${dnPass} (double-neutral), and ${pjPass} (prosecutor-judge). ` +
+      `Counting only accept/reject because clauses overlap gives ${verdicts.join(', ')} out of 12 in the same order.`;
 
     const next =
       decision === 'advance'
