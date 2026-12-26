@@ -38,6 +38,9 @@ import {
 import { sourceLanguage } from '../source-end.mjs';
 import { testCaseName, testCheckKey } from '../shell-command.mjs';
 
+// A reviewer needs every line of the change. `output_over` still moves a very long diff to a file.
+const RE_READS_DIFF = /\bgit\b[^;&|\n]*\s(?:diff|show)\b/;
+
 // Match the revision recorded by the shell adapters on a clean checkout.
 function observedTestRevision(event) {
   if (hasMissingObservation(event, ['git'])) return null;
@@ -424,7 +427,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
 
   Object.freeze({
     name: 'long_shell_output',
-    description: 'Matches verbose shell tool outputs exceeding `min_lines` or `min_bytes`.',
+    description: 'Matches verbose shell tool outputs exceeding `min_lines` or `min_bytes`, except the diff that a reviewer reads.',
     events: ['tool_result'],
     supportsExpect: false,
     params: {
@@ -433,6 +436,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
     },
     run: (event, _state, paramsOrOrigin) => {
       if (!SHELL_TOOLS.has(event?.tool)) return detectorResult(false);
+      if (event.role === 'review' && RE_READS_DIFF.test(event.command ?? '')) return detectorResult(false);
       const params = extractParams(paramsOrOrigin);
       const hasLines = typeof params.min_lines === 'number';
       const hasBytes = typeof params.min_bytes === 'number';
