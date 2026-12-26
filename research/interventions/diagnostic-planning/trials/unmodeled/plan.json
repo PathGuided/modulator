@@ -1,0 +1,25 @@
+{
+  "id": "unmodeled",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Regression test selection",
+  "mechanism": "Keep the original router regression and add the fewest tickets needed to expose four known selector generator defects. Break ties by increasing task bitmask.",
+  "hypothesis": "The smaller verification suite may miss unfamiliar generator failures even when it detects all known mutations.",
+  "trigger": "After fixing the router regression, check for residual faults before approving the generated edits.",
+  "arms": {
+    "replay": "Check only router-peers.",
+    "combined": "Replay plus minimum additional tickets covering known faults.",
+    "full": "Check all ten tickets."
+  },
+  "primary": ["replay", "combined"],
+  "tasks": ["clean", "lowercase-value", "self-filter", "two-choices", "one-exception-key"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 32562,
+  "settings": "Run all mutations against all ten catalog inventories with Casework 9eb6591. Charge one unit per ticket. Training errors drop exceptions or keep only the first clause, choice or key. Exclude test mutations from suite selection.",
+  "budgetUsd": 0,
+  "source": "Modulator eebc74f batch-edits catalog fixtures and harness. Run unmodeled.mjs committed with this plan.",
+  "outcome": "A correct decision accepts the clean generator and rejects each faulty one. Stop on any broken clean probe, execution error or fault invisible to the full suite.",
+  "decision": "Hold any verification shortcut that misses even one fault detected by the full suite. Otherwise require at least 25% fewer checks to investigate further.",
+  "limits": "Chosen mutations on synthetic tickets. The same researcher designed training and test mutations. This measures possible blind spots, not real defect frequency or time savings."
+}
