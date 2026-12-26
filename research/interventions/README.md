@@ -2,7 +2,7 @@
 
 An **intervention** describes one change to the conditions under which an agent works. A **trial** records one attempt to measure its effect. The [trial framework](../trials/README.md) defines the common protocol, schedule and scoring. Adding a candidate requires no changes to the framework.
 
-Run `node research/trials/registry.mjs` from the repository root to list ideas and their trials. [Stopping criteria](stopping-criteria/README.md) illustrates how to file existing research.
+See **[`research/STATUS.md`](../STATUS.md)** for an at-a-glance table of every intervention's current standing (Advancing, Held, Retired, or Proposed), or run `node research/trials/registry.mjs --status` from the repository root to regenerate it offline. [Stopping criteria](stopping-criteria/README.md) illustrates how to file existing research.
 
 Use the [AGENTS.md trial history](../trials/agents.md) to look up a source topic, stack rule or model before repeating a study. The [original decision studies](agents-guidance/README.md) include failures, rewrites and inconclusive comparisons.
 
