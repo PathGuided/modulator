@@ -91,10 +91,10 @@ A model of another family is the stronger check. If you have only one model fami
 
 - **Interaction with review and second look:** The witness check replaces same-model `fresh-self-review`, unless you also choose an explicit review model (`--modulator-review-model`). Unlike `fresh-self-review`, the witness check runs for frontier build models too. A `build` can also configure a **second look** (`--modulator-second-look`), which runs once after the review passes or its findings are repaired; when a witness check replaces the review, the second look still runs, before the witness check.
 - **Cost and safety:** Each witness provider bills a multi-request session and receives your changes and the task. The witness model and its probes can run shell commands, and the project copies are not a sandbox. See [cost, limits and safety](cli-and-configuration.md#witness-check-in-pi).
-- **Standalone CLI (`modulator witness`):** Works in any Git repository after any coding agent (OpenCode, Hermes Agent, Codex, Cursor, Cline, Strix) and in CI, using `pi` on `PATH` to run the model:
+- **Standalone CLI (`modulator witness`):** Works in any Git repository after any coding agent (OpenCode, Hermes Agent, Codex, Cursor, Cline, Strix) and in CI, using `pi` on `PATH` to run the model. A standalone check has no build model, so it rejects a saved `self` or `self:<thinking>`. Override that setting with `--model provider/model` or let `--model auto` choose a model from your configured providers.
   ```sh
-  modulator witness --spec spec.md --model provider/model                        # uncommitted changes
-  modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)"   # a whole branch
+  modulator witness --spec spec.md --model provider/model   # uncommitted changes
+  modulator witness --spec spec.md --model provider/model --base "$(git merge-base origin/main HEAD)"   # a whole branch
   ```
   Exits with `0` if no probe failed, `1` if a probe failed in a fresh copy, and `2` if the check could not finish. See [options and model choice](cli-and-configuration.md#standalone-witness-check-modulator-witness).
 

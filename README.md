@@ -59,7 +59,7 @@ Run `npm link` once in the checkout to get the `modulator` command. Then, in you
 ```sh
 modulator init --dry-run                           # preview the config
 modulator init                                     # write .modulator/config.json and print start commands
-modulator init --witness auto --write-user-config  # optional: pick and save a witness model
+modulator init --witness auto --write-user-config  # optional: save a witness for builds
 modulator summary                                  # after a session: held finishes, reviews and spend
 ```
 
@@ -85,9 +85,9 @@ Modulator defaults to the lightweight `chat` role (`0` start bytes, tool recover
 ### 4. Run in other coding agents, CI, or headless scripts
 
 - **Other coding agents:** Pick your agent in **[Supported Coding Agents](#supported-coding-agents)** below for its setup guide, or follow the [2-minute quickstarts](docs/getting-started.md).
-- **Standalone witness check (`modulator witness`):** Check uncommitted changes or a branch after any coding agent or in CI (needs `pi` on `PATH`; see [options and exit codes](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness)):
+- **Standalone witness check (`modulator witness`):** Check uncommitted changes or a branch after any coding agent or in CI. You need `pi` on `PATH`. Replace `provider/model` with your model or use `--model auto` (see [options and exit codes](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness)).
   ```sh
-  modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)"
+  modulator witness --spec spec.md --model provider/model --base "$(git merge-base origin/main HEAD)"
   ```
 - **Unattended builds and PR reviews (experimental):** `modulator-harness build ../spec.md --budget 2` or `modulator-harness review 41` returns a JSON result using your Pi credentials. See the [headless harness guide](docs/headless-harness.md).
 
@@ -158,7 +158,9 @@ Start with the **witness check**: one or two models try to break a finished `bui
 pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
 ```
 
-Save `witness_models` once in `~/.config/modulator/config.json` (or run `modulator init --witness auto --write-user-config`) to use it across Pi, `dsh`, Claude Code, and `modulator witness`. You can also choose a separate model for isolated review (`--modulator-review-model`) or add a post-review requirement check (`--modulator-second-look`). See **[per-agent review settings, `self` fallback, cost, and safety](docs/roles-and-reviews.md#review-by-another-model)**.
+Set `witness_models` in `~/.config/modulator/config.json` or run `modulator init --witness auto --write-user-config` to enable witness checks for builds in Pi, `dsh`, and Claude Code. With one model family, `init` saves `self`, which uses the build model. Standalone `modulator witness` can reuse saved model names, but if you saved `self`, pass `--model provider/model` or `--model auto`.
+
+You can also choose a separate model for isolated review (`--modulator-review-model`) or add a post-review requirement check (`--modulator-second-look`). See **[per-agent review settings, `self` fallback, cost, and safety](docs/roles-and-reviews.md#review-by-another-model)**.
 
 ### Workflow skills and team rules
 
