@@ -17,12 +17,12 @@ const cases={
   smoke:['scripts','smoke','quick','Replace smoke-test with quick-test and append the flag --fast.','scripts/quick-test.sh --fast'],
 };
 export const tasks=Object.keys(cases);
-export function fixture(task) {
-  const [section,anchor,key,instruction,value]=cases[task];
+export function fixture(task,source=cases) {
+  const [section,anchor,key,instruction,value]=source[task];
   return {section,anchor,key,instruction,value,before:structuredClone(before)};
 }
-export function prompt(task,arm) {
-  const {section,anchor,key,instruction}=fixture(task);
+export function prompt(task,arm,source=cases) {
+  const {section,anchor,key,instruction}=fixture(task,source);
   const view=arm==='full'?before:{[section]:{[anchor]:before[section][anchor]}};
   return [
     'Edit package.json. The input may show only a subset. Keep other entries unchanged.',
@@ -31,11 +31,11 @@ export function prompt(task,arm) {
     'Respond with only a JSON object {"merge":{...}} containing the changes, nested by field. Objects merge recursively. Omit unchanged entries.',
   ].join('\n');
 }
-export async function collect(job,dir,reply) {
-  const {call,text,cutoff}=await reply(job.model,prompt(job.task,job.arm));
+export async function collect(job,dir,reply,source=cases) {
+  const {call,text,cutoff}=await reply(job.model,prompt(job.task,job.arm,source));
   const row={...job,call,usd:call.usd};
   if (cutoff) return {...row,mark:'C'};
-  const {section,key,value}=fixture(job.task);
+  const {section,key,value}=fixture(job.task,source);
   const target=structuredClone(before);
   target[section][key]=value;
   let patch;
