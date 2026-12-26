@@ -4,7 +4,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -283,7 +283,7 @@ test('Hermes findings name project files, not the deleted copy', async t => {
     { severity: 'blocking', summary: 'wrong value', file: join(copy, 'app', 'entry.js'), line: 1, evidence: `see ${join(copy, 'app', 'entry.js')}:1` },
     { severity: 'blocking', summary: 'wrong value', file: join(copy, 'lib', 'other.js'), line: 1, evidence: '1' },
   ) });
-  assert.match(message, /\(entry\.js:1\)[\s\S]*see entry\.js:1[\s\S]*\(\.\.\/lib\/other\.js:1\)/);
+  assert.match(message.replaceAll(sep, '/'), /\(entry\.js:1\)[\s\S]*see entry\.js:1[\s\S]*\(\.\.\/lib\/other\.js:1\)/);
   assert.equal(message.includes(task.folder), false);
 });
 
