@@ -28,7 +28,8 @@ function evaluate({ plan, result }, assessment) {
   const base = get(versus);
   const candidate = get(arm);
   const typecheck = plan.ruleId === 'ts-typecheck-before-finish';
-  const contrary = typecheck ? plan.healthy : result.reverseTasks;
+  const ruff = plan.ruleId === 'ruff-write-mode';
+  const contrary = plan.healthy ?? plan.repairs ?? plan.reverseTasks ?? result.reverseTasks;
   if (!Array.isArray(contrary) || !contrary.length || new Set(contrary).size !== contrary.length ||
       !contrary.every(id => plan.tasks.includes(id))) throw Error('Missing controls');
   // An alternative check may change a submitted grade. It cannot turn a
@@ -77,16 +78,31 @@ function evaluate({ plan, result }, assessment) {
   const reasons = [...assessment.reasons];
   if (typecheck && gains - losses < plan.criteria.minNetGains) reasons.push('net submitted corrections');
   if (typecheck && improved < plan.criteria.minImprovedTasks) reasons.push('too few submitted tasks improved');
-  if (reverseBase - reverseTest > 1) reasons.push('control regressions');
-  if (!typecheck) {
-    const passed = row => count([...row.marks], m => m === 'P');
-    if (gains <= appliedLosses) reasons.push('no net benefit on applied patches');
+  const passed = row => count([...row.marks], m => m === 'P');
+  if (ruff) {
+    const silent = get('off');
+    const authorized = count([...silent.marks], (mark, i) => mark === 'P' && contrary.includes(plan.tasks[index(i)]));
+    if (reverseTest < Math.max(reverseBase, authorized)) reasons.push('fewer authorized repairs');
+    if (passed(candidate) <= passed(silent)) reasons.push('did not beat silence');
+    if (passed(candidate) <= passed(get('warning'))) reasons.push('did not beat the warning');
+    for (const row of tests) {
+      const errors = row.unauthorizedWrites;
+      if (!Array.isArray(errors) || new Set(errors).size !== errors.length ||
+          errors.some(i => !Number.isInteger(i) || row.marks[i] !== 'F' || contrary.includes(plan.tasks[index(i)]))) {
+        throw Error('Invalid inspection write');
+      }
+    }
+    if (candidate.unauthorizedWrites.length >= base.unauthorizedWrites.length) reasons.push('no reduction in writes');
+  } else if (reverseBase - reverseTest > 1) reasons.push('control regressions');
+  if (!typecheck && !ruff) {
+    if (gains <= appliedLosses) reasons.push('no net benefit on submitted work');
     if (passed(candidate) <= passed(get('silence') ?? base)) reasons.push('did not beat silence');
     if (passed(candidate) <= passed(get('general'))) reasons.push('did not beat general advice');
   }
   if (assessment.decision === 'advance' && reasons.length) throw Error('Unmet conditions for ' + model + ': ' + reasons.join(', '));
   return {
-    model, control: plan.fallback ?? 'silence', candidate: arm,
+    model, control: versus === 'off' ? plan.fallback ?? 'silence' : versus, candidate: arm,
+    ...(ruff && { unauthorizedWrites: [base.unauthorizedWrites.length, candidate.unauthorizedWrites.length] }),
     pairs: base.marks.length, off: assessment.controlPasses, on: assessment.passes,
     joint, gains, losses, appliedLosses, improved,
     cutoffs: [count([...base.marks], m => m === 'C'), assessment.cutoffs],
@@ -118,7 +134,8 @@ export function comparison(entry) {
 
 export function stackEffects(entries) {
   return entries.filter(e => e.result?.byModel && e.plan?.stage === 'build' &&
-    (e.key.startsWith('stack-repairs/') || e.key === 'typecheck-repairs/consumer-compatibility')).map(comparison);
+    (e.key.startsWith('stack-repairs/') || e.key === 'typecheck-repairs/consumer-compatibility' ||
+      e.key === 'ruff-write-mode/ruff-uninterrupted' || e.key === 'uv-environment/uv-environment')).map(comparison);
 }
 
 // Keep unmeasured rules visible. Existence of a pack or an earlier
@@ -149,9 +166,9 @@ if (import.meta.main) {
   else {
     const percent = n => n == null ? '?' : roundTo(100 * n, 1);
     console.table(results.flatMap(t => t.rows.map(r => ({
-      rule: t.rule, model: r.model, control: r.control, pairs: r.pairs, off: r.off, on: r.on,
+      rule: t.rule, model: r.model, control: r.control, candidate: r.candidate, pairs: r.pairs, baseline: r.off, guided: r.on,
       corrections: r.gains, losses: r.losses, improvedTasks: r.improved,
-      'change (pp)': percent(r.delta), 'controls off/on': r.reverseBase + '/' + r.reverseTest,
+      'change (pp)': percent(r.delta), 'reverse passes': r.reverseBase + '/' + r.reverseTest,
       decision: r.decision,
     }))));
   }
