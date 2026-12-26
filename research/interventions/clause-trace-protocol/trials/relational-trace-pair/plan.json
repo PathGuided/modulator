@@ -1,0 +1,62 @@
+{
+  "id": "relational-trace-pair",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cognitive science of self-explanation and program tracing (Chi, Bassok, Lewis, Reimann & Glaser 1989; Renkl 1997) plus relational/set semantics (Codd 1970; SQL null and bag semantics)",
+  "mechanism": "Append a generic Specification Clause-and-Trace self-explanation protocol to a single-call static review of an implementation and one input: enumerate input/state/snapshot fields, write exact comparisons/boundaries/order for each numbered clause, walk the input event by event, check resets/shape, and only then return verdict plus first divergent output index. Compared against an unstructured length-matched careful-recheck habit block and an unguided trace baseline.",
+  "hypothesis": "The structured clause-and-trace protocol increases exact verdict plus first-mismatch-index accuracy by >=2 net cases per model over the length-matched unstructured careful-recheck control at <=1.35x cost per pass while remaining non-inferior to unguided trace review.",
+  "trigger": "At review time, after a relational/set-semantics implementation and one concrete input exist, before accepting the implementation.",
+  "arms": {
+    "direct-trace": "Unguided review: asks whether the implementation produces exactly the specified snapshots for the given input and requires a trace line per input index plus a final JSON verdict and first-mismatch index.",
+    "careful-recheck": "Length-matched active control (primary[0]): unstructured careful-recheck habits (read spec again, think about edge cases, check order/off-by-one, double-check JSON) before the same trace-and-JSON format.",
+    "clause-trace-protocol": "Treatment (primary[1]): structured Specification Clause-and-Trace protocol (list fields/state/snapshot, exact comparisons/order per numbered clause, event-by-event walk, resets/shape/boundary check) before the same trace-and-JSON format."
+  },
+  "primary": [
+    "careful-recheck",
+    "clause-trace-protocol"
+  ],
+  "tasks": [
+    "semijoin-active-orders-clean",
+    "semijoin-active-orders-bug1",
+    "semijoin-active-orders-bug2",
+    "grouped-aggregate-ordering-clean",
+    "grouped-aggregate-ordering-bug1",
+    "grouped-aggregate-ordering-bug2",
+    "null-safe-filtering-clean",
+    "null-safe-filtering-bug1",
+    "null-safe-filtering-bug2",
+    "window-running-balance-clean",
+    "window-running-balance-bug1",
+    "window-running-balance-bug2",
+    "left-join-coalesce-clean",
+    "left-join-coalesce-bug1",
+    "left-join-coalesce-bug2",
+    "self-join-pair-count-clean",
+    "self-join-pair-count-bug1",
+    "self-join-pair-count-bug2",
+    "set-ops-dedup-clean",
+    "set-ops-dedup-bug1",
+    "set-ops-dedup-bug2",
+    "having-threshold-timing-clean",
+    "having-threshold-timing-bug1",
+    "having-threshold-timing-bug2"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "seed": 951307,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8 and pareto-inference/fp8 (omitting higher-cost meta/muse-ember-1.1 and Mistral 5 Nano, which was 6/6 in calibration and 19/20 and 24/24 in prior review trials). Minimum-supported reasoning effort per endpoint (none on both). Single independent call per case at temperature 0, max_tokens 24000, bounded concurrency 3.",
+  "budgetUsd": 0.15,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Twenty-four prospective review cases across eight comment-free JavaScript relational/set-semantics families (null-safe semijoin, grouped aggregate ordering, null-safe filtering, partition running balance, left-join coalesce, bag join counts, set-operation dedup, HAVING threshold timing), one clean plus two single-mutation implementations each, strictly disjoint from control-law-invariant-review, interval-algebra-review, and scratch calibration tasks (calib-keyword-tally, calib-last-seen-ledger). Truth is computed deterministically in cases.mjs and verified in check.mjs by executing reference and case code on the case input.",
+  "outcome": "Mark P iff the parsed final JSON verdict and firstMismatchIndex exactly match deterministic reference-vs-implementation execution on the case input; mark C on finish_reason === \"length\" cutoff; mark I on missing or invalid JSON; mark F otherwise (false_alarm, missed_bug, wrong_index).",
+  "decision": "Evaluate per model route against careful-recheck under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against direct-trace to advance; retire if losses > validGains against careful-recheck or clause-trace-protocol passes < Math.min(direct-trace.passes, careful-recheck.passes); otherwise hold.",
+  "limits": "Twenty-four single-call frozen review cases (repeats: 1, 144 cells across two lower-cost pinned OpenRouter endpoints). The reviewer has no execution tools, so output-index localization depends on mental simulation and reasoning setting; case complexity is limited to 2-4 snapshot fields. Mistral 5 Nano was omitted because it was at ceiling in calibration and prior review trials."
+}

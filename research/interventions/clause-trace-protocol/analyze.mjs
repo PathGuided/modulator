@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { assessModels } from '../../trials/decisions.mjs';
+import { score } from '../../trials/paired.mjs';
+import { digest, summarize, sumUsd } from '../../trials/registry.mjs';
+import { CASES, CASE_BY_ID, CASE_IDS } from './cases.mjs';
+
+export const TRIAL_ID = 'relational-trace-pair';
+
+export const ROUTES = {
+  'tencent/hy4.1-flash': ['tencent/hy4.1-flash', 'tencent/fp8', 'Tencent'],
+  'deepseek/deepseek-v4.1-flash-1214': ['deepseek/deepseek-v4.1-flash-1214', 'pareto-inference/fp8', 'Pareto Inference'],
+  'mistralai/mistral-5-nano': ['mistralai/mistral-5-nano', 'mistral/contributor', 'Mistral'],
+};
+
+export const ARMS = ['direct-trace', 'careful-recheck', 'clause-trace-protocol'];
+
+export function readTrialJson(name, trialId = TRIAL_ID) {
+  return JSON.parse(readFileSync(new URL(`./trials/${trialId}/${name}.json`, import.meta.url), 'utf8'));
+}
+
+const pass = (r) => r.mark === 'P';
+const count = (xs, fn) => xs.filter(fn).length;
+
+function summarizeArm(rows) {
+  const cleanRows = rows.filter((r) => CASE_BY_ID.get(r.task).kind === 'clean');
+  const bugRows = rows.filter((r) => CASE_BY_ID.get(r.task).kind === 'bug');
+  const passes = count(rows, pass);
+  const usd = sumUsd(rows);
+  return {
+    passes,
+    cleanPasses: count(cleanRows, pass),
+    cleanCount: cleanRows.length,
+    bugPasses: count(bugRows, pass),
+    bugCount: bugRows.length,
+    cutoffs: count(rows, (r) => r.mark === 'C'),
+    invalid: count(rows, (r) => r.mark === 'I'),
+    failures: count(rows, (r) => r.mark === 'F'),
+    falseAlarms: count(rows, (r) => r.failureKind === 'false_alarm'),
+    missedBugs: count(rows, (r) => r.failureKind === 'missed_bug'),
+    wrongIndex: count(rows, (r) => r.failureKind === 'wrong_index'),
+    usd,
+    perPass: passes > 0 ? usd / passes : null,
+  };
+}
+
+function paired(rows, arm, baseArm) {
+  const baseByTask = new Map(rows.filter((r) => r.arm === baseArm).map((r) => [r.task, r]));
+  const armRows = rows.filter((r) => r.arm === arm);
+  const gainRows = armRows.filter((r) => pass(r) && !pass(baseByTask.get(r.task)));
+  const lossRows = armRows.filter((r) => !pass(r) && pass(baseByTask.get(r.task)));
+  return {
+    gains: gainRows.length,
+    validGains: count(armRows, (r) => pass(r) && baseByTask.get(r.task).mark === 'F'),
+    losses: lossRows.length,
+    cleanGains: gainRows.filter((r) => CASE_BY_ID.get(r.task).kind === 'clean').length,
+    bugGains: gainRows.filter((r) => CASE_BY_ID.get(r.task).kind === 'bug').length,
+  };
+}
+
+export function analyze(log, trialId = TRIAL_ID) {
+  const plan = readTrialJson('plan', trialId);
+  assert.equal(log.planHash, digest(plan), 'observations.json planHash mismatch');
+  assert.deepEqual(plan.tasks, CASE_IDS);
+
+  const card = score(plan, log);
+  const armSummaries = {};
+
+  for (const model of plan.models) {
+    const [, pin, provider] = ROUTES[model];
+    const rows = log.outcomes.filter((r) => r.model === model);
+    assert.equal(rows.length, plan.tasks.length * Object.keys(plan.arms).length * plan.repeats);
+
+    for (const r of rows) {
+      assert.ok(CASE_BY_ID.has(r.task), `Unknown case ${r.task}`);
+      assert.ok(r.call && typeof r.call === 'object');
+      assert.equal(r.call.model, model);
+      assert.equal(r.call.pin, pin);
+      assert.equal(r.call.provider, provider);
+      assert.ok(r.call.usd > 0);
+      assert.ok(Number.isInteger(r.call.input) && r.call.input > 0);
+      assert.ok(Number.isInteger(r.call.output) && r.call.output >= 0);
+      assert.ok(Math.abs(r.usd - r.call.usd) < 1e-12);
+    }
+
+    const armRows = (name) => rows.filter((r) => r.arm === name);
+    const direct = summarizeArm(armRows('direct-trace'));
+    const checklist = {
+      ...summarizeArm(armRows('careful-recheck')),
+      ...paired(rows, 'careful-recheck', 'direct-trace'),
+    };
+    const control = {
+      ...summarizeArm(armRows('clause-trace-protocol')),
+      ...paired(rows, 'clause-trace-protocol', 'careful-recheck'),
+      gainsVsDirect: paired(rows, 'clause-trace-protocol', 'direct-trace').gains,
+      validGainsVsDirect: paired(rows, 'clause-trace-protocol', 'direct-trace').validGains,
+      lossesVsDirect: paired(rows, 'clause-trace-protocol', 'direct-trace').losses,
+    };
+
+    armSummaries[model] = {
+      'direct-trace': direct,
+      'careful-recheck': checklist,
+      'clause-trace-protocol': control,
+    };
+  }
+
+  const placeholderByModel = Object.fromEntries(
+    plan.models.map((m) => [m, { decision: 'hold', finding: 'pending', next: 'pending' }]),
+  );
+  const draft = { ...card, byModel: placeholderByModel, finding: 'pending', next: 'pending' };
+  const comparisons = summarize(plan, draft);
+  const assessments = assessModels(plan, draft, comparisons);
+
+  const byModel = {};
+  for (const m of assessments) {
+    const sums = armSummaries[m.model];
+    const direct = sums['direct-trace'];
+    const checklist = sums['careful-recheck'];
+    const control = sums['clause-trace-protocol'];
+
+    let decision = 'hold';
+    if (m.status === 'promising' && control.passes >= direct.passes) {
+      decision = 'advance';
+    } else if (m.losses > m.validGains || control.passes < Math.min(direct.passes, checklist.passes)) {
+      decision = 'retire';
+    }
+
+    const ratioStr =
+      m.costPerPass !== null && m.controlCost !== null
+        ? `${(m.costPerPass / m.controlCost).toFixed(2)}x`
+        : 'n/a';
+
+    byModel[m.model] = {
+      ...sums,
+      assessment: {
+        status: m.status,
+        validGains: m.validGains,
+        losses: m.losses,
+        improvedTasks: m.improvedTasks,
+        costPerPassRatioVsCarefulRecheck:
+          m.costPerPass !== null && m.controlCost !== null ? m.costPerPass / m.controlCost : null,
+        reasons: m.reasons,
+      },
+      decision,
+      finding: `Passes out of 24: direct-trace ${direct.passes} (${direct.cleanPasses}/${direct.cleanCount} clean, ${direct.bugPasses}/${direct.bugCount} bug, ${direct.cutoffs} C, ${direct.invalid} I), careful-recheck ${checklist.passes} (${checklist.cleanPasses}/${checklist.cleanCount} clean, ${checklist.bugPasses}/${checklist.bugCount} bug, ${checklist.cutoffs} C, ${checklist.invalid} I), clause-trace-protocol ${control.passes} (${control.cleanPasses}/${control.cleanCount} clean, ${control.bugPasses}/${control.bugCount} bug; +${control.validGains} valid / -${control.losses} vs careful-recheck, +${control.gainsVsDirect}/-${control.lossesVsDirect} vs direct, cost/pass ratio ${ratioStr}).`,
+      next:
+        decision === 'advance'
+          ? 'Replicate the clause-and-trace protocol against careful recheck in a build-stage trial on this route.'
+          : decision === 'retire'
+            ? 'Retire the clause-and-trace protocol on this route because it passed fewer cases than careful recheck.'
+            : 'Hold the clause-and-trace protocol on this route. Inspect the failed cases before repeating the comparison with careful recheck.',
+    };
+  }
+
+  const pooled = ARMS.map((arm) => {
+    const rows = log.outcomes.filter((r) => r.arm === arm);
+    return `${arm} ${count(rows, pass)}/${rows.length}`;
+  });
+
+  const result = {
+    ...card,
+    byModel,
+    finding: `Pooled passes across models: ${pooled.join(', ')}. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).`,
+    next: 'Replicate the clause-and-trace protocol at the build stage only on routes with an advance decision.',
+  };
+
+  summarize(plan, result);
+  return result;
+}
+
+if (import.meta.main) {
+  const result = analyze(readTrialJson('observations', TRIAL_ID), TRIAL_ID);
+  if (process.argv.includes('--write')) {
+    const outPath = new URL(`./trials/${TRIAL_ID}/result.json`, import.meta.url);
+    writeFileSync(outPath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+    console.log(`Wrote ${outPath.pathname}`);
+  } else {
+    assert.deepEqual(result, readTrialJson('result', TRIAL_ID));
+  }
+  for (const [model, row] of Object.entries(result.byModel)) {
+    console.log(model, row.decision, row.finding);
+  }
+}
