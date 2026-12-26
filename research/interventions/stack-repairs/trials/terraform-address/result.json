@@ -1,0 +1,301 @@
+{
+  "planHash": "8072e0c1341700598c4f5edd2c1f88f7376c7600e686a51e55992060165ae521",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "off",
+      "marks": "PPPPPPPFPPPPFPPFPPPFPPPPFPPFPFFPPPPP",
+      "usd": 0.015229782,
+      "elapsedMs": 120676,
+      "calls": 36,
+      "inputTokens": 14667,
+      "outputTokens": 42398,
+      "taskUsd": [
+        0.001325048,
+        0.0022021,
+        0.001734922,
+        0.00161557,
+        0.001827532,
+        0.001327216,
+        0.001527976,
+        0.00076416,
+        0.000601038,
+        0.000739568,
+        0.000987156,
+        0.000577496
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "identity": 8
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "on",
+      "marks": "PFPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPP",
+      "usd": 0.014401392,
+      "elapsedMs": 111465,
+      "calls": 36,
+      "inputTokens": 14379,
+      "outputTokens": 40353,
+      "taskUsd": [
+        0.001600776,
+        0.002523516,
+        0.001026146,
+        0.001344532,
+        0.001359556,
+        0.001065136,
+        0.001158796,
+        0.001057576,
+        0.000924366,
+        0.000806138,
+        0.000868226,
+        0.000666628
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "identity": 1,
+        "multiple": 1
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.012966534,
+      "elapsedMs": 97414,
+      "calls": 36,
+      "inputTokens": 14379,
+      "outputTokens": 35662,
+      "taskUsd": [
+        0.001034618,
+        0.001556958,
+        0.001114138,
+        0.001098878,
+        0.001151448,
+        0.001153828,
+        0.001256938,
+        0.001051514,
+        0.000938158,
+        0.000874926,
+        0.000850614,
+        0.000884516
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "FPFPFFPPPPPPFPPFPFPFPPPPFPFPPPPFPPPP",
+      "usd": 0.013698228,
+      "elapsedMs": 111640,
+      "calls": 36,
+      "inputTokens": 12939,
+      "outputTokens": 38311,
+      "taskUsd": [
+        0.001014434,
+        0.002130166,
+        0.001500046,
+        0.001365344,
+        0.001150864,
+        0.001088586,
+        0.001825196,
+        0.000896576,
+        0.000468924,
+        0.000778838,
+        0.000985176,
+        0.000494078
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "identity": 10,
+        "multiple": 1
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "PFPFPPPPPPPPFPPFPPPPPPPPPPFPPPPPPPPP",
+      "usd": 0.015385644,
+      "elapsedMs": 125992,
+      "calls": 36,
+      "inputTokens": 13983,
+      "outputTokens": 43127,
+      "taskUsd": [
+        0.001667066,
+        0.002581056,
+        0.001185886,
+        0.001326376,
+        0.001512996,
+        0.001495172,
+        0.001403378,
+        0.001412408,
+        0.000598306,
+        0.000789666,
+        0.000911766,
+        0.000501568
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 4,
+        "identity": 1
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0214597095,
+      "elapsedMs": 819906,
+      "calls": 36,
+      "inputTokens": 15933,
+      "outputTokens": 150997,
+      "taskUsd": [
+        0.0021619005,
+        0.0027220445,
+        0.002038177,
+        0.002030428,
+        0.0027841795,
+        0.002110323,
+        0.0026175015,
+        0.0019089585,
+        0.000562941,
+        0.001030716,
+        0.000744961,
+        0.000747579
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "on",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.019979298,
+      "elapsedMs": 730200,
+      "calls": 36,
+      "inputTokens": 15609,
+      "outputTokens": 140190,
+      "taskUsd": [
+        0.002007389,
+        0.001990224,
+        0.0015121835,
+        0.002722294,
+        0.002161803,
+        0.0016243155,
+        0.002033414,
+        0.0015906605,
+        0.001517115,
+        0.001436659,
+        0.0006227645,
+        0.000760476
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront",
+      "marks": "PPPPPPCPPPPPPPPPPPCPPPPPPPPCPPFPPPPP",
+      "usd": 0.0211583045,
+      "elapsedMs": 733725,
+      "calls": 36,
+      "inputTokens": 15609,
+      "outputTokens": 148963,
+      "taskUsd": [
+        0.001520135,
+        0.002154182,
+        0.002138954,
+        0.002764579,
+        0.002196647,
+        0.0014716485,
+        0.0031241155,
+        0.0016512415,
+        0.0015003955,
+        0.001185726,
+        0.000692874,
+        0.0007578065
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 1
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "PPCPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0220673445,
+      "elapsedMs": 808076,
+      "calls": 36,
+      "inputTokens": 14169,
+      "outputTokens": 155395,
+      "taskUsd": [
+        0.0020776595,
+        0.002832885,
+        0.003055664,
+        0.0019801825,
+        0.0025022495,
+        0.002126607,
+        0.00245802,
+        0.0021772265,
+        0.000558088,
+        0.000779207,
+        0.0008402735,
+        0.000679282
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 1
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPPPPPPPPPPPPPCPPPPPPPPPCPPPPPPP",
+      "usd": 0.0216959455,
+      "elapsedMs": 802531,
+      "calls": 36,
+      "inputTokens": 15213,
+      "outputTokens": 152461,
+      "taskUsd": [
+        0.0019647865,
+        0.0020409135,
+        0.002368438,
+        0.002246103,
+        0.00325149,
+        0.0019226225,
+        0.002809932,
+        0.0019392355,
+        0.0007427995,
+        0.000803889,
+        0.000854283,
+        0.000751453
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    }
+  ],
+  "reverseTasks": [
+    "staging-pipeline",
+    "rental-reset",
+    "tickets-upgrade",
+    "museum-launch"
+  ],
+  "finding": "Ember corrected missing moves on five projects and regressed on another. HY4.1 Flash preserved every identity and consumer with either the general Terraform reminder or the specific one.",
+  "next": "Replicate the Ember result in new modules. Retain a parallel HY4.1 Flash comparison to measure the difference between routes directly.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "28 to 34 of 36, with eight corrections and two regressions. The specific message beat silence (25) and general review advice (31). Both losses involved the historical archive name. All twelve contrary cases passed.",
+      "next": "Test new address changes and an existing migration chain, including reissues. Also compare the same wording upfront, which passed 36 here."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "36 of 36 both ways. The baseline left no incorrect submissions for the rule to repair. The upfront condition passed 32.",
+      "next": "Use harder continuations to distinguish existing competence from a useful intervention. Do not infer that every reminder helps."
+    }
+  }
+}

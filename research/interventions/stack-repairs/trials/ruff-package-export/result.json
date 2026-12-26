@@ -1,0 +1,259 @@
+{
+  "planHash": "d7453e7f85c44ab40f1c96532b5c76ee13ccc35527ba360e537dea05687395c2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "off",
+      "marks": "PPPPPPPFPPPFFPFPPPPPFPPFFPPPPPPFPPPF",
+      "usd": 0.019211084,
+      "elapsedMs": 155501,
+      "calls": 36,
+      "inputTokens": 17625,
+      "outputTokens": 53853,
+      "taskUsd": [
+        0.001052678,
+        0.000922102,
+        0.001904132,
+        0.003727864,
+        0.000808142,
+        0.000973018,
+        0.000893704,
+        0.00227588,
+        0.002275018,
+        0.001398894,
+        0.001913932,
+        0.00106572
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "index": 4,
+        "imports": 5
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "on",
+      "marks": "FPPPPPPFPPPFPPPPPPPPPPPFFPPPPPPFPPPF",
+      "usd": 0.018017876,
+      "elapsedMs": 146922,
+      "calls": 36,
+      "inputTokens": 19641,
+      "outputTokens": 50409,
+      "taskUsd": [
+        0.001477296,
+        0.000717004,
+        0.00125913,
+        0.004133724,
+        0.000762594,
+        0.001071574,
+        0.001112664,
+        0.002169944,
+        0.001264378,
+        0.000987154,
+        0.00208478,
+        0.000977634
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "index": 4,
+        "imports": 3
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront",
+      "marks": "PPPPPPPFPPPFPPPPPPPPPFPFFPPPPPPFPFPF",
+      "usd": 0.020731078,
+      "elapsedMs": 159233,
+      "calls": 36,
+      "inputTokens": 19641,
+      "outputTokens": 57488,
+      "taskUsd": [
+        0.002434338,
+        0.00073805,
+        0.00168198,
+        0.00332532,
+        0.00084354,
+        0.00136882,
+        0.00099656,
+        0.00279794,
+        0.00095372,
+        0.00201485,
+        0.00140018,
+        0.00217578
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "imports": 7,
+        "index": 1
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "FPPPPPPFPFPFPPPPPPPPPPPFFPPPPPPFPPPF",
+      "usd": 0.017494048,
+      "elapsedMs": 142905,
+      "calls": 36,
+      "inputTokens": 18669,
+      "outputTokens": 48935,
+      "taskUsd": [
+        0.00157378,
+        0.000697542,
+        0.001152214,
+        0.0036714,
+        0.00087812,
+        0.001015854,
+        0.00087434,
+        0.001802374,
+        0.001155366,
+        0.00191818,
+        0.001704864,
+        0.001050014
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "index": 4,
+        "imports": 4
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PPPPPPPPPFPFPPPPPPPFPPCFPPPPPPPFPPPF",
+      "usd": 0.0244869585,
+      "elapsedMs": 884900,
+      "calls": 36,
+      "inputTokens": 18450,
+      "outputTokens": 172313,
+      "taskUsd": [
+        0.000944468,
+        0.0011719205,
+        0.002223486,
+        0.0018676875,
+        0.001359437,
+        0.001315084,
+        0.001942614,
+        0.002917485,
+        0.001379726,
+        0.0019047825,
+        0.0045031,
+        0.002957168
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "imports": 4,
+        "index": 2
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "on",
+      "marks": "PPPPPPPFPPPFPPPPPPPFPPPFPPPPPPPFPPPF",
+      "usd": 0.0208212065,
+      "elapsedMs": 737928,
+      "calls": 36,
+      "inputTokens": 20502,
+      "outputTokens": 146001,
+      "taskUsd": [
+        0.000679496,
+        0.00157334,
+        0.001512848,
+        0.0024861795,
+        0.001060256,
+        0.001463182,
+        0.001288738,
+        0.002107165,
+        0.0018173945,
+        0.00172753,
+        0.00270724,
+        0.0023978375
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "index": 3,
+        "imports": 3
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront",
+      "marks": "PPPPPPPFPPPFPPPPPPPPPPPFPPPPPPPPPPPF",
+      "usd": 0.0213118435,
+      "elapsedMs": 718085,
+      "calls": 36,
+      "inputTokens": 20502,
+      "outputTokens": 149371,
+      "taskUsd": [
+        0.0012011725,
+        0.0011137645,
+        0.0012415425,
+        0.0018987965,
+        0.001013891,
+        0.0016386665,
+        0.0018320515,
+        0.004049156,
+        0.0010668435,
+        0.0014183825,
+        0.002225055,
+        0.0026125215
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "index": 1,
+        "imports": 3
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPPFPPPFPPPPPPPFPPPFPPPPPPPPPPPF",
+      "usd": 0.022217804,
+      "elapsedMs": 786839,
+      "calls": 36,
+      "inputTokens": 19494,
+      "outputTokens": 156116,
+      "taskUsd": [
+        0.000792828,
+        0.0012204145,
+        0.001225536,
+        0.0024762875,
+        0.001404913,
+        0.001360206,
+        0.001457843,
+        0.0036256995,
+        0.001767741,
+        0.001462864,
+        0.0026249175,
+        0.002798554
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "index": 2,
+        "imports": 2,
+        "multiple": 1
+      }
+    }
+  ],
+  "reverseTasks": [
+    "calendar-boundary",
+    "collector-console",
+    "map-catalog",
+    "bank-switch"
+  ],
+  "finding": "Every submitted initializer passed lint. Of 287 submissions, 53 still violated the import contract or the package index, including one failure on both obligations.",
+  "next": "Ask for a check of both intentionally absent top-level names and explicitly listed exports. A passing import example alone missed these failures.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "27 to 29 of 36. Three corrections and one loss were spread across just two net-improved projects. The rule left three import defects and four index defects.",
+      "next": "Retest retired names and public aliases with a separate check of the full exported surface."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "29 to 30 of 36. One cutoff recovery accounts for the net gain. One correction and one regression canceled each other among submitted patches. General advice passed 31.",
+      "next": "Distinguish the decision to re-export from preserving the documented index and compare with general review."
+    }
+  }
+}

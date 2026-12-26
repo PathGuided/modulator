@@ -4,6 +4,8 @@
 
 Neither model showed a consistent overall benefit from another instruction. Both were already close to perfect when choosing from four actions. When asked to propose their own next step, both often repeated work on a finished task. The most promising change was to tell the agent **when a previous check is sufficient**.
 
+The [subsequent build comparisons](../../trials/stack-effects.md) test whether the delivered files work. They include costs, losses and the effect of restoring a general reminder when a more specific one is disabled.
+
 ## How this affected the packs
 
 - **Keep the Go and Rust check clarification.** In a follow-up on five command decisions, HY4.1 Flash went from 15 to 20 passes out of 20 with the revised wording. The previous wording led to two unnecessary checks, one premature finish and two cutoffs. Muse Ember 1.1 passed all 20 with either wording. The [new text](https://github.com/PathGuided/modulator/pull/259) asks whether each edited project already has a full pass on the current inputs. This is an exploratory comparison with the earlier message.
