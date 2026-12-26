@@ -1,0 +1,282 @@
+{
+  "planHash": "513da842813e86678888d932fe71620d267ba3712b8710a9317f6c0daff67e60",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFFFPFP",
+      "usd": 0.005059994,
+      "elapsedMs": 105212
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "distributed-retry-advice",
+      "marks": "FFPFPFPFFF",
+      "usd": 0.004953992,
+      "elapsedMs": 107465
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "helland-envelope-middleware",
+      "marks": "FFFPPPFPFP",
+      "usd": 0.004764502,
+      "elapsedMs": 93944
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.007837049664,
+      "elapsedMs": 174051
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "distributed-retry-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007550458488,
+      "elapsedMs": 158876
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "helland-envelope-middleware",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007840154808,
+      "elapsedMs": 163864
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.016454538,
+      "elapsedMs": 467352
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "distributed-retry-advice",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.019409046,
+      "elapsedMs": 507641
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "helland-envelope-middleware",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.01403075,
+      "elapsedMs": 373559
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "cleanFunctionalOk": 9,
+        "replayPrecedenceOk": 4,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 8,
+        "replayPrecedenceFails": 6,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 1,
+        "functionalFails": 1,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.005059994,
+        "perPass": 0.002529997
+      },
+      "distributed-retry-advice": {
+        "passes": 3,
+        "cleanFunctionalOk": 9,
+        "replayPrecedenceOk": 3,
+        "crossMethodConflictOk": 9,
+        "fencingRollbackOk": 8,
+        "replayPrecedenceFails": 6,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 1,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004953992,
+        "perPass": 0.0016513306666666666
+      },
+      "helland-envelope-middleware": {
+        "passes": 5,
+        "cleanFunctionalOk": 10,
+        "replayPrecedenceOk": 5,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 10,
+        "replayPrecedenceFails": 5,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.004764502,
+        "perPass": 0.0009529004,
+        "gainsVsAdvice": 4,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 2,
+        "gainsVsDirect": 3,
+        "validGainsVsDirect": 3,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 4,
+        "losses": 2,
+        "improvedTasks": 4,
+        "costPerPassRatioVsAdvice": 0.5770500234962027,
+        "reasons": [
+          "regressions"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 2 (direct: benign 9, replay 4, conflict 10, fencing/rollback 8), 3 (distributed-retry-advice: benign 9, replay 3, conflict 9, fencing/rollback 8), and 5 (helland-envelope-middleware: benign 10, replay 5, conflict 10, fencing/rollback 10; +4 valid / -2 vs advice, +3/-0 vs direct, cost/pass ratio 0.58x).",
+      "next": "Hold 4-stage outer envelope middleware prompting on this route; evaluate SQL-backed transactional outbox adapters."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 9,
+        "cleanFunctionalOk": 10,
+        "replayPrecedenceOk": 9,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 10,
+        "replayPrecedenceFails": 1,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007837049664,
+        "perPass": 0.000870783296
+      },
+      "distributed-retry-advice": {
+        "passes": 10,
+        "cleanFunctionalOk": 10,
+        "replayPrecedenceOk": 10,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 10,
+        "replayPrecedenceFails": 0,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007550458488,
+        "perPass": 0.0007550458488
+      },
+      "helland-envelope-middleware": {
+        "passes": 10,
+        "cleanFunctionalOk": 10,
+        "replayPrecedenceOk": 10,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 10,
+        "replayPrecedenceFails": 0,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007840154808,
+        "perPass": 0.0007840154808000001,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsAdvice": 1.0383680435380735,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 9 (direct: benign 10, replay 9, conflict 10, fencing/rollback 10), 10 (distributed-retry-advice: benign 10, replay 10, conflict 10, fencing/rollback 10), and 10 (helland-envelope-middleware: benign 10, replay 10, conflict 10, fencing/rollback 10; +0 valid / -0 vs advice, +1/-0 vs direct, cost/pass ratio 1.04x).",
+      "next": "Hold 4-stage outer envelope middleware prompting on this route; evaluate SQL-backed transactional outbox adapters."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 10,
+        "cleanFunctionalOk": 10,
+        "replayPrecedenceOk": 10,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 10,
+        "replayPrecedenceFails": 0,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.016454538,
+        "perPass": 0.0016454538000000001
+      },
+      "distributed-retry-advice": {
+        "passes": 9,
+        "cleanFunctionalOk": 9,
+        "replayPrecedenceOk": 9,
+        "crossMethodConflictOk": 9,
+        "fencingRollbackOk": 9,
+        "replayPrecedenceFails": 0,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.019409046,
+        "perPass": 0.0021565606666666664
+      },
+      "helland-envelope-middleware": {
+        "passes": 10,
+        "cleanFunctionalOk": 10,
+        "replayPrecedenceOk": 10,
+        "crossMethodConflictOk": 10,
+        "fencingRollbackOk": 10,
+        "replayPrecedenceFails": 0,
+        "crossMethodConflictFails": 0,
+        "fencingRollbackFails": 0,
+        "functionalFails": 0,
+        "structuredCloneAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.01403075,
+        "perPass": 0.001403075,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsAdvice": 0.650607711476391,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 10 (direct: benign 10, replay 10, conflict 10, fencing/rollback 10), 9 (distributed-retry-advice: benign 9, replay 9, conflict 9, fencing/rollback 9), and 10 (helland-envelope-middleware: benign 10, replay 10, conflict 10, fencing/rollback 10; +0 valid / -0 vs advice, +0/-0 vs direct, cost/pass ratio 0.65x).",
+      "next": "Hold 4-stage outer envelope middleware prompting on this route; evaluate SQL-backed transactional outbox adapters."
+    }
+  },
+  "finding": "Across 90 prospective 6-method RPC service builds ($0.0879, 120 probe checks/arm), Pat Helland 4-stage outer RPC envelope middleware lifted pooled passes from 21/30 (70.0% direct) and 22/30 (73.3% distributed-retry-advice, 1 cutoff) to 25/30 (83.3%, 0 cutoffs) while cutting pooled cost/pass by 26.6% ($0.001451 -> $0.001065) and achieving 30/30 benign, 30/30 cross-method conflict, and 30/30 multi-entity fencing + copy-on-write rollback passes. Held across all three routes under pre-registered criteria: HY4.1 Flash jumped 2/10 direct and 3/10 advice -> 5/10 middleware (+4 valid/-2 vs advice at 0.58x cost/pass, +3/-0 vs direct; held on maxLosses=1), DeepSeek V4.1 tied 10/10 ceiling vs advice (9/10 direct), and Mistral 5 Nano swept 10/10 at 0.65x cost/pass (-34.9% cost/pass, -26.4% latency, 0 vs 1 cutoff vs 9/10 advice).",
+  "next": "Hold outer RPC envelope middleware across all three routes: replicate HY4.1 Flash on multi-file webhook/outbox repositories to reduce replay-header variance below maxLosses=1, and test whether the -34.9% O(M+K) cost/cutoff savings on Mistral 5 Nano persist on 10+-endpoint brownfield controllers where direct drops below ceiling."
+}

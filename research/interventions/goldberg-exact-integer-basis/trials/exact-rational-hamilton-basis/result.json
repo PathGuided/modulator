@@ -1,0 +1,244 @@
+{
+  "planHash": "80bd8db66051848ef58af507f503021b3db7fee1ebe148a26034d1e4c564cf45",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPPPFFFFFP",
+      "usd": 0.0033965235,
+      "elapsedMs": 98570
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "floating-point-caution",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0035457659999999997,
+      "elapsedMs": 99139
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "goldberg-bigint-hamilton-basis",
+      "marks": "PPFPPPFPPF",
+      "usd": 0.0034106945,
+      "elapsedMs": 81794
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPFPPPPFF",
+      "usd": 0.0046553553000000004,
+      "elapsedMs": 122139
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "floating-point-caution",
+      "marks": "IPPFPPPPPP",
+      "usd": 0.006224160132,
+      "elapsedMs": 202048
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "goldberg-bigint-hamilton-basis",
+      "marks": "PFPPPPFPPP",
+      "usd": 0.0054638127,
+      "elapsedMs": 109825
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFPPPPFPP",
+      "usd": 0.008511588,
+      "elapsedMs": 219119
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "floating-point-caution",
+      "marks": "FFPFPFPPPF",
+      "usd": 0.007228308,
+      "elapsedMs": 181411
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "goldberg-bigint-hamilton-basis",
+      "marks": "PFPFPPPPFP",
+      "usd": 0.007226148,
+      "elapsedMs": 177228
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 4,
+        "totalVectorsPassed": 483,
+        "numericalDriftFails": 4,
+        "bigintTypeMixFails": 2,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0033965235,
+        "perPass": 0.000849130875
+      },
+      "floating-point-caution": {
+        "passes": 0,
+        "totalVectorsPassed": 2,
+        "numericalDriftFails": 4,
+        "bigintTypeMixFails": 3,
+        "runtimeThrows": 3,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0035457659999999997,
+        "perPass": null
+      },
+      "goldberg-bigint-hamilton-basis": {
+        "passes": 7,
+        "totalVectorsPassed": 848,
+        "numericalDriftFails": 3,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0034106945,
+        "perPass": 0.0004872420714285714,
+        "gainsVsCaution": 7,
+        "validGainsVsCaution": 7,
+        "lossesVsCaution": 0,
+        "gainsVsDirect": 5,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 7,
+        "losses": 0,
+        "improvedTasks": 7,
+        "costPerPassRatioVsCaution": null,
+        "reasons": [
+          "cost per pass"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 4 (direct: 483/1200 vectors, 4 drift fails, 10/10 BigInt), 0 (floating-point-caution: 2/1200 vectors, 4 drift fails, 10/10 BigInt), and 7 (goldberg-bigint-hamilton-basis: 848/1200 vectors, 3 drift fails, 10/10 BigInt; +7 valid / -0 vs caution, +5/-2 vs direct, cost/pass ratio n/a).",
+      "next": "Hold exact BigInt rational basis prompting on this route; evaluate multi-file TypeScript ledger modules."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 5,
+        "totalVectorsPassed": 624,
+        "numericalDriftFails": 5,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 5,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0046553553000000004,
+        "perPass": 0.0009310710600000001
+      },
+      "floating-point-caution": {
+        "passes": 8,
+        "totalVectorsPassed": 960,
+        "numericalDriftFails": 1,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 1,
+        "usd": 0.006224160132,
+        "perPass": 0.0007780200165
+      },
+      "goldberg-bigint-hamilton-basis": {
+        "passes": 8,
+        "totalVectorsPassed": 963,
+        "numericalDriftFails": 2,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0054638127,
+        "perPass": 0.0006829765875,
+        "gainsVsCaution": 2,
+        "validGainsVsCaution": 1,
+        "lossesVsCaution": 2,
+        "gainsVsDirect": 4,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 1,
+        "losses": 2,
+        "improvedTasks": 1,
+        "costPerPassRatioVsCaution": 0.8778393524789218,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 5 (direct: 624/1200 vectors, 5 drift fails, 5/10 BigInt), 8 (floating-point-caution: 960/1200 vectors, 1 drift fails, 10/10 BigInt), and 8 (goldberg-bigint-hamilton-basis: 963/1200 vectors, 2 drift fails, 10/10 BigInt; +1 valid / -2 vs caution, +4/-1 vs direct, cost/pass ratio 0.88x).",
+      "next": "Retire exact BigInt rational basis prompting on this route due to regressions below control."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "totalVectorsPassed": 960,
+        "numericalDriftFails": 0,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 2,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.008511588,
+        "perPass": 0.0010639485
+      },
+      "floating-point-caution": {
+        "passes": 5,
+        "totalVectorsPassed": 601,
+        "numericalDriftFails": 3,
+        "bigintTypeMixFails": 2,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007228308,
+        "perPass": 0.0014456616
+      },
+      "goldberg-bigint-hamilton-basis": {
+        "passes": 7,
+        "totalVectorsPassed": 840,
+        "numericalDriftFails": 2,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 1,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007226148,
+        "perPass": 0.001032306857142857,
+        "gainsVsCaution": 3,
+        "validGainsVsCaution": 3,
+        "lossesVsCaution": 1,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 3
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 3,
+        "losses": 1,
+        "improvedTasks": 3,
+        "costPerPassRatioVsCaution": 0.7140722677719717,
+        "reasons": []
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 8 (direct: 960/1200 vectors, 0 drift fails, 10/10 BigInt), 5 (floating-point-caution: 601/1200 vectors, 3 drift fails, 10/10 BigInt), and 7 (goldberg-bigint-hamilton-basis: 840/1200 vectors, 2 drift fails, 10/10 BigInt; +3 valid / -1 vs caution, +2/-3 vs direct, cost/pass ratio 0.71x).",
+      "next": "Hold exact BigInt rational basis prompting on this route; evaluate multi-file TypeScript ledger modules."
+    }
+  },
+  "finding": "Across 90 prospective builds ($0.0497, 0 cutoffs, 3,600 vector checks/arm), generic floating-point-caution backfired (17/30 direct -> 13/30 caution) by triggering improvised BigInt/Number type-mixing throws on HY4.1 Flash (4/10 -> 0/10) and Mistral 5 Nano (8/10 -> 5/10), while lifting DeepSeek V4.1 (5/10 -> 8/10). Explicit Goldberg-Fourier-Hamilton BigInt rational basis eliminated 100% of BigInt type-mix crashes (0/30) and lifted pooled passes to 22/30 (73.3%, 2,651/3,600 vectors): jumping HY4.1 Flash to 7/10 (+7/0 vs caution, +5/-2 vs direct at 0.57x direct cost/pass; held mechanically because 0/10 control has undefined cost/pass), tying 8/10 on DeepSeek V4.1 (+4/-1 vs 5/10 direct at 0.73x direct and 0.88x caution cost/pass; retired vs caution), and recovering Mistral 5 Nano to 7/10 (+3/-1 vs caution at 0.71x cost/pass; held below 8/10 direct).",
+  "next": "Retain domain-gated Goldberg-Fourier-Hamilton BigInt rational basis specifically for HY4.1 Flash (where generic floating-point caution collapses 4/10 -> 0/10 via BigInt/Number type-mix crashes, and replicate against direct as primary[0] so cost/pass ratio is finite), use lightweight floating-point caution on DeepSeek V4.1 Flash (5/10 -> 8/10), and leave Mistral 5 Nano unguided (8/10 direct) on exact decimal settlement tasks."
+}
