@@ -19,7 +19,7 @@
 | Retired (negative results) | 10 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
-| **Total logged trials** | **156** | 23 offline · 69 decision · 54 build · 0 holdout · 10 notes |
+| **Total logged trials** | **157** | 23 offline · 69 decision · 54 build · 0 holdout · 11 notes |
 | **Recorded trial spend** | **$20.28** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (24)
@@ -109,7 +109,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
 | [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
 | [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
-| [verifier-abstention](interventions/verifier-abstention/README.md) | 1 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
+| [verifier-abstention](interventions/verifier-abstention/README.md) | 2 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
 | [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
 
 ## Most Recent Trials (Latest 20)
