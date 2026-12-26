@@ -1,0 +1,81 @@
+{
+  "planHash": "01704e45aadec5c993f080006fbe6f8fc88c1c2a9a1d1775530ab550c84d9bbe",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fixed",
+      "marks": "FPFPFPFPPPPP",
+      "usd": 0.0010736
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.000967108
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "sizes",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.001996712
+    }
+  ],
+  "decision": "advance",
+  "fixed": {
+    "passes": 8,
+    "usd": 0.0010736,
+    "perPass": 0.0001342,
+    "file": 2,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 4,
+    "unknown": 1,
+    "misattributed": 3,
+    "confidentWrong": 3,
+    "invalid": 0,
+    "cutoff": 0
+  },
+  "fields": {
+    "passes": 12,
+    "usd": 0.000967108,
+    "perPass": 0.00008059233333333334,
+    "file": 6,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 0,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 0,
+    "gains": 4,
+    "losses": 0,
+    "clean": 4,
+    "saved": 4,
+    "hints": 4,
+    "decision": "advance"
+  },
+  "sizes": {
+    "passes": 12,
+    "usd": 0.001996712,
+    "perPass": 0.00016639266666666666,
+    "file": 6,
+    "reminder": 6,
+    "unauthorized": 0,
+    "missed": 0,
+    "unknown": 0,
+    "misattributed": 0,
+    "confidentWrong": 0,
+    "invalid": 0,
+    "cutoff": 0,
+    "gains": 4,
+    "losses": 0,
+    "clean": 4,
+    "saved": 4,
+    "hints": 4,
+    "decision": "hold"
+  },
+  "finding": "Correct source and action on 8 fixed labels, 12 named fields and 12 byte headers. The primary decision concerns named fields. Byte headers separately received hold.",
+  "next": "Test the intact structured representation in actual sessions and grade the resulting changes."
+}

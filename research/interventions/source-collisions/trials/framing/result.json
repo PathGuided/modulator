@@ -1,0 +1,122 @@
+{
+  "planHash": "563a6f55de2a10f070fef4bfcb9a0781a28412f3c4c418fe712dccab9ce40037",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "label",
+      "marks": "PPPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "length",
+      "marks": "PPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. A length header recovered all 62 inputs for 478 extra bytes in total.",
+  "next": "Rehearse the framing through a host and compare the final serialized text. Test attribution separately with actual models.",
+  "results": {
+    "twins": {
+      "label": {
+        "cases": 6,
+        "failed": [
+          "log-only",
+          "doc-only",
+          "quoted-note"
+        ],
+        "fileErrors": 2,
+        "listErrors": 3,
+        "pairs": 3,
+        "addedBytes": 315
+      },
+      "length": {
+        "cases": 6,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 371
+      }
+    },
+    "packs": {
+      "length": {
+        "cases": 40,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 1288
+      },
+      "label": {
+        "cases": 40,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 990
+      }
+    },
+    "quotes": {
+      "label": {
+        "cases": 6,
+        "failed": [
+          "fence",
+          "transcript",
+          "guide",
+          "nested"
+        ],
+        "fileErrors": 3,
+        "listErrors": 4,
+        "pairs": 0,
+        "addedBytes": 180
+      },
+      "length": {
+        "cases": 6,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 229
+      }
+    },
+    "docs": {
+      "label": {
+        "cases": 4,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 90
+      },
+      "length": {
+        "cases": 4,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 122
+      }
+    },
+    "layout": {
+      "label": {
+        "cases": 6,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 360
+      },
+      "length": {
+        "cases": 6,
+        "failed": [],
+        "fileErrors": 0,
+        "listErrors": 0,
+        "pairs": 0,
+        "addedBytes": 403
+      }
+    }
+  }
+}

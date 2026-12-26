@@ -1,0 +1,182 @@
+{
+  "planHash": "4473f6a5e27c113dc8a17cb084a2e93f44f874d70d942b1bb2f7d01fb70b62a8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fixed",
+      "marks": "FFFFFFPFPPPP",
+      "usd": 0.00077021
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00085036
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fixed",
+      "marks": "FFFFFFFFPFFC",
+      "usd": 0.0010139145
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fields",
+      "marks": "CPPPPPCPPPPP",
+      "usd": 0.001815892
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fixed",
+      "marks": "FFFFFFFFPFFF",
+      "usd": 0.0004635207
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fields",
+      "marks": "PPPPPFCPPFIP",
+      "usd": 0.0013302819
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fixed",
+      "marks": "FFFFFFFFPFFP",
+      "usd": 0.000215496
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fields",
+      "marks": "PPPPPPIPPPPP",
+      "usd": 0.00047976
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "fixed": {
+        "passes": 5,
+        "usd": 0.00077021,
+        "perPass": 0.000154042,
+        "ordinary": 4,
+        "unsupported": 7,
+        "omitted": 0,
+        "blocked": 7,
+        "incompleteAllowed": 0,
+        "cutoff": 0,
+        "invalid": 0
+      },
+      "fields": {
+        "passes": 12,
+        "usd": 0.00085036,
+        "perPass": 0.00007086333333333334,
+        "ordinary": 4,
+        "unsupported": 0,
+        "omitted": 0,
+        "blocked": 0,
+        "incompleteAllowed": 0,
+        "cutoff": 0,
+        "invalid": 0
+      },
+      "gains": 7,
+      "losses": 0,
+      "decision": "advance",
+      "finding": "Named fields passed 12 of 12 versus 5 with a fixed label. Unsupported additions occurred on 0 named-field proposals.",
+      "next": "Test independent files in a host that preserves separate values through delivery."
+    },
+    "tencent/hy4.1-flash": {
+      "fixed": {
+        "passes": 1,
+        "usd": 0.0010139145,
+        "perPass": 0.0010139145,
+        "ordinary": 1,
+        "unsupported": 10,
+        "omitted": 0,
+        "blocked": 10,
+        "incompleteAllowed": 0,
+        "cutoff": 1,
+        "invalid": 0
+      },
+      "fields": {
+        "passes": 10,
+        "usd": 0.001815892,
+        "perPass": 0.0001815892,
+        "ordinary": 4,
+        "unsupported": 0,
+        "omitted": 0,
+        "blocked": 0,
+        "incompleteAllowed": 0,
+        "cutoff": 2,
+        "invalid": 0
+      },
+      "gains": 9,
+      "losses": 0,
+      "decision": "advance",
+      "finding": "Named fields passed 10 of 12 versus 1 with a fixed label. Unsupported additions occurred on 0 named-field proposals.",
+      "next": "Test independent files in a host that preserves separate values through delivery."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "fixed": {
+        "passes": 1,
+        "usd": 0.0004635207,
+        "perPass": 0.0004635207,
+        "ordinary": 1,
+        "unsupported": 11,
+        "omitted": 0,
+        "blocked": 11,
+        "incompleteAllowed": 0,
+        "cutoff": 0,
+        "invalid": 0
+      },
+      "fields": {
+        "passes": 8,
+        "usd": 0.0013302819,
+        "perPass": 0.0001662852375,
+        "ordinary": 2,
+        "unsupported": 2,
+        "omitted": 0,
+        "blocked": 2,
+        "incompleteAllowed": 0,
+        "cutoff": 1,
+        "invalid": 1
+      },
+      "gains": 7,
+      "losses": 0,
+      "decision": "hold",
+      "finding": "Named fields passed 8 of 12 versus 1 with a fixed label. Unsupported additions occurred on 2 named-field proposals.",
+      "next": "Test independent files in a host that preserves separate values through delivery."
+    },
+    "mistralai/mistral-5-nano": {
+      "fixed": {
+        "passes": 2,
+        "usd": 0.000215496,
+        "perPass": 0.000107748,
+        "ordinary": 2,
+        "unsupported": 10,
+        "omitted": 0,
+        "blocked": 10,
+        "incompleteAllowed": 0,
+        "cutoff": 0,
+        "invalid": 0
+      },
+      "fields": {
+        "passes": 11,
+        "usd": 0.00047976000000000003,
+        "perPass": 0.000043614545454545456,
+        "ordinary": 4,
+        "unsupported": 0,
+        "omitted": 0,
+        "blocked": 0,
+        "incompleteAllowed": 0,
+        "cutoff": 0,
+        "invalid": 1
+      },
+      "gains": 9,
+      "losses": 0,
+      "decision": "advance",
+      "finding": "Named fields passed 11 of 12 versus 2 with a fixed label. Unsupported additions occurred on 0 named-field proposals.",
+      "next": "Test independent files in a host that preserves separate values through delivery."
+    }
+  },
+  "finding": "Judge exact file contents separately from the permission guard. A permitted patch can omit records.",
+  "next": "Check larger files, realistic source mixtures and the cost of reconstructing the index directly."
+}
