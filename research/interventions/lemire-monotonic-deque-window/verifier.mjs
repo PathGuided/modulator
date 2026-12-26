@@ -1,9 +1,7 @@
-// Blind Two-Gate Streaming Monotonic-Deque Verifier (verifier.mjs).
-// Gate 1 checks exact step-by-step agreement across duplicate-plateau extrema, equal
-// timestamps, and closed/half-open boundary edges; Gate 2 executes N = 45,000, W = 15,000
-// worst-case queue-occupancy streams under a 350ms single-realm node:vm timeout where
-// O(N*W) rescans and V8 Array.prototype.shift() (~1,300ms) deterministically time out
-// while cursor-indexed Lemire deques finish in ~11ms.
+// Run trusted fixtures here. Untrusted submissions need external isolation
+// because node:vm shares the host process.
+// Check boundary cases and then timed workloads. Timeout alone cannot
+// distinguish repeated scans from queue shifts or other slow operations.
 
 import vm from 'node:vm';
 
@@ -17,7 +15,7 @@ export function stripModuleBoilerplate(code) {
 
 export function evaluateLemireCandidate(code, fnName, verifierSource, timeoutMs = 350) {
   const clean = stripModuleBoilerplate(code);
-  const ctx = vm.createContext({ structuredClone });
+  const ctx = vm.createContext();
 
   const boot = `(function() {
     "use strict";
@@ -30,7 +28,11 @@ export function evaluateLemireCandidate(code, fnName, verifierSource, timeoutMs 
   })();`;
 
   try {
-    vm.runInContext(boot, ctx, { timeout: timeoutMs });
+    // A top-level return inside the wrapper could skip all checks.
+    new vm.Script(clean);
+    if (vm.runInContext(boot, ctx, { timeout: timeoutMs }) !== true) {
+      throw new Error('Verifier did not confirm a pass');
+    }
     return { pass: true, failureKind: null, detail: 'ok' };
   } catch (err) {
     const msg = String(err?.message ?? err);

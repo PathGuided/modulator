@@ -268,7 +268,7 @@ function computeExactConvexHull(points, keepBoundaryCollinear) {
   if (n <= 1) return uniq;
 
   let allCollinear = true;
-  for (let i = 2; i < n; i++) {
+  for (let i = 1; i < n - 1; i++) {
     if (orient2dBig(uniq[0], uniq[n - 1], uniq[i]) !== 0n) {
       allCollinear = false;
       break;

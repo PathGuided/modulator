@@ -2,6 +2,30 @@ import assert from 'node:assert/strict';
 import { TASKS, buildShewchukPrompt, gradeShewchukSubmission } from './tasks.mjs';
 
 assert.equal(TASKS.length, 10, 'Expected 10 prospective tasks');
+assert.equal(gradeShewchukSubmission(TASKS[0], 'return true;').pass, false, 'Top-level return skipped verification');
+// Exercise reference implementations independently of the scored examples.
+function checkReference(name, verifierSource) {
+  const task = TASKS.find(t => t.fnName === name);
+  const result = gradeShewchukSubmission({ ...task, verifierSource }, task.oracleCode);
+  assert.equal(result.pass, true, name + ': ' + result.detail);
+}
+
+checkReference('computeExactConvexHull', `hull => {
+  const a = { x: 0, y: 0 }, b = { x: 1, y: 0 }, c = { x: 0, y: 1 };
+  return JSON.stringify(hull([a, c, b], false)) === JSON.stringify([a, b, c]);
+}`);
+checkReference('classifyQuadPairOverlap', `overlap => {
+  const square = [{x:0,y:0}, {x:10,y:0}, {x:10,y:10}, {x:0,y:10}];
+  return overlap(square, square.map(({x, y}) => ({x: x + 9, y}))) === 'AREA_OVERLAP';
+}`);
+
+const triangulation = TASKS.find(t => t.fnName === 'triangulateSimplePolygon');
+const repeated = gradeShewchukSubmission(triangulation, `function triangulateSimplePolygon(vertices) {
+  if (vertices.length === 8) return [[0,7,1],[7,6,1],[6,5,1],[0,7,1],[5,4,2],[4,3,2]];
+  return [[0,1,2],[0,2,3]];
+}`);
+assert.equal(repeated.failureKind, 'hull_or_polygon_topology_mismatch', 'Duplicate comb triangle');
+
 const seenIds = new Set();
 const seenFns = new Set();
 

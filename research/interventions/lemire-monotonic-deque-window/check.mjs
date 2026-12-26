@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { TASKS, buildLemirePrompt, gradeLemireSubmission } from './tasks.mjs';
 
 assert.equal(TASKS.length, 10, 'Expected 10 prospective tasks');
+assert.equal(gradeLemireSubmission(TASKS[0], 'return true;').pass, false, 'Top-level return skipped verification');
 const seenIds = new Set();
 const seenFns = new Set();
 

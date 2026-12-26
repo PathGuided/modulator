@@ -1,8 +1,6 @@
-// Blind Exact-Predicate & Degeneracy Computational-Geometry Verifier (verifier.mjs).
-// Evaluates 2D computational-geometry modules inside a single-realm IIFE-isolated node:vm
-// sandbox (timeout=400ms), distinguishing ray-through-vertex / horizontal-vertical boundary
-// degeneracies, 10^8-coordinate IEEE-754 Float64 determinant cancellation (> 2^53), and
-// hull / clipping / triangulation topological errors.
+// Run trusted fixtures here. Untrusted submissions need external isolation
+// because node:vm shares the host process.
+// Check exact integer geometry and boundary classifications.
 
 import vm from 'node:vm';
 
@@ -14,9 +12,9 @@ export function stripModuleBoilerplate(code) {
     .replace(/module\.exports\s*=\s*[^;]+;?/g, '');
 }
 
-export function evaluateShewchukCandidate(code, fnName, verifierSource, timeoutMs = 400) {
+export function evaluateShewchukCandidate(code, fnName, verifierSource, timeoutMs = 450) {
   const clean = stripModuleBoilerplate(code);
-  const ctx = vm.createContext({ structuredClone });
+  const ctx = vm.createContext();
 
   const boot = `(function() {
     "use strict";
@@ -29,7 +27,11 @@ export function evaluateShewchukCandidate(code, fnName, verifierSource, timeoutM
   })();`;
 
   try {
-    vm.runInContext(boot, ctx, { timeout: timeoutMs });
+    // A top-level return inside the wrapper could skip all checks.
+    new vm.Script(clean);
+    if (vm.runInContext(boot, ctx, { timeout: timeoutMs }) !== true) {
+      throw new Error('Verifier did not confirm a pass');
+    }
     return { pass: true, failureKind: null, detail: 'ok' };
   } catch (err) {
     const msg = String(err?.message ?? err);

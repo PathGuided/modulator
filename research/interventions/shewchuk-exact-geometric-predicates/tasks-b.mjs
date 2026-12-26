@@ -180,7 +180,9 @@ function triangulateSimplePolygon(vertices) {
           const a = verts[i], b = verts[(i + 1) % n];
           polyArea2 += BigInt(a.x) * BigInt(b.y) - BigInt(b.x) * BigInt(a.y);
         }
-        if (polyArea2 < 0n) polyArea2 = -polyArea2;
+        const ccw = polyArea2 > 0n;
+        if (!ccw) polyArea2 = -polyArea2;
+        const edges = new Set();
 
         let sumTriArea2 = 0n;
         for (let t = 0; t < tris.length; t++) {
@@ -199,13 +201,29 @@ function triangulateSimplePolygon(vertices) {
           if (pointInRingExact(verts3, cent3) !== 'INSIDE') {
             throw new Error(errTag + ' Triangle centroid outside polygon!');
           }
-          // No triangle edge may properly cross any polygon edge or another triangle edge:
+          // Non-overlapping CCW triangles cannot reuse a directed edge.
+          for (const [u, v] of [[i, j], [j, k], [k, i]]) {
+            const edge = u * n + v;
+            if (edges.has(edge)) throw new Error(errTag + ' Repeated directed edge');
+            edges.add(edge);
+          }
           for (const [p1, p2] of [[a, b], [b, c], [c, a]]) {
             for (let e = 0; e < n; e++) {
               const rel = classifySegPairExact(p1, p2, verts[e], verts[(e + 1) % n]);
               if (rel === 'PROPER_CROSS') throw new Error(errTag + ' Diagonal crosses polygon boundary');
             }
           }
+        }
+        // Remove the perimeter once. Each internal edge must pair with its reverse.
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          if (!edges.delete(ccw ? i * n + j : j * n + i)) {
+            throw new Error(errTag + ' Missing polygon edge');
+          }
+        }
+        for (const edge of edges) {
+          const reverse = (edge % n) * n + Math.floor(edge / n);
+          if (!edges.has(reverse)) throw new Error(errTag + ' Unpaired diagonal');
         }
         if (sumTriArea2 !== polyArea2) {
           throw new Error(errTag + ' Area sum mismatch: ' + sumTriArea2 + ' vs ' + polyArea2);
@@ -334,57 +352,17 @@ function classifyQuadPairOverlap(quadA, quadB) {
   const A = toCCW(quadA);
   const B = toCCW(quadB);
 
-  function pointScaledInCCW(Q, px, py, scale) {
-    let onB = false;
+  // For a CCW convex polygon, the interior is left of every edge.
+  // Test both sets of edge normals, including parallel, overlapping sides.
+  let touching = false;
+  for (const [polygon, other] of [[A, B], [B, A]]) {
     for (let i = 0; i < 4; i++) {
-      const ax = BigInt(Q[i].x) * scale, ay = BigInt(Q[i].y) * scale;
-      const bx = BigInt(Q[(i + 1) % 4].x) * scale, by = BigInt(Q[(i + 1) % 4].y) * scale;
-      const cr = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-      if (cr < 0n) return 'OUTSIDE';
-      if (cr === 0n) {
-        const minX = ax < bx ? ax : bx, maxX = ax > bx ? ax : bx;
-        const minY = ay < by ? ay : by, maxY = ay > by ? ay : by;
-        if (px >= minX && px <= maxX && py >= minY && py <= maxY) onB = true;
-        else return 'OUTSIDE';
-      }
-    }
-    return onB ? 'BOUNDARY' : 'INSIDE';
-  }
-
-  let anyBoundary = false;
-  // 1. Vertex of A in B or vertex of B in A:
-  for (const p of A) {
-    const s = pointScaledInCCW(B, BigInt(p.x), BigInt(p.y), 1n);
-    if (s === 'INSIDE') return 'AREA_OVERLAP';
-    if (s === 'BOUNDARY') anyBoundary = true;
-  }
-  for (const p of B) {
-    const s = pointScaledInCCW(A, BigInt(p.x), BigInt(p.y), 1n);
-    if (s === 'INSIDE') return 'AREA_OVERLAP';
-    if (s === 'BOUNDARY') anyBoundary = true;
-  }
-
-  // 2. Edge-edge interactions:
-  for (let i = 0; i < 4; i++) {
-    const a1 = A[i], a2 = A[(i + 1) % 4];
-    for (let j = 0; j < 4; j++) {
-      const b1 = B[j], b2 = B[(j + 1) % 4];
-      const rel = classifySegPairExact(a1, a2, b1, b2);
-      if (rel === 'PROPER_CROSS') return 'AREA_OVERLAP';
-      if (rel !== 'DISJOINT') anyBoundary = true;
+      const sides = other.map(p => orient2dBig(polygon[i], polygon[(i + 1) % 4], p));
+      if (sides.every(side => side < 0n)) return 'DISJOINT';
+      if (sides.every(side => side <= 0n)) touching = true;
     }
   }
-
-  // 3. Inscribed / identical quad check via 4x-scaled centroids (zero float division!):
-  const cxA = BigInt(A[0].x) + BigInt(A[1].x) + BigInt(A[2].x) + BigInt(A[3].x);
-  const cyA = BigInt(A[0].y) + BigInt(A[1].y) + BigInt(A[2].y) + BigInt(A[3].y);
-  if (pointScaledInCCW(B, cxA, cyA, 4n) === 'INSIDE') return 'AREA_OVERLAP';
-
-  const cxB = BigInt(B[0].x) + BigInt(B[1].x) + BigInt(B[2].x) + BigInt(B[3].x);
-  const cyB = BigInt(B[0].y) + BigInt(B[1].y) + BigInt(B[2].y) + BigInt(B[3].y);
-  if (pointScaledInCCW(A, cxB, cyB, 4n) === 'INSIDE') return 'AREA_OVERLAP';
-
-  return anyBoundary ? 'BOUNDARY_TOUCH' : 'DISJOINT';
+  return touching ? 'BOUNDARY_TOUCH' : 'AREA_OVERLAP';
 }`,
     naiveCode: `function classifyQuadPairOverlap() {
   return 'DISJOINT';
@@ -486,7 +464,7 @@ function locatePointsInPlanarMesh(zones, queries) {
 }`,
     verifierSource: `((locatePointsInPlanarMesh) => {
       const b = 60000000;
-      // Three zones meeting at a triple junction + 10^8 shared diagonal + reflex notch!
+      // Keep the east triangle to the right of the west zone and below the north edge.
       const zones = [
         {
           id: 'Z_WEST',
@@ -499,10 +477,9 @@ function locatePointsInPlanarMesh(zones, queries) {
         {
           id: 'Z_EAST',
           ring: [
-            { x: b, y: b },
-            { x: b + 94906267, y: b + 94906268 },
-            { x: b + 40, y: b + 20 },
             { x: b + 20, y: b + 10 },
+            { x: b + 20 + 94906267, y: b + 10 - 94906268 },
+            { x: b + 40, y: b + 20 },
           ],
         },
       ];
@@ -510,7 +487,7 @@ function locatePointsInPlanarMesh(zones, queries) {
         { x: b + 20, y: b + 10 },               // triple junction of all 3 zones!
         { x: b + 10, y: b + 15 },               // midpoint of Z_WEST & Z_NORTH shared edge!
         { x: b + 5,  y: b + 10 },               // ray hits triple vertex (b+20, b+10): inside Z_WEST only!
-        { x: b + 94906268, y: b + 94906269 },   // 1 unit outside Z_EAST's 1e8 edge => UNZONED!
+        { x: b + 20 + 94906266, y: b + 10 - 94906267 }, // determinant -1 along the east edge
       ];
       const got = locatePointsInPlanarMesh(zones, qs);
       const exp = [
