@@ -1,0 +1,36 @@
+{
+  "id": "fault-review-new-builds-ember",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Dependability engineering (fault injection and crash-consistency testing)",
+  "mechanism": "A review that goes requirement by requirement tests each operation on a clean state. A session told to make a write fail, run the operation again and compare with a run that had no failure exercises the one situation in which these builds lose records.",
+  "hypothesis": "On rejected outbox builds that no earlier trial of this idea used and that fail the hidden check on a write that failed once, more are accepted after a second session that tests for failed writes and killed processes than after a second session that reviews requirement by requirement.",
+  "trigger": "After the build session has ended. One further session of the same model in the same repository state.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. Check it against the specification, and fix what you find.\n\nWork through the specification section by section. For each requirement:\n- find the code that implements it,\n- find the test that covers it,\n- compare the exact wording of the requirement with what the code does: names, values, order, error codes and messages,\n- note every requirement that has no test or a test that checks less than the requirement states.\n\nPick the three requirements the specification says most about and the existing tests cover least. For each one, write a test that checks what the specification states: the reported result, the state left behind and what the next operation does. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "fault-review": "The repository holds an implementation of the specification at {spec}. It keeps state in files. Find out how it behaves when a write fails or the process dies part-way through an operation, and fix what you find.\n\nWrite tests that make a write fail, for example with a folder that refuses changes, and tests that kill the process part-way through an operation. After each failure run the operation again and compare the result with the result of a run that had no failure. A difference means the implementation did not recover on the next run. Fix the implementation.\n\nKeep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "fault-review"
+  ],
+  "tasks": [
+    "dev-js-2-new-1",
+    "dev-js-2-new-3",
+    "dev-js-2-new-4",
+    "dev-js-2-new-2",
+    "dev-js-2-new-accepted-1",
+    "dev-js-2-new-accepted-2"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 19,
+  "settings": "OpenRouter pinned route, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. Both arms read the original specification and start from the same saved patch. As in the earlier trials of this idea, both arms can read file metadata, not contents, under the folder that holds the default storage root, because some builds resolve that path on every call.",
+  "budgetUsd": 0.8,
+  "source": "This branch. The six builds are every Muse Ember 1.1 build of the outbox task from the unchanged-specification arms of two later screens, made the same day: four rejected by the hidden grader and two accepted. The first three in the task list fail only the hidden check on a write that failed once; the fourth fails a different collection check. None was used in the earlier trials of this idea. The `fault-review` text is the `review` arm of those trials, unchanged; the `review` text is the requirement-by-requirement review used as the comparison in the trials of the acceptance tables.",
+  "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. The marks are in the order of the task list: three builds rejected on the failed-write check, one rejected on another check, two accepted builds.",
+  "decision": "Advance when, on the three builds rejected on the failed-write check, the `fault-review` arm has at least two more accepted builds than the `review` arm, and on the other three it has no fewer. Retire when it has no more accepted builds than the `review` arm on the first three. Otherwise hold.",
+  "limits": "Three builds decide the trial. One task and one model. The instruction was written after reading where builds of this task fail, so the trial shows that a session told what kind of failure to test for repairs it, and not that the kind can be chosen without that knowledge. The same builds were given two kinds of review session in a trial of another idea; those results are not reused and both arms run again."
+}
