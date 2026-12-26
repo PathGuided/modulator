@@ -1,0 +1,41 @@
+{
+  "id": "call",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Balanced crossover designs",
+  "mechanism": "Select the first template in lexicographic order covering the maximum number of distinct ordered pairs at each of distances one, two and three.",
+  "hypothesis": "Spreading delayed pairs will improve on Williams and catch at least one extra injected fault in expectation over six random permutations.",
+  "trigger": "After the start and edit trials exposed a delayed fault, check a new fixture where a tool call refusal should preempt other actions.",
+  "arms": {
+    "random": "Draw six distinct permutations uniformly.",
+    "williams": "Apply six cyclic shifts to labels in slot order 0,1,5,2,4,3.",
+    "spread": "Apply six cyclic shifts to labels in slot order 0,2,1,4,5,3."
+  },
+  "primary": [
+    "random",
+    "spread"
+  ],
+  "tasks": [
+    "current",
+    "reversed",
+    "skip-first-refusal",
+    "skip-final-refusal",
+    "first-refusal-sticks",
+    "change-locks-layer",
+    "stale-refusal",
+    "stale-change",
+    "stale-advice",
+    "change-then-tell"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 32,
+  "seed": 9845,
+  "settings": "Six orders per suite per candidate, fresh state for each call. Cache all 720 input orders. Enumerate all label permutations for each structured design. Use the exact probability of at least one detection for random. Log 32 seeded suites per arm separately. Stop if either clean control ever fails.",
+  "budgetUsd": 0,
+  "source": "969baab src/core/conflicts.mjs. Follow-up to crossover-orders/start and edit. Template found by inspecting pair coverage after those results. Freeze the new tool call fixture and runner with this plan.",
+  "outcome": "Pass a faulty adapter when any order in a suite changes the exact ordered list of selected IDs. Pass a control only when every order in its suite matches the manual expectation. Report exact expected detections among eight faults for each six-order policy.",
+  "decision": "Advance to replication with at least one extra expected fault caught over random, a strict mean improvement over Williams, no loss above 15 percentage points on any fault vs random, and zero false alarms.",
+  "limits": "One synthetic tool call with one winning refusal. Deliberate emphasis on delayed interactions and boundary losses. Same author as the prior studies. No inference on real changes, model performance or production prevalence."
+}

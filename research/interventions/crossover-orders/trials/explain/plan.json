@@ -1,0 +1,47 @@
+{
+  "id": "explain",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Balanced crossover designs",
+  "mechanism": "Use the revised crossover template from the tool call study to cover immediate and delayed pairs.",
+  "hypothesis": "At six orders, spread catches at least one extra report adapter fault over random and more than Williams.",
+  "trigger": "Verify the report after adapting pack entries for buildExplainReport.",
+  "arms": {
+    "random": "Draw six distinct permutations uniformly.",
+    "williams": "Apply six cyclic shifts to labels in slot order 0,1,5,2,4,3.",
+    "spread": "Apply six cyclic shifts to labels in slot order 0,2,1,4,5,3."
+  },
+  "primary": [
+    "random",
+    "spread"
+  ],
+  "tasks": [
+    "original",
+    "roundtrip",
+    "collapse-rule",
+    "collapse-pack",
+    "inherit-origin",
+    "inherit-status",
+    "sticky-team",
+    "skip-on-error",
+    "swallow-after-disable",
+    "batch-key",
+    "batch-origin",
+    "first-active",
+    "terminal-error",
+    "empty-head",
+    "universal-reset",
+    "cross-page-key"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 32,
+  "seed": 9845,
+  "settings": "Six orders per suite per candidate, fresh state for each call. Cache all 720 input orders. Enumerate all label permutations for each structured design. Use the exact probability of at least one detection for random. Log 32 seeded suites per arm separately. Stop if either clean control ever fails.",
+  "budgetUsd": 0,
+  "source": "src/packs/explain.mjs at f5892d3. New adapter mutations frozen at caf62b7 before inspecting the crossover-orders studies. Replicate the call trial design and decision thresholds.",
+  "outcome": "Detect an injected fault if any order changes the complete expected report, including provenance, counts and groups. Pass controls only if all orders match. Compare expected detections out of 14 faults.",
+  "decision": "Advance with at least one extra expected fault caught over random, a strict mean improvement over Williams, no loss above 15 percentage points on any fault vs random, and zero false alarms.",
+  "limits": "One synthetic report. Adjacent repeats, pair batches and short-circuit errors may overlap in which orders detect them. Count all faults equally. No claims about production rates or model behavior."
+}
