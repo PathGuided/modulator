@@ -425,6 +425,13 @@ test('pi-modulator rule validate enforces adapter capability profiles for pi, ds
     assert.equal(JSON.parse(accepted.stdout).ok, true);
   }
 
+  // A witness replaces the default Claude reviewer in an active build.
+  const witness = runCliProcess(['rule', 'validate', isolatedReviewPackPath, '--adapter', 'claude-code', '--repo', ws.repo, '--json'], {
+    env: { CLAUDE_MODULATOR_ROLE: 'build', CLAUDE_MODULATOR_REVIEW_CMD: 'claude', CLAUDE_MODULATOR_WITNESS: 'self', CLAUDE_MODULATOR_WITNESS_RUNNER: 'pi' },
+  });
+  assert.equal(witness.code, 1, witness.stderr);
+  assert.deepEqual(JSON.parse(witness.stdout).rule_diagnostics[0].missing_capabilities, ['isolated_review']);
+
   // Rejected on opencode
   for (const adapter of ['opencode']) {
     const res = runCliProcess([
@@ -492,7 +499,25 @@ test('unknown --adapter value fails closed with nonzero exit and --help document
   // --help documents --adapter on both explain and rule validate
   const helpRes = runCliProcess(['--help']);
   assert.equal(helpRes.code, 0);
-  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2\|hermes>/);
+  assert.match(helpRes.stdout, /--adapter <pi\|dsh\|opencode\|opencode2\|hermes\|claude-code>/);
+});
+
+test('explain --adapter claude-code turns the review on only with a reviewer', (t) => {
+  const ws = makeTempWorkspace('modulator-explain-claude-');
+  t.after(ws.cleanup);
+  const explain = (env, ...args) => {
+    const res = runCliProcess(['explain', '--adapter', 'claude-code', ...args, '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], { env });
+    assert.equal(res.code, 0, res.stderr);
+    const { adapter, explain: { grouped } } = JSON.parse(res.stdout);
+    return { review: adapter.capabilities.isolated_review, active: grouped.active.map((r) => r.rule_id) };
+  };
+  const plain = explain({});
+  assert.equal(plain.review, false);
+  assert.ok(plain.active.includes('green-checkpoint') && !plain.active.includes('fresh-self-review') && !plain.active.includes('batch-calls'));
+  assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }).active.includes('fresh-self-review'));
+  assert.ok(explain({ CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet' }, '--model', 'claude-opus-4-6').active.includes('fresh-self-review'));
+  const second = explain({ CLAUDE_MODULATOR_SECOND_LOOK: 'opus' });
+  assert.ok(second.active.includes('second-look') && !second.active.includes('fresh-self-review'));
 });
 
 test('harness-neutral MODULATOR_* environment variables and defaultStateDir legacy fallback work across adapters and CLI', (t) => {
@@ -609,27 +634,27 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     };
   };
 
-  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2', 'hermes']) {
-    const own = `${adapter === 'opencode2' ? 'OPENCODE' : adapter.toUpperCase()}_MODULATOR`;
+  for (const adapter of ['pi', 'dsh', 'opencode', 'opencode2', 'hermes', 'claude-code']) {
+    const own = `${{ opencode2: 'OPENCODE', 'claude-code': 'CLAUDE' }[adapter] ?? adapter.toUpperCase()}_MODULATOR`;
     const shared = { MODULATOR_STACK: 'elixir', MODULATOR_DISABLE_RULES: 'missing-path', MODULATOR_STATE_DIR: stores.shared };
     const other = {
       ...(adapter === 'pi' ? {} : { PI_MODULATOR_STACK: 'typescript-node', PI_MODULATOR_STATE_DIR: stores.pi, PI_MODULATOR_TRUST_STORE: stores.pi }),
-      DSH_MODULATOR_DISABLE_RULES: 'batch-calls', OPENCODE_MODULATOR_DISABLE_RULES: 'batch-calls',
+      DSH_MODULATOR_DISABLE_RULES: 'edit-mismatch', OPENCODE_MODULATOR_DISABLE_RULES: 'edit-mismatch',
     };
     delete other[`${own}_DISABLE_RULES`];
 
     const fromShared = explain(adapter, { ...shared, ...other });
     assert.deepEqual(fromShared.stacks, ['elixir'], adapter);
     assert.equal(fromShared.disabled['missing-path'], 'MODULATOR_DISABLE_RULES');
-    assert.equal(fromShared.disabled['batch-calls'], undefined, 'another harness variable does not apply');
+    assert.equal(fromShared.disabled['edit-mismatch'], undefined, 'another harness variable does not apply');
     assert.equal(fromShared.disabled['inspect-diff'], '.modulator/config.json');
     assert.equal(fromShared.approved, 'loaded');
 
     const fromOwn = explain(adapter, {
-      ...shared, [`${own}_STACK`]: 'typescript-node', [`${own}_DISABLE_RULES`]: 'batch-calls', [`${own}_STATE_DIR`]: stores.pi,
+      ...shared, [`${own}_STACK`]: 'typescript-node', [`${own}_DISABLE_RULES`]: 'edit-mismatch', [`${own}_STATE_DIR`]: stores.pi,
     });
     assert.deepEqual(fromOwn.stacks, ['typescript-node'], adapter);
-    assert.equal(fromOwn.disabled['batch-calls'], `${own}_DISABLE_RULES`);
+    assert.equal(fromOwn.disabled['edit-mismatch'], `${own}_DISABLE_RULES`);
     assert.equal(fromOwn.disabled['missing-path'], undefined);
     assert.equal(fromOwn.approved, 'skipped_unapproved');
 

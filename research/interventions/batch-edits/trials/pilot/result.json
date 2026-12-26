@@ -1,0 +1,48 @@
+{
+  "planHash": "9f2f3bcfbd9b5cca962e10e4e06da2dd16c1d33ad67f1419b7276b1018ff73a4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.00409444,
+      "elapsedMs": 21473
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.00191156,
+      "elapsedMs": 11527
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPC",
+      "usd": 0.0037594020000000002,
+      "elapsedMs": 97797
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.0018728325,
+      "elapsedMs": 58927
+    }
+  ],
+  "finding": "Selectors met the efficiency threshold on both routes. Flash hit the output cap once with an explicit list.",
+  "next": "Repeat on independently authored inventories and exclusion rules.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Both methods passed 8/8. Selectors cut cost per pass by 53.3%.",
+      "next": "Repeat on independently authored inventories and exclusion rules."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Selectors passed 8/8 versus 7/8. The tracing-rollout control was cut off. Cost per pass fell 56.4%.",
+      "next": "Repeat on independently authored inventories and exclusion rules."
+    }
+  }
+}

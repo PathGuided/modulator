@@ -367,6 +367,12 @@ describe('Universal Build & Chat Detectors', () => {
       run('long_shell_output', makeToolResult({ tool: 'bash', truncated: true }), {}, { min_lines: 120 }),
       { matched: false, unknown: true },
     );
+    for (const [role, command, matched] of [
+      ['review', 'git -C . diff HEAD', false], ['review', 'npm test', true], ['build', 'git diff HEAD', true],
+    ]) {
+      const event = makeToolResult({ role, tool: 'bash', command, output_lines: 268, output_bytes: 12244 });
+      assert.deepEqual(run('long_shell_output', event, {}, { min_lines: 121, min_bytes: 8193 }), { matched }, `${role}: ${command}`);
+    }
 
     assert.deepEqual(
       run('output_over', makeToolResult({ tool: 'read', output_bytes: 20000, output_lines: 50 }), {}, {

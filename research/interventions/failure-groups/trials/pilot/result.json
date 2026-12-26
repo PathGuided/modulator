@@ -1,0 +1,48 @@
+{
+  "planHash": "a611208006cfa2c6fa11a364fdd1c2a3a2cc7248f5c427fb5fe6b0649c182907",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPFFPP",
+      "usd": 0.00852075,
+      "elapsedMs": 46260
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.00399406,
+      "elapsedMs": 21957
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "FFFPPCPP",
+      "usd": 0.005689581,
+      "elapsedMs": 144215
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "FPPPPPFP",
+      "usd": 0.0019916305,
+      "elapsedMs": 59444
+    }
+  ],
+  "finding": "Ember met both accuracy and efficiency thresholds. Flash had a regression on search-migrate.",
+  "next": "Test fresh records with overlapping signatures, mixed lanes and threshold boundaries.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Grouping corrected bundle-prod and runner-debug without a loss, reducing cost per pass 64.8%.",
+      "next": "Test fresh records with overlapping signatures, mixed lanes and threshold boundaries."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash gained two correct decisions from wrong answers and one from a cutoff but lost search-migrate. It passed 6/8 with grouping.",
+      "next": "Test fresh records with overlapping signatures, mixed lanes and threshold boundaries."
+    }
+  }
+}

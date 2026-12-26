@@ -4,6 +4,7 @@
 
 import { dirname, resolve } from 'node:path';
 import { formatUnsupportedRules } from '../../packs/index.mjs';
+import { patchPaths } from '../patch-paths.mjs';
 import {
   OPENCODE_VERIFIED_CAPABILITIES,
   buildOpenCodeAdapterCapabilities,
@@ -48,13 +49,10 @@ export function buildOpenCode2AdapterCapabilities(overrides = {}) {
 function readCalls(tool, input) {
   if (tool === 'shell') return [{ tool: 'bash', args: input }];
   if (tool !== 'patch') return [{ tool, args: input }];
-  const patch = typeof input === 'string' ? input : input?.patchText;
-  const paths = String(patch ?? '').split('\n')
-    .map((line) => /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/s.exec(line.trim())?.[1].trim())
-    .filter(Boolean);
+  const paths = patchPaths(typeof input === 'string' ? input : input?.patchText);
   return paths.length === 0
     ? [{ tool: 'edit', args: input }]
-    : [...new Set(paths)].map((path) => ({ tool: 'edit', args: { path } }));
+    : paths.map((path) => ({ tool: 'edit', args: { path } }));
 }
 
 function readContent(content) {

@@ -1,0 +1,39 @@
+{
+  "planHash": "3888449eb4092f0a1fe23f77c063bcb54ce33831a1c67d1613c95a62fb84d948",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "fixed",
+      "marks": "PPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "cheap",
+      "marks": "PPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "entropy",
+      "marks": "PPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "ratio",
+      "marks": "PPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "optimal",
+      "marks": "PPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "All five policies isolated 21/21 causes. Entropy per unit of work exactly matched the cheapest distinguishing test at 250 units. Even the minimum expected cost policy saved only 4.4%. With 32 units of setup per probe the ratio policy saved 14.0% over cheap. The primary threshold was 15% under one unit of setup.",
+  "next": "Keep cheap as the baseline. Measure actual setup and the cost of producing predictions before testing a planner on agents. Check residual failures after repair because two simultaneous causes can resemble one."
+}

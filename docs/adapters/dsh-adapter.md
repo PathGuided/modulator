@@ -190,6 +190,7 @@ If a record cannot be saved, the plugin writes one warning to `stderr` and the r
 ## Tool mapping and observation caveats
 
 - `dsh`'s file-finder tool `glob` is normalized to `find` on Modulator events so universal lookup and `block-root-traversal` rules apply without changing core detectors.
+- A `dsh` patch (`apply_patch`) counts as one `edit` for each file it names, so edit rules, path rules and stack checks apply to every file in it.
 - Structured `dsh` filesystem errors (`FS_EDIT_NOT_FOUND`, `FS_NOT_FOUND`) are annotated on the event-only `output_excerpt` so `edit-mismatch` and `missing-path` fire while leaving the tool output returned to the model unchanged.
 - `dsh-tool-bash` enforces a 64 KiB stdout capture buffer before `tools/post-execute` runs and reports non-zero shell exit codes with `isError: false`. The adapter reads `result.value.exitCode` so failing verification commands never count as passing test runs.
 

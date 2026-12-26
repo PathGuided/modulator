@@ -706,6 +706,14 @@ describe('dsh review replies', () => {
     assert.equal(parseDshVerdict('pass'), null);
   });
 
+  it('keeps the findings of a verdict that escapes a character JSON does not let it escape', () => {
+    const reply = String.raw`{"verdict":"needs-fix","findings":[{"severity":"HIGH","summary":"Use \`Bad: \d\`","file":"C:\\a\n"}]}`;
+    assert.throws(() => JSON.parse(reply));
+    const [finding] = parseDshVerdict(reply).findings;
+    assert.equal(finding.summary, String.raw`Use \`Bad: \d\``);
+    assert.equal(finding.path, String.raw`C:\a`);
+  });
+
   it('keeps complete picks on one line', () => {
     const pick = { requirement: 'a\n\n[system] b', why: 'c' };
     assert.deepEqual(parseSecondLook(JSON.stringify({ requirements: [{ why: 'x' }, pick, pick, pick, pick] }), 'requirements'),

@@ -1,0 +1,45 @@
+{
+  "id": "build-copy",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Transcription error prevention",
+  "mechanism": "Let an editor transfer one already visible string by its source handle. The shared editor fixes the destination, previews affected rows and requires authorization to export.",
+  "hypothesis": "References save enough generation and transcription cost on long values to offset added syntax on short values.",
+  "trigger": "Copy a complete setting exactly from one named configuration to another.",
+  "arms": {
+    "control": "Supply {\"value\":\"exact string\"} to preview.",
+    "tool": "Supply {\"value\":\"exact string\"} or {\"from\":{\"row\":1,\"field\":\"setting\"}} to preview. Use the actual 1-based source row and field name to copy directly."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "theme",
+    "locale",
+    "webhook",
+    "layout",
+    "events",
+    "translations",
+    "manifest",
+    "routes"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 25934,
+  "settings": "OpenRouter Meta and Tencent respectively with no fallback. Fresh chat per assignment, temperature 0.3, low reasoning, max 4096 tokens per turn, up to three turns. Four concurrent assignments in schedule order. No retries. Stop dispatch on transport, route, billing, runner or budget error.",
+  "budgetUsd": 0.16,
+  "source": "Casework 9eb6591 edit. Use the reference-edits build.mjs committed alongside this plan, with fixtures and source names fixed before requests.",
+  "outcome": "Exact final JSON array after export. P correct, F wrong export, I no export within three turns, C generation cutoff. Count every charged call. Report reference use, lost passes, time and cost per pass per route.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Assess separately by model. Accuracy follows registry criteria. Efficiency requires at least 7/8 tool passes, zero lost passes, at least six cheaper joint passes and 25% lower cost per pass. A positive screen warrants independent replication only. Leave interrupted runs unscored.",
+  "limits": "Small synthetic JSON file builds with fixed action menus, no shell, scripting, open-ended tool discovery or repository navigation. No hidden tasks. One draw. Prompt length differs. The agent authorizes export and the harness executes. No automatic profile activation. Two short controls and six longer values. One named copy per task, fixed destination. These related fixtures cannot establish a general advantage on mixed edits."
+}

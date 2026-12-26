@@ -31,6 +31,8 @@ import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic 
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildHermesAdapterCapabilities } from '../adapters/hermes/index.mjs';
+import { buildClaudeCodeAdapterCapabilities, claudeCodeDisabledRules, resolveHookConfig } from '../adapters/claude-code/index.mjs';
+import { prepareClaudeReviews } from '../adapters/claude-code/hook.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import {
   OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities,
@@ -77,6 +79,7 @@ import {
   defaultRecordsDir,
   defaultStateDir,
   discoverPacks,
+  loadRepoConfig,
   enginePackOptions,
   formatExplain,
   loadPackFile,
@@ -176,7 +179,7 @@ Commands:
                                canonical SHA-256 digest
         digest <path>          Compute canonical SHA-256 digest (use --write to stamp into file)
       Options:
-        --adapter <pi|dsh|opencode|opencode2|hermes> Target adapter capability profile for rule validate (default: pi)
+        --adapter <pi|dsh|opencode|opencode2|hermes|claude-code> Target adapter capability profile for rule validate (default: pi)
         --repo <path>          Repository path (default: cwd for init; optional context for validate)
         --id <pack-id>         Pack ID slug for rule init
         --force                Allow rule init to overwrite existing .modulator/pack.json
@@ -225,7 +228,7 @@ Commands:
       Show resolved active, overridden, disabled, and rejected rules with pack origins.
       Reads the stack, disabled-rule and storage variables of the chosen adapter. Flags override them.
       Options:
-        --adapter <pi|dsh|opencode|opencode2|hermes> Target adapter capability profile (default: pi)
+        --adapter <pi|dsh|opencode|opencode2|hermes|claude-code> Target adapter capability profile (default: pi)
         --repo <path>          Repository path (default: cwd for Pi, Git root for headless adapters)
         --model <id>           Filter by model after headless adapter activation checks
         --file <path>          Show build rule evidence for one existing file under --repo
@@ -327,16 +330,29 @@ const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
   opencode: buildOpenCodeAdapterCapabilities,
   opencode2: buildOpenCode2AdapterCapabilities,
   hermes: buildHermesAdapterCapabilities,
+  'claude-code': buildClaudeCodeAdapterCapabilities,
 });
 const BUILT_IN_RULES = Object.freeze({
   dsh: DSH_BUILT_IN_RULES, opencode: OPENCODE_BUILT_IN_RULES, opencode2: OPENCODE_2_BUILT_IN_RULES,
 });
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
-function resolveAdapterCapabilities(adapterName = 'pi') {
-  const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName]();
+function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered) {
+  let limits;
+  let adapterRules = {};
+  if (adapterName === 'claude-code') {
+    const root = checkoutRoot(repoPath ?? process.cwd());
+    const config = discovered ? discovered.config : loadRepoConfig(root).config;
+    const cfg = resolveHookConfig();
+    const prepared = prepareClaudeReviews(cfg, process.env, root, config, discovered?.packs);
+    if (discovered) discovered.packs = prepared.packs;
+    limits = prepared.limits;
+    adapterRules = claudeCodeDisabledRules(cfg);
+  }
+  const capabilities = ADAPTER_CAPABILITY_BUILDERS[adapterName](limits);
   return {
     id: adapterName,
+    adapterRules,
     adapter_id: capabilities.adapter_id,
     display_name: capabilities.display_name,
     capabilities,
@@ -444,7 +460,8 @@ function parseStacks(rawStacks) {
 // `explain` reads the variables of its adapter. Other commands have no adapter and use Pi's.
 // Both OpenCode generations load the same plugin folder, which reads the same variables.
 function adapterEnvName(name, adapterId) {
-  return `${adapterId === 'opencode2' ? 'OPENCODE' : adapterId.toUpperCase()}_MODULATOR_${name}`;
+  const prefix = { opencode2: 'OPENCODE', 'claude-code': 'CLAUDE' }[adapterId] ?? adapterId.toUpperCase();
+  return `${prefix}_MODULATOR_${name}`;
 }
 
 function readAdapterEnv(name, adapterId = 'pi') {
@@ -485,39 +502,42 @@ function makeRecordStore(flags, repoPath) {
 }
 
 function cmdExplain(flags, io) {
-  const adapter = resolveAdapterCapabilities(flags.adapter);
-  const headless = adapter.id !== 'pi';
+  const adapterId = flags.adapter ?? 'pi';
+  const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
-  const stacks = parseStackChoice([flags.stack ?? readAdapterEnv('STACK', adapter.id)].flat().join(','));
+  const stacks = parseStackChoice([flags.stack ?? readAdapterEnv('STACK', adapterId)].flat().join(','));
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
   const packsDir = flags['packs-dir'] ? resolve(flags['packs-dir']) : DEFAULT_BUNDLED_PACKS_DIR;
   const model = typeof flags.model === 'string' && flags.model.trim() ? flags.model.trim() : null;
 
   const registry = createDefaultRegistry();
-  const trustStore = makeTrustStore(flags, adapter.id);
-  const capabilities = adapter.capabilities;
+  const trustStore = makeTrustStore(flags, adapterId);
 
   const discovered = discoverPacks({
     packsDir,
     repoPath,
     stacks,
     detectStacks: stacks === null,
-    opinions: parseCommaList(readAdapterEnv('OPINIONS', adapter.id)),
+    opinions: parseCommaList(readAdapterEnv('OPINIONS', adapterId)),
     includeUniversal,
     extraPackPaths,
     registry,
     includeFailedTeamPacks: true,
   });
 
+  const chosen = disabledRuleOptions(discovered.config, process.env, adapterEnvName('DISABLE_RULES', adapterId));
+  const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered);
+  const { capabilities, adapterRules } = adapter;
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities,
     trustStore,
     repoPath,
     interactive: false,
-    ...disabledRuleOptions(discovered.config, process.env, adapterEnvName('DISABLE_RULES', adapter.id)),
-    builtInRules: BUILT_IN_RULES[adapter.id],
+    disabledRules: [...chosen.disabledRules, ...Object.keys(adapterRules)],
+    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id) ? 'adapter' : chosen.disabledRulesSource(id),
+    builtInRules: BUILT_IN_RULES[adapter.id] ?? adapterRules,
     model,
     // Both headless plugins check enabled rules at startup before the model is known.
     checkCapabilitiesBeforeModel: headless,
@@ -1595,12 +1615,12 @@ function cmdRuleInit(flags, io) {
 function cmdRuleValidate(positionals, flags, seenFlags, io) {
   const targetPath = positionals[0];
   if (!targetPath) {
-    io.stderr('Usage: modulator rule validate <path> [--adapter <pi|dsh|opencode|opencode2|hermes>] [--repo <path>] [--json]\n');
+    io.stderr('Usage: modulator rule validate <path> [--adapter <pi|dsh|opencode|opencode2|hermes|claude-code>] [--repo <path>] [--json]\n');
     return 2;
   }
 
-  const adapter = resolveAdapterCapabilities(flags.adapter);
   const repoPath = seenFlags.has('repo') ? resolve(flags.repo) : null;
+  const adapter = resolveAdapterCapabilities(flags.adapter, repoPath);
   const packPath = repoPath ? resolve(repoPath, targetPath) : resolve(targetPath);
 
   const { value: pack } = readJsonFileStrict(packPath, 'Rule pack file');

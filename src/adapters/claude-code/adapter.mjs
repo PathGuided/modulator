@@ -48,6 +48,12 @@ export const CLAUDE_CODE_BUILT_IN_RULES = Object.freeze({
   'batch-calls': 'Claude Code hooks do not show which calls ran in one batch',
 });
 
+/** The bundled rules that this adapter turns off itself, with the reason. A second look alone does not turn on the first review. */
+export const claudeCodeDisabledRules = ({ review }) => ({
+  ...CLAUDE_CODE_BUILT_IN_RULES,
+  ...(review ? {} : { 'fresh-self-review': 'no reviewer is set; CLAUDE_MODULATOR_REVIEW_MODEL turns it on' }),
+});
+
 // Claude Code replaces a hook text over 10,000 characters with a file reference.
 export const MAX_CONTEXT_CHARS = 9500;
 

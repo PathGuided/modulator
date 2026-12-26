@@ -1,0 +1,48 @@
+{
+  "planHash": "80f12e52f72898935278f088ef8762746712a4dabd73b533e8b45730ef46f2af",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.002189214,
+      "elapsedMs": 19735
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.0017974459999999999,
+      "elapsedMs": 17609
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPP",
+      "usd": 0.0014418234999999998,
+      "elapsedMs": 64523
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPP",
+      "usd": 0.0012422015,
+      "elapsedMs": 55422
+    }
+  ],
+  "finding": "All exports passed with and without references. Savings fell below 25% for both models on the fresh files.",
+  "next": "Keep profiles unchanged. Retain literal editing and keep references optional. Neither model replicated the registered efficiency gain.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Correct exports 8 to 8. Cost per pass savings 17.9%. 6 cheaper joint passes and 0 lost passes. Efficiency threshold missed.",
+      "next": "Keep profiles unchanged. Retain literal editing and keep references optional. Neither model replicated the registered efficiency gain."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Correct exports 8 to 8. Cost per pass savings 13.8%. 6 cheaper joint passes and 0 lost passes. Efficiency threshold missed.",
+      "next": "Keep profiles unchanged. Retain literal editing and keep references optional. Neither model replicated the registered efficiency gain."
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "replication",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Human factors and material requirements planning",
+  "mechanism": "Use progressive disclosure to show product names and cache state while the scheduler alone traverses the build graph.",
+  "hypothesis": "The tool increases complete correct outcomes or lowers cost per accepted outcome without losing a previously correct result.",
+  "trigger": "When prerequisites only determine how to fulfill a request, not what is requested.",
+  "arms": {
+    "control": "Submit the exact set of targets to build, including every required prerequisite. The scheduler runs exactly what you list.",
+    "tool": "Submit only the products requested by the user. The scheduler expands your choices into all required build targets, skipping cached branches."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "replica-orchard",
+    "replica-pressroom",
+    "replica-dockyard",
+    "replica-quarry",
+    "replica-courthouse",
+    "replica-showroom",
+    "replica-notebook",
+    "replica-soundstage",
+    "replica-verifier",
+    "replica-replays",
+    "replica-mailroom",
+    "replica-terrain"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 71047,
+  "settings": "OpenRouter Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, 8000 tokens per call, fresh conversations. Up to four concurrent jobs in assignment order. No retries. Stop dispatch on error, wrong route, unverified billing or budget risk.",
+  "budgetUsd": 0.16,
+  "source": "Base b508c4d. Use research/interventions/product-catalog/screen.mjs (SHA-256 964b8c7bf8113b41c4ec5576721efe00d496e0fa0bd7b4599c192d1b202cab13) and replication.mjs (29e7b75a58f155f04d22175801d9cdc66a4e3f6f07500db34bfe5d3ac47d0b89). Use messages(task, arms[arm]), compile(task, text, arm) if exported and grade(task, compiled or text). Both task sets frozen before the pilot.",
+  "outcome": "Exact scheduled action set against separately specified targets. P for accepted, F for valid wrong, I for invalid, C for cutoff. Charge all attempts. Report each model separately.",
+  "criteria": {
+    "minNetGains": 5,
+    "minImprovedTasks": 5,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Run both phases on both routes to expose regressions. Assess each route independently. Require zero losses, at least 11/12 tool passes and either registered accuracy criteria or at least 25% lower cost per pass with 10 cheaper joint passes. Also report completion under the fixed cap separately if at least 5 misses become passes including cutoffs with no higher cost per pass. Require the same endpoint in both phases for a replicated benefit. Reserve registry advancement for accuracy criteria. Leave interrupted phases unscored.",
+  "limits": "This changes graph visibility and the scheduler together. It cannot isolate their effects or establish superiority to existing build systems. One draw per task and arm. Fixtures share a task format. Provider revisions can change. Development study only. No automatic deployment."
+}

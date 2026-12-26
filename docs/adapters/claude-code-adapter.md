@@ -128,6 +128,8 @@ A `CLAUDE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them 
 
 If you raise the review time limit, also raise the `timeout` of the `Stop` hook. It must cover both reviews and the witness check. Set `CLAUDE_MODULATOR_STOP_TIMEOUT_SECONDS` to the same number.
 
+`modulator explain --adapter claude-code` shows the rules that apply with the variables in your shell. It does not read the `env` block of a Claude Code settings file.
+
 ## Isolated review and second look
 
 Reviews are off by default because each one starts a model and costs money or quota. To review each build with a second model as well:
@@ -241,4 +243,4 @@ Each hook starts a new Node.js process and replays the saved session. On an idle
 - One headless session (`claude -p`, 2.1.358, macOS) with the generated settings obeyed the denied search, ran the tests, and passed a real `claude` review from the `Stop` hook.
 - [`test/claude-code-witness.test.mjs`](../../test/claude-code-witness.test.mjs) does the same for the witness check, with stand-ins for `pi` and `claude`. The real `claude` 2.1.358 also ran as the witness program against a local stand-in for the API, and could write and run a probe.
 
-Not verified: a witness check with a live model, the interactive terminal UI, the desktop and IDE surfaces, Windows, a live compaction, a live finish refusal, and a live `pi` reviewer. `modulator explain` and the package exports do not know this adapter yet, so load it by path.
+Not verified: a witness check with a live model, the interactive terminal UI, the desktop and IDE surfaces, Windows, a live compaction, a live finish refusal, and a live `pi` reviewer.

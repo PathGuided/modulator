@@ -270,7 +270,9 @@ function startScreen(t, runner, terminal, timeoutMs, options = {}) {
   const { root } = fixture;
   writeFileSync(join(root, 'checkpoints.json'), JSON.stringify({ rule_id: 'batch-calls', checkpoints: [{ checkpoint_id: 'one' }] }));
   const command = join(root, 'command.sh');
-  writeFileSync(command, '#!/bin/sh\necho $$ >> "$TEST_DIR/commands"\nexec sleep 30\n', { mode: 0o755 });
+  writeFileSync(command, '#!/bin/sh\n[ "$1" = warm-up ] && exit\necho $$ >> "$TEST_DIR/commands"\nexec sleep 30\n', { mode: 0o755 });
+  // macOS checks a new script at its first start, which can take longer than a short time limit.
+  execFileSync(command, ['warm-up']);
   const run = start(fixture, terminal, [
     SCREEN_SCRIPT, '--checkpoints', 'checkpoints.json', '--out-json', 'report.json',
     ...(runner === 'pi'

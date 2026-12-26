@@ -79,13 +79,27 @@ export function mapCompletionFindingsToV2(findings) {
   });
 }
 
+/**
+ * Parse JSON that a model wrote. Models quote code in it and escape characters that JSON does not let them escape,
+ * such as \` or \d. Such a backslash stays in the text. Any other error throws.
+ */
+export function parseModelJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const repaired = text.replace(/\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})|\\/g, (match) => match === '\\' ? '\\\\' : match);
+    if (repaired === text) throw error;
+    return JSON.parse(repaired);
+  }
+}
+
 function parseFinalMessage(message) {
   if (message.stopReason !== 'stop' || !Array.isArray(message.content) ||
       message.content.some(b => b?.type === 'toolCall')) return null;
   const text = message.content.filter(b => b?.type === 'text').map(b => b.text).join('\n').trim();
   const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
   try {
-    return JSON.parse(fence?.[1] ?? text);
+    return parseModelJson(fence?.[1] ?? text);
   } catch {
     return null;
   }

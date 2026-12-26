@@ -1,0 +1,27 @@
+{
+  "planHash": "fb0e9a7356717d60e3a57eda5af601990eec1251265debac525bf293bdc66dc6",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "replay",
+      "marks": "PFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "combined",
+      "marks": "PFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "full",
+      "marks": "PPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "Replay alone detected none of four unfamiliar faults. Adding bundle-source to router-peers detected one. All ten tickets together detected all four and accepted the clean generator.",
+  "next": "Use reduced checks for early feedback only. Retain the complete declared checks for acceptance."
+}

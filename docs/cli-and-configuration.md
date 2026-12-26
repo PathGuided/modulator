@@ -86,7 +86,7 @@ modulator facts --json
 
 To hold a finish until a command has passed on the files you name, start from the example in [Require a command after editing files](../packs/README.md#require-a-command-after-editing-files).
 
-Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2|hermes`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
+Scaffold a starter team pack, stamp its canonical SHA-256 digest after editing, and validate it against the JSON schema, trusted registry, adapter capability profile (`--adapter pi|dsh|opencode|opencode2|hermes|claude-code`), privilege boundary, generalizability lint, and repository-level rule ID collisions:
 
 ```sh
 modulator rule init --repo . --id my-team
@@ -164,7 +164,7 @@ All adapters read `.modulator/config.json` independently of `.modulator/pack.jso
 }
 ```
 
-Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
+Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes|claude-code>` (or `/modulator explain` inside Pi) to inspect the effective rules after config and pack resolution.
 
 ## Unresolved checks in Pi
 
@@ -230,9 +230,9 @@ Any choice of stacks replaces detection: a `stacks` list in the config (even an 
 
 ## Environment variables and CLI flags
 
-Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, and `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
+Shared `MODULATOR_*` environment variables work across the `modulator` CLI, Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code and OpenCode. Harness-prefixed variables (`PI_MODULATOR_*`, `DSH_MODULATOR_*`, `HERMES_MODULATOR_*`, `OPENCODE_MODULATOR_*`, and `CLAUDE_MODULATOR_*` for the [Claude Code hooks](adapters/claude-code-adapter.md)) override the shared variables when you want different settings per host. A prefixed variable that is set to an empty value also replaces the shared one. OpenCode 1.x and 2.x (`opencode2`) both read `OPENCODE_MODULATOR_*`.
 
-In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
+In a shell, `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code>` reads the stack, disabled-rule and storage variables of the named adapter. `--stack` replaces the stack variable. Either source adds to `stacks` in `.modulator/config.json`. Without any of them, it shows the [automatic stack packs](#automatic-stack-packs).
 
 The `trust`, `records` and `scorecard` commands use Pi's storage variables. For example, `PI_MODULATOR_STATE_DIR` takes precedence over `MODULATOR_STATE_DIR`. Use `--state-dir` to change the default folder. A separate trust-store or records variable such as `PI_MODULATOR_TRUST_STORE` or `MODULATOR_RECORDS_DIR` still overrides that default.
 
@@ -383,7 +383,7 @@ Claude Code sessions [do the same](adapters/claude-code-adapter.md#after-a-compa
 
 ### Project checks at start
 
-In Pi and DSH, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
+In Pi, DSH and OpenCode, `environment-facts` also tells the model which checks the project's files show, so it does not have to look for them. For example:
 
 ```text
 node v24.9.0; git clean on main
@@ -402,7 +402,8 @@ Makefile targets: check
 | `mix.exs` | `mix test` |
 | `Makefile` | Names of targets, chosen like script names |
 
-- Modulator reads these files and runs nothing. It does not know whether the tools are installed or the checks pass. It never shows the commands inside a script.
+- In standalone OpenCode, Modulator runs `node --version` on the project’s `PATH` and omits the version if it cannot read it.
+- Modulator reads these files without running the checks. It does not know whether the tools are installed or the checks pass. It never shows the commands inside a script.
 - In a subfolder, it uses the nearest file of each kind that has a check, up to the root of the checkout, and shows where it is, as in `../../package.json`. It does not look in folders below the one where the session starts.
 - The facts are at most 640 bytes, with up to six names per file. A file over 256 KiB, a link that leaves the checkout, or a name that is longer than 32 characters or has characters other than letters, digits, `_`, `-` and `:` is skipped. If reading takes more than 400 ms, no checks are listed.
 - The list is made once, at the start. If you change these files during the session, it stays as it was.

@@ -1,0 +1,47 @@
+{
+  "id": "build-columns",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Progressive disclosure in agent interfaces",
+  "mechanism": "Give both arms the same selector, row list, read, preview and export actions. Start the tool arm with the Casework column summary instead of the entire inventory.",
+  "hypothesis": "Hiding repeated records until requested will lower cost per correct export without losing passes. Tasks requiring a row relationship may cost more.",
+  "trigger": "One literal setting change across an existing inventory.",
+  "arms": {
+    "control": "Start with all rows.",
+    "tool": "Start with a column summary. Values may be omitted. It does not show which values occur together."
+  },
+  "primary": [
+    "control",
+    "tool"
+  ],
+  "tasks": [
+    "router-peers",
+    "banner-theme",
+    "session-policy",
+    "metrics-sink",
+    "reader-buffer",
+    "vendor-sync",
+    "calendar-format",
+    "image-resize",
+    "bundle-source",
+    "notify-window"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 29494,
+  "settings": "OpenRouter Meta and Tencent respectively with no fallback. Fresh chat per assignment, temperature 0.3, low reasoning, max 4096 tokens per turn, up to four turns. Four concurrent assignments in schedule order. No retries. Stop dispatch on transport, route, billing, runner or budget error.",
+  "budgetUsd": 0.16,
+  "source": "Modulator b51b99e catalog-fixtures.mjs and build.mjs catalogBuild committed alongside this plan. Casework 9eb6591 columns and edit. Both arms can request the full numbered table. The harness retains only column data and omission counts from the summary.",
+  "outcome": "Exact final JSON array after export. P correct, F wrong export, I no export within four turns, C generation cutoff. Count every charged call. Report selector use, lost passes, time and cost per pass per route.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Assess separately by model. Accuracy follows registry criteria. Efficiency requires at least 9/10 tool passes, zero lost passes, at least eight cheaper joint passes and 25% lower cost per pass. A positive screen warrants independent replication only. Leave interrupted runs unscored.",
+  "limits": "Small synthetic JSON file builds with fixed action menus, no shell, scripting, open-ended tool discovery or repository navigation. No hidden tasks. One draw. Prompt length differs. The agent authorizes export and the harness executes. No automatic profile activation. A different task set and turn cap preclude direct comparisons to build-preview."
+}
