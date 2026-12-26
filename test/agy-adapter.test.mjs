@@ -1,0 +1,183 @@
+// Run one case with node --test --test-name-pattern="<name>" test/agy-adapter.test.mjs
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { buildAgyAdapterCapabilities, HOOK_PATH, readAgyPayload } from '../src/adapters/agy/index.mjs';
+import { readClaudeCall, readClaudeResult } from '../src/adapters/claude-code/observations.mjs';
+import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
+import { createTrustStore } from '../src/packs/index.mjs';
+
+// Settings of the machine that runs the tests must not reach the hook.
+const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:CLAUDE_|AGY_|MODULATOR_|GIT_)/.test(name)));
+
+const GOOD = 'export const answer: number = 1;\n';
+const BAD = "export const answer: number = 'one';\n";
+const FILES = {
+  'package.json': JSON.stringify({ name: 'fixture', type: 'module', devDependencies: { typescript: '^5.9.0' }, scripts: { typecheck: 'tsc --noEmit' } }),
+  'tsconfig.json': '{"compilerOptions":{"strict":true},"include":["src"]}',
+  'src/app.ts': GOOD,
+};
+
+/** Send the hook events of one `agy` 1.6.4 conversation in a real Git checkout. */
+function createSession(t, { files = FILES, env = {} } = {}) {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'agy-adapter-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
+  const repo = join(outer, 'repo');
+  const stateDir = join(outer, 'state');
+  const write = (path, text) => {
+    mkdirSync(join(repo, path, '..'), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  };
+  for (const [path, text] of Object.entries(files)) write(path, text);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, env: BASE_ENV });
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+
+  let calls = 0;
+  const session = {
+    repo, stateDir,
+    async hook(hookEventName, fields = {}) {
+      const child = spawn(process.execPath, [HOOK_PATH], {
+        cwd: outer, // `agy` starts hooks in the plugin folder.
+        env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', AGY_MODULATOR_ROLE: 'build', ...env },
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+      child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+      child.stdin.end(JSON.stringify({
+        conversationId: 'main-1', rootConversationId: 'main-1', workspacePaths: [repo], cwd: repo, modelName: 'some-model', hookEventName, ...fields,
+      }));
+      assert.equal(await new Promise((done) => child.once('close', done)), 0, stderr);
+      assert.equal(stderr, '');
+      return JSON.parse(stdout);
+    },
+    start: () => session.hook('SessionStart'),
+    stop: (fields) => session.hook('Stop', { terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false, error: '', ...fields }),
+    /** The texts that the model gets with its next request. */
+    async notes(fields) { return textsOf(await session.hook('PreInvocation', { invocationNum: 1, initialNumSteps: 3, ...fields })); },
+    async call(name, args, { result = '', error = '', apply, ...fields } = {}) {
+      const toolCall = { id: `call_${++calls}`, name, args };
+      const before = await session.hook('PreToolUse', { toolCall, stepIdx: calls, ...fields });
+      if (before.decision === 'deny') return before;
+      apply?.();
+      return session.hook('PostToolUse', { toolCall, stepIdx: calls, result, error, ...fields });
+    },
+    edit: (path, text, fields) => session.call('edit_file', { Path: join(repo, path), Target: 'x', Replacement: 'y' },
+      { result: 'Made 1 replacement.', apply: () => write(path, text), ...fields }),
+    run: (CommandLine, code) => session.call('run_command', { CommandLine, WaitMsBeforeAsync: 5000 },
+      { result: `Command exited with code ${code}.\n\nNo output from the command.` }),
+  };
+  return session;
+}
+
+const textsOf = ({ injectSteps = [] }) => injectSteps.map((step) => step.systemMessage.systemMessage);
+
+describe('agy payloads', () => {
+  const read = (result) => {
+    const event = readAgyPayload({
+      conversationId: 'a', hookEventName: 'PostToolUse', cwd: '/p', result, toolCall: { id: '1', name: 'run_command', args: { CommandLine: 'npm test' } },
+    });
+    const { exitCode, isError, cancelled, cut, text } = readClaudeResult(event, readClaudeCall(event, '/p'));
+    return { exitCode, isError, cancelled, cut: Boolean(cut), text, problem: Boolean(event.problem) };
+  };
+
+  it('reads the exit code of a command, also from cut output and after a background run', () => {
+    const plain = { isError: false, cancelled: false, cut: false, problem: false };
+    assert.deepEqual(read('Command exited with code 0.\n\nCommand output:\nfine\r\n'), { ...plain, exitCode: 0, text: 'fine\n' });
+    assert.deepEqual(read('Duration: 12s\nCommand exited with code 4.\n\nCommand output:\nslept\r\n'), { ...plain, exitCode: 4, isError: true, text: 'slept\n' });
+    assert.deepEqual(read("The tool's output was truncated due to being too long. You can find the full output in a file at file:///o.txt.\n\n" +
+      'Here is a preview with the middle of the output truncated:\nCommand exited with code 0.\n\nCommand output:\n1\r\n2\r\n'),
+    { ...plain, exitCode: 0, cut: true, text: '1\n2\n' });
+  });
+
+  it('proves nothing from a cancelled command or a result without an exit code', () => {
+    const { text, ...cancelled } = read('Command was terminated by signal or canceled.\n\nNo output from the command.');
+    assert.deepEqual(cancelled, { exitCode: null, isError: false, cancelled: true, cut: false, problem: false });
+    // Only the first line is the result. A command can print the same words.
+    const { exitCode, problem } = read('Finished.\nCommand exited with code 0.\n');
+    assert.deepEqual({ exitCode, problem }, { exitCode: null, problem: true });
+  });
+
+  it('refuses a capability that the hooks do not have', () => {
+    assert.throws(() => buildAgyAdapterCapabilities({ capabilities: { change_output: true } }), /Antigravity CLI adapter cannot enable/);
+  });
+});
+
+describe('agy hook process', { concurrency: 4 }, () => {
+  it('holds a finish until the typecheck passes on the current code', async (t) => {
+    const session = createSession(t);
+    assert.match(textsOf(await session.start()).join(), /typecheck/);
+    await session.edit('src/app.ts', BAD);
+    const held = await session.stop();
+    assert.deepEqual(Object.keys(held), ['decision', 'reason']);
+    assert.equal(held.decision, 'continue');
+    assert.match(held.reason, /ts-typecheck-before-finish/);
+
+    await session.run('npm run typecheck', 2);
+    await session.edit('src/app.ts', GOOD.replace('1', '2'));
+    assert.equal((await session.stop({ continuationActive: true })).decision, 'continue', 'a failed typecheck does not count');
+    await session.run('npm run typecheck', 0);
+    assert.deepEqual(await session.stop({ continuationActive: true }), {});
+  });
+
+  it('waits for a check in the background, and does not hold a cancelled turn', async (t) => {
+    const session = createSession(t);
+    await session.start();
+    await session.edit('src/app.ts', GOOD.replace('1', '2'));
+    const toolCall = { id: 'slow', name: 'run_command', args: { CommandLine: 'npm run typecheck', WaitMsBeforeAsync: 500 } };
+    await session.hook('PreToolUse', { toolCall });
+    assert.deepEqual(await session.stop({ fullyIdle: false }), {});
+    assert.deepEqual(await session.stop({ terminationReason: 'USER_CANCELED' }), {});
+    await session.hook('PostToolUse', { toolCall, error: '', result: 'Duration: 9s\nCommand exited with code 0.\n\nNo output from the command.' });
+    assert.deepEqual(await session.stop(), {});
+    await session.edit('src/app.ts', BAD);
+    assert.equal((await session.stop()).decision, 'continue', 'the skipped stops did not end the checks');
+  });
+
+  it('gives a reminder about a failed edit once, with the next request of the same conversation', async (t) => {
+    const session = createSession(t);
+    await session.start();
+    await session.edit('src/app.ts', GOOD, { result: '', error: 'target content not found in the file; the Target must exactly match existing file text, including whitespace' });
+    assert.deepEqual(await session.notes({ conversationId: 'other' }), []);
+    const notes = await session.notes();
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /answer: number = 1/, 'it shows the current text');
+    assert.deepEqual(await session.notes(), []);
+  });
+
+  it('counts the edits of a subagent, and never holds the subagent itself', async (t) => {
+    const session = createSession(t);
+    await session.start();
+    await session.edit('src/app.ts', BAD, { conversationId: 'sub-1' });
+    assert.deepEqual(await session.stop({ conversationId: 'sub-1' }), {});
+    assert.equal((await session.stop()).decision, 'continue');
+  });
+
+  it('refuses a call that a team rule forbids', async (t) => {
+    const rule = {
+      id: 'no-generated', pack: 'team', description: 'Protect generated files.',
+      when: { event: 'tool_call', role: 'build', tool: ['edit', 'write'], path: 'generated/**', detector: 'always' },
+      do: { refuse: 'Generated file.' },
+    };
+    const pack = { schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'team-pack', layer: 'team', version: '1.0.0', owner: 'team', description: 'Team.', rules: [rule] };
+    const session = createSession(t, { files: { ...FILES, '.modulator/pack.json': JSON.stringify(pack) } });
+    createTrustStore({ stateDir: session.stateDir }).approve({ repoPath: session.repo, pack });
+    await session.start();
+    const answer = await session.call('write_file', { Path: join(session.repo, 'generated/api.ts'), Content: 'x' });
+    assert.deepEqual(Object.keys(answer), ['decision', 'reason']);
+    assert.equal(answer.decision, 'deny');
+    assert.match(answer.reason, /Generated file/);
+  });
+
+  it('says why a wrong setting stops the work, and denies calls', async (t) => {
+    const session = createSession(t, { env: { AGY_MODULATOR_ROLE: 'nurse', MODULATOR_ROLE: 'build' } });
+    assert.match(textsOf(await session.start()).join(), /Invalid AGY_MODULATOR_ROLE "nurse"/);
+    assert.equal((await session.run('ls', 0)).decision, 'deny');
+  });
+});
