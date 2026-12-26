@@ -1,0 +1,33 @@
+{
+  "planHash": "8f1c87c5ad325f0f072a892eb1eca8a9663ae7e25b90bbbdcec6184a0efb8194",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "original",
+      "marks": "PFF",
+      "usd": 0.2001
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "answered",
+      "marks": "PFF",
+      "usd": 0.1681
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "voted",
+      "marks": "FPP",
+      "usd": 0.1802
+    }
+  ],
+  "byModel": {
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "From the specification with voted readings two of three builds were accepted, from the original one of three, and from the one with the reference solution's readings one of three. Held by the rule in the plan: one more accepted build, where two were required. All six builds that had settled readings copy the field from the nested object, as the note says. Two of the three original builds did so too. The six earlier builds of this model whose failure was traced had all copied it from the top level, in sessions run with other harness settings, so the sentence left less to gain here than those sessions suggested. The three rejected builds with settled readings fail on rules the notes do not mention: two give a supported capability a reason text where the specification says null, one of them after reaching the 40-minute limit, and two fail the check on collection after a failed write, one of them also the check on the state folder. One original build fails two collection checks as well. A build cost $0.048 to $0.063, one original build $0.084; the list call cost $0.008 and the three votes $0.012.",
+      "next": "Do not repeat this on the same task with accepted builds as the measure: with two of three original builds already reading the sentence as its author meant, a difference would need about thirty builds per arm. The usable part is the list. One call names the sentences, a builder follows a reading that is stated for it, and three other models agree on the author's reading for the sentence that mattered here, though not for every sentence."
+    }
+  },
+  "finding": "Builds followed the settled readings, six of six, and accepted builds did not clearly rise: two of three with readings voted by three other models, one of three with the reference solution's readings, one of three from the original specification. Held by the rule in the plan.",
+  "next": "Do not repeat this on the same task with accepted builds as the measure: with two of three original builds already reading the sentence as its author meant, a difference would need about thirty builds per arm. The usable part is the list. One call names the sentences, a builder follows a reading that is stated for it, and three other models agree on the author's reading for the sentence that mattered here, though not for every sentence."
+}
