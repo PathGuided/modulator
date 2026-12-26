@@ -53,7 +53,7 @@ export function inspect(task,ranges) {
   // Independently paint every local run onto a UTC day for the grading oracle.
   const actual=new Set();
   for (const [start,n] of intervals) {
-    for(let m=start;m<start+n;m++) if (m%5===0) actual.add(((m-offset)/5+288)%288);
+    for(let m=start;m<start+n;m++) if ((m-offset)%5===0) actual.add(((m-offset)/5+288)%288);
   }
   const errors=proposal.filter((on,i)=>actual.has(i)!==on).length;
   return {mark:errors?'F':'P',errors,scan:check('scan'),bound:check('bound')};

@@ -4,7 +4,15 @@ The [contrastive case study](../contrastive-cases/README.md) saw every model cho
 
 [Boundary value analysis](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf#page=40) motivates testing a change in behavior at the transition. Here an agent sees four legacy UTC observations before translating local scheduling rules. Compare the exact four cutoff times with four observations half an hour inside the same behavioral regions. Both prompts have the same text length and run/skip labels. No model chooses the examples. Seeing a cutoff could resolve an endpoint ambiguity, or the model could misinterpret a single observation as the beginning of an entire run.
 
-## Hold on both routes
+## From examples to verification
+
+The prompt experiment below found no additional passes. The follow-ups use schedule boundaries to check files directly.
+
+1. A [trusted transition count](transition-count.md) lets a checker verify a schedule by inspecting both sides of each proposed change.
+2. The [number of configured run windows](transition-bound.md) supplies a cheaper upper bound. When proposed changes leave room for additional transitions, the checker falls back to a scan.
+3. The [live verification studies](confidence.md) compare that checker with a scan on files from Ember and Flash. They separately test whether asking for confidence affects the files.
+
+## Hold boundary examples on both routes
 
 The [48 recorded calls](trials/cutoffs/observations.json) cost $0.016710. The [scorecard](trials/cutoffs/result.json) shows the same passing tickets with either placement. Neither model reached the registered 25% savings target or gained two passes.
 

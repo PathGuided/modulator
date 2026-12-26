@@ -1,5 +1,6 @@
 // The verifier sees only k and the label service. No examination of source endpoints.
 export function verify(arm, candidate, k, lookup) {
+  if (!['bound', 'scan', 'unsafe'].includes(arm)) throw new Error('Unknown check');
   const n = candidate.length;
   const limit = 2*k;
   const scan = () => {

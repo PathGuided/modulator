@@ -1,6 +1,6 @@
 # Can a configured window count replace a transition count?
 
-**Advance to an integration study for sparse schedules.** The [earlier verifier](trials/transition-count/plan.json) required a trusted exact count of reference transitions. This [trial](trials/transition-bound/plan.json) used only the number of configured windows, available from the length of the configuration array with zero reference label reads. The verifier agreed with exhaustive equality on all 96,879 synthetic pairs. It saved 37.4% of reads across the eight correct daily schedules. Five of those schedules still required a complete scan.
+**Advance to an integration study for sparse schedules.** The [earlier verifier](transition-count.md) required a trusted exact count of reference transitions. This [trial](trials/transition-bound/plan.json) used only the number of configured windows, available from the length of the configuration array with zero reference label reads. The verifier agreed with exhaustive equality on all 96,879 synthetic pairs. It saved 37.4% of reads across the eight correct daily schedules. Five of those schedules still required a complete scan.
 
 ## Why the fallback matters
 
@@ -26,4 +26,4 @@ The 87.0% reduction on faulty daily files depends on the fault mix. Single-minut
 
 The guarantee requires a stable binary union of contiguous windows and an accurate or conservative upper bound for that same configuration version. A missing rule or a pause within a window can make the bound too low. The verifier scans local candidates, and the grader separately paints each window onto a bitmap. Neither activity is charged as a service query. Where actual endpoints are accessible, compare local merging or direct rendering with this method before adoption. A useful next measurement is the fraction of correct real schedules that reach the bound, alongside service and local processing time.
 
-Run `node transition-bound.mjs --check` in this directory to regenerate measurements and compare them with the saved decision, scores and counts. The [verifier and fixtures](transition-bound.mjs) run offline with no model calls.
+Run `node transition-bound.mjs --check` in this directory to regenerate measurements and compare them with the saved decision, scores and counts. The [verifier](window-check.mjs) and [fixtures](transition-bound.mjs) run offline with no model calls.
