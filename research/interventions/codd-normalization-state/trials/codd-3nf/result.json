@@ -138,7 +138,7 @@
         "costRatioVsSync": 0.9453104937273513
       },
       "decision": "hold",
-      "finding": "Passing stateful engines out of 10 were 9 (direct), 9 (synchronize-caches-advice), and 9 (codd-3nf-projection), at 0.95x cost per pass vs synchronize-caches-advice (retained denormalized caches: 10 -> 10 -> 0).",
+      "finding": "Passing stateful engines out of 10 were 9 (direct), 9 (synchronize-caches-advice), and 9 (codd-3nf-projection), at 0.95x cost per pass vs synchronize-caches-advice (v1 cache markers among assessed replies 10/10 -> 10/10 -> 0/10).",
       "next": "Test Codd 3NF state-normalization guidance on multi-file repositories and larger stateful services."
     },
     "tencent/hy4.1-flash": {
@@ -191,7 +191,7 @@
         "costRatioVsSync": 0.5909606728526919
       },
       "decision": "retire",
-      "finding": "Passing stateful engines out of 10 were 4 (direct), 4 (synchronize-caches-advice), and 6 (codd-3nf-projection), at 0.59x cost per pass vs synchronize-caches-advice (retained denormalized caches: 10 -> 10 -> 1).",
+      "finding": "Passing stateful engines out of 10 were 4 (direct), 4 (synchronize-caches-advice), and 6 (codd-3nf-projection), at 0.59x cost per pass vs synchronize-caches-advice (v1 cache markers among assessed replies 10/10 -> 10/10 -> 1/10).",
       "next": "Do not inject Codd 3NF state-normalization instructions on this route."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -244,7 +244,7 @@
         "costRatioVsSync": 1.0758032700115319
       },
       "decision": "retire",
-      "finding": "Passing stateful engines out of 10 were 7 (direct), 10 (synchronize-caches-advice), and 9 (codd-3nf-projection), at 1.08x cost per pass vs synchronize-caches-advice (retained denormalized caches: 6 -> 10 -> 1).",
+      "finding": "Passing stateful engines out of 10 were 7 (direct), 10 (synchronize-caches-advice), and 9 (codd-3nf-projection), at 1.08x cost per pass vs synchronize-caches-advice (v1 cache markers among assessed replies 6/7 -> 10/10 -> 1/9).",
       "next": "Do not inject Codd 3NF state-normalization instructions on this route."
     },
     "mistralai/mistral-5-nano": {
@@ -297,7 +297,7 @@
         "costRatioVsSync": 0.8835888058333714
       },
       "decision": "retire",
-      "finding": "Passing stateful engines out of 10 were 9 (direct), 8 (synchronize-caches-advice), and 8 (codd-3nf-projection), at 0.88x cost per pass vs synchronize-caches-advice (retained denormalized caches: 9 -> 8 -> 0).",
+      "finding": "Passing stateful engines out of 10 were 9 (direct), 8 (synchronize-caches-advice), and 8 (codd-3nf-projection), at 0.88x cost per pass vs synchronize-caches-advice (v1 cache markers among assessed replies 9/9 -> 8/8 -> 0/8).",
       "next": "Do not inject Codd 3NF state-normalization instructions on this route."
     }
   },

@@ -108,7 +108,6 @@ export function extractSubmittedJs(text) {
     if (/\bfunction\b|=>/.test(blocks[i])) return blocks[i];
   }
   if (blocks.length > 0) return blocks[blocks.length - 1];
-  if (/\bfunction\s+[A-Za-z0-9_$]+\s*\(/.test(raw)) return raw;
   return null;
 }
 

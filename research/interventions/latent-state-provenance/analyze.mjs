@@ -103,7 +103,7 @@ export function analyze(log, trialId = 'provenance-slice') {
   const finalResult = {
     ...card,
     byModel,
-    finding: 'Compact zero-LLM ES6 Proxy prior-write provenance tests whether ~180-token upstream write histories overcome delayed observability (nu >= 10) on ~210-line undocumented-helper legacy codebases.',
+    finding: 'Compact zero-LLM ES6 Proxy prior-write provenance tests whether up to six prior writes overcome delayed observability (nu >= 10) on ~210-line undocumented-helper legacy codebases.',
     next: 'Test selective Proxy provenance emission in multi-file integration test harnesses.',
   };
 

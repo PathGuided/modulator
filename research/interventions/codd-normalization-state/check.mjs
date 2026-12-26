@@ -13,6 +13,10 @@ import {
 } from './tasks.mjs';
 
 assert.equal(TASKS.length, 10, 'Expected 10 Codd 3NF state-normalization tasks');
+// The plan requires fenced JavaScript even when the function is correct.
+const sample = TASKS[0];
+assert.equal(gradeCoddSubmission(sample.id, sample.oracleCode).mark, 'I', 'Reject unfenced oracle code');
+
 const seen = new Set();
 
 for (const task of TASKS) {

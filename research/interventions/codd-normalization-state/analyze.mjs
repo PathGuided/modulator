@@ -44,6 +44,10 @@ export function analyze(log, trialId = 'codd-3nf') {
     }
 
     const armRows = name => rows.filter(r => r.arm === name);
+    const cacheRate = name => {
+      const assessed = armRows(name).filter(r => typeof r.keptCaches === 'boolean');
+      return `${count(assessed, r => r.keptCaches)}/${assessed.length}`;
+    };
     const direct = summarizeArm(armRows('direct'));
     const syncAdvice = summarizeArm(armRows('synchronize-caches-advice'));
     const codd3nf = summarizeArm(armRows('codd-3nf-projection'));
@@ -90,7 +94,7 @@ export function analyze(log, trialId = 'codd-3nf') {
         costRatioVsSync,
       },
       decision,
-      finding: `Passing stateful engines out of 10 were ${direct.passes} (direct), ${syncAdvice.passes} (synchronize-caches-advice), and ${codd3nf.passes} (codd-3nf-projection), at ${ratioTxt} cost per pass vs synchronize-caches-advice (retained denormalized caches: ${direct.keptDenormCaches} -> ${syncAdvice.keptDenormCaches} -> ${codd3nf.keptDenormCaches}).`,
+      finding: `Passing stateful engines out of 10 were ${direct.passes} (direct), ${syncAdvice.passes} (synchronize-caches-advice), and ${codd3nf.passes} (codd-3nf-projection), at ${ratioTxt} cost per pass vs synchronize-caches-advice (v1 cache markers among assessed replies ${cacheRate('direct')} -> ${cacheRate('synchronize-caches-advice')} -> ${cacheRate('codd-3nf-projection')}).`,
       next: decision === 'advance'
         ? 'Recommend Codd 3NF single-source-of-truth projection when extending stateful in-memory engines with small-N collections and cascading invariants.'
         : decision === 'retire'

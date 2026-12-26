@@ -12,6 +12,10 @@ import {
 } from './tasks.mjs';
 
 assert.equal(TASKS.length, 10, 'Expected 10 legacy delayed-observability tasks');
+// The plan requires fenced JavaScript even when the function is correct.
+const sample = TASKS[0];
+assert.equal(gradeProvenanceSubmission(sample.id, sample.oracleCode).mark, 'I', 'Reject unfenced oracle code');
+
 const seen = new Set();
 
 for (const task of TASKS) {
@@ -58,7 +62,7 @@ for (const task of TASKS) {
   const tstarPrompt = buildProvenancePrompt(task.id, 'step-tstar-residual');
   const provPrompt = buildProvenancePrompt(task.id, 'compact-causal-provenance');
   const provenanceOnlyDeltaChars = provPrompt.length - tstarPrompt.length;
-  assert.ok(provenanceOnlyDeltaChars <= 1100, `${task.id}: provenance block too large (${provenanceOnlyDeltaChars} chars, > ~275 tokens)`);
+  assert.ok(provenanceOnlyDeltaChars <= 1100, `${task.id}: provenance block too large (${provenanceOnlyDeltaChars} chars)`);
   assert.ok(provPrompt.length / basePrompt.length <= 1.25, `${task.id}: full prompt ratio too large (${(provPrompt.length / basePrompt.length).toFixed(3)})`);
 
   // 6. Buggy code and step-t* band-aid decoy must both fail gradeProvenanceSubmission
