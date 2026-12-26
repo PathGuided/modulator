@@ -1,0 +1,253 @@
+{
+  "planHash": "e7d0550c83032954ec0303feda5fc52b32c6c94f627e650682d6165deac9d417",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFFFFFP",
+      "usd": 0.001588472,
+      "elapsedMs": 46736
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "multipattern-streaming-advice",
+      "marks": "FFFPFFFFFP",
+      "usd": 0.001859847,
+      "elapsedMs": 51528
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "aho-corasick-output-closure",
+      "marks": "PPPPFFPFFF",
+      "usd": 0.002229564,
+      "elapsedMs": 56368
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPPFFFFPP",
+      "usd": 0.0030826350000000002,
+      "elapsedMs": 78660
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "multipattern-streaming-advice",
+      "marks": "PFPPPPPFFP",
+      "usd": 0.002805512976,
+      "elapsedMs": 58574
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "aho-corasick-output-closure",
+      "marks": "PPPPFPPFPP",
+      "usd": 0.0036644652,
+      "elapsedMs": 70711
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPFPPPF",
+      "usd": 0.004990188,
+      "elapsedMs": 191949
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "multipattern-streaming-advice",
+      "marks": "PFPFFPPFFF",
+      "usd": 0.008067228,
+      "elapsedMs": 217016
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "aho-corasick-output-closure",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.006111348,
+      "elapsedMs": 153382
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 1,
+        "usd": 0.001588472,
+        "perPass": 0.001588472,
+        "outputClosureHazards": 5,
+        "chunkSplitHazards": 3,
+        "scaleBlowupHazards": 0,
+        "otherFunctionalHazards": 1,
+        "meanGatesPassed": 0.6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4664,
+        "outputTokens": 10144,
+        "reasoningTokens": 0,
+        "elapsedMs": 46736
+      },
+      "multipattern-streaming-advice": {
+        "passes": 2,
+        "usd": 0.001859847,
+        "perPass": 0.0009299235,
+        "outputClosureHazards": 7,
+        "chunkSplitHazards": 1,
+        "scaleBlowupHazards": 0,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 0.7,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 5794,
+        "outputTokens": 11794,
+        "reasoningTokens": 0,
+        "elapsedMs": 51528
+      },
+      "aho-corasick-output-closure": {
+        "passes": 5,
+        "usd": 0.002229564,
+        "perPass": 0.00044591279999999997,
+        "outputClosureHazards": 4,
+        "chunkSplitHazards": 1,
+        "scaleBlowupHazards": 0,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 1.6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11484,
+        "outputTokens": 13008,
+        "reasoningTokens": 0,
+        "elapsedMs": 56368,
+        "validGainsVsDirect": 5,
+        "allGainsVsDirect": 5,
+        "lossesVsDirect": 1,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 1,
+        "costRatioVsDirect": 0.2807180737211609
+      },
+      "decision": "advance",
+      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were 1 (direct), 2 (multipattern-streaming-advice), and 5 (aho-corasick-output-closure), at 0.28x cost per pass vs direct.",
+      "next": "Inject Aho-Corasick BFS failure-link and dictionary-suffix output-closure guidance on multi-pattern dictionary and streaming scan tasks."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 4,
+        "usd": 0.0030826350000000002,
+        "perPass": 0.0007706587500000001,
+        "outputClosureHazards": 3,
+        "chunkSplitHazards": 0,
+        "scaleBlowupHazards": 3,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 1.8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4650,
+        "outputTokens": 12875,
+        "reasoningTokens": 0,
+        "elapsedMs": 78660
+      },
+      "multipattern-streaming-advice": {
+        "passes": 7,
+        "usd": 0.002805512976,
+        "perPass": 0.000400787568,
+        "outputClosureHazards": 2,
+        "chunkSplitHazards": 0,
+        "scaleBlowupHazards": 1,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 2.3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 5820,
+        "outputTokens": 11446,
+        "reasoningTokens": 0,
+        "elapsedMs": 58574
+      },
+      "aho-corasick-output-closure": {
+        "passes": 8,
+        "usd": 0.0036644652,
+        "perPass": 0.00045805815,
+        "outputClosureHazards": 2,
+        "chunkSplitHazards": 0,
+        "scaleBlowupHazards": 0,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 2.4,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11780,
+        "outputTokens": 13742,
+        "reasoningTokens": 0,
+        "elapsedMs": 70711,
+        "validGainsVsDirect": 4,
+        "allGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 1,
+        "costRatioVsDirect": 0.5943722172751558
+      },
+      "decision": "advance",
+      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were 4 (direct), 7 (multipattern-streaming-advice), and 8 (aho-corasick-output-closure), at 0.59x cost per pass vs direct.",
+      "next": "Inject Aho-Corasick BFS failure-link and dictionary-suffix output-closure guidance on multi-pattern dictionary and streaming scan tasks."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.004990188,
+        "perPass": 0.0006237735,
+        "outputClosureHazards": 0,
+        "chunkSplitHazards": 0,
+        "scaleBlowupHazards": 2,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 2.8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4614,
+        "outputTokens": 39970,
+        "reasoningTokens": 31334,
+        "elapsedMs": 191949
+      },
+      "multipattern-streaming-advice": {
+        "passes": 4,
+        "usd": 0.008067228,
+        "perPass": 0.002016807,
+        "outputClosureHazards": 2,
+        "chunkSplitHazards": 0,
+        "scaleBlowupHazards": 4,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 5754,
+        "outputTokens": 65213,
+        "reasoningTokens": 54318,
+        "elapsedMs": 217016
+      },
+      "aho-corasick-output-closure": {
+        "passes": 9,
+        "usd": 0.006111348,
+        "perPass": 0.0006790386666666666,
+        "outputClosureHazards": 0,
+        "chunkSplitHazards": 0,
+        "scaleBlowupHazards": 1,
+        "otherFunctionalHazards": 0,
+        "meanGatesPassed": 2.9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11394,
+        "outputTokens": 46940,
+        "reasoningTokens": 36103,
+        "elapsedMs": 153382,
+        "validGainsVsDirect": 2,
+        "allGainsVsDirect": 2,
+        "lossesVsDirect": 1,
+        "validNetGainsVsDirect": 1,
+        "validGainsVsAdvice": 6,
+        "lossesVsAdvice": 1,
+        "costRatioVsDirect": 1.0885981316401974
+      },
+      "decision": "hold",
+      "finding": "Multi-pattern streaming passes out of 10 (3 gates each: internal substring closure, 1-unit chunk split equivalence, 2,500 x 50,000 deep-prefix scale) were 8 (direct), 4 (multipattern-streaming-advice), and 9 (aho-corasick-output-closure), at 1.09x cost per pass vs direct.",
+      "next": "Hold Aho-Corasick output-closure guidance pending holdout verification or non-zero baseline cost-ratio calibration."
+    }
+  },
+  "finding": "Evaluated explicit Aho-Corasick (1975) prefix trie, BFS failure-link, dictionary-suffix output-closure (dictLink), and persistent stream-cursor architecture against direct synthesis and matched multi-pattern streaming reminders across 10 dictionary and chunk-streaming modules.",
+  "next": "Scope Aho-Corasick guidance to exact multi-pattern dictionary and chunked stream matching (K >> 1) and suppress on single-pattern search (K = 1) or fuzzy Levenshtein distance matching."
+}
