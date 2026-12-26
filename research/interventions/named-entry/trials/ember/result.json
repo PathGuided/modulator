@@ -1,0 +1,27 @@
+{
+  "planHash": "02bea8acc1bbd731998fd47b10d779b859c25248d616fa86656c92dd4e8bdebe",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00158193
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "named",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00112861
+    }
+  ],
+  "finding": "Retrospective selection of the complete model block. These charges are already included in the interrupted trial.",
+  "next": "Test ambiguous names and retrieval fallback before considering deployment.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Named lookup passed 10/10 vs 10/10 with the full file. It lost 0 passes and reduced cost per pass by 28.7%.",
+      "next": "Test ambiguous names and retrieval fallback before considering deployment."
+    }
+  }
+}
