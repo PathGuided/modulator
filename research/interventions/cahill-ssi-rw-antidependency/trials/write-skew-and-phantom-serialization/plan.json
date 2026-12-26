@@ -1,0 +1,49 @@
+{
+  "id": "write-skew-and-phantom-serialization",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Database Transaction Isolation Theory (Kung & Robinson 1981; Cahill, Rohm & Fekete SIGMOD 2008)",
+  "source": "H. T. Kung & John T. Robinson (1981, ACM TODS 6(2), 'On Optimistic Methods for Concurrency Control') and Michael J. Cahill, Uwe Rohm & Alan D. Fekete (2008, ACM SIGMOD Best Paper, 'Serializable Isolation for Snapshot Databases': Read-Set & Predicate-Scan rw-Antidependency Validation)",
+  "mechanism": "Augments MVCC transaction handles with (1) an uncommitted writeOverlay forwarded into own reads/queries over a frozen startSnapshot, (2) a point-lookup readSet recording every accessed key including absent-key probes, and (3) a predicateScans log recording base-snapshot digests for range, filter, and graph-traversal queries; at commit(tx), validates both ww and rw dependencies against fine-grained committedKeyVersion stamps and current predicate digests without coarse table/partition locking.",
+  "hypothesis": "Providing the explicit Kung-Robinson / Cahill Read-Set and Predicate-Scan rw-Antidependency Commit Protocol will eliminate disjoint-key write skew, absent-key rw cycles, predicate phantom double-allocations, and false coarse-lock aborts (plus CoT design cutoffs) across MVCC transactional domain stores relative to unguided direct synthesis and matched-attention serializability prose reminders.",
+  "trigger": "In-memory or storage-backed MVCC transactional stores (begin -> read/query/write -> commit/abort) enforcing cross-key, range, or graph-acyclic invariants under concurrent optimistic commits.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "oncall-staffing-shift-swap",
+    "treasury-combined-credit-floor",
+    "room-interval-booking-store",
+    "dag-workflow-cycle-editor",
+    "leader-handle-promotion-registry",
+    "clinical-enrollment-interaction-store",
+    "warehouse-bin-weight-putaway",
+    "auction-bidder-budget-coordinator",
+    "dns-cname-loopfree-zone-store",
+    "expense-split-zero-balance-settlement"
+  ],
+  "repeats": 1,
+  "seed": 2026122632,
+  "budgetUsd": 0.14,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none'), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effort='low'), mistralai/mistral-5-nano on mistral/contributor (Mistral, mandatory effort='minimal'). Single-turn synthesis, temperature=0.2, maxTokens=24000, fenced JS output graded across 4 blind single-realm node:vm gates (timeout=450ms).",
+  "arms": {
+    "direct": "Exact MVCC transactional domain-store specification (snapshot reads with own-write forwarding, strict serializability across concurrent transactions, and non-blocking commits for non-conflicting concurrent transactions) and exported API.",
+    "serializable-isolation-advice": "Matched-attention prose reminder instructing the model to preserve all domain invariants without write-skew, phantom double-bookings, or lost updates while allowing independent non-conflicting transactions to commit concurrently.",
+    "kung-cahill-rw-ssi-validator": "Explicit Kung-Robinson (1981) & Cahill (2008) Read-Set / Predicate-Scan rw-Antidependency Commit Protocol: maintain writeOverlay over startSnapshot, record all point lookups (including absent keys) in readSet, record pure startSnapshot predicate digests in predicateScans, and validate rw + ww conflicts against fine-grained committedKeyVersion stamps at commit(tx)."
+  },
+  "primary": [
+    "direct",
+    "kung-cahill-rw-ssi-validator"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across all 4 blind gates in isolated single-realm node:vm: Gate 1 ([SnapshotIsolation & OwnWriteForwarding]), Gate 2 ([DisjointKeyWriteSkewRejection] including absent-key rw cycles), Gate 3 ([PredicatePhantomSkewRejection]), and Gate 4 ([TrueConcurrencyNonInterference] including intra-partition non-conflicting commits).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against serializable-isolation-advice.",
+  "limits": "Designed for read-write OLTP transactions; on read-only long-running analytical reporting queries (e.g. full-ledger aggregations under heavy background writes), pure MVCC Snapshot Isolation provides abort-free historical reads without rw-validation aborts unless a read-only snapshot bypass is enabled."
+}

@@ -1,0 +1,49 @@
+{
+  "id": "hy41-deepseek-retained",
+  "design": "retrospective",
+  "stage": "build",
+  "follows": "thompson-nfa-set-simulation/linear-frontier-vs-catastrophic-backtracking",
+  "field": "Automata Theory & Regular-Language Recognition (Ken Thompson 1968)",
+  "source": "Retains the two 100%-complete route blocks (all 30 tencent/hy4.1-flash and all 30 deepseek/deepseek-v4.1-flash-1214 assignments, identical seed 2026122631 prefix schedule) from prospective trial linear-frontier-vs-catastrophic-backtracking (plan 24bac463280a5f635c9e448fe5edcd216d8b7e7d6c20bf480564130764caaabb) after the pre-call $0.14 budget guard stopped at job 68/90 inside the subsequent Mistral block. Selected strictly by route completeness before scoring; all $0.128119 in charges are already counted in linear-frontier-vs-catastrophic-backtracking (newUsd: 0). Source concept: Ken Thompson (1968, Communications of the ACM 11(6), pp. 419-422, 'Regular Expression Search Algorithm': Simultaneous NFA State-Set Frontier Simulation & Deduplicated Epsilon-Closure)",
+  "mechanism": "Replaces unmemoized recursive DFS backtracking and naive host RegExp compilation of user-supplied wildcard, glob, route, and event-sequence patterns with an explicit finite NFA state graph (0..M-1), cycle-safe O(M) visited-stamp epsilonClosure, and simultaneous deduplicated currStates -> nextStates frontier stepping in strict O(N*M) time and O(M) space.",
+  "hypothesis": "Supplying Ken Thompson's explicit Simultaneous NFA State-Set Frontier + cycle-safe epsilonClosure architecture will eliminate catastrophic O(2^N) ReDoS timeouts and semantic boundary regressions across custom glob, pub/sub topic, mini-regex, DNA motif, CEP event-stream, SQL SIMILAR TO, URL route, structural log, IAM ARN, and semver tag matchers relative to both matched-attention anti-ReDoS prose advice and unguided direct builds.",
+  "trigger": "Custom wildcard, glob, route-template, policy-pattern, or event-sequence matcher implementation tasks with repeatable groups, multi-wildcards, or segment delimiters.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "filepath-brace-glob-matcher",
+    "mqtt-topic-wildcard-router",
+    "safe-miniregex-engine",
+    "dna-gapped-motif-scanner",
+    "cep-audit-event-stream",
+    "sql-similar-to-matcher",
+    "url-multisplat-route-matcher",
+    "log-token-structural-filter",
+    "iam-arn-policy-wildcard",
+    "semver-release-glob-filter"
+  ],
+  "repeats": 1,
+  "seed": 2026122631,
+  "budgetUsd": 0.14,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none') and deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effort='low'). Single-turn synthesis, temperature=0.2, maxTokens=24000, fenced JS output graded in isolated single-realm node:vm (timeout=350ms). Replay of the 60 complete HY4.1 Flash and DeepSeek V4.1 job receipts from linear-frontier-vs-catastrophic-backtracking.",
+  "arms": {
+    "direct": "Exact pattern-matcher specification and exported API only.",
+    "redos-backtracking-advice": "Matched-attention prose reminder instructing the model to handle all wildcard, escape, boundary, and quantifier edge cases accurately and guarantee linear/polynomial worst-case runtime with zero catastrophic backtracking or ReDoS hangs.",
+    "thompson-nfa-frontier": "Explicit Ken Thompson (1968) Simultaneous NFA State-Set Frontier Architecture: forbid recursive backtracking and host RegExp compilation of quantified wildcards; compile finite NFA states 0..M-1; run O(M) visited-stamp epsilonClosure to break empty-match epsilon cycles; and step currStates -> nextStates across input units in strict O(N*M) time."
+  },
+  "primary": [
+    "redos-backtracking-advice",
+    "thompson-nfa-frontier"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across both Gate 1 ([SemanticExactness] on 80 positive and near-miss boundary cases) and Gate 2 ([AdversarialReDoSLinearityGate] on 10 length-36-to-44 ambiguous non-matching suffix bombs within a 350ms single-realm node:vm timeout).",
+  "decision": "Per-model advance/hold/retire verdict against redos-backtracking-advice under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), with full paired diagnostics also reported against direct.",
+  "limits": "Applies to regular/finite-state pattern languages without backreferences (\\1) or context-sensitive dynamic substring equality, where backreference membership is NP-complete (Aho 1990) and cannot be recognized by a fixed-M stateless Thompson NFA frontier. Evaluates the two 100%-complete route blocks (60 assignments) from linear-frontier-vs-catastrophic-backtracking after the partial Mistral block was excluded unscored under the $0.14 study cap."
+}
