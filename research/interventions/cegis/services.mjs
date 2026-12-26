@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -65,8 +64,8 @@ export function ddminArray(testFn, input) {
 }
 
 // ---------------------------------------------------------------------------
-// Tasks from #472 that naturally fail on Turn 1, with counterexample generation.
-// Each test case has: input args, expected output, and a minimizable input.
+// Stateful fixtures for offline checks. Only run trusted code here.
+// A VM context does not isolate untrusted code from the host.
 // ---------------------------------------------------------------------------
 
 export const SERVICES = [
@@ -99,8 +98,8 @@ export const SERVICES = [
   {
     id: 'event-dispatcher',
     spec: `Implement createModule() returning an event dispatcher with:
-- on(event, handler, priority): registers handler. Higher priority runs first.
-- emit(event, data): calls handlers in priority order, returns results array.
+- on(event, handler, priority): registers handler. Higher priority runs first. Ties use registration order.
+- emit(event, data): calls handler(data, cancel) in priority order, returns results array.
 - cancel() prevents LOWER-priority handlers. Same-priority handlers NOT affected.`,
     functionName: 'emit',
     oracleCode: `function createModule() {
@@ -154,7 +153,7 @@ export const SERVICES = [
 
   {
     id: 'lease-manager',
-    spec: `Implement createModule() with acquire(key,now,ttl), renew(key,now,ttl), isHeld(key,now), release(key). Renew extends from NOW. isHeld checks now < expiresAt.`,
+    spec: `Implement createModule() with acquire(key,now,ttl), renew(key,now,ttl), isHeld(key,now), release(key). acquire succeeds only on a free key. renew succeeds only on a held key. Both set expiry to now + ttl on success and return a success boolean. isHeld checks now < expiresAt. release returns whether a stored entry was deleted.`,
     functionName: 'lease',
     oracleCode: `function createModule() {
   const leases = new Map();
@@ -199,7 +198,7 @@ export const SERVICES = [
 
   {
     id: 'token-bucket',
-    spec: `Implement createModule() with allow(key, now). Capacity: 5 tokens. Refill: 1 token per 100ms. Allowed when tokens >= 1.`,
+    spec: `Implement createModule() with allow(key, now). Each key starts full with capacity 5. Refill continuously at 1 token per 100ms. Consume one token and return true when tokens >= 1, otherwise return false.`,
     functionName: 'allow',
     oracleCode: `function createModule() {
   const buckets = new Map();
@@ -215,84 +214,68 @@ export const SERVICES = [
     },
   };
 }`,
+    sequenceArgs: now => ['bucket', now],
     testSequence: [0, 0, 0, 0, 0, 0, 100, 100, 250, 500],
     inputType: 'stateful-sequence',
     sandboxExtra: {},
   },
 ];
 
-// Find counterexamples by comparing candidate vs oracle on all test cases
+function attempt(run) {
+  try { return run(); }
+  catch (error) { return { __threw: String(error) }; }
+}
+
+function runScenario(mod, scenario) {
+  if (scenario.ops) return scenario.ops.map(([method, ...args]) => mod[method](...args));
+  scenario.setup(mod);
+  return scenario.emit(mod);
+}
+
 for (const svc of SERVICES) {
   svc.findCounterexamples = async (candidateCode) => {
-    let factory, oracleFactory;
+    const counterexamples = [];
+    const oracleFactory = loadModuleFactory(svc.oracleCode, svc.sandboxExtra);
+    let factory;
     try {
       factory = loadModuleFactory(candidateCode, svc.sandboxExtra);
-      oracleFactory = loadModuleFactory(svc.oracleCode, svc.sandboxExtra);
-    } catch (e) {
-      return { ok: false, kind: 'load-error', counterexamples: [], detail: String(e) };
+    } catch (error) {
+      return { ok: false, kind: 'load-error', counterexamples, detail: String(error) };
     }
 
-    const counterexamples = [];
-
-    if (svc.inputType === 'stateful-sequence') {
-      // Run sequence on both, compare after each step
-      const candMod = factory();
-      const oracMod = oracleFactory();
-      for (let i = 0; i < svc.testSequence.length; i++) {
-        const now = svc.testSequence[i];
-        let candResult, oracResult;
-        try { candResult = candMod[svc.functionName](now); } catch (e) { candResult = { __threw: String(e) }; }
-        try { oracResult = oracMod[svc.functionName](now); } catch (e) { oracResult = { __threw: String(e) }; }
-        if (!deepEqual(candResult, oracResult)) {
-          counterexamples.push({
-            step: i,
-            input: now,
-            history: svc.testSequence.slice(0, i + 1),
-            expected: oracResult,
-            actual: candResult,
-          });
+    if (svc.testSequence) {
+      const oracle = oracleFactory();
+      let candidate;
+      try { candidate = factory(); }
+      catch (error) {
+        return { ok: false, kind: 'init-error', counterexamples, detail: String(error) };
+      }
+      const history = [];
+      for (const [step, now] of svc.testSequence.entries()) {
+        const input = svc.sequenceArgs ? svc.sequenceArgs(now) : [now];
+        history.push(input);
+        const expected = oracle[svc.functionName](...input);
+        const actual = attempt(() => candidate[svc.functionName](...input));
+        if (!deepEqual(actual, expected)) {
+          counterexamples.push({ step, input, history: history.slice(), expected, actual });
         }
       }
-    } else if (svc.inputType === 'stateful-scenario') {
+    } else {
       for (const scenario of svc.testScenarios) {
-        const candMod = factory();
-        const oracMod = oracleFactory();
-        let candResult, oracResult;
-        try {
-          if (scenario.setup) scenario.setup(candMod);
-          if (scenario.setup) scenario.setup(oracMod);
-          candResult = scenario.emit ? scenario.emit(candMod) : null;
-          oracResult = scenario.emit ? scenario.emit(oracMod) : null;
-        } catch (e) {
-          candResult = { __threw: String(e) };
-        }
-        try {
-          if (scenario.ops) {
-            for (const [method, ...args] of scenario.ops) {
-              candResult = candMod[method](...args);
-              oracResult = oracMod[method](...args);
-            }
-          }
-        } catch (e) {
-          candResult = { __threw: String(e) };
-        }
-        if (!deepEqual(candResult, oracResult)) {
-          counterexamples.push({
-            scenario: scenario.name,
-            ops: scenario.ops || null,
-            expected: oracResult,
-            actual: candResult,
-          });
+        const expected = runScenario(oracleFactory(), scenario);
+        const actual = attempt(() => runScenario(factory(), scenario));
+        if (!deepEqual(actual, expected)) {
+          counterexamples.push({ scenario: scenario.name, ops: scenario.ops, expected, actual });
         }
       }
     }
 
-    return { ok: counterexamples.length === 0, counterexamples, totalTests: svc.testScenarios?.length || svc.testSequence?.length || 0 };
+    return { ok: counterexamples.length === 0, counterexamples, totalTests: (svc.testScenarios ?? svc.testSequence).length };
   };
 
   svc.grade = async (candidateCode) => {
     const r = await svc.findCounterexamples(candidateCode);
-    return { ok: r.ok, kind: r.ok ? null : 'value-mismatch', counterexamples: r.counterexamples };
+    return { ...r, kind: r.ok ? null : r.kind ?? 'value-mismatch' };
   };
 }
 
@@ -327,11 +310,12 @@ export function buildCEGISPrompt(svc, currentCode, counterexamples, iteration) {
 
   for (const ce of counterexamples) {
     if (ce.scenario) {
-      parts.push(`- Scenario "${ce.scenario}": expected ${JSON.stringify(ce.expected)}, got ${JSON.stringify(ce.actual)}`);
+      const ops = ce.ops ? ` operations ${JSON.stringify(ce.ops)}` : '';
+      parts.push(`- Scenario "${ce.scenario}"${ops}: expected ${JSON.stringify(ce.expected)}, got ${JSON.stringify(ce.actual)}`);
     } else if (ce.ops) {
       parts.push(`- Operations ${JSON.stringify(ce.ops)}: expected ${JSON.stringify(ce.expected)}, got ${JSON.stringify(ce.actual)}`);
     } else {
-      parts.push(`- At step ${ce.step} (input=${ce.input}, history=${JSON.stringify(ce.history)}): expected ${JSON.stringify(ce.expected)}, got ${JSON.stringify(ce.actual)}`);
+      parts.push(`- At step ${ce.step} (input=${JSON.stringify(ce.input)}, history=${JSON.stringify(ce.history)}): expected ${JSON.stringify(ce.expected)}, got ${JSON.stringify(ce.actual)}`);
     }
   }
 

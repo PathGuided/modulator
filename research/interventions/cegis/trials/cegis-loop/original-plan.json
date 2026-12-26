@@ -1,0 +1,38 @@
+{
+  "id": "cegis-loop",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Formal methods — Counterexample-Guided Inductive Synthesis (CEGIS) with delta-debugging counterexample minimization (Zeller & Hildebrandt 2002)",
+  "mechanism": "Host-driven refinement loop: model generates code, host tests and finds failing inputs, host minimizes counterexamples via delta-debugging (ddmin), host provides minimal counterexamples (input → expected vs actual) to model, model refines. Up to 3 iterations. Differs from #472 (multi-turn repair) by providing minimal specific counterexamples rather than check IDs.",
+  "hypothesis": "Minimal counterexamples (specific input → expected output) are more actionable for model repair than check IDs or generic feedback, because they show the exact triggering condition. CEGIS externalizes diagnosis to the host, addressing the #472 finding that models cannot self-diagnose.",
+  "trigger": "Multi-iteration repair loop where host testing reveals failures and provides minimized counterexamples for model refinement.",
+  "arms": {
+    "generic-feedback": "Failed check IDs without specific inputs (e.g., 'Failed checks: CHK-1, CHK-3'). Baseline from #472.",
+    "cegis-counterexample": "Minimal counterexamples with specific input, expected output, and actual output (e.g., 'Input: [2,2,2,3], Expected: 1, Got: 4'). Candidate testing CEGIS feedback."
+  },
+  "primary": ["generic-feedback", "cegis-counterexample"],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 2.0
+  },
+  "tasks": [
+    "cegis-binary-search",
+    "cegis-string-run-length",
+    "cegis-merge-intervals",
+    "cegis-lru-cache"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 284761,
+  "settings": "CEGIS loop: up to 3 refinement iterations. Turn 1: model generates from spec (temp 0.2). Host tests, finds counterexamples, minimizes via ddmin. Turn 2+: model sees minimal counterexamples and refines (temp 0.2). Host re-tests. Stop when all tests pass or 3 iterations exhausted. OpenRouter pinned providers, allow_fallbacks: false. max_tokens 24000.",
+  "budgetUsd": 0.50,
+  "source": "From main at 347542cf. Four original tasks with rich input spaces for counterexample minimization. Delta-debugging (ddmin) implementation in services.mjs. Informed by #472 (models can't self-repair with check IDs) and formal methods CEGIS paradigm. Verified offline by check.mjs.",
+  "outcome": "P if final iteration passes all test cases. F if any test fails after max iterations. I if output is invalid. C if cutoff. Counterexamples recorded at each iteration for analysis.",
+  "decision": "Advance cegis-counterexample over generic-feedback if final pass rate improves (>=1 net gain, >=1 improved task, <=1 loss) at <=2.0x cost per pass. Key metric: does providing minimal counterexamples enable repair that check IDs cannot?",
+  "limits": "Four synthetic single-file tasks; real repository bugs may differ. ddmin minimizes array/string inputs but not complex object graphs. Single-fault assumption per iteration. Two models (cheapest tiers). Max 3 iterations may be insufficient for complex bugs."
+}

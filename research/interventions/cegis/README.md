@@ -1,60 +1,38 @@
-# CEGIS: Can minimal counterexamples enable repair where check IDs cannot?
+# Can counterexamples help repair stateful JavaScript modules?
 
-**Hold (inconclusive).** CEGIS repaired `event-dispatcher` (F→P) in both models — a complex interacting-rules task where #472 showed 0 repairs. But CEGIS failed on `token-bucket` (F→F→F) where generic feedback succeeded. Overall repair rate: 50% for both arms. Sample too small and confounded by temperature variation.
+**Hold for both models.** Both models passed the event dispatcher on their second turn with counterexample feedback. Both passed on their first turn in the generic arm. The arms started with different answers, so these observations cannot tell us which feedback helped more.
 
-## Concept
+## What the pilot recorded
 
-**CEGIS (Counterexample-Guided Inductive Synthesis)** from formal methods. Instead of check IDs ("CHK-3 failed"), the host provides **minimal counterexamples**: specific input → expected output → actual output. This externalizes diagnosis to the host, addressing the #472 finding that models can't self-diagnose.
+The [original plan](trials/cegis-loop/original-plan.json) proposed different tasks, check IDs and minimized examples. The [retrospective comparison](trials/cegis-loop/plan.json) describes the four stateful tasks in the [observations](trials/cegis-loop/observations.json). The generic prompt gave a failure count. The counterexample prompt gave scenario names or sequence history with expected and actual values where available. Neither arm minimized inputs. The [earlier check-ID trial](../multiturn-repair/README.md) stopped early and supplies no reliable baseline.
 
-## Design
+Each assignment had up to three turns. P means pass, F means failure and I means invalid output. These are the original grades.
 
-Multi-iteration repair loop (up to 3 iterations):
-1. Model generates code from spec
-2. Host tests, finds failing cases
-3. Host provides counterexamples (arm-specific format)
-4. Model refines → repeat
+| Task | Model | Generic | Counterexample |
+|------|-------|---------|----------------|
+| sliding-window-counter | HY4.1 Flash | I→I→I | I→I→I |
+| event-dispatcher | HY4.1 Flash | P | F→P |
+| lease-manager | HY4.1 Flash | P | P |
+| token-bucket | HY4.1 Flash | F→P | F→F→F |
+| sliding-window-counter | DeepSeek | P | P |
+| event-dispatcher | DeepSeek | P | F→P |
+| lease-manager | DeepSeek | P | P |
+| token-bucket | DeepSeek | P | P |
 
-**Arms:**
-- `generic-feedback`: "N tests failed, review the spec" (no specifics)
-- `cegis-counterexample`: Specific input → expected vs actual (e.g., "Scenario 'cancel-same-priority': expected ['a','b','c'], got ['a']")
+Of the assignments that started with F, two of three reached P with counterexamples and one of one with generic feedback. Including invalid starts gives two of four and one of two respectively. The 25 recorded iterations cost $0.0033874305 in total. The [scorecard](trials/cegis-loop/result.json) groups final marks and charges by model and arm.
 
-## Results
+## Limits and next comparison
 
-| Task | Model | Generic | CEGIS |
-|------|-------|---------|-------|
-| sliding-window | hy4.1 | I→I→I | I→I→I |
-| event-dispatcher | hy4.1 | P (T1) | **F→P** ✅ |
-| lease-manager | hy4.1 | P (T1) | P (T1) |
-| token-bucket | hy4.1 | **F→P** ✅ | F→F→F ❌ |
-| sliding-window | deepseek | P (T1) | P (T1) |
-| event-dispatcher | deepseek | P (T1) | **F→P** ✅ |
-| lease-manager | deepseek | P (T1) | P (T1) |
-| token-bucket | deepseek | P (T1) | P (T1) |
+The original grader called `allow(now)`, so each new timestamp selected a fresh key and the method received no time argument. The bucket grades cannot establish refill behavior. The dispatcher prompt also left the handler arguments unspecified. The records contain counts, marks and charges, without the replies or exact prompts needed to audit individual failures or regrade them.
 
-**Repair rate (where T1 failed):** CEGIS 2/4 (50%), Generic 1/2 (50%)
+A future comparison should give both arms the same failed first answer and repeat each comparison. The offline fixtures now use a stable bucket key, specify dispatcher arguments and preserve expected values when candidates throw. These changes apply to future checks only.
 
-## Key Observation
+## Offline verification
 
-CEGIS repaired `event-dispatcher` — a complex task with interacting rules (cancel + priority) — in **both models**. This is the kind of task where #472 showed 0 repairs with check IDs. The specific counterexample ("Scenario 'cancel-same-priority': expected ['a','b','c'], got ['a']") may be more actionable than "CHK-cancel-same-priority failed."
-
-But CEGIS failed on `token-bucket` where generic succeeded — possibly because the counterexample format was too verbose or the model over-corrected.
-
-## Limitations
-
-1. **Small sample**: 4 tasks, 2 models, 1 repeat
-2. **Temperature confound**: temp 0.2 causes Turn 1 variation between arms
-3. **No ddmin minimization**: Counterexamples are raw test cases, not minimized
-4. **Stateful tasks only**: No stateless functions with minimizable inputs
-
-## Next Steps
-
-1. Replicate with 8+ tasks, 3+ repeats
-2. Add delta-debugging minimization for stateless functions
-3. Focus on interacting-rules tasks where CEGIS showed promise
-4. Compare CEGIS vs check-ids directly (not just generic)
-
-## Offline reproduction
+From the repository root with dependencies installed, run
 
 ```sh
 node research/interventions/cegis/check.mjs
 ```
+
+This checks the fixtures, feedback and scorecard against the saved observations. It makes no model calls. Use only trusted code with the local VM helpers.

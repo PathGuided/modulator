@@ -1,37 +1,44 @@
 {
-  "planHash": "e19ec1268b490c83a7079c89da005995f44275942344949a35e32ca34b3f5864",
+  "planHash": "59750518ae75182c755df5816d0068759028762dfa5aa0af5dd15488a2b83268",
   "date": "2026-12-26",
   "scores": [
-    { "model": "tencent/hy4.1-flash", "arm": "generic-feedback", "usd": 0.001478, "marks": "IPFP" },
-    { "model": "tencent/hy4.1-flash", "arm": "cegis-counterexample", "usd": 0.001910, "marks": "IPFF" },
-    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "generic-feedback", "usd": 0.0, "marks": "PPPP" },
-    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "cegis-counterexample", "usd": 0.0, "marks": "PPPP" }
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "generic-feedback",
+      "usd": 0.0002213105,
+      "marks": "IPPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cegis-counterexample",
+      "usd": 0.000307477,
+      "marks": "IPPF"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "generic-feedback",
+      "usd": 0.0012563316,
+      "marks": "PPPP"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cegis-counterexample",
+      "usd": 0.0016023114,
+      "marks": "PPPP"
+    }
   ],
-  "finding": "CEGIS (minimal counterexamples) shows promise but inconclusive at this sample size. CEGIS repaired event-dispatcher (F→P) in BOTH models — a complex interacting-rules task where #472 showed 0 repairs with check IDs. However, CEGIS failed to repair token-bucket (F→F→F) where generic feedback succeeded (F→P). Overall repair rate: CEGIS 2/4 (50%), generic 1/2 (50%) — same rate, different tasks. sliding-window-counter produced invalid output (I) in all iterations for hy4.1. Sample too small (4 tasks, 2 models) and confounded by temperature variation (temp 0.2 causes Turn 1 outcome variation between arms).",
-  "next": "Replicate with more tasks (8+) and more repeats (3+) to control for temperature variation. Focus on complex interacting-rules tasks where CEGIS showed promise (event-dispatcher). Add delta-debugging minimization for stateless functions to provide truly minimal counterexamples. Compare CEGIS against check-ids (from #472) directly, not just generic feedback.",
+  "finding": "Both models passed the dispatcher on the second counterexample turn and on the first generic turn. Different starts and grading limitations prevent attributing repairs to feedback.",
+  "next": "Use the same initial failure for both arms and retain enough evidence to verify the grades.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "CEGIS repaired event-dispatcher (F→P) but failed on token-bucket (F→F→F) where generic succeeded (F→P). sliding-window produced invalid output in all iterations. Mixed evidence — CEGIS may help with interacting-rules tasks but not simple stateful tasks. Sample too small for conclusion.",
-      "next": "Replicate with more tasks and repeats. Focus on interacting-rules tasks."
+      "finding": "Both counter runs stayed invalid. The only final difference was the token bucket, whose grader passed the timestamp as the key.",
+      "next": "Repeat with verified bucket calls and matched starts."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "CEGIS repaired event-dispatcher (F→P). All other tasks passed on Turn 1. Only 1 repairable case — insufficient data.",
-      "next": "More tasks needed where Turn 1 naturally fails."
+      "finding": "All tasks ended in passes for both arms. Only the counterexample dispatcher needed a second turn.",
+      "next": "Compare both prompts on the same initial failures."
     }
-  },
-  "repairDetails": {
-    "cegis_repairs": [
-      { "task": "event-dispatcher", "model": "hy4.1-flash", "trajectory": "F→P" },
-      { "task": "event-dispatcher", "model": "deepseek", "trajectory": "F→P" }
-    ],
-    "generic_repairs": [
-      { "task": "token-bucket", "model": "hy4.1-flash", "trajectory": "F→P" }
-    ],
-    "cegis_failures": [
-      { "task": "token-bucket", "model": "hy4.1-flash", "trajectory": "F→F→F" },
-      { "task": "sliding-window-counter", "model": "hy4.1-flash", "trajectory": "I→I→I" }
-    ]
   }
 }
