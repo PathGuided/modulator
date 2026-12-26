@@ -1,0 +1,76 @@
+{
+  "planHash": "7087f3b5a7bb62c9e5b673567b0b9c37e771aa98d9459655eea2d0bd363c6239",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/router",
+      "arm": "flash",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "ember",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "niche",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "family",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "oracle",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "Routing selected Flash in both interfaces, matching the fixed Flash cost and 16/16 passes. Ember also passed every ticket.",
+  "next": "Keep the fixed baseline. Test a different workload where the models have complementary successes.",
+  "replayed": [
+    {
+      "arm": "flash",
+      "ember": 0,
+      "passes": 16,
+      "usd": 0.002684025,
+      "perPass": 0.0001677515625
+    },
+    {
+      "arm": "ember",
+      "ember": 16,
+      "passes": 16,
+      "usd": 0.0039866599999999995,
+      "perPass": 0.00024916624999999997
+    },
+    {
+      "arm": "niche",
+      "ember": 0,
+      "passes": 16,
+      "usd": 0.002684025,
+      "perPass": 0.0001677515625
+    },
+    {
+      "arm": "family",
+      "ember": 0,
+      "passes": 16,
+      "usd": 0.002684025,
+      "perPass": 0.0001677515625
+    },
+    {
+      "arm": "oracle",
+      "ember": 0,
+      "passes": 16,
+      "usd": 0.002684025,
+      "perPass": 0.0001677515625
+    }
+  ]
+}

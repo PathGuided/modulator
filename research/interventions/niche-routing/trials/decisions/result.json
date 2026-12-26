@@ -1,0 +1,76 @@
+{
+  "planHash": "317154c80c1ccb99a4f977145af3466f7ff73feb05b45730ae2a7cf0b80d3798",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/router",
+      "arm": "flash",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "ember",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "niche",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "family",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/router",
+      "arm": "oracle",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. Spend per pass rose 22.3% relative to Flash. Only the hindsight oracle passed all 120.",
+  "next": "Hold automatic routing. Look for a new task family with enough complementary errors to make the registered gains possible.",
+  "replayed": [
+    {
+      "arm": "flash",
+      "ember": 0,
+      "passes": 119,
+      "usd": 0.042740831,
+      "perPass": 0.0003591666470588235
+    },
+    {
+      "arm": "ember",
+      "ember": 120,
+      "passes": 118,
+      "usd": 0.052161588,
+      "perPass": 0.0004420473559322034
+    },
+    {
+      "arm": "niche",
+      "ember": 84,
+      "passes": 118,
+      "usd": 0.0518188035,
+      "perPass": 0.0004391424025423729
+    },
+    {
+      "arm": "family",
+      "ember": 120,
+      "passes": 118,
+      "usd": 0.052161588,
+      "perPass": 0.0004420473559322034
+    },
+    {
+      "arm": "oracle",
+      "ember": 31,
+      "passes": 120,
+      "usd": 0.039801067,
+      "perPass": 0.00033167555833333337
+    }
+  ]
+}
