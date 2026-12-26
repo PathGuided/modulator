@@ -1,0 +1,202 @@
+{
+  "planHash": "4f87db8544d8e0e292a6ee2c8834b46c333f0d6d839defe2436f77260eda9932",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct-trace",
+      "marks": "PPPPPFPPFPPPPFFPPPPPPPPP",
+      "usd": 0.001192535,
+      "elapsedMs": 59682
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "careful-recheck",
+      "marks": "PPPPPFPPFPFPPFFPPPPPPPPP",
+      "usd": 0.001592154,
+      "elapsedMs": 62252
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "clause-trace-protocol",
+      "marks": "PPPPPFPPPPFPPFFPPPPPPPPP",
+      "usd": 0.002087844,
+      "elapsedMs": 70045
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct-trace",
+      "marks": "PFPPPPPFFPFPPPFPPPPPPPPP",
+      "usd": 0.001691692992,
+      "elapsedMs": 37528
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "careful-recheck",
+      "marks": "PFPPPPPFFPFPPPPPPPPPPPPP",
+      "usd": 0.002515368672,
+      "elapsedMs": 50795
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "clause-trace-protocol",
+      "marks": "PFFPFPPFFPFFPFFPPPPPPPPP",
+      "usd": 0.002891771856,
+      "elapsedMs": 57115
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct-trace": {
+        "passes": 20,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 12,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 4,
+        "falseAlarms": 0,
+        "missedBugs": 3,
+        "wrongIndex": 1,
+        "usd": 0.001192535,
+        "perPass": 0.00005962675
+      },
+      "careful-recheck": {
+        "passes": 19,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 11,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 5,
+        "falseAlarms": 0,
+        "missedBugs": 2,
+        "wrongIndex": 3,
+        "usd": 0.001592154,
+        "perPass": 0.00008379757894736842,
+        "gains": 0,
+        "validGains": 0,
+        "losses": 1,
+        "cleanGains": 0,
+        "bugGains": 0
+      },
+      "clause-trace-protocol": {
+        "passes": 20,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 12,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 4,
+        "falseAlarms": 0,
+        "missedBugs": 2,
+        "wrongIndex": 2,
+        "usd": 0.002087844,
+        "perPass": 0.00010439220000000001,
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 1,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsChecklist": 1.2457663015009857,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 24: direct-trace 20 (8/8 clean, 12/16 bug, 0 C, 0 I), careful-recheck 19 (8/8 clean, 11/16 bug, 0 C, 0 I), clause-trace-protocol 20 (8/8 clean, 12/16 bug; +1 valid / -0 vs careful-recheck, +1/-1 vs direct, cost/pass ratio 1.25x).",
+      "next": "Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct-trace": {
+        "passes": 19,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 11,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 5,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 4,
+        "usd": 0.001691692992,
+        "perPass": 0.00008903647326315789
+      },
+      "careful-recheck": {
+        "passes": 20,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 12,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 4,
+        "falseAlarms": 0,
+        "missedBugs": 1,
+        "wrongIndex": 3,
+        "usd": 0.002515368672,
+        "perPass": 0.0001257684336,
+        "gains": 1,
+        "validGains": 1,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 1
+      },
+      "clause-trace-protocol": {
+        "passes": 15,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 7,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 9,
+        "falseAlarms": 0,
+        "missedBugs": 6,
+        "wrongIndex": 3,
+        "usd": 0.002891771856,
+        "perPass": 0.0001927847904,
+        "gains": 0,
+        "validGains": 0,
+        "losses": 5,
+        "cleanGains": 0,
+        "bugGains": 0,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 4
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 5,
+        "improvedTasks": 0,
+        "costPerPassRatioVsChecklist": 1.5328551440271736,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 24: direct-trace 19 (8/8 clean, 11/16 bug, 0 C, 0 I), careful-recheck 20 (8/8 clean, 12/16 bug, 0 C, 0 I), clause-trace-protocol 15 (8/8 clean, 7/16 bug; +0 valid / -5 vs careful-recheck, +0/-4 vs direct, cost/pass ratio 1.53x).",
+      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+    }
+  },
+  "finding": "Pooled passes across models: direct-trace 39/48, careful-recheck 39/48, clause-trace-protocol 35/48. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).",
+  "next": "Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication."
+}
