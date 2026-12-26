@@ -1,0 +1,45 @@
+{
+  "id": "revisions",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Amortized analysis and selective classification",
+  "mechanism": "Cache the inventory or deferral for an identical request and catalog across separate batches. Give both methods credit for exact repeated selections.",
+  "hypothesis": "After three batches of novel proposals, reusable checklists save at least 15% per correct sequence on Ember, DeepSeek and Nano. HY is expected to miss this threshold.",
+  "trigger": "Two further batches arrive after an initial review. No future selections are available during earlier calls.",
+  "arms": {
+    "direct": "One direct review for each fresh batch.",
+    "reuse": "Pay to derive the inventory once. After deferral, cutoff or invalid response, use the matching direct calls for every batch."
+  },
+  "primary": [
+    "direct",
+    "reuse"
+  ],
+  "tasks": [
+    "maps",
+    "desktop",
+    "docs",
+    "streaming",
+    "driver",
+    "reference",
+    "editor",
+    "localization",
+    "dataset",
+    "sdk",
+    "mobile",
+    "game"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 624823,
+  "repeats": 1,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively, fallbacks disabled. Minimal reasoning on Meta and Mistral, low on the others. Fresh calls at temperature 0.3, max_tokens 2048, up to three workers per route. No retries. Stop on transport, provider, budget or billing error. Use the direct jobs in seeded order, expanding each into waves 2 and 3 for two new calls. Policy comparisons reuse the same measured direct calls. Cap new bills at $0.052. The registry budget bounds both full policies including duplicated charges.",
+  "budgetUsd": 0.12,
+  "source": "First wave and forecast already observed in inventory-deferral/scope at f4ac6d05. This prospective extension tests two new waves, conditional on that start. Independent author supplied further proposals. Fresh direct calls use the original prompt with only the proposal list replaced.",
+  "outcome": "P requires all 21 decisions correct for the ticket. Measure matched gains, losses, false approvals and rejections, and policy charges per complete sequence including wave 1 at each horizon. A stored checklist is reusable because its earlier evaluation verified zero discrepancies across all 128 subsets. Stop if this premise fails. Never route by the grading key.",
+  "decision": "Advance per route after three batches only with no false approvals, no lost sequences, at least 11/12 sequences complete and >=15% lower charges per passing sequence. No profile change.",
+  "limits": "The first wave is shared with scope and informed the forecast. New batches share tickets and are deliberately distinct, so exact verdict caching helps neither policy. Assumes stable requests and a free local checker. No claim about simultaneous batches or production workloads."
+}
