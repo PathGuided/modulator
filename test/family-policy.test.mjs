@@ -93,6 +93,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   assert.equal(parsed.family_policy.family, 'Hy');
   assert.equal(parsed.family_policy.enabled, true);
   assert.ok(Array.isArray(parsed.family_policy.workload_thinking));
+  assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'build' && p.rule === 'min=high'));
   assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
 
   stdout = '';
@@ -102,7 +103,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(textCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Hy\): review:min=low \(family:Hy\), second_look:min=low \(family:Hy\)/);
+  assert.match(stdout, /Model family policy \(Hy\): build:min=high \(family:Hy\), review:min=low \(family:Hy\), second_look:min=low \(family:Hy\)/);
 
   stdout = '';
   stderr = '';
@@ -133,6 +134,18 @@ test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors whi
   const dsBuildOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'off', { env: {} });
   assert.equal(dsBuildOff.thinking, 'off');
   assert.equal(dsBuildOff.changed, false);
+
+  // Hy build lifts from low/medium/off -> high (M36 6-repo build curve), while explicit :off wins.
+  const hyBuildLow = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'low', { env: {} });
+  assert.equal(hyBuildLow.thinking, 'high');
+  assert.equal(hyBuildLow.changed, true);
+  assert.equal(hyBuildLow.policyId, 'hy-build-min-high');
+  const hyBuildExplicitOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'low', {
+    env: {},
+    explicitThinking: 'off',
+  });
+  assert.equal(hyBuildExplicitOff.thinking, 'off');
+  assert.equal(hyBuildExplicitOff.source, 'explicit');
 
   // Hy review/second_look lift from off -> low (PR #445: 11/12 at low vs 5/12 at none).
   const hySecondLookOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'second_look', 'off', { env: {} });
