@@ -136,6 +136,18 @@ describe('Strix tool calls', () => {
     assert.deepEqual(command('cd app2 && npm test'), ['/workspace', 'cd app2 && npm test'], 'another project');
   });
 
+  it('keeps a project path with spaces one argument anywhere in a command', () => {
+    const translate = (cmd, project = '/home/me/my work/app') => readStrixPayload({
+      ...base, project, event: 'call', tool: 'exec_command', input: JSON.stringify({ cmd }),
+    }).events[0].tool_input.command;
+    assert.equal(translate('npm --prefix /workspace/app test'), "npm --prefix '/home/me/my work/app' test");
+    assert.equal(translate('tsc -p /workspace/app/tsconfig.json'), "tsc -p '/home/me/my work/app'/tsconfig.json");
+    assert.equal(translate('tsc -p "/workspace/app"'), 'tsc -p "/home/me/my work/app"');
+    assert.equal(translate(`echo it\\'s "a 'b" && tsc -p /workspace/app`), `echo it\\'s "a 'b" && tsc -p '/home/me/my work/app'`);
+    assert.equal(translate("tsc -p '/workspace/app'", "/home/me/it's/app"), "tsc -p '/home/me/it'\\''s/app'");
+    assert.equal(translate('tsc -p "/workspace/app"', '/home/me/$x/app'), 'tsc -p "/home/me/\\$x/app"');
+  });
+
   it('finds each file of a patch in every input format', () => {
     const patch = '*** Begin Patch\n*** Update File: app/a.ts\n*** Move to: app/b.ts\n@@\n-1\n+2\n*** End Patch';
     const operations = [{ type: 'update_file', path: 'app/a.ts', move_to: 'app/b.ts', diff: '' }];
@@ -185,6 +197,14 @@ describe('Strix launcher', () => {
       if (!seen) return;
       assert.equal(held(seen.answers.at(-1)), isHeld, end);
     }
+  });
+
+  it('counts a typecheck that names the project in an option', (t) => {
+    const project = createProject(t);
+    const check = run('npm --prefix /workspace/repo run typecheck', exited(0));
+    const seen = project.scan([project.edit('src/app.ts', GOOD.replace('1', '2')), check, finish]);
+    if (!seen) return;
+    assert.equal(seen.answers.at(-1), finish.output);
   });
 
   it('gives every agent the project facts and holds only the root agent', (t) => {
