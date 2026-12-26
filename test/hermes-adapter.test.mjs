@@ -4,7 +4,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -263,6 +263,28 @@ test('a Hermes build must fix or reject what its review found', async t => {
   await rejected.answer({ answer: verdict(wrongValue) });
   await rejected.send('review_task', { rejected_findings: [{ finding: 1, requirement: 'Export x as 1' }] });
   assert.equal((await rejected.send('finish')).block, undefined);
+});
+
+// node --test --test-name-pattern='deleted copy' test/hermes-adapter.test.mjs
+test('Hermes findings name project files, not the deleted copy', async t => {
+  const ws = workspace(t);
+  rmSync(join(ws.cwd, 'tsconfig.json'));
+  const cwd = join(ws.cwd, 'app');
+  mkdirSync(cwd);
+  mkdirSync(join(ws.cwd, 'lib'));
+  const send = (event, fields) => ws.send(event, { cwd, can_review: true, ...fields });
+  await send('start', { prompt: 'Add two files' });
+  writeFileSync(join(cwd, 'entry.js'), '1');
+  writeFileSync(join(ws.cwd, 'lib', 'other.js'), '1');
+  await send('finish');
+  const { task } = await send('review_task');
+  const copy = join(task.folder, readdirSync(task.folder).find(name => existsSync(join(task.folder, name, 'app'))));
+  const { message } = await send('review_result', { review_id: task.id, answer: verdict(
+    { severity: 'blocking', summary: 'wrong value', file: join(copy, 'app', 'entry.js'), line: 1, evidence: `see ${join(copy, 'app', 'entry.js')}:1` },
+    { severity: 'blocking', summary: 'wrong value', file: join(copy, 'lib', 'other.js'), line: 1, evidence: '1' },
+  ) });
+  assert.match(message.replaceAll(sep, '/'), /\(entry\.js:1\)[\s\S]*see entry\.js:1[\s\S]*\(\.\.\/lib\/other\.js:1\)/);
+  assert.equal(message.includes(task.folder), false);
 });
 
 // node --test --test-name-pattern='invalid rejection' test/hermes-adapter.test.mjs
