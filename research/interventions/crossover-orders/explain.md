@@ -18,6 +18,19 @@ The last fault triggers only when the third and fourth rows share a rule ID. In 
 
 A follow-up could vary which pairs straddle page breaks. Test it on fresh faults. This report contains several easy, correlated faults, including two with identical triggers. It offers no estimate of production risk or agent performance.
 
+## Can another balanced design fix both problems?
+
+An exploratory [enumeration](positions.mjs) after the replication checked all position-balanced designs for six orders of six items. Each item occurs once in each column. Relabel the items so the first order reads 012345, then sort rows by their first item. These operations preserve all coverage counts. This leaves 9,408 reduced Latin squares to check. Equivalent schedules can occur more than once in this enumeration.
+
+Only two reduced squares cover all 30 directed neighboring pairs. **Both cover only nine of the 15 unordered pairs in batches of two, and three at the page break.** This limitation extends beyond schedules built by shifting labels.
+
+A different choice depends on the known failure.
+
+- For duplicate suppression within two-row batches, 48 squares cover all 15 unordered pairs. The best of them cover 24 directed neighboring pairs.
+- To exercise six different unordered pairs across the page break, 5,568 squares qualify. At best these reach 27 directed neighboring pairs and at most 13 within-batch pairs. The two maxima need not occur together.
+
+The enumeration prints a concrete schedule for each choice. It establishes a coverage tradeoff, leaving the impact on fresh defects unmeasured.
+
 ## Reproduce
 
-From the repository root run `node research/interventions/crossover-orders/explain.mjs --check`. This verifies the [saved per-fault probabilities](trials/explain/result.json), decision and 32 seeded replays per arm. Exact means use every label permutation for the structured designs and six draws without replacement for random. Replays share the same faults.
+From the repository root run `node research/interventions/crossover-orders/positions.mjs` to enumerate the designs. For the replication, run `node research/interventions/crossover-orders/explain.mjs --check`. This verifies the [saved per-fault probabilities](trials/explain/result.json), decision and 32 seeded replays per arm. Exact means use every label permutation for the structured designs and six draws without replacement for random. Replays share the same faults.

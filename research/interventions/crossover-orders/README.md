@@ -4,7 +4,11 @@ A reminder can lose its place when the message cap binds. The [stack advice test
 
 [Williams's crossover design](https://doi.org/10.1071/CH9490149) balances which treatment immediately precedes another. Borrow the schedule to test six incoming candidates. The six rows put each candidate in each position once and cover all 30 directed neighboring pairs. Simple rotations also balance positions but repeat neighboring pairs. A defect involving more distant candidates might favor a random schedule.
 
-## Decision
+## Outcome after replication
+
+**Hold both schedules for general use.** The revised schedule met its target on tool calls. An [independent replication on pack reports](explain.md) found a smaller gain and two regressions at batch boundaries. The [enumeration of possible designs](explain.md#can-another-balanced-design-fix-both-problems) explains why complete neighbor coverage leaves a blind spot at the page break.
+
+## Initial decision
 
 Hold the Williams schedule. It found more of the eight injected faults on average but fell short of the registered gain of one extra fault in both studies.
 
@@ -31,7 +35,7 @@ After seeing the earlier results, we registered a fresh tool call fixture before
 | Change then message then refusal | 1 | 57.8% | 60% | 70% |
 | **Expected faults found** | **8** | **5.138** | **6.300** | **7.200** |
 
-Each fault gained at least 12.2 percentage points over random. Both controls passed throughout. Replicate with independently written faults before relying on this result.
+Each fault gained at least 12.2 percentage points over random. Both controls passed throughout. This gain motivated the independent replication above.
 
 Two exploratory checks put the result in context.
 
