@@ -1,0 +1,27 @@
+{
+  "planHash": "82ed2826b8fc2af0b8e6789a832bd47421e38f929fbfad55905f7f043b63745c",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "original",
+      "marks": "PPFFPP",
+      "usd": 0.0921
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "voted",
+      "marks": "PPPPPP",
+      "usd": 0.1019
+    }
+  ],
+  "byModel": {
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "From the specification with voted readings six of six builds were accepted, from the original four of six. Advanced by the rule in the plan. Both rejected original builds fail the same hidden test and no other: with two items that meet the condition they add one action for the plan, where the author's test expects one for each. All six builds with the settled readings add one for each, and no hidden test failed in that arm. A build took five to eight minutes and cost $0.012 to $0.019 in either arm; the list call and the three votes cost $0.021 together. Two builds make the difference, so by itself this is a small result. Over the two trials of this idea, all twelve builds that were given a settled reading of the known sentence implemented it, against six of nine builds from the original specifications.",
+      "next": "The idea now has one task where the reading decides whether a build is accepted, and there the vote removed the failure. The next test needs a task that was not chosen for a known sentence: make the list and the vote for it, build from both specifications, and count accepted builds and any hidden check that only the settled arm fails. The votes are not always right, five of 24 unanimous votes on the outbox task go against the reference solution, so that count matters."
+    }
+  },
+  "finding": "On a second task, where one sentence decides whether this model's builds are accepted, six of six builds from the specification with voted readings were accepted and four of six from the original. Both rejected builds fail on that sentence. Advanced by the rule in the plan; two builds make the difference.",
+  "next": "The idea now has one task where the reading decides whether a build is accepted, and there the vote removed the failure. The next test needs a task that was not chosen for a known sentence: make the list and the vote for it, build from both specifications, and count accepted builds and any hidden check that only the settled arm fails. The votes are not always right, five of 24 unanimous votes on the outbox task go against the reference solution, so that count matters."
+}
