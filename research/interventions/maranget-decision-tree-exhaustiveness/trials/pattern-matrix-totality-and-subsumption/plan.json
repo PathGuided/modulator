@@ -1,0 +1,50 @@
+{
+  "id": "pattern-matrix-totality-and-subsumption",
+  "design": "prospective",
+  "stage": "build",
+  "field": "ML/Rust Pattern-Matching Compilation & Static Single Assignment — Luc Maranget (2007, J. Functional Programming, Warnings for Pattern Matching: Pattern Matrix Exhaustiveness & Useless-Clause Detection) and Ron Cytron et al. (1991, ACM TOPLAS, Total SSA Phi-Join Initialization)",
+  "mechanism": "Replaces ad-hoc nested switch/if trees and partial early-return object literals in untyped JavaScript discriminated-union evaluators with a 3-part compilation discipline: (1) a single total SSA phi-join constructor makeResult(fields) populating canonical defaults for all 8 output fields and computing cross-cutting invariant flags in one place, (2) a decreasing-specificity guard lattice ordering Rank-4 and Rank-3 cross-subsystem exception carve-outs strictly ahead of Rank-2 interactions and Rank-1 base policies to prevent wildcard subsumption shadowing, and (3) exhaustive sub-payload partitioning with an explicit terminal unreachable guard followed by a separate post-primary modifier phase.",
+  "hypothesis": "Across 10 four-axis discriminated-union protocol and policy evaluators (4,264 exhaustive Cartesian variant cells total), maranget-specificity-totality increases 100%-cell-exact pass rates over both matched-attention branch-completeness-advice and direct without material extra cost or latency.",
+  "trigger": "Synthesis or refactoring of multi-axis tagged-union, state-machine, protocol, authorization, or policy-dispatch evaluators in untyped JavaScript or loosely typed dynamic code.",
+  "tasks": [
+    "payment-dispute-adjudicator",
+    "compiler-ast-coercion-folder",
+    "http-conditional-cache-rfc9111",
+    "cloud-iam-boundary-resolver",
+    "clinical-triage-escalation-router",
+    "tax-treaty-withholding-classifier",
+    "hazmat-customs-tariff-dispatcher",
+    "db-lock-upgrade-deadlock-matrix",
+    "git-threeway-tree-merge-resolver",
+    "webrtc-ice-pair-nominator"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "arms": {
+    "direct": "Neutral subsystem-ordered domain specification and exported JavaScript function signature only.",
+    "branch-completeness-advice": "Specification plus matched-attention prose reminder to check all combinations of input variants and edge cases carefully so no branch is shadowed, missed, or returns incomplete fields.",
+    "maranget-specificity-totality": "Specification plus explicit 3-part Maranget decreasing-specificity guard lattice, single-point makeResult() total SSA phi-join constructor, and exhaustive sub-variant partition architecture."
+  },
+  "primary": [
+    "branch-completeness-advice",
+    "maranget-specificity-totality"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.002,
+    "maxExtraMeanMs": 25000
+  },
+  "repeats": 1,
+  "seed": 2026122691,
+  "budgetUsd": 0.14,
+  "settings": "Single-turn JavaScript synthesis in fenced ```js``` code blocks; temperature=0.2; maxTokens=32000; allow_fallbacks=false across the 3 lower-cost pinned OpenRouter endpoints (tencent/hy4.1-flash @ tencent/fp8 with effort=none, deepseek/deepseek-v4.1-flash-1214 @ pareto-inference/fp8 with effort=none, mistralai/mistral-5-nano @ mistral/contributor with mandatory effort=minimal). Graded exhaustively across 100% of finite Cartesian variant cells inside single-realm IIFE-isolated node:vm (timeout=500ms).",
+  "source": "10 purpose-built 4-axis discriminated-union evaluators (384-600 cells each; 4,264 cells total) calibrated against 2 strictly disjoint reserved tasks (cal-maranget-library-loan-v3, cal-maranget-drone-airspace-v3; baseline direct=3/6=50.0%, branch-completeness-advice=3/6=50.0%, 0 cutoffs).",
+  "outcome": "Binary task pass (mark='P') requiring exact match on all 8 output fields with zero undefined leaks across 100% of cells in the finite Cartesian product of the 4 discriminated-union variant axes.",
+  "decision": "Per-model advance requires status='promising' against branch-completeness-advice (>=2 net valid F->P gains on >=2 distinct tasks, <=1 loss, <=$0.002 extra USD/attempt, <=25000ms extra mean latency) and passes >= direct; retire on >1 loss or net regression; otherwise hold.",
+  "limits": "Evaluates finite tagged-union product spaces (384-600 cells per task); nearby reversal regime is Zipf-skewed hot inner loops (99.9% disjoint common fast-path) where linear Rank-4 override scanning adds branch checks unless compiled into an indexed jump table."
+}
