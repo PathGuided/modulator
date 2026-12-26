@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual as equal } from 'node:util';
-import { score } from '../../trials/paired.mjs';
-import { sumUsd, summarize } from '../../trials/registry.mjs';
+import { score } from './paired.mjs';
+import { sumUsd, summarize } from './registry.mjs';
 
 const read = name => JSON.parse(readFileSync(name));
 export function report(plan, run) {
@@ -24,6 +24,7 @@ export function report(plan, run) {
     const savings = 1 - unit(tool) / unit(base);
     const count = (arm, action) => arm.filter(r => r.events.includes(action)).length;
     return { model, passes: [base, tool].map(a => a.filter(passed).length), losses, cheaper,
+      references: [base, tool].map(a => count(a, 'from')),
       selectors: [base, tool].map(a => count(a, 'select')), reads: [base, tool].map(a => count(a, 'read')),
       savedPct: +(100 * savings).toFixed(1),
       efficient: !losses && tool.filter(passed).length >= plan.tasks.length - 1 &&
@@ -33,7 +34,10 @@ export function report(plan, run) {
 }
 
 if (import.meta.main) {
-  const dir = new URL('./trials/' + process.argv[2] + '/', import.meta.url);
+  const id = process.argv[2];
+  if (!['build-columns', 'build-preview', 'build-copy'].includes(id)) throw new Error('Expected build-preview, build-columns or build-copy');
+  const idea = id === 'build-copy' ? 'reference-edits' : 'batch-edits';
+  const dir = new URL('../interventions/' + idea + '/trials/' + id + '/', import.meta.url);
   const plan = read(new URL('plan.json', dir));
   const saved = read(new URL('result.json', dir));
   const data = report(plan, read(new URL('charges.json', dir)));
