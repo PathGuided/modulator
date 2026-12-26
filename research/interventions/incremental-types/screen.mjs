@@ -9,8 +9,8 @@ export const projects = [...protectedCases,...narrow];
 export const tasks = projects.map(t=>t.id);
 export const project = id=>projects.find(t=>t.id===id);
 
-export function prompt(id,arm) {
-  const {files,input,request} = project(id);
+export const prompt = (id,arm)=>formatPrompt(project(id),arm);
+export function formatPrompt({files,input,request},arm) {
   const output = {
     full:'Return the full updated src/api.ts module, even if unchanged.',
     keep:'Return KEEP if the draft is already correct. Otherwise return the full updated src/api.ts module.',
