@@ -1,0 +1,35 @@
+{
+  "commit": "123f676",
+  "planHash": "51d71f09e1d0a9f18f4d51c04ad5b709e42a8af22afb302b8fd2bfee7c7cbed8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "marks": "PFPP",
+      "usdByTask": [
+        0.000426112,
+        0.0011183879999999999,
+        0.001293388,
+        0.001012782
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "marks": "PFPP",
+      "usdByTask": [
+        0.000236108,
+        0.0009325625,
+        0.0007772765000000001,
+        0.0007176545
+      ]
+    }
+  ],
+  "totalUsd": 0.0065142715,
+  "originalEligible": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "originalDecision": "proceed",
+  "decision": "unverified",
+  "finding": "The original grader used incorrect remaining capacities at times 7 and 9 on quota. Each model passed the other three tasks. The original marks cannot establish a qualifying failure for either model without regrading the quota replies."
+}

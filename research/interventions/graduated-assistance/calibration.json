@@ -1,0 +1,8 @@
+{
+  "id": "routing-calibration",
+  "tasks": ["docs-preview", "media-export", "delta-pack", "nightly-index"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "budgetUsd": 0.06,
+  "settings": "Use the full control policy, screen, OpenRouter routes, generation settings, stop conditions and grading from candidate.json. Run once per task per model, in model then task order, with up to two concurrent jobs.",
+  "gate": "After a complete calibration, qualify each model independently with at least one P and one F in its four final marks. I and C count as neither. Copy candidate.json into trials/routing-repair/plan.json changing only models to retain qualifying routes in order. If none qualify, stop. Never pool calibration outcomes with the prospective trial."
+}
