@@ -164,7 +164,7 @@ The program decides how the reviewer starts:
 
 `verdict` is `pass` or `needs-fix`. `severity` is `blocking`, `minor` or `advisory`. A pass with a blocking finding counts as `needs-fix`.
 
-Reviews need a Git repository with at least one commit.
+Reviews need a Git repository with at least one commit. If Git cannot read the changes at a finish, for example because the machine is very busy, Modulator tries once more. If that fails too, it allows the finish and tells you that the checks did not run.
 
 ## Witness check
 
