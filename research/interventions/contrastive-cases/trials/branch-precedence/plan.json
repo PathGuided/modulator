@@ -1,0 +1,26 @@
+{
+  "id": "branch-precedence",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cognitive psychology",
+  "mechanism": "Contrast nearby cases to isolate the condition that changes which rule takes priority.",
+  "hypothesis": "A contrast prompt increases the number of test pairs that expose both faulty versions compared with a general reminder. Fixating on a single flag could harm performance when the two bugs require distant inputs.",
+  "trigger": "After viewing a JavaScript method and its contract, before selecting regression tests.",
+  "arms": {
+    "silence": "",
+    "general": "Review the requirements carefully. Check how the code behaves on your chosen inputs and confirm that your tests expose both faulty versions.",
+    "targeted": "Try changing one flag to reverse which rule wins. If needed, change more flags. Check that your tests expose both faulty versions."
+  },
+  "primary": ["general", "targeted"],
+  "tasks": ["planner", "cache", "retry", "formatter", "cleanup", "dispatch", "archive", "sync"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 920317,
+  "settings": "Fresh OpenRouter requests through Meta and Tencent respectively, temperature 0.3, low reasoning, 8000 output tokens. Up to two concurrent in scheduled order. No fallback, tools or retries. Stop dispatch on error, unverified route or billing, or insufficient remaining budget.",
+  "budgetUsd": 0.12,
+  "source": "Based on f2e0554. Use adjacent screen.mjs (SHA-256 b931e9f0224db3fcce314c190eee21fbeed9d52026b105d67a8daab061fff807) with messages(task, arms[arm]) and grade(task, reply).",
+  "outcome": "Pass only if both generated tests have correct expectations and each version fails at least one test. Count invalid replies and cutoffs as misses. Report archive and sync separately as checks for harm where changing only one flag cannot suffice.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.1 },
+  "decision": "Advance a model to fresh build tasks only if it meets all criteria against general and beats silence in pass count. Hold otherwise. Leave an interrupted run unscored.",
+  "limits": "Eight synthetic JavaScript methods share a prompt format. Both faulty versions are visible. One attempt per task cannot measure variability. No Go patch is graded and provider revisions may drift."
+}
