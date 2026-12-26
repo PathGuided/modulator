@@ -19,6 +19,7 @@ import {
   isVerificationCommand,
   projectPath,
   realPathFact,
+  startFacts,
 } from '../pi/observations.mjs';
 
 export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
@@ -375,13 +376,7 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'start' && cwd) {
-    const parts = [`node ${process.version}`];
-    if (gitObs?.branch) {
-      parts.push(`git ${gitObs.dirty ? 'dirty' : 'clean'} on ${gitObs.branch}`);
-    }
-    if (!Object.hasOwn(facts, 'facts')) {
-      facts.facts = parts.join('; ');
-    }
+    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs);
   }
 
   if (eventType === 'tool_result' && cwd) {

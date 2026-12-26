@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { describeChecks } from '../src/adapters/check-commands.mjs';
-import { readSmallFileInsideCheckout, startFacts } from '../src/adapters/pi/observations.mjs';
+import { captureObservationsForEvent } from '../src/adapters/opencode/observations.mjs';
+import { projectNodeVersion, readSmallFileInsideCheckout, startFacts } from '../src/adapters/pi/observations.mjs';
 
 const HEADER = 'Checks from project files (tools may be missing):';
 
@@ -121,6 +122,26 @@ test('odd names, broken files and links out of the checkout add nothing', (t) =>
     if (error.code !== 'EPERM') throw error; // Windows without the right to create links.
   }
   assert.deepEqual(lines(dir), []);
+});
+
+// node --test --test-name-pattern='runtime of its own' test/check-commands.test.mjs
+test('a host with a runtime of its own reports the Node of the project', { skip: process.platform === 'win32' }, (t) => {
+  const dir = checkout(t, { 'bin/node': '#!/bin/sh\necho v20.1.2\n', 'empty/none': '' });
+  chmodSync(join(dir, 'bin/node'), 0o755);
+  const path = process.env.PATH;
+  t.after(() => { process.env.PATH = path; });
+  process.env.PATH = [join(dir, 'bin'), path].join(delimiter);
+  const host = { execPath: '/opt/opencode/bin/opencode', version: 'v24.3.0' };
+  assert.equal(projectNodeVersion(dir, host), 'v20.1.2');
+  assert.equal(projectNodeVersion(dir), process.version);
+  process.env.PATH = join(dir, 'empty');
+  assert.equal(projectNodeVersion(dir, host), null);
+});
+
+test('OpenCode starts with the checks of the project', (t) => {
+  const dir = checkout(t, { 'package.json': scripts('test', 'typecheck') });
+  const { facts } = captureObservationsForEvent({ cwd: dir, eventType: 'start', role: 'build' });
+  assert.ok(facts.facts.endsWith(`${HEADER}\npackage.json scripts: test, typecheck`), facts.facts);
 });
 
 test('the start facts stay within 640 bytes, and past the time limit no check is listed', (t) => {
