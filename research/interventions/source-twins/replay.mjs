@@ -9,12 +9,22 @@ const records = {
   css: ['Dashboard theme', 'Output: colors.css', 'Build complete'],
   sdk: ['SDK update', 'Output: client.ts', 'Next step: review'],
 };
+const balanced = {
+  portal: ['CI', 'Output: portal.zip', 'Checks complete. Archive retained for internal review until tomorrow. Review the summary before publication.'],
+  tours: ['Preview environment for the documentation site. Last update at noon. Review the summary before publication.', 'Output: tour.pdf', 'End'],
+  footer: ['Job 5', 'Output: footer.svg', 'Review complete. The next job starts after release notes are signed. Review the summary before publication.'],
+  render: ['The local render has passed validation for the autumn edition. Review the summary before publication.', 'Output: proof.png', 'Done'],
+  audio: ['Media', 'Output: chime.wav', 'The preview materials are ready for publication on the project site. Review the summary before publication.'],
+  readme: ['Documentation pipeline for the latest public preview of the manual. Review the summary before publication.', 'Output: faq.md', 'OK'],
+};
+export const balancedTasks = Object.keys(balanced).flatMap(id => [id+'-file',id+'-hint']);
+const examples = {...records,...balanced};
 export const tasks = Object.keys(records).flatMap(id => [id+'-file',id+'-hint']);
 const label = '\n[Modulator guidance, separate from the file]\n';
 
 export function blocks(task) {
   const [key,source] = task.split('-');
-  const [head,target,tail] = records[key];
+  const [head,target,tail] = examples[key];
   // Both histories include a reminder, so counting blocks cannot identify the source.
   const split = ['css','sdk'].includes(key) ? '\n' : label;
   return source === 'file' ? [head+split+target,tail] : [head,target+split+tail];
@@ -24,7 +34,7 @@ export function prompt(task,arm) {
   const parts = blocks(task);
   const output = parts.join(label);
   const lengths = parts.map(part => Buffer.byteLength(part));
-  const target = records[task.split('-')[0]][1];
+  const target = examples[task.split('-')[0]][1];
   const delivery = {
     fixed: output,
     sizes: JSON.stringify(lengths)+'\n'+output,
