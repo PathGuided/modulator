@@ -1,0 +1,22 @@
+{
+  "id": "contract-first",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Judgment and decision making",
+  "mechanism": "Anchoring. Delay the first view of a proposed implementation until the reviewer has predicted the contract output.",
+  "hypothesis": "Predicting independently improves exact comparison of required and implemented behavior on defective traces without losing correct reviews on matching traces.",
+  "trigger": "At the first prediction in a two-turn review, before the reviewer reports expected and actual output.",
+  "arms": { "control": "control", "targeted": "targeted" },
+  "primary": ["control", "targeted"],
+  "tasks": ["savepoints", "weighted-cache", "watermark", "royalties", "catalog", "reservations"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 85732,
+  "settings": "OpenRouter via Meta for Ember and Tencent for Flash, no fallback, low reasoning, temperature 0.3, 8000 tokens per turn. Fresh two-turn conversations, at most two concurrent jobs, no tools or retries. Stop dispatch on errors, unverified billing or route mismatch. Leave interrupted runs unscored.",
+  "budgetUsd": 0.18,
+  "source": "Framework 2b84fd2. research/interventions/independent-prediction/screen.mjs SHA-256 7833c0bc5520df3102e460f0afe65d99f443288d07634d16b4f9f6983e8e6f2b. Pass task and arm to messages, adding first reply on turn two. Control sees code on both turns. Targeted sees code only on turn two. Keep the first 4000 characters of the reply in the history.",
+  "outcome": "Sum both turn costs for each job. Mark any cutoff C. Otherwise grade(taskId, finalText) accepts exactly two integer arrays named expected and actual in a JSON object. Both must match the hand-derived vectors to earn P. Wrong vectors earn F and invalid replies earn I. All non-passes count as misses.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.25 },
+  "decision": "Apply calibration.json before scheduling. Per qualifying model, advance to a fresh review study only if all criteria hold and at least one valid correction occurs on savepoints, watermark or catalog. Otherwise hold.",
+  "limits": "Six synthetic traces per qualifying model with one sample per arm. Delaying the code also reduces prompt length and exposure. Exact-vector errors can reflect arithmetic or transcription. A pass covers only the supplied input and cannot establish a cognitive mechanism or patch quality."
+}
