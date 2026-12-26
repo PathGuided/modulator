@@ -1,0 +1,45 @@
+{
+  "planHash": "c7dd4cfb6db610b837b0d4077602d649e86749e6c5024a25952b7131914292c1",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fixed-cheap",
+      "usd": 0.0002201995,
+      "marks": "PPPIPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "immediate-escalate",
+      "usd": 0.0002704579,
+      "marks": "PPPPPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hysteresis",
+      "usd": 0.000157389,
+      "marks": "PPPPPP"
+    }
+  ],
+  "finding": "Hysteresis passed 6/6 tasks versus 5/6 for fixed-cheap. The only difference was an invalid final reply, leaving zero valid gains and zero improved tasks. Both escalation arms passed 6/6. Hysteresis cost 42% less per pass than immediate escalation in this sample. The sliding-window retry cost 8.43 times as much with immediate escalation, or 4.35 times as much across both attempts.",
+  "next": "Replicate with at least 12 tasks at temperature 0, including tasks that require two retries. Allow a fourth attempt to compare thresholds of two and three failures.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "The fixed-cheap sliding-window task ended with three invalid replies. The I to P pair yields zero valid gains, zero improved tasks and zero losses. Cost per pass was 0.596 times that of fixed-cheap, within the limit. Both policies used HY4.1 throughout.",
+      "next": "Test whether retry savings persist on harder tasks where the candidate actually escalates."
+    }
+  },
+  "policyDetails": {
+    "fixed-cheap": { "passed": 5, "total": 6, "cost": 0.0002201995, "costPerPass": 0.0000440399, "avgAttempts": 1.50 },
+    "immediate-escalate": { "passed": 6, "total": 6, "cost": 0.0002704579, "costPerPass": 0.00004507631666666667, "avgAttempts": 1.17 },
+    "hysteresis": { "passed": 6, "total": 6, "cost": 0.000157389, "costPerPass": 0.0000262315, "avgAttempts": 1.17 }
+  },
+  "limitations": [
+    "Small sample: 6 tasks, 3 policies, single starting model",
+    "Only fixed-cheap needed a retry on a hard task, the event dispatcher",
+    "Temperature 0.5 introduces retry variation that may not reflect production (typically 0)",
+    "Cost savings concentrated in one task (medium-sliding-window) where both escalation arms retried",
+    "Only immediate escalation switched tiers. The candidate never escalated and stopping on success precluded de-escalation."
+  ]
+}
