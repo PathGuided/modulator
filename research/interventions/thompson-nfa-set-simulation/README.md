@@ -5,7 +5,7 @@
 When coding agents implement custom wildcard, glob, route-template, SQL `SIMILAR TO`, policy-ARN, DNA motif, or event-stream pattern matchers, unguided builds routinely translate user-supplied patterns into host `new RegExp(...)` strings or write unmemoized recursive depth-first backtracking (`match(pIdx, sIdx)`). Both strategies pass short unit examples in `<1 ms` while suffering catastrophic $O(2^N)$ exponential backtracking (`> 350 ms` hang) on ambiguous non-matching suffix inputs (`(a+)+b`, `{a,aa}+.js`, `(<INT>|<HEX>)+!`, `(dev-*a-v1|dev-*aa-v1)+`), alongside subtle boundary mismatches (`**/foo.js` on zero-directory top-level paths, `*` crossing `'/'`, SQL custom `escapeChar = '!'`, or IAM `${aws:username}` wildcard injection).
 
 - **Disjoint calibration evidence:** On `cal-ag1-prometheus`, unguided `deepseek/deepseek-v4.1-flash-1214` compiled the metric pattern into `new RegExp(...)` and hit the `350 ms` `node:vm` timeout on length-34 repeated prefixes, while `tencent/hy4.1-flash` failed alternation boundary semantics.
-- **Prospective benchmark evidence (`trials/hy41-deepseek-retained/`):** Across 10 disjoint pattern-matching tasks (`80` semantic boundary vectors + `10` length-36-to-44 adversarial ReDoS suffix bombs per task), unguided `direct` collapsed to **`1/10` (`10%`) on `tencent/hy4.1-flash`** (`3` ReDoS timeouts, `4` runtime throws, `2` semantic mismatches) and **`1/10` (`10%`) on `deepseek/deepseek-v4.1-flash-1214`** (`6` ReDoS VM timeouts and `3` reasoning-length cutoffs).
+- **Retained assignments.** Direct builds passed 1/10 tasks on each model. The grader recorded three `redos_timeout` labels on HY4.1 Flash and six on DeepSeek V4.1.
 
 ## 2. Which concept might explain the failure?
 
@@ -24,7 +24,7 @@ At single-turn implementation time (`temperature: 0.2`, `maxTokens: 24000`, fenc
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
 - **Prediction tested:** We hypothesized `thompson-nfa-frontier` would eliminate Gate 2 ReDoS timeouts and beat both `direct` and `redos-backtracking-advice` by $\ge 2$ net valid gains per model (`maxLosses <= 1`, `maxCostPerPassRatio <= 1.45`).
-- **Observed falsification & implementation-complexity harm:** While `thompson-nfa-frontier` **did eliminate 100% of Gate 2 ReDoS timeouts** across all 20 retained cells (`0/20` timeouts vs `9/20` in `direct`) and beat `direct` **`1/10 -> 6/10`** on `DeepSeek V4.1`, the 1-sentence **`redos-backtracking-advice` control ALSO eliminated 100% of ReDoS timeouts (`0/20` timeouts)**—avoiding `new RegExp` in 11/11 passing builds via compact memoized AST/DP matching—and reached **`8/10` on `DeepSeek V4.1`** and **`3/10` on `HY4.1 Flash`** vs **`6/10`** and **`0/10`** for `thompson-nfa-frontier`. Forcing non-reasoning `HY4.1 Flash` (`effort: 'none'`) to wire flat NFA fragment indices in a single pass induced `7/10` runtime throws.
+- **Observed results.** Advice outperformed the explicit NFA prompt on both models (8/10 vs 6/10 on DeepSeek V4.1 and 3/10 vs 0/10 on HY4.1 Flash). Seven of the ten HY4.1 Flash NFA attempts threw runtime errors.
 - **Nearby reversal regime (theoretic boundary):** Backreference and context-sensitive dynamic substring equality patterns (e.g., `\1` matching an arbitrary previously captured substring $ww$), where membership is NP-complete (Alfred V. Aho 1990) and cannot be recognized by a fixed-$M$ stateless Thompson NFA frontier without backtracking or exponential state expansion.
 
 ---
@@ -38,7 +38,7 @@ At single-turn implementation time (`temperature: 0.2`, `maxTokens: 24000`, fenc
 
 ### Paired Scorecard & Fault Breakdown (`hy41-deepseek-retained`)
 
-| Model (Pinned Route) | Arm | Passes | Marks (`10` tasks) | ReDoS Timeouts | Semantic Fails | Runtime Throws | Cutoffs | Cost (USD) | Cost / Pass | Verdict (vs `advice`) |
+| Model (Pinned Route) | Arm | Passes | Marks (`10` tasks) | `redos_timeout` labels | Semantic Fails | Runtime Throws | Cutoffs | Cost (USD) | Cost / Pass | Verdict (vs `advice`) |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | `tencent/hy4.1-flash` (`tencent/fp8`, `none`) | `direct` | `1/10` | `FFFFFPFFFF` | `3` | `2` | `4` | `0` | `$0.00325` | `$0.00325` | — |
 | `tencent/hy4.1-flash` (`tencent/fp8`, `none`) | `redos-backtracking-advice` (`primary[0]`) | **`3/10`** | `FFPFFFPPFF` | **`0`** | `4` | `3` | `0` | `$0.00419` | **`$0.00140`** | control |
@@ -49,7 +49,11 @@ At single-turn implementation time (`temperature: 0.2`, `maxTokens: 24000`, fenc
 
 ### Key Scientific Takeaway
 
-Unguided models default to `new RegExp(...)` translation even on security-sensitive user-supplied patterns (`1/10` pass rate on both models). However, **once explicitly reminded to avoid catastrophic backtracking (`redos-backtracking-advice`), models already possess polynomial memoized-DP / state-set techniques** (`1/10 -> 8/10` on `DeepSeek V4.1`, `1/10 -> 3/10` on `HY4.1 Flash`, `0/20` ReDoS timeouts). Over-specifying a low-level flat NFA state compiler degrades single-turn synthesis reliability (`retire` on both models).
+The one-sentence reminder produced more passing matchers than the explicit compiler instructions on each model. Both guided arms recorded zero `redos_timeout` labels, compared with nine for direct. The observations do not establish which implementation technique produced each pass.
+
+### Limits of the timeout evidence
+
+Gate 2 recorded a completion time for 4/20 direct, 16/20 advice and 10/20 NFA assignments. Eleven guided attempts threw and three ended at the token limit. Those 14 attempts provide no completed Gate 2 timing. The grader also uses `redos_timeout` for stack overflow and timeouts before Gate 2. Two direct flags have zero recorded Gate 1 passes, so the phase is ambiguous. These counts cannot establish complete prevention of catastrophic backtracking.
 
 ### Limitations
 

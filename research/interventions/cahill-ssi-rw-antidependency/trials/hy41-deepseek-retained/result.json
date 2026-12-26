@@ -46,13 +46,13 @@
     }
   ],
   "newUsd": 0,
-  "finding": "kung-cahill-rw-ssi-validator achieved 20/20 (100%) passes across both HY4.1 Flash (10/10) and DeepSeek V4.1 (10/10) with zero write-skew escapes, zero phantom escapes, zero coarse-lock false aborts, and zero cutoffs, while reducing both total cost and wall-clock latency on every model (-11.0% cost and -31.2% time on HY4.1 Flash; -38.5% cost and -49.8% time on DeepSeek V4.1). Matched-attention serializable-isolation-advice failed to improve over direct on either model (5/10 vs 5/10 on HY4.1 Flash; 8/10 vs 9/10 on DeepSeek V4.1).",
-  "next": "Advance kung-cahill-rw-ssi-validator on Tencent HY4.1 Flash (5/10 -> 10/10, 0.45x cost-per-pass) and hold on DeepSeek V4.1 Flash (9/10 -> 10/10 ceiling on direct, 8/10 -> 10/10 over prose advice, with -38.5% reasoning cost savings); add a read-only transaction bypass check before holdout promotion.",
+  "finding": "The validator prompt passed the four recorded gates on 20/20 assignments. The gates miss graph cycles that depend on buffered writes and do not isolate absent-key tracking. HY4.1 Flash scored 10/10 versus 5/10 for both controls. DeepSeek V4.1 scored 10/10 versus 9/10 direct and 8/10 with advice.",
+  "next": "Test query-time overlays and missing-key conflicts in an independent holdout before relying on these results for serializability.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "advance",
       "finding": "kung-cahill-rw-ssi-validator jumped pass rate from 5/10 (direct, $0.002389) and 5/10 (serializable-isolation-advice, $0.002776) to 10/10 ($0.002127), achieving +5 valid gains across 5 distinct tasks (oncall-staffing-shift-swap, treasury-combined-credit-floor, dag-workflow-cycle-editor, leader-handle-promotion-registry, expense-split-zero-balance-settlement) with 0 losses and reducing cost-per-pass to $0.000213 vs $0.000478 direct (0.45x) and $0.000555 advice (0.38x).",
-      "next": "Advance the Kung-Cahill readSet + startSnapshot predicateScans protocol to independent holdout verification on HY4.1 Flash for stateful MVCC/OCC store tasks."
+      "next": "Advance to independent holdout verification with graph queries after buffered writes and conflicts on missing keys."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",

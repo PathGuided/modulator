@@ -6,7 +6,7 @@ When coding agents implement transactional MVCC coordinators and domain stores (
 
 1. **Write-Write (`ww`-only) Snapshot Isolation Escapes (Write Skew & Predicate Phantoms):** Validating only `tx.writeSet` against `committedKeyVersion` (or forgetting to record **absent-key point lookups** returning `null`) lets both $T_1$ and $T_2$ commit, violating cross-key and range/graph invariants.
 2. **Coarse Global or Partition-Lock Over-Aborts:** Rejecting `commit(tx)` whenever `globalVersion !== tx.startVersion` (or bumping a coarse per-ward/per-room/per-workspace counter) aborts 100% of genuinely non-conflicting concurrent transactions within the same tenant or room.
-3. **Own-Write Self-Conflict & Reasoning Spin:** Evaluating predicate digests on `tx`'s own `writeOverlay` rather than `tx.startSnapshot` causes single transactions that query after their own writes to self-abort, while trying to invent Serializable Snapshot Isolation from scratch in hidden CoT causes severe length cutoffs (`4/8` `direct` and `3/6` `advice` cutoffs on `mistralai/mistral-5-nano` before the budget stop, vs `0/8` cutoffs with Kung-Cahill).
+3. **Own-write self-conflict.** Comparing a query that includes local writes with a committed view that excludes them can cause a transaction to reject its own changes. The trial prompt excluded local writes on both sides, which misses some graph conflicts.
 
 - **Benchmark evidence (`trials/hy41-deepseek-retained/`):** On `tencent/hy4.1-flash`, both `direct` and matched-attention `serializable-isolation-advice` stalled at **`5/10` (`50%`)** across 10 disjoint MVCC domain stores (`4` write-skew escapes, `2` coarse-lock false aborts, `2` snapshot/forwarding bugs, `2` runtime throws across the two control arms). On `deepseek/deepseek-v4.1-flash-1214`, `serializable-isolation-advice` regressed below `direct` (`9/10 -> 8/10`) by introducing a coarse-lock false abort on `dag-workflow-cycle-editor`.
 
@@ -14,7 +14,7 @@ When coding agents implement transactional MVCC coordinators and domain stores (
 
 In **[H. T. Kung & John T. Robinson (1981), *"On Optimistic Methods for Concurrency Control"*, *ACM Transactions on Database Systems* 6(2), 213–226](https://doi.org/10.1145/319566.319567)** and **[Michael J. Cahill, Uwe Röhm & Alan D. Fekete (2008), *"Serializable Isolation for Snapshot Databases"*, *ACM SIGMOD Best Paper*, 729–738](https://doi.org/10.1145/1376616.1376690)**, every non-serializable Snapshot Isolation execution contains a **read-write (`rw`) antidependency** where a concurrent transaction $T_2$ commits an overwrite, insertion, or deletion that changes the value of a key or predicate read by $T_1$ at $T_1.\text{startCommitSeq}$.
 
-- **Analogy vs. empirical evidence:** Database serializability theory proves that validating point-read sets (including absent keys) plus predicate-scan digests at commit time eliminates `G2-item` write skew and `G2` phantom cycles while preserving non-blocking concurrency on disjoint footprints, as verified deterministically in [`check.mjs`](./check.mjs) where all 10 Kung-Cahill oracles pass Gates 1–4 while all 10 `ww`-only decoys fail Gates 2–3 and all 10 coarse-lock decoys fail Gate 4. Whether supplying this concrete 3-part transaction state (`writeOverlay`, absent-inclusive `readSet`, and `startSnapshot`-anchored `predicateScans`) lifts single-turn LLM synthesis accuracy and lowers reasoning cost over both `direct` and matched-attention `serializable-isolation-advice` is tested directly in `trials/hy41-deepseek-retained/`.
+- **Evidence from the four gates.** All 10 reference stores pass the recorded schedules. All 10 write-only decoys fail Gates 2 and 3, and all 10 coarse-lock decoys fail Gate 4. These examples cover specific conflicts. They leave open whether a candidate handles every serializable schedule.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -26,8 +26,8 @@ At single-turn synthesis time (`temperature: 0.2`, `maxTokens: 24000`, fenced `j
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
-- **Prediction & empirical confirmation:** We predicted `kung-cahill-rw-ssi-validator` would eliminate write-skew escapes, phantom double-allocations, and coarse-lock false aborts (`minNetGains >= 2`, `minImprovedTasks >= 2`, `maxLosses <= 1`, `maxCostPerPassRatio <= 1.45`). Empirically, `kung-cahill-rw-ssi-validator` scored **`20/20` (`100%`)** across `tencent/hy4.1-flash` (`10/10` vs `5/10` `direct` and `5/10` `advice`, 95% CI `[+12.3%, +87.7%]`, **`advance`**) and `deepseek/deepseek-v4.1-flash-1214` (`10/10` vs `9/10` `direct` and `8/10` `advice`, **`hold`** at baseline ceiling), while **simultaneously reducing total dollar cost and wall-clock latency on both models** (`-11.0%` cost / `-31.2%` latency on `HY4.1 Flash`; **`-38.5%` cost / `-49.8%` latency** on `DeepSeek V4.1`).
-- **Nearby reversal regime (harm boundary):** Long-running **read-only analytical reporting transactions** (e.g., `SELECT SUM(balance)` across 1M accounts while OLTP background writes commit continuously). Pure MVCC Snapshot Isolation executes read-only transactions against a consistent historical snapshot with **zero locks and zero aborts** (and under Cahill's full theorem requires `rw`-cycle checking only when a transaction has *both* incoming and outgoing `rw` edges or writes), whereas naive eager `rw`-validation on read-only transactions needlessly aborts analytical queries whenever any scanned row updates.
+- **Results on the recorded schedules.** The validator prompt passed all four gates on 20/20 retained assignments. HY4.1 Flash improved from 5/10 with either control to 10/10 (advance). DeepSeek V4.1 rose from 9/10 direct and 8/10 with advice to 10/10 (hold). Cost and elapsed time fell relative to direct on both models.
+- **Read-only workloads.** Eager validation can abort a long analytical query when concurrent updates change its result. The study did not evaluate safe read-only snapshots.
 
 ---
 
@@ -48,6 +48,12 @@ At single-turn synthesis time (`temperature: 0.2`, `maxTokens: 24000`, fenced `j
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`, `low`) | `direct` (`primary[0]`) | `9/10` | `PPCPPPPPPP` | `0` | `0` | `0` | `0` | `1` | `$0.03441` | `141.12s` | `$0.00382` | control |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`, `low`) | `serializable-isolation-advice` | `8/10` | `PPPFPPCPPP` | `0` | `1` | `0` | `0` | `1` | `$0.03302` | `134.71s` | `$0.00413` | `-1` loss |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`, `low`) | `kung-cahill-rw-ssi-validator` (`primary[1]`) | **`10/10`** | `PPPPPPPPPP` | **`0`** | **`0`** | **`0`** | **`0`** | **`0`** | **`$0.02116`** (`-38.5%`) | **`70.85s`** (`-49.8%`) | **`$0.00212`** (`0.55x`) | **`hold`** (ceiling; `+2` vs `advice`) |
+
+### What the four gates miss
+
+In an empty workspace, two transactions buffer A→B and B→A respectively. Both then read `hasPath(A, A) === false`. In either serial order the second transaction would see a cycle. The prompt compares only the base graphs, each of which still lacks a cycle, so both commits can succeed. The recorded absent-key examples also commit the reader of the missing key first. A candidate can reject the second commit by tracking only existing keys.
+
+The corrected offline reference replays each predicate with the writes visible when the query ran. [The reference checks](./check.mjs) cover that cycle and a second schedule where both transactions read missing edges. These checks were added after the trial. The original prompts, four grading gates and recorded scores are unchanged.
 
 ### Limitations
 

@@ -1,0 +1,50 @@
+{
+  "id": "robust-2d-orientation-and-degeneracies",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Computational Geometry & Robust Geometric Predicates — Jonathan Richard Shewchuk (1997, Discrete & Computational Geometry, Robust Geometric Predicates) and Herbert Edelsbrunner & Ernst Peter Mucke (1990, ACM TOG, Half-Open Degeneracy & Division-Free Orientation)",
+  "mechanism": "Replaces fragile dy/dx slope division, Float64 ray-intercept arithmetic, and symmetric ray-vertex comparisons with a 3-part exact integer predicate architecture: (1) a single division-free BigInt orient2d(a,b,c) cross-product kernel (exact beyond Number.MAX_SAFE_INTEGER = 2^53 - 1 on 10^8 UTM/nanometer coordinates) paired with exact onSegment(a,b,p), (2) boundary-first short-circuiting and degenerate zero-length / vertical-collinear interval projection, and (3) strict half-open Y-straddle ray parity ((a.y > p.y) !== (b.y > p.y)) tested division-free via orient2d plus integer-scaled midpoint/centroid interior tests.",
+  "hypothesis": "Across 10 2D GIS, CAD, PCB, convex-hull, triangulation, and collision-detection tasks with vertex/horizontal-edge degeneracies and 10^8-scale coordinates, exact-bigint-orient2d-halfopen increases exact pass rates over both direct and matched-attention geometry-degeneracy-advice without material extra cost or latency.",
+  "trigger": "Synthesis or repair of 2D point-in-polygon geofencing, line-segment intersection, convex hull, polygon simplicity validation, ear-clipping triangulation, visibility occlusion, or rotated-polygon collision code over integer or fixed-scale grid coordinates.",
+  "tasks": [
+    "cadastral-parcel-with-courtyards",
+    "pcb-trace-segment-short-detector",
+    "monotone-chain-convex-hull-modes",
+    "simple-polygon-self-intersection-audit",
+    "convex-airspace-segment-intrusion",
+    "obstacle-line-of-sight-occlusion",
+    "ear-clipping-simple-triangulator",
+    "polyline-turn-and-corridor-snap",
+    "rotated-box-collision-classifier",
+    "planar-point-location-slab-mesh"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "arms": {
+    "direct": "Geometric specification and exported JavaScript function signature only.",
+    "geometry-degeneracy-advice": "Specification plus matched-attention prose reminder to handle collinearity, vertical/horizontal edges, shared endpoints, duplicate points, rays through vertices, and large coordinate offsets accurately.",
+    "exact-bigint-orient2d-halfopen": "Specification plus explicit 3-part division-free BigInt orient2d/onSegment kernel, boundary-first collinear projection short-circuit, and half-open Y-straddle parity architecture."
+  },
+  "primary": [
+    "direct",
+    "exact-bigint-orient2d-halfopen"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.002,
+    "maxExtraMeanMs": 25000
+  },
+  "repeats": 1,
+  "seed": 2026122698,
+  "budgetUsd": 0.14,
+  "settings": "Single-turn JavaScript synthesis in fenced ```js``` code blocks; temperature=0.2; maxTokens=32000; allow_fallbacks=false across the 3 lower-cost pinned OpenRouter endpoints (tencent/hy4.1-flash @ tencent/fp8 with effort=none, deepseek/deepseek-v4.1-flash-1214 @ pareto-inference/fp8 with effort=none, mistralai/mistral-5-nano @ mistral/contributor with mandatory effort=minimal). Graded inside single-realm IIFE-isolated node:vm (timeout=450ms).",
+  "source": "10 purpose-built 2D computational-geometry tasks calibrated against 2 strictly disjoint reserved tasks (cal-shewchuk-maritime-eez-polygon-v2, cal-shewchuk-laser-beam-segment-clash-v2; baseline direct=3/6=50.0%, geometry-degeneracy-advice=2/6=33.3%, 0 cutoffs).",
+  "outcome": "Binary task pass (mark='P') requiring exact classification across benign interior/exterior queries, ray-through-vertex and horizontal/vertical collinear degeneracies, and 10^8-scale (>2^53 product) determinant tests.",
+  "decision": "Per-model advance requires status='promising' against direct (>=2 net valid F->P gains on >=2 distinct tasks, <=1 loss, <=$0.002 extra USD/attempt, <=25000ms extra mean latency) and passes >= geometry-degeneracy-advice; retire on >1 loss or net regression; otherwise hold.",
+  "limits": "Evaluates 2D integer and fixed-grid millimeter/nanometer coordinates; nearby reversal regime is irrational Float64 trigonometric/spline coordinates where BigInt(x) throws on non-integers and adaptive Shewchuk floating-point expansions (two_prod/two_diff) are required."
+}

@@ -82,7 +82,8 @@ for (const model of plan.models) {
       else if (row.primaryFault === 'semantic_mismatch') counts.semantic_mismatch++;
       else counts.runtime_throw++;
     }
-    taxonomy.push({ model, arm, ...counts, usd: Number(sumUsd(sub).toFixed(5)) });
+    const gate2Completed = sub.filter(row => Number.isFinite(row.gate2Ms)).length;
+    taxonomy.push({ model, arm, gate2Completed, ...counts, usd: Number(sumUsd(sub).toFixed(5)) });
   }
 }
 console.log('\n=== Gate & Fault Breakdown Across 60 Complete-Route Cells ===');

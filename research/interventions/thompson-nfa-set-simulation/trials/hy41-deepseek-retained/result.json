@@ -46,17 +46,17 @@
     }
   ],
   "newUsd": 0,
-  "finding": "Unguided direct builds collapsed to 1/10 on both HY4.1 Flash and DeepSeek V4.1 (with 6/10 ReDoS VM timeouts + 3 cutoffs on DeepSeek and 3 ReDoS timeouts + 6 semantic/runtime errors on HY4.1). Both anti-ReDoS interventions eliminated 100% of ReDoS timeouts across all 40 non-direct cells (9/20 -> 0/40 timeouts), but the 1-sentence matched-attention redos-backtracking-advice control jumped to 8/10 on DeepSeek V4.1 and 3/10 on HY4.1 Flash (by letting models use compact memoized top-down DP matching), outperforming explicit flat-array Thompson NFA compiler synthesis (6/10 on DeepSeek V4.1, 0/10 on HY4.1 Flash).",
-  "next": "Retire explicit flat-array Thompson NFA state-compiler prompting on both HY4.1 Flash and DeepSeek V4.1 in favor of lightweight anti-ReDoS / memoized-matching guidance, which captures 100% of the ReDoS timeout elimination without NFA fragment-wiring bugs.",
+  "finding": "The grader recorded nine redos_timeout labels for direct and none for either guided arm. Gate 2 timings were available for 4/20 direct, 16/20 advice and 10/20 NFA attempts. Throws and cutoffs preclude a claim of complete prevention. Advice outscored the explicit NFA prompt on HY4.1 Flash (3/10 vs 0/10) and DeepSeek V4.1 (8/10 vs 6/10).",
+  "next": "Retire explicit NFA prompting on both models. Use the shorter reminder as the control in follow-up studies.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "thompson-nfa-frontier eliminated all 3 direct ReDoS timeouts (0/10 timeouts) but scored 0/10 versus 3/10 for redos-backtracking-advice and 1/10 for direct (0 valid gains, 3 regressions across safe-miniregex-engine, url-multisplat-route-matcher, and log-token-structural-filter), because wiring flat NFA epsilon-fragment indices in a single pass without hidden CoT induced 7 runtime throws and 3 semantic mismatches.",
-      "next": "Retire explicit NFA state-graph prompting on HY4.1 Flash (effort: none); prefer concise anti-backtracking / memoization reminders (3/10, $0.00140/pass, 0 ReDoS timeouts)."
+      "finding": "NFA scored 0/10 with seven throws and three semantic mismatches. Advice passed 3/10 and direct passed 1/10.",
+      "next": "Retire explicit NFA prompting on HY4.1 Flash and prefer the shorter reminder."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "thompson-nfa-frontier improved dramatically over direct (6/10 vs 1/10, eliminating all 6 direct ReDoS timeouts and gaining 5 tasks over direct), but trailed matched-attention redos-backtracking-advice (6/10 vs 8/10, with 0 valid gains, 1 control-cutoff recovery on semver-release-glob-filter, and 3 losses on mqtt-topic-wildcard-router [cutoff], url-multisplat-route-matcher [cutoff], and cep-audit-event-stream [semantic]). Once reminded of ReDoS, DeepSeek V4.1 avoids host RegExp compilation in 100% of passing cells via simpler memoized AST/DP matchers.",
+      "finding": "NFA passed 6/10 versus 1/10 direct and 8/10 with advice. Against advice it recovered one cutoff on semver-release-glob-filter and lost three tasks, with two cutoffs and one semantic mismatch.",
       "next": "Retire explicit NFA state-table prompting on DeepSeek V4.1 in favor of the 1-sentence anti-ReDoS / non-RegExp reminder (8/10 passes vs 1/10 direct at $0.00510/pass)."
     }
   }

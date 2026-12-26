@@ -18,9 +18,9 @@ function makeCahillStoreCode(entryFn, methodsCode) {
     return out;
   }
 
-  function effectiveMap(tx) {
-    const out = cloneMap(tx.startSnapshot);
-    for (const [k, v] of tx.writeOverlay.entries()) {
+  function effectiveMap(base, overlay) {
+    const out = cloneMap(base);
+    for (const [k, v] of overlay) {
       if (v === TOMBSTONE) out.delete(k);
       else out.set(k, cloneVal(v));
     }
@@ -47,9 +47,13 @@ function makeCahillStoreCode(entryFn, methodsCode) {
   }
 
   function predicateQuery(tx, runOnMap) {
-    const evalOnMap = baseMap => JSON.stringify(runOnMap(baseMap));
-    tx.predicateScans.push({ evalOnMap, snapshotDigest: evalOnMap(tx.startSnapshot) });
-    return runOnMap(effectiveMap(tx));
+    // Replay the caller's view at read time, excluding later writes by this transaction.
+    // Puts and deletes replace entries, so a shallow copy also preserves tombstones.
+    const overlay = new Map(tx.writeOverlay);
+    const result = runOnMap(effectiveMap(tx.startSnapshot, overlay));
+    const evalOnMap = base => JSON.stringify(runOnMap(effectiveMap(base, overlay)));
+    tx.predicateScans.push({ evalOnMap, snapshotDigest: JSON.stringify(result) });
+    return result;
   }
 
   function begin() {

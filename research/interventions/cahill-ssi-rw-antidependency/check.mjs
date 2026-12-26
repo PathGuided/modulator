@@ -8,6 +8,7 @@
 // 5. Verifies all trial folders (`write-skew-and-phantom-serialization` and `hy41-deepseek-retained`)
 //    against `registry.mjs` and `paired.mjs`, plus anonymization of `observations.json`.
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { TASKS } from './tasks.mjs';
 import { ARMS, buildSsiPrompt } from './prompts.mjs';
@@ -49,6 +50,33 @@ for (const task of TASKS) {
     `Unexpected coarse-lock decoy gate vector on ${task.id}: ${JSON.stringify(lockRes)}`,
   );
   assert.equal(lockRes.primaryFault, 'false_abort_coarse_lock');
+}
+
+// Reference-only regressions, separate from the four gates used to score the trial.
+const dag = TASKS.find(t => t.id === 'dag-workflow-cycle-editor');
+const createStore = vm.runInNewContext(dag.oracleCode + '\ncreateWorkflowDagStore', {}, { timeout: 450 });
+const ab = { workspaceId: 'w', fromNode: 'A', toNode: 'B' };
+const ba = { workspaceId: 'w', fromNode: 'B', toNode: 'A' };
+{
+  const store = createStore();
+  const first = store.begin(), second = store.begin();
+  store.putEdge(first, 'ab', ab);
+  store.putEdge(second, 'ba', ba);
+  assert.equal(store.hasPath(first, 'w', 'A', 'A'), false);
+  assert.equal(store.hasPath(second, 'w', 'A', 'A'), false);
+  assert.equal(store.commit(first).committed, true);
+  assert.equal(store.commit(second).conflict, true, 'the second reader would see a cycle');
+  assert.equal(store.getEdge(store.begin(), 'ba'), null);
+}
+{
+  const store = createStore();
+  const first = store.begin(), second = store.begin();
+  assert.equal(store.getEdge(first, 'ba'), null);
+  assert.equal(store.getEdge(second, 'ab'), null);
+  store.putEdge(first, 'ab', ab);
+  store.putEdge(second, 'ba', ba);
+  assert.equal(store.commit(first).committed, true);
+  assert.equal(store.commit(second).conflict, true, 'the missing edge was inserted');
 }
 
 const trialsRoot = new URL('./trials/', import.meta.url);
