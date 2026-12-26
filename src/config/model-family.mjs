@@ -39,6 +39,12 @@ const PROVIDER_FAMILIES = Object.freeze({
   xiaomi: 'MiMo',
 });
 
+/** The default family when only the provider is known. */
+export function providerFamily(provider) {
+  const name = provider.toLowerCase();
+  return Object.hasOwn(PROVIDER_FAMILIES, name) ? PROVIDER_FAMILIES[name] : null;
+}
+
 /** Return the normalized model family name (e.g. "Hy", "DeepSeek", "Meta", "Mistral"), or null. */
 export function modelFamily(reference) {
   if (typeof reference !== 'string') return null;
@@ -46,6 +52,6 @@ export function modelFamily(reference) {
   if (!trimmed) return null;
   const slash = trimmed.indexOf('/');
   const id = trimmed.slice(slash + 1).toLowerCase();
-  const provider = slash > 0 ? trimmed.slice(0, slash).toLowerCase() : '';
-  return FAMILIES.find(([, pattern]) => pattern.test(id))?.[0] ?? PROVIDER_FAMILIES[provider] ?? null;
+  const provider = slash > 0 ? trimmed.slice(0, slash) : '';
+  return FAMILIES.find(([, pattern]) => pattern.test(id))?.[0] ?? providerFamily(provider);
 }

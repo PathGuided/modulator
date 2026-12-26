@@ -369,6 +369,18 @@ test('witness auto chooses a configured model of another family than the build',
   }
 });
 
+// node --test --test-name-pattern='witness auto respects' test/cli-init.test.mjs
+test('witness auto respects the default Pi provider when no default model is set', async t => {
+  const { choose } = configurePi(workspace(t), {
+    auth: { anthropic: key, deepseek: key },
+    settings: { defaultProvider: 'deepseek' },
+  });
+  const choice = await choose();
+  assert.equal(choice.build_model, null);
+  assert.equal(choice.build_family, 'DeepSeek');
+  assert.equal(choice.family, 'Claude');
+});
+
 test('witness auto uses self when no usable model of another family is configured', async t => {
   const ws = workspace(t);
   for (const [name, { files, env, harnesses }] of Object.entries({

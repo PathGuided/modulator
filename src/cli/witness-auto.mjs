@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { loadHostPi } from '../adapters/pi/host-pi.mjs';
 import { credentialNames } from '../adapters/pi/witness.mjs';
-import { modelFamily } from '../config/model-family.mjs';
+import { modelFamily, providerFamily } from '../config/model-family.mjs';
 import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
 import { redactText } from '../packs/index.mjs';
 
@@ -128,9 +128,8 @@ function findBuildModel(env, configured, harnesses) {
   if (harnesses.includes('pi') || !harnesses.length) {
     const model = `${settings.provider}/${settings.model}`;
     if (settings.provider && settings.model && isSafeModel(model)) return { model, family: modelFamily(model), source: "Pi's default model" };
-    if (isSafeProvider(settings.provider) && PROVIDER_FAMILIES[settings.provider]) {
-      return { model: null, family: PROVIDER_FAMILIES[settings.provider], source: "Pi's default provider" };
-    }
+    const family = isSafeProvider(settings.provider) && providerFamily(settings.provider);
+    if (family) return { model: null, family, source: "Pi's default provider" };
   } else if (harnesses.includes('dsh')) return { model: null, family: 'DeepSeek', source: 'the usual dsh model' };
   else if (harnesses.includes('claude')) return { model: null, family: 'Claude', source: 'Claude Code' };
   const [first] = configured;
