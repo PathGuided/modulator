@@ -62,10 +62,26 @@ function retained(messages, expected) {
   return isDeepStrictEqual(messages[0], task) && isDeepStrictEqual(actual, expected);
 }
 
-function exercise(adapter, arm) {
+const extra = {
+  'oldest-review': messages => changeRecord(messages, blocks => {
+    const index = blocks.findIndex(b => b.text.startsWith('[modulator second-look]'));
+    return blocks.filter((_, i) => i !== index);
+  }),
+  'clip-longer': messages => changeRecord(messages, blocks => blocks.slice(-24)),
+  'reverse-record': messages => changeRecord(messages, blocks => blocks.reverse()),
+  'drop-late-raw': messages => [messages[0], ...messages.slice(1).slice(-40)],
+};
+
+function exercise(adapter, arm, offset) {
+  const sequence = steps.slice(offset).concat(steps.slice(0, offset));
   let history, expected, first = null, tokens = 0;
-  for (const [i, step] of steps.entries()) {
-    if (!i || arm === 'fresh' || (arm === 'blocks' && i % 4 === 0)) {
+  for (const [i, step] of sequence.entries()) {
+    if (arm === 'mixed' && (i === 8 || i === 9)) {
+      const prior = sequence.slice(0, i);
+      history = [task, ...prior.flatMap(s => s.messages)];
+      expected = prior.map(s => s.decision);
+    }
+    if (!i || arm === 'fresh' || (arm === 'mixed' && i >= 10) || (arm === 'blocks' && i % 4 === 0)) {
       history = [task];
       expected = [];
     }
@@ -80,12 +96,15 @@ function exercise(adapter, arm) {
   return { first, tokens };
 }
 
-const plan = JSON.parse(readFileSync(new URL('trials/restarts/plan.json', import.meta.url)));
+const mixed = process.argv.includes('--mixed');
+const trial = mixed ? 'mixed' : 'restarts';
+const plan = JSON.parse(readFileSync(new URL('trials/' + trial + '/plan.json', import.meta.url)));
+if (mixed) Object.assign(faults, extra);
 const candidates = { ...clean, ...faults };
 assert.deepEqual(Object.keys(candidates), plan.tasks);
 const { jobs, planHash } = assignments(plan);
 const outcomes = jobs.map(job => {
-  const { first, tokens } = exercise(candidates[job.task], job.arm);
+  const { first, tokens } = exercise(candidates[job.task], job.arm, job.repeat - 1);
   const broken = Object.hasOwn(faults, job.task);
   return { ...job, first, tokens, mark: (first !== null) === broken ? 'P' : 'F', usd: 0 };
 });
@@ -96,6 +115,15 @@ for (const task of plan.tasks) {
 const card = score(plan, { planHash, outcomes, date: new Date().toISOString().slice(0, 10) });
 const diagnostics = card.scores.map(({ arm }) => {
   const rows = outcomes.filter(o => o.arm === arm);
+  if (mixed) {
+    const counts = Object.keys(faults).map(name => [name, rows.filter(o => o.task === name && o.first !== null).length]);
+    const baseline = outcomes.filter(o => o.arm === 'prefix');
+    return {
+      arm, detections: Object.fromEntries(counts),
+      losses: baseline.filter(b => b.first !== null && rows.some(o => o.repeat === b.repeat && o.task === b.task && o.first === null)).length,
+      tokens: rows.filter(o => o.task === 'current').sort((a, b) => a.repeat - b.repeat).map(o => o.tokens),
+    };
+  }
   return {
     arm, tokens: rows.find(o => o.task === 'current').tokens,
     first: Object.fromEntries(rows.filter(o => Object.hasOwn(faults, o.task)).map(o => [o.task, o.first])),
