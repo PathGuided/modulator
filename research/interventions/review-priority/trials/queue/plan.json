@@ -1,0 +1,25 @@
+{
+  "id": "queue",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Clinical triage and queueing",
+  "mechanism": "Prioritize an observable discrepancy at refresh while retaining mandatory review for all proposals.",
+  "hypothesis": "Checking changed IDs before changed flags before quiet proposals reduces the time wrong proposals await correction without excessive delay to already correct ones.",
+  "trigger": "All 24 previews from one model and study are ready at the same instant. Every proposal must receive a review before use.",
+  "arms": {
+    "fifo": "Review in queue order.",
+    "flagged": "Review proposals with changed IDs or flags first, preserving queue order within each group.",
+    "tiers": "Review changed IDs first, then changed flags, then quiet proposals. Preserve queue order within each group."
+  },
+  "primary": ["fifo","tiers"],
+  "tasks": ["surprise/1","surprise/2","surprise/4","surprise-replication/1","surprise-replication/2","surprise-replication/4"],
+  "models": ["meta/muse-ember-1.1","tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 48195,
+  "settings": "Use 1, 2 or 4 identical nonpreemptive review slots. Dispatch the next review when a slot opens. Reuse each observed second-call duration, grade and charge. Pair each policy on 4096 seeded Fisher-Yates shuffles of the original always assignment order, restarting the seed per scenario. Also show the original assignment order alone. No calls or new charges.",
+  "budgetUsd": 0,
+  "source": "At 5241d3ac use review-allocation/trials/{surprise,surprise-replication}/traces.json and source plans. The original studies already tested the fixed ranking for six review slots and reported perfect final grades. Only the timing comparison is new.",
+  "outcome": "Average across shuffles the sum of review completion times for wrong proposals, the count still wrong at total review work divided by twice the slot count, the nearest-rank 90th percentile of completion time for initially correct proposals, and the last completion time. Require all final grades correct. P per scenario requires at least 20% less summed correction time, no more than 20% higher correct p90 and no more than 5% higher last completion than shuffled FIFO, plus no increase in summed correction time versus FIFO in the original order.",
+  "decision": "Advance tiers to a live queue experiment on a model only if all six scenarios pass on it. Report flagged separately as a simpler alternative. No deployment decision.",
+  "limits": "Synthetic drift, fixed service times, all requests available at once and no capacity effects. Wrong proposals await review and cannot execute. Shuffles vary order only. No estimates of new model quality, concurrent service latency, user harm or savings in charges."
+}
