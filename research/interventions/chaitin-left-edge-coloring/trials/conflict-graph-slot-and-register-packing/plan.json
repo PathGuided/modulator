@@ -1,0 +1,49 @@
+{
+  "id": "conflict-graph-slot-and-register-packing",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Graph coloring & compiler register/channel allocation (Akihiro Hashimoto & James Stevens, DAC 1971: Left-Edge Interval Graph Chromatic Optimality; Gregory J. Chaitin, ACM SIGPLAN PLDI 1982 & Preston Briggs et al., ACM TOPLAS 1994: Simplify -> OptimisticSpill -> Select Graph Coloring)",
+  "mechanism": "Instruct the agent to match conflict-free slot/register allocation to the exact conflict-graph class: (1) on 1D interval-lane minimization, canonicalize intervals to half-open [start, end) (never sorting by finish time, which conflates 1-machine Activity Selection with Interval Coloring) and apply Left-Edge start-time ordering or domain-aware Chaitin peeling when pre-pinned lanes or per-lane blackouts exist; (2) on K-bounded interference graphs with pre-colored pins and spill costs, run Chaitin-Briggs Simplify -> OptimisticSpill -> Select (peeling active vertices with activeUnpinnedNeighbors < K - distinctPinnedNeighborColors onto a LIFO stack, selecting spill candidates by min(spillCost / activeDegree), and spilling on pop only when all K colors are occupied among colored neighbors).",
+  "hypothesis": "Across 10 conflict-free slot, lane, channel, and register packing modules (5 interval/pinned-lane minimization tasks and 5 K-bounded pre-colored spill-cost interference-graph tasks), explicit Hashimoto-Chaitin graph coloring raises verified zero-conflict chromatic/spill-optimal pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic slot-packing reminders.",
+  "trigger": "An implementation task assigns non-overlapping intervals, schedules, channels, seats, or live-range variables to minimum parallel lanes/rooms or K bounded registers/slots with optional pre-assigned pins and spill penalties.",
+  "arms": {
+    "direct": "Exact functional problem specification and exported function contract only.",
+    "slot-packing-efficiency-advice": "Same specification plus a matched-attention prose reminder to prevent any overlapping or conflicting items from sharing a slot, honor all pre-assigned pins and blackouts, and minimize total slots or spill penalty.",
+    "hashimoto-chaitin-coloring": "Same specification plus explicit Hashimoto-Stevens (1971) half-open Left-Edge interval canonicalization and Chaitin-Briggs (1982/1994) activeDegree < K Simplify -> cost/degree OptimisticSpill -> LIFO Select discipline."
+  },
+  "primary": [
+    "direct",
+    "hashimoto-chaitin-coloring"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "operating-theater-surgeon-packer",
+    "gantt-swimlane-track-layout",
+    "railway-platform-dwell-router",
+    "db-shard-lease-multiplexer",
+    "vlsi-manhattan-channel-router",
+    "ssa-register-spill-allocator",
+    "cellular-tower-frequency-assigner",
+    "cloud-gpu-slice-conflict-packer",
+    "university-exam-timeslot-scheduler",
+    "ci-license-token-arbiter"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19711982,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective conflict-graph coloring tasks (5 half-open/inclusive interval-lane minimization tasks with turnaround buffers, pre-pinned slots, and per-lane blackouts + 5 K-bounded interference-graph allocators with pre-colored pins, (K-1)-degenerate DSATUR/Welsh-Powell traps, and shared-hub clique spill-ratio webs), strictly disjoint from scratch calibration tasks (drone charging pads, veterinary procedure suites, GPU shader uniform banks).",
+  "outcome": "A pass (P) requires valid fenced JS passing all 28 deterministic + seeded stress test cases per task in single-realm IIFE-isolated node:vm (timeout 400ms), satisfying both zero-conflict/pin soundness and exact chromatic lane count or Chaitin reference spill-cost bound. Track P/F/I/C marks, failure taxonomy (conflict_collision, pinned_constraint_violation, suboptimal_slots_or_spills, invalid_slot_index), token usage, and USD cost per pass.",
+  "decision": "Evaluate hashimoto-chaitin-coloring against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against slot-packing-efficiency-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript interval and interference-graph allocators (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: circular-arc wrap-around 24-hour ring schedules (e.g. [22:00, 02:00) crossing midnight on a periodic ring where linear Left-Edge is suboptimal without circular-arc cut matching) and move-coalescing SSA allocators where aggressive copy coalescing raises graph degree >= K unless paired with George-Appel (1996) iterated register coalescing."
+}
