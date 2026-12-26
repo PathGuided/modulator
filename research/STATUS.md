@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **85** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **86** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 32 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 34 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 8 | 2 with no trials yet, 6 retrospective notes |
-| **Total logged trials** | **197** | 27 offline · 90 decision · 66 build · 0 holdout · 14 notes |
+| Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
+| **Total logged trials** | **198** | 27 offline · 90 decision · 66 build · 0 holdout · 15 notes |
 | **Recorded trial spend** | **$30.87** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (32)
@@ -120,10 +120,11 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [perturbation-capped-witness](interventions/perturbation-capped-witness/README.md) | build | 1 (0/0/1) | hy4-flash: retire | 2026-12-25 | Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe… |
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
 
-## Proposed & Baseline Notes (8)
+## Proposed & Baseline Notes (9)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
+| [agreement-selection](interventions/agreement-selection/README.md) | 1 | — | Build several times and keep the build the others' tests agree with — Does agreement with other builds' own tests pick out the accepted build? |
 | [calibration-mix](interventions/calibration-mix/README.md) | 1 | — | Does catching injected faults predict which agent errors a check will catch? — A check can catch injected faults and miss every observed error |
 | [graduated-assistance](interventions/graduated-assistance/README.md) | 0 | — | Graduated assistance after a failed public check — No trials logged yet. |
 | [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
