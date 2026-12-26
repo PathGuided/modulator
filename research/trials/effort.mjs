@@ -31,10 +31,10 @@ export function pairedEffort(plan, scores, model, arms = plan.primary) {
     control, reduced: b.marks[i],
   }));
   const count = predicate => pairs.filter(predicate).length;
-  const armStats = ({marks, usd}) => {
+  const armStats = ({marks, usd, elapsedMs}) => {
     const n = mark => marks.split(mark).length - 1;
     const passes = n('P');
-    return {passes, cutoffs: n('C'), invalid: n('I'), usd, usdPerPass: passes ? usd / passes : null};
+    return {...(elapsedMs === undefined ? {} : {meanMs: elapsedMs / marks.length}), passes, cutoffs: n('C'), invalid: n('I'), usd, usdPerPass: passes ? usd / passes : null};
   };
   const recovered = mark => count(p => p.control === mark && p.reduced === 'P');
   return {
@@ -45,6 +45,7 @@ export function pairedEffort(plan, scores, model, arms = plan.primary) {
 }
 
 function comparisons({key, plan, result}) {
+  if (plan.effort?.contrasts) return plan.effort.contrasts.map(c => ({...plan.effort, ...c}));
   if (plan.effort) return [{...plan.effort, arms: plan.primary}];
   const legacy = historical[key];
   if (!legacy) return [];
@@ -67,7 +68,7 @@ export function receipts(plan, result, log, designs) {
   // Arm totals cannot detect a swap of charges between two passing tasks.
   assert.equal(digest(log), plan.effort ? result.observationsHash : designs[0].observationsHash, 'Effort observations changed');
   const usage = new Map();
-  for (const {model, arm, task, repeat, call, usd} of log.outcomes) {
+  for (const {model, arm, task, repeat, call, usd, elapsedMs} of log.outcomes) {
     const {routes} = designs.find(d => d.arms.includes(arm));
     const {provider, pin, levels} = routes[model];
     assert.deepEqual([call.model, call.pin, call.provider, call.usd], [model, pin, provider, usd]);
@@ -75,7 +76,7 @@ export function receipts(plan, result, log, designs) {
     const {input, output, reasoningTokens} = call;
     assert.ok([input, output].every(n => Number.isSafeInteger(n) && n > 0));
     if (reasoningTokens != null) assert.ok(Number.isSafeInteger(reasoningTokens) && reasoningTokens >= 0 && reasoningTokens <= output);
-    usage.set(assignment(model, task, repeat, arm), {usd, input, output, reasoningTokens: reasoningTokens ?? null});
+    usage.set(assignment(model, task, repeat, arm), {usd, input, output, elapsedMs, reasoningTokens: reasoningTokens ?? null});
   }
   return usage;
 }
@@ -145,6 +146,7 @@ if (import.meta.main) {
       for (const p of row.pairs) console.log(' ', p.task, p.repeat, p.control, '→', p.reduced);
       continue;
     }
+    if (a.meanMs !== undefined) console.log('  Mean ms', a.meanMs.toFixed(0), '→', b.meanMs.toFixed(0));
     const cost = s => s.usdPerPass?.toFixed(8) ?? 'undefined';
     console.log(' ', a.passes, '→', b.passes, 'of', row.pairs.length, 'passes,',
       row.corrections, 'corrections,', row.cutoffRecoveries, 'cutoffs recovered,',

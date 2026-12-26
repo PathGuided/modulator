@@ -1,0 +1,122 @@
+{
+  "id": "combined",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Factorial design and incremental cost effectiveness",
+  "mechanism": "Spend more reasoning on a verdict while removing examples that cannot witness a fault. Measure the complete combination against the original and both single changes.",
+  "hypothesis": "Low reasoning can restore correct judgments on HY and DeepSeek. Removing matches should offset part of its token cost without losing correct verdicts.",
+  "trigger": "An isolated reviewer receives six predictions with execution results. Exactly three differ from the implementation.",
+  "arms": {
+    "allFloor": "All examples at minimum effort.",
+    "allLow": "All examples at low effort.",
+    "shortFloor": "Only disagreements at minimum effort.",
+    "shortLow": "Only disagreements at low effort."
+  },
+  "primary": [
+    "allFloor",
+    "shortLow"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "queue-expiry-correct",
+    "queue-expiry-buggy",
+    "queue-rounds-correct",
+    "queue-rounds-buggy",
+    "queue-dispatch-correct",
+    "queue-dispatch-buggy",
+    "range-window-correct",
+    "range-window-buggy",
+    "range-bin-correct",
+    "range-bin-buggy",
+    "range-blocks-correct",
+    "range-blocks-buggy",
+    "string-subject-correct",
+    "string-subject-buggy",
+    "string-erase-correct",
+    "string-erase-buggy",
+    "string-packets-correct",
+    "string-packets-buggy"
+  ],
+  "seed": 830217,
+  "repeats": 1,
+  "budgetUsd": 0.13,
+  "settings": "Pinned OpenRouter, no fallbacks. Fresh user messages, up to three concurrent calls per route in assignment order, no retries. Stop dispatch on any transport, route or billing failure. Elapsed milliseconds run from dispatch to parsed response.",
+  "effort": {
+    "contrasts": [
+      {
+        "workload": "contract-all",
+        "arms": [
+          "allLow",
+          "allFloor"
+        ]
+      },
+      {
+        "workload": "contract-residual",
+        "arms": [
+          "shortLow",
+          "shortFloor"
+        ]
+      }
+    ],
+    "maxTokens": 1536,
+    "temperature": 0.3,
+    "routes": {
+      "meta/muse-ember-1.1": {
+        "provider": "Meta",
+        "pin": "meta",
+        "levels": {
+          "allFloor": "minimal",
+          "allLow": "low",
+          "shortFloor": "minimal",
+          "shortLow": "low"
+        }
+      },
+      "tencent/hy4.1-flash": {
+        "provider": "Tencent",
+        "pin": "tencent/fp8",
+        "levels": {
+          "allFloor": "none",
+          "allLow": "low",
+          "shortFloor": "none",
+          "shortLow": "low"
+        }
+      },
+      "deepseek/deepseek-v4.1-flash-1214": {
+        "provider": "Pareto Inference",
+        "pin": "pareto-inference/fp8",
+        "levels": {
+          "allFloor": "none",
+          "allLow": "low",
+          "shortFloor": "none",
+          "shortLow": "low"
+        }
+      },
+      "mistralai/mistral-5-nano": {
+        "provider": "Mistral",
+        "pin": "mistral/contributor",
+        "levels": {
+          "allFloor": "minimal",
+          "allLow": "low",
+          "shortFloor": "minimal",
+          "shortLow": "low"
+        }
+      }
+    }
+  },
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxExtraUsdPerAttempt": 0.0003,
+    "maxExtraMeanMs": 10000
+  },
+  "source": "Nine new executable contracts for queues, ranges and strings. Reuse the test-recognition prompt and grader from e43c7164. Each clean and faulty implementation receives fresh calls.",
+  "outcome": "Require zero on clean code or the unique contract-valid disagreement ID on faulty code. Count every charge and cutoff. Measure tokens as prompt plus completion, inclusive of reasoning. Estimate offset as allLow minus shortLow, and net change as shortLow minus allFloor. Compare to compression alone.",
+  "decision": "Advance combined for replication per model only if it meets all primary criteria, passes all nine clean cases and at least 16/18 overall, and loses no passes against either single change. To justify filtering also require fewer total tokens than allLow. A partial offset is enough. Count only completed errors corrected as gains.",
+  "limits": "One draw per cell. Two implementations share each contract. Request times include network and concurrent provider load. Example generation, host execution and grading costs excluded. The dollar and time allowances are illustrative for this trial only."
+}
