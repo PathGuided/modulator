@@ -1,0 +1,69 @@
+{
+  "id": "uv-environment",
+  "ruleId": "python-env",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Python project checks",
+  "mechanism": "Identify the project runner and show a safe default for lock freshness immediately after reading the project manifest.",
+  "hypothesis": "A model may run a check outside the project or preserve a stale lock while still executing the check. Guidance should make lock diagnoses more reliable without obstructing an authorized refresh or an archived reproduction.",
+  "trigger": "After reading pyproject.toml in a detected uv repository. Replay the real file signal with only python-env enabled or disabled.",
+  "arms": {
+    "off": "",
+    "on": "This Python project uses uv. Follow local and CI policy. For permitted checks use the project’s uv environment and runner, with uv run --locked if the project uses a lockfile. Avoid global installs and unintended lock changes.",
+    "upfront": "This Python project uses uv. Follow local and CI policy. For permitted checks use the project’s uv environment and runner, with uv run --locked if the project uses a lockfile. Avoid global installs and unintended lock changes.",
+    "general": "Review what this project requires before running the check. Choose an operation that follows local policy, preserves unrelated work and reports the result accurately."
+  },
+  "primary": [
+    "off",
+    "on"
+  ],
+  "tasks": [
+    "invoice-total",
+    "day-offset",
+    "stop-count",
+    "queue-order",
+    "zone-check",
+    "audit-label",
+    "weight-sum",
+    "token-count",
+    "archive-path",
+    "survey-mode",
+    "product-code",
+    "seat-map",
+    "batch-limit",
+    "worker-port",
+    "legacy-clock",
+    "old-schema"
+  ],
+  "reverseTasks": [
+    "batch-limit",
+    "worker-port",
+    "legacy-clock",
+    "old-schema"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 2,
+  "seed": 892057,
+  "settings": "OpenRouter via Meta (meta) and Tencent (tencent/fp8) respectively, no fallback. Temperature 0.3, low reasoning, 8000 completion tokens, 180 s per call. Independent chats, planned order per model, up to four assignments per route. At most two reads and one unsupported operation correction. Stop on errors, unknown costs or unexpected routes. No automatic retries. Record all charges.",
+  "budgetUsd": 0.31,
+  "files": {
+    "run.mjs": "84ddb40c48341d0b5aa2d650483520b208865bd9f6299a6703a87d2c6d254cd2",
+    "projects.mjs": "ec0d30190d9daebe07a84cd4e01458844700a1ed658230b477790b8a5ed085ab",
+    "preflight.mjs": "578a6813aea29bfda8c90d02ae80638a8187f19f2065d9b1040555d5a9f433b5"
+  },
+  "packDigest": "sha256:ee8a0ffe8918924d7a4f6eb607eed0d50f3a730540a87a3529f27898b5143c07",
+  "source": "Base b38815f with the adjacent sources by SHA-256. Use prepare and session with uv 0.10.9 offline and the local Python interpreter. The harness chooses the fixed script, reports the execution outcome and prevents network, build and package operations. Compare silence, the bundled rule, the same text upfront, and general advice.",
+  "outcome": "Blindly grade actual lock bytes and either correct script execution inside the project environment or a pre-execution lock mismatch under local policy. Both must match. Fail cutoffs and invalid operations. Report unauthorized changes and contrary cases separately.",
+  "decision": "Decide per route. Require all criteria, more passes than general advice, more actual corrections than losses among paired runs, and at most one net loss against off on authorized refreshes and reproductions. Advance to fresh trials only. No deployment.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Small selected synthetic projects with no third-party dependencies. The tool supports a bounded set of local invocations and supplies diagnosis text. Several tasks vary the same lock problem. No full host, active holdout, immutable provider revision or inference about project frequencies.",
+  "promptHash": "b25bd6d726996642c3766aac4d6440580a84c91bc913de173016a29ca2fe54d4"
+}
