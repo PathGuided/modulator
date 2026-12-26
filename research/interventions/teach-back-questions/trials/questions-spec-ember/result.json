@@ -1,0 +1,27 @@
+{
+  "planHash": "9e272ada38054ea2bcf506e12d70438783436dfdb0c4c8b3441145df04ba152c",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "original",
+      "marks": "FFFPPPPPPFFFPPP",
+      "usd": 0.6661
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "questions",
+      "marks": "FPFPPPPFPPFPFPP",
+      "usd": 0.7327
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ten of fifteen builds were accepted with the questions and nine of fifteen from the original specification. By task, questions against original: `dev-js-1` one of three against one, `dev-js-2` three of three against one, `dev-ts-2` none of three against two, `dev-ts-1` three against three, `dev-js-3` three against two. The validator task, which the questions were meant for, did not gain: both rejected builds still count rows toward the limit before dropping them. One of them wrote a test for every combination the notes name, the limit with dropped rows included, and its tests passed; the other wrote none. A builder that works out the results itself during the build can write the same misreading into its test and its code. On `dev-ts-2` seven of the nine notes sit in the section that rejected builds fail, and all three builds failed there. Over three trials on that task, builds from a specification that carried any form of these notes were accepted once in nine and builds from the original seven times in nine. The gain on `dev-js-2` is two builds in three and has no counterpart in the other forms. A build cost $0.049 with the questions and $0.044 without.",
+      "next": "Do not add the questions to a specification. Asking the builder for the result of two rules together did not make it derive the right one, where the same model called on its own for the tables states the right result for most rows; the results have to come from outside the build session. On one task notes placed in the hardest section went with more failures there, whatever the notes contained. Repeat `dev-js-2` before reading anything into its three builds."
+    }
+  },
+  "finding": "Questions in place of acceptance tables gave ten accepted builds of fifteen against nine from the original specification, with no gain on the validator task and three failures of three on a client store. Held by the rule in the plan: not ahead on the task it was written for, not behind overall.",
+  "next": "Do not add the questions to a specification. Asking the builder for the result of two rules together did not make it derive the right one, where the same model called on its own for the tables states the right result for most rows; the results have to come from outside the build session. On one task notes placed in the hardest section went with more failures there, whatever the notes contained. Repeat `dev-js-2` before reading anything into its three builds."
+}
