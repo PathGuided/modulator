@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- omp adapter (`src/adapters/omp/`): an extension for omp (Oh My Pi) with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `omp`, and omp now loads this extension instead of the one for Pi, which cannot run there (`docs/adapters/omp-adapter.md`).
 - After upgrading, an active `dsh` build with changes can start one billed review by default. The provider receives your changes, messages and any attached spec. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to opt out. The `dsh` command printed by `modulator init` honors `--review-model` and `--second-look` separately.
 - Experimental `modulator-harness` (`src/cli/harness.mjs`), an unattended runner with one `bash` tool: `build <spec.md>` implements a spec in a clean checkout and `review <PR or base..head>` reviews a change in a temporary clone, against a spec with `--spec`. Every build is self-reviewed, on another model with `--review-model`. It uses the models and credentials configured for Pi, enforces spending and time limits, and reports `blocked` when a finish gate or self-review finding is still open (`docs/headless-harness.md`).
 - `modulator-harness` shortens a conversation that nearly fills the context window, or that the provider refuses as too long, and continues. The spec stays word for word, what changed comes from Git, and older steps keep the model's own words (`docs/headless-harness.md#long-sessions`).
