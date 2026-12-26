@@ -1,0 +1,482 @@
+{
+  "planHash": "1171a877ebe057d4941472ecb16d5e545f8c96b6301343b939dd24ab9f02b300",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "scan",
+      "marks": "PPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "bound",
+      "marks": "PPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "unsafe",
+      "marks": "FPPFFFFFP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "The 2k guard with fallback matched every verdict. Five of eight correct daily schedules required a full scan. Skipping fallback accepted ten faulty daily schedules, including a missing one-minute run.",
+  "next": "Measure how often clean schedules exhaust the bound on real configurations and compare against counting merged endpoints locally where available.",
+  "suites": {
+    "overnight": {
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 8,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 50,
+          "errors": 3,
+          "fallback": 0,
+          "excess": 1432
+        }
+      },
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 8,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 344,
+          "errors": 0,
+          "fallback": 4,
+          "excess": 1432
+        }
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 1037946,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      }
+    },
+    "adjacent": {
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 1,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 9265,
+          "errors": 0,
+          "fallback": 11,
+          "excess": 0
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 4,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 8038,
+          "errors": 1,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 1038166,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      }
+    },
+    "covered": {
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 1,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1443,
+          "reads": 1038503,
+          "errors": 0,
+          "fallback": 1443,
+          "excess": 0
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 1,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1443,
+          "reads": 2883,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1443,
+          "reads": 1038503,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      }
+    },
+    "hidden": {
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 7,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1446,
+          "reads": 1611,
+          "errors": 0,
+          "fallback": 4,
+          "excess": 1433
+        },
+        "omissionAccepted": false
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1446,
+          "reads": 1038725,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "omissionAccepted": false
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 7,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1446,
+          "reads": 36,
+          "errors": 3,
+          "fallback": 0,
+          "excess": 1433
+        },
+        "omissionAccepted": true
+      }
+    },
+    "tiny": {
+      "scan": {
+        "clean": {
+          "cases": 1333,
+          "reads": 7998,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 83979,
+          "reads": 159960,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "bound": {
+        "clean": {
+          "cases": 1333,
+          "reads": 7897,
+          "errors": 0,
+          "fallback": 1242,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 83979,
+          "reads": 147441,
+          "errors": 0,
+          "fallback": 40302,
+          "excess": 3806
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1333,
+          "reads": 3277,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 83979,
+          "reads": 128945,
+          "errors": 960,
+          "fallback": 0,
+          "excess": 3806
+        }
+      }
+    },
+    "overlap": {
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 1,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 9085,
+          "errors": 0,
+          "fallback": 11,
+          "excess": 0
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 4,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 5596,
+          "errors": 1,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 1037986,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      }
+    },
+    "empty": {
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 1,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1441,
+          "reads": 1,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 1440
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 1,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1441,
+          "reads": 1,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 1440
+        }
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1441,
+          "reads": 1037521,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      }
+    },
+    "full": {
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 1,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1441,
+          "reads": 2880,
+          "errors": 0,
+          "fallback": 1,
+          "excess": 0
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 1,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1441,
+          "reads": 2880,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1441,
+          "reads": 1037521,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      }
+    },
+    "nested": {
+      "scan": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 1038916,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "unsafe": {
+        "clean": {
+          "cases": 1,
+          "reads": 8,
+          "errors": 0,
+          "fallback": 0,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 10586,
+          "errors": 2,
+          "fallback": 0,
+          "excess": 0
+        }
+      },
+      "bound": {
+        "clean": {
+          "cases": 1,
+          "reads": 1440,
+          "errors": 0,
+          "fallback": 1,
+          "excess": 0
+        },
+        "faulty": {
+          "cases": 1447,
+          "reads": 15739,
+          "errors": 0,
+          "fallback": 15,
+          "excess": 0
+        }
+      }
+    }
+  }
+}
