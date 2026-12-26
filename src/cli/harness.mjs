@@ -233,7 +233,12 @@ async function run(argv, openModel, cancel) {
     if (status) throw new Error('The checkout has uncommitted changes. Commit them or use a new worktree.');
   }
   const createFileTools = values['pi-tools'] ? await openPiFileTools() : null;
-  const model = await openModel(values.model, root, { workload: role === 'review' ? 'review' : 'build' });
+  const modelOptions = { workload: role };
+  if (role === 'build' && values.mode !== 'active') {
+    // Skip automatic build bounds while still honoring explicit workload overrides.
+    modelOptions.env = { ...process.env, PI_MODULATOR_FAMILY_POLICY: 'off' };
+  }
+  const model = await openModel(values.model, root, modelOptions);
   const forWorkload = workload => {
     const { thinking, changed } = resolveWorkloadThinking(model.label, workload, model.thinking);
     return changed && model.withThinking ? model.withThinking(thinking) : model;

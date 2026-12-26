@@ -51,28 +51,28 @@
       "marks": "FPPF"
     }
   ],
-  "finding": "SCC grouping of interacting spec rules produced 0 gains and 2 losses across 4 models. Two tasks hit ceiling (all pass), one hit floor (all fail), and the one differentiating task (event-dispatcher) showed harm: the 'simultaneous satisfaction' language misled models on cancellation semantics with exception conditions.",
-  "next": "Retire the prompt-level SCC grouping approach. The interaction graph analysis is sound, but presenting interactions as 'must satisfy simultaneously' strips exception conditions from rules. Alternative: executable invariant checks generated from the interaction graph rather than prompt-level grouping.",
+  "finding": "Grouped rules gained no passes and lost two across 16 pairs. Both losses were dispatcher throws before the same-priority check. All eight workflow runs failed on the unspecified initial state before listener checks.",
+  "next": "Keep the registered decisions. Specify the initial state and handler signature and verify that the intended interactions are reached before drawing conclusions about rule grouping.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "SCC grouping produced no change (3/4 both arms). workflow-state-store failed in both arms (async listener timing too difficult for single-turn synthesis); cache and rate-limiter passed in both arms (ceiling); event-dispatcher passed in both arms. No gains, no losses.",
-      "next": "Do not pursue SCC grouping for this model. The interaction-language approach does not improve single-turn synthesis accuracy."
+      "finding": "Both arms passed 3/4. Only workflow failed, on the initial getState() value in both arms.",
+      "next": "Hold pending a comparison with an explicit initial state."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "SCC grouping caused 1 loss (event-dispatcher: flat=PASS, scc=FAIL with throw-mismatch at step 1). The 'simultaneous satisfaction' language may have confused the model about cancellation semantics — cancel() should block lower-priority but NOT same-priority handlers, and the grouping language may have led the model to block all subsequent handlers. 0 gains, 1 loss; losses > validGains (1 > 0).",
-      "next": "Retire SCC grouping. The explicit interaction language can mislead models on rules with subtle exception conditions."
+      "finding": "Flat rules passed 3/4 and grouped rules passed 2/4. The only loss was a dispatcher throw at step 1, before the same-priority check. The prompt left the handler signature unspecified.",
+      "next": "Retire this variant under the registered rule of one loss exceeding zero gains. The cause of the throw is unknown."
     },
     "mistralai/mistral-5-nano": {
       "decision": "retire",
-      "finding": "SCC grouping caused 1 loss (event-dispatcher: flat=PASS, scc=FAIL with throw-mismatch at step 1). Same pattern as DeepSeek — the simultaneous-satisfaction language appears to confuse cancellation semantics. 0 gains, 1 loss; losses > validGains (1 > 0).",
-      "next": "Retire SCC grouping. Consider alternative approaches to rule interaction (e.g., executable invariant checks rather than prompt-level grouping)."
+      "finding": "Flat rules passed 3/4 and grouped rules passed 2/4. The only loss was a dispatcher throw at step 1, before the same-priority check. The prompt left the handler signature unspecified.",
+      "next": "Retire this variant under the registered rule of one loss exceeding zero gains. The cause of the throw is unknown."
     },
     "meta/muse-ember-1.1": {
       "decision": "hold",
-      "finding": "SCC grouping produced no change (2/4 both arms). workflow-state-store and event-dispatcher failed in both arms; cache and rate-limiter passed in both arms. No gains, no losses. Ember already fails on the harder tasks regardless of grouping.",
-      "next": "Do not pursue SCC grouping for this model. The bottleneck is task difficulty, not rule interaction awareness."
+      "finding": "Both arms passed cache and rate limiter and failed workflow at step 0. Dispatcher failed on a value mismatch at step 0 with flat rules and a throw mismatch at step 1 with grouped rules.",
+      "next": "Hold pending a comparison with explicit interfaces."
     }
   }
 }

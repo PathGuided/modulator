@@ -60,6 +60,14 @@ export const DEFAULT_WORKLOAD_THINKING_POLICIES = Object.freeze([
     summary: 'Keep Hy isolated review and second-look reasoning at least low.',
     evidence: 'PR #445 (11/12 at low vs 5/12 at none) & PR #448 (18/18 at low vs 3/18 at none)',
   },
+  {
+    id: 'hy-build-min-high',
+    families: ['Hy'],
+    workloads: ['build'],
+    min: 'high',
+    summary: 'Keep Hy build reasoning at least high so default medium/low settings do not clamp into low.',
+    evidence: 'M36 6-repo Pi build curve on hy4.1-flash (high 4/6 & 76/78 checks vs low 1/6 & 69/78, off 2/6 & 70/78)',
+  },
 ]);
 
 export function isFamilyPolicyEnabled(env = process.env) {

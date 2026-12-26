@@ -1,8 +1,8 @@
 # Can Tarjan SCC grouping of interacting spec rules reduce partial-satisfaction failures?
 
-**Retire on DeepSeek V4.1 and Mistral 5 Nano (1 loss each on event-dispatcher); hold on HY4.1 Flash and Muse Ember 1.1 (no change).** Across 32 prospective single-turn synthesis calls ($0.0094 total, 0 cutoffs), SCC-based rule grouping produced **0 gains and 2 losses** across 4 models × 4 tasks × 2 arms. The explicit 'simultaneous satisfaction' language did not improve accuracy and may mislead models on rules with subtle exception conditions.
+**Retire on DeepSeek V4.1 and Mistral 5 Nano (1 loss each on event-dispatcher); hold on HY4.1 Flash and Muse Ember 1.1 (no change).** Across 32 prospective single-turn synthesis calls ($0.0094 total, 0 cutoffs), SCC-based rule grouping produced **0 gains and 2 losses** across 4 models × 4 tasks × 2 arms. Both losses occurred before the grader tested same-priority cancellation. The recorded outcomes cannot establish why the grouped answers failed.
 
-**$0-LLM host-side graph analysis: parse spec rules, build an interaction graph (edges = shared trigger situations), compute strongly connected components via Tarjan's algorithm (1972), and present interacting rules as explicit groups with simultaneous-satisfaction language.**
+**$0-LLM host-side graph analysis: use manually annotated rule triggers to build an interaction graph (edges = shared trigger situations), compute strongly connected components via Tarjan's algorithm (1972), and present interacting rules as explicit groups with simultaneous-satisfaction language.**
 
 ## Failure observed and prior evidence
 
@@ -19,7 +19,7 @@ The partial-satisfaction pattern suggests that models treat spec rules as indepe
 
 **Tarjan's strongly connected components algorithm (Robert Tarjan, 1972)**: A linear-time algorithm for finding maximal subgraphs where every node is reachable from every other node. In compiler theory, SCCs of a control-flow graph identify loops; in dataflow analysis, SCCs of a dependency graph identify mutually recursive computations that must be solved together (Kildall's monotone framework).
 
-The transfer to spec analysis: build a graph where nodes are spec rules and edges connect rules that share a **trigger situation** (a condition under which both rules apply). SCCs with >1 node identify **rule clusters that must be satisfied simultaneously**. Presenting these clusters explicitly — rather than as independent checklist items — should reduce partial-satisfaction failures.
+The transfer to spec analysis: build a graph where nodes are spec rules and edges connect rules that share a **trigger situation** (a condition under which both rules apply). Since edges are symmetric, each SCC is a connected component. Rules can be linked through other rules without sharing a single common trigger. Presenting these clusters explicitly — rather than as independent checklist items — should reduce partial-satisfaction failures.
 
 This is an engineering analogy, not a claim about model internals. The question is whether SCC-based rule grouping in the prompt improves implementation accuracy.
 
@@ -64,23 +64,23 @@ The [frozen plan](trials/scc-grouping/plan.json) (`planHash`: `dfe4441c...`) eva
 
 | Task | flat-rules | scc-grouped | Notes |
 |------|-----------|-------------|-------|
-| `workflow-state-store` | 0/4 | 0/4 | Too hard — async listener timing in single-turn synthesis; all models fail at step 0 regardless of grouping |
-| `cache-ttl-invalidation` | 4/4 | 4/4 | Ceiling — all models pass regardless of grouping |
-| `rate-limiter-quota-interaction` | 4/4 | 4/4 | Ceiling — all models pass regardless of grouping |
-| `event-dispatcher-cancellation` | 3/4 | 1/4 | **Harm** — DeepSeek and Mistral went from PASS to FAIL (throw-mismatch at step 1). The 'simultaneous satisfaction' language may have confused cancellation semantics: cancel() should block lower-priority but NOT same-priority handlers |
+| `workflow-state-store` | 0/4 | 0/4 | All eight implementations returned a different initial state at step 0. |
+| `cache-ttl-invalidation` | 4/4 | 4/4 | All passed. |
+| `rate-limiter-quota-interaction` | 4/4 | 4/4 | All passed. |
+| `event-dispatcher-cancellation` | 3/4 | 1/4 | DeepSeek and Mistral passed with flat rules and threw at step 1 with grouped rules. |
 
-### Why the intervention failed
+### What the failures tell us
 
-1. **Ceiling/floor effects**: 2 of 4 tasks were too easy (all models pass) and 1 was too hard (all models fail), leaving only 1 task (event-dispatcher) with room for differentiation.
-2. **Language mismatch**: The 'must satisfy all of them at the same time' framing is accurate for rules that genuinely conflict, but misleading for rules with exception conditions (e.g., 'cancel blocks lower-priority handlers' has an implicit 'but not same-priority' exception). The SCC grouping strips this nuance.
-3. **Single-turn limitation**: The partial-satisfaction pattern observed in prior research (Finding 14) occurred in multi-turn build sessions where models iteratively refine code. Single-turn synthesis may not exhibit the same failure mode.
+The [observations](trials/scc-grouping/observations.json) record the first failing step and mismatch type. The grader stops there. The registered decisions use the original scores, but two unstated interface assumptions limit their interpretation.
 
-### What would need to be true for this to work
+- **Workflow.** Step 0 expects `getState()` to return `{ count: 0 }`. Neither prompt gives an initial state. No run reached dispatch or listener notification, so listener timing remains untested by these calls.
+- **Dispatcher.** Step 1 checks cancellation of lower-priority handlers and assumes a `handler(data, cancel)` signature that neither prompt specifies. Both prompts explicitly preserve same-priority handlers. The buggy fixture that blocks every subsequent handler passes step 1 and fails at step 2, where equal priorities first occur. Neither lost pass reached that check. The recorded throws do not establish their cause.
 
-- Tasks at the right difficulty (not ceiling, not floor)
-- Rules with genuine symmetric interactions (no exception conditions)
-- Multi-turn repair sessions where models actually exhibit partial-satisfaction
-- More precise interaction language that preserves exception conditions
+Each task grouped all four rules into one cluster. The grouped prompt also changed rule order and formatting. With one call per model, task and arm, the comparison cannot isolate the effect of the simultaneous-satisfaction wording. A follow-up should specify both interfaces and confirm that the grader reaches the intended interactions.
+
+### Execution limits
+
+The frozen plan specifies three seconds per step. The trial grader applies that timeout only while loading the module. Factory calls, steps and pending promises have no deadline. Use only the trusted fixtures supplied here for offline checks. The analysis summarizes saved observations without executing model responses.
 
 ## Offline reproduction
 

@@ -3252,3 +3252,36 @@ test('Pi workload repair starts and ends on plain final replies', async t => {
   assert.equal(repairLevel, 'off');
   assert.equal(session.thinkingLevel, 'high');
 });
+
+// node --test --test-name-pattern='Pi workload build' test/v2-e2e.test.mjs
+test('Pi workload build preserves an explicit Hy suffix when entering build from chat', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const argv = process.argv;
+  t.after(() => { process.argv = argv; });
+  process.argv = [...argv, '--model', 'openrouter-tencent/tencent/hy4.1-flash:low'];
+  const { session } = await runV2PiSession({
+    workspace,
+    provider: 'openrouter-tencent',
+    modelId: 'tencent/hy4.1-flash',
+    thinkingLevel: 'low',
+    prompts: ['/modulator build'],
+  });
+  assert.equal(session.thinkingLevel, 'low');
+});
+
+test('Pi workload build policy automatically lifts Hy from low to high and restores low in chat', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const levels = [];
+  const observe = session => { levels.push(session.thinkingLevel); };
+  await runV2PiSession({
+    workspace,
+    provider: 'openrouter-tencent',
+    modelId: 'tencent/hy4.1-flash',
+    thinkingLevel: 'low',
+    prompts: [observe, '/modulator build', observe, '/modulator chat', observe],
+    responses: [reply],
+  });
+  assert.deepEqual(levels, ['low', 'high', 'low']);
+});

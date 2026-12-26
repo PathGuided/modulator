@@ -1,0 +1,49 @@
+{
+  "id": "exact-rational-hamilton-basis",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Numerical analysis, dimensional homogeneity, and discrete apportionment theory (David Goldberg, ACM Computing Surveys 1991: What Every Computer Scientist Should Know About Floating-Point Arithmetic; Joseph Fourier 1822; Alexander Hamilton 1792 Largest-Remainder Method)",
+  "mechanism": "Replace generic floating-point caution prompting with a strict three-part Exact Rational BigInt Basis rule: (1) forbid IEEE-754 floating-point arithmetic in intermediate calculations by parsing every incoming JSON Number or numeric string via String(x) decimal string-splitting directly into a gcd-normalized BigInt rational {n, d}; (2) accumulate all intermediate sums, compound rate/FX products, and time/unit ratios as exact unrounded {n, d} rationals, performing a single terminal BigInt Euclidean division (2n * rem vs den) at each specified settlement boundary; and (3) apportion integer-cent pools via exact rational floor quotients plus cross-multiplied BigInt remainder ordering (Hamilton's method) so sum(allocations) === totalPool holds identically without float cancellation.",
+  "hypothesis": "Enforcing Goldberg-Fourier-Hamilton exact BigInt rational basis arithmetic (`goldberg-bigint-hamilton-basis`, primary[1]) increases 120-vector exact-settlement pass rates by >=2 net valid tasks per model over generic numerical-hygiene advice (`floating-point-caution`, primary[0]) at <=1.35x cost per pass while outperforming unguided `direct` synthesis.",
+  "trigger": "Synthesizing financial settlement, multi-currency FX valuation, time-weighted interest/reward accrual, utility metering, and multi-party fee/royalty/tax proration modules requiring exact decimal rounding modes and penny conservation.",
+  "arms": {
+    "direct": "Unguided baseline: implement the settlement/proration/metering function directly from the specification.",
+    "floating-point-caution": "Standard numerical-hygiene active control (primary[0]): instructs the model to avoid floating-point rounding bugs, convert units consistently, respect the specified rounding modes, and ensure multi-party splits sum to the exact total.",
+    "goldberg-bigint-hamilton-basis": "Goldberg-Fourier-Hamilton Exact Rational BigInt Basis (primary[1]): forbids IEEE-754 float operations, parses decimal Numbers via String(x) into gcd-reduced BigInt rationals {n, d}, executes single terminal Euclidean rounding (half-to-even / half-away-from-zero via 2n * rem vs den), and orders Hamilton apportionment remainders via exact BigInt cross-multiplication."
+  },
+  "primary": [
+    "floating-point-caution",
+    "goldberg-bigint-hamilton-basis"
+  ],
+  "tasks": [
+    "music-streaming-pro-rata-pool",
+    "saas-partial-refund-credit-ledger",
+    "defi-liquidity-epoch-reward-index",
+    "freight-fuel-surcharge-customs-tariff",
+    "solar-grid-net-metering-tou-bill",
+    "reinsurance-treaty-layer-cession",
+    "fx-triangular-basket-nav-rebalance",
+    "payroll-retroactive-midcycle-proration",
+    "carbon-credit-vintage-retirement-pool",
+    "venture-waterfall-carried-interest-clawback"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 619041,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective multi-rule exact-arithmetic settlement, metering, and apportionment specifications (120 adversarial and seeded random test vectors each = 1,200 vectors total), strictly disjoint from scratch calibration tasks (AdRevenueWaterfall, BondAccruedCouponSplit, FractionalEtfBrokerage, CloudMulticurrencySettlement, VatInclusiveMarketplacePayout, MarginInterestWaterfall). Verified deterministically in check.mjs both for 120/120 reference-oracle agreement and for IEEE-754 float-stub divergence on every task.",
+  "outcome": "Execute extracted solve(input) inside an IIFE-isolated node:vm realm across all 120 vectors per task (covering IEEE-754 decimal traps 2.675/19.99/35.855, non-decimal rational denominators 3/7/11/13/49/365, >2^53 intermediate products, half-to-even vs half-away-from-zero halfway boundaries, and Goldberg integer-magnitude Hamilton remainder ties). Mark P iff all 120 vectors match the reference BigInt rational oracle; mark C on finish_reason === 'length' cutoff; mark I on missing JS or compile/missing-symbol error; mark F on numerical drift or runtime throw. Track BigInt adoption and mean vectors passed.",
+  "decision": "Evaluate per model route against floating-point-caution under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against unguided direct to advance; retire if losses > validGains against floating-point-caution or goldberg.passes < Math.min(direct.passes, caution.passes); otherwise hold.",
+  "limits": "Ten self-contained synchronous JavaScript settlement/metering engines (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Exact gcd-reduced BigInt rational arithmetic trades BigInt allocation and gcd overhead for zero rounding drift and is unsuitable for transcendental functions (exp, log, sin) that have no exact rational closed form."
+}
