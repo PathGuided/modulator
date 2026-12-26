@@ -29,6 +29,9 @@ export const CODEX_HOST = Object.freeze({
   reviewer: 'codex',
   witnessCheck: false,
   disabledAutomaticRules: CODEX_BUILT_IN_RULES,
+  // A second look has its own rule. It must not also enable an unrequested first review.
+  disabledRules: ({ review, secondLook }) => secondLook && !review
+    ? { 'fresh-self-review': 'only a second look is configured' } : {},
   // Codex starts hooks in the folder of the session. The `cwd` of a command event is the folder of that command.
   projectDir: () => process.cwd(),
   // Without a session file (`--ephemeral`), no check can be seen to pass, so nothing may wait for one.

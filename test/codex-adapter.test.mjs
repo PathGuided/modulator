@@ -121,7 +121,7 @@ describe('Codex payloads', () => {
   });
 
   it('refuses a capability that the hooks do not have', () => {
-    for (const flag of ['change_output', 'change_output']) {
+    for (const flag of ['change_input', 'change_output']) {
       assert.throws(() => buildCodexAdapterCapabilities({ capabilities: { [flag]: true } }), /Codex adapter cannot enable/);
     }
   });
@@ -208,14 +208,14 @@ describe('Codex hook process', { concurrency: 4 }, () => {
 });
 
 /** Put a stand-in `codex` first on PATH. It logs what it got and answers with the next verdict of `verdicts`. */
-function installReviewer(session, verdicts) {
+function installReviewer(session, verdicts, { servers = [{ name: 'my.server' }, { name: 'other' }], code = 0 } = {}) {
   const bin = join(session.stateDir, '..', 'bin');
   const log = join(bin, 'reviews.jsonl');
   mkdirSync(bin);
   writeFileSync(join(bin, 'codex'), `#!${process.execPath}
 const { appendFileSync, existsSync, readFileSync } = require('node:fs');
 const args = process.argv.slice(2);
-if (args[0] === 'mcp') { console.log(JSON.stringify([{ name: 'my.server' }, { name: 'other' }])); process.exit(); }
+if (args[0] === 'mcp') { console.log(JSON.stringify(${JSON.stringify(servers)})); process.exit(${code}); }
 const log = ${JSON.stringify(log)};
 const nth = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\\n').length : 0;
 appendFileSync(log, JSON.stringify({ args, cwd: process.cwd(), prompt: readFileSync(0, 'utf8'), source: readFileSync('src/app.ts', 'utf8') }) + '\\n');
@@ -243,6 +243,44 @@ const setAnswer = (session, from, to) => session.patch(
 
 describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 'the stand-in reviewer is a shebang script' : false }, () => {
   const REVIEW = { CODEX_MODULATOR_STACK: 'none', CODEX_MODULATOR_REVIEW_CMD: 'codex' };
+
+  for (const [reason, listing] of [['failed', { servers: [], code: 1 }], ['malformed', { servers: [{}] }]]) {
+    it('does not launch the reviewer after a ' + reason + ' MCP listing', async (t) => {
+      const env = { ...REVIEW };
+      const session = createSession(t, { env });
+      const reviews = installReviewer(session, [PASS], listing);
+      env.PATH = reviews.path;
+      await session.start();
+      await setAnswer(session, 1, 2);
+      const answer = await session.stop();
+      assert.deepEqual(reviews.read(), []);
+      assert.match(answer.systemMessage, /could not list them/);
+    });
+  }
+
+  it('does not bill a disabled second look as a first review', async (t) => {
+    const env = { CODEX_MODULATOR_STACK: 'none', CODEX_MODULATOR_SECOND_LOOK: 'other-model', CODEX_MODULATOR_DISABLE_RULES: 'second-look' };
+    const session = createSession(t, { env });
+    const reviews = installReviewer(session, [PASS]);
+    env.PATH = reviews.path;
+    await session.start();
+    await setAnswer(session, 1, 2);
+    await session.stop();
+    assert.deepEqual(reviews.read(), []);
+  });
+
+  it('blocks invalid reviewer settings only in active mode', async (t) => {
+    const env = { CODEX_MODULATOR_SECOND_LOOK: 'off' };
+    const session = createSession(t, { env });
+    for (const mode of ['off', 'silent', 'active']) {
+      env.CODEX_MODULATOR_MODE = mode;
+      const answer = await session.hook('UserPromptSubmit', { prompt: 'Check the build' });
+      assert.equal(answer.decision, mode === 'active' ? 'block' : undefined, mode);
+    }
+    delete env.CODEX_MODULATOR_MODE;
+    session.write('.modulator/config.json', JSON.stringify({ mode: 'silent' }));
+    assert.deepEqual(await session.hook('UserPromptSubmit', { prompt: 'Check the build' }), {});
+  });
 
   it('reviews a copy without the MCP servers, returns the findings, then runs the second look', async (t) => {
     const env = { ...REVIEW, CODEX_MODULATOR_SECOND_LOOK: 'other-model' };

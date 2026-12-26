@@ -295,11 +295,14 @@ function runReviewer(config, { task, env, envPrefix }) {
     if (config.kind === 'codex') {
       const listed = await runProgram(config.program, ['mcp', 'list', '--json'], options);
       if (listed.error) return cannotStart(listed.error);
-      try {
-        mcpServers = JSON.parse(listed.stdout).map(({ name }) => name);
-      } catch {
-        return fail(`The reviewer cannot turn off the MCP servers of Codex, because it could not list them. ${listed.stderr.trim()}`.trim());
+      const unavailable = () => fail(`The reviewer cannot turn off the MCP servers of Codex, because it could not list them. ${listed.stderr.trim()}`.trim());
+      if (listed.code !== 0) return unavailable();
+      let servers;
+      try { servers = JSON.parse(listed.stdout); } catch { return unavailable(); }
+      if (!Array.isArray(servers) || servers.some((entry) => typeof entry?.name !== 'string' || !entry.name.trim())) {
+        return unavailable();
       }
+      mcpServers = servers.map(({ name }) => name);
     }
     const { error, code, stdout, stderr } = await runProgram(config.program, reviewerArgs(config, { mcpServers }), {
       ...options, input: buildReviewPrompt({ task, workspacePath, omittedLinks }),

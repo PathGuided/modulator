@@ -14,7 +14,7 @@ import { computePackDigest, RUN_MODE_SET, SCHEMA_VERSIONS, validateEvent } from 
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
-  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, resolvePacks,
+  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, loadRepoConfig, resolvePacks,
 } from '../../packs/index.mjs';
 import { redactText } from '../../packs/record-store.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
@@ -959,11 +959,11 @@ const HANDLERS = {
 };
 
 /** What to do when a setting is wrong: say so, and let no work happen under rules that are not in force. */
-function refuseActivation(eventName, message, mode) {
+function refuseActivation(eventName, message) {
   const reason = `Modulator could not start, so its checks are not in force: ${message}\n` +
     'Correct the setting, or set MODULATOR_MODE=off to work without Modulator.';
   if (eventName === 'SessionStart') return toHookOutput(eventName, { notice: reason });
-  if (mode === 'silent' || !['UserPromptSubmit', 'PreToolUse'].includes(eventName)) return {};
+  if (!['UserPromptSubmit', 'PreToolUse'].includes(eventName)) return {};
   return toHookOutput(eventName, { block: { reason } });
 }
 
@@ -988,13 +988,15 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
   if (!events.length) return {};
 
   const startedAt = Date.now();
-  let cfg = null;
+  let mode, root;
   try {
-    cfg = resolveHookConfig(env, host);
-    if (cfg.mode === 'off') return {};
+    // Invalid reviewer settings must never block a prompt when the hook is off or silent.
+    mode = parseMode(pickEnv(env, `${host.envPrefix}_MODE`, 'MODULATOR_MODE'), 'MODULATOR_MODE');
+    if (mode === 'off') return {};
     const candidate = host.projectDir(env)?.trim() || payload.cwd;
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
-    const root = realpathSync.native(candidate);
+    root = realpathSync.native(candidate);
+    const cfg = resolveHookConfig(env, host);
     const active = activate(cfg, root, env, { host, payload, events });
     if (active.mode === 'off') return {};
 
@@ -1028,7 +1030,11 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     }
     return active.mode === 'active' ? toHookOutput(eventName, said) : {};
   } catch (error) {
-    if (error instanceof ActivationError) return refuseActivation(eventName, error.message, cfg?.mode);
+    if (error instanceof ActivationError) {
+      if (root && !mode) mode = loadRepoConfig(checkoutRoot(root)).config?.mode;
+      if (mode === 'off' || mode === 'silent') return {};
+      return refuseActivation(eventName, error.message);
+    }
     process.stderr.write(`modulator: the ${eventName} hook failed and changed nothing (${error?.stack ?? error})\n`);
     return {};
   }
