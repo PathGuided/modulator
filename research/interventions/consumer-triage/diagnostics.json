@@ -1,0 +1,54 @@
+{
+  "csv-layout": [
+    "src/client.ts(3,14): TS2322: Type '{ readonly delimiter: \";\"; readonly columns: readonly [\"amount\", \"currency\"]; }' is not assignable to type 'CsvJob'.\n  Types of property 'columns' are incompatible.\n    The type 'readonly [\"amount\", \"currency\"]' is 'readonly' and cannot be assigned to the mutable type 'string[]'."
+  ],
+  "event-offset": [
+    "src/client.ts(3,14): TS2322: Type '{ topic: string; offset: bigint; }' is not assignable to type 'Receipt'.\n  Types of property 'offset' are incompatible.\n    Type 'bigint' is not assignable to type 'number'."
+  ],
+  "relay-delay": [
+    "src/client.ts(3,14): TS2322: Type '{ destination: string; backoff: (n: number) => Promise<number>; }' is not assignable to type 'RelayOptions'.\n  The types returned by 'backoff(...)' are incompatible between these types.\n    Type 'Promise<number>' is not assignable to type 'number'."
+  ],
+  "preview-density": [],
+  "queue-envelope": [
+    "src/client.ts(2,31): TS2314: Generic type 'Envelope<T>' requires 1 type argument(s)."
+  ],
+  "cache-lifetime": [
+    "src/client.ts(4,3): TS2375: Type '{ key: string; ttl: number | undefined; }' is not assignable to type 'CacheEntry' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.\n  Types of property 'ttl' are incompatible.\n    Type 'number | undefined' is not assignable to type 'number'.\n      Type 'undefined' is not assignable to type 'number'."
+  ],
+  "upload-timing": [
+    "src/client.ts(2,48): TS2339: Property 'elapsedMs' does not exist on type 'UploadResult'.\n  Property 'elapsedMs' does not exist on type '{ ok: false; error: string; }'."
+  ],
+  "regional-copy": [
+    "src/client.ts(3,14): TS2322: Type '{ fallback: string; greetings: { fi: string; }; }' is not assignable to type 'Welcome'.\n  Types of property 'greetings' are incompatible.\n    Property 'it' is missing in type '{ fi: string; }' but required in type 'Record<\"it\" | \"fi\", string>'."
+  ],
+  "print-receipt": [],
+  "audit-source": [
+    "src/client.ts(2,45): TS2554: Expected 2 arguments, but got 1."
+  ],
+  "shortcut-policy": [
+    "src/client.ts(3,14): TS2322: Type '{ name: string; allow: (key: \"copy\" | \"paste\") => key is \"copy\"; }' is not assignable to type 'KeyMap'.\n  Types of property 'allow' are incompatible.\n    Type '(key: \"copy\" | \"paste\") => key is \"copy\"' is not assignable to type '(command: string) => boolean'.\n      Types of parameters 'key' and 'command' are incompatible.\n        Type 'string' is not assignable to type '\"copy\" | \"paste\"'."
+  ],
+  "shard-range": [],
+  "cold-storage": [
+    "src/client.ts(3,14): TS2322: Type '{ readonly bucket: \"renders\"; readonly compression: false; }' is not assignable to type 'StorageOptions'.\n  Types of property 'compression' are incompatible.\n    Type 'false' is not assignable to type '\"gzip\" | \"zstd\"'."
+  ],
+  "catalog-tags": [
+    "src/client.ts(2,74): TS2740: Type 'Iterable<string>' is missing the following properties from type 'string[]': length, pop, push, concat, and 28 more."
+  ],
+  "warehouse-contact": [],
+  "billing-result": [
+    "src/client.ts(2,63): TS2339: Property 'toFixed' does not exist on type 'number | Promise<number>'.\n  Property 'toFixed' does not exist on type 'Promise<number>'."
+  ],
+  "map-center": [],
+  "invoice-unit": [],
+  "sensor-series": [],
+  "css-variable": [],
+  "flight-seat": [],
+  "badge-code": [],
+  "search-cursor": [],
+  "paint-rgb": [],
+  "metric-key": [],
+  "archive-codec": [],
+  "delivery-mode": [],
+  "route-params": []
+}

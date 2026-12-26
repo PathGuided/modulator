@@ -1,0 +1,61 @@
+{
+  "id": "repair",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Differential diagnosis and independent reconstruction",
+  "mechanism": "When the visible compiler fails, localize repair using its diagnostics. When it passes, hide the draft and reconstruct from the previous interface, contract and users to reduce anchoring on an unnoticed defect.",
+  "hypothesis": "A compiler-directed review will repair more public types than reviewing the draft as written, including changes that pass the local project and fail external consumers.",
+  "trigger": "Run the pinned visible compiler once. Choose diagnostic assistance on an error, independent reconstruction otherwise. No hidden tests, reference declarations or task labels are visible to either arm.",
+  "arms": {
+    "direct": "Review the draft with the previous interface, worker, client and request.",
+    "routed": "Same evidence plus diagnostics on error. Otherwise withhold the current draft and request independent reconstruction."
+  },
+  "primary": [
+    "direct",
+    "routed"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "csv-layout",
+    "event-offset",
+    "relay-delay",
+    "preview-density",
+    "queue-envelope",
+    "cache-lifetime",
+    "upload-timing",
+    "regional-copy",
+    "print-receipt",
+    "audit-source",
+    "shortcut-policy",
+    "shard-range",
+    "cold-storage",
+    "catalog-tags",
+    "warehouse-contact",
+    "billing-result",
+    "map-center",
+    "invoice-unit",
+    "sensor-series",
+    "css-variable",
+    "flight-seat",
+    "badge-code",
+    "search-cursor",
+    "paint-rgb",
+    "metric-key",
+    "archive-codec",
+    "delivery-mode",
+    "route-params"
+  ],
+  "seed": 783195,
+  "repeats": 1,
+  "budgetUsd": 0.11,
+  "settings": "One independent complete src/api.ts replacement per arm. OpenRouter pins meta (minimal), tencent/fp8 (low), pareto-inference/fp8 (low), mistral/contributor (minimal). Fallbacks off. Temperature 0.3, max_tokens 1536, up to three workers per provider, no retries. Stop dispatch on provider, cost or transport errors.",
+  "source": "16 public typecheck-repairs projects at 3d2ad2ba plus six compiling mistakes and six correct controls. Strict TypeScript 5.9.3. Audit with consumer-audit.mjs. Preflight on trusted initial and reference files. All model outputs are compiler inputs only.",
+  "outcome": "A pass needs a type-only submission that passes both local and detached consumer checks. Empty or oversized replies invalid, cutoffs fail. Count paired gains and losses, charges, and passes among 12 visible failures, 6 silent defects and 10 correct originals. Replay skipping edits on all locally clean projects as an economy control using routed responses only on visible failures.",
+  "decision": "Advance routing per model for a new trial with at least two net gains, at least one gain on a silent defect, no lost passes on correct originals, no fewer passes on visible failures and no higher cost per pass than direct. Undefined costs hold. The skip policy is descriptive only.",
+  "limits": "One-shot bounded type-only edits. The same compiler grades visible and hidden consumers. Tasks are synthetic, with hand-authored clients and constraints, and one draw per condition. Prompt and information content change together. Compiler and test development costs excluded. No defaults."
+}
