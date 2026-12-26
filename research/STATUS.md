@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **145** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 48 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **147** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 50 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 75 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **280** | 27 offline · 138 decision · 87 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$42.97** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **282** | 27 offline · 140 decision · 87 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.10** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (48)
+## Advancing / Showing Promise (50)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -42,6 +42,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [allen-half-open-sweep](interventions/allen-half-open-sweep/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 90 builds ($0.0297, no cutoffs or invalids), Tencent passed 3/10 tasks directly, 6/10 with caution and 8/10 with the sweep. |
 | [antiwindup-backpressure-control](interventions/antiwindup-backpressure-control/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | Pooled four-probe controller passes across 30 cells/arm: 14/30 direct (windup 24/30, schmitt 29/30, deadline 21/30), 12/30 resilience-prose-advice (w… |
 | [conservation-checks](interventions/conservation-checks/README.md) | decision | 5 (2/3/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | A bounded interpreter applies the proposed moves without seeing the grading table. |
+| [crdt-semilattice-merge](interventions/crdt-semilattice-merge/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | State-based CvRDT product join-semilattice decomposition (Shapiro et al. |
 | [daubert-witness-gate](interventions/daubert-witness-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Across 12 candidate builds (6 defective, 6 valid) and four models, the Daubert gate forwarded 51/51 true counterexamples and removed 15/49 false alar… |
 | [decision-sensitivity](interventions/decision-sensitivity/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | A family passes only with all four correct decisions, including both irrelevant changes. |
 | [differential-rule-out](interventions/differential-rule-out/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Differential rule-out passed 31/40 repairs, compared with 27/40 for root-cause CoT and 32/40 for direct fixes. |
@@ -54,6 +55,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [heterotic-oracle-witness](interventions/heterotic-oracle-witness/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | The cross-family oracle arm passed 26/40 builds versus 25/40 for same-model probes and 22/40 for cross-family probes. |
 | [independent-inventory](interventions/independent-inventory/README.md) | decision | 3 (3/0/0) | DeepSeek V4.1: advance + hold; Ember 1.1: hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance | 2026-12-26 | The primary decision compares a blind inventory with direct review. |
 | [inventory-deferral](interventions/inventory-deferral/README.md) | decision | 3 (2/1/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Raw calls cover the changed third batches. |
+| [kahan-welford-conditioning](interventions/kahan-welford-conditioning/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | IEEE-754 numerical conditioning (Kahan 1965; Welford 1962; Higham 2002) tests whether explicit centered recurrences, Neumaier compensated summation,… |
 | [latent-state-provenance](interventions/latent-state-provenance/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Compact zero-LLM ES6 Proxy prior-write provenance tests whether up to six prior writes overcome delayed observability (nu >= 10) on ~210-line undocum… |
 | [named-entry](interventions/named-entry/README.md) | decision | 3 (1/1/0) | Ember 1.1: advance; HY4.1 Flash: hold | 2026-12-26 | Retrospective selection of the complete model block. |
 | [observer-residuals](interventions/observer-residuals/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Emitting only the First Non-Zero Innovation Residual (observer.mjs) from public contract invariants tests fault isolation against terminal step-24 er… |

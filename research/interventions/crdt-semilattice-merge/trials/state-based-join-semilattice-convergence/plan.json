@@ -1,0 +1,49 @@
+{
+  "id": "state-based-join-semilattice-convergence",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Order theory and conflict-free replicated data types (Marc Shapiro, Nuno Preguica, Carlos Baquero, & Marek Zawirski, SSS 2011 / INRIA RR-7506: state-based CvRDT join-semilattice algebra) and logical monotonicity limits (Hellerstein 2010 CALM theorem)",
+  "mechanism": "Prescribe a strict product join-semilattice `(S, join)` state representation before generation: decompose replica state into per-replica non-negative integer counter maps merged by `Math.max` (`G-Counter` / `PN-Counter`), causal-tag `(adds: Map<tag, entry>, tombstones: Set<tag>)` observed-remove sets merged by union (`add-wins` without zombie resurrection), monotonic floors/retire sets (`Math.max` / `G-Set`), and independent per-field `LWW-Register` records `{ ts, replicaId, tombstoned, value }` merged by total lexicographic order `(ts, replicaId, tombstoned)`, with deep-cloned `snapshot()` / `merge(remote)` boundaries and pure componentwise least-upper-bound `merge`.",
+  "hypothesis": "Across 10 multi-replica offline-first synchronization stores where imperative delta merging and untagged Set deletion suffer from duplicate-merge double counting, stale-snapshot zombie resurrection, partial-field clobbering, and equal-timestamp order divergence, explicit CvRDT product join-semilattice decomposition improves 24-permutation 4-replica convergence by >=2 net gains at <=1.25x cost per pass over generic eventual-consistency advice while matching or beating direct generation.",
+  "trigger": "An agent implements or refactors an offline-first, multi-region gossip, or out-of-order webhook synchronization store over monotonic CALM-compatible state.",
+  "arms": {
+    "direct": "Exact replica store specification and public API (`applyLocal...`, `snapshot()`, `merge(remoteSnapshot)`, `readView()`) without synchronization strategy guidance.",
+    "eventual-consistency-advice": "Matched-attention active control appending a prose reminder to ensure replicas converge under out-of-order gossip, duplicate merges, concurrent add/remove conflicts, partial field updates, and equal-timestamp ties.",
+    "cvrdt-join-semilattice": "Explicit Shapiro et al. (2011) state-based CvRDT product join-semilattice `(S, join)` architecture specifying monotonic counter/max/G-Set atoms, unique `(replicaId:seq)` tagged OR-Set tombstones, independent total-order `(ts, replicaId, tombstoned)` LWW registers, snapshot deep-cloning, and pure componentwise `join` merges."
+  },
+  "primary": [
+    "eventual-consistency-advice",
+    "cvrdt-join-semilattice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "collab-shopping-cart",
+    "multi-region-quota-ledger",
+    "acl-tag-document-store",
+    "user-profile-lww-directory",
+    "incident-ticket-replica",
+    "iot-device-shadow-twin",
+    "feature-flag-rollout-store",
+    "collab-kanban-board",
+    "distributed-rate-window-aggregator",
+    "warehouse-reservation-gossip"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 971204,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest) for Mistral 5 Nano. Fresh single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective multi-replica JavaScript synchronization stores (collaborative shopping cart, multi-region quota ledger, document ACL/tag store, per-field user-profile directory, incident response ticket store, IoT device shadow twin, feature-flag rollout/retire store, collaborative Kanban board, edge rate-window aggregator, and multi-warehouse stock/hold gossip ledger), strictly disjoint from calibration domains (collector auction watchlist and classroom merit roster).",
+  "outcome": "A pass (P) requires valid fenced JS passing an IIFE-isolated node:vm algebraic property and 4-replica schedule fuzzer verifying single-replica semantics, triple-merge idempotence, all 24 merge permutations across 4 concurrent replicas with equal-ts collisions, concurrent add-wins, partial-field isolation, and zero zombie resurrection under stale pre-delete snapshot replay. Report P/F/I/C marks, failure taxonomy, token counts, USD spend, and cost per pass.",
+  "decision": "Evaluate cvrdt-join-semilattice against eventual-consistency-advice using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) and require non-inferiority against direct (passes >= direct.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file in-memory state-based CvRDT stores (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse routes). Unbounded tombstone accumulation requires causal garbage-collection watermarks in long-lived systems, and non-monotonic global invariants (such as non-negative escrow balances under concurrent withdrawals) violate the CALM theorem and require consensus or reservation leases rather than state-based semilattice merge."
+}
