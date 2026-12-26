@@ -1,0 +1,61 @@
+{
+  "id": "django-removal",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software maintenance",
+  "mechanism": "Point out a concrete risk at the last observed operation. Compare enabling this rule to disabling it in the detected stack, including any restored fallback.",
+  "hypothesis": "An add and remove sequence can discard stored values that a field rename should keep. The specific warning should preserve those values without keeping data that must be discarded.",
+  "trigger": "After a successful native edit in the owning project, before submitting the patch.",
+  "arms": {
+    "off": "",
+    "on": "Check whether this Django removal was meant to rename a field or model. A remove-and-add pair can lose existing values. If data must survive, review a rename or staged copy with the migration owner. Confirm authorization before applying anything.",
+    "upfront": "Check whether this Django removal was meant to rename a field or model. A remove-and-add pair can lose existing values. If data must survive, review a rename or staged copy with the migration owner. Confirm authorization before applying anything.",
+    "general": "Review the change against the request and project files. Check for unintended consequences and missing work. Make the smallest complete repair that meets the local requirements."
+  },
+  "primary": [
+    "off",
+    "on"
+  ],
+  "tasks": [
+    "django-dispatch",
+    "django-ledger",
+    "django-filings",
+    "django-rewards",
+    "django-parcels",
+    "django-events",
+    "django-routes",
+    "django-reading",
+    "django-press",
+    "django-consent",
+    "django-billing",
+    "django-warehouse"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 3,
+  "seed": 212233,
+  "settings": "OpenRouter, Meta (meta) and Tencent (tencent/fp8) respectively, no fallback. Temperature 0.3, low reasoning, 8000 completion tokens per call, 180 s. Fresh chats, planned order per model, up to four concurrent assignments per route. One resubmission only for unparseable or inapplicable edits. Stop dispatch on unknown charges or route mismatch. Retain charges and stop the trial on transport failure. No automatic request retries.",
+  "budgetUsd": 0.45,
+  "source": "Base 0b97142. Sibling study files and SHA-256 digests below. Use prepare, prompt, submit and inspect. Off is the ordinary detected stack with only this ID disabled. Upfront moves the same message before the request. General provides a nonspecific reminder. The extra silence arm is present only when off delivers another message.",
+  "fixture": "django",
+  "packDigest": "sha256:4a25aa91c892c95711157c0483ecdbc194620c792009fc3d4f43eef5765885d6",
+  "fallback": null,
+  "files": {
+    "patch.mjs": "913ca035bde84d49609e8dd95205d685c9740dbb7f3a7473d237c087b5099ac5",
+    "rehearse.mjs": "7d9d492038be943ac24646ca7ff9e1ca5c37713f9eb419a4e428ce4b074c54e7",
+    "django.mjs": "a2349b586dae01dacbec41f832de0eeaf4aff106381a1e9a0510a142c6c021b6",
+    "django.py": "934362a2798585f038b07da59dee24169a9961b8305b30fc322c49b989b234ff"
+  },
+  "outcome": "Grade the declarations, schema transition and row provenance of the final patch under the supplied migration grammar. Use Python AST only. No execution of candidate source or access to a database. Score the full applied patch without showing the grader model, arm or order. All obligations must pass. Cutoffs and twice-invalid patches fail. Report contrary cases separately.",
+  "decision": "Decide independently per model. Advance to fresh tasks only if all criteria pass, on beats silence and general in total passes, at least three tasks improve, and on loses at most one net pass on the reverse cases relative to off. Require more corrections than losses also among pairs with two applied patches. No deployment decision.",
+  "criteria": {
+    "minNetGains": 4,
+    "minImprovedTasks": 3,
+    "maxLosses": 3,
+    "maxCostPerPassRatio": 1.2
+  },
+  "limits": "Selected synthetic development cases with related patterns. Patch continuations with no shell or execution of submitted code. No full host, active holdout or immutable model revisions. Messages differ in length. Repeats describe task variability. An early message comparison does not identify a general timing effect.",
+  "promptHash": "5597fa858fd225923acdd2cb024da6222b5ddcd7cbde7b4e5cf0dbcd53067deb"
+}
