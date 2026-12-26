@@ -1,0 +1,17 @@
+{
+  "planHash": "f46a7bc9865272881e6b8a18fcac3ab0d306c18d7f4f248ce61743d944589d43",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.035,
+  "finding": "INCOMPLETE (timed out at 600s). Partial data shows 0 successful Turn-2 repairs across all feedback arms. When Turn 1 fails, Turn 2 also fails (F), produces invalid output (I), or cuts off (C) — regardless of whether feedback is generic, raw check IDs, or check IDs with expected/actual values. Two of four tasks (token-bucket, lease-manager) were too easy (Turn 1 always passes). Two tasks (sliding-window, event-dispatcher) were too hard to repair — models cannot fix their own mistakes even with specific diagnostic feedback. This contrasts with prior Finding 46 (E9: 12/22 repair success with section naming) which was on real repository tasks, not synthetic single-file modules.",
+  "next": "The gap: no 'medium-difficulty' tasks where Turn 1 fails but Turn 2 can succeed with good feedback. Synthetic single-file JS modules may be either too easy (Turn 1 passes) or too hard (Turn 2 can't repair). Real repository tasks (as in E9) may have different repair dynamics. Future trials should use real repository tasks or design synthetic tasks with repairable bugs.",
+  "partialResults": {
+    "turn1PassRate": "4/8 task-model combinations passed on Turn 1 (token-bucket and lease-manager always pass; sliding-window and event-dispatcher always fail)",
+    "turn2Repairs": "0 successful repairs across all arms when Turn 1 failed",
+    "turn2Outcomes": {
+      "sliding-window-counter": "no-feedback: I/I/F, raw-check-ids: F/F, check-with-values: F/C",
+      "event-dispatcher": "no-feedback: F/C, raw-check-ids: F/C, check-with-values: F (incomplete)"
+    },
+    "keyObservation": "Specific diagnostic feedback (raw check IDs, expected/actual values) does not enable repair when the model cannot already diagnose the problem. The bottleneck is diagnostic ability, not feedback specificity."
+  }
+}

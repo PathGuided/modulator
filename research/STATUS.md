@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **147** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **148** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 50 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 75 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
-| Planned / incomplete only | 0 | Active queue without scored trials yet |
+| Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **282** | 27 offline · 140 decision · 87 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.10** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **283** | 27 offline · 140 decision · 88 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (50)
 
@@ -78,6 +78,12 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [review-priority](interventions/review-priority/README.md) | offline | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | In replay, prioritizing changes cut time to correction by 31–48% but increased mean waiting time for correct proposals by 36–50%. |
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
+
+## Planned / In Progress (1)
+
+| Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
+| --- | --- | :---: | --- | :---: | --- |
+| [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | INCOMPLETE (timed out at 600s). |
 
 ## Held / Mixed / Needs Follow-Up (75)
 
