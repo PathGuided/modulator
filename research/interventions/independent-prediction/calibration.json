@@ -1,0 +1,10 @@
+{
+  "tasks": ["overrides", "quota", "dispatch", "billing"],
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "arm": "control",
+  "repeats": 1,
+  "budgetUsd": 0.06,
+  "order": "In listed model order, then listed task order. Run the control with both turns once per model and task.",
+  "protocol": "Use the settings, source and outcome from candidate.json. The calibration budget is separate from the candidate budget.",
+  "gate": "After complete calibration, qualify each model independently with at least one P and at least one F in its four control jobs. I and C do not qualify as F. Keep only qualifying models in the prospective plan and preserve their order. Skip the comparison if neither qualifies. Keep calibration outcomes out of the comparison."
+}
