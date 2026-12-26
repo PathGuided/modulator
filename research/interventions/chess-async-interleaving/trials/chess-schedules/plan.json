@@ -1,0 +1,49 @@
+{
+  "id": "chess-schedules",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Distributed event ordering (Leslie Lamport 1978) and systematic preemption-bounded concurrency testing (Madanlal Musuvathi & Shaz Qadeer, PLDI 2007: Microsoft CHESS)",
+  "mechanism": "After Call 1 synthesizes an async JavaScript service with injected async io dependencies, supply Call 2 (a decoupled post-build verifier) with a 25-line deterministic manual deferred-promise scheduler (`createChessScheduler()`: `wrap`, `stepIndex`, `rejectIndex`, `flushFIFO`, `flushLIFO`, `drainMicrotasks`) to drive four adversarial schedules (LIFO reverse-resolution, mid-await concurrent arrival/invalidation/cancellation, in-flight transient rejection with concurrent waiters, and concurrent capacity/quorum boundaries) inside a timer-free node:vm sandbox (<50ms), running Call 3 repair on any failing schedule trace.",
+  "hypothesis": "Across 10 stateful async JavaScript services where instant `async () => val` mocks resolve strictly FIFO in V8 microtask order, a decoupled post-build CHESS deferred-schedule gate exposes and repairs async TOCTOU, stale LIFO overwrite, mid-await mutation, and rejection-cleanup races missed by static `await`-hazard `Promise.all` audits, achieving >=2 net gains at <=1.25x cost per pass.",
+  "trigger": "An agent builds or edits an async service or state machine containing `await` suspension points over shared mutable state, caches, queues, locks, or two-phase `io` workflows.",
+  "arms": {
+    "fifo-async-unit-gate": "Decoupled 2-3 call post-build finish gate: Call 1 implements the async service, Call 2 writes an async unit test suite `verifyService(createService)`, and Call 3 repairs if it throws in node:vm.",
+    "static-await-hazard-gate": "Matched active control (2-3 decoupled calls): Call 1 implements the async service, Call 2 explicitly audits every `await` suspension point for TOCTOU, out-of-order completion, mid-await arrivals/invalidations, and transient rejection cleanup and writes `Promise.all` concurrency tests `verifyHazards(createService)`, and Call 3 repairs if it throws.",
+    "chess-deferred-schedule-gate": "Microsoft CHESS controlled deferred-scheduler gate (2-3 decoupled calls): Call 1 implements the async service, Call 2 receives `createChessScheduler()` (`wrap`, `stepIndex`, `rejectIndex`, `flushFIFO`, `flushLIFO`, `drainMicrotasks`) and writes `verifyChessSchedules(createService, createChessScheduler)` driving LIFO reverse-resolution, mid-await concurrent arrival, in-flight transient rejection, and concurrent boundary schedules, and Call 3 repairs any failing schedule trace."
+  },
+  "primary": [
+    "static-await-hazard-gate",
+    "chess-deferred-schedule-gate"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "escrow-ledger-transfer",
+    "read-through-lease-cache",
+    "write-behind-dirty-buffer",
+    "weighted-semaphore-dispatcher",
+    "oauth-token-singleflight",
+    "keyed-cas-document-store",
+    "saga-step-compensator",
+    "stream-checkpoint-committer",
+    "rpc-hedged-quorum-client",
+    "webhook-outbox-shipper"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914583,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash to eliminate reasoning-length cutoffs, low for DeepSeek V4.1 Flash, and minimal for Mistral 5 Nano. Decoupled fresh single-turn calls (2-3 calls per assignment) at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.42,
+  "source": "Ten prospective multi-method async JavaScript services with injected async io dependencies (escrow settlement, read-through lease cache, write-behind dirty buffer, weighted FIFO semaphore, OAuth simultaneous-401 single-flight client, CAS document mirror, Saga mid-step abort compensator, stream contiguous checkpointer, 2-of-3 quorum store with read-repair, and per-tenant/per-key webhook shipper), strictly disjoint from calibration domains (async print spooler and FX currency broker).",
+  "outcome": "A pass (P) requires valid fenced JS passing an independent hidden CHESS adversarial schedule & invariant verifier (`hiddenOracleVerify`) in a timer-free same-realm node:vm sandbox with zero cutoffs across executed calls. Report P/F/I/C marks, C0 pass counts, gate detection counts, true repairs, valid-build false-alarm spoilages, per-call receipts (`calls`), token counts, USD spend, and cost per pass.",
+  "decision": "Evaluate chess-deferred-schedule-gate against static-await-hazard-gate using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) and require non-inferiority against fifo-async-unit-gate (passes >= fifo-async-unit-gate.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file async JavaScript services with dependency-injected Promise I/O (10 tasks, repeats: 1, 90 paired assignments across 3 pinned workhorse models). Timer-driven races (`setTimeout`/wall-clock backoff) and multi-process OS thread/database locks require virtual-clock or proxy-level schedule hooks."
+}
