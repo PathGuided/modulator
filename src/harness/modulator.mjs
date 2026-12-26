@@ -37,6 +37,16 @@ function reviewEveryBuild(loaded) {
   return { ...loaded, pack, digest: pack.digest };
 }
 
+/**
+ * `createReviewWorkspace({ cwd, ... })` lets a host supply the reviewer's copy of the build. It must
+ * return synchronously, like `createIsolatedWorkspace` in `../adapters/pi/isolated-review.mjs`:
+ * - `gitDirty`, `headSha` and `diffSha256` from `captureGitObservation(cwd)`, taken from the build
+ *   before the review starts. `headSha` and `diffSha256` are null when Git has none. A pass counts
+ *   only if they still match afterwards. Without `gitDirty`, Modulator does not check for changes.
+ * - `kind` (`git_worktree` or `temp_copy`), `workspacePath`, `containerPath`, `projectRoot` and
+ *   `omittedLinks`, which describe the copy to the `reviewRunner`.
+ * - `cleanup()`, which removes the copy. It is always called, and its result is not awaited.
+ */
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning,
   fileTools = false, saved = null, selfReview = true, createReviewWorkspace,
