@@ -1,9 +1,10 @@
 import { sumUsd } from '../../trials/registry.mjs';
 import * as manifest from './screen.mjs';
 import * as choices from './choices.mjs';
+import * as prerequisites from './prerequisites.mjs';
 
 // Exploratory. Drop both requests sharing a set of proposals together.
-for (const {read} of [manifest,choices]) {
+for (const {read} of [manifest,choices,prerequisites]) {
   const {id,models,tasks}=read('plan');
   const {outcomes}=read('observations');
   for (const model of models) {
@@ -14,8 +15,9 @@ for (const {read} of [manifest,choices]) {
       return passes ? sumUsd(selected)/passes : null;
     }
     const reductions=[];
-    for (let i=0;i<tasks.length;i+=2) {
-      const pair=tasks.slice(i,i+2);
+    const size=id==='prerequisites'?1:2;
+    for (let i=0;i<tasks.length;i+=size) {
+      const pair=tasks.slice(i,i+size);
       const base=cost('direct',pair);
       const blind=cost('blind',pair);
       if (base===null || blind===null) throw new Error('Undefined cost per pass');

@@ -3,15 +3,25 @@ import {score} from '../../trials/paired.mjs';
 import {sumUsd} from '../../trials/registry.mjs';
 import * as manifest from './screen.mjs';
 import * as choices from './choices.mjs';
+import * as prerequisites from './prerequisites.mjs';
 import { routes } from './screen.mjs';
 
 const pass = row => row.mark==='P';
 const count = (xs,f) => xs.filter(f).length;
 
-function summary(rows,{truth,candidates},plan) {
-  const passes=count(rows,pass);
-  const usd=sumUsd(rows);
-  const errors=rows.map(r=>r.errors||'').join('');
+function diagnostic(rows,{truth,candidates,tickets,requiredKey},plan) {
+  if(plan.id==='prerequisites') {
+    let acceptedWithoutPrerequisite=0;
+    for (const {task,errors} of rows) {
+      const {catalog}=tickets.find(t=>t.id===task);
+      const key=requiredKey(task);
+      const violations=candidates(task).map(items=>
+        items.includes(catalog[key.indexOf('A')]) && !items.includes(catalog[key.indexOf('B')]));
+      assert.equal(violations.filter(Boolean).length,1);
+      acceptedWithoutPrerequisite+=count(violations,(v,i)=>v && errors?.[i]==='A');
+    }
+    return {acceptedWithoutPrerequisite};
+  }
   const flips={possible:0,correct:0,wrong:0,unanswered:0};
   for (let i=0;i<plan.tasks.length;i+=2) {
     const [a,b]=plan.tasks.slice(i,i+2);
@@ -25,10 +35,17 @@ function summary(rows,{truth,candidates},plan) {
       else flips.wrong++;
     });
   }
+  return {flips};
+}
+
+function summary(rows,study,plan) {
+  const passes=count(rows,pass);
+  const usd=sumUsd(rows);
+  const errors=rows.map(r=>r.errors||'').join('');
   return {passes,usd,perPass:passes?usd/passes:null,
     falseApprovals:count([...errors],c=>c==='A'),falseRejections:count([...errors],c=>c==='R'),
     incorrectInventories:rows[0].arm==='direct'?null:count(rows,r=>r.classificationErrors>0),
-    cutoffs:count(rows,r=>r.mark==='C'),invalid:count(rows,r=>r.mark==='I'),flips};
+    cutoffs:count(rows,r=>r.mark==='C'),invalid:count(rows,r=>r.mark==='I'),...diagnostic(rows,study,plan)};
 }
 
 export function analyze(log,study=manifest) {
@@ -68,20 +85,23 @@ export function analyze(log,study=manifest) {
       const gains=count(group,r=>pass(r)&&!pass(prior(r)));
       const losses=count(group,r=>!pass(r)&&pass(prior(r)));
       const saved=direct.perPass && report.perPass ? 1-report.perPass/direct.perPass : null;
-      const advance=report.passes>=7 && !report.falseApprovals && !losses && saved!==null &&
+      const complete=study===prerequisites
+        ? report.passes===6 && report.incorrectInventories===0
+        : report.passes>=7;
+      const advance=complete && !report.falseApprovals && !losses && saved!==null &&
         ((gains>=2 && saved>=0)||saved>=0.25);
       return {...report,gains,losses,saved,decision:advance?'advance':'hold'};
     };
     const blind=compare('blind'),visible=compare('visible');
     byModel[model]={direct,blind,visible,decision:blind.decision,
-      finding:'Complete batches out of eight for direct, blind and visible review were '+
+      finding:'Complete batches out of '+(study===prerequisites?'six':'eight')+' for direct, blind and visible review were '+
         [direct,blind,visible].map(x=>x.passes).join(', ')+'. The separate visible decision was '+visible.decision+'.',
-      next:'Repeat on unfamiliar requirements, including dependencies between items.'};
+      next:study===prerequisites?'Test whether reviewers defer when a rule cannot be represented.':'Repeat on unfamiliar requirements, including dependencies between items.'};
   }
   return {...card,byModel,finding:'The primary decision compares a blind inventory with direct review.',
-    next:'Check whether the inventory still captures conditional requirements outside the independent membership grammar.'};
+    next:study===prerequisites?'Check unsupported requirements before using the checker.':'Check whether the inventory still captures conditional requirements outside the independent membership grammar.'};
 }
-if(import.meta.main) for (const study of [manifest,choices]) {
+if(import.meta.main) for (const study of [manifest,choices,prerequisites]) {
   const result=analyze(study.read('observations'),study);
   assert.deepEqual(result,study.read('result'));
   for(const [model,r] of Object.entries(result.byModel)) console.log(model,JSON.stringify(r));
