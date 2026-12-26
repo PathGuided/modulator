@@ -1,0 +1,50 @@
+{
+  "id": "pointwise-witness-selection",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Computational Complexity (NP-vs-P Pointwise Evaluation Asymmetry, Karp 1972; Blum & Kannan 1995) & Condorcet Behavioral Disagreement Isolation",
+  "mechanism": "Code-blinded pointwise disagreement arbitration runs two independent temp-0.6 drafts through a zero-LLM 300-trace node:vm differential harness (arbitrator.mjs) to resolve unanimous or single-crashing pairs in 2 calls and isolate a minimal separating input x* for a tiny code-blinded Spec(x*) adjudication call rather than code-visible Best-of-2 LLM-as-Judge selection.",
+  "hypothesis": "Across 10 stateful/multi-rule algorithmic tasks with #private host classes, blind-pointwise-arbitrator increases exact hidden-oracle pass rate over code-visible best-of-2-code-judge (primary active control) at lower total USD cost and lower cost-per-pass, while also lifting accuracy over 1-call single-draft.",
+  "trigger": "Greenfield or pure-function/module synthesis tasks with executable domain input schemas where independent drafts can be differentially probed in an isolated sandbox without an existing reference oracle.",
+  "tasks": [
+    "numa-gang-reservations",
+    "amm-concentrated-ticks",
+    "dag-reactive-spreadsheet",
+    "margin-cross-liquidation",
+    "cdn-origin-shield-swr",
+    "drr-packet-shaper",
+    "bitemporal-rate-intervals",
+    "vcg-bundle-auction",
+    "semver-lock-resolver",
+    "hierarchical-sliding-quota"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122615,
+  "budgetUsd": 0.42,
+  "arms": {
+    "single-draft": "One synthesis call (temperature 0.2, maxTokens 24000) emitting a single fenced js block defining function solve(input).",
+    "best-of-2-code-judge": "Guaranteed 3 calls: two independent synthesis calls (temperature 0.6, maxTokens 24000) plus a code-visible judge/merge call (temperature 0.2, maxTokens 24000) inspecting (Spec, Draft_1, Draft_2) and emitting the final fenced js implementation.",
+    "blind-pointwise-arbitrator": "2-to-3 calls: two independent synthesis calls (temperature 0.6, maxTokens 24000) probed on 300 zero-oracle domain inputs in node:vm; shortcuts crashes/consensus in 2 calls and otherwise runs 1 code-blinded pointwise Spec(x*) adjudicator call (temperature 0.0, maxTokens 4096, zero draft source code) on the shortest diverging input x*."
+  },
+  "primary": [
+    "best-of-2-code-judge",
+    "blind-pointwise-arbitrator"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.15
+  },
+  "settings": "Pinned single-provider OpenRouter routes (allow_fallbacks: false): meta/muse-ember-1.1 -> meta (Meta, reasoning: minimal), tencent/hy4.1-flash -> tencent/fp8 (Tencent, reasoning: none), deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 (Pareto Inference, reasoning: none), mistralai/mistral-5-nano -> mistral/contributor (Mistral, reasoning: minimal). Draft synthesis uses fenced js output (maxTokens: 24000; temperature 0.2 for single-draft and code-judge, 0.6 for dual drafts). Differential probing executes 300 deterministic zero-oracle domain inputs (seed 700000 + taskIndex) in node:vm with 120ms per-call timeout. Code-blinded adjudication uses temperature 0.0 and maxTokens 4096.",
+  "source": "Frozen zero-LLM arbitrator in research/interventions/blind-pointwise-arbitration/arbitrator.mjs (sha256 5d5b0f63e7544a9254b926bf62116db5d1d1ac323ce20abbdd25d707e946abe4) and 10 disjoint tasks + hidden reference suites in research/interventions/blind-pointwise-arbitration/tasks.mjs (sha256 6e83cde5a0be69f3f5c1fa976ace0cf6215d34d8a8ca39c7a85bc1cc536a160a), calibrated beforehand on disjoint scratch probes (43.8% single-draft baseline, 0 cutoffs).",
+  "outcome": "Binary exact pass (P) vs wrong output (F), unparseable/compile/runtime invalid (I), or max_tokens length cutoff (C) of the final selected solve(input) across all hidden reference test vectors per task, plus live OpenRouter USD spend and elapsed wall-clock latency.",
+  "decision": "Per-model verdict in result.byModel against primary active control best-of-2-code-judge: advance iff status is promising (>= +2 net F->P gains across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.15x best-of-2-code-judge) AND the code-blinded pointwise adjudicator resolves >= 1 asymmetric disagreement accurately; hold if non-negative or cheaper without reaching +2 net gains; retire if net harmful.",
+  "limits": "Single-file pure/host-coupled JavaScript specifications with deterministic input-schema generators; pure draft selection cannot exceed the 2-draft oracle union when both independent drafts fail."
+}
