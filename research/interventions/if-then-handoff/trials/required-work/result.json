@@ -1,0 +1,45 @@
+{
+  "planHash": "249b54d598a21cc67b0a30b74a4c10da3760c332afede3f849001774447679fc",
+  "date": "2026-12-25",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "silence",
+      "marks": "FPFPFPFP",
+      "usd": 0.002895114
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "prose",
+      "marks": "FPFPFPPP",
+      "usd": 0.003314062
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "conditional",
+      "marks": "FPPPPPPP",
+      "usd": 0.003406792
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silence",
+      "marks": "FPFPFPPP",
+      "usd": 0.0059014505
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose",
+      "marks": "PPPPCPPP",
+      "usd": 0.004915721
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "conditional",
+      "marks": "PPPPCPPP",
+      "usd": 0.0049819165
+    }
+  ],
+  "decision": "hold",
+  "finding": "Ember made two more correct finishes with conditional wording than with prose, one on each completed task. HY4.1 Flash tied, with one output cutoff in each guided arm on the completed dependency. Both models chose a correct command on every required change. Neither stopped prematurely. The rule required both models to gain over prose.",
+  "next": "Keep runtime behavior unchanged. A follow-up could test whether the reminder content alone explains the gains over silence, with more distinct completed tasks and a separate analysis of cutoffs."
+}
