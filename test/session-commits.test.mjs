@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { computePackDigest } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createPiAdapter, createPiHookController } from '../src/adapters/pi/index.mjs';
+import { captureReviewScope, markHead } from '../src/adapters/pi/session-commits.mjs';
 import { reviewDiff } from '../src/adapters/pi/spawn-review.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { loadBundledPacks } from '../src/packs/index.mjs';
@@ -260,3 +261,36 @@ for (const [name, options] of [
     assert.deepEqual([build.diffs, build.notices], [[], []]);
   });
 }
+
+// node --test --test-name-pattern='failed Git call at the start' test/session-commits.test.mjs
+test('Committed build work: one failed Git call at the start does not lose the commits', { skip: process.platform === 'win32' }, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'modulator-start-'));
+  const path = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const cwd = join(dir, 'repo');
+  mkdirSync(cwd);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('commit', '-qm', 'Start', '--allow-empty');
+  for (const command of ['rev-parse', 'log']) {
+    const base = git('rev-parse', 'HEAD');
+    const failing = join(dir, 'failing');
+    writeFileSync(failing, '');
+    writeFileSync(join(dir, 'git'), `#!/bin/sh
+if [ "$1" = ${command} ] && [ -f "${failing}" ]; then rm "${failing}"; exit 128; fi
+PATH="\${PATH#*:}" exec git "$@"
+`, { mode: 0o755 });
+    process.env.PATH = `${dir}:${path}`;
+    const mark = markHead(cwd);
+    process.env.PATH = path;
+    writeFileSync(join(cwd, command), 'work\n');
+    git('add', '-A');
+    git('commit', '-qm', 'Work');
+    const scope = captureReviewScope(cwd, mark, { head_sha: git('rev-parse', 'HEAD'), dirty: false });
+    assert.deepEqual([scope.base, scope.problem], [base, null]);
+    assert.ok(scope.revision);
+  }
+});
