@@ -1,0 +1,305 @@
+{
+  "planHash": "6d490c1cf7b3f3a4d49d8172421a46cc5d6fd96e714602abb1b33154fdddf993",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "slow",
+      "marks": "PPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.002067171
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fast",
+      "marks": "FFFPFPPFPFPFFFFFPFFF",
+      "usd": 0.000083787
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fastRepeat",
+      "marks": "FFFPFFPFPFPFFFFFPFFF",
+      "usd": 0.000100939
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fastReverse",
+      "marks": "PPFFFFPFFFFFFPFFPFFF",
+      "usd": 0.000130955
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "slowRepeat",
+      "marks": "PPPPPPPPPPPPPCPPPPPP",
+      "usd": 0.0019764025
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "slowReverse",
+      "marks": "PPPPPPPPFPPPPPPPPPPP",
+      "usd": 0.002065226
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "slow",
+      "marks": "PPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0013286349
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fast",
+      "marks": "CPFIFCFFFFFCCPICFFCC",
+      "usd": 0.0006650037
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fastRepeat",
+      "marks": "CPIICCFCCCFFFPCCIFFP",
+      "usd": 0.0007690941
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fastReverse",
+      "marks": "CCFICCFICCCCFPCCFPFC",
+      "usd": 0.0008905329
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "slowRepeat",
+      "marks": "PPPPPFPPPPPPPPPPPPPP",
+      "usd": 0.0013007456999999999
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "slowReverse",
+      "marks": "PPPPPFPPPPPPPPPPPPPP",
+      "usd": 0.0013639905
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "slow": {
+        "passes": 20,
+        "usd": 0.002067171,
+        "perPass": 0.00010335855,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 0,
+        "wrongWitnesses": 0,
+        "misses": 0
+      },
+      "fast": {
+        "passes": 6,
+        "usd": 0.000083787,
+        "perPass": 0.0000139645,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 6,
+        "wrongWitnesses": 3,
+        "misses": 5
+      },
+      "mirror": {
+        "passes": 15,
+        "usd": 0.001551443,
+        "perPass": 0.00010342953333333334,
+        "calls": 53,
+        "unresolved": 0,
+        "falseAlarms": 3,
+        "wrongWitnesses": 1,
+        "misses": 1,
+        "gains": [],
+        "losses": [
+          "median-correct",
+          "waterfall-correct",
+          "shortlist-buggy",
+          "leaderboard-correct",
+          "matching-buggy"
+        ],
+        "newAccusations": [
+          "median-correct",
+          "waterfall-correct",
+          "leaderboard-correct",
+          "matching-buggy"
+        ]
+      },
+      "identical": {
+        "passes": 9,
+        "usd": 0.000643365,
+        "perPass": 0.000071485,
+        "calls": 44,
+        "unresolved": 0,
+        "falseAlarms": 5,
+        "wrongWitnesses": 1,
+        "misses": 5,
+        "gains": [],
+        "losses": [
+          "smoothing-correct",
+          "smoothing-buggy",
+          "median-correct",
+          "waterfall-correct",
+          "shortlist-buggy",
+          "inventory-buggy",
+          "sensor-buggy",
+          "streak-correct",
+          "leaderboard-buggy",
+          "histogram-correct",
+          "histogram-buggy"
+        ],
+        "newAccusations": [
+          "smoothing-correct",
+          "median-correct",
+          "waterfall-correct",
+          "streak-correct",
+          "leaderboard-buggy",
+          "histogram-correct"
+        ]
+      },
+      "rotate": {
+        "passes": 20,
+        "usd": 0.002067171,
+        "perPass": 0.00010335855,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 0,
+        "wrongWitnesses": 0,
+        "misses": 0,
+        "gains": [],
+        "losses": [],
+        "newAccusations": []
+      },
+      "retry": {
+        "passes": 20,
+        "usd": 0.002067171,
+        "perPass": 0.00010335855,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 0,
+        "wrongWitnesses": 0,
+        "misses": 0,
+        "gains": [],
+        "losses": [],
+        "newAccusations": []
+      },
+      "random": {
+        "escalations": 13,
+        "passes": 15.1,
+        "usd": 0.0015584031500000001
+      },
+      "wrongAgreements": [
+        "median-correct",
+        "waterfall-correct",
+        "shortlist-buggy",
+        "leaderboard-correct",
+        "matching-buggy"
+      ],
+      "mirrorPass": false,
+      "rotatePass": false,
+      "decision": "hold",
+      "finding": "Reversing quick reviews gave 15 passes versus 20 with low reasoning. Reversing unfinished reviews gave 20 versus 20 on a plain retry.",
+      "next": "Test narrower questions before spending a second call on agreement."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "slow": {
+        "passes": 20,
+        "usd": 0.0013286349,
+        "perPass": 0.000066431745,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 0,
+        "wrongWitnesses": 0,
+        "misses": 0
+      },
+      "fast": {
+        "passes": 2,
+        "usd": 0.0006650037,
+        "perPass": 0.00033250185,
+        "calls": 20,
+        "unresolved": 9,
+        "falseAlarms": 6,
+        "wrongWitnesses": 3,
+        "misses": 0
+      },
+      "mirror": {
+        "passes": 18,
+        "usd": 0.0026935038,
+        "perPass": 0.0001496391,
+        "calls": 57,
+        "unresolved": 0,
+        "falseAlarms": 2,
+        "wrongWitnesses": 0,
+        "misses": 0,
+        "gains": [],
+        "losses": [
+          "median-correct",
+          "matching-correct"
+        ],
+        "newAccusations": [
+          "median-correct",
+          "matching-correct"
+        ]
+      },
+      "identical": {
+        "passes": 17,
+        "usd": 0.0024537006,
+        "perPass": 0.0001443353294117647,
+        "calls": 55,
+        "unresolved": 0,
+        "falseAlarms": 2,
+        "wrongWitnesses": 1,
+        "misses": 0,
+        "gains": [],
+        "losses": [
+          "shortlist-correct",
+          "sensor-correct",
+          "matching-buggy"
+        ],
+        "newAccusations": [
+          "shortlist-correct",
+          "sensor-correct",
+          "matching-buggy"
+        ]
+      },
+      "rotate": {
+        "passes": 20,
+        "usd": 0.0013286349,
+        "perPass": 0.000066431745,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 0,
+        "wrongWitnesses": 0,
+        "misses": 0,
+        "gains": [],
+        "losses": [],
+        "newAccusations": []
+      },
+      "retry": {
+        "passes": 20,
+        "usd": 0.0013286349,
+        "perPass": 0.000066431745,
+        "calls": 20,
+        "unresolved": 0,
+        "falseAlarms": 0,
+        "wrongWitnesses": 0,
+        "misses": 0,
+        "gains": [],
+        "losses": [],
+        "newAccusations": []
+      },
+      "random": {
+        "escalations": 17,
+        "passes": 17.3,
+        "usd": 0.002684876265
+      },
+      "wrongAgreements": [
+        "median-correct",
+        "matching-correct"
+      ],
+      "mirrorPass": false,
+      "rotatePass": false,
+      "decision": "hold",
+      "finding": "Reversing quick reviews gave 18 passes versus 20 with low reasoning. Reversing unfinished reviews gave 20 versus 20 on a plain retry.",
+      "next": "Test narrower questions before spending a second call on agreement."
+    }
+  },
+  "finding": "Of two routes, 0 qualified for escalation by order reversal and 0 for reversed retries.",
+  "next": "Verify recovery of unfinished calls separately from detection of wrong answers."
+}

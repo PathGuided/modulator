@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { cases as original } from '../shared-falsifiers/cases.mjs';
-import { routes } from '../source-twins/probe.mjs';
-import { score, assignments } from '../../trials/paired.mjs';
 import { readFileSync } from 'node:fs';
 
 export const read = (id,file) => JSON.parse(readFileSync(new URL('./trials/'+id+'/'+file+'.json',import.meta.url)));

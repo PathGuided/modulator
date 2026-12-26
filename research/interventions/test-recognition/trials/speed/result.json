@@ -1,0 +1,115 @@
+{
+  "planHash": "6352f7bd77fd142c509fd713e49a3343657a6c8db9c45be780487d290b961e06",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "all",
+      "marks": "FFPFFPFFFPFFFFFP",
+      "usd": 0.000128466
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "residual",
+      "marks": "FFFFFPFFPPFFPPFP",
+      "usd": 0.000099372
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "all",
+      "marks": "FPFPFFIPFPFFIIFF",
+      "usd": 0.0004906962000000001
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "residual",
+      "marks": "PPFIPFIIPPIIFIFF",
+      "usd": 0.0005375808
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "all": {
+        "passes": 4,
+        "usd": 0.000128466,
+        "perPass": 0.0000321165,
+        "completePairs": 0,
+        "detections": 3,
+        "cleanFalseAlarms": 7,
+        "wrongWitnesses": 3,
+        "missedByZero": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "FFPFFPFFFPFFFFFP"
+      },
+      "residual": {
+        "passes": 6,
+        "usd": 0.000099372,
+        "perPass": 0.000016561999999999998,
+        "completePairs": 2,
+        "detections": 4,
+        "cleanFalseAlarms": 6,
+        "wrongWitnesses": 2,
+        "missedByZero": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "marks": "FFFFFPFFPPFFPPFP"
+      },
+      "gains": [
+        "masking-correct",
+        "retry-correct",
+        "retry-buggy"
+      ],
+      "losses": [
+        "ranking-correct"
+      ],
+      "ratio": 0.5156850839910948,
+      "decision": "hold",
+      "finding": "Filtering changed passes from 4 to 6 of 16 and complete pairs from 0 to 2.",
+      "next": "Separate errors in judging a single prediction from errors in searching a list."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "all": {
+        "passes": 4,
+        "usd": 0.0004906962000000001,
+        "perPass": 0.00012267405000000002,
+        "completePairs": 0,
+        "detections": 4,
+        "cleanFalseAlarms": 6,
+        "wrongWitnesses": 3,
+        "missedByZero": 0,
+        "cutoffs": 0,
+        "invalid": 3,
+        "marks": "FPFPFFIPFPFFIIFF"
+      },
+      "residual": {
+        "passes": 5,
+        "usd": 0.0005375808,
+        "perPass": 0.00010751616,
+        "completePairs": 2,
+        "detections": 2,
+        "cleanFalseAlarms": 3,
+        "wrongWitnesses": 2,
+        "missedByZero": 0,
+        "cutoffs": 0,
+        "invalid": 6,
+        "marks": "PPFIPFIIPPIIFIFF"
+      },
+      "gains": [
+        "overlap-correct",
+        "cache-correct",
+        "masking-correct"
+      ],
+      "losses": [
+        "ranking-buggy",
+        "steps-buggy"
+      ],
+      "ratio": 0.8764376818080106,
+      "decision": "hold",
+      "finding": "Filtering changed passes from 4 to 5 of 16 and complete pairs from 0 to 2.",
+      "next": "Separate errors in judging a single prediction from errors in searching a list."
+    }
+  },
+  "finding": "Filtering qualified on 0 of 2 routes.",
+  "next": "Check both faulty and clean outcomes before pursuing a model profile."
+}
