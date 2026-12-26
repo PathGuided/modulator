@@ -1,0 +1,50 @@
+{
+  "id": "endogenous-cross-family-builds",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Genetics Hybrid Vigor / Heterosis (George H. Shull 1908), Combination Pharmacology Bliss Independence (Bliss 1939), & Abstract-to-Concrete Refinement Verification (Hoare 1972; Lamport 1994)",
+  "mechanism": "Pairs an endogenous from-scratch builder model M with a deterministic orthogonal cross-family witness partner(M) (Meta Muse <-> DeepSeek V4.1 Flash; Tencent HY4.1 Flash <-> Mistral 5 Nano) that synthesizes a 15-30 line brute-force NaiveOracle + 105 small-domain differential sequences in an isolated proxy sandbox, transmitting ONLY concrete diverging public method traces (zero oracle source code) back to builder M for 1 conditional repair call.",
+  "hypothesis": "On 10 fresh Hoare/Lamport representation-gap stateful data structures where Turn-1 single-draft builds pass ~50% in disjoint scratch calibration, heterotic-oracle-fuzz breaks same-model blind-spot correlation while suppressing hand-computed probe false alarms, outperforming shipped single-provider inbred-self-3probe (primary control) and isolating the additive/synergistic contribution over pure cross-family 3-probe witnessing (heterotic-cross-3probe).",
+  "trigger": "Post-build finish gate on greenfield stateful data structures, caches, schedulers, and indexed stores where an O(N) brute-force specification model is short on small inputs (n <= 12) while production requires O(log N) or amortized O(1) execution.",
+  "tasks": [
+    "lazy-offset-group-queue",
+    "fenwick-frozen-prefix-ledger",
+    "sliding-affine-sign-deque",
+    "lfu-pinned-aging-vault",
+    "undoable-parity-cost-dsu",
+    "range-xor-lock-segtree",
+    "expiring-hold-capture-pool",
+    "euler-subtree-mute-tree",
+    "windowed-blacklist-topfreq",
+    "persistent-branch-array"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122621,
+  "budgetUsd": 0.44,
+  "arms": {
+    "inbred-self-3probe": "2-to-3 calls (primary baseline, shipped --witness self): Call 1 builder M synthesizes Impl from Spec; Call 2 same-model M inspects (Spec, Impl) and writes runProbes(Impl) with up to 3 executable counterexample probes; Call 3 builder M repairs Impl only if runProbes throws.",
+    "heterotic-cross-3probe": "2-to-3 calls (Shull 1908 cross-family heterosis ablation): Call 1 builder M synthesizes Impl from Spec; Call 2 orthogonal cross-family partner(M) inspects (Spec, Impl) and writes runProbes(Impl) with up to 3 executable counterexample probes; Call 3 builder M repairs Impl only if runProbes throws.",
+    "heterotic-oracle-fuzz": "2-to-3 calls (Bliss combination treatment): Call 1 builder M synthesizes Impl from Spec; Call 2 orthogonal cross-family partner(M) inspects (Spec, Impl) and writes verifyOracle(Impl) containing a 15-30 line brute-force NaiveOracle from Spec (zero hand-computed output literals) + 5 branch-targeted + 100 seeded PRNG sequences; Call 3 builder M receives ONLY the concrete diverging public call trace and assertion failure (zero NaiveOracle code) to repair Impl only if verifyOracle throws."
+  },
+  "primary": [
+    "inbred-self-3probe",
+    "heterotic-oracle-fuzz"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "settings": "Pinned single-provider OpenRouter routes (allow_fallbacks: false): meta/muse-ember-1.1 -> meta (Meta, reasoning: minimal), tencent/hy4.1-flash -> tencent/fp8 (Tencent, reasoning: none), deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 (Pareto Inference, reasoning: none), mistralai/mistral-5-nano -> mistral/contributor (Mistral, reasoning: minimal). Deterministic cross-family witness pairing: meta/muse-ember-1.1 <-> deepseek/deepseek-v4.1-flash-1214 and tencent/hy4.1-flash <-> mistralai/mistral-5-nano. All calls use temperature 0.0, maxTokens 24000, fenced js extraction, proxy-isolated lexical-IIFE node:vm witness sandbox (600ms timeout, zero oracle code leaked to Call 3, smoke non-regression fallback), and two-gate hidden grader (150 multi-step traces + 400ms asymptotic complexity benchmark).",
+  "source": "Frozen cross-family witness sandbox & two-gate grader in research/interventions/heterotic-oracle-witness/witness-gate.mjs (sha256 c80be630bbbba9359ae253f0b5e47427b9788694cf71c83ee3d62f98dbd3d6bd) and 10 disjoint Hoare/Lamport representation-gap tasks + reference & naive-cheat implementations in tasks-part1.mjs (sha256 1353b4fad99e8513ee8ce29fea3f51e8eb67ec79ebec04ed053733249cdfe693), tasks-part2.mjs (sha256 ac3f92370522dcae74438daa8ee60cfa2da95da96f251beb66038ac5fcd2c50a), and tasks.mjs (sha256 6f7368dfa3f4e1c8f6763fe73b35ca90ab62b1e381822fd740de56c306f45a1f), calibrated beforehand on disjoint scratch data structures (50.0% Turn-1 baseline).",
+  "outcome": "Binary pass (P) across all 150 seeded multi-step hidden functional traces AND the 400ms asymptotic complexity benchmark in node:vm; otherwise functional/complexity failure (F), compile/missing-class invalid (I), or max_tokens cutoff (C), plus combined builder + witness + repair OpenRouter USD spend and latency.",
+  "decision": "Per-model verdict in result.byModel against shipped primary baseline inbred-self-3probe: advance iff status is promising (>= +2 net valid F->P gains across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x inbred-self-3probe) AND >= 1 Turn-2 witness rescue fires; hold if neutral or sub-threshold positive; retire if net harmful.",
+  "limits": "Requires multi-provider routing availability for orthogonal witness partner(M) and applies to stateful algorithms/data structures admitting a compact small-domain specification oracle; cannot detect purely asymptotic O(N) vs O(log N) defects on small n <= 12 fuzz domains unless the builder preserves complexity during repair."
+}
