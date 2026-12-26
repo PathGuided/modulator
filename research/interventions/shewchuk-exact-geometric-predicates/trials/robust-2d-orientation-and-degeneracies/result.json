@@ -1,0 +1,253 @@
+{
+  "planHash": "2979ec8afef9f735f89c5cb8d879c15f711100ae45dc62718b001c21fce8b531",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFPPFPFPF",
+      "usd": 0.0022586915,
+      "elapsedMs": 57534
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "geometry-degeneracy-advice",
+      "marks": "FPPPFFPFFF",
+      "usd": 0.002294331,
+      "elapsedMs": 74476
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "marks": "PPPPFPFPFF",
+      "usd": 0.003245465,
+      "elapsedMs": 69425
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPPPFPFFP",
+      "usd": 0.0031714083,
+      "elapsedMs": 97265
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "geometry-degeneracy-advice",
+      "marks": "FFPPPFPFFP",
+      "usd": 0.0031534757639999998,
+      "elapsedMs": 84558
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.0043982037,
+      "elapsedMs": 92411
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003970074,
+      "elapsedMs": 94470
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "geometry-degeneracy-advice",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.004048536,
+      "elapsedMs": 98218
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "exact-bigint-orient2d-halfopen",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.006364296,
+      "elapsedMs": 156380
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.0022586915,
+        "perPass": 0.00045173829999999997,
+        "meanElapsedMs": 5753.4,
+        "rayOrBoundaryDegeneracies": 1,
+        "float64DeterminantCancellations": 3,
+        "hullOrTopologyMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4107,
+        "outputTokens": 15053,
+        "reasoningTokens": 0
+      },
+      "geometry-degeneracy-advice": {
+        "passes": 4,
+        "usd": 0.002294331,
+        "perPass": 0.00057358275,
+        "meanElapsedMs": 7447.6,
+        "rayOrBoundaryDegeneracies": 3,
+        "float64DeterminantCancellations": 2,
+        "hullOrTopologyMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4487,
+        "outputTokens": 15212,
+        "reasoningTokens": 0
+      },
+      "exact-bigint-orient2d-halfopen": {
+        "passes": 6,
+        "usd": 0.003245465,
+        "perPass": 0.0005409108333333334,
+        "meanElapsedMs": 6942.5,
+        "rayOrBoundaryDegeneracies": 3,
+        "float64DeterminantCancellations": 0,
+        "hullOrTopologyMismatches": 0,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11077,
+        "outputTokens": 20340,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 3,
+        "validNetGainsVsDirect": 1,
+        "validGainsVsAdvice": 3,
+        "lossesVsAdvice": 1,
+        "validNetGainsVsAdvice": 2,
+        "costRatioVsDirect": 1.197398656109817,
+        "costRatioVsAdvice": 0.9430388785808731,
+        "extraUsdPerAttempt": 0.00009867735,
+        "extraMeanMs": 1189.1000000000004
+      },
+      "decision": "retire",
+      "finding": "Exact 2D geometric predicate passes out of 10 were 5 (direct), 4 (geometry-degeneracy-advice), and 6 (exact-bigint-orient2d-halfopen), with net valid gains +1 vs direct and +2 vs advice (1.20x cost/pass vs direct).",
+      "next": "Do not apply exact-bigint-orient2d-halfopen guidance on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.0031714083000000002,
+        "perPass": 0.0006342816600000001,
+        "meanElapsedMs": 9726.5,
+        "rayOrBoundaryDegeneracies": 0,
+        "float64DeterminantCancellations": 4,
+        "hullOrTopologyMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4075,
+        "outputTokens": 13423,
+        "reasoningTokens": 0
+      },
+      "geometry-degeneracy-advice": {
+        "passes": 5,
+        "usd": 0.0031534757639999998,
+        "perPass": 0.0006306951528,
+        "meanElapsedMs": 8455.8,
+        "rayOrBoundaryDegeneracies": 0,
+        "float64DeterminantCancellations": 4,
+        "hullOrTopologyMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4465,
+        "outputTokens": 13432,
+        "reasoningTokens": 0
+      },
+      "exact-bigint-orient2d-halfopen": {
+        "passes": 9,
+        "usd": 0.0043982037,
+        "perPass": 0.0004886892999999999,
+        "meanElapsedMs": 9241.1,
+        "rayOrBoundaryDegeneracies": 0,
+        "float64DeterminantCancellations": 0,
+        "hullOrTopologyMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11225,
+        "outputTokens": 17222,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 4,
+        "costRatioVsDirect": 0.7704610283072033,
+        "costRatioVsAdvice": 0.7748423272803691,
+        "extraUsdPerAttempt": 0.00012267953999999995,
+        "extraMeanMs": -485.39999999999964
+      },
+      "decision": "advance",
+      "finding": "Exact 2D geometric predicate passes out of 10 were 5 (direct), 5 (geometry-degeneracy-advice), and 9 (exact-bigint-orient2d-halfopen), with net valid gains +4 vs direct and +4 vs advice (0.77x cost/pass vs direct).",
+      "next": "Inject the division-free BigInt orient2d kernel, boundary-first onSegment short-circuit, and half-open Y-straddle parity rule on 2D GIS, CAD, collision, and polygon-topology tasks."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.0039700740000000005,
+        "perPass": 0.00039700740000000003,
+        "meanElapsedMs": 9447,
+        "rayOrBoundaryDegeneracies": 0,
+        "float64DeterminantCancellations": 0,
+        "hullOrTopologyMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4057,
+        "outputTokens": 31664,
+        "reasoningTokens": 24977
+      },
+      "geometry-degeneracy-advice": {
+        "passes": 9,
+        "usd": 0.004048536,
+        "perPass": 0.00044983733333333334,
+        "meanElapsedMs": 9821.8,
+        "rayOrBoundaryDegeneracies": 1,
+        "float64DeterminantCancellations": 0,
+        "hullOrTopologyMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4448,
+        "outputTokens": 32181,
+        "reasoningTokens": 25382
+      },
+      "exact-bigint-orient2d-halfopen": {
+        "passes": 9,
+        "usd": 0.006364296,
+        "perPass": 0.000707144,
+        "meanElapsedMs": 15638,
+        "rayOrBoundaryDegeneracies": 0,
+        "float64DeterminantCancellations": 0,
+        "hullOrTopologyMismatches": 0,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11048,
+        "outputTokens": 49169,
+        "reasoningTokens": 40535,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1,
+        "validNetGainsVsDirect": -1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 1,
+        "validNetGainsVsAdvice": 0,
+        "costRatioVsDirect": 1.7811859426297847,
+        "costRatioVsAdvice": 1.5719993597685682,
+        "extraUsdPerAttempt": 0.00023942219999999997,
+        "extraMeanMs": 6191
+      },
+      "decision": "retire",
+      "finding": "Exact 2D geometric predicate passes out of 10 were 10 (direct), 9 (geometry-degeneracy-advice), and 9 (exact-bigint-orient2d-halfopen), with net valid gains -1 vs direct and +0 vs advice (1.78x cost/pass vs direct).",
+      "next": "Do not apply exact-bigint-orient2d-halfopen guidance on this route."
+    }
+  },
+  "finding": "Across 30 2D computational-geometry evaluations, exact BigInt orient2d + half-open Y-straddle predicates scored 24/30 vs 20/30 on direct and 18/30 on geometry-degeneracy-advice.",
+  "next": "Apply division-free BigInt orient2d and half-open ray straddling on integer/fixed-grid 2D geometry; switch to adaptive Shewchuk floating-point expansions (two_prod/two_diff) when inputs are unrounded irrational Float64 coordinates."
+}
