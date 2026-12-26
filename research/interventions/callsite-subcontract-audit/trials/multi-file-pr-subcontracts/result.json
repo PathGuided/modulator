@@ -1,0 +1,419 @@
+{
+  "planHash": "f54db8594a9591885664ab6942872df5cda9b6becd89537d749568803564abb2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00244924,
+      "elapsedMs": 22255
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "ticket-diff-audit",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003982686,
+      "elapsedMs": 31451
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "liskov-callsite-matrix",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005113586,
+      "elapsedMs": 38905
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFPFPFPFPFPF",
+      "usd": 0.000999683,
+      "elapsedMs": 23759
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "ticket-diff-audit",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0017772320000000001,
+      "elapsedMs": 46253
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "liskov-callsite-matrix",
+      "marks": "PPPPPPPPFPFP",
+      "usd": 0.0023923355,
+      "elapsedMs": 67915
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPFPPPPPFPF",
+      "usd": 0.0007716546359999999,
+      "elapsedMs": 11132
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "ticket-diff-audit",
+      "marks": "PPPPPPFPPPPP",
+      "usd": 0.002085626844,
+      "elapsedMs": 59019
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "liskov-callsite-matrix",
+      "marks": "PPPPPPFPPPPF",
+      "usd": 0.002494284876,
+      "elapsedMs": 75407
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPCPP",
+      "usd": 0.002506478,
+      "elapsedMs": 51564
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "ticket-diff-audit",
+      "marks": "PPPPPPPPPFPP",
+      "usd": 0.003054806,
+      "elapsedMs": 65777
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "liskov-callsite-matrix",
+      "marks": "PPPPPPPFPFPP",
+      "usd": 0.005135582,
+      "elapsedMs": 124898
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 9,
+          "ticket-diff-audit": 9,
+          "liskov-callsite-matrix": 9
+        }
+      },
+      "direct": {
+        "passes": 12,
+        "bugPasses": 6,
+        "okPasses": 6,
+        "usd": 0.00244924,
+        "perPass": 0.00020410333333333334,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 26363,
+        "outputTokens": 4589,
+        "reasoningTokens": 4115
+      },
+      "ticket-diff-audit": {
+        "passes": 12,
+        "bugPasses": 6,
+        "okPasses": 6,
+        "usd": 0.003982686,
+        "perPass": 0.0003318905,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 27287,
+        "outputTokens": 8686,
+        "reasoningTokens": 3808
+      },
+      "liskov-callsite-matrix": {
+        "passes": 12,
+        "bugPasses": 6,
+        "okPasses": 6,
+        "usd": 0.005113586,
+        "perPass": 0.00042613216666666665,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 29423,
+        "outputTokens": 11420,
+        "reasoningTokens": 4525,
+        "gainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "netGainsVsDirect": 0,
+        "gainsVsTicket": 0,
+        "lossesVsTicket": 0,
+        "netGainsVsTicket": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsTicketAudit": 1.2839540953015125,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 12 (direct), 12 (ticket-diff-audit), and 12 (liskov-callsite-matrix, +0/-0 vs ticket-diff-audit, +0/-0 vs direct, cost/pass ratio 1.28x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
+    },
+    "tencent/hy4.1-flash": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 4,
+          "ticket-diff-audit": 9,
+          "liskov-callsite-matrix": 7
+        }
+      },
+      "direct": {
+        "passes": 6,
+        "bugPasses": 6,
+        "okPasses": 0,
+        "usd": 0.000999683,
+        "perPass": 0.00016661383333333333,
+        "falseAccepts": 0,
+        "falseRejects": 6,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 27334,
+        "outputTokens": 306,
+        "reasoningTokens": 0
+      },
+      "ticket-diff-audit": {
+        "passes": 12,
+        "bugPasses": 6,
+        "okPasses": 6,
+        "usd": 0.0017772320000000001,
+        "perPass": 0.00014810266666666667,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 28282,
+        "outputTokens": 5604,
+        "reasoningTokens": 0
+      },
+      "liskov-callsite-matrix": {
+        "passes": 10,
+        "bugPasses": 4,
+        "okPasses": 6,
+        "usd": 0.0023923355,
+        "perPass": 0.00023923355,
+        "falseAccepts": 2,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 30574,
+        "outputTokens": 9411,
+        "reasoningTokens": 0,
+        "gainsVsDirect": 6,
+        "lossesVsDirect": 2,
+        "netGainsVsDirect": 4,
+        "gainsVsTicket": 0,
+        "lossesVsTicket": 2,
+        "netGainsVsTicket": -2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 2,
+        "improvedTasks": 0,
+        "costPerPassRatioVsTicketAudit": 1.615322366466505,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 6 (direct), 12 (ticket-diff-audit), and 10 (liskov-callsite-matrix, +0/-2 vs ticket-diff-audit, +6/-2 vs direct, cost/pass ratio 1.62x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 5,
+          "ticket-diff-audit": 9,
+          "liskov-callsite-matrix": 8
+        }
+      },
+      "direct": {
+        "passes": 8,
+        "bugPasses": 6,
+        "okPasses": 2,
+        "usd": 0.0007716546359999999,
+        "perPass": 0.00009645682949999999,
+        "falseAccepts": 0,
+        "falseRejects": 4,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 27783,
+        "outputTokens": 300,
+        "reasoningTokens": 0
+      },
+      "ticket-diff-audit": {
+        "passes": 11,
+        "bugPasses": 5,
+        "okPasses": 6,
+        "usd": 0.002085626844,
+        "perPass": 0.00018960244036363635,
+        "falseAccepts": 1,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 28731,
+        "outputTokens": 6266,
+        "reasoningTokens": 0
+      },
+      "liskov-callsite-matrix": {
+        "passes": 10,
+        "bugPasses": 5,
+        "okPasses": 5,
+        "usd": 0.0024942848760000002,
+        "perPass": 0.00024942848760000003,
+        "falseAccepts": 1,
+        "falseRejects": 1,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 31083,
+        "outputTokens": 8417,
+        "reasoningTokens": 0,
+        "gainsVsDirect": 3,
+        "lossesVsDirect": 1,
+        "netGainsVsDirect": 2,
+        "gainsVsTicket": 0,
+        "lossesVsTicket": 1,
+        "netGainsVsTicket": -1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsTicketAudit": 1.3155341625436041,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 8 (direct), 11 (ticket-diff-audit), and 10 (liskov-callsite-matrix, +0/-1 vs ticket-diff-audit, +3/-1 vs direct, cost/pass ratio 1.32x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
+    },
+    "mistralai/mistral-5-nano": {
+      "sensitivity": {
+        "excludedTasks": [
+          "circuit-router-ok",
+          "circuit-router-bug",
+          "rate-federation-bug"
+        ],
+        "tasks": 9,
+        "passes": {
+          "direct": 8,
+          "ticket-diff-audit": 8,
+          "liskov-callsite-matrix": 8
+        }
+      },
+      "direct": {
+        "passes": 11,
+        "bugPasses": 6,
+        "okPasses": 5,
+        "usd": 0.002506478,
+        "perPass": 0.00022786163636363637,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "wrongConsumer": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 26807,
+        "outputTokens": 11939,
+        "reasoningTokens": 11666
+      },
+      "ticket-diff-audit": {
+        "passes": 11,
+        "bugPasses": 6,
+        "okPasses": 5,
+        "usd": 0.0030548059999999998,
+        "perPass": 0.0002777096363636363,
+        "falseAccepts": 0,
+        "falseRejects": 1,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 27731,
+        "outputTokens": 16185,
+        "reasoningTokens": 12543
+      },
+      "liskov-callsite-matrix": {
+        "passes": 10,
+        "bugPasses": 6,
+        "okPasses": 4,
+        "usd": 0.005135582,
+        "perPass": 0.0005135582,
+        "falseAccepts": 0,
+        "falseRejects": 2,
+        "wrongConsumer": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 29939,
+        "outputTokens": 32752,
+        "reasoningTokens": 27662,
+        "gainsVsDirect": 0,
+        "lossesVsDirect": 1,
+        "netGainsVsDirect": -1,
+        "gainsVsTicket": 0,
+        "lossesVsTicket": 1,
+        "netGainsVsTicket": -1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsTicketAudit": 1.8492631610648922,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Of 12 original labels (three tasks violate their tickets), matches were 11 (direct), 11 (ticket-diff-audit), and 10 (liskov-callsite-matrix, +0/-1 vs ticket-diff-audit, +0/-1 vs direct, cost/pass ratio 1.85x vs ticket-diff-audit).",
+      "next": "Check the result on fresh tasks with unambiguous labels before acting on this decision."
+    }
+  },
+  "finding": "Mistral’s only paired loss came from one of three tasks that violate their tickets. The recorded decisions use the original labels.",
+  "next": "Validate zero timing settings and rejected transfers before a new trial."
+}
