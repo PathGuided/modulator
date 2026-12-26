@@ -1,0 +1,37 @@
+{
+  "id": "pi-review-parity-ablation",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Software forensics and control-loop design",
+  "mechanism": "Port modulator-harness review settings (REVIEW_AUDIT_GUIDE, 3 review passes, and optional disposable-copy bash) into Pi fresh-self-review.",
+  "hypothesis": "Adding REVIEW_AUDIT_GUIDE + 3 passes lifts Pi main (>= 4/6), and adding disposable-copy bash reaches >= 5/6 matching harness-base.",
+  "trigger": "Build finish gate in Pi with fresh-self-review.",
+  "arms": {
+    "pi-main": "Shipped Pi default (1-pass read-only fresh-self-review, no REVIEW_AUDIT_GUIDE).",
+    "pi-review-guide-r3": "Pi with REVIEW_AUDIT_GUIDE and 3 review passes (read-only, no bash).",
+    "pi-review-exec-r3": "Pi with REVIEW_AUDIT_GUIDE, 3 review passes, and disposable-copy bash."
+  },
+  "primary": [
+    "pi-main",
+    "pi-review-exec-r3"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122519,
+  "settings": "OpenRouter Tencent route, high reasoning, 35m wall-clock cutoff per build, isolated sandbox, interleaved arm rotation.",
+  "budgetUsd": 1.6,
+  "source": "a035709 (modulator main) patched in isolated snapshots on the 6 M8 rep-1 multi-stack development tasks.",
+  "outcome": "Independent offline acceptance grader pass (P), behavioral failure (F), or 35m cutoff (C).",
+  "decision": "Advance pi-review-guide-r3 if >= 4/6; advance pi-review-exec-r3 if >= 5/6 and >= +1/6 over guide-r3; otherwise retire raising Pi review passes to 3.",
+  "limits": "Single repeat on HY4.1 Flash; high thinking on 3 nested Pi CLI subprocesses inflated wall time and spend."
+}
