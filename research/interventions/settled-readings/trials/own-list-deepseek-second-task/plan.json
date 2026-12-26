@@ -1,0 +1,31 @@
+{
+  "id": "own-list-deepseek-second-task",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Translation of research instruments (back-translation) and inspection of requirements for ambiguity",
+  "mechanism": "The specification of this task says to add exactly one action of a kind when a condition holds, without saying whether that is one per plan or one per item that meets the condition. In 50 saved graded builds of the task by several models the only hidden test that fails is the one on this sentence, and the four distinct rejected builds are all by this model. All four models name the sentence when asked for sentences with two readings, and three other models vote unanimously for the reading the test expects on the item in the builder's own list. A reading stated at the top of the specification replaces the builder's silent choice.",
+  "hypothesis": "With the readings of its own listed sentences settled by three other models at the top of the specification, more of the model's builds of a second task are accepted than from the original specification.",
+  "trigger": "Before the build starts. One call of the builder's model lists at most twelve sentences that permit two readings. Three other models choose a reading for each, blind, and a sentence is kept only when all three choose the same one. A script writes the kept sentences at the top of the specification.",
+  "arms": {
+    "original": "",
+    "voted": "Step 1, one call of the builder's model: Below is a software specification with line numbers. Several developers will implement it independently and a test suite written by its author will judge them.\n\nFind the sentences that two competent, careful developers would implement differently because the text permits both readings: a number or \"exactly one\" without saying per what, a field without saying which object holds it, a list that may or may not be complete, an order that is not stated, a term used for two things, a case the text does not cover.\n\nList at most 12, the ones most likely to change observable behavior first. For each give:\n- line: the line number,\n- quote: the words in question, copied exactly,\n- input: one concrete input or state on which the two readings give different results,\n- a: the result under the first reading,\n- b: the result under the second reading,\n- mine: \"a\" or \"b\", the reading you would implement.\n\nDo not list sentences that have one reading once the rest of the specification is taken into account. Answer with a JSON array only.\n\nStep 2, one call each of three other models (openrouter-meta/meta/muse-ember-1.1, openrouter-tencent/tencent/hy4.1-flash, openrouter-mistral-contributor/mistralai/mistral-5-nano), which see the sentences of all four models' lists in random order with the two readings in random order and not who listed them or what anyone chose: Below is a software specification with line numbers, then sentences from it that some reader thought permit two readings. Each item gives a concrete situation and the result under each reading.\n\nFor each item decide which reading the specification requires once all of its text is taken into account. Answer 1 or 2. Answer 0 only if the text gives no reason at all to prefer one reading.\n\nAnswer with a JSON array only: [{\"n\": 1, \"reading\": 1}]\n\nA script puts this at the top of the specification, one entry per kept sentence: \"## Readings settled before implementation. Each sentence below can be read in two ways. For each one the situation shows where the readings differ. Implement the result given here. <n>. '<quote>' Situation: <input> Required result: <the chosen reading>\"."
+  },
+  "primary": [
+    "original",
+    "voted"
+  ],
+  "tasks": [
+    "dev-js-4"
+  ],
+  "models": [
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 6,
+  "seed": 17,
+  "settings": "OpenRouter pinned route, high reasoning, 45-minute limit per build because this model's saved builds of the task took 24 to 31 minutes, isolated sandbox, plain Pi without Modulator, same build prompt in both arms. Both arms of a repeat start together.",
+  "budgetUsd": 2.2,
+  "source": "This branch. Builds start from the task's base repository. The specification with the settled readings replaces the original file; the build prompt names the same path in both arms. The list and the votes are the ones reported in the offline record of this idea and were made before this plan was written.",
+  "outcome": "Hidden acceptance grader on the finished patch. A mark is P when the build is accepted. Also reported: which hidden tests each build fails, how each build reads the sentence, and cost including the preparation calls.",
+  "decision": "Advance when the `voted` arm has at least two more accepted builds than the original arm, retire when it has no more, otherwise hold. A hidden test that fails in the `voted` arm and in no build of the original arm is reported as possible harm and holds an advance.",
+  "limits": "One task, one model, six builds per arm. The task was chosen because the sentence behind its rejected builds was known; the prompts were written without it and the list was not edited. Three of this model's seven saved builds were accepted, in sessions run with other harness settings; the first trial of this idea showed that such a rate need not carry over, which is why the original arm runs alongside. The note has seven sentences: four with the reading the reference solution implements and three about code that this step does not contain, for which the reference solution gives no answer."
+}
