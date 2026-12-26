@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **126** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 42 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 63 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **128** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 43 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 64 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 10 | 2 with no trials yet, 8 retrospective notes |
-| **Total logged trials** | **258** | 27 offline · 120 decision · 85 build · 0 holdout · 26 notes |
-| **Recorded trial spend** | **$41.03** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **260** | 27 offline · 122 decision · 85 build · 0 holdout · 26 notes |
+| **Recorded trial spend** | **$41.10** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (42)
+## Advancing / Showing Promise (43)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -38,6 +38,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
+| [aliasing-xor-mutability](interventions/aliasing-xor-mutability/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | All 30 unguided builds passed the benign probe, but 16 failed the egress probe. |
 | [conservation-checks](interventions/conservation-checks/README.md) | decision | 5 (2/3/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | A bounded interpreter applies the proposed moves without seeing the grading table. |
 | [daubert-witness-gate](interventions/daubert-witness-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Across 12 candidate builds (6 defective, 6 valid) and four models, the Daubert gate forwarded 51/51 true counterexamples and removed 15/49 false alar… |
 | [decision-sensitivity](interventions/decision-sensitivity/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | A family passes only with all four correct decisions, including both irrelevant changes. |
@@ -71,7 +72,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (63)
+## Held / Mixed / Needs Follow-Up (64)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -108,6 +109,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [diagnosis-reset](interventions/diagnosis-reset/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed all eight tasks in silence and with the general reminder. |
 | [dominator-guard-hoisting](interventions/dominator-guard-hoisting/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Direct synthesis passed 18/48 tasks, the top-down checklist passed 14/48 and bottom-up hoisting passed 13/48 against the original oracle. |
 | [duhem-quine-assay-arbitration](interventions/duhem-quine-assay-arbitration/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Across 18 repairs of valid code, 8 passed, 6 returned incorrect code, 2 hit the length limit and 2 lacked extractable JavaScript. |
+| [duhem-quine-finish-gate](interventions/duhem-quine-finish-gate/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | With editable self-tests, the symmetric prompt passed 23/36 tasks versus 24/36 for the neutral check. |
 | [entropy-bisection-probes](interventions/entropy-bisection-probes/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Trisection passed 27/32 jobs, confirming probes 26/32 and immediate edits 23/32. |
 | [epistemic-draft-refactor](interventions/epistemic-draft-refactor/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Across 12 happy-path-first multi-column stateful reducers (144 paired assignments / 192 live API calls, $0.115223 total, 1 cutoff out of 144 jobs), s… |
 | [evidence-routing](interventions/evidence-routing/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Filtering on observed violations qualified on 0 of 4 routes. |

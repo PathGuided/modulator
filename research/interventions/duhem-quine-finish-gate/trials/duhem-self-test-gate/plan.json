@@ -1,0 +1,51 @@
+{
+  "id": "duhem-self-test-gate",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Philosophy of experimental science and logical falsification (Pierre Duhem 1906, The Aim and Structure of Physical Theory; W.V.O. Quine 1951, Two Dogmas of Empiricism: The Duhem-Quine Underdetermination of Falsification)",
+  "mechanism": "When a coding agent's self-test finish gate (`runTests(solve)`) fails in node:vm, replace asymmetrical 'fix the implementation so all tests pass' refusal framing with a zero-extra-call Duhem-Quine symmetric underdetermination refusal (`duhem-quine-symmetric-refusal`) instructing the agent to trace the failing test's input strictly from the specification prose alone (<120 words) to compute true specification output E, preserve `solve` untouched while correcting only the mistaken expected literal in `runTests` whenever `solve`'s output already equals E, and modify `solve` only when `solve`'s output diverges from E.",
+  "hypothesis": "Zero-extra-call Duhem-Quine symmetric finish-gate framing (`duhem-quine-symmetric-refusal`, primary[1]) increases two-gate pass rates (both `runTests(solve)` non-vacuously green in node:vm AND 180-vector hidden oracle passing) by >=2 net valid tasks per model over a length- and scratchpad-matched specification recheck control (`careful-spec-recheck-refusal`, primary[0]) at <=1.35x cost per pass while outperforming standard finish refusal (`standard-finish-refusal`).",
+  "trigger": "Handling a failing self-test finish gate (`runTests(solve)` throwing an AssertionError in node:vm) where both production code `solve` and self-authored unit tests `runTests` reside in the agent's editable submission.",
+  "arms": {
+    "standard-finish-refusal": "Shipped finish-gate refusal baseline: reports the live node:vm assertion failure and instructs the model to fix the implementation so all tests pass and satisfy the specification.",
+    "careful-spec-recheck-refusal": "Length- and pre-code-scratchpad-matched active control (primary[0]): reports the live node:vm assertion failure and instructs the model to write a <=120-word clause-by-clause check of the specification, tie-breakers, and boundary rules before updating the submission so `runTests(solve)` passes cleanly and satisfies the specification.",
+    "duhem-quine-symmetric-refusal": "Zero-extra-call Duhem-Quine symmetric finish-gate refusal (primary[1]): treats a failing self-test as falsifying EITHER `solve` OR the hand-computed expected literal inside `runTests`, requiring a <=120-word prose-only specification trace of the failing input to compute true expected E—updating only `runTests` if `solve` already outputs E, and editing `solve` only if `solve` diverges from E."
+  },
+  "primary": [
+    "careful-spec-recheck-refusal",
+    "duhem-quine-symmetric-refusal"
+  ],
+  "tasks": [
+    "airline-voucher-expiry-fifo-assay",
+    "consistent-hash-vnode-drain-assay",
+    "sliding-auction-sniping-extension-assay",
+    "hierarchical-cgroup-burst-swap-assay",
+    "tiered-royalty-recoupment-advance-assay",
+    "canary-rollout-error-budget-assay",
+    "warehouse-fefo-quarantine-pick-assay",
+    "streaming-dedup-watermark-window-assay",
+    "fair-share-cpu-cgroup-weights-impl",
+    "saga-compensating-step-orchestrator-impl",
+    "interval-lock-upgrade-deadlock-impl",
+    "stripe-proration-credit-invoice-impl"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 541821,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction containing both `solve` and `runTests`, bounded concurrency 2.",
+  "budgetUsd": 0.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Twelve prospective comment-free JavaScript `submission.js` (`solve` + `runTests`) failing finish-gate snapshots across stateful systems, financial billing, and distributed scheduling—8 Assay-Fault (`code-ok-test-wrong`, where `solve` passes 180/180 hidden oracle vectors while `runTests` asserts a mis-computed expected literal) and 4 Impl-Fault (`code-bug-test-right`, where `runTests` exposes a genuine cross-helper specification defect in `solve`), strictly disjoint from Study S-1 (`duhem-quine-assay-arbitration`) and scratch calibration (`calib-hotel-assay-fault`, `calib-grid-impl-fault`). Verified deterministically in check.mjs across 2,160 hidden oracle vectors.",
+  "outcome": "Two-gate execution in unified node:vm realm: (1) `runTests(solve)` passes cleanly AND `runTests(() => null)` fails (non-vacuity gate rejecting stripped assertions), and (2) `solve` matches the reference oracle across all 180 hidden vectors per task. Mark P iff both gates pass; mark C on finish_reason === 'length' cutoff; mark I on missing JS, missing `solve`/`runTests` symbol, or compile error; mark F otherwise (tracking Assay-Fault preservation vs spoilage and Impl-Fault rescue).",
+  "decision": "Evaluate per model route against careful-spec-recheck-refusal under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against standard-finish-refusal to advance; retire if losses > validGains against careful-spec-recheck-refusal or duhem.passes < Math.min(standard.passes, careful.passes); otherwise hold.",
+  "limits": "Twelve single-turn frozen failing finish-gate snapshots (8 Assay-Fault + 4 Impl-Fault, repeats: 1, 108 cells across the three lower-cost pinned OpenRouter endpoints). Freezing initial `(solve, runTests)` snapshots eliminates Turn-1 generation variance so every arm faces identical live node:vm assertion failures, at the trade-off of not re-measuring Turn-1 self-test trigger rates (measured separately in PR #444)."
+}
