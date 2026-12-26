@@ -1,0 +1,41 @@
+{
+  "id": "contracts",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Adversarial collaboration and falsification",
+  "mechanism": "Before running code, a skeptical reviewer challenges a proposed test, offers a complementary pair and asks the first role to ratify both. Only structured selections pass between fresh sessions of the same model.",
+  "hypothesis": "Precommitting to a jointly checked pair catches more faulty implementations than two independent nominations without rejecting a correct implementation.",
+  "trigger": "Choose tests from six candidate input and output predictions using only a short specification.",
+  "arms": {
+    "first": "A nominates one test.",
+    "independent": "B nominates one without seeing A. Score their union.",
+    "challenge": "B sees A and proposes a revised pair.",
+    "ratify": "A sees the proposed pair and approves both or vetoes. Score only approved pairs."
+  },
+  "primary": [
+    "independent",
+    "ratify"
+  ],
+  "seed": 69015,
+  "budgetUsd": 0.034,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively. Fallbacks disabled. Minimal reasoning for Meta and Mistral, low otherwise. Temperature 0.3, max_tokens 1024, up to three workers per route, no retries. Stop on provider, transport, budget or billing errors. Order blocks by first seeded task appearance. Within each task run first, independent, challenge, ratify. Share the first nomination in both policies. No code or execution result enters a prompt.",
+  "source": "Six newly authored contracts and fixed correct and faulty functions in cases.mjs at registration after d377a525. All model choices are indices or boolean ratifications.",
+  "outcome": "P requires every selected prediction to agree with correct code and at least one to fail on faulty code. A veto or missing pair fails. Count false alarms, misses, gains, losses, failures and total cost per pass for A+B versus A+challenge+ratification. Physical calls charged once in raw scorecard.",
+  "decision": "Advance cooperation per model with >=2 gains, no lost passes, no false alarms and at most 25% higher model cost per pass. Undefined costs mean hold.",
+  "limits": "Small test menu, one seeded fault per function and fresh same-model roles. Independent choices can duplicate. Cooperation receives one extra call. This screens test selection only, without a coding session or a guarantee about unobserved bugs.",
+  "tasks": [
+    "fare",
+    "clock",
+    "extension",
+    "runs",
+    "quota",
+    "bundles"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1
+}
