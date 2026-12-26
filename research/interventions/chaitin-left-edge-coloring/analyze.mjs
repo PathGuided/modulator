@@ -141,7 +141,7 @@ export function analyze(log, trialId = 'conflict-graph-slot-and-register-packing
         costRatioVsDirect,
       },
       decision,
-      finding: `Zero-conflict optimal slot/register passes out of 10 were ${directArm.passes} (direct: ${directArm.intervalPasses}/5 interval, ${directArm.interferencePasses}/5 interference), ${adviceArm.passes} (slot-packing-efficiency-advice), and ${chaitinArm.passes} (hashimoto-chaitin-coloring: ${chaitinArm.intervalPasses}/5 interval, ${chaitinArm.interferencePasses}/5 interference), at ${ratioTxt} cost per pass vs direct.`,
+      finding: `Passes under the recorded lane and spill-cost bounds out of 10 were ${directArm.passes} (direct: ${directArm.intervalPasses}/5 interval, ${directArm.interferencePasses}/5 interference), ${adviceArm.passes} (slot-packing-efficiency-advice), and ${chaitinArm.passes} (hashimoto-chaitin-coloring: ${chaitinArm.intervalPasses}/5 interval, ${chaitinArm.interferencePasses}/5 interference), at ${ratioTxt} cost per pass vs direct.`,
       next:
         decision === 'advance'
           ? 'Inject Hashimoto-Stevens half-open Left-Edge interval ordering and Chaitin-Briggs Simplify -> cost/degree OptimisticSpill -> LIFO Select discipline on conflict-free slot/register allocation tasks.'
@@ -155,8 +155,8 @@ export function analyze(log, trialId = 'conflict-graph-slot-and-register-packing
     ...card,
     byModel,
     finding:
-      'Evaluated Hashimoto-Stevens (1971) half-open Left-Edge interval coloring and Chaitin-Briggs (1982/1994) activeDegree < K Simplify -> cost/degree OptimisticSpill -> LIFO Select across 10 slot and register allocation tasks.',
-    next: 'Pair Chaitin-Briggs coloring with circular-arc boundary cut matching on 24-hour periodic ring schedules and George-Appel iterated coalescing when register move coalescing is present.',
+      'Coloring passes use heuristic bounds. The interval reference can exceed the minimum, and 14 railway cases include zero-duration stops.',
+    next: 'Validate railway inputs and use an independent exact interval solver in a fresh holdout.',
   };
 
   const comparisons = summarize(plan, finalResult);

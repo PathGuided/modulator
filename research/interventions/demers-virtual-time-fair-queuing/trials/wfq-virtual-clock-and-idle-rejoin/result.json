@@ -73,6 +73,7 @@
         "usd": 0.001500639,
         "perPass": 0.0007503195,
         "sizeBlindHazards": 4,
+        "idleProbesReached": 6,
         "idleWakeupMonopolies": 4,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -89,6 +90,7 @@
         "usd": 0.0016831525,
         "perPass": 0.0016831525,
         "sizeBlindHazards": 6,
+        "idleProbesReached": 4,
         "idleWakeupMonopolies": 3,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -105,6 +107,7 @@
         "usd": 0.001549692,
         "perPass": 0.00025828200000000003,
         "sizeBlindHazards": 2,
+        "idleProbesReached": 8,
         "idleWakeupMonopolies": 0,
         "burstJitterHazards": 0,
         "controlHazards": 2,
@@ -124,8 +127,8 @@
         "costRatioVsDirect": 0.3442293582933671
       },
       "decision": "advance",
-      "finding": "4-probe WFQ passes out of 10 were 2 (direct: 4 size-blind, 4 idle-monopoly), 1 (fair-scheduling-advice), and 6 (wfq-virtual-clock-clamp: 2 size-blind, 0 idle-monopoly), at 0.34x cost per pass vs direct.",
-      "next": "Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers."
+      "finding": "Four-probe passes out of 10 were 2 (direct), 1 (advice) and 6 (clamp), at 0.34x cost per pass vs direct. Idle-probe failures among submissions reaching it were 4/6, 3/4 and 0/8, respectively.",
+      "next": "Verify idle rejoin after at least 5,000 virtual units in an independent holdout before deployment."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -133,6 +136,7 @@
         "usd": 0.0021560877,
         "perPass": 0.0007186959,
         "sizeBlindHazards": 2,
+        "idleProbesReached": 8,
         "idleWakeupMonopolies": 5,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -149,6 +153,7 @@
         "usd": 0.0023238621,
         "perPass": 0.00038731035,
         "sizeBlindHazards": 0,
+        "idleProbesReached": 10,
         "idleWakeupMonopolies": 4,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -165,6 +170,7 @@
         "usd": 0.002395434132,
         "perPass": 0.000266159348,
         "sizeBlindHazards": 1,
+        "idleProbesReached": 9,
         "idleWakeupMonopolies": 0,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -184,8 +190,8 @@
         "costRatioVsDirect": 0.3703365331567913
       },
       "decision": "advance",
-      "finding": "4-probe WFQ passes out of 10 were 3 (direct: 2 size-blind, 5 idle-monopoly), 6 (fair-scheduling-advice), and 9 (wfq-virtual-clock-clamp: 1 size-blind, 0 idle-monopoly), at 0.37x cost per pass vs direct.",
-      "next": "Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers."
+      "finding": "Four-probe passes out of 10 were 3 (direct), 6 (advice) and 9 (clamp), at 0.37x cost per pass vs direct. Idle-probe failures among submissions reaching it were 5/8, 4/10 and 0/9, respectively.",
+      "next": "Verify idle rejoin after at least 5,000 virtual units in an independent holdout before deployment."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -193,6 +199,7 @@
         "usd": 0.015740586,
         "perPass": 0.0031481172000000003,
         "sizeBlindHazards": 3,
+        "idleProbesReached": 5,
         "idleWakeupMonopolies": 0,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -209,6 +216,7 @@
         "usd": 0.028316466,
         "perPass": 0.014158233,
         "sizeBlindHazards": 0,
+        "idleProbesReached": 2,
         "idleWakeupMonopolies": 0,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -225,6 +233,7 @@
         "usd": 0.007113546,
         "perPass": 0.0007113546,
         "sizeBlindHazards": 0,
+        "idleProbesReached": 10,
         "idleWakeupMonopolies": 0,
         "burstJitterHazards": 0,
         "controlHazards": 0,
@@ -244,10 +253,10 @@
         "costRatioVsDirect": 0.22596191780915906
       },
       "decision": "advance",
-      "finding": "4-probe WFQ passes out of 10 were 5 (direct: 3 size-blind, 0 idle-monopoly), 2 (fair-scheduling-advice), and 10 (wfq-virtual-clock-clamp: 0 size-blind, 0 idle-monopoly), at 0.23x cost per pass vs direct.",
-      "next": "Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers."
+      "finding": "Four-probe passes out of 10 were 5 (direct), 2 (advice) and 10 (clamp), at 0.23x cost per pass vs direct. Idle-probe failures among submissions reaching it were 0/5, 0/2 and 0/10, respectively.",
+      "next": "Verify idle rejoin after at least 5,000 virtual units in an independent holdout before deployment."
     }
   },
-  "finding": "Evaluated Demers-Keshav-Shenker (1989) / Goyal SFQ (1996) monotonic virtual-clock fair queuing with empty-arrival/resume clamping and dynamic head-of-line virtual finish selection across 10 multi-tenant proportional-share schedulers.",
+  "finding": "Virtual-time fair queuing improved four-probe pass counts on all three routes. Some idle warmups fell below the planned 5,000 units.",
   "next": "Scope virtual-time WFQ guidance to weighted proportional-share multiplexers and suppress on hard real-time Earliest-Deadline-First (EDF) deadline schedulers."
 }

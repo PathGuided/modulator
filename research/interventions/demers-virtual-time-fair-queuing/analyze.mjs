@@ -16,6 +16,8 @@ function summarizeArm(rows) {
     usd,
     perPass: passes > 0 ? usd / passes : null,
     sizeBlindHazards: count(rows, (r) => r.failureKind === 'size_blind_round_robin_hazard'),
+    // The idle probe is second. Only submissions that passed the size probe reached it.
+    idleProbesReached: count(rows, (r) => r.probesPassed >= 1),
     idleWakeupMonopolies: count(rows, (r) => r.failureKind === 'idle_wakeup_monopoly_hazard'),
     burstJitterHazards: count(rows, (r) => r.failureKind === 'high_ratio_burst_jitter_hazard'),
     controlHazards: count(rows, (r) => r.failureKind === 'control_or_conservation_hazard'),
@@ -117,6 +119,7 @@ export function analyze(log, trialId = 'wfq-virtual-clock-and-idle-rejoin') {
           ? '0 -> >0 passes'
           : 'n/a';
 
+    const idle = (arm) => `${arm.idleWakeupMonopolies}/${arm.idleProbesReached}`;
     byModel[model] = {
       direct: directArm,
       'fair-scheduling-advice': adviceArm,
@@ -131,10 +134,10 @@ export function analyze(log, trialId = 'wfq-virtual-clock-and-idle-rejoin') {
         costRatioVsDirect,
       },
       decision,
-      finding: `4-probe WFQ passes out of 10 were ${directArm.passes} (direct: ${directArm.sizeBlindHazards} size-blind, ${directArm.idleWakeupMonopolies} idle-monopoly), ${adviceArm.passes} (fair-scheduling-advice), and ${wfqArm.passes} (wfq-virtual-clock-clamp: ${wfqArm.sizeBlindHazards} size-blind, ${wfqArm.idleWakeupMonopolies} idle-monopoly), at ${ratioTxt} cost per pass vs direct.`,
+      finding: `Four-probe passes out of 10 were ${directArm.passes} (direct), ${adviceArm.passes} (advice) and ${wfqArm.passes} (clamp), at ${ratioTxt} cost per pass vs direct. Idle-probe failures among submissions reaching it were ${idle(directArm)}, ${idle(adviceArm)} and ${idle(wfqArm)}, respectively.`,
       next:
         decision === 'advance'
-          ? 'Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers.'
+          ? 'Verify idle rejoin after at least 5,000 virtual units in an independent holdout before deployment.'
           : decision === 'retire'
             ? 'Do not apply Demers-Goyal virtual-time fair queuing guidance on this route.'
             : 'Hold Demers-Goyal virtual-time fair queuing guidance pending holdout verification.',
@@ -145,7 +148,7 @@ export function analyze(log, trialId = 'wfq-virtual-clock-and-idle-rejoin') {
     ...card,
     byModel,
     finding:
-      'Evaluated Demers-Keshav-Shenker (1989) / Goyal SFQ (1996) monotonic virtual-clock fair queuing with empty-arrival/resume clamping and dynamic head-of-line virtual finish selection across 10 multi-tenant proportional-share schedulers.',
+      'Virtual-time fair queuing improved four-probe pass counts on all three routes. Some idle warmups fell below the planned 5,000 units.',
     next: 'Scope virtual-time WFQ guidance to weighted proportional-share multiplexers and suppress on hard real-time Earliest-Deadline-First (EDF) deadline schedulers.',
   };
 

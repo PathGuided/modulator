@@ -2,8 +2,8 @@
 // (strictly disjoint from scratch calibration tasks: drone charging pads, vet procedure suites, shader banks).
 import { solveIntervalPackingReference } from './evaluator.mjs';
 
-// Shared pure Hashimoto-Chaitin interval packer helper (no backtracking!) used to build each task's
-// reference `oracleSource` so check.mjs proves pure Hashimoto-Chaitin solves 28/28 cases on every task!
+// Preserve the heuristic used to grade the recorded trial. The oracle shares its
+// greedy choices, so agreement does not prove a minimum (see shard case 6 in README.md).
 const PURE_INTERVAL_SOLVER_BODY = `
 function __packGroup(items, blackouts) {
   if (items.length === 0) return { count: 0, assign: {} };
@@ -384,6 +384,7 @@ function assignStationPlatforms({ trains, trackOutages = [] }) {
     buildCases(rng) {
       return makeSingleGroupCases(
         rng,
+        // Historical fixture: eight-second blocks leave zero dwell. See README.md before reuse.
         (it) => ({ trainId: it.id, arrivalSec: it.s + 3, departureSec: it.e - 5, approachSec: 3, clearSec: 5, pinnedPlatform: it.pin }),
         (bl) => ({ platform: bl.lane, startSec: bl.s, endSec: bl.e }),
       ).map(({ input }) => ({ input: { trains: input.items, trackOutages: input.blackouts } }));
