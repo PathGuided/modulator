@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **104** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **106** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 37 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 48 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 10 | All current verdicts are `retire` |
+| Held / mixed / needs follow-up | 49 | Current hold or inconclusive verdict without a current advance |
+| Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
-| **Total logged trials** | **221** | 27 offline · 104 decision · 73 build · 0 holdout · 17 notes |
-| **Recorded trial spend** | **$37.40** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **223** | 27 offline · 106 decision · 73 build · 0 holdout · 17 notes |
+| **Recorded trial spend** | **$37.90** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (37)
 
@@ -66,7 +66,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (48)
+## Held / Mixed / Needs Follow-Up (49)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -83,6 +83,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
 | [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
 | [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [adjoint-roundtrip-fuzz](interventions/adjoint-roundtrip-fuzz/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Oracle-free adjoint round-trip fuzzing (adjoint-roundtrip-fuzz) achieved the highest pooled pass rate (16/40 = 40.0% vs 13/40 = 32.5% on both adversa… |
 | [assay-spiking](interventions/assay-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Spike feedback left all 22 oracle grades unchanged. |
 | [back-translation](interventions/back-translation/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Blinded back-translation did not clear the advancement thresholds over matched two-call double-direct review on the 4 tested routes (222 pinned calls… |
 | [build-closure](interventions/build-closure/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed every case. |
@@ -121,7 +122,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (10)
+## Retired / Negative Results (11)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -137,6 +138,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [n-version-differential-crossover](interventions/n-version-differential-crossover/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Both nversion-select and nversion-crossover scored 3/6 (50.0%) on the 6 multi-stack development tasks (+1/-1 vs each individual stock baseline, faili… |
 | [perturbation-capped-witness](interventions/perturbation-capped-witness/README.md) | build | 1 (0/0/1) | hy4-flash: retire | 2026-12-25 | Rescued 7/12 (58.3%, exact tie with shipped cap=3 — trading 2 rescues for 2 misses) with 0/6 broken ($0.0236/run, 5.4m), while triggering extra probe… |
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
+| [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Clean-room reference-oracle differential fuzzing (clean-room-oracle-fuzz) improved over retired blind static 3-probe witnessing (30/48 vs 29/48 passe… |
 
 ## Proposed & Baseline Notes (9)
 
