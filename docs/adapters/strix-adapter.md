@@ -48,6 +48,7 @@ The adapter turns these bundled rules off itself:
 - `limit-root-search-time`, `limit-test-time` and `limit-command-time`: Strix returns to the model after 30 seconds at most.
 - `offload-large-output` and `shell-output-compact`: Strix already limits command output and stores the rest in a file.
 - `batch-calls`: the adapter does not observe which calls ran in one batch.
+- `fresh-self-review`: Strix has no review through Modulator.
 
 ## Tools and limits
 

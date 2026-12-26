@@ -41,6 +41,7 @@ The adapter turns these bundled rules off itself:
 - `limit-root-search-time`, `limit-test-time` and `limit-command-time`: `agy` moves a long command to the background and returns to the model.
 - `offload-large-output` and `shell-output-compact`: `agy` already limits command output and stores the rest in a file.
 - `batch-calls`: the adapter does not observe which calls ran in one batch.
+- `fresh-self-review`: the Antigravity CLI has no review through Modulator.
 
 ## Tools and finishes
 

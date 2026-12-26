@@ -87,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The Ruff reminder now warns about automatic edits when a project sets both `fix = false` and `fix-only = true`. Ruff can still change files and suppress remaining diagnostics in this configuration.
 - An untracked link to a folder, such as a shared `node_modules`, no longer stops the isolated Pi review. Untracked links that lead outside the project or to a missing target are left out of the review copy, and the reviewer is told which ones.
-- Isolated Pi reviews no longer start with the text `[unavailable]`. A message that holds only facts nobody observed is recorded as suppressed (`facts_unavailable`) instead of being sent.
+- Models in Cline, Strix and the Antigravity CLI no longer get the notice that Modulator has no review there. They could take it for an instruction, and the user never saw it.
+- Isolated Pi reviews no longer start or end with the text `[unavailable]`. A message that holds only facts nobody observed is recorded as suppressed (`facts_unavailable`) instead of being sent.
 - Preserved matched thinking settings and recorded DeepSeek tool-turn `reasoning_content` across paired control and treatment checkpoint continuations in `scripts/screen-checkpoints.mjs` and `src/eval/live-checkpoint-runner.mjs` (`--thinking`, `--reasoning-content-compat`). Automatic mode can include reasoning for DeepSeek models or hosts and when thinking is enabled. Use `--reasoning-content-compat never` to strip it for strict endpoints.
 - The TypeScript finish check is off in projects where nothing shows how to check types. Before, it could refuse the finish until the retry limit and prevent the self-review.
 - After a self-review with findings, the builder gets the evidence and the suggested correction, and an edit alone no longer answers several open findings. When only one is open, a code change still counts as its fix.

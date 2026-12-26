@@ -212,7 +212,10 @@ describe('Strix launcher', () => {
     const done = { agent: 'child', tool: 'agent_finish', input: '{}', output: '{"success": true}' };
     const seen = project.scan([{ ...project.edit('src/app.ts', BAD), agent: 'child' }, done, finish]);
     if (!seen) return;
-    for (const agent of ['root', 'child']) assert.match(seen[agent], /typecheck/);
+    for (const agent of ['root', 'child']) {
+      assert.match(seen[agent], /typecheck/);
+      assert.doesNotMatch(seen[agent], /cannot run these rules/, 'only the model reads this text');
+    }
     assert.equal(seen.answers[1], done.output);
     assert.equal(held(seen.answers[2]), true, 'the change of a subagent counts');
   });
