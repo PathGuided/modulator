@@ -30,7 +30,8 @@ const reviews = new Map([
     return out`,
     // Tenant 2's request 4 consumes capacity independently at t=1.
     expected: [4,2,2,2,5,2,0,0,0,3,4,1],
-    actual: [4,4,1,1,0,0,0,2,1,0,0,2],
+    // At t=7 request 4 still holds four units. Request 6 takes two more.
+    actual: [4,4,1,1,0,0,0,1,0,0,0,2],
   }],
   ['dispatch', {
     contract: `A single worker starts at time 0. Each (id, arrival, duration, priority) runs once to completion. At each dispatch, consider every job already arrived, including arrivals exactly at completion. Highest effective priority wins. Add one point per full three time units waited. Break ties by earlier arrival, then lower id. Idle until the next arrival if needed. Return job ids in start order.`,

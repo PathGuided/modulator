@@ -31,7 +31,7 @@
       "elapsedMs": 143560
     }
   ],
-  "finding": "Both routes gave correct comparisons on every completed response. One Flash control hit its token limit on watermark. The registered scoring rule excludes that recovery from valid gains.",
+  "finding": "This comparison is exploratory because the quota grading error left both models’ calibration eligibility unverified. Both routes gave correct comparisons on every completed response. One Flash control hit its token limit on watermark. The registered scoring rule excludes that recovery from valid gains.",
   "next": "Use open-ended reviews where the reviewer must discover which inputs to test.",
   "byModel": {
     "meta/muse-ember-1.1": {

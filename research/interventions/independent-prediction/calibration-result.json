@@ -25,10 +25,11 @@
     }
   ],
   "totalUsd": 0.0065142715,
-  "eligible": [
+  "originalEligible": [
     "meta/muse-ember-1.1",
     "tencent/hy4.1-flash"
   ],
-  "decision": "proceed",
-  "finding": "Both models missed quota and passed the other three cases. Use both routes for the six fresh tasks."
+  "originalDecision": "proceed",
+  "decision": "unverified",
+  "finding": "The original grader used incorrect remaining capacities at times 7 and 9 on quota. Each model passed the other three tasks. The original marks cannot establish a qualifying failure for either model without regrading the quota replies."
 }
