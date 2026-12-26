@@ -1,8 +1,7 @@
-// Deterministic Algebraic Semilattice & 4-Replica Gossip Schedule Grader (fuzzer.mjs).
-// Evaluates state-based CvRDT implementations inside an IIFE-isolated node:vm sandbox
-// against single-replica functional checks, triple-merge idempotence, all 24 merge
-// permutations across 4 concurrent replicas (commutativity & associativity with equal-ts
-// tie collisions), and stale pre-delete snapshot replay (zombie-resurrection & causal add-wins).
+// Run only trusted fixtures here. Use external isolation for untrusted submissions.
+// A node:vm context shares the host process.
+// Each schedule merges four snapshots in one of 24 orders and replays a stale
+// snapshot. The cart and quota tasks also check self-merges.
 
 import vm from 'node:vm';
 
@@ -50,7 +49,11 @@ export function evaluateCrdtCandidate(code, fnName, verifierSource, timeoutMs = 
   })();`;
 
   try {
-    vm.runInContext(boot, ctx, { timeout: timeoutMs });
+    // A top-level return is legal inside the wrapper and would skip the verifier.
+    new vm.Script(clean);
+    if (vm.runInContext(boot, ctx, { timeout: timeoutMs }) !== true) {
+      throw new Error('Verifier did not confirm a pass');
+    }
     return { pass: true, failureKind: null, detail: 'ok' };
   } catch (err) {
     const msg = String(err?.message ?? err);

@@ -3,6 +3,18 @@ import { TASKS, buildNumericalPrompt, gradeNumericalSubmission } from './tasks.m
 
 assert.equal(TASKS.length, 10, 'Expected 10 prospective IEEE-754 numerical conditioning tasks');
 
+assert.equal(gradeNumericalSubmission(TASKS[0], 'return true;').pass, false, 'Top-level return skipped verification');
+
+const ewma = TASKS.find(t => t.id === 'ewma-bollinger-band-scorer');
+const flat = `function createEwmaAnomalyScorer() {
+  let count = 0;
+  return { step(x) {
+    return { count: ++count, mean: x, variance: 0, stdDev: 0, upperBand: x, lowerBand: x, zScore: 0 };
+  } };
+}`;
+assert.equal(gradeNumericalSubmission(ewma, flat).failureKind, 'catastrophic_cancellation',
+  'A constant zero variance is shift invariant but wrong for a varying stream');
+
 const seen = new Set();
 for (const task of TASKS) {
   assert.ok(!seen.has(task.id), `Duplicate task id ${task.id}`);

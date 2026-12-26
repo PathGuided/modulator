@@ -234,23 +234,31 @@ export const TASKS_B = [
   };
 }`,
     verifierSource: `(({ createEwmaAnomalyScorer }, { assertClose, assertFinite }) => {
-      // Shift invariance with bit-exact dyadic shift: base = 2^29, u = 2^-10, alpha = 0.125 (2^-3, also exact dyadic!)
+      // Compute the reference from small, unshifted samples to avoid cancellation.
       const alpha = 0.125;
       const unshifted = createEwmaAnomalyScorer(alpha, 2);
       const shifted = createEwmaAnomalyScorer(alpha, 2);
       const base = Math.pow(2, 28);
       const u = Math.pow(2, -7);
       let lastU = null, lastS = null;
+      let mean = 0, secondMoment = 0, variance = 0, zScore = 0;
       for (let t = 0; t < 300; t++) {
         const d = ((t % 5) - 2) * u;
+        zScore = t >= 2 ? (d - mean) / Math.sqrt(variance) : 0;
+        mean = t === 0 ? d : (1 - alpha) * mean + alpha * d;
+        secondMoment = t === 0 ? d * d : (1 - alpha) * secondMoment + alpha * d * d;
+        variance = secondMoment - mean * mean;
         lastU = unshifted.step(d);
         lastS = shifted.step(base + d);
         assertFinite(lastS.stdDev, 'shifted EWMA stdDev');
         assertFinite(lastS.zScore, 'shifted EWMA zScore');
       }
-      assertClose(lastS.variance, lastU.variance, 1e-5, 0, 'EWMA shift-invariant variance at 2^29');
-      assertClose(lastS.stdDev, lastU.stdDev, 1e-5, 0, 'EWMA shift-invariant stdDev at 2^29');
-      assertClose(lastS.zScore, lastU.zScore, 1e-5, 0, 'EWMA shift-invariant zScore at 2^29');
+      assertClose(lastU.variance, variance, 1e-5, 0, 'EWMA variance');
+      assertClose(lastU.stdDev, Math.sqrt(variance), 1e-5, 0, 'EWMA stdDev');
+      assertClose(lastU.zScore, zScore, 1e-5, 0, 'EWMA pre-update zScore');
+      assertClose(lastS.variance, lastU.variance, 1e-5, 0, 'EWMA shift-invariant variance at 2^28');
+      assertClose(lastS.stdDev, lastU.stdDev, 1e-5, 0, 'EWMA shift-invariant stdDev at 2^28');
+      assertClose(lastS.zScore, lastU.zScore, 1e-5, 0, 'EWMA shift-invariant zScore at 2^28');
       assertClose(lastS.upperBand - lastS.lowerBand, 4 * lastU.stdDev, 1e-5, 0, 'Bollinger band width');
       return true;
     })`,

@@ -1,7 +1,6 @@
-// Deterministic IEEE-754 High-Precision Numerical Conditioning Verifier (verifier.mjs).
-// Evaluates Float64 numerical/statistical modules inside an IIFE-isolated node:vm sandbox
-// against closed-form analytical / multi-precision reference targets, checking relative/ULP
-// error bounds, zero NaN/Infinity contamination, and shift/scale invariance.
+// Run only trusted fixtures here. Use external isolation for untrusted submissions.
+// A node:vm context shares the host process.
+// Compare numerical outputs with reference values and shift/scale checks.
 
 import vm from 'node:vm';
 
@@ -57,7 +56,11 @@ export function evaluateNumericalCandidate(code, exportNames, verifierSource, ti
   })();`;
 
   try {
-    vm.runInContext(boot, ctx, { timeout: timeoutMs });
+    // A top-level return is legal inside the wrapper and would skip the verifier.
+    new vm.Script(clean);
+    if (vm.runInContext(boot, ctx, { timeout: timeoutMs }) !== true) {
+      throw new Error('Verifier did not confirm a pass');
+    }
     return { pass: true, failureKind: null, detail: 'ok' };
   } catch (err) {
     const msg = String(err?.message ?? err);

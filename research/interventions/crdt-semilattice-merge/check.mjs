@@ -6,6 +6,8 @@ assert.equal(ALL_24_PERMUTATIONS.length, 24);
 assert.equal(new Set(ALL_24_PERMUTATIONS.map(p => p.join(','))).size, 24);
 assert.equal(TASKS.length, 10, 'Expected 10 prospective CRDT tasks');
 
+assert.equal(gradeCrdtSubmission(TASKS[0], 'return true;').pass, false, 'Top-level return skipped verification');
+
 const seen = new Set();
 for (const task of TASKS) {
   assert.ok(!seen.has(task.id), `Duplicate task id ${task.id}`);
