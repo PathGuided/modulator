@@ -19,7 +19,10 @@ function table(path) {
 const readCheck = 'research/interventions/agents-guidance/trials/pi-read-delivery/';
 const scripted = JSON.parse(readFileSync(new URL('../../' + readCheck + 'delivery.json', import.meta.url)));
 
-export function inventory(delivery = scripted) {
+const finishCheck = 'research/interventions/agents-guidance/trials/pi-finish-checks/';
+const verified = JSON.parse(readFileSync(new URL('../../' + finishCheck + 'finish.json', import.meta.url)));
+
+export function inventory(delivery = scripted, finishes = verified) {
   const topics = table('../behavior/catalog.tsv').map(({ terms, ...topic }) => topic);
   const links = new Map();
   for (const { rules, projects, ...topic } of table('../behavior/verification/topics.tsv')) {
@@ -42,9 +45,12 @@ export function inventory(delivery = scripted) {
     for (const { id, description, when, do: action, if_ignored } of definition.rules) {
       const topic = links.get(id);
       if (topic && topic.pack !== pack) throw Error('Unexpected pack for ' + id);
-      const read = delivery.reads.find(r => r.ruleId === id && r.pack === pack && r.packDigest === packDigest);
+      const matches = r => r.ruleId === id && r.pack === pack && r.packDigest === packDigest;
+      const read = delivery.reads.find(matches);
+      const gate = finishes.gates.find(matches);
       rules.push({ id, pack, description, when, tell: action.tell, refuse: if_ignored?.refuse, topic: topic ?? null,
         ...(read && { delivery: { ...read, pi: delivery.pi, kind: 'scripted-read', source: readCheck + 'history.md' } }),
+        ...(gate && { finish: { ...gate, pi: finishes.pi, kind: 'scripted-finish', source: finishCheck + 'history.md' } }),
       });
       links.delete(id);
     }
@@ -292,6 +298,11 @@ export async function report(entries, effects, args) {
     if (r.topic) console.log('Source —', r.topic.source, r.topic.cue,
       r.topic.projects == null ? '' : '· ' + units(r.topic.projects, 'project') + ' on this topic');
     if (r.delivery) console.log('Scripted Pi', r.delivery.pi, '· reminder joined to', r.delivery.path, 'without a source label ·', r.delivery.source);
+    if (r.finish) {
+      const f = r.finish;
+      console.log('Scripted Pi', f.pi, '· resumed for', f.recovered.join(', '), '· accepted current pass ·', f.source);
+      if (f.command) console.log('Final test after scripted edits ·', f.command, '· exit codes', f.exitCodes);
+    }
     if (!r.builds.length) console.log('No matching single-rule build result.');
   }
   const detail = Object.keys(filters).length > 0;

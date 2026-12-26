@@ -179,7 +179,8 @@ function browse({ topics, rules, studies }) {
       const group = rule ? coverage(rule, rows) : entry.group;
       if (scope.value && group !== scope.value) continue;
       const placement = topic?.placement;
-      const fields = rule ? [rule.id, rule.pack, rule.topic?.cue, rule.description, rule.tell, rule.refuse]
+      const fields = rule ? [rule.id, rule.pack, rule.topic?.cue, rule.description, rule.tell, rule.refuse,
+        rule.finish ? 'scripted finish check' : '', rule.finish?.command]
         : [topic.id, topic.hypothesis, topic.proposed_check, placement?.layer, placement?.local,
           placement?.contribution, ...(placement?.rules || []), ...linked.map(e => e.rule.id)];
       const trials = rows.flatMap(s => [s.key, s.control, s.candidate, s.hypothesis, s.mechanism,
@@ -237,11 +238,18 @@ function browse({ topics, rules, studies }) {
   const proposed = topic => note('Proposed check · ', topic.event, ' · ', topic.action);
 
   function ruleDetails({ rule, stack: technology, visible: chosen }) {
-    const { topic, id, when, pack, delivery } = rule;
+    const { topic, id, when, pack, delivery, finish } = rule;
     const origin = topic?.source === 'existing' ? 'Existing control'
       : topic?.source === 'catalog' ? 'AGENTS.md catalog' : topic ? 'AGENTS.md extension' : 'Origin unknown';
     const cue = topic?.source === 'catalog' && catalog.get(topic.cue);
     const match = topic?.projects == null ? '' : ' · ' + count(topic.projects, 'project') + ' on this topic';
+    const finishCheck = finish && disclosure('Scripted finish check · Pi ' + finish.pi,
+      paragraph('AGENTS.md stayed fixed. Pi resumed after a missing check, a stale pass or a pass from a sibling project. It accepted a current pass.'),
+      finish.explicit ? paragraph('This check required explicit selection of the strict pack.') : null,
+      finish.command ? paragraph('After the scripted regression, ', node('code', '', finish.command),
+        ' failed with the project guidance and with a reminder. The completion check reopened the session for a scripted repair. The final test passed.') : null,
+      paragraph('If the script stopped again without checking, Pi recorded incomplete verification. ',
+        link(finish.source, 'Host evidence and limits')));
     const details = disclosure('Rule and trigger',
       note('Trigger'), paragraph([when.role, when.event, when.tool?.join(', '), when.detector].filter(Boolean).join(' · ')),
       note('Reminder'), paragraph(rule.tell), rule.refuse ? note('Refusal') : null, rule.refuse ? paragraph(rule.refuse) : null,
@@ -263,7 +271,7 @@ function browse({ topics, rules, studies }) {
       node('div', 'meta', note(technology, ' / ', id), note(origin + match)),
       node('h2', '', rule.description),
       note('Stack rule · ', when.event, ' · ', rule.refuse ? 'Tell and hold completion if ignored' : 'Tell'),
-      details, message ? paragraph(message) : null,
+      details, finishCheck, message ? paragraph(message) : null,
       chosen.length ? historyPanel(chosen) : null,
     ];
   }

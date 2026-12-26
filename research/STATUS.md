@@ -19,7 +19,7 @@
 | Retired (negative results) | 9 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
-| **Total logged trials** | **151** | 22 offline · 68 decision · 52 build · 0 holdout · 9 notes |
+| **Total logged trials** | **152** | 22 offline · 68 decision · 52 build · 0 holdout · 10 notes |
 | **Recorded trial spend** | **$19.46** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (22)
@@ -41,7 +41,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [retrieval-exemplars](interventions/retrieval-exemplars/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | Exact entry retrieval on explicit references. |
 | [schedule-boundaries](interventions/schedule-boundaries/README.md) | decision | 6 (2/4/0) | deterministic: advance; Ember 1.1: hold; HY4.1 Flash: hold; local: hold | 2026-12-26 | The 2k guard with fallback matched every verdict. |
 | [source-twins](interventions/source-twins/README.md) | decision | 10 (8/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Exact source and action passed on 6 plain, 12 reminder labels and 12 file markers. |
-| [agents-guidance](interventions/agents-guidance/README.md) | decision | 14 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
+| [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
 | [stopping-criteria](interventions/stopping-criteria/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-25 | Ember passed every proposal under both messages. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
 | [cyclic-compaction](interventions/cyclic-compaction/README.md) | offline | 3 (1/2/0) | deterministic: advance + hold | 2026-12-26 | At equal call counts the mixed schedule consistently detected seven of ten injected faults versus three with fresh prefixes. |

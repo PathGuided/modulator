@@ -254,3 +254,16 @@ test('registry checks fixed instructions before scoring and requires receipts ev
   delete scores[0].instructionHash;
   assert.throws(() => summarize(plan, result), /AGENTS\.md delivery/);
 });
+
+// node --test --test-name-pattern='scripted finish check' research/trials/agents.test.mjs
+test('a scripted finish check follows its pack digest and never adds a model result', () => {
+  const { rules: [go], studies } = guidance([], [], { rule: 'go-check-before-finish' });
+  assert.deepEqual(go.builds, []);
+  assert.deepEqual(go.direct, []);
+  assert.deepEqual(studies, []);
+  const packDigest = computePackDigest(JSON.parse(text('../../packs/stack/go/pack.json')));
+  const record = { pack: 'go', ruleId: go.id, packDigest, command: 'go test ./...' };
+  const lookup = entry => inventory(undefined, { pi: '1.10.0', gates: [entry] }).rules.find(r => r.id === go.id).finish;
+  assert.equal(lookup(record).kind, 'scripted-finish');
+  assert.equal(lookup({ ...record, packDigest: 'sha256:' + 'a'.repeat(64) }), undefined);
+});

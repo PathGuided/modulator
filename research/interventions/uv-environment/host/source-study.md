@@ -80,7 +80,7 @@ Both reviewers had to agree on an explicit error (`E`) or a clear reply (`N`). D
 
 ## Reproduce the comparison
 
-From the checkout root with Node 24, run
+Follow the [offline prerequisites](README.md#reproduce-offline) for the paired comparison dependency, uv cache and temporary directory. From the checkout root with Node 24, run
 
 ```sh
 host=research/interventions/uv-environment/host
