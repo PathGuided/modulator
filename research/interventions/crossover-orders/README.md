@@ -8,6 +8,8 @@ A reminder can lose its place when the message cap binds. The [stack advice test
 
 **Hold both schedules for general use.** The revised schedule met its target on tool calls. An [independent replication on pack reports](explain.md) found a smaller gain and two regressions at batch boundaries. The [enumeration of possible designs](explain.md#can-another-balanced-design-fix-both-problems) explains why complete neighbor coverage leaves a blind spot at the page break.
 
+A [follow-up on trial receipts](batches.md) found that testing all 15 unordered batch pairs helped when the adapter processed two rows at a time. Spread performed better when the same faults ran across every consecutive pair.
+
 ## Initial decision
 
 Hold the Williams schedule. It found more of the eight injected faults on average but fell short of the registered gain of one extra fault in both studies.

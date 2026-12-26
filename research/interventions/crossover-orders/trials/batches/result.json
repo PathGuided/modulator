@@ -1,0 +1,125 @@
+{
+  "planHash": "e82e47d307c718585d3d7889b80ae4a9e7353633e1c797a8e15b431320a2b39b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "random",
+      "marks": "PPPPPPPFPPPPPPPPPPFPPPPPFPPPPPPPFFPPPPPPPPPPPFFFPFPFPPPPPPPPPPPFPPPPPFPPPPPFPFPPPPPPPPFPPPPFPPPPPFPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPPFPPFPPPPPFPPPPFPPPPPPPPPPPFPFFPPFPPPPPPPPPFPPPPPFPPPPPPFPPPFPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPFFPPFPPPPPFPPPPFPPFPPPPPFPPPFPPPFPFPPPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPPPPPFPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPFPFPPPFPPPPPFFPPPPFFPPPPPPPPPPFPPPPPFPPFPFFPPPPFPPPPPPPPPPPPPPPPPPPPFFPPFPFPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "spread",
+      "marks": "PPFPPFPPPPPPPPPPFPPPPFPPPPPPPPPPFPPPPPPPPPPPPFPFPPPPPPPPPPPFFFPPPPPPPPPPPPPPFPPPPPPPPPFFFFPPPPPPPPPPFPFFPPPPPPPPPPPFFPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPFPFPFPPPPPPPPPFPPPFPPPPPPPPFPPFPFPPPPPPPPPPPPFPPPPPPPPPPPFPPPPPPPPPPPFPFPPPPPPPPPPPPFPFPPPPPPPPPPFPFPPPPPPPPPPPPFFPPPPPPPPPPPPPPFPPPPPPPPPPFPFFPPPPPPPPPPFPFPPPPPPPPPPPPFPFPPPPPPPPPPFPPPPFPPPPPPPPPFPFPPPPPPPPPPPFPFPFPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPFFPPPPPPPPPPPFPPFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "batch",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPPPPPFPPPPPPPPPPPPPFPPPPPPPPPPPPPFPPPPPFPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPFPPPPPFPPPPPPPFPPPPPFPPPPPPPFPPPPPFPPPPPPPFPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPPPPPFPPPPPPPPPPPPPFPPPPPFPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "exact": {
+    "batch": {
+      "random": 4.404101618024356,
+      "spread": 3.8666666666666667,
+      "batch": 5.6
+    },
+    "stream": {
+      "random": 5.31768338953721,
+      "spread": 6,
+      "batch": 5.8
+    }
+  },
+  "details": [
+    {
+      "task": "batch-price",
+      "revealing": 144,
+      "random": 0.7392256157021357,
+      "spread": 0.6,
+      "batch": 1
+    },
+    {
+      "task": "batch-clock",
+      "revealing": 144,
+      "random": 0.7392256157021357,
+      "spread": 0.6,
+      "batch": 1
+    },
+    {
+      "task": "batch-cap",
+      "revealing": 144,
+      "random": 0.7392256157021357,
+      "spread": 0.6,
+      "batch": 1
+    },
+    {
+      "task": "batch-status",
+      "revealing": 144,
+      "random": 0.7392256157021357,
+      "spread": 0.6,
+      "batch": 1
+    },
+    {
+      "task": "batch-task",
+      "revealing": 336,
+      "random": 0.9774047530264938,
+      "spread": 0.8666666666666667,
+      "batch": 1
+    },
+    {
+      "task": "batch-sticky",
+      "revealing": 72,
+      "random": 0.469794402189319,
+      "spread": 0.6,
+      "batch": 0.6
+    },
+    {
+      "task": "stream-price",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "spread": 1,
+      "batch": 1
+    },
+    {
+      "task": "stream-clock",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "spread": 1,
+      "batch": 1
+    },
+    {
+      "task": "stream-cap",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "spread": 1,
+      "batch": 1
+    },
+    {
+      "task": "stream-status",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "spread": 1,
+      "batch": 1
+    },
+    {
+      "task": "stream-task",
+      "revealing": 480,
+      "random": 0.9986848046638506,
+      "spread": 1,
+      "batch": 1
+    },
+    {
+      "task": "stream-sticky",
+      "revealing": 120,
+      "random": 0.6665023618791159,
+      "spread": 1,
+      "batch": 0.8
+    }
+  ],
+  "finding": "For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. No fault regressed. On the same mutations applied to streams, spread caught all six and full pair coverage averaged 5.800.",
+  "next": "Replicate with independently authored changes to an adapter that really processes two records at a time. Keep the streaming comparison separate."
+}
