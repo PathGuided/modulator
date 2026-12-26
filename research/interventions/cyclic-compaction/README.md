@@ -44,3 +44,19 @@ After seeing these results, I tried one isolated start, ten uninterrupted cycles
 At the same twelve calls, this schedule caught 13 of 14 defects on every rotation, kept every raw-prefix detection and produced no false alarms. It restored coverage of long raw histories while using a mean of 22,787 estimated tokens, 34.5% below raw prefixes. Ten cycles still missed clipping after 24 stored steps. Continuous cycling caught that defect.
 
 The two adjacent starts always include one array because the fixture alternates formats. That advantage could disappear on a different sequence. This schedule was chosen after inspecting the failures. Keep the original decisions and evaluate it on independent histories with irregular message formats and new defects before adopting it.
+
+## Independent schedules on irregular histories
+
+**Advance the mixed schedule to further testing.** We froze the exploratory schedule above in a [new plan](trials/irregular/plan.json) before testing it on 32 new histories. Each varied message representation, review labels, Unicode content and output length. At twelve invocations per candidate, the mixed schedule caught seven of ten synthetic faults on every history. Fresh prefixes caught three consistently. No detection made by a fresh prefix was lost on the same history. Both accepted the two clean adapters on all 32 histories.
+
+| Fault class | Fresh prefixes | Mixed |
+| --- | ---: | ---: |
+| Forget, repeat, strip or merge a prior record | 0/128 | 128/128 |
+| Remove a stored instruction containing ∑ | 0/32 | 31/32 |
+| Reverse or truncate raw history | 64/64 | 64/64 |
+| Lose an array at session start | 15/32 | 20/32 |
+| Drop array or plain instructions | 63/64 | 63/64 |
+
+Mean estimated input on the current adapter fell from 45,797 to 26,768 tokens per history (41.5%). This measures text processed locally. No tokens were billed. See the [scorecard](trials/irregular/result.json) and run `node irregular.mjs` here for per-fault results.
+
+Five injected faults required a previous record. Fresh prefixes could never trigger those faults. The schedule preserves the long raw check but it can still miss faults requiring more than ten cycles, as the earlier clipping example shows. The irregular histories reuse one template. These counts support testing a mixture of histories, with no estimate of the frequency of real faults or any model-specific effect.
