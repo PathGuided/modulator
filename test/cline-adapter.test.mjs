@@ -212,6 +212,25 @@ describe('Cline plugin', () => {
     assert.match(await session.prompt(), /not in force.*CLINE_MODULATOR_NODE/);
     assert.equal(await session.run('ls', 0), undefined);
   });
+
+  it('warns once through the finish tool when the hook first fails at finish', async (t) => {
+    const session = createSession(t, { env: { CLINE_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
+    const held = await session.submit();
+    assert.equal(held.skip, true);
+    assert.match(held.reason, /not in force/);
+    assert.equal(await session.submit(), undefined);
+    await session.end();
+    assert.deepEqual(session.steered, []);
+  });
+
+  it('sends one follow-up when the hook first fails at a terminal finish', async (t) => {
+    const session = createSession(t, { env: { CLINE_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
+    await session.end();
+    assert.match(session.steered[0], /not in force/);
+    await session.prompt(session.steered[0]);
+    await session.end();
+    assert.equal(session.steered.length, 1);
+  });
 });
 
 describe('Cline plugin file', () => {

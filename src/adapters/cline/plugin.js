@@ -76,11 +76,13 @@ export function createClinePlugin() {
         block: answer.decision === 'block' ? answer.reason : said?.permissionDecision === 'deny' ? said.permissionDecisionReason : null,
       };
     } catch (error) {
-      if (!failed) {
-        waiting.push(`modulator: a check did not run, so its rules are not in force (${error.message}). Tell the user. ` +
-          'Modulator needs Node.js 22.19 or newer. CLINE_MODULATOR_NODE can hold its path if `node` is another version.');
-      }
+      if (failed) return {};
       failed = true;
+      const warning = `modulator: a check did not run, so its rules are not in force (${error.message}). Tell the user. ` +
+        'Modulator needs Node.js 22.19 or newer. CLINE_MODULATOR_NODE can hold its path if `node` is another version.';
+      // At finish there may be no later call to carry the warning.
+      if (name === 'Stop') return { block: warning };
+      waiting.push(warning);
       return {};
     }
   }
