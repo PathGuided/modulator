@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **149** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 50 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **151** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 52 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 77 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **284** | 28 offline · 140 decision · 88 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.10** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **286** | 28 offline · 142 decision · 88 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.25** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (50)
+## Advancing / Showing Promise (52)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -46,6 +46,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [daubert-witness-gate](interventions/daubert-witness-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Across 12 candidate builds (6 defective, 6 valid) and four models, the Daubert gate forwarded 51/51 true counterexamples and removed 15/49 false alar… |
 | [decision-sensitivity](interventions/decision-sensitivity/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | A family passes only with all four correct decisions, including both irrelevant changes. |
 | [differential-rule-out](interventions/differential-rule-out/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Differential rule-out passed 31/40 repairs, compared with 27/40 for root-cause CoT and 32/40 for direct fixes. |
+| [dorfman-pooled-fault-localization](interventions/dorfman-pooled-fault-localization/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Zero-LLM Dorfman-Hwang adaptive binary-splitting isolated all 20 defective stages across 10 16-stage modules in 9.3 mean pooled VM probes (max 10/10,… |
 | [evidence-removal](interventions/evidence-removal/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | 32 of 32 eligible cases passed both removal checks. |
 | [executed-metamorphic-fuzz](interventions/executed-metamorphic-fuzz/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | Metamorphic fuzzing passed 29/32 jobs, random bounds checks 26/32 and hand-written tests 25/32. |
 | [failure-groups](interventions/failure-groups/README.md) | decision | 2 (1/1/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember met both accuracy and efficiency thresholds. |
@@ -66,6 +67,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [schedule-boundaries](interventions/schedule-boundaries/README.md) | decision | 6 (2/4/0) | deterministic: advance; Ember 1.1: hold; HY4.1 Flash: hold; local: hold | 2026-12-26 | The 2k guard with fallback matched every verdict. |
 | [source-twins](interventions/source-twins/README.md) | decision | 10 (8/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Exact source and action passed on 6 plain, 12 reminder labels and 12 file markers. |
 | [test-recognition](interventions/test-recognition/README.md) | decision | 5 (2/3/0) | DeepSeek V4.1: advance + hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Filtering qualified on 1 of 4 routes. |
+| [tomasulo-store-to-load-forwarding](interventions/tomasulo-store-to-load-forwarding/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Evaluated explicit Tomasulo (1967) store-buffer forwarding, tombstone shadowing, base-delta aggregate reconciliation, and per-savepoint undo-log squa… |
 | [traffic-standardization](interventions/traffic-standardization/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | Projected class contributions cost 23–32% less per exact review than rates alone. |
 | [zeller-ddmin-shrinking](interventions/zeller-ddmin-shrinking/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | Zero-LLM Andreas Zeller ddmin counterexample shrinking compressed 36-op failing differential traces (mean 32.1 prefix ops) down to provably 1-minimal… |
 | [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
