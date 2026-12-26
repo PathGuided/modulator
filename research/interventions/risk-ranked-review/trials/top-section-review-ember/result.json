@@ -1,0 +1,27 @@
+{
+  "planHash": "630cd0e28bb717eaf62a0b4f97c4e697a63a2f03cc177619d6591f0f3a775df6",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "FFFFFFFFFPPPPP",
+      "usd": 0.5726
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "top-section-review",
+      "marks": "PFFPFPPFFPPPPP",
+      "usd": 0.4556
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "The review of one section turned nine of fourteen rejected builds into accepted ones; the review of the whole specification turned five. By task, one section against whole: `dev-js-1` two of five against none, `dev-js-2` two of four against none, `dev-ts-2` four of four in both, `dev-js-3` the one build in both. No task lost a repair. The final reports of the nine one-section sessions on these two tasks describe a check of the named section sentence by sentence, and the fixes they list are in that section. On the validator task two of five found that dropped rows use up the limit of 100 problems; the other three checked the same section and repaired something else or nothing. Four accepted builds given the one-section session all stayed accepted ($0.10 for the four). A session cost $0.033 for one section and $0.041 for the whole specification. One one-section session ended normally but its worker stopped while copying scratch files; its patch was graded afterwards with the same grader and is counted.",
+      "next": "Repeat on more builds before relying on the difference: four builds of fourteen, with a review arm that repaired seven of the same fourteen in an earlier trial. Use two sections, since a second model's forecast needs its first two choices to reach the failing section. Run it on specifications that had no part in scoring the forecast."
+    }
+  },
+  "finding": "A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session that reviews the whole specification, at lower cost per session and with no accepted build broken. Advanced by the rule in the plan; the difference is four builds on one model.",
+  "next": "Repeat on more builds before relying on the difference: four builds of fourteen, with a review arm that repaired seven of the same fourteen in an earlier trial. Use two sections, since a second model's forecast needs its first two choices to reach the failing section. Run it on specifications that had no part in scoring the forecast."
+}
