@@ -5,6 +5,7 @@ import { sumUsd, summarize } from './registry.mjs';
 
 const read = name => JSON.parse(readFileSync(name));
 export function report(plan, run) {
+  if (plan.repeats !== 1 || Object.keys(plan.arms).length !== 2) throw new Error('Expected a single paired block');
   const result = score(plan, run);
   const rows = run.outcomes;
   for (const row of rows) {
@@ -22,11 +23,14 @@ export function report(plan, run) {
     const cheaper = base.filter((b, i) => passed(b) && passed(tool[i]) && tool[i].usd < b.usd).length;
     const unit = entries => sumUsd(entries) / entries.filter(passed).length;
     const savings = 1 - unit(tool) / unit(base);
+    // Exploratory sensitivity only. The registered rule uses all assignments.
+    const minSavings = Math.min(...plan.tasks.map(id =>
+      1 - unit(tool.filter(r => r.task !== id)) / unit(base.filter(r => r.task !== id))));
     const count = (arm, action) => arm.filter(r => r.events.includes(action)).length;
     return { model, passes: [base, tool].map(a => a.filter(passed).length), losses, cheaper,
       references: [base, tool].map(a => count(a, 'from')),
       selectors: [base, tool].map(a => count(a, 'select')), reads: [base, tool].map(a => count(a, 'read')),
-      savedPct: +(100 * savings).toFixed(1),
+      savedPct: +(100 * savings).toFixed(1), minSavedPct: +(100 * minSavings).toFixed(1),
       efficient: !losses && tool.filter(passed).length >= plan.tasks.length - 1 &&
         cheaper >= plan.tasks.length - 2 && savings >= 0.25 };
   });
@@ -35,8 +39,8 @@ export function report(plan, run) {
 
 if (import.meta.main) {
   const id = process.argv[2];
-  if (!['build-columns', 'build-preview', 'build-copy'].includes(id)) throw new Error('Expected build-preview, build-columns or build-copy');
-  const idea = id === 'build-copy' ? 'reference-edits' : 'batch-edits';
+  if (!['build-columns', 'build-preview', 'build-copy', 'build-transfer'].includes(id)) throw new Error('Expected build-preview, build-columns build-copy or build-transfer');
+  const idea = id === 'build-copy' || id === 'build-transfer' ? 'reference-edits' : 'batch-edits';
   const dir = new URL('../interventions/' + idea + '/trials/' + id + '/', import.meta.url);
   const plan = read(new URL('plan.json', dir));
   const saved = read(new URL('result.json', dir));

@@ -1,3 +1,4 @@
+import { fixture as transferFixture } from './transfer-fixtures.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,8 +43,10 @@ export function fixture(task) {
   return { rows: ordered, expected, source: source.name };
 }
 
-export async function build({ task, arm }, reply) {
-  const { rows, expected, source } = fixture(task);
+export const transferBuild = (job, reply) => build(job, reply, transferFixture);
+
+export async function build({ task, arm }, reply, ticket = fixture) {
+  const { rows, expected, source } = ticket(task);
   const messages = [{ role: 'user', content: [
     'Copy the ' + task + ' setting from ' + source + ' into candidate exactly. Preserve every other setting. Return one JSON action only.',
     arms[arm], 'The editor fixes the destination. After preview send {"apply":true} to export or submit a replacement preview. Three turns total.',
