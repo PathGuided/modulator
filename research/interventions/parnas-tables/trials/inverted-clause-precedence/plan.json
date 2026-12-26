@@ -1,0 +1,51 @@
+{
+  "id": "inverted-clause-precedence",
+  "follows": "parnas-tables/scr-condition-tables",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Aerospace software requirements engineering (Heninger 1980 / Parnas 1992 SCR Condition Tables)",
+  "mechanism": "Compile happy-path-first multi-clause prose—where normal operations appear before cross-cutting counters, exemptions, and emergency latches—into an explicit SCR Disjoint-Complete Condition-Action Table resolving simultaneous override precedence and full state-update vectors before emitting code.",
+  "hypothesis": "When prose paragraph order is inverted relative to override priority (happy-path-first rather than top-down guard-first as in scr-condition-tables), pre-compiling an SCR disjoint-complete condition table beats a length-matched requirement-by-requirement prose checklist on full-suite pass rate and 2-way+ collision accuracy.",
+  "trigger": "Before synthesizing a stateful JavaScript transition reducer from a happy-path-first specification whose cross-cutting counters and higher-priority safety latches appear in later paragraphs.",
+  "arms": {
+    "direct": "Implement the specified JavaScript function directly from the specification. Output only a single fenced ```js code block.",
+    "prose-checklist": "Before writing code, write a concise numbered requirement-by-requirement checklist (1-2 lines per clause) confirming how every rule, state update, and invariant in the specification will be handled. Keep the checklist under 350 words, then output the implementation in a single fenced ```js code block.",
+    "parnas-table": "Before writing code, compile the specification's interacting state variables, event flags, and overrides into a concise SCR Disjoint-Complete Condition-Action Table (Heninger 1980 / Parnas 1992): partition overlapping clauses into mutually exclusive rows (C_i AND C_j = false) so every cell where 2+ rules meet has an explicit precedence winner and an explicit vector of all state-field updates, and verify row union completeness. Keep the table under 350 words, then translate it into a single fenced ```js code block."
+  },
+  "primary": [
+    "prose-checklist",
+    "parnas-table"
+  ],
+  "tasks": [
+    "hvac-smoke-damper",
+    "subsea-blowout-preventer",
+    "autonomous-train-atp",
+    "pacemaker-blanking-gate",
+    "satellite-attitude-safe",
+    "blood-bank-crossmatch",
+    "water-lock-sluice",
+    "battery-bms-contactor",
+    "customs-bonded-release",
+    "aircraft-deicing-holdover"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 911992,
+  "budgetUsd": 0.3,
+  "settings": "OpenRouter with allow_fallbacks: false via single-provider pins meta (meta/muse-ember-1.1, reasoning minimal), tencent/fp8 (tencent/hy4.1-flash, reasoning none), pareto-inference/fp8 (deepseek/deepseek-v4.1-flash-1214, reasoning none), and mistral/contributor (mistralai/mistral-5-nano, reasoning minimal) — identical arms, temperature 0.2, max_tokens 24000, and 3-worker concurrency as scr-condition-tables.",
+  "source": "Follows scr-condition-tables (planHash ffc03caaaa4c9657584e516e72a7c71cb464988f1321de7fd581a882c77430cb, where top-down guard-first prose yielded 46/48 direct passes). Uses 10 fresh disjoint specifications in research/interventions/parnas-tables/cases-inverted.mjs (SHA-256 3317ae5d7bc6368904ee8bba462273dc375afb269d8f128269e1b0b04980113b) and screen-inverted.mjs (SHA-256 0649e058cec6b1c46b1eccf5f70e4a816cce86c0a40a04969d9c49a98b92d378), calibrated beforehand on a disjoint inverted-precedence elevator controller (0/4 direct passes, 0 cutoffs).",
+  "outcome": "Extract the fenced JavaScript block via extractJsCode and execute ~143 multi-step event sequences per task against the independent reference oracle in an isolated node:vm context (300ms timeout). Mark P only if every step of every 1-way and 2-way+ collision sequence matches exact return payload and post-state; F on any mismatch or runtime error; I on missing/unparseable function; C on length cutoff. Record 1-way vs 2-way+ collision sub-vector pass counts.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "decision": "Assess each model independently against prose-checklist. Advance a model if it satisfies all registered criteria against prose-checklist and achieves at least as many passes as direct. Retire a model if parnas-table incurs strictly more losses than valid gains against prose-checklist. Hold otherwise.",
+  "limits": "Ten single-function stateful JavaScript state-machine tasks without multi-file repository edits. Single draw per cell (repeats = 1) at temperature 0.2. Tests the identical prompt arms from scr-condition-tables on happy-path-first document ordering."
+}
