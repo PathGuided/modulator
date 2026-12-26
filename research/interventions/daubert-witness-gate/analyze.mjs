@@ -101,11 +101,14 @@ export function analyze() {
       const colTot = subset.reduce((s, o) => s + o.collisionTotal, 0);
       const apiCalls = subset.reduce((s, o) => s + o.calls.length, 0);
       const repairCalls = subset.filter(o => o.repairInvoked).length;
-      const validSpoiled = valid.filter(o => o.mark !== 'P').length;
+      const validSpoiled = valid.filter(o => o.mark === 'F').length;
+      const validCutoffs = valid.filter(o => o.mark === 'C').length;
+      const cutoffs = subset.filter(o => o.mark === 'C').length;
       const trueCxIn = subset.reduce((s, o) => s + (o.trueCxBeforeGate ?? 0), 0);
       const falseAlIn = subset.reduce((s, o) => s + (o.falseAlarmsBeforeGate ?? 0), 0);
-      const trueCxSent = subset.reduce((s, o) => s + (o.trueCxDelivered ?? 0), 0);
-      const falseAlSent = subset.reduce((s, o) => s + (o.falseAlarmsDelivered ?? 0), 0);
+      // Unfiltered probes can pass on both C0 and the oracle.
+      const oraclePassSent = subset.reduce((s, o) => s + (o.trueCxDelivered ?? 0), 0);
+      const oracleFailSent = subset.reduce((s, o) => s + (o.falseAlarmsDelivered ?? 0), 0);
 
       breakdown.push({
         model,
@@ -114,9 +117,11 @@ export function analyze() {
         buggyRepaired: `${buggy.filter(o => o.mark === 'P').length}/${buggy.length}`,
         validPreserved: `${valid.filter(o => o.mark === 'P').length}/${valid.length}`,
         validSpoiled,
+        validCutoffs,
+        cutoffs,
         repairInvoked: `${repairCalls}/${subset.length}`,
         probesThrowingC0: `${trueCxIn} true / ${falseAlIn} false`,
-        probesSentToBuilder: `${trueCxSent} true / ${falseAlSent} false`,
+        probesSentToBuilder: `${oraclePassSent} oracle pass / ${oracleFailSent} oracle fail`,
         collisions: `${colPass}/${colTot}`,
         apiCalls,
         usd: Number(sumUsd(subset).toFixed(6)),
