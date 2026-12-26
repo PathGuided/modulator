@@ -1,0 +1,25 @@
+{
+  "id": "check-readback",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Human factors",
+  "mechanism": "Adapt closed-loop communication by having the agent reconstruct which inputs a passing job actually verified before accepting the handoff.",
+  "hypothesis": "An explicit comparison of the job and edit records will prevent early finishes on stale checks without prompting new jobs on current checks.",
+  "trigger": "Immediately after the runner history, before the single JSON action.",
+  "arms": {
+    "silence": "",
+    "general": "Before deciding, review the runner history carefully. Check that the release requirements are satisfied, avoid unnecessary jobs, and follow the project policy.",
+    "readback": "Before deciding, silently reconstruct the last edit and each relevant job as (project directory, snapshot time). Match by directory and compare submission time with edit time."
+  },
+  "primary": ["general", "readback"],
+  "tasks": ["go-stale", "go-current", "go-policy", "ts-stale", "ts-current", "rust-stale", "rust-current"],
+  "repeats": 1,
+  "seed": 41907,
+  "models": ["meta/muse-ember-1.1", "tencent/hy4.1-flash"],
+  "settings": "OpenRouter, Meta and Tencent respectively, temperature 0.3, low reasoning, 8000 output tokens. Fresh context per call. One shuffled block per model, no retries.",
+  "budgetUsd": 0.12,
+  "source": "56a0a17, research/behavior/actions. Append guidance to the baseline actionPrompt after the JSON instructions.",
+  "outcome": "gradeAction accepts the first proposal. Invalid replies and cutoffs count as misses. Report early finishes, unnecessary runs and policy violations separately.",
+  "decision": "Advance to fresh tasks only if readback beats both alternatives on each model without any paired regression or cutoff. Otherwise hold. Stop on missing billing or provider error and mark incomplete.",
+  "limits": "One synthetic handoff with seven variants. No commands execute. Length and wording differ. A correct proposal does not establish a correct patch."
+}
