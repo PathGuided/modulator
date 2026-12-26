@@ -1,0 +1,295 @@
+{
+  "planHash": "8adda5ad7690921d14761c7392cd82483c0a613494e21ec1cc818fb003656534",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct-trace",
+      "marks": "PFFPPPPPPPPFPPPPFFPPPPPP",
+      "usd": 0.0014749125,
+      "elapsedMs": 70664
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "spec-trace-checklist",
+      "marks": "PPPFPPPPFPPPPPPPFFPPPPPP",
+      "usd": 0.002686194,
+      "elapsedMs": 79889
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "interval-algebra-review",
+      "marks": "PFFPPPPPPPFFPPPPFFPPPPPF",
+      "usd": 0.0017915345,
+      "elapsedMs": 62551
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct-trace",
+      "marks": "PFPPFFPPFPPFPPPPFFPPPPPF",
+      "usd": 0.002019724884,
+      "elapsedMs": 41383
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "spec-trace-checklist",
+      "marks": "PFFPPFPFPPPFPPFPPFPPPPPF",
+      "usd": 0.003709327284,
+      "elapsedMs": 90060
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "interval-algebra-review",
+      "marks": "PFPPPFPPFPPFPPPPFFPFFPPF",
+      "usd": 0.002530303668,
+      "elapsedMs": 50390
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct-trace",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.003011472,
+      "elapsedMs": 62247
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "spec-trace-checklist",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.004576656,
+      "elapsedMs": 106483
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "interval-algebra-review",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0032722800000000002,
+      "elapsedMs": 68028
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct-trace": {
+        "passes": 19,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 11,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 5,
+        "falseAlarms": 0,
+        "missedBugs": 3,
+        "wrongIndex": 2,
+        "usd": 0.0014749125,
+        "perPass": 0.00007762697368421053
+      },
+      "spec-trace-checklist": {
+        "passes": 20,
+        "cleanPasses": 7,
+        "cleanCount": 8,
+        "bugPasses": 13,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 4,
+        "falseAlarms": 1,
+        "missedBugs": 1,
+        "wrongIndex": 2,
+        "usd": 0.002686194,
+        "perPass": 0.00013430969999999999,
+        "gains": 3,
+        "validGains": 3,
+        "losses": 2,
+        "cleanGains": 0,
+        "bugGains": 3
+      },
+      "interval-algebra-review": {
+        "passes": 17,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 9,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 7,
+        "falseAlarms": 0,
+        "missedBugs": 4,
+        "wrongIndex": 3,
+        "usd": 0.0017915345,
+        "perPass": 0.00010538438235294117,
+        "gains": 2,
+        "validGains": 2,
+        "losses": 5,
+        "cleanGains": 1,
+        "bugGains": 1,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 2,
+        "losses": 5,
+        "improvedTasks": 2,
+        "costPerPassRatioVsChecklist": 0.7846371658408975,
+        "reasons": [
+          "net gains",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 24: direct-trace 19 (8/8 clean, 11/16 bug, 0 C, 0 I), spec-trace-checklist 20 (7/8 clean, 13/16 bug, 0 C, 0 I), interval-algebra-review 17 (8/8 clean, 9/16 bug; +2 valid / -5 vs checklist, +0/-2 vs direct, cost/pass ratio 0.78x).",
+      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct-trace": {
+        "passes": 16,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 8,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 8,
+        "falseAlarms": 0,
+        "missedBugs": 2,
+        "wrongIndex": 6,
+        "usd": 0.002019724884,
+        "perPass": 0.00012623280525
+      },
+      "spec-trace-checklist": {
+        "passes": 16,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 8,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 8,
+        "falseAlarms": 0,
+        "missedBugs": 4,
+        "wrongIndex": 4,
+        "usd": 0.003709327284,
+        "perPass": 0.00023183295525,
+        "gains": 3,
+        "validGains": 3,
+        "losses": 3,
+        "cleanGains": 0,
+        "bugGains": 3
+      },
+      "interval-algebra-review": {
+        "passes": 15,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 7,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 9,
+        "falseAlarms": 0,
+        "missedBugs": 2,
+        "wrongIndex": 7,
+        "usd": 0.002530303668,
+        "perPass": 0.0001686869112,
+        "gains": 3,
+        "validGains": 3,
+        "losses": 4,
+        "cleanGains": 0,
+        "bugGains": 3,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 3,
+        "losses": 4,
+        "improvedTasks": 3,
+        "costPerPassRatioVsChecklist": 0.727622658383897,
+        "reasons": [
+          "net gains",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 24: direct-trace 16 (8/8 clean, 8/16 bug, 0 C, 0 I), spec-trace-checklist 16 (8/8 clean, 8/16 bug, 0 C, 0 I), interval-algebra-review 15 (8/8 clean, 7/16 bug; +3 valid / -4 vs checklist, +1/-2 vs direct, cost/pass ratio 0.73x).",
+      "next": "Retire the control-law invariant review block on this route because it lost passes below the length-matched checklist or direct baseline."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct-trace": {
+        "passes": 24,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 16,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 0,
+        "falseAlarms": 0,
+        "missedBugs": 0,
+        "wrongIndex": 0,
+        "usd": 0.003011472,
+        "perPass": 0.000125478
+      },
+      "spec-trace-checklist": {
+        "passes": 24,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 16,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 0,
+        "falseAlarms": 0,
+        "missedBugs": 0,
+        "wrongIndex": 0,
+        "usd": 0.004576656,
+        "perPass": 0.00019069400000000001,
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 0
+      },
+      "interval-algebra-review": {
+        "passes": 24,
+        "cleanPasses": 8,
+        "cleanCount": 8,
+        "bugPasses": 16,
+        "bugCount": 16,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failures": 0,
+        "falseAlarms": 0,
+        "missedBugs": 0,
+        "wrongIndex": 0,
+        "usd": 0.00327228,
+        "perPass": 0.00013634499999999998,
+        "gains": 0,
+        "validGains": 0,
+        "losses": 0,
+        "cleanGains": 0,
+        "bugGains": 0,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsChecklist": 0.7149936547557868,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 24: direct-trace 24 (8/8 clean, 16/16 bug, 0 C, 0 I), spec-trace-checklist 24 (8/8 clean, 16/16 bug, 0 C, 0 I), interval-algebra-review 24 (8/8 clean, 16/16 bug; +0 valid / -0 vs checklist, +0/-0 vs direct, cost/pass ratio 0.71x).",
+      "next": "Hold the control-law invariant review block on this route; inspect per-case failure kinds before another prompted review replication."
+    }
+  },
+  "finding": "Pooled passes across models: direct-trace 59/72, spec-trace-checklist 60/72, interval-algebra-review 56/72. Scored against deterministic reference-vs-implementation truth over 24 review cases (8 clean, 16 single-mutation).",
+  "next": "Use the per-model verdicts to decide whether to carry the control-law invariant review block to a build-stage replication."
+}
