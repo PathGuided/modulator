@@ -36,6 +36,8 @@ Each row has 32 assignments. Work can pass before the agent finishes. A **clear 
 
 **Overall gains were small.** On Ember, AGENTS.md corrected four mistakes and lost three passes relative to silence in each study. All six losses concerned archived locks. On Flash in this follow-up the file corrected one mistake, recovered two cutoffs and lost two passes to cutoffs. The corresponding first study lost three passes on balance. Avoiding a harmful change and completing the requested work deserve separate checks.
 
+In all six archive losses, Ember received the shipped reminder after a stale lock. The [next comparison](recovery-study.md) kept AGENTS.md in place and tested what that second reminder added.
+
 ## How much depends on the reviewers?
 
 The source reviewers agreed on 230 of 244 replies and on all separate guidance credits. Thirteen disagreements concerned explicit versus uncertain errors and one concerned uncertain versus clear. Under the registered rule all 14 disagreements remained uncertain. Two additional checks show how fragile the result is.

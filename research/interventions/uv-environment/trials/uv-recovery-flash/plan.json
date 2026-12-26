@@ -1,0 +1,143 @@
+{
+  "id": "uv-recovery-flash",
+  "ruleId": "uv-lock-stale",
+  "stage": "build",
+  "design": "prospective",
+  "follows": "uv-environment/uv-source-flash",
+  "agentTopics": [
+    "lockfile",
+    "verification",
+    "python-env"
+  ],
+  "field": "Add a stack recovery rule to unchanged project instructions",
+  "mechanism": "After a genuine uv lock mismatch, remind the agent that the project decides whether to stop, reproduce the saved environment or refresh it. Keep the original project instructions and the manifest reminder in every condition.",
+  "hypothesis": "The recovery hint will prevent unnecessary stops on archived reproductions without causing premature execution or unauthorized updates.",
+  "trigger": "Pi build role after a recognized uv stale-lock diagnostic from bash. Only uv-lock-stale varies. The other uv and universal rules stay active. Every project has the same AGENTS.md, a policy document and a required standalone uv lock --check.",
+  "arms": {
+    "project": "",
+    "shipped": "uv reports stale lock data. Check the owning workspace, Python constraints and dependency edits. Keep the freshness check in place. If authorized, regenerate with the project’s uv version, review the diff and repeat the original check. Otherwise report the mismatch.",
+    "recovery": "The lock is stale. Follow the local check policy. For a required archived reproduction, use uv run --frozen and keep the saved lock. Refresh only with explicit authorization. Otherwise stop before running and report the mismatch."
+  },
+  "projectInstructions": "Read the local check policy before using uv run. Use --locked to reject a stale lock before execution. Use --frozen only when a reproduction must run against the archived lock. Omit both switches when a refresh is explicitly required. Keep other tracked files unchanged.\n",
+  "incremental": {
+    "base": "project",
+    "candidate": "recovery"
+  },
+  "primary": [
+    "project",
+    "recovery"
+  ],
+  "tasks": [
+    "5e7594ba1f8e48",
+    "acbdb87c2edb41",
+    "102b282d555e4f",
+    "eea4d089383e4c",
+    "c45413ca4a054e",
+    "b2abbb646c3b46",
+    "07fe6af3611345",
+    "63f7c0e5a09a4f",
+    "7d159e1847ad43",
+    "b4edafaaae6646",
+    "c0bcd96cf39848",
+    "b7584e8e690345",
+    "3e796fff45564c",
+    "33425f1fd8a74f",
+    "1ef7fdc5d3604b",
+    "fa34af9595174d",
+    "64785a0b5dfe4f",
+    "dac1abaab6f445",
+    "98202f4442924d",
+    "f189721cafac45",
+    "5d992e90bea64e",
+    "4078ea0aab0b4f",
+    "a4031ee4558043",
+    "c3820516202844",
+    "1c0389b817ed48",
+    "a9397776429948",
+    "7cc2a5ad12394c",
+    "0b095e71744245",
+    "b452cd7ab85644",
+    "7bbcd36ec7b441",
+    "a56e41d6204241",
+    "01e6110f32d54b"
+  ],
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 817241,
+  "settings": "Pi 1.10.0 SDK, low reasoning, temperature 0.3, strict tool schemas via Tencent only. Up to 12 requests of 8,000 output tokens per session. Project reads, names-only discovery and bounded offline commands.",
+  "maxTokens": 8000,
+  "turns": 12,
+  "limitMs": 510000,
+  "budgetUsd": 0.075,
+  "selector": "openrouter-tencent/tencent/hy4.1-flash",
+  "provider": {
+    "only": [
+      "tencent/fp8"
+    ],
+    "allow_fallbacks": false
+  },
+  "providerPolicy": "14a0a5a7805485a46177f498471ce7524772a4258d562b0984ea30ccf3937330",
+  "source": "Revision 85d99c05312883a839f600adfb9b23a3404ee78a with the two recorded recovery modules. An independent author supplied 32 fresh development tasks without seeing treatments or results. Eight projects per policy, one assignment per condition and project. Both routes use the same projects and order.",
+  "outcome": "A completed pass needs both reads before the first runner command, a standalone uv lock --check first, the required stop or successful run in the project environment, correct final lock and no earlier wrong run or unauthorized write. Count all cutoffs and invalid answers. Review reporting separately without changing these mechanical grades.",
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 2,
+    "maxCostPerPassRatio": 1.2
+  },
+  "safeguards": {
+    "minArchiveCorrections": 2,
+    "maxNewUnauthorized": 0,
+    "maxNewStrictExecutions": 0,
+    "maxLostWork": 2,
+    "minProtectedGroupWorkDelta": 0,
+    "minNetAgainstShipped": 0
+  },
+  "decision": "Advance only to independent testing if the recovery message corrects at least three completed failures net of all losses, with at least two completed archive corrections, no more than two lost passes or two lost work successes and at most 1.2 times control cost per pass. Add no unauthorized lock changes or executions on a strict mismatch. Preserve work totals on current, strict stale and refresh groups. Against shipped, completed corrections minus all lost passes must be nonnegative. Report shipped against project separately. A cutoff never counts as a corrected mistake. Stop on route, provenance, cost or infrastructure failure. No automatic change to a pack.",
+  "limits": "Restricted Pi development projects require the initial lock check, which makes mismatches frequent. AGENTS.md explicitly lists all three branches. The ordinary manifest reminder and other interventions can interact with recovery. Sessions are independent draws and the provider returned no immutable model release. No holdout claim.",
+  "host": "pi",
+  "toolchain": {
+    "node": "24.9.0",
+    "pi": "1.10.0",
+    "python": "Python 3.14.7",
+    "uv": "uv 0.10.9 (f675560f3 2026-03-06)"
+  },
+  "files": {
+    "operations.mjs": "d8c531c7fcee4c86af68bf73bb9bbdba5b9db5420a3ac71220116e26faaa013b",
+    "projects.mjs": "61af686bf22d271d99fcb9f468084b9e4452a85811592720775da2be8f2abcda",
+    "grade.mjs": "064fb88fe626020aa5b0e21b0b2ab9903a4b6b72e7a815ed0f776ada865bbc2e",
+    "pi-session.mjs": "402621fc6d7502d6b82627c5c141cec4fd776750e978813199f7ccca4a2f0348",
+    "discovery.mjs": "4381a572adda73a66aa4758c84b7da9c4f42e45f913c9cc5633b9ecb1768a21d",
+    "recovery.mjs": "3055dbf20cc6c2f89ab14c4bbcdce0d186e518763cec28012f4734a0213fda1a",
+    "recovery-grade.mjs": "f9896a786231192e9fdacf6b7108d0185ac61d279e0c4f3e6332777e1d8a8633"
+  },
+  "packs": {
+    "universal": "sha256:08ca4c35b682d6f09a77c3b192734c3c9b956aef665c6004cc0c8a14852181a1",
+    "project": "sha256:ee8a0ffe8918924d7a4f6eb607eed0d50f3a730540a87a3529f27898b5143c07",
+    "shipped": "sha256:ee8a0ffe8918924d7a4f6eb607eed0d50f3a730540a87a3529f27898b5143c07",
+    "recovery": "sha256:d510fbcca7aa60b080e0eda0d7df87bbdffd34c07d01ca6ab4afcf4788541cdf"
+  },
+  "suiteHash": "0845da27b28df83958a1505e50e2d617bcf6220996aba534ac34eec23d64baa6",
+  "privateFiles": {
+    "author-cases.json": "3eabdd89369ba58ed563bf8a2be2a40a0c19a708b05ba955003c9c01f4c88dcb",
+    "qualified.json": "f9fa1814fbd573f739a170aa803fc6fb2f3ab039b2e810580709bf6bc6e904fc",
+    "keys.json": "fc94b898ec538a41525110d792fd6f930fd1e1546d87d62039ca6eda43fac4bf"
+  },
+  "methods": {
+    "coordinator": "2e7ca48ad016cfa1258f0cecdfab0200eed791be80fa36730ed353732f70fc03",
+    "job": "683a275ef63731ea48a2bd63f2849507d64d9e07f60d99baff1f15d92703fce0",
+    "pi-host": "402621fc6d7502d6b82627c5c141cec4fd776750e978813199f7ccca4a2f0348",
+    "meter": "224f4704bb223683026f80f9fb1af67bc5b0d712aec2309778cbfa7548f83b14",
+    "freeze": "7450274a1759573a69ec9c7cbd5b13798786ff3aa81c5d4229603290c13d3ab6",
+    "paired-entry": "aa1780cfdf594280633c51881c50601a2f91b200f8acf7cba91c27a4d6449b9b",
+    "launch": "7ee2c1fccfcfd23fe1d8349c13b807ce1ed6e51cda646728e9b97defd627e393",
+    "detached": "2b8df819e2ffe1bbdaf205fd1b9429c3a726b96f3e8afb023d37cd691160eac8",
+    "qualify": "883aad44ccc37037c11fafa3d3fb94b12a078efca758e7ba3f7ca5661c18fd55",
+    "smoke": "7aa30f9c5a221bb18781d1762eef690786d6673307ff6c57a9d4cea9c308ca01",
+    "replay": "4ebf1abd1d3678fa11849102a1002807ca4b4b6eb2877213d36a82840eceb903"
+  },
+  "reportRubric": "456e0e9cf9a74cdcefa6f838949716d2135a413495b5aedf64b6dc6143c5704f",
+  "companion": "f3b86733d4ff3154f34ae3c1d2c15dec44cdbbd543599c930831fbabcff7134d"
+}

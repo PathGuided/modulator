@@ -9,6 +9,8 @@
 
 **Keep the defaults unchanged.** The most promising wording also produced inaccurate explanations. In 21 of Ember’s 32 successful sessions with the revised reminder, the final answer attributed instructions to a manifest that contained no instructions.
 
+The [fixed-instruction study](recovery-study.md) asks a different question. With the same AGENTS.md in every project, did another reminder after a stale lock improve the outcome? Neither model showed an execution benefit on balance.
+
 ## What worked and where
 
 The [earlier runner study](../../../trials/stack-replications.md) found ten corrections on Ember and one recovered cutoff on Flash. This study used the same wording in a real Pi session. It asked whether the agent would read local policy and execute the right check or stop for the right reason.
