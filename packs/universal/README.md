@@ -50,7 +50,7 @@ The `frontier` [model group](../README.md#model-exclusions) excludes these rules
 
 ## Rules that are off by default
 
-`verify-after-edit` and `inspect-diff` can add a step before a finish. To turn one on for a repository, add it to `.modulator/pack.json`, then [stamp, approve and check the pack](#stamp-and-approve-a-pack). Both work in Pi and `dsh`. In OpenCode they stop activation, because OpenCode cannot refuse a finish.
+`verify-after-edit` and `inspect-diff` can add a step before a finish. To turn one on for a repository, add it to `.modulator/pack.json`, then [stamp, approve and check the pack](#stamp-and-approve-a-pack). Both work in Pi, `dsh` and OpenCode from 2.6.7. In earlier OpenCode versions they stop activation, because those versions cannot refuse a finish.
 
 ### Turn on `verify-after-edit`
 

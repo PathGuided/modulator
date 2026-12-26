@@ -6,7 +6,7 @@ Use `flutter-strict` when maintainers expect a local package-wide check after pr
 
 ## Enable the pack
 
-This profile requires a host that supports `refuse_finish`. Both [OpenCode adapters](../../../docs/adapters/opencode-adapter.md#bundled-pack-compatibility) lack that capability. Select the [advisory Flutter pack](../../../docs/mobile-signals.md) there.
+This profile requires a host that supports `refuse_finish`. [OpenCode](../../../docs/adapters/opencode-adapter.md#opencode-2x) has that capability from 2.6.7. On earlier versions, select the [advisory Flutter pack](../../../docs/mobile-signals.md).
 
 From the checkout root, inspect the rule with `modulator explain --stack flutter-strict`. To enable it for a host, set `MODULATOR_STACK=flutter-strict` before starting that host. Explicit stack selection replaces automatic discovery, so include other desired stacks in the comma-separated list. A Flutter dependency alone never enables this finish check.
 

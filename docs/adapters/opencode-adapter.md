@@ -27,7 +27,7 @@ Capability flags come from headless runtime verification on OpenCode `1.18.31` (
 
 **Replies cut off at the output limit:** OpenCode ends the run when a reply reaches the output limit before it calls a tool. The plugin cannot ask the model to continue, as Modulator does in Pi, because no hook can hold the run open.
 
-**Check a finished build:** the plugin cannot hold a finish, so it has no witness check. Run it yourself after the build, on OpenCode 1.x or 2.x:
+**Check a finished build:** the plugin has no witness check. Run it yourself after the build, on OpenCode 1.x or 2.x:
 
 ```sh
 modulator witness --spec spec.md --model provider/model
