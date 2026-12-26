@@ -87,7 +87,7 @@
       "elapsedMs": 487519
     }
   ],
-  "finding": "Inverting specification order to happy-path-first dropped direct baseline passes from 95.8% to 42.5% (17/40 across 120 calls, $0.078114). SCR condition tables advanced on DeepSeek V4.1 Flash 1214 (6/10 vs 4/10 prose-checklist and 4/10 direct, -19.2% cost per pass vs checklist), but lost passes relative to prose-checklist on Muse Ember 1.1, HY4.1 Flash, and Mistral 5 Nano.",
+  "finding": "Direct synthesis passed 17/40 (42.5%) on fresh happy-path-first tasks across four routes. The earlier 95.8% baseline used different tasks, so the effect of clause order alone is unknown. SCR condition tables advanced on DeepSeek V4.1 Flash 1214 (6/10 vs 4/10 prose-checklist and 4/10 direct, -19.2% cost per pass vs checklist), but lost passes relative to prose-checklist on Muse Ember 1.1, HY4.1 Flash, and Mistral 5 Nano.",
   "next": "Replicate parnas-table on DeepSeek V4.1 Flash 1214 in multi-file build tasks with inverted or scattered override clauses; retire parnas-table on Ember 1.1, HY4.1 Flash, and Mistral 5 Nano.",
   "byModel": {
     "meta/muse-ember-1.1": {
@@ -98,7 +98,7 @@
     "tencent/hy4.1-flash": {
       "decision": "retire",
       "finding": "Prose-checklist lifted HY4.1 Flash from 3/10 direct to 4/10 (1353/1400 collisions), while parnas-table fell back to 3/10 (+2 valid gains on blood-bank-crossmatch and aircraft-deicing-holdover outweighed by 3 losses and 1233/1400 collisions).",
-      "next": "Retire parnas-table for HY4.1 Flash due to row-compression omissions on 5-clause state machines."
+      "next": "Retire parnas-table for HY4.1 Flash on this task set after a net loss of one pass against the checklist."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
@@ -107,8 +107,8 @@
     },
     "mistralai/mistral-5-nano": {
       "decision": "retire",
-      "finding": "Both direct and prose-checklist passed 6/10 (1379/1400 and 1378/1400 collisions), whereas parnas-table dropped to 5/10 due to a 24,000-token reasoning cutoff on subsea-blowout-preventer at +78.9% higher cost per pass than prose-checklist.",
-      "next": "Retire parnas-table for Mistral 5 Nano, whose mandatory internal reasoning already resolves precedence without externalized SCR tables."
+      "finding": "Direct and prose-checklist each passed 6/10. The table passed 5/10, losing pacemaker-blanking-gate at 78.9% higher cost per pass than the checklist. Its 24,000-token cutoff was on subsea-blowout-preventer, which both baselines failed.",
+      "next": "Retire parnas-table for Mistral 5 Nano on this task set."
     }
   }
 }

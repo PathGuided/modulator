@@ -87,7 +87,7 @@
       "elapsedMs": 518940
     }
   ],
-  "finding": "Across 144 calls ($0.096146, zero cutoffs), 1-way feature vectors passed at 87.5%-96.9% while 2-way+ collision vectors passed at only 35.9%-41.6%, confirming feature-interaction dominance; however, unverified pre-code pairwise matrices did not beat single-factor traces (14/48 vs 15/48 passes) and caused two task regressions on HY4.1 Flash despite +90 more sub-vector collision passes.",
+  "finding": "Pairwise traces passed 14/48 tasks against 15/48 for single-factor traces across 144 calls ($0.096146, zero cutoffs). Pass rates were 87.5%–96.9% on the 1-way suite and 35.9%–41.6% on the collision suite. Unspecified reply and state fields, sequence length and unverified interaction counts limit interpretation of this gap.",
   "next": "Pair t=2 covering array generation with executable test execution during a tool-enabled build/repair turn rather than unverified mental pre-code prediction.",
   "byModel": {
     "meta/muse-ember-1.1": {
@@ -97,12 +97,12 @@
     },
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "Dropped from 4/12 in direct and single-factor-trace to 2/12 in pairwise-covering-trace (0 gains, 2 losses on delegation-acl and cache-singleflight), even though sub-vector collision accuracy rose from 612/1699 to 702/1699; self-authored pairwise predictions without an oracle encoded misread corner cases into previously passing engines.",
+      "finding": "Dropped from 4/12 in direct and single-factor-trace to 2/12 in pairwise-covering-trace (0 gains, 2 losses on delegation-acl and cache-singleflight), even though sub-vector collision accuracy rose from 612/1699 to 702/1699. The counts do not identify the cause of the regressions.",
       "next": "Retire unverified pre-code pairwise mental tracing on HY4.1 Flash; require runtime execution before mutating implementation logic."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Both single-factor-trace and pairwise-covering-trace improved over direct (4/12 vs 3/12, rescuing delegation-acl), with 0 net gains between the two trace controls, -3.5% cost per pass, and 1 invalid syntax output on saga-orchestrator.",
+      "finding": "Both single-factor-trace and pairwise-covering-trace improved over direct (4/12 vs 3/12, rescuing delegation-acl), with 0 net gains between the two trace controls, -3.5% cost per pass, and 1 missing target function on saga-orchestrator.",
       "next": "Test executable t=2 covering tests in a multi-turn coding loop on DeepSeek V4.1 Flash."
     },
     "mistralai/mistral-5-nano": {

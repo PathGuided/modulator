@@ -10,7 +10,7 @@ We predict `pairwise-covering-trace` will increase full-suite pass rates and 2-w
 
 ## Result
 
-**Hold on Muse Ember 1.1, DeepSeek V4.1 Flash 1214, and Mistral 5 Nano; retire unverified pre-code pairwise tracing on Tencent HY4.1 Flash.** Across 144 pinned OpenRouter calls costing $0.096146 ([plan](trials/combinatorial-covering-traces/plan.json), [result](trials/combinatorial-covering-traces/result.json), [observations](trials/combinatorial-covering-traces/observations.json)), zero length cutoffs occurred. The sub-vector telemetry confirmed the underlying fault-interaction asymmetry across every model and arm—1-way sequences passed at **87.5%–96.9%**, whereas 2-way+ collision sequences passed at **35.9%–41.6%**—but forcing the model to predict 2-way collision outcomes *in prose without an executable oracle* did not surpass `single-factor-trace` overall (14/48 versus 15/48 full-task passes).
+**Hold on Muse Ember 1.1, DeepSeek V4.1 Flash 1214, and Mistral 5 Nano; retire unverified pre-code pairwise tracing on Tencent HY4.1 Flash.** Across 144 pinned OpenRouter calls costing $0.096146 ([plan](trials/combinatorial-covering-traces/plan.json), [result](trials/combinatorial-covering-traces/result.json), [observations](trials/combinatorial-covering-traces/observations.json)), zero length cutoffs occurred. The pairwise arm passed **14/48** tasks overall against **15/48** for the single-factor control. Across model and arm combinations, pass rates were **87.5%–96.9%** on the sequences labeled 1-way and **35.9%–41.6%** on those labeled 2-way+.
 
 | Route | `direct` | `single-factor-trace` (control) | `pairwise-covering-trace` | Paired gains / losses vs control | 1-way vectors (`control` → `pairwise`) | 2-way+ collision vectors (`control` → `pairwise`) | Cost / pass (`control` → `pairwise`) | Verdict |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -19,12 +19,17 @@ We predict `pairwise-covering-trace` will increase full-suite pass rates and 2-w
 | DeepSeek V4.1 Flash 1214 | 3/12 ($0.0044) | 4/12 ($0.0056) | 4/12 ($0.0054) | +0 / −0 | 31/32 → 28/32 | 707/1699 → 610/1699 | $0.00141 → $0.00136 (−3.5%) | **hold** |
 | Mistral 5 Nano | 4/12 ($0.0064) | 3/12 ($0.0158) | 4/12 ($0.0189) | +1 / −0 | 31/32 → 31/32 | 705/1699 → 707/1699 | $0.00527 → $0.00471 (−10.5%) | **hold** |
 
-### Diagnostic findings
+### Paired task outcomes
 
-1. **Self-predicted collision tables cut both ways without runtime execution.** On HY4.1 Flash, `pairwise-covering-trace` raised aggregate 2-way+ collision sequence passes from 612/1699 (36.0%) to 702/1699 (41.3%, +90 sequences) and 1-way passes from 28/32 to 31/32, yet lost two previously passing engines (`delegation-acl` and `cache-singleflight`). Confirming the predicted harm, when a non-reasoning pass resolves a subtle 2-way intersection incorrectly in its pre-code table, it faithfully translates that faulty cell into the code.
-2. **Active trace controls isolate structure from mere pre-code deliberation.** On DeepSeek V4.1 Flash, writing *either* 6-scenario trace rescued `delegation-acl` relative to `direct` (3/12 → 4/12), showing that the gain came from pre-code scenario enumeration rather than pairwise structure; `pairwise-covering-trace` also incurred one invalid syntax output (`I`) on `saga-orchestrator`. On Mistral 5 Nano, `single-factor-trace` regressed on `cache-singleflight` (4/12 → 3/12) while `pairwise-covering-trace` recovered it (4/12), short of the registered two-gain advancement threshold and at 2.92× the cost of `direct`.
+- On HY4.1 Flash, the pairwise arm passed 90 more collision sequences (612 to 702) and three more 1-way sequences (28 to 31) than the control. It lost two full tasks, `delegation-acl` and `cache-singleflight`. A single mismatch fails a task regardless of gains elsewhere.
+- On DeepSeek V4.1 Flash, both traces gained `delegation-acl` over direct synthesis (3/12 to 4/12). The pairwise response for `saga-orchestrator` lacked the target function (`missing_target_fn`).
+- On Mistral 5 Nano, the pairwise arm recovered `cache-singleflight` against the control (3/12 to 4/12), matching direct synthesis at 2.92 times its cost. One gain fell short of the registered two-gain threshold.
 
 ### Limitations & next step
+
+The [generator](cases.mjs) adds long random command sequences to the collision suite without checking how many features interact. More steps also give more opportunities for a mismatch. These rates describe the two suites. They cannot establish how often a feature interaction caused a failure.
+
+The [grader](screen.mjs) compares complete state and reply objects. For example, the saga oracle expects `{ fp, replyBase }` for replay records and the FX oracle expects both `settledDeficit` and `closeOutOnly` in a successful `POST_COLLAT` reply. The specifications omit those details. Seven tasks with rejection replies omit the required `code` key from their prompts. All seven failed on every route and arm. The recorded counts cannot distinguish a representation mismatch from a logic error or show how a trace influenced the code. A replication should specify the graded fields and verify which features each sequence exercises.
 
 Each task evaluates single-turn synthesis of a self-contained stateful engine (~144 multi-step sequences per task) at each endpoint's minimum supported thinking level (`minimal` for Meta and Mistral, `none` for Tencent and DeepSeek) with `repeats = 1` at temperature 0.2. Because mental $t=2$ resolution without an oracle risks encoding wrong collision assumptions, the constructive follow-up is to test $t=2$ covering-array generation inside an **executable test-and-repair turn** where candidate assertions are checked against runtime behavior rather than trusted unverified before coding.
 

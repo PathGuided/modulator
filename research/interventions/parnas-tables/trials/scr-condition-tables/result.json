@@ -87,7 +87,7 @@
       "elapsedMs": 426094
     }
   ],
-  "finding": "Across 144 calls ($0.065894, zero cutoffs), specifications whose paragraphs already ordered high-priority safety latches ahead of defaults reached near-ceiling in direct synthesis (46/48 passes), leaving insufficient headroom to reach >=2 net gains; prose-checklist lost one pass on DeepSeek (45/48) that parnas-table recovered (46/48) at higher output cost.",
+  "finding": "Across 144 calls ($0.065894, zero cutoffs), specifications whose paragraphs already ordered high-priority safety latches ahead of defaults reached near-ceiling in direct synthesis (46/48 passes), and no route reached two net gains over the checklist. The checklist lost one pass on DeepSeek (45/48 overall) that the table recovered (46/48) at higher output cost.",
   "next": "Run a prospective follow-up trial on happy-path-first specifications where normal operations precede cross-cutting override and invariant paragraphs without top-down precedence cues.",
   "byModel": {
     "meta/muse-ember-1.1": {

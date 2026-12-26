@@ -10,10 +10,10 @@ We predict `parnas-table` will outperform `prose-checklist` on 2-way and 3-way r
 
 ## Results
 
-We ran two prospective paired trials totaling **264 pinned OpenRouter calls ($0.144008)**. Together they isolate *when* SCR condition tables help and *which* model endpoint benefits:
+We ran two prospective paired trials totaling **264 pinned OpenRouter calls ($0.144008)**. Each trial compares the three arms on the same tasks. The second trial changed both the tasks and clause order, so their separate effects on baseline accuracy remain unknown.
 
-1. **Top-down guard-first prose (`scr-condition-tables`, 144 calls, $0.065894, 0 cutoffs):** When specifications already list high-priority terminal/fault latches in the opening paragraphs and normal defaults last ([cases.mjs](cases.mjs)), `direct` synthesis passed **46/48 (95.8%)**, leaving no room to satisfy the two-gain threshold (**hold** across all four models).
-2. **Happy-path-first prose (`inverted-clause-precedence`, 120 calls, $0.078114, 1 cutoff):** When fresh specifications present normal operations first, cross-cutting counters second, and top-priority emergency latches in the final paragraphs ([cases-inverted.mjs](cases-inverted.mjs)), `direct` accuracy dropped from **95.8% to 42.5% (17/40)**. On these inverted specifications, **DeepSeek V4.1 Flash 1214 advanced** (`4/10` `direct` → `4/10` `prose-checklist` → **`6/10` `parnas-table`**, **−19.2% cost per pass** vs `prose-checklist`), whereas **Muse Ember 1.1, HY4.1 Flash, and Mistral 5 Nano retired `parnas-table`** in favor of `prose-checklist` or `direct`.
+1. **Top-down guard-first prose (`scr-condition-tables`, 144 calls, $0.065894, 0 cutoffs):** When specifications already list high-priority terminal/fault latches in the opening paragraphs and normal defaults last ([cases.mjs](cases.mjs)), `direct` synthesis passed **46/48 (95.8%)**, and no model gained two passes over the checklist (**hold** across all four models).
+2. **Happy-path-first prose (`inverted-clause-precedence`, 120 calls, $0.078114, 1 cutoff):** When fresh specifications present normal operations first, cross-cutting counters second, and top-priority emergency latches in the final paragraphs ([cases-inverted.mjs](cases-inverted.mjs)), `direct` accuracy was **42.5% (17/40)**. On these inverted specifications, **DeepSeek V4.1 Flash 1214 advanced** (`4/10` `direct` → `4/10` `prose-checklist` → **`6/10` `parnas-table`**, **−19.2% cost per pass** vs `prose-checklist`), whereas **Muse Ember 1.1, HY4.1 Flash, and Mistral 5 Nano retired `parnas-table`** in favor of `prose-checklist` or `direct`.
 
 ### Trial 1: Guard-first specifications ([`scr-condition-tables`](trials/scr-condition-tables/result.json))
 
@@ -24,7 +24,7 @@ We ran two prospective paired trials totaling **264 pinned OpenRouter calls ($0.
 | DeepSeek V4.1 Flash 1214 | 11/12 ($0.0027) | 10/12 ($0.0045) | 11/12 ($0.0052) | +1 / −0 | 1571/1715 → 1679/1715 | $0.00045 → $0.00047 (+4.4%) | **hold** |
 | Mistral 5 Nano | 12/12 ($0.0037) | 12/12 ($0.0062) | 12/12 ($0.0151) | +0 / −0 | 1715/1715 → 1715/1715 | $0.00052 → $0.00126 (+144.7%) | **hold** |
 
-In [Trial 1](trials/scr-condition-tables/plan.json), sequential paragraph-to-`if` translation naturally aligned with guard priority on 11 of 12 tasks (the sole shared miss on HY4.1 Flash and DeepSeek was `clearing-margin-gate`, where post-step margin transition rules coupled back to pre-step fee deductions). Notably, `prose-checklist` caused one regression on DeepSeek (`warehouse-agv-zone`, dropping collision accuracy from 1679/1715 to 1571/1715) that `parnas-table` recovered.
+In [Trial 1](trials/scr-condition-tables/plan.json), 11 tasks passed on every route in the direct arm. Only HY4.1 Flash and DeepSeek missed `clearing-margin-gate`. On DeepSeek, the checklist also missed `warehouse-agv-zone`, which the table recovered. Collision passes rose from 1,571/1,715 with the checklist to 1,679/1,715 with the table.
 
 ### Trial 2: Happy-path-first specifications ([`inverted-clause-precedence`](trials/inverted-clause-precedence/result.json))
 
@@ -35,11 +35,15 @@ In [Trial 1](trials/scr-condition-tables/plan.json), sequential paragraph-to-`if
 | DeepSeek V4.1 Flash 1214 | 4/10 ($0.0030) | 4/10 ($0.0044) | **6/10** ($0.0053) | **+3 / −1** | 25/26 → 24/26 | **1324/1400 → 1363/1400** | **$0.00109 → $0.00088 (−19.2%)** | **advance** |
 | Mistral 5 Nano | 6/10 ($0.0073) | 6/10 ($0.0111) | 5/10 ($0.0165) | +0 / −1 | 25/26 → 22/26 | 1378/1400 → 1235/1400 | $0.00184 → $0.00330 (+78.9%) | **retire** |
 
-In [Trial 2](trials/inverted-clause-precedence/plan.json), placing normal operations first exposed sharp endpoint divergence:
-- **Why DeepSeek V4.1 Flash 1214 advances:** At `reasoning: none`, DeepSeek's `direct` pass rate fell to 4/10 (1234/1400 collision vectors, 88.1%). A sequential `prose-checklist` preserved document order and stayed at 4/10 (1324/1400 collisions). Compiling a disjoint-complete `parnas-table` forced override inversion before coding, rescuing `water-lock-sluice`, `customs-bonded-release`, and `aircraft-deicing-holdover` (+3 valid gains against 1 loss on `blood-bank-crossmatch`, 1363/1400 collision vectors = 97.4%) while cutting cost per pass by **19.2%** relative to `prose-checklist`.
-- **Why Ember 1.1, HY4.1 Flash, and Mistral 5 Nano retire `parnas-table`:** Endpoints with mandatory internal `minimal` thinking already perform precedence reordering (`direct` 6/10 on Mistral 5 Nano; `prose-checklist` 5/10 and 98.9% collision accuracy on Ember 1.1). Asking Mistral 5 Nano to also verify a formal SCR table inflated mean output from 2,245–5,400 tokens to >11,000 tokens and caused one 24,000-token cutoff on `subsea-blowout-preventer`. On HY4.1 Flash, compressing five interacting clauses into a `<350`-word table fixed 2 tasks (`blood-bank-crossmatch`, `aircraft-deicing-holdover`) but omitted sub-branches on 3 others.
+In [Trial 2](trials/inverted-clause-precedence/plan.json), the paired results differed by route.
+
+- **DeepSeek V4.1 Flash 1214** passed 4/10 tasks with both `direct` (1,234/1,400 collision sequences) and `prose-checklist` (1,324/1,400). Against the checklist, `parnas-table` gained `water-lock-sluice`, `customs-bonded-release` and `aircraft-deicing-holdover` and lost `blood-bank-crossmatch`. It met the advancement criteria with two net gains and 19.2% lower cost per pass.
+- **Ember 1.1 and HY4.1 Flash** each lost one net pass against the checklist. HY4.1 Flash gained `blood-bank-crossmatch` and `aircraft-deicing-holdover` but lost three other tasks.
+- **Mistral 5 Nano** lost `pacemaker-blanking-gate` against both baselines. Its table response hit the 24,000-token limit on `subsea-blowout-preventer`, which both baselines also failed. Mean output tokens per call were 5,680.5 for direct, 8,802.6 for the checklist and 13,306.3 for the table.
 
 ### Limitations & next step
+
+The [battery task](cases-inverted.mjs#L1105) omits `cellTempC` on the service step. The oracle assumes 25°C even though the specification only gives defaults for booleans. All 12 responses passed 140/140 random sequences and 1/2 simple sequences. The [observations](trials/inverted-clause-precedence/observations.json) give counts without identifying the failed step, so this task cannot establish a precedence error.
 
 Both trials test single-function stateful JavaScript reducers (~143–145 sequences per task) with `repeats = 1` at temperature 0.2 and each route's minimum supported thinking level (`minimal` for Meta/Mistral, `none` for Tencent/DeepSeek). Advance `parnas-table` strictly as a **model-specific profile candidate for DeepSeek V4.1 Flash 1214** on build-stage repository specifications where override rules are scattered across documents, and keep it retired on the other three routes.
 
