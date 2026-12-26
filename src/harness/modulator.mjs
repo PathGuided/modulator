@@ -39,7 +39,7 @@ function reviewEveryBuild(loaded) {
 
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning,
-  fileTools = false, saved = null, selfReview = true,
+  fileTools = false, saved = null, selfReview = true, createReviewWorkspace,
 }) {
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
@@ -69,7 +69,7 @@ export async function startModulator({
   for (const warning of resolution.warnings ?? []) onWarning(warning);
 
   const budgets = resolution.effectiveBudgets.effective;
-  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview });
+  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview, createReviewWorkspace });
   const engine = createEngine({
     modelProfiles: loadModelProfiles('harness', repoPath, registry, process.env, onWarning),
     ...enginePackOptions(discovered, resolution),

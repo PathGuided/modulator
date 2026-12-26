@@ -1014,6 +1014,7 @@ export function createPiAdapter(options = {}) {
             preferWorktree,
             clock,
             reviewRunner,
+            createWorkspace: options.createReviewWorkspace,
           });
         } finally {
           sessionState.activeReviewControllers.delete(reviewController);

@@ -12,7 +12,8 @@ import { readSession } from '../src/harness/saved-session.mjs';
 import {
   buildSecondLookPrompt, changeSnapshot, formatSecondLookMessage, parseSecondLookPicks, specSections,
 } from '../src/harness/second-look.mjs';
-import { REVIEW_AUDIT_GUIDE, runSession } from '../src/harness/session.mjs';
+import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
+import { runSession } from '../src/harness/session.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 

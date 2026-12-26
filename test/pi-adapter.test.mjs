@@ -2146,6 +2146,37 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
   assert.deepEqual(readdirSync(join(scratchDir, 'reviews')), []);
 });
 
+// node --test --test-name-pattern='own review copy' test/pi-adapter.test.mjs
+test('A host can supply its own review copy, and a pass still needs an unchanged build', async (t) => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const seen = [];
+  const review = async change => {
+    const adapter = createPiAdapter({
+      cwd, scratchDir,
+      createReviewWorkspace: () => {
+        const { git } = captureGitObservation(cwd);
+        return {
+          kind: 'git_worktree', workspacePath: '/host/copy', omittedLinks: [], gitDirty: git.dirty,
+          headSha: git.head_sha, diffSha256: git.diff_sha256 ?? null, cleanup: () => seen.push('removed'),
+        };
+      },
+      reviewRunner: async ({ workspacePath }) => {
+        seen.push(workspacePath);
+        change?.();
+        return { verdict: 'pass', findings: [] };
+      },
+    });
+    const controller = createPiHookController({ adapter, engine: reviewEngine(), role: 'build' });
+    await controller.onSessionStart();
+    return (await controller.onFinishAttempt()).accepted;
+  };
+  assert.equal(await review(), true);
+  assert.deepEqual(seen, ['/host/copy', 'removed']);
+  assert.equal(await review(() => writeFileSync(join(cwd, 'late.txt'), 'late')), false);
+  assert.equal(existsSync(join(scratchDir, 'reviews')), false);
+});
+
 // node --test --test-name-pattern='Skipped review' test/pi-adapter.test.mjs
 for (const [name, options, expected] of [
   ['runs over an unread diff', { largeTest: true }, { reviews: 1, notice: null, unresolved: ['inspect-diff'] }],
