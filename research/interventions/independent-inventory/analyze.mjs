@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import {score} from '../../trials/paired.mjs';
 import {sumUsd} from '../../trials/registry.mjs';
-import {tickets,read,truth,applyInventory,requiredKey,routes,candidates} from './screen.mjs';
+import * as manifest from './screen.mjs';
+import * as choices from './choices.mjs';
+import { routes } from './screen.mjs';
 
-const plan = read('plan');
 const pass = row => row.mark==='P';
 const count = (xs,f) => xs.filter(f).length;
-assert.deepEqual(plan.tasks,tickets.map(t=>t.id));
-for (const {id} of tickets) assert.deepEqual(applyInventory(id,requiredKey(id)),truth(id));
 
-function summary(rows) {
+function summary(rows,{truth,candidates},plan) {
   const passes=count(rows,pass);
   const usd=sumUsd(rows);
   const errors=rows.map(r=>r.errors||'').join('');
@@ -32,7 +31,11 @@ function summary(rows) {
     cutoffs:count(rows,r=>r.mark==='C'),invalid:count(rows,r=>r.mark==='I'),flips};
 }
 
-export function analyze(log) {
+export function analyze(log,study=manifest) {
+  const {tickets,read,applyInventory,requiredKey,truth}=study;
+  const plan=read('plan');
+  assert.deepEqual(plan.tasks,tickets.map(t=>t.id));
+  for (const {id} of tickets) assert.deepEqual(applyInventory(id,requiredKey(id)),truth(id));
   const card=score(plan,log);
   const byModel={};
   for(const [model,pin,provider] of Object.values(routes)) {
@@ -46,20 +49,21 @@ export function analyze(log) {
         assert.equal(r.errors,undefined);
         continue;
       }
-      assert.match(r.errors,/^[.AR]{6}$/);
-      assert.equal(pass(r),r.errors==='......');
       const target=truth(r.task);
+      assert.equal(r.errors.length,target.length);
+      assert.match(r.errors,/^[.AR]+$/);
+      assert.equal(pass(r),r.errors==='.'.repeat(target.length));
       for (const [j,c] of [...r.errors].entries()) if(c!=='.') assert.equal(c,target[j]?'R':'A');
       if (r.arm!=='direct') {
-        assert.ok(Number.isInteger(r.classificationErrors)&&r.classificationErrors>=0&&r.classificationErrors<=6);
+        assert.ok(Number.isInteger(r.classificationErrors)&&r.classificationErrors>=0&&r.classificationErrors<=requiredKey(r.task).length);
         if(!r.classificationErrors) assert.ok(pass(r));
       }
     }
     const arm=name=>rows.filter(r=>r.arm===name);
-    const direct=summary(arm('direct'));
+    const direct=summary(arm('direct'),study,plan);
     const compare=name=>{
       const group=arm(name);
-      const report=summary(group);
+      const report=summary(group,study,plan);
       const prior=r=>arm('direct').find(p=>p.task===r.task);
       const gains=count(group,r=>pass(r)&&!pass(prior(r)));
       const losses=count(group,r=>!pass(r)&&pass(prior(r)));
@@ -77,8 +81,8 @@ export function analyze(log) {
   return {...card,byModel,finding:'The primary decision compares a blind inventory with direct review.',
     next:'Check whether the inventory still captures conditional requirements outside the independent membership grammar.'};
 }
-if(import.meta.main) {
-  const result=analyze(read('observations'));
-  assert.deepEqual(result,read('result'));
+if(import.meta.main) for (const study of [manifest,choices]) {
+  const result=analyze(study.read('observations'),study);
+  assert.deepEqual(result,study.read('result'));
   for(const [model,r] of Object.entries(result.byModel)) console.log(model,JSON.stringify(r));
 }
