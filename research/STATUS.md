@@ -20,7 +20,7 @@
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
 | **Total logged trials** | **196** | 27 offline · 90 decision · 66 build · 0 holdout · 13 notes |
-| **Recorded trial spend** | **$29.98** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Recorded trial spend** | **$30.87** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (32)
 
@@ -29,7 +29,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
 | [factorial-grids](interventions/factorial-grids/README.md) | build | 7 (2/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
-| [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/0) | Ember 1.1: advance | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
+| [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/1) | Ember 1.1: advance + retire | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
 | [uv-environment](interventions/uv-environment/README.md) | build | 9 (4/5/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember allowed the approved refreshes, replayed an archived lock and stopped a stale check without losing a pass. |
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
@@ -156,5 +156,5 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [reference-edits/mixed-edits](interventions/reference-edits/trials/mixed-edits/result.json) | build | Ember 1.1: hold (11→11/12); HY4.1 Flash: hold (11→12/12) | $0.02 | Neither model met the registered accuracy or efficiency criteria for mixed edits. |
 | 2026-12-26 | [reference-edits/project-copy](interventions/reference-edits/trials/project-copy/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: hold (12→12/12) | $0.01 | Both tools produced all twelve correct patches on each model. |
 | 2026-12-26 | [risk-ranked-review/top-section-review-ember](interventions/risk-ranked-review/trials/top-section-review-ember/result.json) | build | Ember 1.1: advance (5→9/14) | $1.03 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, agains… |
+| 2026-12-26 | [risk-ranked-review/top-section-review-ember-2](interventions/risk-ranked-review/trials/top-section-review-ember-2/result.json) | build | Ember 1.1: retire (4→4/11) | $0.89 | On eleven rejected builds that no earlier trial had used, a second session that reviews only the section ranked first r… |
 | 2026-12-26 | [ruff-write-mode/ruff-authorization](interventions/ruff-write-mode/trials/ruff-authorization/result.json) | build | Ember 1.1: incomplete; HY4.1 Flash: incomplete | $0.22 | Host sleep interrupted four requests in repeat 2. |
-| 2026-12-26 | [ruff-write-mode/ruff-independent](interventions/ruff-write-mode/trials/ruff-independent/history.md) | build | Ember 1.1: hold (39→39/40); HY4.1 Flash: hold (39→39/40) | $0.17 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
