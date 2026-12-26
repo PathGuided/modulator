@@ -1,0 +1,90 @@
+{
+  "planHash": "0b5ad5842bfbc6aa9f528ae3c1745f21ab2beab652cc0c4a5b43c038b62eccad",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "low",
+      "marks": "PPPPPCPPPCPP",
+      "usd": 0.00917406
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reduced",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00348061
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "low",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00119871
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "reduced",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00136167
+    }
+  ],
+  "observationsHash": "dbf3a2ad444243a034486840541d377d0f4f5e270161685bf7dc7112ed07c2a0",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "usage": [
+        {
+          "arm": "low",
+          "clean": 5,
+          "cleanPassed": 3,
+          "reasoningTokens": 24402,
+          "overCap": [
+            "merge-keys",
+            "caption-source"
+          ]
+        },
+        {
+          "arm": "reduced",
+          "clean": 5,
+          "cleanPassed": 5,
+          "reasoningTokens": 8433,
+          "overCap": []
+        }
+      ],
+      "corrections": 0,
+      "cutoffRecoveries": 2,
+      "invalidRecoveries": 0,
+      "losses": 0,
+      "ratio": 0.3161640901992502,
+      "decision": "advance",
+      "finding": "Lower effort changed passes from 10 to 12 of 12, with 2 cutoff recoveries and 0 losses.",
+      "next": "Repeat on unseen tasks with independent grading."
+    },
+    "mistralai/mistral-5-nano": {
+      "usage": [
+        {
+          "arm": "low",
+          "clean": 5,
+          "cleanPassed": 5,
+          "reasoningTokens": 8504,
+          "overCap": []
+        },
+        {
+          "arm": "reduced",
+          "clean": 5,
+          "cleanPassed": 5,
+          "reasoningTokens": 9864,
+          "overCap": []
+        }
+      ],
+      "corrections": 0,
+      "cutoffRecoveries": 0,
+      "invalidRecoveries": 0,
+      "losses": 0,
+      "ratio": 1.1359461421027606,
+      "decision": "hold",
+      "finding": "Lower effort changed passes from 12 to 12 of 12, with 0 cutoff recoveries and 0 losses.",
+      "next": "Keep the current setting and examine failures on clean and changed inputs separately."
+    }
+  },
+  "finding": "Reduced effort qualified for replication on 1 of 2 routes.",
+  "next": "Retain the workload, effort pair and token cap when selecting follow-ups."
+}

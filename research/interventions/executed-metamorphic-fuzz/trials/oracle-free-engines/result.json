@@ -87,7 +87,7 @@
       "elapsedMs": 214222
     }
   ],
-  "finding": "Across 96 decoupled post-build finish-gate jobs ($0.137226 total, 227 calls, 0 cutoffs across all 64 fuzzing jobs vs 4 cutoffs under hand-unit-gate), executed T.Y. Chen metamorphic relation fuzzing reached 29/32 passes ($0.036189, $0.001248/pass) versus 26/32 for the matched 100-input random-bounds-fuzz active control ($0.036918, $0.001420/pass) and 25/32 for hand-unit-gate ($0.064117, $0.002565/pass), cutting cost per pass by 51.3% against hand unit tests and 12.1% against random bounds fuzzing with zero Call-3 false-alarm spoils (0/29 vs 1/25 on random-bounds-fuzz and 3/27 on hand-unit-gate). Counterfactual Call-1 grading also revealed two boundary conditions: Call-1 sampling variance at temperature 0.2 contributed 1 of Mistral's +2 gains (with 0 F->P Call-3 rescues under metamorphic-relation-fuzz), and self-consistent specification omissions (DeepSeek's refusal to refuel after arriving at dst on station-entryfee-refueling-path) satisfy MR1/MR2/MR3 identically and escape relational fuzzing.",
+  "finding": "Metamorphic fuzzing passed 29/32 jobs, random bounds checks 26/32 and hand-written tests 25/32. Across 96 jobs (227 calls, $0.137226), metamorphic fuzzing cost 51.3% less per pass than hand-written tests and 12.1% less than bounds checks. It retained all 29 passing drafts and rescued none. Bounds checks and hand-written tests each lost one passing draft on Call 3. Hand-written tests lost two more on Call 2. Independent drafts limit causal comparisons.",
   "next": "Advance Mistral 5 Nano (+2/-0 F->P valid gains over random-bounds-fuzz at 0.88x cost/pass, promising status) to a shared-Call-1 holdout replication isolating Call-3 rescue vs zero-spoilage retention; hold Ember 1.1 (8/8 ceiling), HY4.1 Flash (+1/-0 at 0.83x cost/pass), and DeepSeek V4.1 (7/8 tie at 0.88x cost/pass).",
   "byModel": {
     "meta/muse-ember-1.1": {
@@ -102,12 +102,12 @@
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Tied random-bounds-fuzz at 7/8 passes (+0/-0) while lowering cost per pass by 12.4% ($0.002253 -> $0.001974, 0.88x) and beating hand-unit-gate (6/8, 2 Call-2 manual-arithmetic length cutoffs, $0.003803/pass) by +1/-0 at 0.52x cost/pass. Across all three arms, DeepSeek's lone failure (station-entryfee-refueling-path, 25/120 hidden misses) omitted refueling at dst after road arrival—a self-consistent sub-specification that satisfies MR1, MR2, and MR3.",
-      "next": "Hold; combine relational metamorphic fuzzing with boundary-clause unit witnesses targeting terminal-node actions."
+      "finding": "Tied random bounds at 7/8 with 12.4% lower cost per pass. Hand-written tests scored 6/8 with two Call-2 cutoffs. All three initial refueling drafts missed 25/120 cases. The reference allows purchases at the destination to meet the arrival minimum. The wording leaves that interpretation open.",
+      "next": "Hold. Clarify whether the arrival minimum applies before refueling at the destination and include an example that distinguishes the two interpretations."
     },
     "mistralai/mistral-5-nano": {
       "decision": "advance",
-      "finding": "Reached 8/8 (100%, 0 cutoffs, 0 false alarms, $0.001018/pass) versus 6/8 under random-bounds-fuzz (+2/-0 F->P valid gains across desk-switch-arbitrage-walk and cloud-lease-breakfee-cover at 0.88x cost/pass -> promising status) and 7/8 under hand-unit-gate (1 cutoff, $0.001785/pass). Counterfactual Call-1 grading shows 1 gain prevented random-bounds-fuzz's analytical-bound false-alarm spoilage on desk-switch-arbitrage-walk (Call 1 P -> Call 3 F), while the second reflected Call-1 sampling variance (8/8 vs 6/8 Call-1 passes at temperature 0.2).",
+      "finding": "Metamorphic fuzzing scored 8/8 versus 6/8 for bounds checks at 0.88x cost per pass. The bounds arm lost a passing desk-switch-arbitrage-walk draft on Call 3 and started with a failing cloud-lease-breakfee-cover draft. The metamorphic arm passed both on Call 1.",
       "next": "Advance to an independent holdout trial sharing identical frozen Call-1 drafts across arms to isolate Call-3 rescue rate from Call-1 sampling variance before runtime profile installation."
     }
   }
