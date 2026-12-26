@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { checkStudy, assessModels } from './decisions.mjs';
 import { readAgentHistory } from './agent-history.mjs';
+import { fixedInstructions } from './agent-instructions.mjs';
 
 export const digest = plan => createHash('sha256').update(JSON.stringify(plan)).digest('hex');
 const present = s => typeof s === 'string' && s.trim().length > 0;
@@ -56,6 +57,7 @@ export function checkPlan(plan) {
       'Invalid interrupted repeat');
   }
   checkStudy(plan);
+  fixedInstructions(plan);
 }
 
 // One character per assigned outcome, including invalid answers and cutoffs.
@@ -83,6 +85,7 @@ export function summarize(plan, result) {
   const size = plan.tasks.length * plan.repeats;
   const scores = result.scores;
   valid(Array.isArray(scores) && scores.length === plan.models.length * Object.keys(plan.arms).length, 'Incomplete scorecard');
+  fixedInstructions(plan, result);
   const timed = scores.some(row => Object.hasOwn(row, 'elapsedMs'));
   const comparisons = [];
   for (const model of plan.models) {
