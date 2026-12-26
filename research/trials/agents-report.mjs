@@ -84,6 +84,7 @@ function browse({ topics, rules, studies }) {
   const modelName = s => s.split('/').at(-1);
   const trialName = s => s.key.split('/').at(-1);
   const classes = { U: 'Universal candidate', T: 'Stack', O: 'Opinion', P: 'Project policy' };
+  const topicSearch = topics.some(t => t.placement) ? 'Topic, layer or rule' : 'Topic or trial';
   const catalog = new Map(topics.map(t => [t.id, t]));
   const all = studies.filter(s => s.scope === 'all-stack');
   const groups = ['Build results', 'Decision trials', 'Other trials', 'Group only', 'No trial linked', 'Existing controls', 'Unmapped'];
@@ -104,7 +105,8 @@ function browse({ topics, rules, studies }) {
     const source = entries.filter(e => e.rule.topic?.source === 'catalog' && e.rule.topic.cue === topic.id);
     const related = studies.filter(s => s.topics?.includes(topic.id));
     const rows = studies.filter(s => related.includes(s) || source.some(e => e.rows.includes(s)));
-    const linked = entries.filter(e => source.includes(e) || related.some(s => e.rows.includes(s)));
+    const linked = entries.filter(e => source.includes(e) || related.some(s => e.rows.includes(s)) ||
+      topic.placement?.rules.includes(e.rule.id));
     return { topic, group: classes[topic.class], stack: topic.technology, linked, rows };
   }).sort((a, b) => Object.keys(classes).indexOf(a.topic.class) - Object.keys(classes).indexOf(b.topic.class) ||
     b.rows.length - a.rows.length);
@@ -129,7 +131,7 @@ function browse({ topics, rules, studies }) {
     document.body.dataset.view = view;
     document.body.classList.remove('reading');
     for (const tab of document.querySelectorAll('nav button')) tab.setAttribute('aria-pressed', tab.value === view);
-    query.placeholder = view === 'topics' ? 'Topic or trial' : 'Rule or trial';
+    query.placeholder = view === 'topics' ? topicSearch : 'Rule or trial';
     const rows = view === 'topics' ? topicsIndex : entries;
     const stacks = rows.flatMap(r => [r.stack, ...(r.linked || []).map(e => e.stack)]).filter(Boolean);
     options(stack, 'All stacks', stacks.sort((a, b) => a.localeCompare(b)));
@@ -176,8 +178,10 @@ function browse({ topics, rules, studies }) {
       if (filtering && !rows.length) continue;
       const group = rule ? coverage(rule, rows) : entry.group;
       if (scope.value && group !== scope.value) continue;
+      const placement = topic?.placement;
       const fields = rule ? [rule.id, rule.pack, rule.topic?.cue, rule.description, rule.tell, rule.refuse]
-        : [topic.id, topic.hypothesis, topic.proposed_check];
+        : [topic.id, topic.hypothesis, topic.proposed_check, placement?.layer, placement?.local,
+          placement?.contribution, ...(placement?.rules || []), ...linked.map(e => e.rule.id)];
       const trials = rows.flatMap(s => [s.key, s.control, s.candidate, s.hypothesis, s.mechanism,
         ...(s.topics || []), ...s.rules, ...s.models.flatMap(m => [m.finding, m.next])]);
       if (search([entry.stack, group, ...fields, ...trials])) matches.push({ ...entry, linked, group, visible: rows });
@@ -230,6 +234,8 @@ function browse({ topics, rules, studies }) {
     }
   }
 
+  const proposed = topic => note('Proposed check · ', topic.event, ' · ', topic.action);
+
   function ruleDetails({ rule, stack: technology, visible: chosen }) {
     const { topic, id, when, pack, delivery } = rule;
     const origin = topic?.source === 'existing' ? 'Existing control'
@@ -245,7 +251,8 @@ function browse({ topics, rules, studies }) {
         delivery.otherReminders ? count(delivery.otherReminders, 'other reminder') + ' remained. ' : null,
         link(delivery.source, 'Offline check')) : null,
       topic ? note('Source topic') : null, topic ? paragraph(cue?.hypothesis || topic.cue) : null,
-      cue ? paragraph(cue.proposed_check) : null, link('packs/stack/' + pack + '/pack.json', 'Pack definition'));
+      cue ? proposed(cue) : null, cue ? paragraph(cue.proposed_check) : null,
+      link('packs/stack/' + pack + '/pack.json', 'Pack definition'));
     const individual = chosen.filter(s => s.scope === 'rule');
     const message = !individual.length ? chosen.length
       ? 'Only group results are available here. They cannot establish the effect of this rule alone.'
@@ -254,17 +261,30 @@ function browse({ topics, rules, studies }) {
     details.open = !chosen.length;
     return [
       node('div', 'meta', note(technology, ' / ', id), note(origin + match)),
-      node('h2', '', rule.description), details, message ? paragraph(message) : null,
+      node('h2', '', rule.description),
+      note('Stack rule · ', when.event, ' · ', rule.refuse ? 'Tell and hold completion if ignored' : 'Tell'),
+      details, message ? paragraph(message) : null,
       chosen.length ? historyPanel(chosen) : null,
     ];
   }
 
   function topicDetails({ topic, linked, visible }) {
+    const { placement } = topic;
+    // Placement can reference rules outside the trial history, including non-stack rules.
+    const ids = new Set([...(placement?.rules || []), ...linked.map(e => e.rule.id)]);
+    const related = [];
+    for (const id of ids) {
+      const entry = entries.find(e => e.rule.id === id);
+      if (!entry) related.push(text(id));
+      else if (!stack.value || stack.value === entry.stack) related.push(button(() => openView('rules', entry), id, ' →'));
+    }
     return [note([classes[topic.class], topic.technology, topic.id].filter(Boolean).join(' / ')),
-      node('h2', '', topic.hypothesis), note([topic.event, topic.action].join(' · ')),
-      paragraph(topic.proposed_check),
-      linked.length ? node('div', 'related', note('Related rules'),
-        ...linked.map(e => button(() => openView('rules', e), e.rule.id, ' →'))) : null,
+      node('h2', '', topic.hypothesis), proposed(topic), paragraph(topic.proposed_check),
+      placement ? heading('Suggested placement · ' + title(placement.layer)) : null,
+      placement ? node('dl', 'placement',
+        node('dt', '', 'Project or user'), node('dd', '', placement.local),
+        node('dt', '', 'Modulator'), node('dd', '', placement.contribution)) : null,
+      related.length ? node('div', 'related', note('Related rules'), ...related) : null,
       visible.length ? historyPanel(visible) : paragraph('No trial in this export is linked to this topic.'),
       link('research/behavior/catalog.tsv', 'Topic catalog')];
   }
@@ -326,9 +346,19 @@ function browse({ topics, rules, studies }) {
       view === 'topics' && s.scope === 'rule' ? paragraph('Single-rule trial for ', s.rules[0], '.') : null,
       node('div', 'comparison', text(note('Control'), s.control), text('→'), text(note('Candidate'), s.candidate)),
     ];
+    const keys = new Set([...Object.keys(s.arms || {}), ...s.models.flatMap(m => (m.arms || []).map(a => a.arm))]);
+    if (s.incremental) {
+      sections.push(paragraph(s.kind === 'scored' ? 'AGENTS.md stayed the same. ' : 'The plan specifies identical AGENTS.md. ',
+        'Only one Modulator rule varies between ', node('code', '', s.incremental.base),
+        ' and ', node('code', '', s.incremental.candidate), '.'));
+      if (s.projectInstructions) sections.push(node('blockquote', 'instructions', s.projectInstructions));
+    } else if (keys.has('static')) {
+      sections.push(paragraph('AGENTS.md is a separate condition. ',
+        'The added benefit of this rule with identical project instructions remains untested here.'));
+    }
     if (s.mechanism || s.hypothesis || s.trigger) sections.push(disclosure('What changed',
       paragraph(s.mechanism), note('Hypothesis'), paragraph(s.hypothesis), note('Trigger'), paragraph(s.trigger)));
-    const arms = conditions(s);
+    const arms = conditions(s, keys);
     if (arms) sections.push(arms);
     const first = s.models[0];
     const shared = s.models.length > 1 && s.models.every(m => m.finding === first.finding && m.next === first.next);
@@ -349,8 +379,7 @@ function browse({ topics, rules, studies }) {
     return sections;
   }
 
-  function conditions(s) {
-    const keys = new Set([...Object.keys(s.arms || {}), ...s.models.flatMap(m => (m.arms || []).map(a => a.arm))]);
+  function conditions(s, keys) {
     if (!keys.size) return;
     const table = node('table', '');
     table.append(node('thead', '', node('tr', '', ...['Condition', ...s.models.map(m => modelName(m.model))].map(h => node('th', '', h)))));
@@ -365,7 +394,7 @@ function browse({ topics, rules, studies }) {
       const message = s.arms?.[key];
       rows.push({ key, label, arms });
       control.add(new Option(label, key));
-      if (typeof message === 'string') messages.push(note(label), paragraph(message || 'No message'));
+      if (typeof message === 'string') messages.push(note(label), paragraph(message || (s.incremental ? 'No message from the target rule' : 'No message')));
     }
     table.append(body);
     if (!s.models.some(m => m.arms?.length)) return disclosure('Planned wording', ...messages);
@@ -523,6 +552,10 @@ article { padding: 22px 0 80px clamp(24px, 3.4vw, 52px) }
 .meta { justify-content: space-between; flex-wrap: wrap; gap: 0 8px }
 .meta a { white-space: nowrap }
 .meta small:first-child { color: var(--accent); font-weight: 600 }
+.placement { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 10px 0 }
+.placement dt { color: var(--muted); font-size: 13px; font-weight: 600; padding-top: 2px }
+.placement dd { margin: 0; max-width: 78ch }
+.related > span { font-size: 14px }
 .history { margin: 9px 0 }
 .row { display: grid; width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: center;
   border-bottom: 1px solid var(--line); padding: 7px 12px; color: var(--ink); font-size: 14px; font-weight: 450 }
@@ -538,6 +571,7 @@ article { padding: 22px 0 80px clamp(24px, 3.4vw, 52px) }
 .study > .meta:has(a) + small { margin-top: -6px }
 .comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3%; align-items: start; padding: 15px 0 12px; font-size: 16px; font-weight: 600 }
 .comparison > :nth-child(2) { color: var(--muted); padding-top: 18px }
+.instructions { border-left: 3px solid var(--line); margin: 0 0 14px; padding-left: 12px; white-space: pre-wrap; font-size: 14px; max-width: 88ch }
 .study > details { border-top: 1px solid var(--line) }
 .study > details[open] { padding-bottom: 8px }
 .finding { border-top: 1px solid var(--line); padding: 15px 0 7px }
@@ -588,6 +622,8 @@ table ~ p { font-size: 13px; color: var(--muted); margin-top: 10px }
   .reading aside, .reading form, body:not(.reading):not([data-view=all]) article { display: none }
   .reading #back { display: block; margin: -8px 0 8px; padding: 0 }
   h2 { font-size: 21px }
+  .placement { display: block }
+  .placement dd { margin-bottom: 8px }
   .row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 7px 9px; gap: 3px 7px }
   .row > :first-child { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 5px }
   .row > :not(:first-child) { justify-content: start; text-align: left; gap: 1px }

@@ -213,7 +213,7 @@ The TypeScript stack's [`ts-typecheck-before-finish` rule](packs/stack/typescrip
 2. The agent runs the tests. They pass, but the test runner can strip types without checking them.
 3. The agent tries to finish. Modulator can refuse completion and ask for the missing check. A passing typecheck on the current revision clears the gate.
 
-To see whether the reminder helps, compare matched runs with [this rule active or silent](#authoring-and-measuring-team-rules). Keep the task, model, and other rules fixed. Count how often the agent gets a passing typecheck **before its first attempt to finish**. Track fixes after a refusal separately.
+To see whether the reminder helps, compare matched runs with [this rule active or silent](#authoring-and-measuring-team-rules). Keep the project’s AGENTS.md, task, model and other rules fixed. The [placement guide](research/trials/agents.md#where-would-modulator-add-value) separates decisions the project owns from evidence Modulator can add. Count how often the agent gets a passing typecheck **before its first attempt to finish**. Track fixes after a refusal separately.
 
 ---
 
