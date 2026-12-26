@@ -99,12 +99,10 @@ export function gradeControlSubmission(task, { text, cutoff }) {
     };
   }
 
-  ctx.__Cls = Cls;
   const runProbeSafe = (fn) => {
     try {
-      new vm.Script('(__fn) => __fn(__Cls)').runInContext(ctx, { timeout: 600 })(
-        (C) => fn(C),
-      );
+      // Time the invocation without exposing the probe in the submission's globals.
+      vm.runInNewContext('probe()', { probe: () => fn(Cls) }, { timeout: 600 });
       return true;
     } catch {
       return false;

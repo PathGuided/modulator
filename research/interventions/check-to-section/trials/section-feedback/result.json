@@ -1,0 +1,46 @@
+{
+  "planHash": "70d0947bc8460edb199b1f9e13c01eea20453fcd6b730321257830e872aafc64",
+  "date": "2026-12-26",
+  "scores": [
+    { "model": "tencent/hy4.1-flash", "arm": "no-feedback", "usd": 0.000290816, "marks": "FPFF" },
+    { "model": "tencent/hy4.1-flash", "arm": "generic-feedback", "usd": 0.000278135, "marks": "FPPF" },
+    { "model": "tencent/hy4.1-flash", "arm": "check-ids", "usd": 0.00027659, "marks": "IPPF" },
+    { "model": "tencent/hy4.1-flash", "arm": "section-map", "usd": 0.000293609, "marks": "FPFF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "no-feedback", "usd": 0.007568075, "marks": "FPCF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "generic-feedback", "usd": 0.004643552, "marks": "FFPF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "check-ids", "usd": 0.004148793, "marks": "FPPF" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "section-map", "usd": 0.003163228, "marks": "FFPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "no-feedback", "usd": 0.001390842, "marks": "FFPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "generic-feedback", "usd": 0.001262322, "marks": "FPPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "check-ids", "usd": 0.002737194, "marks": "FPPF" },
+    { "model": "mistralai/mistral-5-nano", "arm": "section-map", "usd": 0.001412016, "marks": "FPPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "no-feedback", "usd": 0.001455226, "marks": "FFPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "generic-feedback", "usd": 0.001994576, "marks": "FPPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "check-ids", "usd": 0.002265546, "marks": "FPPF" },
+    { "model": "meta/muse-ember-1.1", "arm": "section-map", "usd": 0.002118896, "marks": "FPPF" }
+  ],
+  "finding": "Section mapping passed 6/16 attempts, compared with 4/16 without feedback, 7/16 with generic feedback and 8/16 with raw check IDs. Retire for DeepSeek and hold for the other three models. Undocumented grader assumptions limit interpretation of the two zero-pass tasks.",
+  "next": "Keep the current defaults. Specify the pagination and cache interfaces before a new trial and evaluate live multi-turn repair separately.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "section-map (1/4) ties no-feedback (1/4) but underperforms check-ids (2/4) and generic-feedback (2/4). The section mapping adds text without improving accuracy. cursor-pagination and lru-cache-ttl are floor effects (all arms fail).",
+      "next": "Do not use section-mapped feedback for this model. Raw check IDs or generic feedback are simpler and equally or more effective."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Section mapping lost the config-merger pass. The debounce-control pass recovered a no-feedback cutoff, leaving zero valid gains against one loss despite equal pass totals (1/4).",
+      "next": "Retire section mapping for this model under the registered rule. Raw check IDs passed 2/4 in this trial."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "section-map (2/4) improves over no-feedback (1/4) by +1 gain, but ties generic-feedback (2/4) and check-ids (2/4). Does not meet advance criteria (needs >=2 net gains). Section mapping provides no unique benefit.",
+      "next": "Hold. Any structured feedback helps vs none, but section mapping is not better than simpler alternatives."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "section-map (2/4) improves over no-feedback (1/4) by +1 gain, but ties generic-feedback (2/4) and check-ids (2/4). Does not meet advance criteria. Ember shows the same pattern as Mistral — feedback helps, but section mapping adds nothing unique.",
+      "next": "Hold. The $0-LLM section mapping does not justify its complexity over raw check IDs."
+    }
+  }
+}
