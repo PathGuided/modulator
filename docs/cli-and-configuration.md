@@ -261,6 +261,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `--modulator-second-look <provider/model[:thinking]>` | `MODULATOR_SECOND_LOOK` / `PI_MODULATOR_SECOND_LOOK` | *(none)* | Ask another model once where a `build` may still be wrong. Runs after the review, or without one if a witness check replaces it. See [second look in Pi](#second-look-in-pi). |
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | `--modulator-engine <v2\|v1>` | `MODULATOR_ENGINE` / `PI_MODULATOR_ENGINE` | `v2` | Select the v2 pack engine or [archived v1 profile compatibility](v1-compatibility.md). |
+| *(env only)* | `PI_MODULATOR_REMINDER_CHANNEL` | `steer` | Deliver mid-session reminders in Pi and `modulator-harness` as standalone `[Modulator]` steering turns at `turn_end`. Set to `tool_result` to append them to the end of tool results instead. |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
 | *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
 | *(env only)* | `MODULATOR_RECORDS_DIR` / `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override the local JSONL intervention records directory. |
@@ -373,7 +374,7 @@ When a Pi session starts in `build` or `review`, the rules for the `start` event
 
 [OpenCode](adapters/opencode-adapter.md#after-a-compaction) also repeats reminders after a compaction. This section describes Pi.
 
-When Pi compacts a conversation, the model loses the messages that the summary replaces, including reminders at the end of tool results. A rule with a `limit` or a cooldown can then send its reminder again the next time it applies.
+When Pi compacts a conversation, the model loses the messages that the summary replaces, including mid-session `[Modulator]` steering reminders (and tool-result reminders when `PI_MODULATOR_REMINDER_CHANNEL=tool_result` is set). A rule with a `limit` or a cooldown can then send its reminder again the next time it applies.
 
 - The compaction itself sends nothing, and a rule waits as long as any copy of its reminder is still in the context.
 - A repeated reminder counts toward the limits for one turn, like any other.
