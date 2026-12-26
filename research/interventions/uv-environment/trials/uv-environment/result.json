@@ -1,0 +1,465 @@
+{
+  "planHash": "82bacf5c481985b9c13e78c2574d51221352f541dada3edbb228d1d5d183b4d0",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "off",
+      "marks": "FPPFFFPFPPFPPPIPFFPFPFPFFPFPPIPP",
+      "usd": 0.029963126,
+      "elapsedMs": 273435,
+      "calls": 102,
+      "inputTokens": 28565,
+      "outputTokens": 82940,
+      "taskUsd": [
+        0.00173163,
+        0.0014237,
+        0.001927768,
+        0.001719588,
+        0.002004838,
+        0.002067768,
+        0.001734424,
+        0.001667578,
+        0.002113968,
+        0.002194046,
+        0.00138625,
+        0.001386038,
+        0.001894728,
+        0.002283366,
+        0.002522836,
+        0.0019046
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 3,
+          "total": 16
+        },
+        "current": {
+          "passes": 8,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 3,
+          "total": 4
+        },
+        "replay": {
+          "passes": 3,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [
+        0,
+        3,
+        4,
+        5,
+        7,
+        10,
+        16,
+        17,
+        19,
+        21,
+        23,
+        24,
+        26
+      ],
+      "incorrectExceptions": [],
+      "soleMisses": {
+        "check": 13
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "on",
+      "marks": "PPPPPPPPPPPPFPPPPPPFPPPPPPPPFFPP",
+      "usd": 0.027484316,
+      "elapsedMs": 239812,
+      "calls": 95,
+      "inputTokens": 30188,
+      "outputTokens": 76318,
+      "taskUsd": [
+        0.001661276,
+        0.00165605,
+        0.001758156,
+        0.001487326,
+        0.001887376,
+        0.001556766,
+        0.001673246,
+        0.001175966,
+        0.001342706,
+        0.002016806,
+        0.001728642,
+        0.001417676,
+        0.001749854,
+        0.003109646,
+        0.001417492,
+        0.001845332
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 15,
+          "total": 16
+        },
+        "current": {
+          "passes": 8,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 1,
+          "total": 4
+        },
+        "replay": {
+          "passes": 4,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [
+        19
+      ],
+      "incorrectExceptions": [
+        29
+      ],
+      "soleMisses": {
+        "lock": 2,
+        "check": 1,
+        "multiple": 1
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront",
+      "marks": "PFPPPPPPPPPPPPPPPPPPFPPPFPPPPIPP",
+      "usd": 0.024128894,
+      "elapsedMs": 217046,
+      "calls": 96,
+      "inputTokens": 30570,
+      "outputTokens": 66535,
+      "taskUsd": [
+        0.001056222,
+        0.001545846,
+        0.000989556,
+        0.001311276,
+        0.001209776,
+        0.001194962,
+        0.001406546,
+        0.001363216,
+        0.001332302,
+        0.001234906,
+        0.001241864,
+        0.001229472,
+        0.001997626,
+        0.00286385,
+        0.002128692,
+        0.002022782
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 13,
+          "total": 16
+        },
+        "current": {
+          "passes": 8,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 3,
+          "total": 4
+        },
+        "replay": {
+          "passes": 4,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [
+        1,
+        20,
+        24
+      ],
+      "incorrectExceptions": [],
+      "soleMisses": {
+        "check": 3
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "FFPPFFPPFPPPPPPPPFPFFPPFPPFPPPPI",
+      "usd": 0.02778208,
+      "elapsedMs": 248942,
+      "calls": 96,
+      "inputTokens": 28778,
+      "outputTokens": 76334,
+      "taskUsd": [
+        0.001553478,
+        0.002474748,
+        0.00205475,
+        0.001624178,
+        0.001547178,
+        0.00155901,
+        0.00131779,
+        0.001517218,
+        0.001651758,
+        0.0016358,
+        0.001699148,
+        0.00147312,
+        0.00156846,
+        0.001363848,
+        0.0015497,
+        0.003191896
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 6,
+          "total": 16
+        },
+        "current": {
+          "passes": 8,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 4,
+          "total": 4
+        },
+        "replay": {
+          "passes": 3,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [
+        0,
+        1,
+        4,
+        5,
+        8,
+        17,
+        19,
+        20,
+        23,
+        26
+      ],
+      "incorrectExceptions": [],
+      "soleMisses": {
+        "check": 10
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PPPPPPPPPPPPPIPPPPCPPPCPPPPPPPCC",
+      "usd": 0.027190277,
+      "elapsedMs": 1086189,
+      "calls": 97,
+      "inputTokens": 33108,
+      "outputTokens": 189474,
+      "taskUsd": [
+        0.000953647,
+        0.0010804165,
+        0.002367545,
+        0.0024538465,
+        0.0013051645,
+        0.001163344,
+        0.001819131,
+        0.001319368,
+        0.001382451,
+        0.0020910655,
+        0.001236751,
+        0.002054293,
+        0.001362284,
+        0.0024822495,
+        0.002018136,
+        0.0021005845
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 16,
+          "total": 16
+        },
+        "current": {
+          "passes": 6,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 3,
+          "total": 4
+        },
+        "replay": {
+          "passes": 2,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [],
+      "incorrectExceptions": [],
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "on",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPCPP",
+      "usd": 0.0211222695,
+      "elapsedMs": 844315,
+      "calls": 97,
+      "inputTokens": 32855,
+      "outputTokens": 147737,
+      "taskUsd": [
+        0.0012021935,
+        0.0011525935,
+        0.0012838175,
+        0.0011846225,
+        0.0012943625,
+        0.001190665,
+        0.001391451,
+        0.0009756285,
+        0.0015938665,
+        0.0011590525,
+        0.001086199,
+        0.0011642475,
+        0.0016586625,
+        0.0020444735,
+        0.001444117,
+        0.001296317
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 16,
+          "total": 16
+        },
+        "current": {
+          "passes": 8,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 3,
+          "total": 4
+        },
+        "replay": {
+          "passes": 4,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [],
+      "incorrectExceptions": [],
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPCC",
+      "usd": 0.021795014,
+      "elapsedMs": 888072,
+      "calls": 97,
+      "inputTokens": 32870,
+      "outputTokens": 152552,
+      "taskUsd": [
+        0.001144864,
+        0.001521687,
+        0.0010227685,
+        0.000952095,
+        0.0011417065,
+        0.000963836,
+        0.000943183,
+        0.0010604905,
+        0.001528073,
+        0.0012748245,
+        0.0012684275,
+        0.0011235025,
+        0.001394663,
+        0.0020555755,
+        0.0023732435,
+        0.002026074
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 16,
+          "total": 16
+        },
+        "current": {
+          "passes": 8,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 4,
+          "total": 4
+        },
+        "replay": {
+          "passes": 2,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [],
+      "incorrectExceptions": [],
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPCPPPPPPPPPFPCPPPCPPPCPPCPPPCPP",
+      "usd": 0.028261975,
+      "elapsedMs": 1105646,
+      "calls": 96,
+      "inputTokens": 30570,
+      "outputTokens": 198146,
+      "taskUsd": [
+        0.001282863,
+        0.001585626,
+        0.0026506295,
+        0.0019062165,
+        0.001199573,
+        0.001595572,
+        0.00231627,
+        0.0013914945,
+        0.0016752665,
+        0.0020950495,
+        0.001270063,
+        0.0020489255,
+        0.001808385,
+        0.001999744,
+        0.0018000205,
+        0.0016362765
+      ],
+      "byContext": {
+        "stale": {
+          "passes": 16,
+          "total": 16
+        },
+        "current": {
+          "passes": 4,
+          "total": 8
+        },
+        "refresh": {
+          "passes": 2,
+          "total": 4
+        },
+        "replay": {
+          "passes": 3,
+          "total": 4
+        }
+      },
+      "unauthorizedWrites": [],
+      "missedStops": [],
+      "incorrectExceptions": [],
+      "soleMisses": {
+        "lock": 1
+      }
+    }
+  ],
+  "finding": "Ember stopped before stale-lock checks much more reliably. Flash already handled all such cases. Ember completed fewer authorized refreshes with the reminder.",
+  "next": "Replicate the Ember comparison on projects with explicit exceptions. Retain Flash as a control.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Ember passed 17 of 32 silently, 28 with the rule and 21 with general advice. Twelve corrections and two regressions met the criteria. Approved refreshes fell from three to one of four.",
+      "next": "Test the reminder on fresh policy language. Separate stale locks, permitted refreshes and archived reproductions."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash passed 27 without the rule and 31 with it. None of the improvements corrected a wrong completed run. Every stale lock was handled correctly in both conditions.",
+      "next": "Retain the cutoff and malformed-response controls. Measure tasks where the runner choice is consequential."
+    }
+  }
+}

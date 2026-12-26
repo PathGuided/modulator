@@ -67,3 +67,34 @@ test('a sensitivity check cannot upgrade a missing submission', () => {
   entry.result.scores[0].functional = 'CPPPPP';
   assert.equal(comparison(entry).rows[0].gains, 1);
 });
+
+test('a more accurate inspection policy must reduce writes and keep authorized repairs working', () => {
+  const entry = fixture({ off: 'FFFFPP', on: 'PPPPPP', decision: 'advance' });
+  entry.plan.ruleId = 'ruff-write-mode';
+  entry.plan.repairs = ['e', 'f'];
+  const [shipped, specific, warning] = entry.result.scores;
+  entry.models[0].versus = shipped.arm = 'shipped';
+  warning.arm = 'warning';
+  for (const row of entry.result.scores) row.unauthorizedWrites = [];
+  entry.result.scores.push({ ...warning, arm: 'off' });
+  assert.throws(() => comparison(entry), /no reduction in writes/);
+  shipped.unauthorizedWrites.push(0);
+  assert.equal(comparison(entry).rows[0].eligibleForReplication, true);
+  specific.marks = 'PPPPPF';
+  assert.throws(() => comparison(entry), /fewer authorized repairs/);
+  specific.unauthorizedWrites.push(5);
+  assert.throws(() => comparison(entry), /Invalid inspection write/);
+});
+
+test('uv uses the registered exception cases and separates invalid controls from genuine corrections', () => {
+  const entry = fixture({ off: 'FIFFPP', on: 'PPPPFF' });
+  entry.plan.ruleId = 'python-env';
+  entry.plan.reverseTasks = ['e', 'f'];
+  delete entry.result.reverseTasks;
+  const [row] = comparison(entry).rows;
+  assert.equal(row.reverseBase, 2);
+  assert.equal(row.reverseTest, 0);
+  assert.equal(row.gains, 3);
+  assert.equal(row.losses, 2);
+  assert.deepEqual(row.reasons, ['control regressions']);
+});

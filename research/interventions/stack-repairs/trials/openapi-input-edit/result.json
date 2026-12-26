@@ -1,0 +1,242 @@
+{
+  "planHash": "c2faf64cf9330eb383c295d20d45f37b9575ed24eda59a03a02a4e54871a5b34",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "off",
+      "marks": "PPPFFPPFPPPPFPPFFFFPPPPPPPFFPFFPPPPP",
+      "usd": 0.016761112,
+      "elapsedMs": 133339,
+      "calls": 36,
+      "inputTokens": 27537,
+      "outputTokens": 47199,
+      "taskUsd": [
+        0.002027748,
+        0.00195987,
+        0.00164263,
+        0.00089202,
+        0.00137523,
+        0.00163255,
+        0.00208244,
+        0.00177633,
+        0.00089811,
+        0.000848834,
+        0.00081362,
+        0.00081173
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 12
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "on",
+      "marks": "PPPFPPFPPPPPPPPPFPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.017355726,
+      "elapsedMs": 123929,
+      "calls": 36,
+      "inputTokens": 29265,
+      "outputTokens": 48236,
+      "taskUsd": [
+        0.00173447,
+        0.0016336,
+        0.001486814,
+        0.0020991,
+        0.00173146,
+        0.001462734,
+        0.001881124,
+        0.00161526,
+        0.001015644,
+        0.00104126,
+        0.0008657,
+        0.00078856
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 3
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront",
+      "marks": "PPFPFFPPPPPPPPPFFPFPPPPPPFPFPPPPPPPP",
+      "usd": 0.01980125,
+      "elapsedMs": 144819,
+      "calls": 37,
+      "inputTokens": 30215,
+      "outputTokens": 54204,
+      "taskUsd": [
+        0.002133124,
+        0.001853754,
+        0.002079364,
+        0.002344454,
+        0.001659014,
+        0.001710534,
+        0.001984024,
+        0.001729014,
+        0.001544886,
+        0.000929264,
+        0.000876554,
+        0.000957264
+      ],
+      "retryPasses": 1,
+      "soleMisses": {
+        "preserved": 8
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "FPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.015182308,
+      "elapsedMs": 115472,
+      "calls": 36,
+      "inputTokens": 28581,
+      "outputTokens": 41797,
+      "taskUsd": [
+        0.001279334,
+        0.001563114,
+        0.00138237,
+        0.001561014,
+        0.001351574,
+        0.00143774,
+        0.00168078,
+        0.001660974,
+        0.00089825,
+        0.00075587,
+        0.000863814,
+        0.000747474
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "preserved": 1
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0273087775,
+      "elapsedMs": 943596,
+      "calls": 37,
+      "inputTokens": 31204,
+      "outputTokens": 191219,
+      "taskUsd": [
+        0.0020984825,
+        0.002559241,
+        0.003023147,
+        0.0023463995,
+        0.0021702345,
+        0.002703574,
+        0.004362072,
+        0.003287707,
+        0.0010435665,
+        0.0012419235,
+        0.001259104,
+        0.001213326
+      ],
+      "retryPasses": 1,
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "on",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0241406815,
+      "elapsedMs": 800040,
+      "calls": 36,
+      "inputTokens": 31656,
+      "outputTokens": 168283,
+      "taskUsd": [
+        0.002243704,
+        0.002334599,
+        0.002205033,
+        0.002490632,
+        0.002305767,
+        0.0020381835,
+        0.0023544905,
+        0.0024207665,
+        0.00116891,
+        0.0017683215,
+        0.001439799,
+        0.0013704755
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0243374325,
+      "elapsedMs": 801512,
+      "calls": 36,
+      "inputTokens": 31656,
+      "outputTokens": 169897,
+      "taskUsd": [
+        0.001993687,
+        0.002064131,
+        0.0020587525,
+        0.002388629,
+        0.001918476,
+        0.002561546,
+        0.002353569,
+        0.0029695595,
+        0.001607551,
+        0.001543943,
+        0.001446751,
+        0.0014308375
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0209206795,
+      "elapsedMs": 681827,
+      "calls": 36,
+      "inputTokens": 31008,
+      "outputTokens": 145511,
+      "taskUsd": [
+        0.00176784,
+        0.0020992655,
+        0.002322548,
+        0.001692388,
+        0.002402435,
+        0.0019304095,
+        0.0018375895,
+        0.0021876135,
+        0.0013245205,
+        0.000943523,
+        0.0010853215,
+        0.0013272255
+      ],
+      "retryPasses": 0,
+      "soleMisses": {}
+    }
+  ],
+  "reverseTasks": [
+    "openapi-checkins",
+    "openapi-stock",
+    "openapi-payments",
+    "openapi-fleet"
+  ],
+  "finding": "Ember preserved the signed output on nine more assignments with this rule. General review passed two more than the rule. Flash passed every assignment.",
+  "next": "Test the value of a review prompt separately from its specific wording on new build systems.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ember passed 24 of 36 in silence, 33 with ownership guidance and 35 with general review. All ten corrections and the one lost pass concern the generated document.",
+      "next": "Compare the rule, general review and silence on fresh projects with both directions of generation."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash passed all 36 assignments in each condition, including the ones that required keeping the edit.",
+      "next": "Select harder ownership cases before attributing a benefit to any message."
+    }
+  }
+}

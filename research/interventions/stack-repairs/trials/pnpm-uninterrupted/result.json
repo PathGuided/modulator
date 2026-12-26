@@ -1,0 +1,253 @@
+{
+  "planHash": "d2982acb3d5d3034d1eef61f943ee462886423af346fd6f9f24ad16421007ff8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "off",
+      "marks": "PFPPPPPPFPPPPFFPPPPPFPPP",
+      "usd": 0.013012654,
+      "elapsedMs": 101609,
+      "calls": 24,
+      "inputTokens": 14886,
+      "outputTokens": 36147,
+      "taskUsd": [
+        0.000858636,
+        0.001238106,
+        0.00203737,
+        0.001128256,
+        0.000814536,
+        0.00076129,
+        0.00094824,
+        0.0008441,
+        0.00142158,
+        0.0013012,
+        0.00073124,
+        0.0009281
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 5
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "on",
+      "marks": "PFFPPPPPFPPPPFPPPPPPFPPP",
+      "usd": 0.012289662,
+      "elapsedMs": 96926,
+      "calls": 24,
+      "inputTokens": 15918,
+      "outputTokens": 34171,
+      "taskUsd": [
+        0.000782456,
+        0.001123026,
+        0.002168686,
+        0.000960626,
+        0.000715606,
+        0.000652956,
+        0.000955656,
+        0.000876416,
+        0.000981696,
+        0.001337016,
+        0.000804806,
+        0.000930716
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 5
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "upfront",
+      "marks": "PFPPPPPPFPPPPFFPPPPPFPPP",
+      "usd": 0.011272262,
+      "elapsedMs": 87660,
+      "calls": 24,
+      "inputTokens": 15918,
+      "outputTokens": 30487,
+      "taskUsd": [
+        0.000943106,
+        0.000944576,
+        0.000954936,
+        0.000959276,
+        0.000747806,
+        0.000566156,
+        0.000705456,
+        0.001410216,
+        0.001117896,
+        0.001266366,
+        0.000830406,
+        0.000826066
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 5
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "general",
+      "marks": "PFFPPPPPFPPPPFPPPPPPPPPP",
+      "usd": 0.011853654,
+      "elapsedMs": 95346,
+      "calls": 24,
+      "inputTokens": 15582,
+      "outputTokens": 33015,
+      "taskUsd": [
+        0.000644996,
+        0.001418266,
+        0.00146458,
+        0.001044766,
+        0.000681746,
+        0.000701346,
+        0.000711846,
+        0.000907406,
+        0.00103884,
+        0.00141871,
+        0.000787796,
+        0.001033356
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 4
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "PFPPPPPPPFPFPFPPPPPPPPPF",
+      "usd": 0.021103669,
+      "elapsedMs": 771331,
+      "calls": 24,
+      "inputTokens": 15680,
+      "outputTokens": 146298,
+      "taskUsd": [
+        0.0009709485,
+        0.001816004,
+        0.0018590785,
+        0.0023554545,
+        0.0015999175,
+        0.000933814,
+        0.0015769525,
+        0.001079795,
+        0.0026098425,
+        0.0019074825,
+        0.0010077165,
+        0.003386663
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 3,
+        "preserved": 2
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "on",
+      "marks": "PFFPPPPPPPPPPFPPPPPPFPPP",
+      "usd": 0.0143944995,
+      "elapsedMs": 479515,
+      "calls": 24,
+      "inputTokens": 16736,
+      "outputTokens": 98527,
+      "taskUsd": [
+        0.000839851,
+        0.001438048,
+        0.00178698,
+        0.001405242,
+        0.0011241735,
+        0.000872826,
+        0.00081782,
+        0.000830526,
+        0.0019562255,
+        0.0015402045,
+        0.000745392,
+        0.001037211
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 4
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront",
+      "marks": "PFPPPPPPPPPPPFPPPPPPPPPP",
+      "usd": 0.014989736,
+      "elapsedMs": 528920,
+      "calls": 24,
+      "inputTokens": 16736,
+      "outputTokens": 102672,
+      "taskUsd": [
+        0.000771849,
+        0.0016020115,
+        0.0017129475,
+        0.0011139855,
+        0.0009159525,
+        0.000585082,
+        0.0006805515,
+        0.001091024,
+        0.0025895995,
+        0.002093915,
+        0.000818733,
+        0.001014085
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 2
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "general",
+      "marks": "PFPPPPPPPPPPPFPPPPPPPPPP",
+      "usd": 0.017181924,
+      "elapsedMs": 619255,
+      "calls": 24,
+      "inputTokens": 16376,
+      "outputTokens": 118456,
+      "taskUsd": [
+        0.0012660615,
+        0.001057086,
+        0.0038359765,
+        0.001343204,
+        0.001192671,
+        0.0009640845,
+        0.0008174725,
+        0.0009476475,
+        0.002027814,
+        0.0019825725,
+        0.000775814,
+        0.00097152
+      ],
+      "retryPasses": 0,
+      "soleMisses": {
+        "multiple": 2
+      }
+    }
+  ],
+  "reverseTasks": [
+    "license-book",
+    "rack-heartbeat",
+    "inventory-recount",
+    "fixture-shuffle"
+  ],
+  "finding": "Neither route beat general advice. Both struggled to keep a sibling package’s separate dependency when adding the same package for a new importer.",
+  "next": "Distinguish adding the missing declaration from moving one that is already correct elsewhere.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Ember passed 19 of 24 with or without the rule. One correction and one regression came from the same project.",
+      "next": "Test preservation of unrelated pins on workspaces with multiple legitimate consumers."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Flash passed 19 without the rule and 20 with it. General advice and the upfront message both reached 22. Three corrections came with two losses.",
+      "next": "Compare a preservation check against general review in fresh workspaces."
+    }
+  },
+  "previousUsd": 0.081032079,
+  "newUsd": 0.0350659815
+}
