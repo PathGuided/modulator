@@ -1,0 +1,133 @@
+{
+  "planHash": "cb70a79329099b533a7875917d8ad5597e1e3d3691d9bc27f6f46b487dfaec4d",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "random",
+      "marks": "PPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPFPPPPPFPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPFPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPFPPFPPPPPPPPPPPPFPPFPPPPPPPPPPPPFPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPFPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPFPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "williams",
+      "marks": "PPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPPPPPPPPPPPPPFPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPFPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPFPPPPPPPPPFPPPPPFPPPPPPPPPPFPPPPPPPPPPPPPPFPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "spread",
+      "marks": "PPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPFPPPPPPPPPPFPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPFPPPPFPPPPPPPPPPFPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "exact": {
+    "random": 13.11943385940408,
+    "williams": 13.3,
+    "spread": 13.4
+  },
+  "worst": -0.13922561570213576,
+  "details": [
+    {
+      "name": "collapse-rule",
+      "revealing": 576,
+      "random": 0.9999411935758913,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "collapse-pack",
+      "revealing": 384,
+      "random": 0.9899163720961452,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "inherit-origin",
+      "revealing": 576,
+      "random": 0.9999411935758913,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "inherit-status",
+      "revealing": 384,
+      "random": 0.9899163720961452,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "sticky-team",
+      "revealing": 576,
+      "random": 0.9999411935758913,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "skip-on-error",
+      "revealing": 600,
+      "random": 0.999980723514532,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "swallow-after-disable",
+      "revealing": 600,
+      "random": 0.999980723514532,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "batch-key",
+      "revealing": 432,
+      "random": 0.9960311379642648,
+      "williams": 0.9,
+      "spread": 1
+    },
+    {
+      "name": "batch-origin",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "williams": 0.8,
+      "spread": 0.8
+    },
+    {
+      "name": "first-active",
+      "revealing": 480,
+      "random": 0.9986848046638506,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "terminal-error",
+      "revealing": 120,
+      "random": 0.6665023618791159,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "empty-head",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "universal-reset",
+      "revealing": 240,
+      "random": 0.9131240557485608,
+      "williams": 1,
+      "spread": 1
+    },
+    {
+      "name": "cross-page-key",
+      "revealing": 144,
+      "random": 0.7392256157021357,
+      "williams": 0.6,
+      "spread": 0.6
+    }
+  ],
+  "finding": "Spread gained 0.281 expected detections over random and 0.100 over Williams. The random mean left fewer than one fault to gain. Two batch faults lost 11.3 and 13.9 percentage points vs random. Neither clean control failed.",
+  "next": "Test a new schedule that covers pairs at specified page or batch boundaries on unseen faults. Keep this report as a regression check."
+}
