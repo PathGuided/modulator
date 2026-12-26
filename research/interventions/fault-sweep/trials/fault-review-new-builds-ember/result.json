@@ -1,0 +1,27 @@
+{
+  "planHash": "8e2549f99fcde7c66fb1c95a7dde3acd6dbb1c3b1bd36d577eb53280c87802a2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "review",
+      "marks": "FFFPPP",
+      "usd": 0.3167
+    },
+    {
+      "model": "openrouter-meta/meta/muse-ember-1.1",
+      "arm": "fault-review",
+      "marks": "PPPFPP",
+      "usd": 0.215
+    }
+  ],
+  "byModel": {
+    "openrouter-meta/meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "On the three builds rejected on the failed-write check, the session told to make writes fail turned all three into accepted builds and the review session none. Held by the rule in the plan because of the fourth build: it is rejected on a different collection check, the review session repaired it and the failed-write session did not. Both accepted builds stayed accepted in both arms. A failed-write session took 4.9 to 11.7 minutes and cost $0.029 to $0.042; a review session took 3.8 to 8.1 minutes and cost $0.036 to $0.069. In the first trial the same instruction repaired the failed-write check on four of four builds of this model, so it has now repaired that check on seven of seven distinct builds.",
+      "next": "The two targeted sessions tested so far each repair the kind of defect they name and nothing else. The table session repaired three of three builds on which a row fails and neither of two rejected on another check; this one repaired three of three and not the one with another defect. The review session repaired none of those six and the one build without a named defect. A second stage should choose by what the build shows, a failing table row or a difference after a failed write, and fall back to the review. That choice is the next thing to test, on builds of tasks that were not used to write either instruction."
+    }
+  },
+  "finding": "On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make writes fail and compare a retry with a clean run repaired all three and a review session none. Held by the rule in the plan: the review repaired a fourth build with a different defect and the failed-write session did not.",
+  "next": "The two targeted sessions tested so far each repair the kind of defect they name and nothing else. The table session repaired three of three builds on which a row fails and neither of two rejected on another check; this one repaired three of three and not the one with another defect. The review session repaired none of those six and the one build without a named defect. A second stage should choose by what the build shows, a failing table row or a difference after a failed write, and fall back to the review. That choice is the next thing to test, on builds of tasks that were not used to write either instruction."
+}
