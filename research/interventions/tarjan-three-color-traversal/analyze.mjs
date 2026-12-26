@@ -34,13 +34,13 @@ function pairStats(marksBase, marksTest) {
 function stageSummary(rows) {
   const passes = rows.filter(r => r.mark === 'P').length;
   const diamondTimeouts = rows.filter(r => r.stage === 'timeout' && r.failedCase === 'diamond_scale_28').length;
-  const cycleTimeoutsOrStacks = rows.filter(
+  const otherRuntimeFailures = rows.filter(
     r => (r.stage === 'timeout' || r.stage === 'runtime') && r.failedCase !== 'diamond_scale_28',
   ).length;
   const funcFails = rows.filter(
     r => r.mark === 'F' && r.stage !== 'timeout' && r.stage !== 'runtime',
   ).length;
-  return `${passes}/10 (dmTO:${diamondTimeouts} cycRT:${cycleTimeoutsOrStacks} fn:${funcFails})`;
+  return `${passes}/10 (dmTO:${diamondTimeouts} otherRT:${otherRuntimeFailures} fn:${funcFails})`;
 }
 
 console.log('=== tarjan-three-color-traversal (cyclic-diamond-dag-resolution) ===');

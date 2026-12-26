@@ -66,17 +66,17 @@
       "elapsedMs": 159379
     }
   ],
-  "finding": "Across 90 single-call builds ($0.0297 total, 0 cutoffs, 0 invalids across 800 seeded test cases), dijkstra-half-open-sweep lifted tencent/hy4.1-flash from 3/10 to 8/10 (+6/-1 vs direct at 56.9% lower cost-per-pass, cutting boundary/split errors 6x from 6 -> 1 and beating matched prose control interval-boundary-caution 8/10 vs 6/10, +3/-1) and lifted deepseek/deepseek-v4.1-flash-1214 from 9/10 to 10/10 (+1/-0 vs both direct and interval-boundary-caution). By contrast, on mandatory-reasoning mistralai/mistral-5-nano (already 8/10 direct), the 3-stage blueprint inflated output tokens 1.41x (3,656 -> 5,148) and induced domain-predicate slips (8/10 -> 7/10, +1/-2).",
+  "finding": "Across 90 builds ($0.0297, no cutoffs or invalids), Tencent passed 3/10 tasks directly, 6/10 with caution and 8/10 with the sweep. Builds failing an output comparison fell from six to one versus direct. The grader groups all such mismatches under boundary_or_split regardless of cause. DeepSeek improved from 9/10 to 10/10. Mistral declined from 8/10 to 7/10 as mean output tokens increased from 3,656 to 5,148.",
   "next": "Advance dijkstra-half-open-sweep to an independent holdout mixed-convention interval trial on tencent/hy4.1-flash; hold on deepseek/deepseek-v4.1-flash-1214 (10/10 ceiling, evaluate on harder 2D/multi-resource interval tasks where direct <= 65%); retire on mistralai/mistral-5-nano.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "advance",
-      "finding": "Surged from 3/10 direct ($0.0017) and 6/10 interval-boundary-caution ($0.0019) to 8/10 ($0.0020), achieving +6/-1 valid F->P gains over direct (+5 net across 6 tasks) and +3/-1 over active prose control at 0.43x cost-per-pass ($0.000249 vs $0.000577), reducing boundary/split errors from 6/10 to 1/10.",
+      "finding": "Surged from 3/10 direct ($0.0017) and 6/10 interval-boundary-caution ($0.0019) to 8/10 ($0.0020), achieving +6/-1 valid F->P gains over direct (+5 net across 6 tasks) and +3/-1 over active prose control. Cost per pass was $0.000249, 0.43x direct ($0.000577) and 0.80x caution ($0.000310). Output mismatches fell from 6/10 to 1/10 versus direct.",
       "next": "Run an independent holdout validation trial on tencent/hy4.1-flash before promoting dijkstra-half-open-sweep to its temporal/interval step profile."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Reached 10/10 ($0.0032, 0 boundary/split errors across all 800 seeded cases), improving +1/-0 over direct (9/10, $0.0027, rescuing calendar-availability-blackout) and +1/-0 over interval-boundary-caution (9/10, $0.0032, rescuing sla-business-hours-elapsed); sub-threshold (+1 < +2) due to 9/10 baseline ceiling.",
+      "finding": "Reached 10/10 ($0.0032, 0 output mismatches across all 800 seeded cases), improving +1/-0 over direct (9/10, $0.0027, rescuing calendar-availability-blackout) and +1/-0 over interval-boundary-caution (9/10, $0.0032, rescuing sla-business-hours-elapsed). The 9/10 baseline left room for only one of the two required gains.",
       "next": "Hold; re-test on higher-complexity bitemporal or resource-constrained interval scheduling where deepseek/deepseek-v4.1-flash-1214 direct baseline is <= 65%."
     },
     "mistralai/mistral-5-nano": {

@@ -66,12 +66,12 @@
       "elapsedMs": 242249
     }
   ],
-  "finding": "Across 90 single-call builds ($0.0361 total, 0 cutoffs on direct and tarjan-three-color-postorder), tarjan-three-color-postorder lifted deepseek/deepseek-v4.1-flash-1214 from 5/10 to 8/10 (+3/-0 vs direct at 20.3% lower cost-per-pass, cutting 28-layer diamond timeouts 5 -> 1) and eliminated 100% of runtime cycle crashes on tencent/hy4.1-flash (8/10 vs 8/10) and diamond timeouts on mistralai/mistral-5-nano (8/10 vs 8/10). However, the matched 1-sentence prose control cycle-safe-recursion-advice lifted deepseek/deepseek-v4.1-flash-1214 to 10/10 (+5/-0 vs direct, beating tarjan-three-color-postorder 10/10 vs 8/10), proving DeepSeek already knows 3-color memoization and suffered only salience omission on direct, while prescriptive memoization introduced child-ID envelope leakage ({ modId: child } forwarded verbatim on error) and un-deduplicated array-concatenation O(2^D) payload growth.",
+  "finding": "Across 90 builds ($0.0361), DeepSeek passed 5/10 tasks directly, 8/10 with the three-color template and 10/10 with the brief reminder. Diamond timeouts fell from five to one with the template. The reminder result is consistent with a benefit from highlighting shared work, but does not establish why the direct builds failed. Tencent and Mistral each passed 8/10 with every arm.",
   "next": "Hold tarjan-three-color-postorder across all 3 models under the active-control gate (cycle-safe-recursion-advice beat tarjan-three-color-postorder 10/10 vs 8/10 on deepseek/deepseek-v4.1-flash-1214 and tied 8/10 on tencent/hy4.1-flash and mistralai/mistral-5-nano). Next trial should evaluate the lightweight 1-sentence cycle-safe-recursion-advice micro-cue directly as primary[1] on deepseek/deepseek-v4.1-flash-1214, or refine Tarjan guidance to enforce node-agnostic memo payloads and Set deduplication.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Tied both direct and cycle-safe-recursion-advice at 8/10 (+1/-1 vs direct, $0.0015 vs $0.0012), eliminating 100% of runtime cycle crashes (1 in direct, 2 in advice -> 0 in tarjan, rescuing config-extends-precedence F->P) while trading 1 functional edge-case slip on module-wildcard-reexport-resolver.",
+      "finding": "Tied both direct and cycle-safe-recursion-advice at 8/10 (+1/-1 vs direct, $0.0015 vs $0.0012), recording zero runtime errors (1 in direct, 2 in advice, rescuing config-extends-precedence F->P) while trading 1 functional edge-case slip on module-wildcard-reexport-resolver.",
       "next": "Hold; evaluate only on deeper cyclic state-propagation tasks where tencent/hy4.1-flash direct baseline is <= 50%."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -82,7 +82,7 @@
     "mistralai/mistral-5-nano": {
       "decision": "hold",
       "finding": "Tied direct and cycle-safe-recursion-advice at 8/10 (+1/-1 vs direct, $0.0102 vs $0.0046, 0 cutoffs vs 1 cutoff in advice), rescuing spreadsheet-formula-cycle-eval from a 28-layer diamond timeout while regressing on bom-subassembly-cost-rollup at 2.21x direct cost.",
-      "next": "Hold; mistralai/mistral-5-nano already resolves 8/10 direct and incurs 2.2x reasoning-token expansion under multi-step architectural prompts."
+      "next": "Hold on Mistral. The template and direct each passed 8/10 tasks. The template used 2.46x as many reasoning tokens."
     }
   }
 }
