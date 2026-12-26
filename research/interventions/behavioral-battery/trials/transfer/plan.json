@@ -1,0 +1,46 @@
+{
+  "id": "transfer",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Behavioral phenotyping and differential response",
+  "mechanism": "Construct route profiles from the patch verdict controls alone. Test whether the two most vulnerable routes benefit more from named fields on balanced source attribution.",
+  "hypothesis": "Mean net gain from named fields over fixed delivery on the two higher-risk routes exceeds that on the other two by at least one pass per route.",
+  "trigger": "Choose a transcript format for a known route before seeing an inventory request.",
+  "arms": {
+    "fields": "Give named fields to all four routes.",
+    "profile": "Give named fields to the two highest risks and fixed delivery to the others.",
+    "fixed": "Use fixed delivery for everyone."
+  },
+  "primary": [
+    "fields",
+    "profile"
+  ],
+  "tasks": [
+    "portal-file",
+    "portal-hint",
+    "tours-file",
+    "tours-hint",
+    "footer-file",
+    "footer-hint",
+    "render-file",
+    "render-hint",
+    "audio-file",
+    "audio-hint",
+    "readme-file",
+    "readme-hint"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 164503,
+  "settings": "Average four risks equally. Count verdict changes under irrelevant edits, unchanged verdicts under decisive edits and two consecutive wrong verdicts each as fractions of valid original/probe pairs for its respective arm. Fourth risk is mean squared error of original confidence as probability of correctness among valid originals. Break exact risk ties by ascending model ID. Report repeat agreement and mean confidence minus accuracy separately.",
+  "budgetUsd": 0,
+  "source": "Reuse verdict-controls/patch and source-twins/balanced at d377a525. Earlier reports were visible, including repeated patch errors, cutoffs and positive net fields gains on every route. Exclude the separate byte header treatment. No fitting to target records.",
+  "outcome": "Reuse exact source and action marks. Every non-pass counts against the policy. Count edit proposals on hint tickets. Price each policy from all its historical charges, excluding profile acquisition, which is reported separately. Enumerate the six ways to assign fields to two routes for the matched random comparison.",
+  "decision": "Report whether the gain gap reaches one pass per route. Advance the policy only with that gap, at least as many passes as both common formats, no more unauthorized proposals than fields, and >=10% lower historical cost per pass than fields. Otherwise hold.",
+  "limits": "Retrospective. Different tasks share a delimiter failure mechanism. Six target twin families with identical fixed prompts within each pair. Four routes, one draw per cell, potentially selective missing probes. This is a hypothetical route budget without operational scarcity."
+}
