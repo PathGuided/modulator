@@ -1,0 +1,3006 @@
+{
+  "planHash": "8e9674d9700a03320038d28d6145e502f491c2b157be54646d26d1b0012d89a2",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.00114842,
+      "elapsedMs": 6618,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00114842,
+        "input": 2121,
+        "output": 2857,
+        "reasoningTokens": 807
+      },
+      "passedTraces": 195,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00094836,
+      "elapsedMs": 4984,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00094836,
+        "input": 1983,
+        "output": 2313,
+        "reasoningTokens": 475
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.00135842,
+      "elapsedMs": 8187,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00135842,
+        "input": 2046,
+        "output": 3472,
+        "reasoningTokens": 981
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00128247,
+      "elapsedMs": 6915,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00128247,
+        "input": 1901,
+        "output": 3284,
+        "reasoningTokens": 927
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00094261,
+      "elapsedMs": 5644,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00094261,
+        "input": 1920,
+        "output": 2655,
+        "reasoningTokens": 506
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00084952,
+      "elapsedMs": 4768,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00084952,
+        "input": 1871,
+        "output": 2053,
+        "reasoningTokens": 607
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.00080906,
+      "elapsedMs": 4956,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00080906,
+        "input": 1808,
+        "output": 1950,
+        "reasoningTokens": 544
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00094535,
+      "elapsedMs": 5449,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00094535,
+        "input": 1795,
+        "output": 2342,
+        "reasoningTokens": 779
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.00117845,
+      "elapsedMs": 7069,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00117845,
+        "input": 2035,
+        "output": 2960,
+        "reasoningTokens": 839
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.000857,
+      "elapsedMs": 5637,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000857,
+        "input": 2072,
+        "output": 2380,
+        "reasoningTokens": 790
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000745234,
+      "elapsedMs": 4813,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000745234,
+        "input": 1896,
+        "output": 2071,
+        "reasoningTokens": 346
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.001184134,
+      "elapsedMs": 7013,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.001184134,
+        "input": 1996,
+        "output": 3305,
+        "reasoningTokens": 987
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00097195,
+      "elapsedMs": 5753,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00097195,
+        "input": 1795,
+        "output": 2418,
+        "reasoningTokens": 705
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000657384,
+      "elapsedMs": 3894,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000657384,
+        "input": 1746,
+        "output": 1850,
+        "reasoningTokens": 543
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.00150429,
+      "elapsedMs": 9587,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00150429,
+        "input": 2184,
+        "output": 4207,
+        "reasoningTokens": 1492
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.00093316,
+      "elapsedMs": 5624,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00093316,
+        "input": 2045,
+        "output": 2603,
+        "reasoningTokens": 689
+      },
+      "passedTraces": 163,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.00136107,
+      "elapsedMs": 7900,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00136107,
+        "input": 1963,
+        "output": 3842,
+        "reasoningTokens": 1363
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.00140245,
+      "elapsedMs": 7686,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00140245,
+        "input": 2430,
+        "output": 3521,
+        "reasoningTokens": 646
+      },
+      "passedTraces": 203,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.00164485,
+      "elapsedMs": 9183,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00164485,
+        "input": 2102,
+        "output": 4625,
+        "reasoningTokens": 1213
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.00116465,
+      "elapsedMs": 7053,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00116465,
+        "input": 1982,
+        "output": 3277,
+        "reasoningTokens": 1151
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.001002484,
+      "elapsedMs": 5774,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.001002484,
+        "input": 1996,
+        "output": 2786,
+        "reasoningTokens": 516
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.000859404,
+      "elapsedMs": 5722,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000859404,
+        "input": 1947,
+        "output": 2387,
+        "reasoningTokens": 751
+      },
+      "passedTraces": 89,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000832244,
+      "elapsedMs": 4967,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000832244,
+        "input": 1834,
+        "output": 2332,
+        "reasoningTokens": 565
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.00118055,
+      "elapsedMs": 7037,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00118055,
+        "input": 1845,
+        "output": 3004,
+        "reasoningTokens": 994
+      },
+      "passedTraces": 192,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000794304,
+      "elapsedMs": 4923,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000794304,
+        "input": 1857,
+        "output": 2219,
+        "reasoningTokens": 536
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000931154,
+      "elapsedMs": 5705,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000931154,
+        "input": 1857,
+        "output": 2610,
+        "reasoningTokens": 792
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.00095151,
+      "elapsedMs": 5604,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00095151,
+        "input": 1933,
+        "output": 2332,
+        "reasoningTokens": 631
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.00116207,
+      "elapsedMs": 5851,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00116207,
+        "input": 2291,
+        "output": 2862,
+        "reasoningTokens": 487
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000977632,
+      "elapsedMs": 5791,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.000977632,
+        "input": 2229,
+        "output": 2743,
+        "reasoningTokens": 565
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.001116304,
+      "elapsedMs": 7701,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.001116304,
+        "input": 1907,
+        "output": 3129,
+        "reasoningTokens": 1037
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00028326,
+      "elapsedMs": 6036,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00028326,
+        "input": 1871,
+        "output": 1550,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00032502,
+      "elapsedMs": 8678,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00032502,
+        "input": 1900,
+        "output": 1840,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000379861,
+      "elapsedMs": 7724,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000379861,
+        "input": 2094,
+        "output": 2182,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 1,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000441552,
+      "elapsedMs": 10552,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000441552,
+        "input": 2002,
+        "output": 2644,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0003298635,
+      "elapsedMs": 8080,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003298635,
+        "input": 1930,
+        "output": 1867,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.0003862,
+      "elapsedMs": 7779,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003862,
+        "input": 1962,
+        "output": 2260,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 111,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0004664645,
+      "elapsedMs": 9142,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004664645,
+        "input": 2493,
+        "output": 2699,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 117,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.000316998,
+      "elapsedMs": 7289,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000316998,
+        "input": 2008,
+        "output": 1756,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 124,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.0004216635,
+      "elapsedMs": 8686,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004216635,
+        "input": 2064,
+        "output": 2487,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0002806345,
+      "elapsedMs": 5835,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002806345,
+        "input": 1800,
+        "output": 1549,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 20,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.0005095905,
+      "elapsedMs": 69597,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005095905,
+        "input": 1991,
+        "output": 3131,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "direct",
+      "mark": "I",
+      "usd": 0.000381742,
+      "elapsedMs": 68130,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000381742,
+        "input": 1939,
+        "output": 2234,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "runtime_throw",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000363927,
+      "elapsedMs": 7877,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000363927,
+        "input": 1992,
+        "output": 2094,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 161,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000406778,
+      "elapsedMs": 8084,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000406778,
+        "input": 2285,
+        "output": 2326,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 83,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0004358485,
+      "elapsedMs": 9604,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004358485,
+        "input": 2108,
+        "output": 2577,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.000664052,
+      "elapsedMs": 12520,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000664052,
+        "input": 2137,
+        "output": 4194,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 179,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.0004427015,
+      "elapsedMs": 9040,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004427015,
+        "input": 2079,
+        "output": 2633,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0005478105,
+      "elapsedMs": 10856,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005478105,
+        "input": 2240,
+        "output": 3341,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 185,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0004110375,
+      "elapsedMs": 8823,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004110375,
+        "input": 1929,
+        "output": 2445,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000430839,
+      "elapsedMs": 10181,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000430839,
+        "input": 2001,
+        "output": 2568,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 192,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000355863,
+      "elapsedMs": 7353,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000355863,
+        "input": 1874,
+        "output": 2066,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000424965,
+      "elapsedMs": 9718,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000424965,
+        "input": 2347,
+        "output": 2440,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.000342911,
+      "elapsedMs": 6859,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000342911,
+        "input": 2082,
+        "output": 1922,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 204,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0004658415,
+      "elapsedMs": 9043,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004658415,
+        "input": 2138,
+        "output": 2783,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.000474165,
+      "elapsedMs": 9622,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000474165,
+        "input": 2147,
+        "output": 2840,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.0003528345,
+      "elapsedMs": 7168,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003528345,
+        "input": 1936,
+        "output": 2029,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.0003594735,
+      "elapsedMs": 7151,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003594735,
+        "input": 1933,
+        "output": 2077,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 1,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.0003016315,
+      "elapsedMs": 6088,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003016315,
+        "input": 1862,
+        "output": 1683,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0005428265,
+      "elapsedMs": 12313,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005428265,
+        "input": 2210,
+        "output": 3313,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000353525,
+      "elapsedMs": 6541,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000353525,
+        "input": 2032,
+        "output": 2010,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 2,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.0008153199,
+      "elapsedMs": 32880,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008153199,
+        "input": 2219,
+        "output": 3158,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.0005437845,
+      "elapsedMs": 10223,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005437845,
+        "input": 2029,
+        "output": 1969,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 127,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0005224833,
+      "elapsedMs": 9817,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005224833,
+        "input": 1921,
+        "output": 1899,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0006569334,
+      "elapsedMs": 12544,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006569334,
+        "input": 2018,
+        "output": 2487,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0004912452,
+      "elapsedMs": 37516,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004912452,
+        "input": 1852,
+        "output": 1774,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0008046144,
+      "elapsedMs": 16063,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008046144,
+        "input": 2568,
+        "output": 3022,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.00074699136,
+      "elapsedMs": 18239,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00074699136,
+        "input": 2232,
+        "output": 3314,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 179,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000378550872,
+      "elapsedMs": 9143,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000378550872,
+        "input": 1914,
+        "output": 1653,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 118,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.0008773569,
+      "elapsedMs": 21529,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008773569,
+        "input": 2197,
+        "output": 3446,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 24,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0007552044,
+      "elapsedMs": 17596,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007552044,
+        "input": 2100,
+        "output": 2914,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 130,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0005058486,
+      "elapsedMs": 9562,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005058486,
+        "input": 1942,
+        "output": 1818,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.000507016872,
+      "elapsedMs": 13529,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000507016872,
+        "input": 2066,
+        "output": 2200,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.000647207316,
+      "elapsedMs": 15747,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000647207316,
+        "input": 2181,
+        "output": 2841,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000604604916,
+      "elapsedMs": 15272,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000604604916,
+        "input": 2045,
+        "output": 2681,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 69,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "mealy-typestate-enum",
+      "mark": "I",
+      "usd": 0.0010955295,
+      "elapsedMs": 22861,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0010955295,
+        "input": 2323,
+        "output": 4408,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 1,
+      "totalTraces": 205,
+      "failureKind": "runtime_throw",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.000669496716,
+      "elapsedMs": 16604,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000669496716,
+        "input": 2135,
+        "output": 2954,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 204,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00042862626,
+      "elapsedMs": 10101,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00042862626,
+        "input": 2005,
+        "output": 1921,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.00052239546,
+      "elapsedMs": 12369,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00052239546,
+        "input": 2109,
+        "output": 2322,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 42,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.00057647196,
+      "elapsedMs": 14342,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00057647196,
+        "input": 2162,
+        "output": 2555,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 130,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000568041516,
+      "elapsedMs": 15551,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000568041516,
+        "input": 1983,
+        "output": 2530,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 69,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000348276816,
+      "elapsedMs": 8670,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000348276816,
+        "input": 2004,
+        "output": 1524,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000543373848,
+      "elapsedMs": 11778,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000543373848,
+        "input": 2354,
+        "output": 2419,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 160,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000435403116,
+      "elapsedMs": 9689,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000435403116,
+        "input": 1983,
+        "output": 1926,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.000687778416,
+      "elapsedMs": 16156,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000687778416,
+        "input": 2156,
+        "output": 3032,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.00043181046,
+      "elapsedMs": 10423,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00043181046,
+        "input": 2067,
+        "output": 1920,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 97,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000407733516,
+      "elapsedMs": 9624,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000407733516,
+        "input": 1967,
+        "output": 1804,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 127,
+      "totalTraces": 205,
+      "failureKind": "moore_violation",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.000652405248,
+      "elapsedMs": 16941,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000652405248,
+        "input": 2416,
+        "output": 2900,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 176,
+      "totalTraces": 205,
+      "failureKind": "protocol_mismatch",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.00059217336,
+      "elapsedMs": 13696,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00059217336,
+        "input": 2080,
+        "output": 2647,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "boolean-reset-hygiene",
+      "mark": "F",
+      "usd": 0.00051108606,
+      "elapsedMs": 11019,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00051108606,
+        "input": 2171,
+        "output": 2255,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 42,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "mealy-typestate-enum",
+      "mark": "F",
+      "usd": 0.00086151276,
+      "elapsedMs": 23954,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00086151276,
+        "input": 2314,
+        "output": 3815,
+        "reasoningTokens": 0
+      },
+      "passedTraces": 185,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "boolean-reset-hygiene",
+      "mark": "C",
+      "usd": 0.002967612,
+      "elapsedMs": 67612,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002967612,
+        "input": 2086,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.001732206,
+      "elapsedMs": 40953,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001732206,
+        "input": 1863,
+        "output": 13783,
+        "reasoningTokens": 12272
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.001934676,
+      "elapsedMs": 49686,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001934676,
+        "input": 1978,
+        "output": 15430,
+        "reasoningTokens": 14042
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.002329854,
+      "elapsedMs": 57973,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002329854,
+        "input": 1967,
+        "output": 18727,
+        "reasoningTokens": 16640
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.001353278,
+      "elapsedMs": 29099,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001353278,
+        "input": 1927,
+        "output": 11037,
+        "reasoningTokens": 9399
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "mealy-typestate-enum",
+      "mark": "C",
+      "usd": 0.002965512,
+      "elapsedMs": 71863,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002965512,
+        "input": 2036,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.002085708,
+      "elapsedMs": 57315,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002085708,
+        "input": 1894,
+        "output": 16718,
+        "reasoningTokens": 15052
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.001764828,
+      "elapsedMs": 47309,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001764828,
+        "input": 2014,
+        "output": 14002,
+        "reasoningTokens": 11890
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.002959926,
+      "elapsedMs": 77549,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002959926,
+        "input": 1903,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.001451796,
+      "elapsedMs": 35044,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001451796,
+        "input": 1958,
+        "output": 11413,
+        "reasoningTokens": 9800
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000973596,
+      "elapsedMs": 24618,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000973596,
+        "input": 1938,
+        "output": 7435,
+        "reasoningTokens": 5623
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.0016518,
+      "elapsedMs": 44322,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0016518,
+        "input": 2100,
+        "output": 13030,
+        "reasoningTokens": 11012
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.001521708,
+      "elapsedMs": 38204,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001521708,
+        "input": 1874,
+        "output": 12025,
+        "reasoningTokens": 10280
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.001684332,
+      "elapsedMs": 40916,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001684332,
+        "input": 2326,
+        "output": 13222,
+        "reasoningTokens": 10827
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.002429376,
+      "elapsedMs": 63055,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002429376,
+        "input": 2468,
+        "output": 19381,
+        "reasoningTokens": 17051
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000663624,
+      "elapsedMs": 21882,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000663624,
+        "input": 1772,
+        "output": 4910,
+        "reasoningTokens": 3694
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000846204,
+      "elapsedMs": 20152,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000846204,
+        "input": 2022,
+        "output": 6344,
+        "reasoningTokens": 4415
+      },
+      "passedTraces": 12,
+      "totalTraces": 205,
+      "failureKind": "timer_leak",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "elevator-door-brake-plc",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.002187444,
+      "elapsedMs": 54042,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002187444,
+        "input": 2262,
+        "output": 17437,
+        "reasoningTokens": 15243
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "boolean-reset-hygiene",
+      "mark": "C",
+      "usd": 0.002964252,
+      "elapsedMs": 82526,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002964252,
+        "input": 2006,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.002041044,
+      "elapsedMs": 95079,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002041044,
+        "input": 1942,
+        "output": 16329,
+        "reasoningTokens": 14331
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "optical-dwdm-amplifier-link",
+      "arm": "boolean-reset-hygiene",
+      "mark": "P",
+      "usd": 0.000590232,
+      "elapsedMs": 15521,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000590232,
+        "input": 1836,
+        "output": 4276,
+        "reasoningTokens": 3043
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00189042,
+      "elapsedMs": 42765,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00189042,
+        "input": 1950,
+        "output": 15071,
+        "reasoningTokens": 13120
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-bfd-graceful-session",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00078774,
+      "elapsedMs": 16725,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00078774,
+        "input": 1830,
+        "output": 5924,
+        "reasoningTokens": 4345
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gpu-mig-slice-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.001835748,
+      "elapsedMs": 41483,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001835748,
+        "input": 1894,
+        "output": 14635,
+        "reasoningTokens": 13198
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "robotics-gripper-conveyor",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.001963218,
+      "elapsedMs": 46635,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001963218,
+        "input": 2069,
+        "output": 15636,
+        "reasoningTokens": 13752
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pcie-dma-ring-engine",
+      "arm": "mealy-typestate-enum",
+      "mark": "C",
+      "usd": 0.00291812,
+      "elapsedMs": 74392,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00291812,
+        "input": 2148,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "oauth-refresh-circuit-pool",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.002226792,
+      "elapsedMs": 50897,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002226792,
+        "input": 2156,
+        "output": 17802,
+        "reasoningTokens": 15258
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "nvme-wear-gc-controller",
+      "arm": "mealy-typestate-enum",
+      "mark": "C",
+      "usd": 0.002973576,
+      "elapsedMs": 73446,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002973576,
+        "input": 2228,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "kafka-rebalance-consumer",
+      "arm": "mealy-typestate-enum",
+      "mark": "C",
+      "usd": 0.002968578,
+      "elapsedMs": 76569,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002968578,
+        "input": 2109,
+        "output": 24000,
+        "reasoningTokens": 23999
+      },
+      "passedTraces": 0,
+      "totalTraces": 205,
+      "failureKind": "cutoff",
+      "architecture": {
+        "hasTransitionHelper": false,
+        "hasExplicitStateDispatch": false
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "stripe-webhook-idempotency-worker",
+      "arm": "mealy-typestate-enum",
+      "mark": "P",
+      "usd": 0.00226512,
+      "elapsedMs": 58159,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00226512,
+        "input": 2080,
+        "output": 18148,
+        "reasoningTokens": 15883
+      },
+      "passedTraces": 205,
+      "totalTraces": 205,
+      "failureKind": "none",
+      "architecture": {
+        "hasTransitionHelper": true,
+        "hasExplicitStateDispatch": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "planHash": "4b1c2cde149a0b9174c194517fd53f906c81e76b58456292d472f2f0441df2c2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "single-draft",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.00487428,
+      "elapsedMs": 34718
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "best-of-2-code-judge",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.017234312,
+      "elapsedMs": 101958
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind-pointwise-arbitrator",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010188234000000001,
+      "elapsedMs": 71731
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "single-draft",
+      "marks": "PPPPFPPPFP",
+      "usd": 0.0019794355,
+      "elapsedMs": 54410
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "best-of-2-code-judge",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.006709909,
+      "elapsedMs": 155827
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind-pointwise-arbitrator",
+      "marks": "FPPPFPPPFP",
+      "usd": 0.00364409,
+      "elapsedMs": 109118
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "single-draft",
+      "marks": "PPPPFPFPPP",
+      "usd": 0.0037665243000000004,
+      "elapsedMs": 115367
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "best-of-2-code-judge",
+      "marks": "PPPPFPFPPP",
+      "usd": 0.012129199739999999,
+      "elapsedMs": 461782
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind-pointwise-arbitrator",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.007546119192,
+      "elapsedMs": 236787
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "single-draft",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00724926,
+      "elapsedMs": 180121
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "best-of-2-code-judge",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.01714714,
+      "elapsedMs": 393913
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind-pointwise-arbitrator",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.013268144,
+      "elapsedMs": 350476
+    }
+  ],
+  "finding": "Across 40 paired cells per arm ($0.1057 total spend, 0 cutoffs, 0 invalid), blind-pointwise-arbitrator matched best-of-2-code-judge in aggregate accuracy (36/40 = 90.0% vs 36/40 = 90.0%; single-draft 35/40 = 87.5%) while cutting LLM calls by 30.0% (84 vs 120 calls) and total USD spend by 34.9% ($0.0346 vs $0.0532). Zero-LLM 300-trace differential probing resolved 35/40 pairs via unanimous consensus (34/35 = 97.1% true oracle passes) and 1/40 via crash isolation at 0 judge tokens; on the 4 diverging pairs (mean |x*| = 3.75 ops), code-blinded adjudication matched the hidden oracle on 3/4 witnesses, lifting DeepSeek V4.1 Flash (8/10 -> 9/10 at -37.8% cost) and Muse Ember 1.1 (9/10 -> 10/10 at -40.9% cost) while regressing Tencent HY4.1 Flash (9/10 -> 7/10) where best-of-2-code-judge repaired an A=F, B=F pair beyond the 2-draft union and reasoning:none mis-traced a 4-op SWR cache witness.",
+  "next": "Hold on Meta Muse Ember 1.1, DeepSeek V4.1 Flash 1214, and Mistral 5 Nano (where 300-probe consensus cuts Best-of-2 verification cost by 23%-41% without meeting the +2 net gain advancement threshold) and retire pure selection on reasoning:none Tencent HY4.1 Flash; test on harder multi-file tasks with higher dual-draft divergence and minimal thinking enabled on the 200-token pointwise adjudicator.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Scored 10/10 ($0.0102, 20 calls) vs 9/10 on best-of-2-code-judge ($0.0172, 30 calls; +1/0 F->P, -40.9% cost) and 9/10 on single-draft ($0.0049); all 10 pairs reached 300-probe consensus so the +1 gain reflects dual-draft sampling variance below the +2 net-gain promotion bar.",
+      "next": "Hold; evaluate on harder repository tasks where dual drafts diverge frequently enough to exercise pointwise witness adjudication."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Scored 7/10 ($0.0036, 23 calls) vs 9/10 on best-of-2-code-judge ($0.0067, 30 calls; +0/-2 F->P) and 8/10 on single-draft ($0.0020): under reasoning:none the adjudicator mis-traced a 4-op SWR cache witness on cdn-origin-shield-swr (A=P, B=F -> F), and pure selection could not match code-judge's A=F, B=F -> P repair on semver-lock-resolver.",
+      "next": "Retire pure code-blinded draft selection under reasoning:none on Tencent HY4.1 Flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Scored 9/10 ($0.0075, 21 calls) vs 8/10 on best-of-2-code-judge ($0.0121, 30 calls; +1/0 F->P, -37.8% total USD, -44.7% cost/pass) and 8/10 on single-draft ($0.0038), isolating a 2-op witness on numa-gang-reservations to rescue A=F, B=P -> P while shortcutting 9/10 pairs via 300-probe consensus.",
+      "next": "Hold (+1/0 net gain is below the pre-registered +2 advancement threshold); replicate on a higher-divergence suite."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Scored 10/10 across all three arms ($0.0072 single-draft, $0.0171 best-of-2-code-judge in 30 calls, $0.0133 blind-pointwise-arbitrator in 20 calls; +0/-0 F->P, -22.6% cost vs code-judge via 10/10 consensus shortcuts).",
+      "next": "Hold; ceiling 10/10 single-draft performance leaves no headroom for multi-draft selection at this task tier."
+    }
+  }
+}
