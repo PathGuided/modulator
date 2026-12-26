@@ -1,0 +1,45 @@
+{
+  "planHash": "c7dd4cfb6db610b837b0d4077602d649e86749e6c5024a25952b7131914292c1",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fixed-cheap",
+      "usd": 0.000220,
+      "marks": "PPPFPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "immediate-escalate",
+      "usd": 0.000270,
+      "marks": "PPPPPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hysteresis",
+      "usd": 0.000157,
+      "marks": "PPPPPP"
+    }
+  ],
+  "finding": "Schmitt-trigger hysteresis achieves 100% pass rate (6/6) vs fixed-cheap's 83% (5/6), meeting advance criteria (+1 net gain, +1 improved task, 0 losses, 0.71x cost per pass ratio). Secondary finding: hysteresis matches immediate-escalate pass rate (6/6) at 42% lower cost per pass ($0.000026 vs $0.000045). The savings come from retrying at the cheap tier before escalating — on medium-sliding-window, hysteresis spent $0.000015 on a hy4.1 retry vs immediate-escalate's $0.000126 deepseek call (8.4x difference).",
+  "next": "Replicate with 12+ tasks, production temperature (0), and better difficulty calibration. Test optimal hysteresis thresholds (N=2 vs N=3). The current 'hard' tasks were solved by hy4.1 on first attempt — need genuinely hard tasks to test the escalation path.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Hysteresis improves pass rate over fixed-cheap (6/6 vs 5/6, +1 net gain on medium-sliding-window) at 0.71x cost per pass ($0.000026 vs $0.000044). Also matches immediate-escalate pass rate (6/6) at 42% lower cost per pass ($0.000026 vs $0.000045). The dual-threshold approach (2 consecutive failures to escalate, 1 success to de-escalate) avoids premature upgrades while still succeeding on harder tasks. Meets all advance criteria.",
+      "next": "Replicate with more tasks and production temperature. Test whether the cost savings persist at temperature 0 where retry variation is lower. Optimize hysteresis thresholds."
+    }
+  },
+  "policyDetails": {
+    "fixed-cheap": { "passed": 5, "total": 6, "cost": 0.000220, "costPerPass": 0.000044, "avgAttempts": 1.50 },
+    "immediate-escalate": { "passed": 6, "total": 6, "cost": 0.000270, "costPerPass": 0.000045, "avgAttempts": 1.17 },
+    "hysteresis": { "passed": 6, "total": 6, "cost": 0.000157, "costPerPass": 0.000026, "avgAttempts": 1.17 }
+  },
+  "limitations": [
+    "Small sample: 6 tasks, 3 policies, single starting model",
+    "Difficulty calibration was off — hy4.1 solved the 'hard' tasks on first attempt",
+    "Temperature 0.5 introduces retry variation that may not reflect production (typically 0)",
+    "Cost savings concentrated in one task (medium-sliding-window) where retry variation helped",
+    "Only 3 model tiers tested"
+  ]
+}

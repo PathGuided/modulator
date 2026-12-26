@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **147** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 50 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **148** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 51 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 75 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **282** | 27 offline · 140 decision · 87 build · 0 holdout · 28 notes |
+| **Total logged trials** | **283** | 27 offline · 140 decision · 88 build · 0 holdout · 28 notes |
 | **Recorded trial spend** | **$43.10** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (50)
+## Advancing / Showing Promise (51)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -33,6 +33,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [factorial-grids](interventions/factorial-grids/README.md) | build | 8 (3/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
 | [reasoning-exit](interventions/reasoning-exit/README.md) | build | 6 (4/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Reduced effort qualified for replication on 2 of 4 routes. |
 | [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/1) | Ember 1.1: advance + retire | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
+| [schmitt-hysteresis](interventions/schmitt-hysteresis/README.md) | build | 1 (1/0/0) | HY4.1 Flash: advance | 2026-12-26 | Schmitt-trigger hysteresis achieves 100% pass rate (6/6) vs fixed-cheap's 83% (5/6), meeting advance criteria (+1 net gain, +1 improved task, 0 losse… |
 | [settled-readings](interventions/settled-readings/README.md) | build | 3 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-26 | On a second task, where one sentence decides whether this model's builds are accepted, six of six builds from the specification with voted readings w… |
 | [uv-environment](interventions/uv-environment/README.md) | build | 9 (4/5/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember allowed the approved refreshes, replayed an archived lock and stopped a stale check without losing a pass. |
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
