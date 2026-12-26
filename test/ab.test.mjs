@@ -2490,7 +2490,7 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
   assert.equal(harmAnalysis.primary_comparison.verdict, 'harm');
 
   const retireDir = join(root, 'retire-study');
-  for (let i = 1; i <= 12; i += 1) {
+  for (let i = 1; i <= 80; i += 1) {
     for (const arm of ['rule-disabled', 'rule-enabled']) {
       const runDir = join(retireDir, `t${String(i).padStart(2, '0')}`, `${arm}-1`);
       mkdirSync(runDir, { recursive: true });
@@ -2498,7 +2498,7 @@ test('ab.mjs v2: analyze subcommand invokes computeScorecard + analyzePairedRuns
         task: `t${String(i).padStart(2, '0')}`,
         arm,
         repeat: 1,
-        pass: i <= 8, // identical passes in every task -> 0 pp diff, width 0 <= 10 pp -> retire!
+        pass: i <= 50, // every task ties, on enough tasks to retire
         costUsd: 0.05,
         turns: 10,
         exitReason: 'completed',

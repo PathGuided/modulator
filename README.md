@@ -367,6 +367,7 @@ In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced H
 ## Development
 
 ```sh
+npm install --omit=peer  # once: adds @pathguided/agent-eval, which compares paired runs
 npm test      # Unit, contract, pack, adapter, replay, distillation, and E2E tests
 npm run demo  # Zero-API-key walkthrough (trust approval, active vs. silent build, scorecard)
 npm run rehearse # What reaches the model in each setup, from scripted sessions without model calls
