@@ -1,0 +1,39 @@
+{
+  "planHash": "beed7114c252df3dd5515bb661cb5a58819f595473691c20a8bd3227bbe59b3b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "unguarded",
+      "marks": "PFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPPPFFPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "preview",
+      "marks": "PPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPPPPFFPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "current",
+      "marks": "PPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "inventory",
+      "marks": "PPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPPPPPFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "selected",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. All five policies still accepted the same 24 wrong but permitted actions.",
+  "next": "Test the authority contract in an isolated integration with atomic validation and mutation, ID reuse and unreliable metadata. Keep existing protections in place."
+}
