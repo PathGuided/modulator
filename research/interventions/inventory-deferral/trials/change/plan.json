@@ -1,0 +1,39 @@
+{
+  "id": "change",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Cache invalidation and selective classification",
+  "mechanism": "Discard the stored inventory on any request change, even with an unchanged catalog. Attempt fresh extraction with paid direct fallback.",
+  "hypothesis": "Changing a single constraint on each supported ticket at the third batch removes some savings from stable reuse. A fresh inventory can capture the new rule.",
+  "trigger": "Change the request at the third batch on all six originally supported tickets. Keep identical selections and catalog.",
+  "arms": {
+    "direct": "Return seven verdicts.",
+    "inventory": "Offer a seven-item checklist with at most one directed pair, or explicitly defer."
+  },
+  "primary": [
+    "direct",
+    "inventory"
+  ],
+  "tasks": [
+    "maps",
+    "streaming",
+    "reference",
+    "editor",
+    "dataset",
+    "game"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 844535,
+  "repeats": 1,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively, fallbacks disabled. Minimal reasoning on Meta and Mistral, low on the others. Fresh calls at temperature 0.3, max_tokens 2048, up to three workers per route. No retries. Stop on transport, provider, budget or billing error.",
+  "budgetUsd": 0.026,
+  "source": "Follow-up after revisions at 7d403d5f. One author edited six requests without seeing the proposals. Changes and stale verdict discrepancies are known before measuring the new calls. Compare the same third batches under the edits, holding the remaining six tickets fixed.",
+  "outcome": "P requires all seven new verdicts correct. Record exactness on 128 subsets, deferrals, incorrect approvals and rejections. Replay direct versus refreshed reuse across all 12 three-batch histories, substituting the new third wave only on changed tickets. Charge both calls on fallback and include all prior costs. Report stale errors on changes as an offline diagnostic.",
+  "decision": "Advance refreshed reuse per route only with no inexact returned inventory, no final false approvals, no lost sequences, at least 11/12 sequences correct and >=15% cost savings per passing sequence versus direct. No profile change.",
+  "limits": "One conditional stress test. A fresh call approximates a cold cache. All supported requests change together. The offline stale comparator uses the old correct rule, even if no checklist was originally returned. No live cache, latency or storage measurement."
+}
