@@ -1,0 +1,59 @@
+{
+  "id": "mix",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Conservative intervention and minimal change",
+  "mechanism": "Allow KEEP in place of a full replacement when the draft already meets the contract.",
+  "hypothesis": "Nano retains its savings when more of the projects need edits.",
+  "trigger": "Review a proposed public type change with access to its request and visible consumers.",
+  "arms": {
+    "full": "Return full declaration even when unchanged.",
+    "keep": "Allow KEEP or a complete declaration."
+  },
+  "primary": [
+    "full",
+    "keep"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "csv-layout",
+    "event-offset",
+    "relay-delay",
+    "preview-density",
+    "queue-envelope",
+    "cache-lifetime",
+    "upload-timing",
+    "regional-copy",
+    "print-receipt",
+    "audit-source",
+    "shortcut-policy",
+    "shard-range",
+    "cold-storage",
+    "catalog-tags",
+    "warehouse-contact",
+    "billing-result",
+    "map-center",
+    "invoice-unit",
+    "sensor-series",
+    "css-variable",
+    "flight-seat",
+    "badge-code",
+    "search-cursor",
+    "paint-rgb",
+    "metric-key",
+    "archive-codec",
+    "delivery-mode",
+    "route-params"
+  ],
+  "seed": 783199,
+  "repeats": 1,
+  "budgetUsd": 0.028,
+  "settings": "OpenRouter mistral/contributor minimal, fallbacks disabled. Temperature 0.3, max_tokens 3072. Independent seeded user requests, three workers, no retries. Stop dispatch on provider, cost or transport errors.",
+  "source": "Transfer to the 28 consumer-triage projects including the supplementary checks. Different projects from edits. Known performance under a different prompt, fresh calls here.",
+  "outcome": "Require one valid submission and a type-only API passing strict local and external checks in the closed TypeScript 5.9.3 compiler. Invalid format, missing or non-unique edit target, empty or oversized module and cutoff fail. Report passes by group, gained and lost tasks, retained drafts, failures and all charges per pass.",
+  "decision": "Advance KEEP for follow-up only with at least 26 of 28 passes, all ten correct drafts preserved, no lost passes and either two gains at no higher cost per pass or 25% lower cost per pass. Undefined cost holds.",
+  "limits": "One sample per arm. Nano selected from edits. This mix changes the tasks and the fraction of correct drafts together. No deployment estimate.",
+  "follows": "incremental-types/edits"
+}

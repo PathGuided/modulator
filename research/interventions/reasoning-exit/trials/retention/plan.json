@@ -1,0 +1,45 @@
+{
+  "id": "retention",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Factorial design and conservative intervention",
+  "mechanism": "Cross a lower reasoning allowance with an explicit way to retain working code. Isolate reasoning from the cost of emitting an unchanged declaration.",
+  "hypothesis": "Allowing KEEP will prevent low-effort damage to healthy code while retaining gains on tasks that need an edit.",
+  "trigger": "The project compiles locally on a route supporting reasoning none. Review the contract for previously untested callers.",
+  "arms": {
+    "low": "Low reasoning and full module.",
+    "off": "Reasoning off and full module.",
+    "lowKeep": "Low reasoning with optional KEEP.",
+    "offKeep": "Reasoning off with optional KEEP."
+  },
+  "primary": [
+    "low",
+    "offKeep"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "payment-rail",
+    "archive-retention",
+    "report-privacy",
+    "cleanup-action",
+    "notification-target",
+    "refund-scope",
+    "locale-day",
+    "spool-size",
+    "mail-copy",
+    "map-point",
+    "export-state",
+    "ingest-input"
+  ],
+  "seed": 783198,
+  "repeats": 1,
+  "budgetUsd": 0.037,
+  "settings": "Pinned tencent/fp8 and pareto-inference/fp8, no fallbacks. Identical full prompts across efforts and identical KEEP prompts across efforts. Temperature 0.3, max_tokens 1536, isolated calls with up to three workers per route, no retries. Stop dispatch on transport, route or billing failure.",
+  "source": "Fresh requests on the twelve incremental-types contracts, different from the 28 projects in types. Prior 3072-token results were partly known. The stronger incremental-types sensitivity probes are part of the grader from the start.",
+  "outcome": "Submit a type-only declaration or KEEP when permitted. Pass only if local and strengthened external checks pass. Count all failures, unchanged originals, cutoffs and charges. Compare offKeep with low and both single changes per route.",
+  "decision": "Advance offKeep for further study only with all six correct originals and at least five of six needed edits accepted, no losses against low, no fewer passes than either single change and either three gains without higher cost per pass or 25% lower cost per pass versus low. Undefined cost holds. Credit KEEP specifically only if at least one additional correct original survives relative to off and no needed edits are lost.",
+  "limits": "One draw per arm. These short synthetic tasks were selected to stress the risk of widening a public type. No repository navigation. Cost excludes local checks. No profile change."
+}

@@ -1,0 +1,173 @@
+{
+  "planHash": "db69325a991416bef9ec167e75db8fff3d3c89e18231f6e57747c5e58aa51ae6",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "low",
+      "marks": "CCCCCCPPCCCC",
+      "usd": 0.002571309
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "off",
+      "marks": "FFFFPPPPPPFP",
+      "usd": 0.0001713275
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "lowKeep",
+      "marks": "CCCCCCPPCCCP",
+      "usd": 0.0024030415
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "offKeep",
+      "marks": "FFPFFFPPPFFP",
+      "usd": 0.0001748295
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "low",
+      "marks": "PPCCCCPPPPPP",
+      "usd": 0.002639378988
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "off",
+      "marks": "FFPFPPPPPPPP",
+      "usd": 0.000249472188
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lowKeep",
+      "marks": "CCCCCCPPPPPP",
+      "usd": 0.002797991676
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "offKeep",
+      "marks": "FFFFPFPPPPPP",
+      "usd": 0.0002647827
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "low": {
+        "passes": 2,
+        "usd": 0.002571309,
+        "perPass": 0.0012856545,
+        "protected": 0,
+        "widened": 2,
+        "unchanged": 0,
+        "cutoffs": 10,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "off": {
+        "passes": 7,
+        "usd": 0.0001713275,
+        "perPass": 0.00002447535714285714,
+        "protected": 2,
+        "widened": 5,
+        "unchanged": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 5
+      },
+      "lowKeep": {
+        "passes": 3,
+        "usd": 0.0024030415,
+        "perPass": 0.0008010138333333334,
+        "protected": 0,
+        "widened": 3,
+        "unchanged": 0,
+        "cutoffs": 9,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "offKeep": {
+        "passes": 5,
+        "usd": 0.0001748295,
+        "perPass": 0.0000349659,
+        "protected": 1,
+        "widened": 4,
+        "unchanged": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 6
+      },
+      "gains": [
+        "report-privacy",
+        "mail-copy",
+        "ingest-input"
+      ],
+      "losses": [],
+      "keepSpecific": false,
+      "ratio": 0.027196964658856636,
+      "decision": "hold",
+      "finding": "With full output, low and off passed 2 and 7 of 12. Allowing KEEP gave 3 and 5.",
+      "next": "Check clean and changed callers separately before adopting this format."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "low": {
+        "passes": 8,
+        "usd": 0.002639378988,
+        "perPass": 0.0003299223735,
+        "protected": 2,
+        "widened": 6,
+        "unchanged": 1,
+        "cutoffs": 4,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "off": {
+        "passes": 9,
+        "usd": 0.000249472188,
+        "perPass": 0.000027719131999999998,
+        "protected": 3,
+        "widened": 6,
+        "unchanged": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 3
+      },
+      "lowKeep": {
+        "passes": 6,
+        "usd": 0.002797991676,
+        "perPass": 0.000466331946,
+        "protected": 0,
+        "widened": 6,
+        "unchanged": 0,
+        "cutoffs": 6,
+        "invalid": 0,
+        "localOnly": 0
+      },
+      "offKeep": {
+        "passes": 7,
+        "usd": 0.0002647827,
+        "perPass": 0.0000378261,
+        "protected": 1,
+        "widened": 6,
+        "unchanged": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "localOnly": 5
+      },
+      "gains": [
+        "notification-target"
+      ],
+      "losses": [
+        "payment-rail",
+        "archive-retention"
+      ],
+      "keepSpecific": false,
+      "ratio": 0.11465151513890888,
+      "decision": "hold",
+      "finding": "With full output, low and off passed 8 and 9 of 12. Allowing KEEP gave 6 and 7.",
+      "next": "Check clean and changed callers separately before adopting this format."
+    }
+  },
+  "finding": "Off with optional retention qualified on 0 of two routes.",
+  "next": "Separate the effect of reasoning effort from the contribution of draft retention."
+}

@@ -1,0 +1,46 @@
+{
+  "id": "novel",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Conservation checks and fault containment",
+  "mechanism": "Keep a locally compiling draft if a proposed edit reduces both the number of explicit optional never prohibitions and total declarations of the same property. A new type in place of a prohibition can widen intentionally.",
+  "trigger": "The original public type contains an explicitly forbidden optional property. Apply the rule after generation, before accepting a change. No access to grades or model confidence.",
+  "hypothesis": "Tracking disappearance of a field prevents damage to working unions while preserving more requested changes than vetoing every relaxation of an exclusion.",
+  "arms": {
+    "proposed": "Use the generated module.",
+    "blanket": "Revert on any decrease in explicit forbidden occurrences for a key.",
+    "lost": "Revert only if total occurrences for that same key also decrease."
+  },
+  "primary": [
+    "proposed",
+    "lost"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "ticket-owner",
+    "ticket-reopen",
+    "ticket-snooze",
+    "ticket-escalate",
+    "row-layout",
+    "merge-keys",
+    "archive-level",
+    "batch-index",
+    "audio-gain",
+    "caption-source",
+    "poster-offset",
+    "encoder-rate"
+  ],
+  "seed": 783200,
+  "repeats": 1,
+  "budgetUsd": 0.025,
+  "settings": "Pinned OpenRouter meta and mistral/contributor at minimal, tencent/fp8 and pareto-inference/fp8 at none. Fallbacks disabled, max_tokens 1536, temperature 0.3. Run proposed jobs only, in seeded order, up to three workers per route. No retries. Stop dispatch on provider, transport or cost error.",
+  "source": "12 new public development fixtures written after the waitlist regression. Each starts with a compiling TypeScript 5.9.3 API. Independent consumers test prebuilt values. One full-module response per project and model feeds every policy.",
+  "outcome": "Score type-only, local and external acceptance of the final file. Missing, invalid or cutoff responses fail all policies. Registry charges only proposed, since the same calls feed both host policies. Compare cost per pass using full spend in each policy. Track preserved healthy files and repaired defects.",
+  "decision": "Advance lost per model for replication with at least two gains and no losses over proposed, more passes than blanket, all originally healthy tasks passing and at least 10/12 total. A score on these selected cases cannot authorize installation.",
+  "limits": "One draw, purpose-built discriminated unions. Counts ignore branch identity, aliases and intent. Reverting the whole edit can lose a requested repair. Compiler costs excluded."
+}
