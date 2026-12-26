@@ -22,6 +22,6 @@ On a package validator and a durable outbox the [same replay](trials/second-task
 | `dev-js-1`, builds of all models | 10% | 11% | 30% |
 | `dev-js-2`, builds of all models | 35% | 30% | 67% |
 
-On those two tasks the probes do not record the behaviour that the grader rejects, and on `dev-js-1` the vote went against all accepted builds on seven questions. The inputs for `dev-ts-2` came from tables that have its known defect among their pairs, so that result shows what the vote does once the right difference is recorded. It does not show that the procedure finds that difference.
+On those two tasks the probes do not record the behaviour that the grader rejects, and on `dev-js-1` the vote went against all accepted builds on seven questions. Given the rows of earlier tables that do reach the defect of `dev-js-1`, two further probes still record no value that divides its accepted builds from the rejected ones. The inputs for `dev-ts-2` came from tables that have its known defect among their pairs, so that result shows what the vote does once the right difference is recorded. It does not show that the procedure finds that difference.
 
 All figures are replays over saved builds. No build was made or kept by this procedure in a session.
