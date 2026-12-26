@@ -1,0 +1,50 @@
+{
+  "id": "provenance-slice",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Dynamic backward program slicing (Korel & Laski 1988) and control-theoretic observability delay (Kalman 1960; Luenberger 1964, nu >= 10)",
+  "mechanism": "Wrap runtime Map/Set/object records in a zero-LLM ES6 Proxy tracker that ranks entities read before mutation at the earliest public invariant failure step t* and appends a compact (<=6-line, ~180-token) prior-write provenance slice naming the upstream steps t_j < t* and field deltas that produced the corrupted latent state.",
+  "hypothesis": "On ~210-line multi-helper legacy codebases where only top-level conservation invariants are documented (zero per-method spec bullets) and observability delay is nu >= 10, compact Proxy prior-write provenance improves verified bug repairs by >=2 net gains at <=1.25x cost per pass over terminal errors while outperforming or matching step-t*-only residuals.",
+  "trigger": "A multi-step integration workload fails a top-level conservation or solvency invariant in a stateful module whose internal helper contracts are undocumented.",
+  "arms": {
+    "terminal-error": "Standard test-runner output showing only the terminal step-26 final snapshot assertion mismatch.",
+    "step-tstar-residual": "Public invariant monitor output showing the earliest public snapshot divergence at step t* without internal record write history.",
+    "compact-causal-provenance": "Step-t* public residual augmented with a compact <=6-line zero-LLM ES6 Proxy prior-write provenance slice for the primary record(s) read at step t*."
+  },
+  "primary": [
+    "terminal-error",
+    "compact-causal-provenance"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "spectrum-auction-escrow",
+    "carbon-offset-vintage-registry",
+    "maritime-bunker-charter",
+    "gpu-enclave-attestation-lease",
+    "syndicated-tranche-waterfall",
+    "reinsurance-cat-treaty",
+    "fab-wafer-mask-reticle",
+    "grid-ancillary-reserve-bid",
+    "nvme-zns-zone-compactor",
+    "prime-fx-swap-margin"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 831509,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Reasoning effort: minimal for Meta and Mistral, none (off) for Tencent HY4.1 Flash to prevent reasoning-trace length cutoffs, and low for DeepSeek. Fresh single-turn calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 3.",
+  "budgetUsd": 0.35,
+  "source": "Ten prospective 185-235 line multi-helper legacy JavaScript modules (7-8 internal _helpers, zero per-method spec bullets, 26-step workloads with fault at t_fault in [4, 5] and first public residual at t* in [15, 16], nu in [10, 12]), strictly disjoint from calibration domains (airline frequent-flyer miles and pharmaceutical cold-chain lots).",
+  "outcome": "A pass (P) requires valid fenced JS passing smoke assertions, the 26-step integration workload, and two hidden adversarial workloads that reject step-t* band-aid decoys in node:vm. Report P/F/I/C marks, step_tstar_bandaid counts, input/output/reasoning tokens, USD spend, and cost per pass.",
+  "decision": "Evaluate compact-causal-provenance against terminal-error using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) and require non-inferiority against step-tstar-residual (passes >= step-tstar-residual.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file JavaScript closures (185-235 lines, 10 tasks, repeats: 1, 120 total calls). ES6 Proxy collection instrumentation targets JS Map/Set/object records; external SQL/KV stores require query-log or trigger provenance."
+}

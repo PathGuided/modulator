@@ -1,0 +1,306 @@
+{
+  "planHash": "4e4bc0f2255e44803d7fe8be2897f76b04a2072882b5a0fd8aacbafdb4300405",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.01517026,
+      "elapsedMs": 86490
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "synchronize-caches-advice",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.01471946,
+      "elapsedMs": 81347
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "codd-3nf-projection",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.01391446,
+      "elapsedMs": 77286
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFPFPFFPP",
+      "usd": 0.006331034,
+      "elapsedMs": 135345
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "synchronize-caches-advice",
+      "marks": "PFFFFPPFPF",
+      "usd": 0.006159367,
+      "elapsedMs": 131983
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "codd-3nf-projection",
+      "marks": "PPFPPPFPFF",
+      "usd": 0.0054599155,
+      "elapsedMs": 116919
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "CPCPPPPCPP",
+      "usd": 0.0567181233,
+      "elapsedMs": 1841363
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "synchronize-caches-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0531981549,
+      "elapsedMs": 1747853
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "codd-3nf-projection",
+      "marks": "PPCPPPPPPP",
+      "usd": 0.0515076741,
+      "elapsedMs": 1605134
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "CPPPPPPPPP",
+      "usd": 0.024897138,
+      "elapsedMs": 732004
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "synchronize-caches-advice",
+      "marks": "CPPPPPPCPP",
+      "usd": 0.030019278,
+      "elapsedMs": 860739
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "codd-3nf-projection",
+      "marks": "PPPCPPCPPP",
+      "usd": 0.026524698,
+      "elapsedMs": 842182
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 9,
+        "usd": 0.01517026,
+        "perPass": 0.0016855844444444443,
+        "keptDenormCaches": 10,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 21623,
+        "outputTokens": 39019,
+        "reasoningTokens": 9016
+      },
+      "synchronize-caches-advice": {
+        "passes": 9,
+        "usd": 0.01471946,
+        "perPass": 0.0016354955555555556,
+        "keptDenormCaches": 10,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 21983,
+        "outputTokens": 37659,
+        "reasoningTokens": 8256
+      },
+      "codd-3nf-projection": {
+        "passes": 9,
+        "usd": 0.01391446,
+        "perPass": 0.001546051111111111,
+        "keptDenormCaches": 0,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 22333,
+        "outputTokens": 35289,
+        "reasoningTokens": 8503,
+        "validGainsVsSync": 1,
+        "lossesVsSync": 1,
+        "validNetGainsVsSync": 0,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1,
+        "costRatioVsSync": 0.9453104937273513
+      },
+      "decision": "hold",
+      "finding": "Passing stateful engines out of 10 were 9 (direct), 9 (synchronize-caches-advice), and 9 (codd-3nf-projection), at 0.95x cost per pass vs synchronize-caches-advice (retained denormalized caches: 10 -> 10 -> 0).",
+      "next": "Test Codd 3NF state-normalization guidance on multi-file repositories and larger stateful services."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 4,
+        "usd": 0.006331034,
+        "perPass": 0.0015827585,
+        "keptDenormCaches": 10,
+        "summaryOrIndexDrift": 3,
+        "constraintGuardDrift": 2,
+        "runtimeErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 22772,
+        "outputTokens": 39388,
+        "reasoningTokens": 0
+      },
+      "synchronize-caches-advice": {
+        "passes": 4,
+        "usd": 0.006159367,
+        "perPass": 0.00153984175,
+        "keptDenormCaches": 10,
+        "summaryOrIndexDrift": 2,
+        "constraintGuardDrift": 3,
+        "runtimeErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 23142,
+        "outputTokens": 38074,
+        "reasoningTokens": 0
+      },
+      "codd-3nf-projection": {
+        "passes": 6,
+        "usd": 0.0054599155,
+        "perPass": 0.0009099859166666666,
+        "keptDenormCaches": 1,
+        "summaryOrIndexDrift": 1,
+        "constraintGuardDrift": 2,
+        "runtimeErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 23482,
+        "outputTokens": 33011,
+        "reasoningTokens": 0,
+        "validGainsVsSync": 4,
+        "lossesVsSync": 2,
+        "validNetGainsVsSync": 2,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 2,
+        "costRatioVsSync": 0.5909606728526919
+      },
+      "decision": "retire",
+      "finding": "Passing stateful engines out of 10 were 4 (direct), 4 (synchronize-caches-advice), and 6 (codd-3nf-projection), at 0.59x cost per pass vs synchronize-caches-advice (retained denormalized caches: 10 -> 10 -> 1).",
+      "next": "Do not inject Codd 3NF state-normalization instructions on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 7,
+        "usd": 0.0567181233,
+        "perPass": 0.008102589042857144,
+        "keptDenormCaches": 6,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "inputTokens": 23213,
+        "outputTokens": 252476,
+        "reasoningTokens": 228576
+      },
+      "synchronize-caches-advice": {
+        "passes": 10,
+        "usd": 0.0531981549,
+        "perPass": 0.00531981549,
+        "keptDenormCaches": 10,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 23593,
+        "outputTokens": 236352,
+        "reasoningTokens": 200225
+      },
+      "codd-3nf-projection": {
+        "passes": 9,
+        "usd": 0.0515076741,
+        "perPass": 0.0057230749,
+        "keptDenormCaches": 1,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 23933,
+        "outputTokens": 228569,
+        "reasoningTokens": 197179,
+        "validGainsVsSync": 0,
+        "lossesVsSync": 1,
+        "validNetGainsVsSync": -1,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "costRatioVsSync": 1.0758032700115319
+      },
+      "decision": "retire",
+      "finding": "Passing stateful engines out of 10 were 7 (direct), 10 (synchronize-caches-advice), and 9 (codd-3nf-projection), at 1.08x cost per pass vs synchronize-caches-advice (retained denormalized caches: 6 -> 10 -> 1).",
+      "next": "Do not inject Codd 3NF state-normalization instructions on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 9,
+        "usd": 0.024897138,
+        "perPass": 0.0027663486666666664,
+        "keptDenormCaches": 9,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 22209,
+        "outputTokens": 199703,
+        "reasoningTokens": 171606
+      },
+      "synchronize-caches-advice": {
+        "passes": 8,
+        "usd": 0.030019278,
+        "perPass": 0.00375240975,
+        "keptDenormCaches": 8,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "inputTokens": 22579,
+        "outputTokens": 242258,
+        "reasoningTokens": 216562
+      },
+      "codd-3nf-projection": {
+        "passes": 8,
+        "usd": 0.026524698,
+        "perPass": 0.00331558725,
+        "keptDenormCaches": 0,
+        "summaryOrIndexDrift": 0,
+        "constraintGuardDrift": 0,
+        "runtimeErrors": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "inputTokens": 22929,
+        "outputTokens": 213014,
+        "reasoningTokens": 187532,
+        "validGainsVsSync": 0,
+        "lossesVsSync": 2,
+        "validNetGainsVsSync": -2,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 2,
+        "costRatioVsSync": 0.8835888058333714
+      },
+      "decision": "retire",
+      "finding": "Passing stateful engines out of 10 were 9 (direct), 8 (synchronize-caches-advice), and 8 (codd-3nf-projection), at 0.88x cost per pass vs synchronize-caches-advice (retained denormalized caches: 9 -> 8 -> 0).",
+      "next": "Do not inject Codd 3NF state-normalization instructions on this route."
+    }
+  },
+  "finding": "E.F. Codd 3NF/BCNF single-source-of-truth state normalization tests whether eliminating redundant cached counters and deriving summaries via pure read-time queries reduces update and deletion anomalies against matched cache-synchronization advice.",
+  "next": "Evaluate static detection of redundant summary counters on small-N collections before refactoring stateful modules."
+}

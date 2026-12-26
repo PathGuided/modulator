@@ -1,0 +1,43 @@
+# Does Codd 3NF single-source-of-truth state normalization prevent update and deletion anomalies when extending stateful engines?
+
+**No route advanced (`hold` on Ember 1.1; `retire` on HY4.1 Flash, DeepSeek V4.1 Flash 1214, and Mistral 5 Nano).** Across 120 paired calls ($0.304620 total), instructing agents to eliminate cached counters and derive summaries via pure read-time queries (`codd-3nf-projection`) achieved 95% structural compliance—dropping retained v1 denormalized caches from `38/40` (`synchronize-caches-advice`) to `2/40`—shrank generated code tokens across every model, and lifted `tencent/hy4.1-flash` from `4/10` to `6/10` passes at `0.59x` cost per pass (`-40.9%`). However, ripping out working v1 denormalized structures mid-feature-addition introduced `2` brownfield rewrite losses alongside `4` gains on HY4.1 Flash (`losses = 2 > maxLosses: 1`), dropped DeepSeek V4.1 Flash from `10/10` (`synchronize-caches-advice`) to `9/10` (`1` cutoff), and traded `2` cutoff recoveries for `2` new cutoffs on Mistral 5 Nano (`8/10 -> 8/10` at `0.88x` cost/pass).
+
+## Four design questions
+
+- **What failure did you observe, and where is the evidence?** When coding agents extend stateful multi-entity modules that cache derived aggregates (`activeSpots`, `heldBalance`, `availableBalance`, `activeTagMap`) alongside primary records, cross-record non-additive invariants—such as diamond prerequisite pause/waiver propagation coupled with volume-tier surcharge brackets (`activeUnits >= tierThreshold` halving surcharges across all active sibling records of an account)—trigger classic update and deletion anomalies whenever one transition overlooks a non-local reprice or secondary-index eviction. Disjoint 2-task calibration (`cal-codd-parking-v5` and `cal-codd-library-v5`) recorded a `5/8` (`62.5%`) `direct` baseline pass rate (`37.5%` failure rate) across the four [pinned routes](../../../docs/current-pinned-providers.md).
+- **Which concept might explain the failure?** Edgar F. Codd's relational normalization theory ([*CACM* 1970](https://doi.org/10.1145/362384.362685); [Codd 1974](https://dl.acm.org/doi/10.5555/645504.656282)) eliminates insertion, update, and deletion anomalies by storing each atomic fact once in a canonical relation (3NF/BCNF) and expressing aggregates and filtered indexes as stateless relational projections. For small in-memory collections (`N <= 100` active records, where an $O(N)$ projection runs in `<0.1 ms`), 3NF projection removes incremental delta maintenance completely—but whether brownfield refactoring during a single-turn feature extension outperforms careful cache synchronization (`synchronize-caches-advice`) is an empirical question.
+- **What exactly changes for the agent, at what moment, and what stays fixed?** Each request supplies a working ~105-line v1 denormalized JavaScript module (with cached summary counters, running balances, and a secondary active-tag `Map`) and an 11-rule v2 cascading lifecycle specification (`temperature: 0.2`, `max_tokens: 32000`, `reasoning.effort = "none"` on HY4.1 Flash, fenced `js` output). Only the architectural consistency instruction varies across:
+  - `direct`: extend the v1 module directly from the v2 specification without architectural state guidance.
+  - `synchronize-caches-advice` (primary active control): *"Maintain strict state consistency: whenever any record is inserted, resized, transferred, expired, or cancelled, audit and update every affected counter, summary balance, and secondary lookup table together."*
+  - `codd-3nf-projection` (primary treatment): *"Eliminate Codd update and deletion anomalies by forbidding redundant derived state: store each ground-truth fact in exactly ONE canonical primary collection (3NF/BCNF) with zero cached aggregate counters, running balances, or duplicate status maps, and compute all totals, availability checks, and filtered views dynamically via pure read-time query helpers over the primary collection."*
+- **What improvement do you predict? Where could the same intervention cause harm?** Under registered `criteria` (`minNetGains: 2`, `minImprovedTasks: 2`, `maxLosses: 1`, `maxCostPerPassRatio: 1.25`, `primary: ["synchronize-caches-advice", "codd-3nf-projection"]`), we predicted `codd-3nf-projection` would reduce cache-drift and guard-drift failures. Conversely, rewriting already-working v1 methods to strip cached structures can introduce brownfield regressions on tasks where incremental synchronization would have succeeded, and $O(N)$ read projections do not scale to high-cardinality hot paths ($N \ge 10^5$).
+
+## Prospective results (`codd-3nf`)
+
+[Trial plan](trials/codd-3nf/plan.json) (`planHash: 4e4bc0f2255e44803d7fe8be2897f76b04a2072882b5a0fd8aacbafdb4300405`) evaluated 10 disjoint domains (`marketplace-escrow-orderbook`, `hierarchical-org-quota-tree`, `saas-seat-addon-pool`, `multi-warehouse-lot-allocator`, `dag-job-retry-scheduler`, `windowed-sla-incident-tracker`, `ad-campaign-budget-pacing`, `cloud-vpc-subnet-ipam`, `clinical-trial-cohort-sites`, `freight-intermodal-slot-broker`), grading every submission against a 40-step cascading diamond-DAG + volume-bracket oracle and a 16-step offline-waiver workload in `node:vm` (`repeats: 1`, 120 calls, total spend `$0.304620` against a `$0.40` ceiling). See [anonymized observations](trials/codd-3nf/observations.json) and [scored results](trials/codd-3nf/result.json).
+
+| Model (pinned provider) | `direct` | `synchronize-caches-advice` | `codd-3nf-projection` | Retained v1 caches (`dir / sync / 3nf`) | Cutoffs (`dir / sync / 3nf`) | Cost / pass (`sync -> 3nf`, ratio) | Decision |
+| --- | ---: | ---: | ---: | :---: | :---: | --- | :---: |
+| `meta/muse-ember-1.1` (`meta`) | 9/10 | 9/10 | 9/10 | 10 / 10 / 0 | 0 / 0 / 0 | $0.001635 -> $0.001546 (`0.95x`) | `hold` |
+| `tencent/hy4.1-flash` (`tencent/fp8`) | 4/10 | 4/10 | 6/10 | 10 / 10 / 1 | 0 / 0 / 0 | $0.001540 -> $0.000910 (`0.59x`) | `retire` |
+| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | 7/10 | 10/10 | 9/10 | 6 / 10 / 1 | 3 / 0 / 1 | $0.005320 -> $0.005723 (`1.08x`) | `retire` |
+| `mistralai/mistral-5-nano` (`mistral/contributor`) | 9/10 | 8/10 | 8/10 | 9 / 8 / 0 | 1 / 2 / 2 | $0.003752 -> $0.003316 (`0.88x`) | `retire` |
+
+### Key findings
+
+1. **High structural compliance and lower token footprint, offset by brownfield rewrite variance.** Across all four models, `codd-3nf-projection` reduced retained denormalized v1 caches from `35/40` (`direct`) and `38/40` (`synchronize-caches-advice`) down to `2/40`, reducing total output tokens and total USD spend on every route (`-5.5%` spend on Ember 1.1, `-11.4%` on HY4.1 Flash, `-3.2%` on DeepSeek V4.1, and `-11.6%` on Mistral 5 Nano vs `synchronize-caches-advice`).
+2. **Gain/loss tradeoff on non-reasoning `tencent/hy4.1-flash` (`4/10 -> 6/10`, `+4` gains / `-2` losses, `0.59x` cost/pass).** Under `direct` and `synchronize-caches-advice`, HY4.1 Flash kept all 10 denormalized cache structures and suffered `5` Codd summary/guard drift bugs (`4/10` passes). Switching to `codd-3nf-projection` fixed `4` failed tasks (`hierarchical-org-quota-tree`, `multi-warehouse-lot-allocator`, `dag-job-retry-scheduler`, `cloud-vpc-subnet-ipam`) and cut cost per pass by 40.9%, but rewriting v1 methods without reasoning introduced `2` regressions (`ad-campaign-budget-pacing` and `clinical-trial-cohort-sites`), breaching `maxLosses: 1` (`retire`).
+3. **Active cache-synchronization advice helped `deepseek/deepseek-v4.1-flash-1214` (`7/10 -> 10/10`) more than forced 3NF refactoring (`9/10`).** On `direct`, DeepSeek V4.1 oscillated mid-trace between keeping and refactoring v1 caches (`keptDenormCaches: 6/10`), hitting three 32,000-token cutoffs (`7/10`). Committing cleanly to incremental cache auditing (`synchronize-caches-advice`) eliminated all cutoffs (`10/10`), whereas full 3NF refactoring (`codd-3nf-projection`) passed `9/10` with `1` cutoff on `saas-seat-addon-pool`.
+
+## Scope and limitations
+
+All 10 tasks tested brownfield extension of an existing ~105-line denormalized v1 module in a single turn without an iterative test-repair loop (`repeats: 1`, `N <= 100`). In greenfield calibration (`calib-codd-v3.mjs`), all four models already wrote 3NF relational projections spontaneously (`8/8`), whereas in brownfield extension forcing a single-shot 3NF rewrite without running tests carried `1–2` task regression risk. No profile changes follow from this study.
+
+## Offline verification
+
+Run these commands from the repository root without API access:
+
+```bash
+node research/interventions/codd-normalization-state/check.mjs
+node research/interventions/codd-normalization-state/analyze.mjs
+```

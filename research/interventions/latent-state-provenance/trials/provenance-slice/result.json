@@ -1,0 +1,286 @@
+{
+  "planHash": "8befdf0514b0899f6c999d03896af2c2b507db5fb1c1290bb05050c0bc9977ac",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "terminal-error",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.010473272,
+      "elapsedMs": 53630
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "step-tstar-residual",
+      "marks": "PFPPPFPPPP",
+      "usd": 0.011338988,
+      "elapsedMs": 60343
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "compact-causal-provenance",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010386358,
+      "elapsedMs": 48864
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "terminal-error",
+      "marks": "FFPFFFPFFP",
+      "usd": 0.0038501555000000002,
+      "elapsedMs": 78306
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "step-tstar-residual",
+      "marks": "FFPPFFPPFP",
+      "usd": 0.0039004495,
+      "elapsedMs": 72493
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "compact-causal-provenance",
+      "marks": "FFPPFPPPFP",
+      "usd": 0.0039907715,
+      "elapsedMs": 70608
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.012888086832,
+      "elapsedMs": 583821
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "step-tstar-residual",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0139063347,
+      "elapsedMs": 608506
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "compact-causal-provenance",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0134903574,
+      "elapsedMs": 493249
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "terminal-error",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008090844,
+      "elapsedMs": 203061
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "step-tstar-residual",
+      "marks": "PPPPPFPFPP",
+      "usd": 0.008665182,
+      "elapsedMs": 197347
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "compact-causal-provenance",
+      "marks": "PPPPFFPPPP",
+      "usd": 0.009587700000000001,
+      "elapsedMs": 238443
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "terminal-error": {
+        "passes": 9,
+        "usd": 0.010473272,
+        "perPass": 0.001163696888888889,
+        "stepTstarBandaids": 0,
+        "otherFailures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 24133,
+        "outputTokens": 25411,
+        "reasoningTokens": 5565
+      },
+      "step-tstar-residual": {
+        "passes": 8,
+        "usd": 0.011338988,
+        "perPass": 0.0014173735,
+        "stepTstarBandaids": 1,
+        "otherFailures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 25524,
+        "outputTokens": 27534,
+        "reasoningTokens": 7610
+      },
+      "compact-causal-provenance": {
+        "passes": 10,
+        "usd": 0.010386358,
+        "perPass": 0.0010386358,
+        "stepTstarBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 28705,
+        "outputTokens": 24176,
+        "reasoningTokens": 4483,
+        "validGainsVsTerminal": 1,
+        "lossesVsTerminal": 0,
+        "validNetGainsVsTerminal": 1,
+        "validGainsVsTstar": 2,
+        "lossesVsTstar": 0,
+        "costRatioVsTerminal": 0.8925312166054695,
+        "inputTokenRatio": 1.1894501305266647
+      },
+      "decision": "hold",
+      "finding": "Passing invariant-only legacy repairs out of 10 were 9 (terminal-error), 8 (step-tstar-residual), and 10 (compact-causal-provenance), at 0.89x cost per pass vs terminal-error (step-t* band-aids: 0 -> 1 -> 0).",
+      "next": "Evaluate compact Proxy provenance on multi-file repositories with cross-module collection sharing."
+    },
+    "tencent/hy4.1-flash": {
+      "terminal-error": {
+        "passes": 3,
+        "usd": 0.0038501555000000002,
+        "perPass": 0.0012833851666666667,
+        "stepTstarBandaids": 2,
+        "otherFailures": 5,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 25299,
+        "outputTokens": 21101,
+        "reasoningTokens": 0
+      },
+      "step-tstar-residual": {
+        "passes": 5,
+        "usd": 0.0039004495,
+        "perPass": 0.0007800899,
+        "stepTstarBandaids": 2,
+        "otherFailures": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 26744,
+        "outputTokens": 21099,
+        "reasoningTokens": 0
+      },
+      "compact-causal-provenance": {
+        "passes": 6,
+        "usd": 0.0039907715,
+        "perPass": 0.0006651285833333334,
+        "stepTstarBandaids": 1,
+        "otherFailures": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 29991,
+        "outputTokens": 20933,
+        "reasoningTokens": 0,
+        "validGainsVsTerminal": 3,
+        "lossesVsTerminal": 0,
+        "validNetGainsVsTerminal": 3,
+        "validGainsVsTstar": 1,
+        "lossesVsTstar": 0,
+        "costRatioVsTerminal": 0.5182610806238865,
+        "inputTokenRatio": 1.1854618759634767
+      },
+      "decision": "advance",
+      "finding": "Passing invariant-only legacy repairs out of 10 were 3 (terminal-error), 5 (step-tstar-residual), and 6 (compact-causal-provenance), at 0.52x cost per pass vs terminal-error (step-t* band-aids: 2 -> 2 -> 1).",
+      "next": "Enable compact ES6 Proxy prior-write provenance on multi-step stateful integration test failures when method contracts are undocumented."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "terminal-error": {
+        "passes": 10,
+        "usd": 0.012888086832,
+        "perPass": 0.0012888086832,
+        "stepTstarBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 25832,
+        "outputTokens": 52325,
+        "reasoningTokens": 31495
+      },
+      "step-tstar-residual": {
+        "passes": 10,
+        "usd": 0.0139063347,
+        "perPass": 0.00139063347,
+        "stepTstarBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 27295,
+        "outputTokens": 56502,
+        "reasoningTokens": 35732
+      },
+      "compact-causal-provenance": {
+        "passes": 10,
+        "usd": 0.0134903574,
+        "perPass": 0.00134903574,
+        "stepTstarBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 30594,
+        "outputTokens": 53783,
+        "reasoningTokens": 33017,
+        "validGainsVsTerminal": 0,
+        "lossesVsTerminal": 0,
+        "validNetGainsVsTerminal": 0,
+        "validGainsVsTstar": 0,
+        "lossesVsTstar": 0,
+        "costRatioVsTerminal": 1.0467307968863628,
+        "inputTokenRatio": 1.184344998451533
+      },
+      "decision": "hold",
+      "finding": "Passing invariant-only legacy repairs out of 10 were 10 (terminal-error), 10 (step-tstar-residual), and 10 (compact-causal-provenance), at 1.05x cost per pass vs terminal-error (step-t* band-aids: 0 -> 0 -> 0).",
+      "next": "Evaluate compact Proxy provenance on multi-file repositories with cross-module collection sharing."
+    },
+    "mistralai/mistral-5-nano": {
+      "terminal-error": {
+        "passes": 10,
+        "usd": 0.008090844,
+        "perPass": 0.0008090844,
+        "stepTstarBandaids": 0,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 24762,
+        "outputTokens": 58757,
+        "reasoningTokens": 38789
+      },
+      "step-tstar-residual": {
+        "passes": 8,
+        "usd": 0.008665182,
+        "perPass": 0.00108314775,
+        "stepTstarBandaids": 1,
+        "otherFailures": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 26191,
+        "outputTokens": 63043,
+        "reasoningTokens": 42986
+      },
+      "compact-causal-provenance": {
+        "passes": 8,
+        "usd": 0.009587700000000001,
+        "perPass": 0.0011984625000000001,
+        "stepTstarBandaids": 2,
+        "otherFailures": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 29410,
+        "outputTokens": 69604,
+        "reasoningTokens": 49548,
+        "validGainsVsTerminal": 0,
+        "lossesVsTerminal": 2,
+        "validNetGainsVsTerminal": -2,
+        "validGainsVsTstar": 1,
+        "lossesVsTstar": 1,
+        "costRatioVsTerminal": 1.4812577031518592,
+        "inputTokenRatio": 1.1877069703578063
+      },
+      "decision": "retire",
+      "finding": "Passing invariant-only legacy repairs out of 10 were 10 (terminal-error), 8 (step-tstar-residual), and 8 (compact-causal-provenance), at 1.48x cost per pass vs terminal-error (step-t* band-aids: 0 -> 1 -> 2).",
+      "next": "Do not attach Proxy provenance slices on this route."
+    }
+  },
+  "finding": "Compact zero-LLM ES6 Proxy prior-write provenance tests whether ~180-token upstream write histories overcome delayed observability (nu >= 10) on ~210-line undocumented-helper legacy codebases.",
+  "next": "Test selective Proxy provenance emission in multi-file integration test harnesses."
+}
