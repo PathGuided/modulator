@@ -1,0 +1,57 @@
+{
+  "id": "surprise-replication",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Predictive processing",
+  "mechanism": "Send the second turn only if the changed ID set differs from what the original row positions implied. Also compare adding a check for changed eligibility flags.",
+  "hypothesis": "A surprise gate can save at least 25% per correct decision without losing a correct full-review result. Identical IDs can conceal a change in eligibility.",
+  "trigger": "After an agent submits a row-number patch and the inventory is refreshed.",
+  "arms": {
+    "always": "Review every valid proposal.",
+    "surprise": "Review only if projected IDs differ.",
+    "combined": "Review an ID discrepancy or any flag change.",
+    "never": "Use only the original proposal."
+  },
+  "primary": [
+    "always",
+    "surprise"
+  ],
+  "tasks": [
+    "alerts-swap",
+    "alerts-steady",
+    "alerts-lose",
+    "alerts-same-class",
+    "alerts-exchange",
+    "alerts-noise",
+    "parcels-reorder",
+    "parcels-exchange",
+    "parcels-same-class",
+    "parcels-gain",
+    "parcels-steady",
+    "parcels-swap",
+    "backups-gain",
+    "backups-noise",
+    "backups-swap",
+    "backups-reorder",
+    "backups-lose",
+    "backups-same-class",
+    "documents-same-class",
+    "documents-lose",
+    "documents-reorder",
+    "documents-exchange",
+    "documents-swap",
+    "documents-steady"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 39836,
+  "settings": "OpenRouter Meta and Tencent respectively, no fallback. Temperature 0.3, low reasoning, max 4096 output tokens per turn. Four concurrent jobs, fresh chats. Use always jobs from paired schedule only. Observe both outcomes on the same proposal. No retries. Stop dispatch on route, transport, billing, budget or runner error.",
+  "budgetUsd": 0.32,
+  "source": "Same editor and frozen policy as edf4f2c, with independent replication.mjs SHA-256 fe2b3358278877b933381d0854673065bc7da0f71a97e8d6594115835ccb53e9. Shift labels withheld.",
+  "outcome": "P exact array, F wrong, I invalid, C cutoff. Invalid initial generation ends all policies. Count per-model pass losses vs always, skipped wrong patches, review calls and model charges per pass. Shared calls count in each estimated policy, only once in total billing.",
+  "decision": "A gate earns a positive screen per model with at least 25% lower cost per pass vs always, no lost passes and no additional wrong outputs. Otherwise hold. Assess combined separately. No profile activation. Leave interrupted runs unscored.",
+  "limits": "Synthetic, enriched inventory drift, one draw per case and model. Replay of shared potential outcomes. A missed error would matter in production. No external changes. A separate plan uses the same observations. Independent inventories and changed order, including harmless changes to flags. Refit on new calibration families. Require positive screens on both data sets for replication."
+}

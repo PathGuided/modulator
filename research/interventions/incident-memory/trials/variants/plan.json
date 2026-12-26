@@ -1,0 +1,28 @@
+{
+  "id": "variants",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Immunological memory",
+  "mechanism": "Turn one incident into a family of executable contract examples that vary the offending token, surrounding context or position.",
+  "hypothesis": "Replacing two ordinary probes with incident variants catches more faulty changes at the same probe count. Allocating all remaining probes to the incident family may lose coverage.",
+  "trigger": "Review of a patch that changes the verdict parser or the extraction of file paths from a patch.",
+  "arms": {
+    "regression": "Replay the incident and run five ordinary checks.",
+    "mixed": "Replay the incident and retain the first three ordinary checks. Replace the last two with the first two incident variants.",
+    "focused": "Replay the incident and run five incident variants."
+  },
+  "primary": ["regression", "mixed"],
+  "tasks": [
+    "json-current", "json-whitespace", "json-strict", "json-first", "json-only-d", "json-no-mixed", "json-no-unicode", "json-accept-invalid", "json-strip-space", "json-ignore-root",
+    "patch-current", "patch-crlf", "patch-trim", "patch-add-context", "patch-delete-context", "patch-move-context", "patch-first-only", "patch-no-move", "patch-split-space", "patch-sort"
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 25019,
+  "settings": "Six fresh calls per variant and arm, no early stopping. Cases have explicit expected outputs. Run the union separately to check every injected defect has a witness. Stop on broken control, missing witness or unexpected exception.",
+  "budgetUsd": 0,
+  "source": "Modulator 58ed15a, src/adapters/pi/spawn-review.mjs and src/adapters/patch-paths.mjs. The accompanying evaluate.mjs freezes wrappers and inputs in the same commit.",
+  "outcome": "P if a clean candidate is accepted or a faulty candidate is rejected. F otherwise. Report caught faults, wrong rejections, gains and losses by candidate.",
+  "decision": "Advance mixed only to independent replication with at least two additional faults caught, no lost catches and no false alarms versus regression. Hold otherwise. Treat focused as exploratory. For sensitivity, enumerate all seed plus five combinations per parser using the union check. Report minimum, mean and maximum detections.",
+  "limits": "Constructed wrapper faults and probes share an author. Four clean controls include equivalent variants. No live model calls. Cases are correlated and the fault mix does not estimate real incidence."
+}

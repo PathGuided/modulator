@@ -1,0 +1,29 @@
+{
+  "id": "mixed",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Materials fatigue testing with fresh controls",
+  "mechanism": "Reserve two calls each for unshortened histories and single-turn starts alongside a sequence of eight compactions.",
+  "hypothesis": "At twelve calls per candidate, mixing reset intervals will add consistent fault detections over raw prefixes and reduce the risk of missing unshortened input defects.",
+  "trigger": "Testing instruction retention after the restarts comparison found that cycling misses two long raw input failures.",
+  "arms": {
+    "prefix": "Compact each full raw prefix from scratch.",
+    "cycle": "Use the output of each compaction for the next of twelve turns.",
+    "mixed": "Cycle for steps one through eight. At steps nine and ten compact the full raw prefixes. At eleven and twelve compact only that step."
+  },
+  "primary": ["prefix", "mixed"],
+  "tasks": [
+    "current", "round-trip", "omit-prior", "flatten-prior", "clip-prior", "unique-prefix",
+    "skip-review", "skip-array", "skip-operator", "clip-raw", "reverse-raw", "skip-first-array",
+    "oldest-review", "clip-longer", "reverse-record", "drop-late-raw"
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 12,
+  "seed": 61417,
+  "settings": "Rotate the twelve original steps left by repeat minus one. Compare the same rotations within each arm. Reuse ten faults and add four variants. Count twelve calls per candidate and rotation. Stop on a broken control, unexpected exception or an injected defect invisible to every arm over every rotation.",
+  "budgetUsd": 0,
+  "source": "Use node evaluate.mjs --mixed. Original candidates from e6fd254 with four further input adapter mutations in the same commit as this plan.",
+  "outcome": "P for a correct rejection or correct acceptance on a rotation. Report faults caught on every rotation, broken out by old and new variants. Rotations are dependent stress tests, never independent tasks.",
+  "decision": "For further screening, require mixed to catch at least two more distinct faults on every rotation than prefix, including at least one new variant. Require zero lost detections on any paired rotation, no false alarms and no higher estimated input on the unmodified control. Hold if any condition fails.",
+  "limits": "This design uses the findings from restarts. The four additions are further synthetic variants from the same author. Reusing data to optimize reset schedules risks overfitting. No production or model benefit can be inferred."
+}

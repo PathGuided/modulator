@@ -1,0 +1,68 @@
+{
+  "planHash": "5fb2d0d69e097c0899d03765c1bd1ee6da563bdedc5d507f69b3a454584429e2",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "alternating",
+      "marks": "PPPFPFPPPFPF",
+      "usd": 0.005691898
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "value",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.005914148
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.007838716
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "never",
+      "marks": "PPPFFFPPPFFF",
+      "usd": 0.00369348
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "alternating",
+      "marks": "PPPFPFPPPFPF",
+      "usd": 0.0023437955
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "value",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0025213875
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.003555355
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "never",
+      "marks": "PPPFFFPPPFFF",
+      "usd": 0.001308496
+    }
+  ],
+  "finding": "Shared-trace simulation. Scores include the first proposal and any review used by each policy. See the per-model decisions.",
+  "next": "Keep runtime settings unchanged. Reproduce with analyze.mjs.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "value passed 12 of 12 with 6 reviews. Savings per pass vs full review 24.6%. Lost passes 0. Met the screen. Alternating passed 8. Random expectation 9.",
+      "next": "Keep full review as the reference. Check whether gains survive a change in task mix before changing a profile."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "value passed 12 of 12 with 6 reviews. Savings per pass vs full review 29.1%. Lost passes 0. Met the screen. Alternating passed 8. Random expectation 9.",
+      "next": "Keep full review as the reference. Check whether gains survive a change in task mix before changing a profile."
+    }
+  }
+}

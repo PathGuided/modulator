@@ -18,6 +18,8 @@ The [Casework evaluation](casework-evaluation.md) ranks six candidate operations
 
 The [Casework build trials](casework-builds.md) report what happened when agents previewed changes and authorized file exports. They also cover diagnostic planning and which verification shortcuts missed faults.
 
+[Seven intervention studies](seven-transfers.md) compare selective review, preset edits, reusable checks, conversation compaction, model routing and execution permissions.
+
 ## Handoff for another agent
 
 > Log your trial under `research/interventions/<idea>/trials/` following `research/trials/README.md`. Use the existing evidence, including failed attempts and costs. Label past work retrospective and link the original study. If only summary data survives, use `history.md`. Do not rerun paid work to fill gaps. Run `node research/trials/registry.mjs` and report the entry path, decision and largest uncertainty.

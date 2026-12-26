@@ -1,0 +1,49 @@
+{
+  "id": "exports",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Ecological niche specialization",
+  "mechanism": "Route each family and interface to the model with more pilot passes, breaking ties by lower total pilot spend and then Ember.",
+  "hypothesis": "Model strengths persist on separate tickets in the same niche. Routing can improve accuracy or efficiency relative to both fixed routes.",
+  "trigger": "Before the first call on a recognized family and interface. Keep the same route for the entire assignment.",
+  "arms": {
+    "flash": "Always HY4.1 Flash.",
+    "ember": "Always Muse Ember 1.1.",
+    "niche": "Pilot winner for this family and interface.",
+    "family": "Pilot winner for this family pooling both interfaces.",
+    "oracle": "In hindsight choose a passing route, then lower cost, then Ember. Diagnostic only."
+  },
+  "primary": [
+    "flash",
+    "niche"
+  ],
+  "tasks": [
+    "reference-edits/control/schedule",
+    "reference-edits/control/encoding",
+    "reference-edits/control/filenamePattern",
+    "reference-edits/control/searchFilter",
+    "reference-edits/control/shipmentReport",
+    "reference-edits/control/shelfQuery",
+    "reference-edits/control/locationIcon",
+    "reference-edits/control/printStyles",
+    "reference-edits/tool/schedule",
+    "reference-edits/tool/encoding",
+    "reference-edits/tool/filenamePattern",
+    "reference-edits/tool/searchFilter",
+    "reference-edits/tool/shipmentReport",
+    "reference-edits/tool/shelfQuery",
+    "reference-edits/tool/locationIcon",
+    "reference-edits/tool/printStyles"
+  ],
+  "models": [
+    "offline/router"
+  ],
+  "repeats": 1,
+  "seed": 1947,
+  "settings": "No new requests. Each source ticket has both interfaces for both models. Use the real grades and charges, including failures, for the chosen route on the unchanged interface. Pilot and replication have no shared task IDs within family. Abort on an incomplete pair, cost mismatch or changed interface.",
+  "budgetUsd": 0,
+  "source": "Modulator 58ed15a, research/interventions. Fit on build-copy then evaluate on build-transfer for reference-edits. Recorded OpenRouter Meta and Tencent routes. Source plans, result cards and charges determine all replayed outcomes.",
+  "outcome": "Record original marks in plan order. Registry USD is zero for the offline analysis. Report replayed spend per pass, selected routes, paired gains and lost passes against each fixed route, and oracle headroom separately.",
+  "decision": "Nominate niche routing for fresh testing only with zero lost passes versus both fixed routes, no higher cost per pass than either, and either at least two more passes than both or at least 15% lower cost per pass than both. Otherwise hold. Family and oracle are descriptive.",
+  "limits": "Published results informed the question. One historical draw per task, model and interface, with correlated interfaces on each ticket. Fixed historical prices, known family labels and no routing overhead. No blind or prospective evaluation."
+}

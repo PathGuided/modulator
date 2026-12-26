@@ -1,0 +1,27 @@
+{
+  "planHash": "c6859f1d0bd0d09392b6aebe21a8f547bb8d268b1800aebfd3b838396523c617",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "prefix",
+      "marks": "PPFFFFPPPPPFFFFPPPFFFFPPPPPPFFFPPPFFFFPPPPPFFFFPPPFFFFPPPPPPFFFPPPFFFFPPPPPFFFFPPPFFFFPPPPPPFFFPPPFFFFPPPPPFFFFPPPFFFFPPPPPPFFFPPPFFFFPPPPPFFFFPPPFFFFPPPPPPFFFPPPFFFFPPPPPFFFFPPPFFFFPPPPPPFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "cycle",
+      "marks": "PPPPPPPPPFFFPPPFPPPPPPPPPFFPPPPFPPPPPPPPPFFFPPPFPPPPPPPPPFFPPPPFPPPPPPPPPFFFPPPFPPPPPPPPPFFPPPPFPPPPPPPPPFFFPPPFPPPPPPPPPFFPPPPFPPPPPPPPPFFFPPPFPPPPPPPPPFFPPPPFPPPPPPPPPFFFPPPFPPPPPPPPPFFPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "mixed",
+      "marks": "PPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPFPPPPPPPPPPPPPFPF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "Across all 12 rotations, the mixed schedule consistently detected 12 of 14 faults versus 6 for raw prefixes. It lost the late raw clipping fault on every rotation. All three arms accepted both clean controls.",
+  "next": "Keep the longest raw input and longest uninterrupted cycle as separate checks. Measure any extra workload before changing the verification budget."
+}
