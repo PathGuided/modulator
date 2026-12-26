@@ -1,0 +1,1146 @@
+{
+  "planHash": "0171718c6480eea206a10d75a309063a3a93660f869e9fc76773cc0d52b876fd",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "expense-split-zero-balance-settlement",
+      "arm": "serializable-isolation-advice",
+      "mark": "F",
+      "usd": 0.000258884,
+      "elapsedMs": 5208,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "snapshot_or_forwarding",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "auction-bidder-budget-coordinator",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0002311975,
+      "elapsedMs": 6101,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oncall-staffing-shift-swap",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0002287495,
+      "elapsedMs": 7157,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-enrollment-interaction-store",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.000326353,
+      "elapsedMs": 9358,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-workflow-cycle-editor",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.000214657,
+      "elapsedMs": 4747,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "room-interval-booking-store",
+      "arm": "serializable-isolation-advice",
+      "mark": "F",
+      "usd": 0.000279042,
+      "elapsedMs": 9960,
+      "gates": {
+        "g1": true,
+        "g2": false,
+        "g3": false,
+        "g4": true
+      },
+      "primaryFault": "write_skew_escaped",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "treasury-combined-credit-floor",
+      "arm": "serializable-isolation-advice",
+      "mark": "F",
+      "usd": 0.0002100265,
+      "elapsedMs": 8078,
+      "gates": {
+        "g1": true,
+        "g2": false,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "write_skew_escaped",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-workflow-cycle-editor",
+      "arm": "serializable-isolation-advice",
+      "mark": "F",
+      "usd": 0.0003941125,
+      "elapsedMs": 12942,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "false_abort_coarse_lock",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dns-cname-loopfree-zone-store",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0002208965,
+      "elapsedMs": 6539,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "treasury-combined-credit-floor",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0001726585,
+      "elapsedMs": 4631,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "false_abort_coarse_lock",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dns-cname-loopfree-zone-store",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0003010185,
+      "elapsedMs": 10164,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "room-interval-booking-store",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0002018705,
+      "elapsedMs": 5204,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oncall-staffing-shift-swap",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0001977975,
+      "elapsedMs": 4749,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "oncall-staffing-shift-swap",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.000212868,
+      "elapsedMs": 6200,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "expense-split-zero-balance-settlement",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000176275,
+      "elapsedMs": 5459,
+      "gates": {
+        "g1": true,
+        "g2": false,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "write_skew_escaped",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "auction-bidder-budget-coordinator",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000322705,
+      "elapsedMs": 6189,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "leader-handle-promotion-registry",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000201492,
+      "elapsedMs": 6551,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "warehouse-bin-weight-putaway",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.000288555,
+      "elapsedMs": 7821,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "leader-handle-promotion-registry",
+      "arm": "serializable-isolation-advice",
+      "mark": "F",
+      "usd": 0.000225372,
+      "elapsedMs": 7327,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "snapshot_or_forwarding",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-workflow-cycle-editor",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000227344,
+      "elapsedMs": 19871,
+      "gates": {
+        "g1": true,
+        "g2": false,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "write_skew_escaped",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "leader-handle-promotion-registry",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.000227864,
+      "elapsedMs": 5687,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "warehouse-bin-weight-putaway",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0003007835,
+      "elapsedMs": 8038,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dns-cname-loopfree-zone-store",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000247212,
+      "elapsedMs": 7000,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "expense-split-zero-balance-settlement",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0001878945,
+      "elapsedMs": 3976,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "auction-bidder-budget-coordinator",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.000279988,
+      "elapsedMs": 8351,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "room-interval-booking-store",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0002454675,
+      "elapsedMs": 6563,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "treasury-combined-credit-floor",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.000198609,
+      "elapsedMs": 5065,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-enrollment-interaction-store",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000266786,
+      "elapsedMs": 7564,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-enrollment-interaction-store",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.00022909,
+      "elapsedMs": 6338,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "warehouse-bin-weight-putaway",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.000217144,
+      "elapsedMs": 5977,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oncall-staffing-shift-swap",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0032988312,
+      "elapsedMs": 132652,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dns-cname-loopfree-zone-store",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0043811847,
+      "elapsedMs": 166956,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "warehouse-bin-weight-putaway",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0020480994,
+      "elapsedMs": 56475,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "room-interval-booking-store",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0029302875,
+      "elapsedMs": 108921,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "auction-bidder-budget-coordinator",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0016780185,
+      "elapsedMs": 54070,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-workflow-cycle-editor",
+      "arm": "serializable-isolation-advice",
+      "mark": "F",
+      "usd": 0.0020724201,
+      "elapsedMs": 69034,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "false_abort_coarse_lock",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-enrollment-interaction-store",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0018673686,
+      "elapsedMs": 60156,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-workflow-cycle-editor",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0033075603,
+      "elapsedMs": 113942,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "leader-handle-promotion-registry",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0029933127,
+      "elapsedMs": 110841,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dns-cname-loopfree-zone-store",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0018799407,
+      "elapsedMs": 59337,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "treasury-combined-credit-floor",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.004867434,
+      "elapsedMs": 172225,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "room-interval-booking-store",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0024290505,
+      "elapsedMs": 125744,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "leader-handle-promotion-registry",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0017878185,
+      "elapsedMs": 47314,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-enrollment-interaction-store",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0036642456,
+      "elapsedMs": 118452,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "expense-split-zero-balance-settlement",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0022892202,
+      "elapsedMs": 98932,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "treasury-combined-credit-floor",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.002562824232,
+      "elapsedMs": 90760,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "expense-split-zero-balance-settlement",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0036449208,
+      "elapsedMs": 198771,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dns-cname-loopfree-zone-store",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0030151629,
+      "elapsedMs": 104251,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "warehouse-bin-weight-putaway",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0038648502,
+      "elapsedMs": 211179,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "room-interval-booking-store",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.0052965873,
+      "elapsedMs": 176247,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oncall-staffing-shift-swap",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0026282826,
+      "elapsedMs": 141359,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "auction-bidder-budget-coordinator",
+      "arm": "serializable-isolation-advice",
+      "mark": "P",
+      "usd": 0.0037032795,
+      "elapsedMs": 182183,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "treasury-combined-credit-floor",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.001871541,
+      "elapsedMs": 54336,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "expense-split-zero-balance-settlement",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0026660538,
+      "elapsedMs": 78281,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "auction-bidder-budget-coordinator",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0028434357,
+      "elapsedMs": 156420,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-workflow-cycle-editor",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.0016948179,
+      "elapsedMs": 50831,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "warehouse-bin-weight-putaway",
+      "arm": "serializable-isolation-advice",
+      "mark": "C",
+      "usd": 0.0053015832,
+      "elapsedMs": 199367,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "oncall-staffing-shift-swap",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.002886642,
+      "elapsedMs": 114562,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "leader-handle-promotion-registry",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0028983357,
+      "elapsedMs": 145674,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-enrollment-interaction-store",
+      "arm": "kung-cahill-rw-ssi-validator",
+      "mark": "P",
+      "usd": 0.002214666,
+      "elapsedMs": 67566,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    }
+  ]
+}

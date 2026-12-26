@@ -1,0 +1,63 @@
+{
+  "planHash": "4d6b6bab9fd5c25cbc6135d7d9fe15cda1e19391a0f86b57e1657a2528c4e582",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFPFFFF",
+      "usd": 0.0032517915,
+      "elapsedMs": 95803
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "redos-backtracking-advice",
+      "marks": "FFPFFFPPFF",
+      "usd": 0.0041947749999999995,
+      "elapsedMs": 116569
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "thompson-nfa-frontier",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.004277481,
+      "elapsedMs": 116268
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFCFPCFCFF",
+      "usd": 0.0367503345,
+      "elapsedMs": 1237877
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "redos-backtracking-advice",
+      "marks": "PPPFPPPPPC",
+      "usd": 0.0407620971,
+      "elapsedMs": 1476631
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "thompson-nfa-frontier",
+      "marks": "PCPFFPCPPP",
+      "usd": 0.038882632932,
+      "elapsedMs": 1500152
+    }
+  ],
+  "newUsd": 0,
+  "finding": "The grader recorded nine redos_timeout labels for direct and none for either guided arm. Gate 2 timings were available for 4/20 direct, 16/20 advice and 10/20 NFA attempts. Throws and cutoffs preclude a claim of complete prevention. Advice outscored the explicit NFA prompt on HY4.1 Flash (3/10 vs 0/10) and DeepSeek V4.1 (8/10 vs 6/10).",
+  "next": "Retire explicit NFA prompting on both models. Use the shorter reminder as the control in follow-up studies.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "NFA scored 0/10 with seven throws and three semantic mismatches. Advice passed 3/10 and direct passed 1/10.",
+      "next": "Retire explicit NFA prompting on HY4.1 Flash and prefer the shorter reminder."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "NFA passed 6/10 versus 1/10 direct and 8/10 with advice. Against advice it recovered one cutoff on semver-release-glob-filter and lost three tasks, with two cutoffs and one semantic mismatch.",
+      "next": "Retire explicit NFA state-table prompting on DeepSeek V4.1 in favor of the 1-sentence anti-ReDoS / non-RegExp reminder (8/10 passes vs 1/10 direct at $0.00510/pass)."
+    }
+  }
+}

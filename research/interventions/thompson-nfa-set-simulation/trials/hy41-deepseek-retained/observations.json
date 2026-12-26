@@ -1,0 +1,1026 @@
+{
+  "planHash": "4d6b6bab9fd5c25cbc6135d7d9fe15cda1e19391a0f86b57e1657a2528c4e582",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "url-multisplat-route-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0004401925,
+      "elapsedMs": 11393,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "log-token-structural-filter",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000331946,
+      "elapsedMs": 11935,
+      "gate1Passed": 40,
+      "gate2Passed": 10,
+      "gate2Ms": 1,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "iam-arn-policy-wildcard",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.000272247,
+      "elapsedMs": 7197,
+      "gate1Passed": 40,
+      "gate2Passed": 10,
+      "gate2Ms": 1,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mqtt-topic-wildcard-router",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.0003634305,
+      "elapsedMs": 14211,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "url-multisplat-route-matcher",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.000474961,
+      "elapsedMs": 11128,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 5,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semver-release-glob-filter",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0003956715,
+      "elapsedMs": 10308,
+      "gate1Passed": 77,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "safe-miniregex-engine",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000353801,
+      "elapsedMs": 11271,
+      "gate1Passed": 80,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "iam-arn-policy-wildcard",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000135101,
+      "elapsedMs": 5077,
+      "gate1Passed": 80,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dna-gapped-motif-scanner",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000266578,
+      "elapsedMs": 6633,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mqtt-topic-wildcard-router",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000318312,
+      "elapsedMs": 9615,
+      "gate1Passed": 74,
+      "gate2Passed": 10,
+      "gate2Ms": 15,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "iam-arn-policy-wildcard",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.0002120195,
+      "elapsedMs": 6378,
+      "gate1Passed": 46,
+      "gate2Passed": 10,
+      "gate2Ms": 1,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "filepath-brace-glob-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000300263,
+      "elapsedMs": 8916,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "log-token-structural-filter",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.000508479,
+      "elapsedMs": 13730,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 5,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "safe-miniregex-engine",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.000389272,
+      "elapsedMs": 12108,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 3,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semver-release-glob-filter",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.000338834,
+      "elapsedMs": 10034,
+      "gate1Passed": 69,
+      "gate2Passed": 10,
+      "gate2Ms": 1,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cep-audit-event-stream",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.00044843,
+      "elapsedMs": 11138,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dna-gapped-motif-scanner",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.0004033495,
+      "elapsedMs": 9132,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mqtt-topic-wildcard-router",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.000442298,
+      "elapsedMs": 14802,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "safe-miniregex-engine",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.000495162,
+      "elapsedMs": 13457,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cep-audit-event-stream",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000367999,
+      "elapsedMs": 11190,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sql-similar-to-matcher",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0003419275,
+      "elapsedMs": 9465,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 5,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semver-release-glob-filter",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.0003456715,
+      "elapsedMs": 7622,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sql-similar-to-matcher",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.0003681255,
+      "elapsedMs": 9502,
+      "gate1Passed": 73,
+      "gate2Passed": 10,
+      "gate2Ms": 6,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sql-similar-to-matcher",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.000546654,
+      "elapsedMs": 13835,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "log-token-structural-filter",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.000458976,
+      "elapsedMs": 12125,
+      "gate1Passed": 46,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dna-gapped-motif-scanner",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.000344995,
+      "elapsedMs": 9451,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "filepath-brace-glob-matcher",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.00064563,
+      "elapsedMs": 17350,
+      "gate1Passed": 33,
+      "gate2Passed": 10,
+      "gate2Ms": 1,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "filepath-brace-glob-matcher",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.0006090065,
+      "elapsedMs": 18617,
+      "gate1Passed": 74,
+      "gate2Passed": 10,
+      "gate2Ms": 1,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "url-multisplat-route-matcher",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.0004188545,
+      "elapsedMs": 11166,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cep-audit-event-stream",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.0003858605,
+      "elapsedMs": 9854,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "iam-arn-policy-wildcard",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0041951835,
+      "elapsedMs": 229398,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "log-token-structural-filter",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0026491446,
+      "elapsedMs": 86199,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 10,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "url-multisplat-route-matcher",
+      "arm": "thompson-nfa-frontier",
+      "mark": "C",
+      "usd": 0.0053245863,
+      "elapsedMs": 167979,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "iam-arn-policy-wildcard",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0014763708,
+      "elapsedMs": 44189,
+      "gate1Passed": 80,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cep-audit-event-stream",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.0018488124,
+      "elapsedMs": 58373,
+      "gate1Passed": 77,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dna-gapped-motif-scanner",
+      "arm": "thompson-nfa-frontier",
+      "mark": "F",
+      "usd": 0.0037731672,
+      "elapsedMs": 140025,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "runtime_throw",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mqtt-topic-wildcard-router",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0051191505,
+      "elapsedMs": 188821,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "log-token-structural-filter",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.0052962579,
+      "elapsedMs": 219041,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sql-similar-to-matcher",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.004947039,
+      "elapsedMs": 155869,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mqtt-topic-wildcard-router",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.002945385,
+      "elapsedMs": 91855,
+      "gate1Passed": 80,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "safe-miniregex-engine",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.0052939521,
+      "elapsedMs": 161651,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mqtt-topic-wildcard-router",
+      "arm": "thompson-nfa-frontier",
+      "mark": "C",
+      "usd": 0.0053238726,
+      "elapsedMs": 285790,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "url-multisplat-route-matcher",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0034133526,
+      "elapsedMs": 108787,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sql-similar-to-matcher",
+      "arm": "direct",
+      "mark": "C",
+      "usd": 0.0052936227,
+      "elapsedMs": 190391,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semver-release-glob-filter",
+      "arm": "thompson-nfa-frontier",
+      "mark": "P",
+      "usd": 0.0035087139,
+      "elapsedMs": 104925,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sql-similar-to-matcher",
+      "arm": "thompson-nfa-frontier",
+      "mark": "P",
+      "usd": 0.0046565631,
+      "elapsedMs": 155578,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 2,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "log-token-structural-filter",
+      "arm": "thompson-nfa-frontier",
+      "mark": "P",
+      "usd": 0.002258513532,
+      "elapsedMs": 76644,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 0,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cep-audit-event-stream",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0020519424,
+      "elapsedMs": 61888,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 3,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "filepath-brace-glob-matcher",
+      "arm": "thompson-nfa-frontier",
+      "mark": "P",
+      "usd": 0.0040506318,
+      "elapsedMs": 202775,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 167,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "safe-miniregex-engine",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0035206272,
+      "elapsedMs": 116697,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 35,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semver-release-glob-filter",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0045671859,
+      "elapsedMs": 149317,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semver-release-glob-filter",
+      "arm": "redos-backtracking-advice",
+      "mark": "C",
+      "usd": 0.0052948854,
+      "elapsedMs": 179339,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": false,
+      "primaryFault": "cutoff",
+      "call": {
+        "finishReason": "length"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dna-gapped-motif-scanner",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0026786808,
+      "elapsedMs": 87996,
+      "gate1Passed": 0,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dna-gapped-motif-scanner",
+      "arm": "redos-backtracking-advice",
+      "mark": "F",
+      "usd": 0.0043680087,
+      "elapsedMs": 137584,
+      "gate1Passed": 79,
+      "gate2Passed": 10,
+      "gate2Ms": 71,
+      "redosTimeout": false,
+      "primaryFault": "semantic_mismatch",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "filepath-brace-glob-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0045420966,
+      "elapsedMs": 145143,
+      "gate1Passed": 80,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "url-multisplat-route-matcher",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0026048403,
+      "elapsedMs": 86406,
+      "gate1Passed": 80,
+      "gate2Passed": 0,
+      "gate2Ms": null,
+      "redosTimeout": true,
+      "primaryFault": "redos_timeout",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "safe-miniregex-engine",
+      "arm": "thompson-nfa-frontier",
+      "mark": "P",
+      "usd": 0.0050941161,
+      "elapsedMs": 170505,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 42,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "iam-arn-policy-wildcard",
+      "arm": "thompson-nfa-frontier",
+      "mark": "P",
+      "usd": 0.003043656,
+      "elapsedMs": 137558,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 10,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cep-audit-event-stream",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0031703103,
+      "elapsedMs": 150341,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 20,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "filepath-brace-glob-matcher",
+      "arm": "redos-backtracking-advice",
+      "mark": "P",
+      "usd": 0.0040843953,
+      "elapsedMs": 123596,
+      "gate1Passed": 80,
+      "gate2Passed": 10,
+      "gate2Ms": 57,
+      "redosTimeout": false,
+      "primaryFault": "pass",
+      "call": {
+        "finishReason": "stop"
+      }
+    }
+  ]
+}

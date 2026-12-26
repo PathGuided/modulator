@@ -1,0 +1,11 @@
+{
+  "planHash": "24bac463280a5f635c9e448fe5edcd216d8b7e7d6c20bf480564130764caaabb",
+  "date": "2026-12-26",
+  "decision": "incomplete",
+  "knownUsd": 0.138769472032,
+  "unknownCharges": 0,
+  "completed": 68,
+  "retainedUsd": 0.128119112032,
+  "finding": "Pre-call budget enforcement halted execution cleanly at 68/90 assignments ($0.138769 / $0.140000 cap) after 100% completion of tencent/hy4.1-flash (30/30 assignments, $0.011724) and deepseek/deepseek-v4.1-flash-1214 (30/30 assignments, $0.116395 across verbose reasoning CoT and 6 length cutoffs). Eight mistralai/mistral-5-nano assignments completed ($0.010650) before the budget guard stopped dispatch; zero calls failed in flight (unknownCharges: 0). No grades enter this incomplete record.",
+  "next": "Retain the two 100%-complete route blocks (tencent/hy4.1-flash and deepseek/deepseek-v4.1-flash-1214, 60 paired assignments) in retrospective trial hy41-deepseek-retained (newUsd: 0, all charges already counted here) and exclude the partial 8/30 Mistral block unscored."
+}
