@@ -1,0 +1,25 @@
+{
+  "id": "local-cost",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Boundary value analysis and performance measurement",
+  "mechanism": "Use the trusted number of windows to bound changes and verify only transitions at equality. Count the local work including reading the configuration.",
+  "hypothesis": "Fewer point queries will save time against a scan but may fail to beat reconstructing the target from the same local configuration.",
+  "trigger": "Check an incoming five-minute UTC bitmap against a versioned local configuration with contiguous daily windows.",
+  "arms": {
+    "scan": "Read and validate the configuration and request. Query each tick up to the first difference.",
+    "bound": "Same inputs. Use window-check.mjs with k from the validated array and fallback below 2k.",
+    "render": "Same inputs. Round each interval to ticks and fill a local bitmap for direct equality."
+  },
+  "primary": ["scan", "bound"],
+  "tasks": ["clean", "early", "late", "omitted", "stale", "invalid"],
+  "models": ["offline/local"],
+  "repeats": 9,
+  "seed": 7506,
+  "settings": "Six profiles per assignment, in file order. Two warmup blocks in first block order, then nine shuffled paired blocks. Each timed assignment averages 40 sweeps. Include disk read, JSON parsing, revision, selected window validation, candidate validation, verification and verdict. Exclude constructing requests and process start. Stop on infrastructure errors. Use one measured run and replay its saved durations for checks.",
+  "budgetUsd": 0,
+  "source": "Follow-up to schedule-boundaries/offgrid at 4773e08b. New UTC schedules in trials/local-cost/windows.json have inclusive starts and durations in minutes. Handwritten target tick ranges in local-cost.mjs.",
+  "outcome": "P when every profile returns the target verdict. Accept clean, reject flips at tick 0 and 287 and empty submissions, invalidate mismatched revisions and short bitmaps. Compare elapsed time per block pooled over clean and the three wrong cases equally. Report invalid requests separately. Model added serial latency per query and extra cost for obtaining the bound.",
+  "decision": "Advance bound to another local benchmark only with zero wrong verdicts in all arms and at least 20% less elapsed time than each comparator in at least seven of nine paired blocks against both simultaneously. Hold otherwise.",
+  "limits": "One machine and process, warm filesystem, new synthetic examples. Repetitions measure noise. Modeled service delays exclude batching, concurrency and caching. No production savings or model effects inferred."
+}
