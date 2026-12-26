@@ -2,11 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { score } from '../../trials/paired.mjs';
 import { sumUsd } from '../../trials/registry.mjs';
-import { policies } from './confidence.mjs';
+import { policies, offgrid } from './confidence.mjs';
 
-const read=name=>JSON.parse(readFileSync(new URL('./trials/confidence/'+name+'.json',import.meta.url)));
-const plan=read('plan');
-assert.deepEqual(plan.tasks,Object.keys(policies));
+const read=(id,name)=>JSON.parse(readFileSync(new URL('./trials/'+id+'/'+name+'.json',import.meta.url)));
 const pass=row=>row.mark==='P';
 const count=(rows,condition)=>rows.filter(condition).length;
 function generation(rows) {
@@ -15,7 +13,9 @@ function generation(rows) {
   return {passes,usd,perPass:passes?usd/passes:null,
     failures:rows.filter(r=>!pass(r)).map(r=>[r.task,r.mark,r.confidence??null,r.errors??null])};
 }
-export function analyze(log) {
+export function analyze(log,id) {
+  const plan=read(id,'plan');
+  assert.deepEqual(plan.tasks,Object.keys(id==='confidence'?policies:offgrid));
   const card=score(plan,log);
   const reports=plan.models.map((model,i)=>{
     const rows=log.outcomes.filter(r=>r.model===model);
@@ -54,9 +54,9 @@ export function analyze(log) {
   });
   return {card,reports,usd:sumUsd(log.outcomes)};
 }
-if (import.meta.main) {
-  const {card,...summary}=analyze(read('observations'));
-  const saved=read('result');
+if (import.meta.main) for (const id of ['confidence','offgrid']) {
+  const {card,...summary}=analyze(read(id,'observations'),id);
+  const saved=read(id,'result');
   for (const key of Object.keys(card)) assert.deepEqual(saved[key],card[key]);
   for (const r of summary.reports) {
     assert.equal(saved.byModel[r.model].decision,r.advance?'advance':'hold');

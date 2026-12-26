@@ -1,0 +1,39 @@
+{
+  "id": "offgrid",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Boundary value analysis and metacognition",
+  "mechanism": "Compare asking for an explicit confidence estimate with silence. Independently apply both the window-count verifier and an early-exit scan to every delivered schedule, regardless of confidence.",
+  "hypothesis": "Bracketing with a trusted upper bound preserves every scan verdict and saves at least half the reference reads, even if asking for confidence fails to prevent erroneous schedules.",
+  "trigger": "Translate cyclic local run windows into a UTC day bitmap represented by inclusive ranges.",
+  "arms": {
+    "plain": "Request ranges only.",
+    "estimate": "Also request a 0 to 100 confidence estimate for exact agreement."
+  },
+  "primary": [
+    "plain",
+    "estimate"
+  ],
+  "tasks": [
+    "gap",
+    "short",
+    "midnight",
+    "notch",
+    "last",
+    "release",
+    "brief",
+    "vanish"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 40879,
+  "settings": "OpenRouter pinned Meta and Tencent, no fallback, low reasoning, temperature 0.3, 4096 output tokens. Three workers. One call per ticket, arm and route. Stop on provider, transport, budget or billing errors.",
+  "budgetUsd": 0.04,
+  "source": "Follow-up to confidence. Its clean files left detection untested. Eight new synthetic daily policies in confidence.mjs include sub-tick runs, off-grid endpoints and empty schedules. Use the same grading and decisions.",
+  "outcome": "P exact full-day equality on readback, F wrong, I invalid, C cutoff. Compare USD per pass including failures. Record scan and bound verdicts, label reads and fallback, including all wrong files. A high-confidence mistake is F with an estimate >=90.",
+  "decision": "For each route advance confidence elicitation with two additional passes, no lost passes and no increase in cost per pass. Separately advance verification to integration testing with at least ten valid files, at least one wrong file, no discrepancy with full equality and >=50% fewer reference reads. Only claim detection of confident failures if actually observed.",
+  "limits": "One draw per cell. Confidence is self-reported. Missing and invalid files cannot be accepted. Synthetic schedules with trustworthy window metadata. Reference label counts exclude local work, transport and model charges."
+}
