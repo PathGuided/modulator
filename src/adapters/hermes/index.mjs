@@ -3,7 +3,7 @@
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { RUN_MODE_SET } from '../../contracts/index.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -213,6 +213,7 @@ function requestReview({ review, prompts }, { reviewerSessionId, workspacePath, 
   ].join('\n\n'));
   return new Promise(answer => {
     review.answer = answer;
+    review.copy = { workspacePath, containerPath };
     review.task = {
       id: reviewerSessionId, folder: containerPath, seconds: REVIEW_SECONDS,
       goal: `Review a code change. First read all of ${file}, which has the task, the change and the format of your answer. ` +
@@ -220,6 +221,14 @@ function requestReview({ review, prompts }, { reviewerSessionId, workspacePath, 
     };
     review.requested();
   });
+}
+
+/** Findings name files by their path in the copy, which is deleted. Make those relative to the session's folder. */
+function projectPaths(answer, { workspacePath, containerPath }) {
+  const [copy, ...folders] = relative(containerPath, workspacePath).split(sep);
+  const inJson = path => JSON.stringify(path + sep).slice(1, -1);
+  return answer.replaceAll(inJson(workspacePath), '')
+    .replaceAll(inJson(join(containerPath, copy)), '../'.repeat(folders.length));
 }
 
 async function attemptFinish(session) {
@@ -288,7 +297,7 @@ async function answerReviewTool(session, { event, review_id: id, answer, error, 
     return { message: 'The review was cancelled.' };
   }
   const failed = reason => ({ verdict: 'failed', findings: [], error: reason });
-  review.answer(error ? failed(error) : readReviewOutput(answer ?? '') ?? failed('The reviewer gave no valid verdict'));
+  review.answer(error ? failed(error) : readReviewOutput(projectPaths(answer ?? '', review.copy)) ?? failed('The reviewer gave no valid verdict'));
   const attempt = await review.done;
   session.review = null;
   if (attempt.accepted) return { message: 'The review found no problem that you must fix. Give your final answer.' };
