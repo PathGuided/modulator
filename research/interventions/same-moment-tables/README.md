@@ -22,6 +22,6 @@ In the [repair trial](trials/store-repair-ember/result.json) on ten `dev-ts-2` b
 | Same-moment tables | 0 of 5 | 5 of 5 | $0.23 |
 | Distance tables | 1 of 5 | 4 of 5 | $0.25 |
 
-The table had the right row and the sessions tested half of it. The row states that the earlier visible object is returned again and that the visible object is the confirmed one. The sessions' tests assert the first, which the rejected builds satisfy. No call returns the confirmed object, and the tests have no assertion for it; the script reaches it through a call that receives it. Over the 30 patches that the three arms left, the scripted row fails on all eight the grader rejects and on none of the 22 it accepts.
+The table had the right row and the sessions tested half of it. The row states that the earlier visible object is returned again and that the visible object is the confirmed one. The sessions' tests assert the first, which the rejected builds satisfy. No call returns the confirmed object, and the tests have no assertion for it; the script reaches it through a call that receives it. Over the 30 patches that the three arms left, the scripted row fails on all eleven the grader rejects and on none of the 19 it accepts.
 
 What is supported: on this task, executable rows from a same-moment table tell rejected builds from accepted ones. What is not: that the builder's model, given the rows as text, writes tests that do the same.
