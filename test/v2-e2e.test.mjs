@@ -3128,6 +3128,7 @@ process.stdout.write(JSON.stringify({
     ],
     env: {
       PI_MODULATOR_ROLE: 'build',
+      PI_MODULATOR_BUILD_THINKING: 'off',
       PATH: `${mockBinDir}${delimiter}${process.env.PATH}`,
       E2E_MOCK_REVIEW_VERDICT: 'pass',
       PI_MODULATOR_DISABLE_RULES: 'review-live-probe',
@@ -3284,4 +3285,20 @@ test('Pi workload build policy automatically lifts Hy from low to high and resto
     responses: [reply],
   });
   assert.deepEqual(levels, ['low', 'high', 'low']);
+});
+
+test('Pi workload build policy automatically lifts DeepSeek from off to low and restores off in chat', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const levels = [];
+  const observe = session => { levels.push(session.thinkingLevel); };
+  await runV2PiSession({
+    workspace,
+    provider: 'openrouter-pareto',
+    modelId: 'deepseek/deepseek-v4.1-flash-1214',
+    thinkingLevel: 'off',
+    prompts: [observe, '/modulator build', observe, '/modulator chat', observe],
+    responses: [reply],
+  });
+  assert.deepEqual(levels, ['off', 'low', 'off']);
 });
