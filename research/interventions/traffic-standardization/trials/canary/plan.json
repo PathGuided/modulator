@@ -1,0 +1,46 @@
+{
+  "id": "canary",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Epidemiology, direct standardization",
+  "mechanism": "Compare builds at the same target traffic mix by presenting expected error contributions per request class. Keep the final decision with the reviewer.",
+  "hypothesis": "Computing contributions before a review improves exact decisions or reduces cost per pass beyond converting counts into rates alone.",
+  "trigger": "Old and new builds have different exposures by request class. A change of deployment population reverses the right decision on identical canary counts.",
+  "arms": {
+    "counts": "Observed error counts and denominators.",
+    "rates": "Within-class rates per 10000.",
+    "projected": "Expected errors per class under the target distribution."
+  },
+  "primary": [
+    "counts",
+    "projected"
+  ],
+  "tasks": [
+    "checkout-1",
+    "checkout-2",
+    "search-1",
+    "search-2",
+    "files-1",
+    "files-2",
+    "routing-1",
+    "routing-2",
+    "messaging-1",
+    "messaging-2",
+    "billing-1",
+    "billing-2"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 103683,
+  "repeats": 1,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor in model order, fallbacks disabled. Minimal reasoning on Meta and Mistral, low on others. Fresh user-only calls, temperature 0.3, max_tokens 2048, up to three workers per route, no retries. Stop on provider, billing, budget or transport error.",
+  "budgetUsd": 0.08,
+  "source": "From main at 5241d3ac. Six synthetic comparisons from a separate author, two target mixes each. See traffic.json and canary.mjs. Prompt and answer keys fixed before calls.",
+  "outcome": "P requires both exact expected counts and correct decision. Count false promotions, missed promotions, invalid answers, cutoffs, correct actions regardless of totals, both sides of a reversal correct, matched gains and losses, and all charges per pass.",
+  "decision": "Advance projected per model only with >=11/12 passes, no false promotions, no lost passes against either alternative and either >=2 gains against both at no greater cost per pass, or >=20% lower cost per pass than both. Undefined cost per pass means hold. No runtime change.",
+  "limits": "Six paired scenarios, one draw each. Stable rates with full support, integer contributions, fixed threshold, no uncertainty or latency estimate. The local calculation is unpriced. A deterministic comparator can solve this entire task."
+}
