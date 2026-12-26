@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **133** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **135** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 44 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 68 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 69 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 10 | 2 with no trials yet, 8 retrospective notes |
-| **Total logged trials** | **265** | 27 offline · 127 decision · 85 build · 0 holdout · 26 notes |
-| **Recorded trial spend** | **$41.71** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
+| **Total logged trials** | **268** | 27 offline · 127 decision · 86 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$41.72** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (44)
 
@@ -73,7 +73,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (68)
+## Held / Mixed / Needs Follow-Up (69)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -82,7 +82,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |
 | [consumer-triage](interventions/consumer-triage/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Compiler-directed review qualified on 0 of four routes. |
 | [defect-scenario-sessions](interventions/defect-scenario-sessions/README.md) | build | 2 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review left nine accepted builds; two r… |
-| [double-entry-contracts](interventions/double-entry-contracts/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. |
+| [double-entry-contracts](interventions/double-entry-contracts/README.md) | build | 2 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. |
 | [external-trial-balance-gate](interventions/external-trial-balance-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. |
 | [fault-sweep](interventions/fault-sweep/README.md) | build | 4 (0/1/2) | Ember 1.1: hold/retire; HY4.1 Flash: retire | 2026-12-26 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make writes fail and compare a retry w… |
 | [incremental-types](interventions/incremental-types/README.md) | build | 2 (1/1/0) | Mistral 5 Nano: hold | 2026-12-26 | Full and optional KEEP passed 28 and 27 of 28. |
@@ -90,6 +90,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
 | [same-moment-tables](interventions/same-moment-tables/README.md) | build | 5 (0/1/1) | Ember 1.1: hold/retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
+| [scc-rule-interactions](interventions/scc-rule-interactions/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Grouped rules gained no passes and lost two across 16 pairs. |
 | [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
 | [teach-back-questions](interventions/teach-back-questions/README.md) | build | 1 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Questions in place of acceptance tables gave ten accepted builds of fifteen against nine from the original specification, with no gain on the validat… |
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
@@ -166,7 +167,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
 | [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
 
-## Proposed & Baseline Notes (10)
+## Proposed & Baseline Notes (11)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
@@ -178,6 +179,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
 | [repeated-and-crossover-panels](interventions/repeated-and-crossover-panels/README.md) | 1 | — | Panels for results that must stay the same and for what a failed step leaves behind — Do repeated-measures and crossover panels flag the builds a hidden grader rejects? |
 | [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
+| [session-case-control](interventions/session-case-control/README.md) | 1 | — | Predict a rejected build from how its session ran — Do features of a build session separate rejected from accepted builds? |
 | [verifier-abstention](interventions/verifier-abstention/README.md) | 2 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
 | [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
 

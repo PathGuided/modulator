@@ -1,8 +1,8 @@
 # Control-Law Invariant Review for Stateful Controllers
 
-**Retire on Tencent HY4.1 Flash; hold on DeepSeek V4.1 Flash and Mistral 5 Nano.** A generic
-clause-and-trace checklist beat the control-law-specific review block on Tencent (19/20 vs 12/20)
-and matched or beat it on the other routes. The route-level details are below.
+**Retire on Tencent HY4.1 Flash and hold on DeepSeek V4.1 Flash and Mistral 5 Nano.**
+The generic checklist beat control-law review on Tencent (19/20 vs 12/20), tied it on
+DeepSeek (11/20 each) and trailed it on Mistral (18/20 vs 19/20).
 
 ## What failure did you observe, and where is the evidence?
 
@@ -16,13 +16,7 @@ also make a reviewer skip obligations that are outside its focus.
 
 Before this trial, a disjoint scratch calibration on two controller families
 (`calib-valve-regulator`, `calib-probe-thermostat`) gave `8/12` correct direct-trace verdicts and
-indexes with `0` token cutoffs (`6/6` clean, `2/6` buggy). Reviewers at minimum reasoning effort
-also gave concrete failure kinds:
-
-- A clean 3-field controller was sometimes flagged `BUG` at index `0` (`false_alarm`).
-- Mutated controllers whose first divergence occurred at event `16` or `19` were reported as
-  `PASS` (`missed_bug`) or answered with an early guessed index (`wrong_index`), even when the
-  implementation differed from the specification in a single control-law line.
+indexes with `0` token cutoffs (`6/6` clean, `2/6` buggy).
 
 The tested failure is therefore: when a reviewer has to decide whether a stateful controller
 implementation matches its specification on one concrete input trace, it often either misses a
@@ -93,7 +87,7 @@ case input (`cases.mjs`, verified in `check.mjs`); no raw model prose is stored 
 | `tencent/hy4.1-flash` (`tencent/fp8`, `none`) | `11/20` (`$0.00185`) | **`19/20`** (`$0.00459`) | `12/20` (`$0.00203`) | `10+1` → `10+9` → `10+2` | `+0 / -7` (`0` valid) | `+1 / -0` | `$0.000242` → `$0.000169` (`0.70×`) | **`retire`** |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`, `none`) | `10/20` (`$0.00241`) | `11/20` (`$0.00504`) | `11/20` (`$0.00264`) | `10+0` → `10+1` → `10+1` | `+1 / -1` (`1` valid) | `+1 / -0` | `$0.000458` → `$0.000240` (`0.52×`) | **`hold`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`, `minimal`) | `19/20` (`$0.00408`) | `18/20` (`$0.00527`) | `19/20` (`$0.00428`) | `10+9` → `10+8` → `10+9` | `+1 / -0` (`1` valid) | `+1 / -1` | `$0.000293` → `$0.000225` (`0.77×`) | **`hold`** |
-| **Pooled (60 episodes / arm)** | **`40/60` (`66.7%`, `$0.00834`)** | **`48/60` (`80.0%`, `$0.01490`)** | **`42/60` (`70.0%`, `$0.00895`)** | `30+10` → `30+18` → `30+12` | `+2 / -8` | `+2 / -1` | `$0.000310` → `$0.000213` (`0.69×`) | **1 `retire`, 2 `hold`** |
+| **Pooled (60 episodes / arm)** | **`40/60` (`66.7%`, `$0.00834`)** | **`48/60` (`80.0%`, `$0.01490`)** | **`42/60` (`70.0%`, `$0.00895`)** | `30+10` → `30+18` → `30+12` | `+2 / -8` | `+3 / -1` | `$0.000310` → `$0.000213` (`0.69×`) | **1 `retire`, 2 `hold`** |
 
 ### What changed on paired cases
 
@@ -109,13 +103,13 @@ case input (`cases.mjs`, verified in `check.mjs`); no raw model prose is stored 
   checklist). The checklist cost `$0.00504` against `$0.00264` for control-law; per-pass costs
   were still dominated by the tiny clean-case denominator (`0.52×` checklist→control).
 - **Mistral 5 Nano was near ceiling.** It passed `19/20` (direct), `18/20` (checklist), and
-  `19/20` (control-law) with `0` cutoffs. Its single remaining failure was a missed bug on
-  `gcra-virtual-scheduling` in direct/control; the checklist missed `congestion-aimd-cooldown` and
-  `circuit-breaker-window-hysteresis`.
-- **Calibration vs trial.** The disjoint scratch calibration (`8/12`, `66.7%`, `0` cutoffs;
-  `2/3` models per bug case) sat at the upper edge of the `25%–65%` target; the trial's
-  `direct-trace` baseline was also `40/60` (`66.7%`) with `0` cutoffs, driven by `30/30` clean
-  cases and `10/30` bug cases. The pre-registered plan was frozen only after that calibration.
+  `19/20` (control-law) with `0` cutoffs. Direct missed `gcra-virtual-scheduling`. Control-law
+  caught that mutation but missed `congestion-aimd-cooldown`. The checklist missed
+  `congestion-aimd-cooldown` and `circuit-breaker-window-hysteresis`.
+- **Calibration vs trial.** The scratch calibration scored `8/12` (`66.7%`), slightly above the
+  `25%–65%` target range. The trial's `direct-trace` baseline also reached `66.7%` (`40/60`),
+  with `30/30` clean cases and `10/30` bug cases correct. Neither run had any cutoffs.
+  The plan was frozen after calibration.
 
 ### Interpretation
 
