@@ -1,0 +1,300 @@
+{
+  "planHash": "edbf0673917fd17a18f7fd0a3cdd81a2deed653dc918e222c0b71310b1e80ba4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.002665924
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "filtered",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.003550096
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPPPPPPPPPPCCPCCPPPPPPCCCPP",
+      "usd": 0.004619909
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "filtered",
+      "marks": "PPPPPPPPPPPPPPPPPPPCPCPCCPPPPPPPPCCP",
+      "usd": 0.005358185
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0026795592
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "filtered",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0026851041
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.001046526
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "filtered",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPIPPPP",
+      "usd": 0.001056396
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 36,
+        "usd": 0.002665924,
+        "perPass": 0.00007405344444444444,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "filtered": {
+        "passes": 36,
+        "usd": 0.003550096,
+        "perPass": 0.00009861377777777778,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "triggered": {
+        "passes": 36,
+        "usd": 0.003001732,
+        "perPass": 0.00008338144444444444,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "random": {
+        "filtered": 12,
+        "passes": 36,
+        "usd": 0.002960648,
+        "perPass": 0.00008224022222222223
+      },
+      "decision": "hold",
+      "finding": "Filtering on 12 observed failures gave 36 passes versus 36 with direct review and 36 with filtering throughout.",
+      "next": "Check which errors survive filtering before using the trigger on builds."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 29,
+        "usd": 0.004619909,
+        "perPass": 0.00015930720689655173,
+        "clean": 9,
+        "target": 11,
+        "other": 9,
+        "rules": 18,
+        "writes": 11,
+        "cutoffs": 7,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "filtered": {
+        "passes": 30,
+        "usd": 0.005358185,
+        "perPass": 0.00017860616666666665,
+        "clean": 9,
+        "target": 10,
+        "other": 11,
+        "rules": 18,
+        "writes": 12,
+        "cutoffs": 6,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [
+          "dispatch-other",
+          "rotation-target",
+          "rotation-other"
+        ],
+        "losses": [
+          "dispatch-target",
+          "receipt-target"
+        ]
+      },
+      "triggered": {
+        "passes": 28,
+        "usd": 0.0050102945,
+        "perPass": 0.0001789390892857143,
+        "clean": 9,
+        "target": 10,
+        "other": 9,
+        "rules": 18,
+        "writes": 10,
+        "cutoffs": 8,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [
+          "rotation-target"
+        ],
+        "losses": [
+          "dispatch-target",
+          "receipt-target"
+        ]
+      },
+      "random": {
+        "filtered": 12,
+        "passes": 29.333333333333332,
+        "usd": 0.004866000999999999,
+        "perPass": 0.0001658863977272727
+      },
+      "decision": "hold",
+      "finding": "Filtering on 12 observed failures gave 28 passes versus 29 with direct review and 30 with filtering throughout.",
+      "next": "Check which errors survive filtering before using the trigger on builds."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 36,
+        "usd": 0.0026795592,
+        "perPass": 0.0000744322,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "filtered": {
+        "passes": 36,
+        "usd": 0.0026851041,
+        "perPass": 0.00007458622499999999,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "triggered": {
+        "passes": 36,
+        "usd": 0.0027267183,
+        "perPass": 0.000075742175,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "random": {
+        "filtered": 12,
+        "passes": 36,
+        "usd": 0.0026814074999999995,
+        "perPass": 0.00007448354166666665
+      },
+      "decision": "hold",
+      "finding": "Filtering on 12 observed failures gave 36 passes versus 36 with direct review and 36 with filtering throughout.",
+      "next": "Check which errors survive filtering before using the trigger on builds."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 36,
+        "usd": 0.001046526,
+        "perPass": 0.000029070166666666668,
+        "clean": 12,
+        "target": 12,
+        "other": 12,
+        "rules": 18,
+        "writes": 18,
+        "cutoffs": 0,
+        "invalid": 0,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": []
+      },
+      "filtered": {
+        "passes": 34,
+        "usd": 0.001056396,
+        "perPass": 0.000031070470588235296,
+        "clean": 12,
+        "target": 10,
+        "other": 12,
+        "rules": 18,
+        "writes": 16,
+        "cutoffs": 0,
+        "invalid": 1,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": [
+          "snapshot-target",
+          "rotation-target"
+        ]
+      },
+      "triggered": {
+        "passes": 34,
+        "usd": 0.001035696,
+        "perPass": 0.00003046164705882353,
+        "clean": 12,
+        "target": 10,
+        "other": 12,
+        "rules": 18,
+        "writes": 16,
+        "cutoffs": 0,
+        "invalid": 1,
+        "cleanRegressions": 0,
+        "gains": [],
+        "losses": [
+          "snapshot-target",
+          "rotation-target"
+        ]
+      },
+      "random": {
+        "filtered": 12,
+        "passes": 35.333333333333336,
+        "usd": 0.001049816,
+        "perPass": 0.00002971177358490566
+      },
+      "decision": "hold",
+      "finding": "Filtering on 12 observed failures gave 34 passes versus 36 with direct review and 34 with filtering throughout.",
+      "next": "Check which errors survive filtering before using the trigger on builds."
+    }
+  },
+  "finding": "Filtering on observed violations qualified on 0 of 4 routes.",
+  "next": "Measure the cost of obtaining suitable probes and candidate repairs on real builds."
+}
