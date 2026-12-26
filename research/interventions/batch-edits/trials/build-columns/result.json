@@ -1,0 +1,48 @@
+{
+  "planHash": "f17e0d62c5ae2b8fd4f035fa84b1cfcd0e3322d203e6ba412adcd98ce02a052c",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "control",
+      "marks": "PPPPPPPPCF",
+      "usd": 0.005659468,
+      "elapsedMs": 40056
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "tool",
+      "marks": "PPPPPPPPCP",
+      "usd": 0.0054793179999999995,
+      "elapsedMs": 48733
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "control",
+      "marks": "PPPPPPPPPC",
+      "usd": 0.0043933654999999995,
+      "elapsedMs": 164094
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tool",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00395199,
+      "elapsedMs": 151472
+    }
+  ],
+  "finding": "See per-model findings for the column summary with full rows on demand.",
+  "next": "Keep profiles unchanged. Require independent replication on unfamiliar tasks before adoption.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Correct exports 8 to 9. Cost per pass savings 13.9%. 4 cheaper joint passes and 0 lost passes. Efficiency threshold missed.",
+      "next": "Keep profiles unchanged. Require independent replication on unfamiliar tasks before adoption."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Correct exports 9 to 10. Cost per pass savings 19%. 7 cheaper joint passes and 0 lost passes. Efficiency threshold missed.",
+      "next": "Keep profiles unchanged. Require independent replication on unfamiliar tasks before adoption."
+    }
+  }
+}
