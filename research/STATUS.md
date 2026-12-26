@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **120** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **121** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 39 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 61 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 9 | 2 with no trials yet, 7 retrospective notes |
-| **Total logged trials** | **242** | 27 offline · 113 decision · 83 build · 0 holdout · 19 notes |
+| Proposed / baseline notes only | 10 | 2 with no trials yet, 8 retrospective notes |
+| **Total logged trials** | **246** | 27 offline · 113 decision · 83 build · 0 holdout · 23 notes |
 | **Recorded trial spend** | **$40.46** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (39)
@@ -85,7 +85,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [reasoning-exit](interventions/reasoning-exit/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold | 2026-12-26 | Off with optional retention qualified on 0 of two routes. |
 | [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
-| [same-moment-tables](interventions/same-moment-tables/README.md) | build | 4 (0/1/1) | Ember 1.1: hold/retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
+| [same-moment-tables](interventions/same-moment-tables/README.md) | build | 5 (0/1/1) | Ember 1.1: hold/retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
 | [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
 | [teach-back-questions](interventions/teach-back-questions/README.md) | build | 1 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Questions in place of acceptance tables gave ten accepted builds of fifteen against nine from the original specification, with no gain on the validat… |
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
@@ -154,12 +154,13 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
 | [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
 
-## Proposed & Baseline Notes (9)
+## Proposed & Baseline Notes (10)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
 | [agreement-selection](interventions/agreement-selection/README.md) | 1 | — | Build several times and keep the build the others' tests agree with — Does agreement with other builds' own tests pick out the accepted build? |
 | [calibration-mix](interventions/calibration-mix/README.md) | 1 | — | Does catching injected faults predict which agent errors a check will catch? — A check can catch injected faults and miss every observed error |
+| [discordance-arbitration](interventions/discordance-arbitration/README.md) | 3 | — | Record what several builds do, and put only the differences to a blind vote — Does the blind vote on differences keep the accepted build on two more tasks? |
 | [graduated-assistance](interventions/graduated-assistance/README.md) | 0 | — | Graduated assistance after a failed public check — No trials logged yet. |
 | [metamorphic-verification](interventions/metamorphic-verification/README.md) | 0 | — | Metamorphic verification — No trials logged yet. |
 | [removal-sampling-witness](interventions/removal-sampling-witness/README.md) | 1 | — | Estimate the defects left from what each witness pass catches — Does the witness catch fall as hidden failures run out? |
