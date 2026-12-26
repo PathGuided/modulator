@@ -1,0 +1,44 @@
+{
+  "id": "history",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Bounded instruction sets with explicit fallback",
+  "mechanism": "Choose a narrow addition operation when possible, otherwise issue a recursive sparse patch. A strong control has the same sparse patch alone.",
+  "hypothesis": "A limited operation with fallback improves correctness or cost over sparse editing on real manifest changes, while preserving every working fallback.",
+  "trigger": "Apply a historical package.json ticket to the immediate parent snapshot.",
+  "arms": {
+    "merge": "Recursive object merge, array and string replacement.",
+    "choice": "Use add when sufficient, otherwise use merge.",
+    "fields": "Replace whole changed top-level fields."
+  },
+  "primary": [
+    "merge",
+    "choice"
+  ],
+  "tasks": [
+    "b1ad652",
+    "8ecaf50",
+    "e8ac8ea",
+    "f7450f2",
+    "f8b4987",
+    "e3829ac",
+    "f8e2280",
+    "b309064",
+    "6a3f7ec",
+    "ea65d69",
+    "cb55835",
+    "d31263d"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 631754,
+  "settings": "One fresh OpenRouter chat per scheduled job. Meta and Tencent respectively, pinned with no fallback, low reasoning, temperature 0.3, 4096 max output tokens, four workers, no retries.",
+  "budgetUsd": 0.1,
+  "source": "67b206f and all twelve non-initial package.json changes through it. Use git show on each task and parent. Reconstructed instructions in manifest.mjs committed before calls. Four require fallback. Comparator receives no treatment.",
+  "outcome": "P exact parsed file, ignoring object key order. F incorrect accepted patch, I invalid action, C cutoff. Include all model charges in cost per pass. Measure gains and losses, tool adoption on eight feasible tasks, fallback choice and success on four unsupported edits and cheaper joint passes.",
+  "decision": "Per model advance choice only with zero losses vs merge, no extra wrong edits, >=6 correct add uses on feasible tasks, all four fallbacks correct and either >=2 extra passes without higher cost per pass or >=25% lower cost per pass with >=8 cheaper joint passes. Compare fields descriptively. Stop dispatch on route, billing, transport or budget failures. No runtime changes.",
+  "limits": "Single public repository with related edits, one sample each and possible training exposure. Instructions authored from diffs. Only the manifest is replayed, outside the live checkout. Does not evaluate arbitrary code or object key ordering."
+}

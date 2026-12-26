@@ -1,0 +1,56 @@
+{
+  "planHash": "9fb485d598bb743bd2ef398f775ea7e79f0487a19be971450bd119033c76ead8",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "merge",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0017575520000000001
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "choice",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002295834
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00310268
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "merge",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.00183092
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "choice",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0018462595
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fields",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0023381295
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Choice passed 12/12 vs 12/12 with sparse merge. It used add correctly on 8/8 feasible tickets and fell back correctly on 4/4. Cost per pass changed by 30.6%.",
+      "next": "Keep sparse merge as the reference. See the separate context comparison for the next intervention."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Choice passed 12/12 vs 12/12 with sparse merge. It used add correctly on 8/8 feasible tickets and fell back correctly on 4/4. Cost per pass changed by 0.8%.",
+      "next": "Keep sparse merge as the reference. See the separate context comparison for the next intervention."
+    }
+  },
+  "finding": "Each candidate was applied to a copy of the historical manifest. Exact parsed results were compared with the corresponding commit.",
+  "next": "Keep sparse merge as the reference. See the separate context comparison for the next intervention."
+}

@@ -1,0 +1,56 @@
+{
+  "planHash": "e81e568584c14304447b2354bfe8304d205b708709bb25b371268d02619906c1",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.002167244
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "scent",
+      "marks": "PPFPPFPPPPPP",
+      "usd": 0.003907352
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "random",
+      "marks": "FFFPPFFFPFPP",
+      "usd": 0.005293632
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0016734
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "scent",
+      "marks": "PPCPPCPPPPPP",
+      "usd": 0.0024838615
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "random",
+      "marks": "CCCPPCCCPCPP",
+      "usd": 0.0045847945
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Selected sections passed 10/12 vs 12 full and 5 random. Lost 2 full passes. Cost per pass changed by 116.3%.",
+      "next": "Test matched examples on fresh tickets before withholding the complete file."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Selected sections passed 10/12 vs 12 full and 5 random. Lost 2 full passes. Cost per pass changed by 78.1%.",
+      "next": "Test matched examples on fresh tickets before withholding the complete file."
+    }
+  },
+  "finding": "Each candidate was applied to a copy of the historical manifest. Exact parsed results were compared with the corresponding commit.",
+  "next": "Test matched examples on fresh tickets before withholding the complete file."
+}
