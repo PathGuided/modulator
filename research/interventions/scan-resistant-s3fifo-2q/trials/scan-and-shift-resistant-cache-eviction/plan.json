@@ -1,0 +1,49 @@
+{
+  "id": "scan-and-shift-resistant-cache-eviction",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Operating systems and storage buffer management (Theodore Johnson & Dennis Shasha, VLDB 1994: 2Q; Juncheng Yang, Yazhuo Zhang, Ziyue Qiu, Yao Yue & Rashmi Vinayak, ACM SOSP 2023 Best Paper: FIFO Queues Are All You Need for Cache Eviction [S3-FIFO])",
+  "mechanism": "Replace unguided single-queue LRU / un-aged LFU cache synthesis and generic cache-eviction prose reminders with Yang et al.'s three-queue S3-FIFO architecture: (1) partition live capacity into a 10% probationary Small FIFO S and 90% Main FIFO M backed by head-indexed O(1) queues plus a 100%-capacity key-only Ghost FIFO G (retaining zero evicted value references), (2) record hits in place via a zero-move saturating frequency counter in 0..3, and (3) absorb one-hit sequential scans in S while promoting G-verified repeat keys into M and aging stale high-frequency working sets via bounded clock-decrement sweeps.",
+  "hypothesis": "Enforcing the Yang et al. S3-FIFO probationary + key-only ghost + bounded-frequency clock architecture increases four-gate bounded-capacity cache pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming matched-attention scan-and-shift prose advice.",
+  "trigger": "Synthesizing bounded-capacity in-memory caches (database buffer pools, CDN edge caches, vector-embedding lookup caches, multi-tenant session/DNS/ORM/GraphQL/AST/feature-flag caches) exposed to sequential scans and working-set phase shifts.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the bounded-capacity cache directly from the specification.",
+    "scan-shift-cache-advice": "Matched-attention eviction control: adds prose guidance instructing the model to enforce strict live-value capacity bounds, protect hot working sets against one-time sequential scans, adapt rapidly across working-set phase shifts without locking stale high-frequency keys, and maintain amortized O(1) throughput.",
+    "yang-s3fifo-probation-ghost": "Yang et al. SOSP 2023 S3-FIFO architecture (primary[1]): enforces 10% Small probationary FIFO S, 90% Main clock-aging FIFO M with saturating 0..3 hit counters, 100% key-only Ghost FIFO G, and head-indexed O(1) queue eviction."
+  },
+  "primary": [
+    "direct",
+    "yang-s3fifo-probation-ghost"
+  ],
+  "tasks": [
+    "buffer-pool-page-cache",
+    "cdn-edge-object-cache",
+    "vector-embedding-lookup-cache",
+    "tenant-session-policy-cache",
+    "orm-prepared-query-cache",
+    "dns-positive-negative-cache",
+    "lsm-sst-block-cache",
+    "compiler-ast-artifact-cache",
+    "graphql-persisted-doc-cache",
+    "feature-flag-evaluation-cache"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914274,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective bounded-capacity scan- and phase-shift-resistant cache modules strictly disjoint from the two scratch calibration caches (ExtentChunkCache, TokenIntrospectionCache). Verified deterministically in check.mjs against an OracleClass and 30 orthogonal negative-control mutants (10 ShadowCapBugClass, 10 PlainLruBugClass, 10 UnagedLfuBugClass).",
+  "outcome": "Grade extracted cache class in single-realm IIFE-isolated node:vm across four isolated cache gates: FunctionalAndCap (exact composite-key CRUD/group-invalidation plus both object-graph reachability and unforgeable-token pigeonhole proofs that live retained values never exceed capacity), ScanResistance (>=75% hot working-set hit rate after a 5x-capacity one-hit sequential scan), PhaseShift (>=75% Epoch-2 hit rate within 6 warmup passes after 60-pass Epoch-1 saturation), and LinearSpeed (25,000 operations at capacity = 800 within O(1) amortized budget). Mark P iff all four gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against scan-shift-cache-advice to advance; retire if losses > validGains against direct or s3fifo.passes < Math.min(direct.passes, scan-shift-cache-advice.passes); otherwise hold.",
+  "limits": "Ten single-class bounded-capacity JavaScript caches (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on strictly cyclic uniform loop workloads of period P = C + 1 with zero frequency skew, where MRU pins C - 1 items while FIFO, LRU, 2Q, and S3-FIFO all experience 0% steady-state hit rate."
+}
