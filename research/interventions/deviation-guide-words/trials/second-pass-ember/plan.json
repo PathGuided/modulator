@@ -1,0 +1,36 @@
+{
+  "id": "second-pass-ember",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Process safety engineering (hazard and operability study guide words)",
+  "mechanism": "A builder tests the intended path. A fixed list of guide words turns each operation in the specification into named deviations, so a second session tests what happens when a step fails, a limit is reached, a cancellation arrives or something overlaps.",
+  "hypothesis": "A second session directed by the guide words turns more rejected builds into accepted ones than a second session that reviews the build requirement by requirement, without breaking builds.",
+  "trigger": "After the build session ended. A second session of the same model starts in the repository with the saved build applied.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. Check it against the specification, and fix what you find.\n\nWork through the specification section by section. For each requirement:\n- find the code that implements it,\n- find the test that covers it,\n- compare the exact wording of the requirement with what the code does: names, values, order, error codes and messages,\n- note every requirement that has no test or a test that checks less than the requirement states.\n\nPick the three requirements the specification says most about and the existing tests cover least. For each one, write a test that checks what the specification states: the reported result, the state left behind and what the next operation does. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "guide-words": "The repository holds an implementation of the specification at {spec}. Check it against deviations from normal operation, and fix what you find.\n\nWork through these guide words. For each one, find the operations in the specification where it applies:\n- NO: a step does not happen. A write or a call fails, a dependency is missing, the process dies part-way.\n- MORE: more than a limit allows. Reach each limit exactly, then exceed it by one.\n- LESS: less than expected. Empty, short or truncated input.\n- AS WELL AS: something else happens at the same time. A second caller, a duplicate, an overlapping request.\n- PART OF: only part of an operation completes before it stops.\n- REVERSE: the opposite direction or the undo of a step.\n- OTHER THAN: the wrong kind of input, or input that changes while it is read.\n- EARLY, LATE: a cancellation, timeout or shutdown arrives before, between or during the steps. A reply arrives after its caller gave up.\n- BEFORE, AFTER: steps or messages arrive in another order, or twice.\n\nPick the three deviations the specification says most about and the existing tests cover least. For each one, write a test that produces the deviation and checks what the specification states: the reported result, the state left behind and what the next operation does. Where the specification is silent, compare with a run that had no deviation. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "guide-words"
+  ],
+  "tasks": [
+    "dev-ts-2-build-1",
+    "dev-ts-2-build-2",
+    "dev-ts-1-build-1",
+    "dev-js-3-build-1",
+    "dev-js-1-build-1",
+    "dev-js-1-build-2"
+  ],
+  "models": [
+    "openrouter-meta/meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 5,
+  "settings": "OpenRouter pinned route, high reasoning, 15-minute limit per session, isolated sandbox, plain Pi without Modulator. Muse Ember 1.1 repairs its own builds. No random assignment: every build gets both arms, started together. As in the fault sweep trials, both arms can read file metadata, not contents, under the folder that holds the default storage root.",
+  "budgetUsd": 0.8,
+  "source": "This branch. Saved rejected builds from earlier studies on four development tasks. Selection rule, fixed before any session: builds that failed exactly one hidden check and did not hit the build time limit, at most two per task in the order of their saved paths. {spec} and {work} in the arm text are replaced with paths.",
+  "outcome": "Hidden acceptance grader on the patch after the stage. A mark is P when the build is accepted. Also reported: newly failing checks and cost. Harm check, not in the marks: the guide-words arm also runs on one accepted build per task, which must stay accepted.",
+  "decision": "Advance for this model when the guide-words arm has at least two more accepted builds than the review arm and no accepted build in the harm check becomes rejected. Retire when it has no more accepted builds than the review arm. Otherwise hold.",
+  "limits": "One session per build and arm on development tasks, two builds per task at most. The author had read the failing hidden checks of dev-js-1 and dev-js-3 before writing the guide-word text, and knew the names, not the contents, of the failing checks of dev-ts-1 and dev-ts-2, so the two TypeScript tasks are the cleaner evidence. Every build here fails one check; builds with several defects are not covered. The stage runs as a separate session, not yet inside the build."
+}
