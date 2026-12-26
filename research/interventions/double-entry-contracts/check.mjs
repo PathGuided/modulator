@@ -42,6 +42,16 @@ for (const engine of ENGINES) {
   assert.equal(turn2.length, 3);
 }
 
+// A full queue must return null. Falling through must fail the same sequence.
+const queue = ENGINES.find(e => e.id === 'visibility-retry-queue');
+const missingLeaseResult = queue.gradeOracle(cfg => {
+  const engine = queue.createOracle(cfg);
+  const lease = engine.leaseNext.bind(engine);
+  engine.leaseNext = (...args) => lease(...args) ?? undefined;
+  return engine;
+});
+assert.equal(missingLeaseResult.kind, 'mismatch');
+
 // 5. Verify VM finish gate rejects broken runSelfTests and accepts valid code
 const sampleGateFail = runFinishGate(
   `function createEngine() { return {}; }\nfunction runSelfTests() { throw new Error('boom'); }`,

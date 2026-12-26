@@ -62,8 +62,9 @@ export function runSuite(code, fnName, cases) {
     }
     try {
       const raw = sb.__fn(...structuredClone(c.args));
-      const actual = raw === undefined ? null : JSON.parse(JSON.stringify(raw));
-      const expected = c.expected === undefined ? null : JSON.parse(JSON.stringify(c.expected));
+      // Normalize VM objects without converting a missing return to null.
+      const actual = structuredClone(raw);
+      const expected = c.expected;
       if (!isDeepEqual(actual, expected)) {
         failures.push({ name: c.name, expected, actual });
       } else {

@@ -97,7 +97,7 @@
         "turn2Triggered": 3,
         "gate1Passed": 5,
         "finalGatePassed": 8,
-        "silentDriftEscapes": 1,
+        "postGateFailures": 1,
         "unexpectedThrows": 0,
         "mismatches": 1,
         "invalid": 0,
@@ -113,7 +113,7 @@
         "turn2Triggered": 5,
         "gate1Passed": 3,
         "finalGatePassed": 4,
-        "silentDriftEscapes": 1,
+        "postGateFailures": 1,
         "unexpectedThrows": 0,
         "mismatches": 1,
         "invalid": 0,
@@ -129,7 +129,7 @@
         "turn2Triggered": 6,
         "gate1Passed": 2,
         "finalGatePassed": 7,
-        "silentDriftEscapes": 0,
+        "postGateFailures": 0,
         "unexpectedThrows": 0,
         "mismatches": 0,
         "invalid": 0,
@@ -152,7 +152,7 @@
         "costPerPassRatio": 1.891587034448176
       },
       "decision": "hold",
-      "finding": "40-sequence oracle passes out of 8 were 7 (smoke-gate), 7 (extended-return-tests), and 8 (double-entry-trial-balance), with 0 cutoffs and 0 post-gate silent-drift escapes.",
+      "finding": "40-sequence oracle passes out of 8 were 7 (smoke-gate), 7 (extended-return-tests), and 8 (double-entry-trial-balance), with 0 candidate cutoffs. 7 candidate builds cleared the gate and 0 of those failed the oracle.",
       "next": "Test a two-phase split (build engine first, instrument and run trial-balance checks in a separate turn) on harder repositories where baseline pass rate leaves >=2 tasks of headroom."
     },
     "tencent/hy4.1-flash": {
@@ -164,7 +164,7 @@
         "turn2Triggered": 7,
         "gate1Passed": 1,
         "finalGatePassed": 1,
-        "silentDriftEscapes": 1,
+        "postGateFailures": 1,
         "unexpectedThrows": 1,
         "mismatches": 5,
         "invalid": 0,
@@ -180,7 +180,7 @@
         "turn2Triggered": 7,
         "gate1Passed": 0,
         "finalGatePassed": 0,
-        "silentDriftEscapes": 0,
+        "postGateFailures": 0,
         "unexpectedThrows": 1,
         "mismatches": 3,
         "invalid": 0,
@@ -196,7 +196,7 @@
         "turn2Triggered": 8,
         "gate1Passed": 0,
         "finalGatePassed": 0,
-        "silentDriftEscapes": 0,
+        "postGateFailures": 0,
         "unexpectedThrows": 4,
         "mismatches": 1,
         "invalid": 0,
@@ -219,8 +219,8 @@
         "costPerPassRatio": 1.2711737210535545
       },
       "decision": "retire",
-      "finding": "40-sequence oracle passes out of 8 were 2 (smoke-gate), 3 (extended-return-tests), and 3 (double-entry-trial-balance), with 0 cutoffs and 0 post-gate silent-drift escapes.",
-      "next": "Retire inline self-authored mutation assertions on this route where defective assertTrialBalance() checks increase unexpected runtime throws."
+      "finding": "40-sequence oracle passes out of 8 were 2 (smoke-gate), 3 (extended-return-tests), and 3 (double-entry-trial-balance), with 0 candidate cutoffs. 0 candidate builds cleared the gate and 0 of those failed the oracle.",
+      "next": "Retire this configuration and record throw locations before attributing unexpected exceptions to inline assertions."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "smokeGate": {
@@ -231,7 +231,7 @@
         "turn2Triggered": 3,
         "gate1Passed": 5,
         "finalGatePassed": 7,
-        "silentDriftEscapes": 1,
+        "postGateFailures": 1,
         "unexpectedThrows": 0,
         "mismatches": 1,
         "invalid": 0,
@@ -247,7 +247,7 @@
         "turn2Triggered": 3,
         "gate1Passed": 5,
         "finalGatePassed": 6,
-        "silentDriftEscapes": 0,
+        "postGateFailures": 0,
         "unexpectedThrows": 0,
         "mismatches": 0,
         "invalid": 0,
@@ -263,7 +263,7 @@
         "turn2Triggered": 2,
         "gate1Passed": 1,
         "finalGatePassed": 2,
-        "silentDriftEscapes": 0,
+        "postGateFailures": 0,
         "unexpectedThrows": 0,
         "mismatches": 0,
         "invalid": 0,
@@ -286,7 +286,7 @@
         "costPerPassRatio": 7.2998388857883265
       },
       "decision": "retire",
-      "finding": "40-sequence oracle passes out of 8 were 7 (smoke-gate), 6 (extended-return-tests), and 2 (double-entry-trial-balance), with 6 cutoffs and 0 post-gate silent-drift escapes.",
+      "finding": "40-sequence oracle passes out of 8 were 7 (smoke-gate), 6 (extended-return-tests), and 2 (double-entry-trial-balance), with 6 candidate cutoffs. 2 candidate builds cleared the gate and 0 of those failed the oracle.",
       "next": "Retire single-turn co-synthesis of engine + assertTrialBalance() + 10 scenarios on this verbose-CoT route; split invariant instrumentation into a separate post-build turn."
     },
     "mistralai/mistral-5-nano": {
@@ -298,7 +298,7 @@
         "turn2Triggered": 0,
         "gate1Passed": 6,
         "finalGatePassed": 6,
-        "silentDriftEscapes": 1,
+        "postGateFailures": 1,
         "unexpectedThrows": 0,
         "mismatches": 1,
         "invalid": 0,
@@ -314,7 +314,7 @@
         "turn2Triggered": 2,
         "gate1Passed": 5,
         "finalGatePassed": 7,
-        "silentDriftEscapes": 2,
+        "postGateFailures": 2,
         "unexpectedThrows": 0,
         "mismatches": 2,
         "invalid": 0,
@@ -330,7 +330,7 @@
         "turn2Triggered": 1,
         "gate1Passed": 1,
         "finalGatePassed": 2,
-        "silentDriftEscapes": 0,
+        "postGateFailures": 0,
         "unexpectedThrows": 0,
         "mismatches": 0,
         "invalid": 0,
@@ -353,10 +353,10 @@
         "costPerPassRatio": 4.042558591173331
       },
       "decision": "retire",
-      "finding": "40-sequence oracle passes out of 8 were 5 (smoke-gate), 5 (extended-return-tests), and 2 (double-entry-trial-balance), with 6 cutoffs and 0 post-gate silent-drift escapes.",
+      "finding": "40-sequence oracle passes out of 8 were 5 (smoke-gate), 5 (extended-return-tests), and 2 (double-entry-trial-balance), with 6 candidate cutoffs. 2 candidate builds cleared the gate and 0 of those failed the oracle.",
       "next": "Retire single-turn co-synthesis of engine + assertTrialBalance() + 10 scenarios on this verbose-CoT route; split invariant instrumentation into a separate post-build turn."
     }
   },
-  "finding": "Across 32 paired stateful engine builds per arm, double-entry-trial-balance eliminated post-gate silent state-drift escapes (0/32 vs 4/32 smoke-gate and 3/32 extended-return-tests) and reached 8/8 on Ember 1.1, but single-turn co-synthesis caused 6/8 24k-token CoT cutoffs on DeepSeek V4.1 Flash and Mistral 5 Nano (15/32 passes overall vs 21/32 on both controls).",
-  "next": "Decouple trial-balance instrumentation into a post-build verification turn and strip assertTrialBalance() after gate passage so single-turn CoT budgets and runtime safety are preserved."
+  "finding": "Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. Among builds that cleared the finish gate, 0 of 11 failed the oracle with trial-balance checks, 4 of 22 with smoke tests and 3 of 17 with extended tests.",
+  "next": "Test trial-balance instrumentation in a separate turn and record where exceptions occur."
 }
