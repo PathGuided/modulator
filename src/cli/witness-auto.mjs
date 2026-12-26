@@ -6,24 +6,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { loadHostPi } from '../adapters/pi/host-pi.mjs';
 import { credentialNames } from '../adapters/pi/witness.mjs';
+import { modelFamily, providerFamily } from '../config/model-family.mjs';
 import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
 import { redactText } from '../packs/index.mjs';
 
-const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
+export { modelFamily };
 
-// The first match counts, so names of a host or tuning come after the names of models.
-const FAMILIES = [
-  ['Claude', /claude/], ['Gemini', /gemini|gemma/], ['DeepSeek', /deepseek/], ['Kimi', /kimi|moonshot/], ['GLM', /(?:^|[^a-z])(?:chat)?glm/],
-  ['Qwen', /qwen|qwq/], ['MiniMax', /minimax/], ['Mistral', /mistral|ministral|mixtral|magistral|codestral|devstral/],
-  ['Meta', /llama|(?:^|[^a-z])muse-/], ['Hy', /hunyuan|(?:^|[^a-z])hy\d/], ['Grok', /grok/], ['MiMo', /(?:^|[^a-z])mimo/],
-  ['GPT', /(?:^|[^a-z])(?:gpt|codex|o[1-9](?![a-z\d]))/],
-];
-// For a build model whose own name says nothing, and for harnesses with a fixed default.
-const PROVIDER_FAMILIES = {
-  anthropic: 'Claude', openai: 'GPT', 'openai-codex': 'GPT', google: 'Gemini', deepseek: 'DeepSeek', moonshotai: 'Kimi', 'moonshotai-cn': 'Kimi',
-  'kimi-coding': 'Kimi', zai: 'GLM', 'zai-coding-cn': 'GLM', mistral: 'Mistral', minimax: 'MiniMax', 'minimax-cn': 'MiniMax', xai: 'Grok', meta: 'Meta',
-  xiaomi: 'MiMo',
-};
+const RE_PROVIDER = /^[A-Za-z0-9][\w.-]{0,63}$/;
 
 // What to use from each provider of Pi, in order of preference: Pi's own default, or a mid-priced model where that
 // default is the provider's most expensive class. A gateway has two families, so one always differs from the build.
@@ -52,13 +41,6 @@ const PROVIDER_MODELS = Object.entries({
   'opencode-go': ['kimi-k3.1-pro', 'glm-5.3'],
   'github-copilot': ['gpt-6.2-sol', 'claude-sonnet-5.5'],
 });
-
-/** The family of a model from its name, or null. */
-export function modelFamily(reference) {
-  const slash = reference.indexOf('/');
-  const id = reference.slice(slash + 1).toLowerCase();
-  return FAMILIES.find(([, pattern]) => pattern.test(id))?.[0] ?? PROVIDER_FAMILIES[reference.slice(0, Math.max(slash, 0))] ?? null;
-}
 
 /** Read one of Pi's files and return only what `select` takes from it. */
 function fromPiFile(env, file, select, fallback) {
@@ -146,9 +128,8 @@ function findBuildModel(env, configured, harnesses) {
   if (harnesses.includes('pi') || !harnesses.length) {
     const model = `${settings.provider}/${settings.model}`;
     if (settings.provider && settings.model && isSafeModel(model)) return { model, family: modelFamily(model), source: "Pi's default model" };
-    if (isSafeProvider(settings.provider) && PROVIDER_FAMILIES[settings.provider]) {
-      return { model: null, family: PROVIDER_FAMILIES[settings.provider], source: "Pi's default provider" };
-    }
+    const family = isSafeProvider(settings.provider) && providerFamily(settings.provider);
+    if (family) return { model: null, family, source: "Pi's default provider" };
   } else if (harnesses.includes('dsh')) return { model: null, family: 'DeepSeek', source: 'the usual dsh model' };
   else if (harnesses.includes('claude')) return { model: null, family: 'Claude', source: 'Claude Code' };
   const [first] = configured;
