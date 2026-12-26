@@ -1,14 +1,16 @@
 """Hermes hook transport. The adjacent Node bridge owns all Modulator state and policy."""
 
 import atexit
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 import json
 import logging
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
+from types import ModuleType
 
 
 _LOG = logging.getLogger(__name__)
@@ -20,6 +22,11 @@ _CHILD_ENV = {
 }
 _SETTINGS = ("MODE", "ROLE", "STACK", "OPINIONS", "DISABLE_RULES", "STATE_DIR")
 _FINISH_CALLBACKS = 8
+# Hermes reloads the plugin module while children may still be stopping. Keep
+# their access restrictions in memory for the lifetime of the gateway.
+_runtime = sys.modules.setdefault("_modulator_hermes_runtime", ModuleType("_modulator_hermes_runtime"))
+_reviewers = vars(_runtime).setdefault("reviewers", {})
+_launching = vars(_runtime).setdefault("launching", ContextVar("modulator_review", default=None))
 _UNOPENED = ("end", "compact", "review_task", "review_result")  # These never open a session.
 _REVIEW_SCHEMA = {
     "name": "modulator_review",
@@ -70,6 +77,13 @@ def _outside_copy(folder, tool_name, args):
         if Path(path).resolve().is_relative_to(Path(folder).resolve()):
             return None
     return f"A review can only use read_file and search_files, with an absolute path inside {folder}."
+
+
+def _forget_reviewer(guard):
+    # A compaction can give the same child several session IDs.
+    for session, active in _reviewers.copy().items():
+        if active is guard:
+            _reviewers.pop(session, None)
 
 
 class _Bridge:
@@ -207,17 +221,15 @@ def register(ctx):
         return
     can_review = hasattr(ctx, "register_tool") and hasattr(ctx, "subagent_lifecycle")
     finished = {}  # Session ID -> the finish attempt of this turn that was already answered.
-    reviewers = {}  # Session ID of a reviewer -> the folder it may read.
-    launching = ContextVar("modulator_review", default=None)
+    unloading = threading.Event()
+    cancellations = {}
     bridges = _Bridges(env)
     atexit.register(bridges.close)
-    if hasattr(ctx, "on_unload"):
-        ctx.on_unload(bridges.close)
 
     def send(event, session_id, **fields):
         if not session_id:
             return {}
-        if session_id in reviewers:
+        if unloading.is_set() or session_id in _reviewers:
             return {}
         if event not in _UNOPENED:
             try:
@@ -246,8 +258,12 @@ def register(ctx):
             return {"context": reply["message"]}
 
     def tool_call(session_id=None, tool_name="", args=None, tool_call_id="", **_):
-        if session_id in reviewers:
-            refusal = _outside_copy(reviewers[session_id], tool_name, args)
+        guard = _reviewers.get(session_id)
+        if guard:
+            folder, stopping = guard
+            if stopping.is_set():
+                return {"action": "block", "message": "This review has been cancelled."}
+            refusal = _outside_copy(folder, tool_name, args)
             return {"action": "block", "message": refusal} if refusal else None
         reply = send("tool_call", session_id, tool_name=tool_name, args=args or {}, tool_call_id=tool_call_id)
         if reply.get("block"):
@@ -278,33 +294,58 @@ def register(ctx):
 
     def subagent_stop(child_session_id=None, **_):
         # Hermes does not finalize the sessions of its subagents.
-        if reviewers.pop(child_session_id, None) is None:
+        guard = _reviewers.get(child_session_id)
+        if guard:
+            _forget_reviewer(guard)
+        else:
             send("end", child_session_id)
 
     def subagent_start(child_session_id=None, **_):
-        if launching.get() and child_session_id:
-            reviewers[child_session_id] = launching.get()
+        if _launching.get() and child_session_id:
+            _reviewers[child_session_id] = _launching.get()
 
     def run_reviewer(task):
         """Run one reviewer with the model and credentials of this session. Returns the fields of its result."""
         service = ctx.subagent_lifecycle
         request = {"goal": task["goal"], "correlation_id": task["id"], "allowed_toolsets": ["file"]}
-        token = launching.set(task["folder"])
+        if unloading.is_set():
+            return {"cancelled": True}
+        guard = (task["folder"], unloading)
+        token = _launching.set(guard)
         try:
             handle = service.launch(request)
         finally:
-            launching.reset(token)
-        if task["folder"] not in reviewers.values():
+            _launching.reset(token)
+        if guard not in _reviewers.copy().values():
             service.cancel(handle, reason="Modulator cannot limit this reviewer")
             return {"error": "Hermes did not report the reviewer's session, so its file access could not be limited"}
-        deadline = time.monotonic() + task["seconds"]
-        while not service.wait(handle, timeout_seconds=1).completed:
-            if _interrupted():
-                service.cancel(handle, reason="The review was interrupted")
+        # The lifecycle service only accepts cancellation in the launching parent's context.
+        parent = copy_context()
+
+        def cancel():
+            parent.run(service.cancel, handle, reason="Modulator is unloading")
+
+        cancellations[guard] = cancel
+        try:
+            if unloading.is_set():
+                cancel()
                 return {"cancelled": True}
-            if time.monotonic() > deadline:
-                service.cancel(handle, reason="The review took too long")
-                return {"error": f"The review took longer than {task['seconds']} seconds"}
+            deadline = time.monotonic() + task["seconds"]
+            while not (state := service.wait(handle, timeout_seconds=1)).completed:
+                if _interrupted():
+                    service.cancel(handle, reason="The review was interrupted")
+                    return {"cancelled": True}
+                if time.monotonic() > deadline:
+                    service.cancel(handle, reason="The review took too long")
+                    return {"error": f"The review took longer than {task['seconds']} seconds"}
+        finally:
+            cancellations.pop(guard, None)
+        if getattr(state, "diagnostic", None) == "UNKNOWN_HANDLE":
+            return {"error": "Hermes lost the reviewer's handle"}
+        # A cancellation request alone does not mean the child has stopped.
+        _forget_reviewer(guard)
+        if unloading.is_set():
+            return {"cancelled": True}
         result = service.result(handle)
         if result.error_classification or not result.summary:
             return {"error": f"The reviewer stopped without an answer ({result.error_classification or 'empty'})"}
@@ -322,7 +363,20 @@ def register(ctx):
         return json.dumps({"review": reply.get("message") or "The review did not complete. Tell the user."})
 
     def compact(session_id=None, old_session_id="", kind="", **_):
+        guard = _reviewers.get(old_session_id or session_id)
+        if guard and session_id:
+            _reviewers[session_id] = guard
+            return
         send("compact", session_id, old_session_id=old_session_id, kind=kind)
+
+    def unload():
+        unloading.set()
+        for cancel in cancellations.copy().values():
+            try:
+                cancel()
+            except Exception:
+                _LOG.warning("Hermes could not cancel a running review.")
+        bridges.close()
 
     ctx.register_hook("pre_llm_call", start)
     ctx.register_hook("pre_tool_call", tool_call)
@@ -339,3 +393,6 @@ def register(ctx):
         ctx.register_hook("subagent_start", subagent_start)
         if setting("ROLE", "chat") == "build" and mode == "active":
             ctx.register_tool(name="modulator_review", toolset="modulator", schema=_REVIEW_SCHEMA, handler=review)
+    # Hermes disposes registrations in reverse order. Stop children before removing the guard.
+    if hasattr(ctx, "on_unload"):
+        ctx.on_unload(unload)

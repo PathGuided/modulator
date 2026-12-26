@@ -265,6 +265,20 @@ test('a Hermes build must fix or reject what its review found', async t => {
   assert.equal((await rejected.send('finish')).block, undefined);
 });
 
+// node --test --test-name-pattern='invalid rejection' test/hermes-adapter.test.mjs
+test('a repair after an invalid rejection resolves the Hermes finding', async t => {
+  const { answer, send, edit } = await openReview(t);
+  await answer({ answer: verdict(wrongValue) });
+  await send('review_task', { rejected_findings: [{ finding: 1, requirement: 'not in the request' }] });
+  assert.equal((await send('finish')).block, true);
+  await edit('export const x = 2;\n');
+  const end = await send('finish');
+  assert.equal(end.block, undefined);
+  // The original finding is resolved. Only the new edit lacks a review.
+  assert.match(end.warning, /did not get a self-review/);
+  assert.doesNotMatch(end.warning, /Build stopped|not rejected/);
+});
+
 test('a Hermes review that does not complete never counts as passed and never traps the build', async t => {
   for (const fields of [{ answer: 'Looks good to me!' }, { error: 'The reviewer stopped' }]) {
     const { send, answer, copies } = await openReview(t);
@@ -314,18 +328,22 @@ test('a stopped Hermes bridge deletes the copy of an open review', { skip: proce
   assert.deepEqual(readdirSync(reviews), []);
 });
 
+// node --test --test-name-pattern='Hermes plugin runs' test/hermes-adapter.test.mjs
 test('the Hermes plugin runs a review as a subagent that can only read its copy', t => {
   const { cwd, state } = workspace(t);
   rmSync(join(cwd, 'tsconfig.json'));
   const plugin = fileURLToPath(new URL('../src/adapters/hermes/__init__.py', import.meta.url));
   const smoke = spawnSync('python3', ['-I', '-B', '-c', `
-import json, os, runpy, sys
+import contextvars, json, os, runpy, sys
 from types import SimpleNamespace as Obj
 cwd, state = os.getcwd(), sys.argv[2]
-hooks, tools, refused = {}, {}, []
+hooks, tools, unload = {}, {}, []
+parent = contextvars.ContextVar("parent", default=None)
 def fire(name, **event):
     return [reply for hook in hooks.get(name, []) if (reply := hook(**event))]
 class Service:
+    reloading = False
+    cancelled = False
     def launch(self, request):
         assert request["allowed_toolsets"] == ["file"]
         fire("subagent_start", child_session_id="child")
@@ -343,13 +361,30 @@ class Service:
         ]:
             assert blocked(tool, **args), (tool, args)
         os.unlink(os.path.join(copy, "link"))
+        fire("post_compaction", old_session_id="child", session_id="rotated", kind="summarize")
+        assert fire("pre_tool_call", session_id="rotated", tool_name="write_file", args={"path": "entry.js"})
+        assert not fire("pre_tool_call", session_id="rotated", tool_name="read_file", args={"path": copy + "/entry.js"})
         return "handle"
     def wait(self, handle, timeout_seconds):
+        if self.reloading:
+            self.reloading = False
+            for callback in reversed(unload):
+                contextvars.Context().run(callback)
+            hooks.clear()
+            unload.clear()
+            runpy.run_path(sys.argv[1])["register"](Context())
+            # The child can still be winding down when the new plugin takes over.
+            self.guarded = bool(fire("pre_tool_call", session_id="rotated", tool_name="read_file",
+                                     args={"path": os.path.join(cwd, "entry.js")}))
         return Obj(completed=True)
+    def cancel(self, handle, reason):
+        self.cancelled = handle == "handle" and parent.get() == "another"
     def result(self, handle):
         return Obj(error_classification=None, summary='{"verdict":"pass","findings":[],"summary":""}')
 class Context:
     subagent_lifecycle = Service()
+    def on_unload(self, callback):
+        unload.append(callback)
     def register_hook(self, name, handler):
         hooks.setdefault(name, []).append(handler)
     def register_tool(self, name, toolset, schema, handler):
@@ -371,6 +406,15 @@ assert "found no problem" in json.loads(tools["modulator_review"]({}, session_id
 assert fire("pre_verify", attempt=1, **session) == []
 fire("subagent_stop", child_session_id="child")
 fire("on_session_finalize", session_id="main")
+service = Context.subagent_lifecycle
+service.reloading = True
+session["session_id"] = "another"
+fire("pre_llm_call", user_message="Change entry.js", **session)
+open("entry.js", "w").write("2")
+assert len(fire("pre_verify", attempt=0, **session)) == 1
+parent.set("another")
+tools["modulator_review"]({}, session_id="another")
+assert service.cancelled and service.guarded
 `, plugin, state], { cwd, env: process.env, encoding: 'utf8' });
   if (smoke.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
   assert.equal(smoke.status, 0, smoke.stderr);

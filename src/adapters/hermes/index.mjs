@@ -238,6 +238,9 @@ async function attemptFinish(session) {
   if (review.task) return { block: true, message: `Your changes need an independent review before you finish. Call ${REVIEW_TOOL} now and wait for its result. Do not change files first.` };
   session.review = null;
   const attempt = await review.done;
+  // A rule can refuse the finish before the controller checks the citations.
+  // Once checked, a failed citation must not override a later repair.
+  if (!attempt.ruleIds) rejected.length = 0;
   if (attempt.stopped) session.warnings.push(attempt.reason);
   return attempt.refused && !attempt.stopped && attempt.reason ? { block: true, message: attempt.reason } : {};
 }
