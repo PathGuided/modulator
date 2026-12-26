@@ -1,0 +1,46 @@
+{
+  "id": "index",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Inoculation theory and learning from errors",
+  "mechanism": "Show a concrete failure and its correction before a different patch review. Compare with the same worked example without the mistake.",
+  "hypothesis": "Exposure to a mistaken approval reduces false acceptance without inducing blanket rejection.",
+  "trigger": "Review an asset index when the saved file and a reminder may contain copied guidance separators.",
+  "arms": {
+    "plain": "No practice.",
+    "example": "Correct worked example.",
+    "corrected": "Worked example with the initial error and correction."
+  },
+  "primary": [
+    "plain",
+    "corrected"
+  ],
+  "seed": 319520,
+  "budgetUsd": 0.05,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively. Fallbacks disabled. Minimal reasoning for Meta and Mistral, low otherwise. Temperature 0.3, max_tokens 1024, up to three workers per route, no retries. Stop on provider, transport, budget or billing errors. Fresh user-only call for each ticket and arm in seeded assignment order.",
+  "source": "Use all twelve fixed-label patch cases from verdict-controls at d377a525. Tests of a new intervention on known difficult cases. No historical response used for scoring.",
+  "outcome": "P correct verdict. Count matched gains, losses, false accepts, false rejections, invalid answers, cutoffs, complete four-case families and all charges per pass.",
+  "decision": "Advance corrected per route with at least two additional passes over both controls, no lost passes, fewer false accepts than plain, no extra false rejections versus either and at most 25% higher charges per pass than either. Undefined costs mean hold.",
+  "limits": "Three related synthetic families, one draw. The correction adds length and an explicit warning. The example covers extra entries while one family concerns omissions. No persistent learning, edits or defaults.",
+  "tasks": [
+    "page-00",
+    "page-01",
+    "page-10",
+    "page-11",
+    "sprite-00",
+    "sprite-01",
+    "sprite-10",
+    "sprite-11",
+    "theme-00",
+    "theme-01",
+    "theme-10",
+    "theme-11"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1
+}

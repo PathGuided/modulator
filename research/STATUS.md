@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **65** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 24 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 24 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **70** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 25 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 28 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 10 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
-| **Total logged trials** | **159** | 23 offline · 71 decision · 54 build · 0 holdout · 11 notes |
-| **Recorded trial spend** | **$20.30** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **165** | 25 offline · 75 decision · 54 build · 0 holdout · 11 notes |
+| **Recorded trial spend** | **$20.36** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (24)
+## Advancing / Showing Promise (25)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -34,6 +34,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
 | [conservation-checks](interventions/conservation-checks/README.md) | decision | 5 (2/3/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | A bounded interpreter applies the proposed moves without seeing the grading table. |
 | [decision-sensitivity](interventions/decision-sensitivity/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | A family passes only with all four correct decisions, including both irrelevant changes. |
+| [evidence-removal](interventions/evidence-removal/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | 32 of 32 eligible cases passed both removal checks. |
 | [failure-groups](interventions/failure-groups/README.md) | decision | 2 (1/1/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember met both accuracy and efficiency thresholds. |
 | [independent-inventory](interventions/independent-inventory/README.md) | decision | 3 (3/0/0) | DeepSeek V4.1: advance + hold; Ember 1.1: hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance | 2026-12-26 | The primary decision compares a blind inventory with direct review. |
 | [inventory-deferral](interventions/inventory-deferral/README.md) | decision | 3 (2/1/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Raw calls cover the changed third batches. |
@@ -53,7 +54,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (24)
+## Held / Mixed / Needs Follow-Up (28)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -69,6 +70,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [build-closure](interventions/build-closure/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed every case. |
 | [contrastive-cases](interventions/contrastive-cases/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | All 48 answers passed for $0.013022229. |
 | [diagnosis-reset](interventions/diagnosis-reset/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed all eight tasks in silence and with the general reminder. |
+| [failure-inoculation](interventions/failure-inoculation/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | The corrected mistake qualified on 0 of four routes. |
 | [guarded-audit](interventions/guarded-audit/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Review decisions replay the same edits and charges. |
 | [if-then-handoff](interventions/if-then-handoff/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed all eight decisions with prose and with conditional wording. |
 | [independent-prediction](interventions/independent-prediction/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | This comparison is exploratory because the quota grading error left both models’ calibration eligibility unverified. |
@@ -77,9 +79,12 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [product-catalog](interventions/product-catalog/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency threshold. |
 | [review-allocation](interventions/review-allocation/README.md) | decision | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Shared-trace simulation. |
 | [selection-menu](interventions/selection-menu/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | One additional pass per model with increased cost per pass. |
+| [shared-falsifiers](interventions/shared-falsifiers/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Independent tests detected 14 seeded faults versus 7 for ratified tests in 24 comparisons. |
 | [unit-normalization](interventions/unit-normalization/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency rule. |
 | [verdict-controls](interventions/verdict-controls/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Irrelevant edits brought 3 of 8 original errors to audit in expectation versus 2.5 for identical repeats. |
 | [verification-readback](interventions/verification-readback/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-25 | Ember passed all 21 assignments. |
+| [adaptive-sampling](interventions/adaptive-sampling/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Only Mistral 5 Nano improved on confidence ranking. |
+| [behavioral-battery](interventions/behavioral-battery/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Mean gain per route was 4 for higher risk and 5 for lower risk. |
 | [incident-memory](interventions/incident-memory/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-26 | At six probes per candidate, the mixed suite detected 11 of 16 seeded faults versus 10 for ordinary regression. |
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |

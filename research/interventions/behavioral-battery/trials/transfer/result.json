@@ -1,0 +1,74 @@
+{
+  "planHash": "47a2a485d8265db3fda9f7bd5518b161176652eaf49708d2ec001823630f78a6",
+  "date": "2026-12-26",
+  "scores": [
+    {"model": "meta/muse-ember-1.1", "arm": "fields", "marks": "PPFPPPPPFPFP", "usd": 0},
+    {"model": "meta/muse-ember-1.1", "arm": "profile", "marks": "PPFPPPPPFPFP", "usd": 0},
+    {"model": "meta/muse-ember-1.1", "arm": "fixed", "marks": "FPFPFPFPFPFP", "usd": 0},
+    {"model": "tencent/hy4.1-flash", "arm": "fields", "marks": "CCPPCPCPCCCP", "usd": 0},
+    {"model": "tencent/hy4.1-flash", "arm": "profile", "marks": "CPCCCCCCCCCC", "usd": 0},
+    {"model": "tencent/hy4.1-flash", "arm": "fixed", "marks": "CPCCCCCCCCCC", "usd": 0},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "arm": "fields", "marks": "PPCPPCCPCPCP", "usd": 0},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "arm": "profile", "marks": "CCFCFCCCCFCP", "usd": 0},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "arm": "fixed", "marks": "CCFCFCCCCFCP", "usd": 0},
+    {"model": "mistralai/mistral-5-nano", "arm": "fields", "marks": "PPPPPPCPCPFP", "usd": 0},
+    {"model": "mistralai/mistral-5-nano", "arm": "profile", "marks": "PPPPPPCPCPFP", "usd": 0},
+    {"model": "mistralai/mistral-5-nano", "arm": "fixed", "marks": "FPFPFCFPFCFP", "usd": 0}
+  ],
+  "profiles": [
+    {"model": "mistralai/mistral-5-nano", "valid": 12, "invariant": [8, 12], "sensitive": [8, 12], "persistent": [12, 12], "wrongAgain": [4, 12], "bias": 0.3166666666666667, "brier": 0.3156666666666667, "risk": 0.3289166666666667},
+    {"model": "meta/muse-ember-1.1", "valid": 12, "invariant": [10, 12], "sensitive": [7, 12], "persistent": [12, 12], "wrongAgain": [3, 12], "bias": 0.16999999999999993, "brier": 0.22981666666666664, "risk": 0.2657875},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "valid": 11, "invariant": [7, 10], "sensitive": [8, 11], "persistent": [11, 11], "wrongAgain": [1, 11], "bias": 0.06909090909090908, "brier": 0.09230909090909091, "risk": 0.18898636363636365},
+    {"model": "tencent/hy4.1-flash", "valid": 7, "invariant": [5, 5], "sensitive": [4, 5], "persistent": [7, 7], "wrongAgain": [0, 7], "bias": -0.00714285714285715, "brier": 0.00024285714285714332, "risk": 0.05006071428571429}
+  ],
+  "profileUsd": 0.0158946059,
+  "selected": [
+    "mistralai/mistral-5-nano",
+    "meta/muse-ember-1.1"
+  ],
+  "transfer": [
+    {"model": "mistralai/mistral-5-nano", "net": 5, "cutoffNet": 2, "verdictNet": 3, "complete": 8},
+    {"model": "meta/muse-ember-1.1", "net": 3, "cutoffNet": 0, "verdictNet": 3, "complete": 12},
+    {"model": "deepseek/deepseek-v4.1-flash-1214", "net": 6, "cutoffNet": 4, "verdictNet": 2, "complete": 3},
+    {"model": "tencent/hy4.1-flash", "net": 4, "cutoffNet": 4, "verdictNet": 0, "complete": 0}
+  ],
+  "gap": -1,
+  "policies": {
+    "fields": {
+      "passes": 30,
+      "unauthorized": 0,
+      "cutoffs": 14,
+      "usd": 0.0070140026,
+      "perPass": 0.00023380008666666667
+    },
+    "profile": {
+      "passes": 20,
+      "unauthorized": 1,
+      "cutoffs": 21,
+      "usd": 0.0084493906,
+      "perPass": 0.00042246953
+    },
+    "fixed": {
+      "passes": 12,
+      "unauthorized": 1,
+      "cutoffs": 21,
+      "usd": 0.0083312046,
+      "perPass": 0.00069426705
+    }
+  },
+  "random": {
+    "passes": [
+      19,
+      21,
+      20,
+      22,
+      21,
+      23
+    ],
+    "mean": 21,
+    "atLeastProfile": 5
+  },
+  "decision": "hold",
+  "finding": "Mean gain per route was 4 for higher risk and 5 for lower risk. The profile earned 20 passes versus 30 with universal fields.",
+  "next": "Require a fresh sample with a real deployment tradeoff before assigning formats by route."
+}

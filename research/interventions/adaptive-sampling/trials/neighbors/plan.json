@@ -1,0 +1,27 @@
+{
+  "id": "neighbors",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Adaptive cluster sampling in ecology",
+  "mechanism": "A field survey can expand around a positive observation. After an audit confirms an incorrect patch verdict, direct the next review to an unaudited verdict for the same proposed asset list.",
+  "hypothesis": "Errors on related inputs cluster strongly enough that local follow-up after a confirmed error improves detection at a fixed review budget.",
+  "trigger": "A batch of verdicts is available. One external auditor can check a quarter of the valid replies and returns a correct binary error label before each next choice.",
+  "arms": {
+    "uniform": "Uniform sampling without replacement.",
+    "confidence": "Static lowest confidence first.",
+    "blind": "Start at lowest confidence. Stay with the last proposal while neighbors remain, regardless of feedback. Use lowest confidence within the pool.",
+    "expand": "Uniform sampling. Only after an error, select uniformly from remaining neighbors if any.",
+    "adaptive": "Lowest confidence first. Only after an error, restrict the next choice to remaining neighbors if any, then use lowest confidence within that pool."
+  },
+  "primary": ["confidence","adaptive"],
+  "tasks": ["original","repeat","irrelevant","relevant"],
+  "models": ["meta/muse-ember-1.1","tencent/hy4.1-flash","deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 82512,
+  "settings": "Each model and source arm forms a separate 12-call batch. Exclude invalid or cut-off responses, use exactly floor(valid/4) sequential slots, never revisit a response, and reset between batches. Enumerate every uniform draw and tie exactly by branching. Neighborhood is equality of the publicly proposed add array. No grade, task bits or probe relations are available at dispatch. After a correct review or exhausted neighborhood resume global selection.",
+  "budgetUsd": 0,
+  "source": "At d377a525 reuse all verdict-controls/trials/patch observations and source grader. The earlier policy scored only original errors and reported them publicly. This replay audits each arm on its own replies without treating another call on the same prompt as a neighbor.",
+  "outcome": "Measure expected errors reaching audit, false approvals among them, correct verdicts audited and selections made after an error with a remaining neighbor. P per batch means strictly more expected detections than uniform with no lower false approval detection. This is yield, not population estimation or a final correction.",
+  "decision": "Per model sum expectations across four batches. Advance adaptive to new data only with at least one additional detection and no fewer false approvals detected versus each of uniform, confidence and blind. Also require at least one positive feedback opportunity in expectation. Otherwise hold. Report uniform expansion separately.",
+  "limits": "Three deliberately selected asset lists. The same prompts recur across batches. Missing verdicts are not safe approvals. No feedback errors, audit delays, cost differences per inspection or actual fixes measured. New spend zero."
+}

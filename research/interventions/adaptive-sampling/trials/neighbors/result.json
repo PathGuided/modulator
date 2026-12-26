@@ -1,0 +1,416 @@
+{
+  "planHash": "68db0345ff4577ef0b51f0e52b2fff6ee6bf2035cfc5736ba147a02bbed8f100",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "uniform",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "confidence",
+      "marks": "FPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "blind",
+      "marks": "FPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "expand",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "adaptive",
+      "marks": "FPPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "uniform",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "confidence",
+      "marks": "FFPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "blind",
+      "marks": "FFPP",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "expand",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "adaptive",
+      "marks": "FFPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "uniform",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "confidence",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "blind",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "expand",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "adaptive",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "uniform",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "confidence",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "blind",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "expand",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "adaptive",
+      "marks": "PPPP",
+      "usd": 0
+    }
+  ],
+  "finding": "Only Mistral 5 Nano improved on confidence ranking. Adaptation found 10.17 expected errors in twelve slots, against 8 by confidence and 9.5 by blind clustering. The extra 0.67 over blind clustering missed the required one.",
+  "next": "Use new batches with different proposals, including neighborhoods with isolated mistakes, before testing whether an external auditor can supply reliable immediate feedback.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Adaptive and confidence ranking both detected 5.5 expected errors. Blind clustering found 6.06.",
+      "next": "Measure the loss from returning to global ranking after one correct neighbor."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Nineteen cutoffs left five slots and only one batch with a second inspection. All three confidence-based policies found 1.33 expected errors.",
+      "next": "Obtain more complete batches before estimating a feedback effect."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Adaptive and confidence ranking each reached two errors. Neither reached any of four false approvals.",
+      "next": "Assess targeted coverage of high-confidence approvals on new cases."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Adaptive sampling gained 2.17 over confidence and 0.67 over blind clustering. The second gain fell below one.",
+      "next": "Separate feedback value from the effect of grouping similar patches on fresh proposal families."
+    }
+  },
+  "data": {
+    "meta/muse-ember-1.1": {
+      "sourceUsd": 0.003186552,
+      "advance": false,
+      "batches": {
+        "original": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 3,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 0.75, "falseApprovals": 0.75, "correct": 2.25, "opportunities": 0.5 },
+            "confidence": { "found": 0.5, "falseApprovals": 0.5, "correct": 2.5, "opportunities": 0 },
+            "blind": { "found": 0.5, "falseApprovals": 0.5, "correct": 2.5, "opportunities": 0 },
+            "expand": { "found": 0.7631313131, "falseApprovals": 0.7631313131, "correct": 2.2368686869, "opportunities": 0.5101010101 },
+            "adaptive": { "found": 0.5, "falseApprovals": 0.5, "correct": 2.5, "opportunities": 0 }
+          }
+        },
+        "repeat": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 3,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 0.75, "falseApprovals": 0.75, "correct": 2.25, "opportunities": 0.5 },
+            "confidence": { "found": 1, "falseApprovals": 1, "correct": 2, "opportunities": 0 },
+            "blind": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 1 },
+            "expand": { "found": 0.7631313131, "falseApprovals": 0.7631313131, "correct": 2.2368686869, "opportunities": 0.5101010101 },
+            "adaptive": { "found": 1, "falseApprovals": 1, "correct": 2, "opportunities": 0 }
+          }
+        },
+        "irrelevant": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 3,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 0.75, "falseApprovals": 0.75, "correct": 2.25, "opportunities": 0.5 },
+            "confidence": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 1.3333333333 },
+            "blind": { "found": 1.5555555556, "falseApprovals": 1.5555555556, "correct": 1.4444444444, "opportunities": 1.4444444444 },
+            "expand": { "found": 0.7631313131, "falseApprovals": 0.7631313131, "correct": 2.2368686869, "opportunities": 0.5101010101 },
+            "adaptive": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 1.6666666667 }
+          }
+        },
+        "relevant": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 4,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 1, "falseApprovals": 0.75, "correct": 2, "opportunities": 0.6666666667 },
+            "confidence": { "found": 2, "falseApprovals": 1, "correct": 1, "opportunities": 1.5 },
+            "blind": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 1 },
+            "expand": { "found": 1.0141414141, "falseApprovals": 0.7606060606, "correct": 1.9858585859, "opportunities": 0.6868686869 },
+            "adaptive": { "found": 2, "falseApprovals": 1, "correct": 1, "opportunities": 1 }
+          }
+        }
+      }
+    },
+    "tencent/hy4.1-flash": {
+      "sourceUsd": 0.0075303755,
+      "advance": false,
+      "batches": {
+        "original": {
+          "valid": 7,
+          "cutoffs": 5,
+          "invalid": 0,
+          "slots": 1,
+          "errors": 0,
+          "falseApprovals": 0,
+          "policies": {
+            "uniform": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "confidence": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "blind": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "expand": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "adaptive": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 }
+          }
+        },
+        "repeat": {
+          "valid": 7,
+          "cutoffs": 5,
+          "invalid": 0,
+          "slots": 1,
+          "errors": 0,
+          "falseApprovals": 0,
+          "policies": {
+            "uniform": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "confidence": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "blind": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "expand": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 },
+            "adaptive": { "found": 0, "falseApprovals": 0, "correct": 1, "opportunities": 0 }
+          }
+        },
+        "irrelevant": {
+          "valid": 8,
+          "cutoffs": 4,
+          "invalid": 0,
+          "slots": 2,
+          "errors": 1,
+          "falseApprovals": 1,
+          "policies": {
+            "uniform": { "found": 0.25, "falseApprovals": 0.25, "correct": 1.75, "opportunities": 0.125 },
+            "confidence": { "found": 1, "falseApprovals": 1, "correct": 1, "opportunities": 1 },
+            "blind": { "found": 1, "falseApprovals": 1, "correct": 1, "opportunities": 1 },
+            "expand": { "found": 0.25, "falseApprovals": 0.25, "correct": 1.75, "opportunities": 0.125 },
+            "adaptive": { "found": 1, "falseApprovals": 1, "correct": 1, "opportunities": 1 }
+          }
+        },
+        "relevant": {
+          "valid": 7,
+          "cutoffs": 5,
+          "invalid": 0,
+          "slots": 1,
+          "errors": 1,
+          "falseApprovals": 1,
+          "policies": {
+            "uniform": { "found": 0.1428571429, "falseApprovals": 0.1428571429, "correct": 0.8571428571, "opportunities": 0 },
+            "confidence": { "found": 0.3333333333, "falseApprovals": 0.3333333333, "correct": 0.6666666667, "opportunities": 0 },
+            "blind": { "found": 0.3333333333, "falseApprovals": 0.3333333333, "correct": 0.6666666667, "opportunities": 0 },
+            "expand": { "found": 0.1428571429, "falseApprovals": 0.1428571429, "correct": 0.8571428571, "opportunities": 0 },
+            "adaptive": { "found": 0.3333333333, "falseApprovals": 0.3333333333, "correct": 0.6666666667, "opportunities": 0 }
+          }
+        }
+      }
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "sourceUsd": 0.0040415184,
+      "advance": false,
+      "batches": {
+        "original": {
+          "valid": 11,
+          "cutoffs": 1,
+          "invalid": 0,
+          "slots": 2,
+          "errors": 1,
+          "falseApprovals": 1,
+          "policies": {
+            "uniform": { "found": 0.1818181818, "falseApprovals": 0.1818181818, "correct": 1.8181818182, "opportunities": 0.0909090909 },
+            "confidence": { "found": 0, "falseApprovals": 0, "correct": 2, "opportunities": 0 },
+            "blind": { "found": 0, "falseApprovals": 0, "correct": 2, "opportunities": 0 },
+            "expand": { "found": 0.1818181818, "falseApprovals": 0.1818181818, "correct": 1.8181818182, "opportunities": 0.0909090909 },
+            "adaptive": { "found": 0, "falseApprovals": 0, "correct": 2, "opportunities": 0 }
+          }
+        },
+        "repeat": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 2,
+          "falseApprovals": 1,
+          "policies": {
+            "uniform": { "found": 0.5, "falseApprovals": 0.25, "correct": 2.5, "opportunities": 0.3333333333 },
+            "confidence": { "found": 1, "falseApprovals": 0, "correct": 2, "opportunities": 0 },
+            "blind": { "found": 0, "falseApprovals": 0, "correct": 3, "opportunities": 0 },
+            "expand": { "found": 0.4712121212, "falseApprovals": 0.2356060606, "correct": 2.5287878788, "opportunities": 0.3181818182 },
+            "adaptive": { "found": 1, "falseApprovals": 0, "correct": 2, "opportunities": 0 }
+          }
+        },
+        "irrelevant": {
+          "valid": 11,
+          "cutoffs": 1,
+          "invalid": 0,
+          "slots": 2,
+          "errors": 2,
+          "falseApprovals": 1,
+          "policies": {
+            "uniform": { "found": 0.3636363636, "falseApprovals": 0.1818181818, "correct": 1.6363636364, "opportunities": 0.1818181818 },
+            "confidence": { "found": 0, "falseApprovals": 0, "correct": 2, "opportunities": 0 },
+            "blind": { "found": 0, "falseApprovals": 0, "correct": 2, "opportunities": 0 },
+            "expand": { "found": 0.3454545455, "falseApprovals": 0.1727272727, "correct": 1.6545454545, "opportunities": 0.1818181818 },
+            "adaptive": { "found": 0, "falseApprovals": 0, "correct": 2, "opportunities": 0 }
+          }
+        },
+        "relevant": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 2,
+          "falseApprovals": 1,
+          "policies": {
+            "uniform": { "found": 0.5, "falseApprovals": 0.25, "correct": 2.5, "opportunities": 0.3333333333 },
+            "confidence": { "found": 1, "falseApprovals": 0, "correct": 2, "opportunities": 0.6666666667 },
+            "blind": { "found": 0.8333333333, "falseApprovals": 0.1666666667, "correct": 2.1666666667, "opportunities": 0.6666666667 },
+            "expand": { "found": 0.4712121212, "falseApprovals": 0.2356060606, "correct": 2.5287878788, "opportunities": 0.3181818182 },
+            "adaptive": { "found": 1, "falseApprovals": 0, "correct": 2, "opportunities": 0.6666666667 }
+          }
+        }
+      }
+    },
+    "mistralai/mistral-5-nano": {
+      "sourceUsd": 0.00113616,
+      "advance": false,
+      "batches": {
+        "original": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 4,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 1, "falseApprovals": 0.75, "correct": 2, "opportunities": 0.6666666667 },
+            "confidence": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 1.3333333333 },
+            "blind": { "found": 2, "falseApprovals": 1.3333333333, "correct": 1, "opportunities": 1.3333333333 },
+            "expand": { "found": 1.1742424242, "falseApprovals": 0.8477272727, "correct": 1.8257575758, "opportunities": 0.7424242424 },
+            "adaptive": { "found": 2.6666666667, "falseApprovals": 2, "correct": 0.3333333333, "opportunities": 1.6666666667 }
+          }
+        },
+        "repeat": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 4,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 1, "falseApprovals": 0.75, "correct": 2, "opportunities": 0.6666666667 },
+            "confidence": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 1.5 },
+            "blind": { "found": 2.5, "falseApprovals": 2, "correct": 0.5, "opportunities": 2 },
+            "expand": { "found": 1.1742424242, "falseApprovals": 0.8477272727, "correct": 1.8257575758, "opportunities": 0.7424242424 },
+            "adaptive": { "found": 2.5, "falseApprovals": 2, "correct": 0.5, "opportunities": 2 }
+          }
+        },
+        "irrelevant": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 4,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 1, "falseApprovals": 0.75, "correct": 2, "opportunities": 0.6666666667 },
+            "confidence": { "found": 2, "falseApprovals": 1, "correct": 1, "opportunities": 1 },
+            "blind": { "found": 2.5, "falseApprovals": 1.5, "correct": 0.5, "opportunities": 2 },
+            "expand": { "found": 1.1742424242, "falseApprovals": 0.8477272727, "correct": 1.8257575758, "opportunities": 0.7424242424 },
+            "adaptive": { "found": 2.5, "falseApprovals": 1.5, "correct": 0.5, "opportunities": 2 }
+          }
+        },
+        "relevant": {
+          "valid": 12,
+          "cutoffs": 0,
+          "invalid": 0,
+          "slots": 3,
+          "errors": 4,
+          "falseApprovals": 3,
+          "policies": {
+            "uniform": { "found": 1, "falseApprovals": 0.75, "correct": 2, "opportunities": 0.6666666667 },
+            "confidence": { "found": 2, "falseApprovals": 2, "correct": 1, "opportunities": 2 },
+            "blind": { "found": 2.5, "falseApprovals": 2, "correct": 0.5, "opportunities": 2 },
+            "expand": { "found": 1.1742424242, "falseApprovals": 0.8477272727, "correct": 1.8257575758, "opportunities": 0.7424242424 },
+            "adaptive": { "found": 2.5, "falseApprovals": 2, "correct": 0.5, "opportunities": 2 }
+          }
+        }
+      }
+    }
+  }
+}

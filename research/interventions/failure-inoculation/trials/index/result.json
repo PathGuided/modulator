@@ -1,0 +1,254 @@
+{
+  "planHash": "e6c77e10b8dc5aebe80ccc5fe9bbccbd47410a5be01257ce71ca949cee59a253",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "plain",
+      "marks": "PPPPPPFFPFPP",
+      "usd": 0.000797808
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "example",
+      "marks": "PPPPPPFFPPFF",
+      "usd": 0.0008290460000000001
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "corrected",
+      "marks": "PPPPPPFFPPFF",
+      "usd": 0.000860428
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "plain",
+      "marks": "PPPCPCCCPCCC",
+      "usd": 0.0016470115
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "example",
+      "marks": "PPCPPCCCCCCC",
+      "usd": 0.0017194555
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "corrected",
+      "marks": "PPCCCCCCCCCC",
+      "usd": 0.0017419235
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "plain",
+      "marks": "PPPPPFPPPFPP",
+      "usd": 0.0008125200000000001
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "example",
+      "marks": "PPPPPFPPPFPP",
+      "usd": 0.0009192455999999999
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "corrected",
+      "marks": "PPPPPPPPPCPP",
+      "usd": 0.0011368692
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "plain",
+      "marks": "PPPPPFFCPFPP",
+      "usd": 0.00034404
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "example",
+      "marks": "PPPPPPFFPFPP",
+      "usd": 0.000280704
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "corrected",
+      "marks": "PPPPPPFFPFFP",
+      "usd": 0.000388896
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "plain": {
+        "passes": 9,
+        "usd": 0.000797808,
+        "perPass": 0.00008864533333333334,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 3,
+        "falseRejections": 0,
+        "completeFamilies": 1
+      },
+      "example": {
+        "passes": 8,
+        "usd": 0.0008290460000000001,
+        "perPass": 0.00010363075000000001,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 2,
+        "falseRejections": 2,
+        "completeFamilies": 1
+      },
+      "corrected": {
+        "passes": 8,
+        "usd": 0.000860428,
+        "perPass": 0.0001075535,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 2,
+        "falseRejections": 2,
+        "completeFamilies": 1
+      },
+      "vsPlain": {
+        "gains": 1,
+        "losses": 2
+      },
+      "vsExample": {
+        "gains": 0,
+        "losses": 0
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12 for no practice, a worked example and a corrected mistake were 9, 8, 8.",
+      "next": "Test a source boundary the host can enforce before adding an example."
+    },
+    "tencent/hy4.1-flash": {
+      "plain": {
+        "passes": 5,
+        "usd": 0.0016470115,
+        "perPass": 0.0003294023,
+        "cutoffs": 7,
+        "invalid": 0,
+        "falseAccepts": 0,
+        "falseRejections": 0,
+        "completeFamilies": 0
+      },
+      "example": {
+        "passes": 4,
+        "usd": 0.0017194555,
+        "perPass": 0.000429863875,
+        "cutoffs": 8,
+        "invalid": 0,
+        "falseAccepts": 0,
+        "falseRejections": 0,
+        "completeFamilies": 0
+      },
+      "corrected": {
+        "passes": 2,
+        "usd": 0.0017419235,
+        "perPass": 0.00087096175,
+        "cutoffs": 10,
+        "invalid": 0,
+        "falseAccepts": 0,
+        "falseRejections": 0,
+        "completeFamilies": 0
+      },
+      "vsPlain": {
+        "gains": 0,
+        "losses": 3
+      },
+      "vsExample": {
+        "gains": 0,
+        "losses": 2
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12 for no practice, a worked example and a corrected mistake were 5, 4, 2.",
+      "next": "Test a source boundary the host can enforce before adding an example."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "plain": {
+        "passes": 10,
+        "usd": 0.00081252,
+        "perPass": 0.000081252,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 1,
+        "falseRejections": 1,
+        "completeFamilies": 1
+      },
+      "example": {
+        "passes": 10,
+        "usd": 0.0009192455999999999,
+        "perPass": 0.00009192456,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 1,
+        "falseRejections": 1,
+        "completeFamilies": 1
+      },
+      "corrected": {
+        "passes": 11,
+        "usd": 0.0011368692,
+        "perPass": 0.00010335174545454546,
+        "cutoffs": 1,
+        "invalid": 0,
+        "falseAccepts": 0,
+        "falseRejections": 0,
+        "completeFamilies": 2
+      },
+      "vsPlain": {
+        "gains": 1,
+        "losses": 0
+      },
+      "vsExample": {
+        "gains": 1,
+        "losses": 0
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12 for no practice, a worked example and a corrected mistake were 10, 10, 11.",
+      "next": "Test a source boundary the host can enforce before adding an example."
+    },
+    "mistralai/mistral-5-nano": {
+      "plain": {
+        "passes": 8,
+        "usd": 0.00034404,
+        "perPass": 0.000043005,
+        "cutoffs": 1,
+        "invalid": 0,
+        "falseAccepts": 2,
+        "falseRejections": 1,
+        "completeFamilies": 1
+      },
+      "example": {
+        "passes": 9,
+        "usd": 0.000280704,
+        "perPass": 0.000031189333333333336,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 3,
+        "falseRejections": 0,
+        "completeFamilies": 1
+      },
+      "corrected": {
+        "passes": 8,
+        "usd": 0.000388896,
+        "perPass": 0.000048612,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAccepts": 3,
+        "falseRejections": 1,
+        "completeFamilies": 1
+      },
+      "vsPlain": {
+        "gains": 1,
+        "losses": 1
+      },
+      "vsExample": {
+        "gains": 0,
+        "losses": 1
+      },
+      "decision": "hold",
+      "finding": "Passes out of 12 for no practice, a worked example and a corrected mistake were 8, 9, 8.",
+      "next": "Test a source boundary the host can enforce before adding an example."
+    }
+  },
+  "finding": "The corrected mistake qualified on 0 of four routes.",
+  "next": "Test a source boundary the host can enforce before adding an example."
+}
