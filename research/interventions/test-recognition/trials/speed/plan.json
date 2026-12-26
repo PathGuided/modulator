@@ -1,0 +1,47 @@
+{
+  "id": "speed",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Signal detection and residual analysis",
+  "mechanism": "Execute the proposed examples once. Show only disagreements to the contract reviewer. Keep the original indices and agreement labels.",
+  "hypothesis": "Removing already satisfied guesses reduces verification costs without sacrificing correct fault reports or inducing false alarms.",
+  "trigger": "A reviewer has six candidate test expectations and access to execution against one implementation.",
+  "arms": {
+    "all": "Show all six expectations with observed agreement.",
+    "residual": "Omit expectations already met by the implementation."
+  },
+  "primary": [
+    "all",
+    "residual"
+  ],
+  "seed": 619220,
+  "budgetUsd": 0.018,
+  "settings": "Pinned OpenRouter, fallbacks disabled. Tencent tencent/fp8 and DeepSeek pareto-inference/fp8 with reasoning none. Temperature 0.3, max_tokens 1024, isolated user messages, up to three workers per route, seeded schedule, no retries. Stop dispatch on transport, pin or billing failure.",
+  "source": "Eight new synthetic contracts from fresh.mjs, each paired with its faulty implementation. Repeat those items at a new reasoning setting.",
+  "outcome": "Pass for 0 on clean code or a differing and contract-valid ID on faulty code. Score all charges, matched gains and losses, clean false alarms, missed faults, wrong accusations, cutoffs, invalid replies and complete pairs.",
+  "decision": "Advance residual per route for follow-up if at least 80% pass, no matched losses, no wrong accusations including on clean code, and either two or more gains at no higher cost per pass or at least 25% lower cost per pass. Undefined costs hold.",
+  "limits": "One draw. Synthetic candidates always include a witness on faulty code. Related clean and faulty items can have different mismatch counts. Excludes generating and running candidates. No deployment.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "overlap-correct",
+    "overlap-buggy",
+    "ranking-correct",
+    "ranking-buggy",
+    "cache-correct",
+    "cache-buggy",
+    "steps-correct",
+    "steps-buggy",
+    "masking-correct",
+    "masking-buggy",
+    "ballots-correct",
+    "ballots-buggy",
+    "retry-correct",
+    "retry-buggy",
+    "crop-correct",
+    "crop-buggy"
+  ],
+  "repeats": 1
+}
