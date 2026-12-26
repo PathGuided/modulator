@@ -58,3 +58,11 @@ node evaluate.mjs --paths
 node verify.mjs
 node trials/length-alerts/replay.mjs
 ```
+
+## What happens when the fault list is incomplete?
+
+**Keep the full verification step.** The [next study](trials/unmodeled/plan.json) changed domains and held four failure modes out of test selection. The [runner](unmodeled.mjs) executed 90 actual previews and exports across ten inventory tickets, using hand-written plans, four mutations for selecting tests and four different mutations for evaluation. The grader compared each exported file with the ticket's independently specified inventory. All clean plans passed.
+
+The original router check plus one bundle check caught every training mutation. That pair detected only **one of four** unfamiliar defects, the loss of one key from a multi-key exclusion. It missed lowercasing a case-sensitive value, dropping a filter on the field being edited, and limiting a selector to two alternatives. The router check alone detected none. Running all ten tickets detected all four. See the [scorecard](trials/unmodeled/result.json).
+
+This falsifies the proposed shortcut as an acceptance rule on these tasks. A selected subset can give early feedback. Its success cannot establish coverage of changes outside its fault model. One author constructed both sets of mutations and the tickets remain synthetic. To rerun, set `CASEWORK_BIN` to the absolute path of a Casework executable supporting `edit` and run `node unmodeled.mjs` from this directory.
