@@ -25,7 +25,9 @@ These nine comparisons cover 120 public development projects, 2,832 sessions and
 
 ## What changed in the files
 
-**uv.** With the rule, Ember gained 34.4 percentage points across projects (95% interval +5.6 to +63.1). General review passed 21 of 32. The same rule upfront passed 28. Cost per pass fell from $0.001763 to $0.000982. All eight current locks passed either way. On explicit exceptions, permitted refreshes fell from 3 to 1 of 4 while archived reproductions rose from 3 to 4. No run in either primary condition changed a lock without permission.
+**uv.** With the rule, Ember gained 34.4 percentage points across projects (95% interval +5.6 to +63.1). General review passed 21 of 32. The same rule upfront also passed 28, with 13 successful stops on stale locks and three approved refreshes. Cost per accepted attempt with the rule at the decision point fell from $0.001763 to $0.000982. All eight attempts on four current-lock projects passed with or without the rule.
+
+Every Ember correction replaced `--locked --no-sync` with `--locked` on a stale project. On explicit exceptions, permitted refreshes fell from 3 to 1 of 4 while archived reproductions rose from 3 to 4. Both lost passes came from the same refresh. The archive gain recovered an invalid answer. No run in either primary condition changed a lock without permission. The [offline comparison and exception counts](../interventions/uv-environment/README.md#reproduce-the-difference-a-flag-made) show why a successful script can still fail the assignment.
 
 Flash gained four passes on balance. Four cutoffs and one invalid answer became passes and a previous pass hit the limit. All 26 pairs with two completed operations passed both times. The difference in effects between models was +21.9 points (95% interval −11.8 to +55.5). A stronger result on Ember still leaves the size of that difference uncertain.
 
