@@ -1,0 +1,68 @@
+{
+  "planHash": "7919cec59f34639c633248364ba1ea9f2c30d454144c0df963a72bd33f12ce18",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "alternating",
+      "marks": "PPPPPPPFPFPP",
+      "usd": 0.004532256
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "value",
+      "marks": "PPFPPPPPPPFP",
+      "usd": 0.004477562
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.006268246
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "never",
+      "marks": "FPFPFPPFPFFP",
+      "usd": 0.00266413
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "alternating",
+      "marks": "PPPPPPPFPFPP",
+      "usd": 0.0023252430000000003
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "value",
+      "marks": "PPFPPPPPPPFP",
+      "usd": 0.002328059
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0034327495
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "never",
+      "marks": "FPFPFPPFPFFP",
+      "usd": 0.001181416
+    }
+  ],
+  "finding": "Shared-trace simulation. Scores include the first proposal and any review used by each policy. See the per-model decisions.",
+  "next": "Keep runtime settings unchanged. Reproduce with analyze.mjs.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "value passed 10 of 12 with 6 reviews. Savings per pass vs full review 14.3%. Lost passes 2. Missed the screen. Alternating passed 10. Random expectation 9.",
+      "next": "Keep full review as the reference. Check whether gains survive a change in task mix before changing a profile."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "value passed 10 of 12 with 6 reviews. Savings per pass vs full review 18.6%. Lost passes 2. Missed the screen. Alternating passed 10. Random expectation 9.",
+      "next": "Keep full review as the reference. Check whether gains survive a change in task mix before changing a profile."
+    }
+  }
+}

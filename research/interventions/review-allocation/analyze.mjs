@@ -21,6 +21,26 @@ function rank(train, test) {
   return [...test].sort((a, b) => value(b) - value(a)).slice(0, 6).map(r => r.task);
 }
 
+// Exploratory only. Compare with a simple fixed priority rule, and count
+// every equally sized random allocation, including tied results.
+function sensitivity(test, selected) {
+  const priority = { identity: 2, flags: 1, quiet: 0 };
+  const fixed = [...test].sort((a, b) => priority[state(b)] - priority[state(a)])
+    .slice(0, 6).map(r => r.task);
+  const passes = chosen => test.reduce((s, r) =>
+    s + correct(chosen.includes(r.task) ? r.mark : r.initial), 0);
+  const target = passes(selected);
+  let total = 0, atLeastAsGood = 0;
+  for (let mask = 0; mask < 2 ** test.length; mask++) {
+    const choice = test.filter((r, i) => mask & (1 << i));
+    if (choice.length !== 6) continue;
+    total++;
+    if (passes(choice.map(r => r.task)) >= target) atLeastAsGood++;
+  }
+  return { selected, staticPasses: passes(fixed), sameReviews: fixed.every(id => selected.includes(id)),
+    atLeastAsGood, total };
+}
+
 export function analyze(log, suffix = '') {
   const a = plan('surprise' + suffix), b = plan('value' + suffix);
   const { tasks } = a;
@@ -29,7 +49,7 @@ export function analyze(log, suffix = '') {
   assert.equal(tasks.length, 24);
   if (log.planHash !== digest(a) || log.outcomes.length !== a.models.length * tasks.length) throw new Error('Unmatched study');
   const policy = { [a.id]: [], [b.id]: [] };
-  const summary = [];
+  const summary = [], comparisons = [];
   for (const model of a.models) {
     const rows = tasks.map(task => log.outcomes.find(r => r.model === model && r.task === task));
     for (const r of rows) {
@@ -40,6 +60,7 @@ export function analyze(log, suffix = '') {
     }
     const train = rows.slice(0,12), test = rows.slice(12);
     const selected = rank(train, test);
+    comparisons.push({ model, ...sensitivity(test, selected) });
     const tracks = [
       [a, rows, { always: () => true, surprise: r => r.surprise, combined: r => r.surprise || r.drift, never: () => false }],
       [b, test, { alternating: (_, i) => i % 2 === 0, value: r => selected.includes(r.task), always: () => true, never: () => false }],
@@ -65,7 +86,7 @@ export function analyze(log, suffix = '') {
     }
   }
   const cards = [a,b].map(p => score(p,{ date:log.date, planHash:digest(p), outcomes:policy[p.id] }));
-  return { cards, summary, calls:log.outcomes.flatMap(r=>r.calls).length, billed:sumUsd(log.outcomes) };
+  return { cards, summary, comparisons, calls:log.outcomes.flatMap(r=>r.calls).length, billed:sumUsd(log.outcomes) };
 }
 
 if (import.meta.main) {

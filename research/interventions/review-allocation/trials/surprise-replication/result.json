@@ -1,0 +1,68 @@
+{
+  "planHash": "3b59bf9bfb7deda2f278e3278ab138532d3dc4bcd194a1dc2da89b3c8ed42ed7",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.012390612
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "surprise",
+      "marks": "PPFPFPPFPFPPFPPPFPPFPFPP",
+      "usd": 0.00655106
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "combined",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.010094672
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "never",
+      "marks": "FPFPFPPFPFPFFPFPFPPFPFFP",
+      "usd": 0.00526967
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0065700585
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "surprise",
+      "marks": "PPFPFPPFPFPPFPPPFPPFPFPP",
+      "usd": 0.0030449395
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "combined",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.0052212905
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "never",
+      "marks": "FPFPFPPFPFPFFPFPFPPFPFFP",
+      "usd": 0.0021970345
+    }
+  ],
+  "finding": "Shared-trace simulation. Scores include the first proposal and any review used by each policy. See the per-model decisions.",
+  "next": "Keep runtime settings unchanged. Reproduce with analyze.mjs.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "surprise passed 16 of 24 with 4 reviews. Savings per pass vs full review 20.7%. Lost passes 8. Missed the screen. combined passed 24 of 24 with 16 reviews. Savings per pass vs full review 18.5%. Lost passes 0. Missed the screen.",
+      "next": "Keep full review as the reference. Check whether gains survive a change in task mix before changing a profile."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "surprise passed 16 of 24 with 4 reviews. Savings per pass vs full review 30.5%. Lost passes 8. Missed the screen. combined passed 24 of 24 with 16 reviews. Savings per pass vs full review 20.5%. Lost passes 0. Missed the screen.",
+      "next": "Keep full review as the reference. Check whether gains survive a change in task mix before changing a profile."
+    }
+  }
+}
