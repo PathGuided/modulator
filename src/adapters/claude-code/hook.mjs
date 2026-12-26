@@ -627,9 +627,10 @@ function observeFinish(session, { cfg }) {
     return { observations, scope };
   };
   let { observations, scope } = read();
-  // Without a base, Git could not read the changes, for example within its time limit on a busy machine.
+  // An unreadable reflog leaves HEAD as a fallback base for uncommitted edits.
   const isUnread = () => Boolean(checked && st.head_mark?.head && !scope?.base);
-  if (isUnread()) ({ observations, scope } = read());
+  const incompleteHistory = st.head_mark?.head && scope?.problem && !scope.commits;
+  if (isUnread() || incompleteHistory) ({ observations, scope } = read());
   const { git } = observations;
   let problem = null;
   let change = null; // An ID of the content that the session made. A commit alone does not change it.
@@ -764,11 +765,10 @@ function attemptFinish(session, context, notices) {
     st.blocks += 1;
     return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
   }
-  const tellProblem = () => {
-    if (problem) notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
-  };
+  if (problem && !unread) {
+    notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
+  }
   if (ctx.review) {
-    tellProblem();
     st.review = { pid: process.pid, seq: event.seq };
     const second = ctx.review.rule_id === SECOND_LOOK_RULE_ID;
     return {
@@ -790,7 +790,6 @@ function attemptFinish(session, context, notices) {
   if (st.role === 'build' && !decision.remaining_gaps?.length) {
     const baseSha = observations.git?.review_base_sha ?? null;
     const witness = nextWitnessStep(session, context, { change, baseSha }, notices);
-    if (witness?.model) tellProblem();
     if (witness) return { witness };
   }
   if (unread) notices.push('modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.');
