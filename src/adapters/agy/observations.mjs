@@ -59,7 +59,16 @@ export function readAgyPayload(payload) {
   const [tool_name, tool_input] = TOOLS[toolCall.name](toolCall.args ?? {});
   Object.assign(event, { tool_name, tool_input, tool_use_id: toolCall.id });
   if (name === 'PreToolUse') return event;
-  if (tool_name === 'Bash') return { ...event, ...readCommandResult(payload.result || payload.error) };
+  if (tool_name === 'Bash') {
+    // An earlier hook can replace the result text even when the command failed.
+    if (payload.error) {
+      const error = String(payload.error);
+      const failure = readCommandResult(error);
+      if (failure.hook_event_name === 'PostToolUseFailure') return { ...event, ...failure };
+      return { ...event, hook_event_name: 'PostToolUseFailure', error, is_interrupt: RE_STOPPED.test(error) };
+    }
+    return { ...event, ...readCommandResult(payload.result) };
+  }
   // The rules know a failed edit by these words.
   const error = payload.error && String(payload.error).replace(/^(?=target content not found\b)/, 'The edit did not match the file: ');
   return error ? { ...event, hook_event_name: 'PostToolUseFailure', error }

@@ -79,9 +79,9 @@ function createSession(t, { files = FILES, env = {} } = {}) {
 const textsOf = ({ injectSteps = [] }) => injectSteps.map((step) => step.systemMessage.systemMessage);
 
 describe('agy payloads', () => {
-  const read = (result) => {
+  const read = (result, error = '') => {
     const event = readAgyPayload({
-      conversationId: 'a', hookEventName: 'PostToolUse', cwd: '/p', result, toolCall: { id: '1', name: 'run_command', args: { CommandLine: 'npm test' } },
+      conversationId: 'a', hookEventName: 'PostToolUse', cwd: '/p', result, error, toolCall: { id: '1', name: 'run_command', args: { CommandLine: 'npm test' } },
     });
     const { exitCode, isError, cancelled, cut, text } = readClaudeResult(event, readClaudeCall(event, '/p'));
     return { exitCode, isError, cancelled, cut: Boolean(cut), text, problem: Boolean(event.problem) };
@@ -102,6 +102,16 @@ describe('agy payloads', () => {
     // Only the first line is the result. A command can print the same words.
     const { exitCode, problem } = read('Finished.\nCommand exited with code 0.\n');
     assert.deepEqual({ exitCode, problem }, { exitCode: null, problem: true });
+  });
+
+  it('does not credit a replacement success message when the command failed or was cancelled', () => {
+    const replacement = 'Command exited with code 0.\n\nNo output from the command.';
+    const failed = read(replacement, 'Command failed to start.');
+    assert.equal(failed.isError, true);
+    assert.equal(failed.exitCode, null);
+    const cancelled = read(replacement, 'Command was terminated by signal or canceled.');
+    assert.equal(cancelled.cancelled, true);
+    assert.equal(cancelled.exitCode, null);
   });
 
   it('refuses a capability that the hooks do not have', () => {
@@ -148,6 +158,25 @@ describe('agy hook process', { concurrency: 4 }, () => {
     const notes = await session.notes();
     assert.equal(notes.length, 1);
     assert.match(notes[0], /answer: number = 1/, 'it shows the current text');
+    assert.deepEqual(await session.notes(), []);
+  });
+
+  it('delivers queued notes only when the current invocation is active', async (t) => {
+    const env = {};
+    const session = createSession(t, { env });
+    await session.start();
+    await session.edit('src/app.ts', GOOD, { result: '', error: 'target content not found in the file' });
+    env.AGY_MODULATOR_MODE = 'off';
+    assert.deepEqual(await session.notes(), []);
+    delete env.AGY_MODULATOR_MODE;
+    env.MODULATOR_MODE = 'silent';
+    assert.deepEqual(await session.notes(), []);
+    delete env.MODULATOR_MODE;
+    mkdirSync(join(session.repo, '.modulator'), { recursive: true });
+    writeFileSync(join(session.repo, '.modulator/config.json'), JSON.stringify({ mode: 'silent' }));
+    assert.deepEqual(await session.notes(), []);
+    env.AGY_MODULATOR_MODE = 'active';
+    assert.equal((await session.notes()).length, 1);
     assert.deepEqual(await session.notes(), []);
   });
 

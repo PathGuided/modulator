@@ -4,8 +4,8 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 import { defaultStateDir } from '../../packs/trust-store.mjs';
 import { sessionFileName } from '../claude-code/adapter.mjs';
 import { pickEnv } from '../env.mjs';
@@ -24,9 +24,17 @@ function noteQueue(conversationId, env) {
       const order = String(Date.now()).padStart(15, '0');
       writeFileSync(join(dir, `${prefix}${order}-${randomUUID()}`), text, { mode: 0o600, flag: 'wx' });
     },
-    take() {
+    async take(cwd) {
       let names = [];
       try { names = readdirSync(dir).filter((name) => name.startsWith(prefix)).sort(); } catch { /* No session yet. */ }
+      if (!names.length || typeof cwd !== 'string' || !isAbsolute(cwd)) return [];
+      // Notes can outlive a change of mode. Leave them queued until the conversation is active.
+      const [{ resolveHookConfig }, { AGY_HOST }, { checkoutRoot }, { loadRepoConfig }] = await Promise.all([
+        import('../claude-code/hook.mjs'), import('./index.mjs'), import('../pi/observations.mjs'), import('../../packs/loader.mjs'),
+      ]);
+      const { mode } = resolveHookConfig(env, AGY_HOST);
+      const effectiveMode = mode ?? loadRepoConfig(checkoutRoot(realpathSync.native(cwd))).config?.mode ?? 'active';
+      if (effectiveMode !== 'active') return [];
       return names.map((name) => {
         const text = readFileSync(join(dir, name), 'utf8');
         rmSync(join(dir, name), { force: true });
@@ -39,7 +47,7 @@ function noteQueue(conversationId, env) {
 async function answer(payload, env) {
   if (typeof payload?.conversationId !== 'string' || !payload.conversationId) return {};
   const notes = noteQueue(payload.conversationId, env);
-  if (payload.hookEventName === 'PreInvocation') return injectText(notes.take()); // Before every model call, so keep it fast.
+  if (payload.hookEventName === 'PreInvocation') return injectText(await notes.take(payload.cwd)); // Before every model call, so keep it fast.
 
   const event = readAgyPayload(payload);
   if (!event) return {};
