@@ -1,0 +1,25 @@
+{
+  "id": "transition-bound",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Boundary value analysis",
+  "mechanism": "A union of k cyclic windows changes at most 2k times. Reject excess candidate changes, bracket all at equality (one anchor if zero), otherwise scan the reference.",
+  "hypothesis": "A window count alone can safely reduce reference reads on sparse disjoint schedules. Skipping the fallback will miss hidden windows.",
+  "trigger": "Verify a local daily bitmap against a stable point-query service with a trusted count of configured contiguous run windows, including redundant windows.",
+  "arms": {
+    "scan": "Compare from tick zero to first mismatch or end.",
+    "bound": "Use the 2k guard and fall back to scan below the bound.",
+    "unsafe": "Apply the same guard but bracket even below the bound."
+  },
+  "primary": ["scan", "bound"],
+  "tasks": ["tiny", "empty", "full", "overnight", "hidden", "adjacent", "overlap", "nested", "covered"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 89131,
+  "settings": "Exhaust all ordered configurations of zero through two positive-length windows of at most one cycle on six ticks against all bitmaps. For each of eight 1440-minute schedules test the truth, constants, complement, all single flips, both one-minute rotations and each one-window omission, deduplicated within configuration. Stop every method at first mismatch.",
+  "budgetUsd": 0,
+  "source": "Follow-up to transition-count at 20e8cc9. New fixtures and verifier in transition-bound.mjs frozen before measurement.",
+  "outcome": "P iff every verdict in a suite agrees with independent raster equality. Report false accepts and rejects, fallback use, excess rejections and reference reads separately on clean and faulty inputs. Configured array length costs zero label reads. Exclude local candidate scans and offline grading.",
+  "decision": "Advance to integration research only if scan and bound make no errors, unsafe misses at least one hidden-window candidate, clean overnight and hidden schedules each cost at most 1% of scan under bound and total faulty daily reads decline.",
+  "limits": "Correlated synthetic variants, equal weight per unique candidate within each fixture. Only unions of contiguous cyclic windows with trusted metadata and stable binary labels. Read counts do not measure latency."
+}

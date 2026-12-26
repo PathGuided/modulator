@@ -1,0 +1,44 @@
+{
+  "planHash": "af112e1edf239781317bdd5a1bb416b709a06655d2d47496db6f21a0b169001b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "interior",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0034146
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "boundary",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0.0032182499999999998
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "interior",
+      "marks": "PPCFCPCPCPPP",
+      "usd": 0.005394081
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "boundary",
+      "marks": "PPCCCPCPCPPP",
+      "usd": 0.004682589
+    }
+  ],
+  "finding": "Compare one observation at each transition with the same RUN or SKIP label thirty minutes farther inside the corresponding region. Scores count exact schedules over all 288 UTC ticks.",
+  "next": "Retain the current prompts. Test paired observations on either side of a transition as a direct check on new tasks with sparse access to a legacy system.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Boundary examples passed 12/12 vs 12/12 for interior examples. They corrected 0 submitted files and lost 0 passes. Output cutoffs changed from 0 to 0. Cost per correct file changed by -5.8%.",
+      "next": "Retain the current prompts. Test paired observations on either side of a transition as a direct check on new tasks with sparse access to a legacy system."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Boundary examples passed 7/12 vs 7/12 for interior examples. They corrected 0 submitted files and lost 0 passes. Output cutoffs changed from 4 to 5. Cost per correct file changed by -13.2%.",
+      "next": "Retain the current prompts. Test paired observations on either side of a transition as a direct check on new tasks with sparse access to a legacy system."
+    }
+  }
+}

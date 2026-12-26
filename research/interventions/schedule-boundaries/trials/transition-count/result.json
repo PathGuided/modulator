@@ -1,0 +1,149 @@
+{
+  "planHash": "caee5b663a1909bca130ce4db2d174e9693b996d7a688ddd324d3be57cf5d82a",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "grid",
+      "marks": "FPFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "bracket",
+      "marks": "PPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "exact": {
+    "constant": {
+      "bracket": {
+        "cases": 98,
+        "countRejects": 96,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 2,
+        "full": 9408,
+        "maxClean": 1
+      },
+      "grid": {
+        "cases": 98,
+        "countRejects": 96,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 2,
+        "full": 9408,
+        "maxClean": 1
+      },
+      "untrustedMisses": 0
+    },
+    "overnight": {
+      "bracket": {
+        "cases": 193,
+        "countRejects": 92,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 404,
+        "full": 18528,
+        "maxClean": 4
+      },
+      "grid": {
+        "cases": 193,
+        "countRejects": 92,
+        "falseAccepts": 21,
+        "falseRejects": 0,
+        "reads": 404,
+        "full": 18528,
+        "maxClean": 4
+      },
+      "untrustedMisses": 0
+    },
+    "tiny": {
+      "grid": {
+        "cases": 65536,
+        "countRejects": 39656,
+        "falseAccepts": 392,
+        "falseRejects": 0,
+        "reads": 159076,
+        "full": 524288,
+        "maxClean": 8
+      },
+      "bracket": {
+        "cases": 65536,
+        "countRejects": 39656,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 159076,
+        "full": 524288,
+        "maxClean": 8
+      },
+      "untrustedMisses": 1742
+    },
+    "alternating": {
+      "grid": {
+        "cases": 98,
+        "countRejects": 96,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 192,
+        "full": 9408,
+        "maxClean": 96
+      },
+      "bracket": {
+        "cases": 98,
+        "countRejects": 96,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 192,
+        "full": 9408,
+        "maxClean": 96
+      },
+      "untrustedMisses": 96
+    },
+    "split": {
+      "bracket": {
+        "cases": 193,
+        "countRejects": 88,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 840,
+        "full": 18528,
+        "maxClean": 8
+      },
+      "grid": {
+        "cases": 193,
+        "countRejects": 88,
+        "falseAccepts": 14,
+        "falseRejects": 0,
+        "reads": 840,
+        "full": 18528,
+        "maxClean": 8
+      },
+      "untrustedMisses": 0
+    },
+    "spikes": {
+      "grid": {
+        "cases": 193,
+        "countRejects": 88,
+        "falseAccepts": 11,
+        "falseRejects": 0,
+        "reads": 1052,
+        "full": 18528,
+        "maxClean": 10
+      },
+      "bracket": {
+        "cases": 193,
+        "countRejects": 88,
+        "falseAccepts": 0,
+        "falseRejects": 0,
+        "reads": 1052,
+        "full": 18528,
+        "maxClean": 10
+      },
+      "untrustedMisses": 2
+    }
+  },
+  "finding": "Bracketing matched full equality on all 66,311 ordered pairs with independently supplied counts. Equally spaced probes falsely accepted 438. Using candidate counts instead caused 1,840 false accepts with bracketing.",
+  "next": "Test a real adapter where the reference publishes its transition count independently. Include metadata acquisition, freshness checks and fallback scans in the cost."
+}
