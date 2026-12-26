@@ -1,0 +1,50 @@
+{
+  "id": "codd-3nf",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Relational database normalization theory (E.F. Codd, CACM 1970 & 1974: 3NF / Boyce-Codd Normal Form elimination of update and deletion anomalies)",
+  "mechanism": "Instruct the coding agent to store each ground-truth domain fact in a single canonical primary collection (3NF/BCNF) with zero cached aggregate counters, running balances, or duplicate status lookup sets, and compute all totals, volume-tier brackets, availability checks, and filtered tag views dynamically via pure read-time query helpers.",
+  "hypothesis": "When extending stateful multi-entity engines across cascading expiries, diamond prerequisite chains, and cross-record volume-tier fee brackets (N <= 100 active records), Codd 3NF single-source-of-truth projection improves verified implementations by >=2 valid net gains at <=1.25x cost per pass compared with matched cache-synchronization advice.",
+  "trigger": "Extending or implementing an in-memory multi-entity stateful engine with cascading deletes/expiries, transitive status inheritance, cross-entity transfers, and derived summary views where O(N) read projection runs in <1ms.",
+  "arms": {
+    "direct": "Extend the v1 stateful engine directly from the v2 lifecycle specification without architectural state guidance.",
+    "synchronize-caches-advice": "Matched active consistency control instructing the coder to audit and update every affected counter, summary balance, and secondary lookup table together whenever a record mutates.",
+    "codd-3nf-projection": "E.F. Codd 3NF/BCNF single-source-of-truth rule forbidding redundant derived counters/maps and deriving all totals, checks, and filtered views via pure read-time query projections."
+  },
+  "primary": [
+    "synchronize-caches-advice",
+    "codd-3nf-projection"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "marketplace-escrow-orderbook",
+    "hierarchical-org-quota-tree",
+    "saas-seat-addon-pool",
+    "multi-warehouse-lot-allocator",
+    "dag-job-retry-scheduler",
+    "windowed-sla-incident-tracker",
+    "ad-campaign-budget-pacing",
+    "cloud-vpc-subnet-ipam",
+    "clinical-trial-cohort-sites",
+    "freight-intermodal-slot-broker"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914627,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to meta, tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively. Reasoning effort: minimal for Meta and Mistral, none (off) for Tencent HY4.1 Flash to prevent reasoning-trace length cutoffs, and low for DeepSeek. Fresh single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 3.",
+  "budgetUsd": 0.4,
+  "source": "Ten prospective ~105-line v1 denormalized JavaScript modules extended with v2 cascading lifecycle operations across disjoint domains (marketplace escrow, org quota hierarchy, SaaS seat pools, warehouse waves, DAG job queues, windowed SLA trackers, ad pacing, VPC IPAM, clinical trial cohorts, intermodal freight), strictly disjoint from calibration domains (smart parking and library consortium).",
+  "outcome": "A pass (P) requires valid fenced JS matching the 3NF reference oracle on every return value and summary snapshot across both a 40-step cascading conservation sequence and a 16-step offline-waiver sequence in node:vm. Report P/F/I/C marks, retained denormalized-cache counts, tokens, USD spend, and cost per pass.",
+  "decision": "Evaluate codd-3nf-projection against synchronize-caches-advice using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) and require non-inferiority against direct (passes >= direct.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file in-memory JavaScript collections (~105-line starter modules, N <= 100 active records where O(N) read-time projection takes <1ms, repeats: 1, 120 total calls). High-cardinality hot paths (N >= 10^5) require incremental materialized views with automated invariant tests rather than O(N) scan projections."
+}

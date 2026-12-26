@@ -1,0 +1,2429 @@
+{
+  "planHash": "4e4bc0f2255e44803d7fe8be2897f76b04a2072882b5a0fd8aacbafdb4300405",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00151095,
+      "elapsedMs": 8558,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00151095,
+        "input": 2170,
+        "output": 3883,
+        "reasoningTokens": 925
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00147301,
+      "elapsedMs": 8454,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00147301,
+        "input": 2283,
+        "output": 3752,
+        "reasoningTokens": 992
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00145719,
+      "elapsedMs": 8094,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00145719,
+        "input": 2337,
+        "output": 3696,
+        "reasoningTokens": 975
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00144816,
+      "elapsedMs": 7791,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00144816,
+        "input": 2133,
+        "output": 3711,
+        "reasoningTokens": 717
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00147448,
+      "elapsedMs": 9110,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00147448,
+        "input": 2159,
+        "output": 3781,
+        "reasoningTokens": 877
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00153804,
+      "elapsedMs": 9041,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00153804,
+        "input": 2212,
+        "output": 3952,
+        "reasoningTokens": 1050
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00143262,
+      "elapsedMs": 7557,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00143262,
+        "input": 2196,
+        "output": 3654,
+        "reasoningTokens": 770
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00141029,
+      "elapsedMs": 7575,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00141029,
+        "input": 2097,
+        "output": 3610,
+        "reasoningTokens": 884
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00140805,
+      "elapsedMs": 8466,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00140805,
+        "input": 2195,
+        "output": 3584,
+        "reasoningTokens": 766
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00148246,
+      "elapsedMs": 8197,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00148246,
+        "input": 2143,
+        "output": 3807,
+        "reasoningTokens": 799
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00151767,
+      "elapsedMs": 8294,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00151767,
+        "input": 2266,
+        "output": 3883,
+        "reasoningTokens": 805
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00148008,
+      "elapsedMs": 8031,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00148008,
+        "input": 2199,
+        "output": 3789,
+        "reasoningTokens": 862
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00158956,
+      "elapsedMs": 9054,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00158956,
+        "input": 2248,
+        "output": 4092,
+        "reasoningTokens": 1116
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00142562,
+      "elapsedMs": 8581,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00142562,
+        "input": 2166,
+        "output": 3640,
+        "reasoningTokens": 741
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00141869,
+      "elapsedMs": 7500,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00141869,
+        "input": 2202,
+        "output": 3613,
+        "reasoningTokens": 632
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00157416,
+      "elapsedMs": 9110,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00157416,
+        "input": 2163,
+        "output": 4065,
+        "reasoningTokens": 819
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00131985,
+      "elapsedMs": 6672,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00131985,
+        "input": 2230,
+        "output": 3325,
+        "reasoningTokens": 678
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "codd-3nf-projection",
+      "mark": "F",
+      "keptCaches": false,
+      "failureKind": "runtime_error",
+      "failedStep": -1,
+      "usd": 0.00123879,
+      "elapsedMs": 6576,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00123879,
+        "input": 2237,
+        "output": 3092,
+        "reasoningTokens": 637
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "runtime_error",
+      "failedStep": -1,
+      "usd": 0.00166901,
+      "elapsedMs": 9470,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00166901,
+        "input": 2123,
+        "output": 4344,
+        "reasoningTokens": 1227
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00139776,
+      "elapsedMs": 7546,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00139776,
+        "input": 2168,
+        "output": 3560,
+        "reasoningTokens": 921
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00152824,
+      "elapsedMs": 8548,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00152824,
+        "input": 2107,
+        "output": 3945,
+        "reasoningTokens": 966
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00138397,
+      "elapsedMs": 7104,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00138397,
+        "input": 2231,
+        "output": 3508,
+        "reasoningTokens": 893
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "runtime_error",
+      "failedStep": -1,
+      "usd": 0.00145558,
+      "elapsedMs": 8259,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00145558,
+        "input": 2159,
+        "output": 3727,
+        "reasoningTokens": 904
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00136367,
+      "elapsedMs": 7352,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00136367,
+        "input": 2241,
+        "output": 3448,
+        "reasoningTokens": 907
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0015218,
+      "elapsedMs": 8203,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.0015218,
+        "input": 2160,
+        "output": 3916,
+        "reasoningTokens": 722
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00147329,
+      "elapsedMs": 8131,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00147329,
+        "input": 2302,
+        "output": 3749,
+        "reasoningTokens": 893
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00132118,
+      "elapsedMs": 8293,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00132118,
+        "input": 2194,
+        "output": 3336,
+        "reasoningTokens": 730
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00135198,
+      "elapsedMs": 6912,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00135198,
+        "input": 2234,
+        "output": 3416,
+        "reasoningTokens": 700
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00160706,
+      "elapsedMs": 10283,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00160706,
+        "input": 2178,
+        "output": 4156,
+        "reasoningTokens": 1070
+      }
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00153097,
+      "elapsedMs": 8361,
+      "call": {
+        "model": "meta/muse-ember-1.1",
+        "pin": "meta",
+        "provider": "Meta",
+        "usd": 0.00153097,
+        "input": 2206,
+        "output": 3933,
+        "reasoningTokens": 797
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "codd-3nf-projection",
+      "mark": "F",
+      "keptCaches": false,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 39,
+      "usd": 0.000545679,
+      "elapsedMs": 12758,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000545679,
+        "input": 2432,
+        "output": 3278,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.000571054,
+      "elapsedMs": 13865,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000571054,
+        "input": 2314,
+        "output": 3488,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 22,
+      "usd": 0.000579167,
+      "elapsedMs": 12360,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000579167,
+        "input": 2321,
+        "output": 3544,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_summary_or_index_drift",
+      "failedWorkload": 0,
+      "failedStep": 8,
+      "usd": 0.000694516,
+      "elapsedMs": 14804,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000694516,
+        "input": 2333,
+        "output": 4362,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "codd-3nf-projection",
+      "mark": "F",
+      "keptCaches": false,
+      "failureKind": "runtime_error",
+      "failedStep": -1,
+      "usd": 0.000517162,
+      "elapsedMs": 9932,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000517162,
+        "input": 2396,
+        "output": 3084,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "codd-3nf-projection",
+      "mark": "F",
+      "keptCaches": false,
+      "failureKind": "codd_summary_or_index_drift",
+      "failedWorkload": 1,
+      "failedStep": 11,
+      "usd": 0.0005349725,
+      "elapsedMs": 12382,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005349725,
+        "input": 2379,
+        "output": 3215,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "runtime_error",
+      "failedStep": -1,
+      "usd": 0.0006493205,
+      "elapsedMs": 15183,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006493205,
+        "input": 2250,
+        "output": 4061,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_summary_or_index_drift",
+      "failedWorkload": 0,
+      "failedStep": 32,
+      "usd": 0.0005968395,
+      "elapsedMs": 12436,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005968395,
+        "input": 2284,
+        "output": 3679,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_summary_or_index_drift",
+      "failedWorkload": 0,
+      "failedStep": 8,
+      "usd": 0.0006039465,
+      "elapsedMs": 14215,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006039465,
+        "input": 2190,
+        "output": 3753,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00050485,
+      "elapsedMs": 9756,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00050485,
+        "input": 2261,
+        "output": 3030,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.000631401,
+      "elapsedMs": 12553,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000631401,
+        "input": 2296,
+        "output": 3922,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0006177,
+      "elapsedMs": 12211,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006177,
+        "input": 2314,
+        "output": 3820,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0005600205,
+      "elapsedMs": 10152,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005600205,
+        "input": 2348,
+        "output": 3401,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 13,
+      "usd": 0.000750091,
+      "elapsedMs": 14729,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000750091,
+        "input": 2275,
+        "output": 4772,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_summary_or_index_drift",
+      "failedWorkload": 0,
+      "failedStep": 8,
+      "usd": 0.000671417,
+      "elapsedMs": 15141,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000671417,
+        "input": 2227,
+        "output": 4224,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 30,
+      "usd": 0.00057267,
+      "elapsedMs": 12135,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00057267,
+        "input": 2312,
+        "output": 3500,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.000609119,
+      "elapsedMs": 11914,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000609119,
+        "input": 2398,
+        "output": 3738,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "runtime_error",
+      "failedStep": -1,
+      "usd": 0.000537405,
+      "elapsedMs": 11053,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000537405,
+        "input": 2308,
+        "output": 3250,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_summary_or_index_drift",
+      "failedWorkload": 0,
+      "failedStep": 32,
+      "usd": 0.0005359065,
+      "elapsedMs": 12842,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005359065,
+        "input": 2213,
+        "output": 3263,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0006977545,
+      "elapsedMs": 18352,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006977545,
+        "input": 2277,
+        "output": 4399,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.000548181,
+      "elapsedMs": 10973,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000548181,
+        "input": 2367,
+        "output": 3312,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "codd-3nf-projection",
+      "mark": "F",
+      "keptCaches": false,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 30,
+      "usd": 0.000527214,
+      "elapsedMs": 11287,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000527214,
+        "input": 2346,
+        "output": 3168,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "direct",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 14,
+      "usd": 0.000611562,
+      "elapsedMs": 12145,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000611562,
+        "input": 2243,
+        "output": 3794,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.000625672,
+      "elapsedMs": 12258,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000625672,
+        "input": 2325,
+        "output": 3874,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.000595154,
+      "elapsedMs": 12250,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000595154,
+        "input": 2280,
+        "output": 3668,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.000536284,
+      "elapsedMs": 12066,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000536284,
+        "input": 2284,
+        "output": 3248,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.000740456,
+      "elapsedMs": 14762,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000740456,
+        "input": 2361,
+        "output": 4682,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.000534485,
+      "elapsedMs": 10952,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000534485,
+        "input": 2345,
+        "output": 3220,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0006144985,
+      "elapsedMs": 13748,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006144985,
+        "input": 2355,
+        "output": 3787,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "synchronize-caches-advice",
+      "mark": "F",
+      "keptCaches": true,
+      "failureKind": "codd_constraint_guard_drift",
+      "failedWorkload": 0,
+      "failedStep": 30,
+      "usd": 0.0006358185,
+      "elapsedMs": 15033,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006358185,
+        "input": 2362,
+        "output": 3937,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0039188169,
+      "elapsedMs": 147440,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0039188169,
+        "input": 2449,
+        "output": 17233,
+        "reasoningTokens": 13832
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0040528827,
+      "elapsedMs": 149914,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0040528827,
+        "input": 2419,
+        "output": 17851,
+        "reasoningTokens": 14631
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0046474497,
+      "elapsedMs": 165656,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0046474497,
+        "input": 2305,
+        "output": 20587,
+        "reasoningTokens": 17138
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.0071559405,
+      "elapsedMs": 228439,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0071559405,
+        "input": 2345,
+        "output": 32000,
+        "reasoningTokens": 32000
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0042927957,
+      "elapsedMs": 162637,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0042927957,
+        "input": 2377,
+        "output": 18954,
+        "reasoningTokens": 15662
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0052366914,
+      "elapsedMs": 195247,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0052366914,
+        "input": 2342,
+        "output": 23261,
+        "reasoningTokens": 19635
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0057448458,
+      "elapsedMs": 196050,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0057448458,
+        "input": 2302,
+        "output": 25585,
+        "reasoningTokens": 21726
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0056463552,
+      "elapsedMs": 195533,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0056463552,
+        "input": 2264,
+        "output": 25146,
+        "reasoningTokens": 21937
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0043340805,
+      "elapsedMs": 154352,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0043340805,
+        "input": 2385,
+        "output": 19140,
+        "reasoningTokens": 15471
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0056885733,
+      "elapsedMs": 165234,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0056885733,
+        "input": 2417,
+        "output": 25300,
+        "reasoningTokens": 21994
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0041203548,
+      "elapsedMs": 126481,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0041203548,
+        "input": 2336,
+        "output": 18179,
+        "reasoningTokens": 14738
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "codd-3nf-projection",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.0071576424,
+      "elapsedMs": 205388,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0071576424,
+        "input": 2376,
+        "output": 32000,
+        "reasoningTokens": 32000
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0048106674,
+      "elapsedMs": 152697,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0048106674,
+        "input": 2298,
+        "output": 21332,
+        "reasoningTokens": 17835
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0058724883,
+      "elapsedMs": 178033,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0058724883,
+        "input": 2383,
+        "output": 26146,
+        "reasoningTokens": 22326
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.005696424,
+      "elapsedMs": 193153,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.005696424,
+        "input": 2344,
+        "output": 25354,
+        "reasoningTokens": 21833
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0069017535,
+      "elapsedMs": 232136,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0069017535,
+        "input": 2347,
+        "output": 30842,
+        "reasoningTokens": 27369
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.006850422,
+      "elapsedMs": 192209,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.006850422,
+        "input": 2416,
+        "output": 30591,
+        "reasoningTokens": 27203
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0038430549,
+      "elapsedMs": 127525,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0038430549,
+        "input": 2361,
+        "output": 16910,
+        "reasoningTokens": 13572
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.0071536896,
+      "elapsedMs": 188438,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0071536896,
+        "input": 2304,
+        "output": 32000,
+        "reasoningTokens": 32000
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0061407846,
+      "elapsedMs": 169458,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0061407846,
+        "input": 2382,
+        "output": 27368,
+        "reasoningTokens": 23539
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0047930994,
+      "elapsedMs": 142885,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0047930994,
+        "input": 2378,
+        "output": 21232,
+        "reasoningTokens": 17152
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0060036444,
+      "elapsedMs": 188499,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0060036444,
+        "input": 2336,
+        "output": 26755,
+        "reasoningTokens": 23501
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.0043193673,
+      "elapsedMs": 130453,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0043193673,
+        "input": 2433,
+        "output": 19061,
+        "reasoningTokens": 15553
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0059976603,
+      "elapsedMs": 198328,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0059976603,
+        "input": 2339,
+        "output": 26727,
+        "reasoningTokens": 23048
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0052055631,
+      "elapsedMs": 169981,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0052055631,
+        "input": 2415,
+        "output": 23101,
+        "reasoningTokens": 19453
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0045994122,
+      "elapsedMs": 152601,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0045994122,
+        "input": 2306,
+        "output": 20368,
+        "reasoningTokens": 16835
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.0043161831,
+      "elapsedMs": 137424,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0043161831,
+        "input": 2399,
+        "output": 19055,
+        "reasoningTokens": 15603
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.005162796,
+      "elapsedMs": 162924,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.005162796,
+        "input": 2344,
+        "output": 22924,
+        "reasoningTokens": 19366
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.004608855,
+      "elapsedMs": 146802,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.004608855,
+        "input": 2370,
+        "output": 20395,
+        "reasoningTokens": 17028
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.0071516583,
+      "elapsedMs": 238433,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0071516583,
+        "input": 2267,
+        "output": 32000,
+        "reasoningTokens": 32000
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.00192096,
+      "elapsedMs": 68903,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00192096,
+        "input": 2280,
+        "output": 15210,
+        "reasoningTokens": 12240
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.001956462,
+      "elapsedMs": 68948,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001956462,
+        "input": 2331,
+        "output": 15488,
+        "reasoningTokens": 12471
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.002181468,
+      "elapsedMs": 77127,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002181468,
+        "input": 2294,
+        "output": 17376,
+        "reasoningTokens": 14359
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.001524702,
+      "elapsedMs": 43450,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001524702,
+        "input": 2231,
+        "output": 11925,
+        "reasoningTokens": 8954
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "synchronize-caches-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.003935424,
+      "elapsedMs": 123256,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003935424,
+        "input": 2272,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.003000804,
+      "elapsedMs": 96441,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003000804,
+        "input": 2242,
+        "output": 24222,
+        "reasoningTokens": 21157
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.003019272,
+      "elapsedMs": 98623,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003019272,
+        "input": 2256,
+        "output": 24371,
+        "reasoningTokens": 21528
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.001817244,
+      "elapsedMs": 55981,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001817244,
+        "input": 2302,
+        "output": 14338,
+        "reasoningTokens": 11219
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.001894296,
+      "elapsedMs": 114779,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001894296,
+        "input": 2288,
+        "output": 14985,
+        "reasoningTokens": 11806
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00189195,
+      "elapsedMs": 65773,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00189195,
+        "input": 2235,
+        "output": 14984,
+        "reasoningTokens": 11933
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.003932736,
+      "elapsedMs": 135387,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003932736,
+        "input": 2208,
+        "output": 32000,
+        "reasoningTokens": 30376
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00219495,
+      "elapsedMs": 73683,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00219495,
+        "input": 2235,
+        "output": 17509,
+        "reasoningTokens": 14495
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00268128,
+      "elapsedMs": 87797,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00268128,
+        "input": 2280,
+        "output": 21546,
+        "reasoningTokens": 18439
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.002585706,
+      "elapsedMs": 81251,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002585706,
+        "input": 2253,
+        "output": 20759,
+        "reasoningTokens": 17851
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.002754624,
+      "elapsedMs": 83175,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002754624,
+        "input": 2272,
+        "output": 22160,
+        "reasoningTokens": 18999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.001503558,
+      "elapsedMs": 37212,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001503558,
+        "input": 2159,
+        "output": 11774,
+        "reasoningTokens": 8939
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00197226,
+      "elapsedMs": 50969,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00197226,
+        "input": 2170,
+        "output": 15676,
+        "reasoningTokens": 12915
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-trial-cohort-sites",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.002901492,
+      "elapsedMs": 90128,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002901492,
+        "input": 2366,
+        "output": 23351,
+        "reasoningTokens": 20163
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "windowed-sla-incident-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.002806632,
+      "elapsedMs": 74272,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002806632,
+        "input": 2216,
+        "output": 22613,
+        "reasoningTokens": 19667
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-vpc-subnet-ipam",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.002227494,
+      "elapsedMs": 58638,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002227494,
+        "input": 2307,
+        "output": 17755,
+        "reasoningTokens": 14964
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dag-job-retry-scheduler",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.003489534,
+      "elapsedMs": 103833,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003489534,
+        "input": 2207,
+        "output": 28307,
+        "reasoningTokens": 25072
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.002081088,
+      "elapsedMs": 55469,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002081088,
+        "input": 2184,
+        "output": 16578,
+        "reasoningTokens": 13788
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.002687766,
+      "elapsedMs": 78983,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002687766,
+        "input": 2243,
+        "output": 21613,
+        "reasoningTokens": 18579
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multi-warehouse-lot-allocator",
+      "arm": "codd-3nf-projection",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.003936894,
+      "elapsedMs": 106661,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003936894,
+        "input": 2307,
+        "output": 32000,
+        "reasoningTokens": 30387
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hierarchical-org-quota-tree",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.003332472,
+      "elapsedMs": 77356,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003332472,
+        "input": 2196,
+        "output": 27002,
+        "reasoningTokens": 24025
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ad-campaign-budget-pacing",
+      "arm": "codd-3nf-projection",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.00393723,
+      "elapsedMs": 106260,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00393723,
+        "input": 2315,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "codd-3nf-projection",
+      "mark": "P",
+      "keptCaches": false,
+      "failureKind": null,
+      "usd": 0.002161554,
+      "elapsedMs": 58299,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002161554,
+        "input": 2337,
+        "output": 17195,
+        "reasoningTokens": 14334
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "freight-intermodal-slot-broker",
+      "arm": "direct",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.00364473,
+      "elapsedMs": 83129,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00364473,
+        "input": 2265,
+        "output": 29580,
+        "reasoningTokens": 26555
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "marketplace-escrow-orderbook",
+      "arm": "synchronize-caches-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "usd": 0.00393429,
+      "elapsedMs": 93081,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00393429,
+        "input": 2245,
+        "output": 32000,
+        "reasoningTokens": 30873
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "saas-seat-addon-pool",
+      "arm": "synchronize-caches-advice",
+      "mark": "P",
+      "keptCaches": true,
+      "failureKind": null,
+      "usd": 0.003532242,
+      "elapsedMs": 86061,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003532242,
+        "input": 2221,
+        "output": 28658,
+        "reasoningTokens": 25614
+      }
+    }
+  ]
+}
