@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **160** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 56 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 80 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **162** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 57 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 81 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 12 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **296** | 28 offline · 146 decision · 94 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$43.80** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **298** | 28 offline · 148 decision · 94 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$43.94** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (56)
+## Advancing / Showing Promise (57)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -48,6 +48,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [crdt-semilattice-merge](interventions/crdt-semilattice-merge/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | State-based CvRDT product join-semilattice decomposition (Shapiro et al. |
 | [daubert-witness-gate](interventions/daubert-witness-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Across 12 candidate builds (6 defective, 6 valid) and four models, the Daubert gate forwarded 51/51 true counterexamples and removed 15/49 false alar… |
 | [decision-sensitivity](interventions/decision-sensitivity/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | A family passes only with all four correct decisions, including both irrelevant changes. |
+| [demers-virtual-time-fair-queuing](interventions/demers-virtual-time-fair-queuing/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | Evaluated Demers-Keshav-Shenker (1989) / Goyal SFQ (1996) monotonic virtual-clock fair queuing with empty-arrival/resume clamping and dynamic head-of… |
 | [differential-rule-out](interventions/differential-rule-out/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Differential rule-out passed 31/40 repairs, compared with 27/40 for root-cause CoT and 32/40 for direct fixes. |
 | [dorfman-pooled-fault-localization](interventions/dorfman-pooled-fault-localization/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Zero-LLM Dorfman-Hwang adaptive binary-splitting isolated all 20 defective stages across 10 16-stage modules in 9.3 mean pooled VM probes (max 10/10,… |
 | [evidence-removal](interventions/evidence-removal/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | 32 of 32 eligible cases passed both removal checks. |
@@ -91,7 +92,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (80)
+## Held / Mixed / Needs Follow-Up (81)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -126,6 +127,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [callsite-subcontract-audit](interventions/callsite-subcontract-audit/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Mistral’s only paired loss came from one of three tasks that violate their tickets. |
 | [cauchy-metamorphic-witness](interventions/cauchy-metamorphic-witness/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Cauchy boundary-anchored metamorphic witnesses (4 strictly degenerate N in {0, 1} base-case assertions + 100-input MR fuzzer) caught 12/12 (100%) of… |
 | [causal-write-observers](interventions/causal-write-observers/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Zero-LLM ES6 Proxy backward causal-write observers test whether augmenting step-t* public innovation residuals with upstream entity write histories o… |
+| [chaitin-left-edge-coloring](interventions/chaitin-left-edge-coloring/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Evaluated Hashimoto-Stevens (1971) half-open Left-Edge interval coloring and Chaitin-Briggs (1982/1994) activeDegree < K Simplify -> cost/degree Opti… |
 | [chess-async-interleaving](interventions/chess-async-interleaving/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Microsoft CHESS-style controlled deferred-promise schedule exploration tests whether explicit LIFO, mid-await arrival, and transient-rejection schedu… |
 | [clause-trace-protocol](interventions/clause-trace-protocol/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold | 2026-12-26 | Pooled passes across models: direct-trace 39/48, careful-recheck 39/48, clause-trace-protocol 35/48. |
 | [codd-normalization-state](interventions/codd-normalization-state/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | E.F. Codd 3NF/BCNF single-source-of-truth state normalization tests whether eliminating redundant cached counters and deriving summaries via pure rea… |

@@ -1,0 +1,253 @@
+{
+  "planHash": "5e0930781831d75aad0ae8c3bce0556c1e5ca94433c9e830a7103db5200f852d",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFFFPPF",
+      "usd": 0.001500639,
+      "elapsedMs": 44840
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fair-scheduling-advice",
+      "marks": "FFFFFFFFPF",
+      "usd": 0.0016831525,
+      "elapsedMs": 45926
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "wfq-virtual-clock-clamp",
+      "marks": "PFFFFPPPPP",
+      "usd": 0.001549692,
+      "elapsedMs": 43165
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPFFFFFPF",
+      "usd": 0.0021560877,
+      "elapsedMs": 42182
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fair-scheduling-advice",
+      "marks": "FPFPFPPPPF",
+      "usd": 0.0023238621,
+      "elapsedMs": 45883
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "wfq-virtual-clock-clamp",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.002395434132,
+      "elapsedMs": 39772
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FFCPPFPCPP",
+      "usd": 0.015740586,
+      "elapsedMs": 487665
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fair-scheduling-advice",
+      "marks": "CCCCCCPPCC",
+      "usd": 0.028316466,
+      "elapsedMs": 928807
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "wfq-virtual-clock-clamp",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007113546,
+      "elapsedMs": 202014
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "usd": 0.001500639,
+        "perPass": 0.0007503195,
+        "sizeBlindHazards": 4,
+        "idleWakeupMonopolies": 4,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 1.2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4547,
+        "outputTokens": 9548,
+        "reasoningTokens": 0,
+        "elapsedMs": 44840
+      },
+      "fair-scheduling-advice": {
+        "passes": 1,
+        "usd": 0.0016831525,
+        "perPass": 0.0016831525,
+        "sizeBlindHazards": 6,
+        "idleWakeupMonopolies": 3,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 0.7,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 5077,
+        "outputTokens": 10715,
+        "reasoningTokens": 0,
+        "elapsedMs": 45926
+      },
+      "wfq-virtual-clock-clamp": {
+        "passes": 6,
+        "usd": 0.001549692,
+        "perPass": 0.00025828200000000003,
+        "sizeBlindHazards": 2,
+        "idleWakeupMonopolies": 0,
+        "burstJitterHazards": 0,
+        "controlHazards": 2,
+        "meanProbesPassed": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9457,
+        "outputTokens": 8674,
+        "reasoningTokens": 0,
+        "elapsedMs": 43165,
+        "validGainsVsDirect": 4,
+        "allGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 5,
+        "lossesVsAdvice": 0,
+        "costRatioVsDirect": 0.3442293582933671
+      },
+      "decision": "advance",
+      "finding": "4-probe WFQ passes out of 10 were 2 (direct: 4 size-blind, 4 idle-monopoly), 1 (fair-scheduling-advice), and 6 (wfq-virtual-clock-clamp: 2 size-blind, 0 idle-monopoly), at 0.34x cost per pass vs direct.",
+      "next": "Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 3,
+        "usd": 0.0021560877,
+        "perPass": 0.0007186959,
+        "sizeBlindHazards": 2,
+        "idleWakeupMonopolies": 5,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 1.7,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4589,
+        "outputTokens": 8671,
+        "reasoningTokens": 0,
+        "elapsedMs": 42182
+      },
+      "fair-scheduling-advice": {
+        "passes": 6,
+        "usd": 0.0023238621,
+        "perPass": 0.00038731035,
+        "sizeBlindHazards": 0,
+        "idleWakeupMonopolies": 4,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 2.8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 5129,
+        "outputTokens": 9300,
+        "reasoningTokens": 0,
+        "elapsedMs": 45883
+      },
+      "wfq-virtual-clock-clamp": {
+        "passes": 9,
+        "usd": 0.002395434132,
+        "perPass": 0.000266159348,
+        "sizeBlindHazards": 1,
+        "idleWakeupMonopolies": 0,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 3.6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9649,
+        "outputTokens": 8590,
+        "reasoningTokens": 0,
+        "elapsedMs": 39772,
+        "validGainsVsDirect": 6,
+        "allGainsVsDirect": 6,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 6,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 1,
+        "costRatioVsDirect": 0.3703365331567913
+      },
+      "decision": "advance",
+      "finding": "4-probe WFQ passes out of 10 were 3 (direct: 2 size-blind, 5 idle-monopoly), 6 (fair-scheduling-advice), and 9 (wfq-virtual-clock-clamp: 1 size-blind, 0 idle-monopoly), at 0.37x cost per pass vs direct.",
+      "next": "Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.015740586,
+        "perPass": 0.0031481172000000003,
+        "sizeBlindHazards": 3,
+        "idleWakeupMonopolies": 0,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 2,
+        "cutoffs": 2,
+        "invalid": 0,
+        "inputTokens": 4533,
+        "outputTokens": 129585,
+        "reasoningTokens": 122861,
+        "elapsedMs": 487665
+      },
+      "fair-scheduling-advice": {
+        "passes": 2,
+        "usd": 0.028316466,
+        "perPass": 0.014158233,
+        "sizeBlindHazards": 0,
+        "idleWakeupMonopolies": 0,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 0.8,
+        "cutoffs": 8,
+        "invalid": 0,
+        "inputTokens": 5073,
+        "outputTokens": 234195,
+        "reasoningTokens": 231691,
+        "elapsedMs": 928807
+      },
+      "wfq-virtual-clock-clamp": {
+        "passes": 10,
+        "usd": 0.007113546,
+        "perPass": 0.0007113546,
+        "sizeBlindHazards": 0,
+        "idleWakeupMonopolies": 0,
+        "burstJitterHazards": 0,
+        "controlHazards": 0,
+        "meanProbesPassed": 4,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 9333,
+        "outputTokens": 56013,
+        "reasoningTokens": 47698,
+        "elapsedMs": 202014,
+        "validGainsVsDirect": 3,
+        "allGainsVsDirect": 5,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 3,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0,
+        "costRatioVsDirect": 0.22596191780915906
+      },
+      "decision": "advance",
+      "finding": "4-probe WFQ passes out of 10 were 5 (direct: 3 size-blind, 0 idle-monopoly), 2 (fair-scheduling-advice), and 10 (wfq-virtual-clock-clamp: 0 size-blind, 0 idle-monopoly), at 0.23x cost per pass vs direct.",
+      "next": "Inject Demers-Goyal monotonic virtual-clock fair queuing with empty-arrival/resume clamping and head-of-line virtual finish evaluation on weighted proportional-share schedulers."
+    }
+  },
+  "finding": "Evaluated Demers-Keshav-Shenker (1989) / Goyal SFQ (1996) monotonic virtual-clock fair queuing with empty-arrival/resume clamping and dynamic head-of-line virtual finish selection across 10 multi-tenant proportional-share schedulers.",
+  "next": "Scope virtual-time WFQ guidance to weighted proportional-share multiplexers and suppress on hard real-time Earliest-Deadline-First (EDF) deadline schedulers."
+}

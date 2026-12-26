@@ -1,0 +1,49 @@
+{
+  "id": "wfq-virtual-clock-and-idle-rejoin",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Packet-switched networking & proportional-share OS scheduling (Alan Demers, Srinivasan Keshav, & Scott Shenker, ACM SIGCOMM 1989: Weighted Fair Queuing Virtual Finish Time; Pawan Goyal, Harrick M. Vin, & Haichen Cheng, ACM SIGCOMM 1996: Start-Time Fair Queuing Monotonic Virtual Clock & Idle-Flow Wakeup Clamp)",
+  "mechanism": "Instruct the agent to implement multi-tenant proportional-share schedulers around a monotonic virtual clock `systemV = 0` and per-flow head-of-line virtual finish evaluation (`S = flow.cursor`, `F = S + cost / flow.weight`, dispatching min `F` and advancing `systemV = Math.max(systemV, S)`, `flow.cursor = F`), clamping `flow.cursor = Math.max(systemV, flow.cursor)` specifically when a flow transitions from empty, paused, muted, or fast-pass state into active WFQ eligibility so waking flows cannot monopolize capacity while continuously backlogged flows never slide forward.",
+  "hypothesis": "Across 10 multi-tenant variable-cost proportional-share schedulers, job multiplexers, I/O bandwidth shapers, and hierarchical queues, explicit Demers-Goyal virtual-time fair queuing with idle-rejoin clamping raises verified 4-probe pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic fair-scheduling reminders.",
+  "trigger": "An implementation task schedules, multiplexes, polls, or time-slices variable-cost requests, packets, frames, or I/O operations across weighted tenants, queues, or hierarchy levels.",
+  "arms": {
+    "direct": "Exact functional scheduler class specification and exported method contract only.",
+    "fair-scheduling-advice": "Same specification plus a matched-attention prose reminder to keep service proportional to both flow weight and item cost/size without starving small flows, causing bursty jitter, charging cancelled items, or letting idle/paused flows monopolize capacity upon wakeup.",
+    "wfq-virtual-clock-clamp": "Same specification plus explicit Demers-Keshav-Shenker (1989) / Goyal SFQ (1996) monotonic `systemV` virtual clock, `Math.max(systemV, flow.cursor)` empty-arrival/resume wakeup clamp, and dynamic head-of-line `F = S + cost / weight` dispatch discipline."
+  },
+  "primary": [
+    "direct",
+    "wfq-virtual-clock-clamp"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "api-gateway-byte-multiplexer",
+    "gpu-token-batch-scheduler",
+    "webhook-worker-pause-pool",
+    "nvme-iops-cost-scheduler",
+    "stream-partition-byte-poller",
+    "rpc-priority-tier-wfq",
+    "render-farm-frame-queue",
+    "two-level-hierarchical-wfq",
+    "burst-credit-sustained-arbiter",
+    "sandbox-cpums-timeslicer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19891996,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective variable-cost proportional-share scheduling tasks spanning API gateways, LLM prompt+decode token schedulers, suspend/resume webhook pools, NVMe asymmetric read/write IOPS queues, Kafka partition pollers, two-tier priority RPC dispatchers, 3D render farms, two-level org->user hierarchical WFQ, fast-pass burst-then-WFQ shapers, and sandbox CPU-ms time-slicers, strictly disjoint from scratch calibration tasks (CDN video segment transcoders and outbound SMTP mail relays).",
+  "outcome": "A pass (P) requires valid fenced JS passing all 4 discrete-event scheduling probes (heterogeneous cost proportionality, idle-wakeup anti-monopolization after 5,000+ virtual units, smooth high-ratio interleaving bound, and cancellation/suspend/dynamic-weight/hierarchy exactness) in single-realm IIFE-isolated node:vm (timeout 450ms). Track P/F/I/C marks, failure taxonomy (size_blind_round_robin_hazard, idle_wakeup_monopoly_hazard, high_ratio_burst_jitter_hazard, control_or_conservation_hazard), token usage, and USD cost per pass.",
+  "decision": "Evaluate wfq-virtual-clock-clamp against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against fair-scheduling-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous in-memory JavaScript fair schedulers (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: hard real-time Earliest-Deadline-First (EDF, Liu & Layland 1973) control loops where requests carry strict wall-clock deadlines independent of tenant share weights, so proportional WFQ pacing misses urgent low-weight deadlines that EDF would meet."
+}
