@@ -75,18 +75,39 @@ for (const arm of Object.keys(retPlan.arms)) {
   const armObs = allOutcomes.filter(o => o.arm === arm);
   const nonCutC1 = armObs.filter(o => o.call1LegacyFails >= 0);
   const c1LegacyBroken = nonCutC1.filter(o => o.call1LegacyFails > 0);
+  // Cutoffs can carry the draft's grades even though no final module was accepted.
+  const finals = armObs.filter(o => o.mark !== 'C');
+  const verifierCutoffs = armObs.filter(o => o.mark === 'C' && o.callsUsed === 2);
   mechRows.push({
     arm,
     call1Pass: `${armObs.filter(o => o.call1Pass).length}/${armObs.length}`,
     finalPass: `${armObs.filter(o => o.mark === 'P').length}/${armObs.length}`,
     call1LegacyRegressed: `${c1LegacyBroken.length}/${nonCutC1.length}`,
-    finalLegacyRegressed: `${armObs.filter(o => o.finalLegacyFails > 0).length}/${armObs.length}`,
+    finalLegacyRegressed: `${finals.filter(o => o.finalLegacyFails > 0).length}/${finals.length}`,
     falseAlarms: armObs.filter(o => o.falseAlarm).length,
     rescued: armObs.filter(o => o.rescued).length,
     spoiled: armObs.filter(o => o.spoiled).length,
     cutoffs: armObs.filter(o => o.mark === 'C').length,
+    verifierCutoffs: verifierCutoffs.length,
+    passingDraftsAtVerifierCutoff: verifierCutoffs.filter(o => o.call1Pass).length,
     scoredUsd: Number(sumUsd(armObs).toFixed(4)),
   });
 }
 console.log('\n=== Brownfield Change-Blindness & Differential Spoilage Decomposition (Across All 3 Scored Routes) ===');
 console.table(mechRows);
+
+// Counterfactual only. The registered scorecard treats every length cutoff as C.
+const fallbackRows = allAssessed.map(({ model }) => {
+  const rows = allOutcomes.filter(o => o.model === model && o.arm === retPlan.primary[1]);
+  const cutoffs = rows.filter(o => o.mark === 'C' && o.callsUsed === 2);
+  const passes = rows.filter(o => o.mark === 'P').length;
+  const recovered = cutoffs.filter(o => o.call1Pass).length;
+  return {
+    model,
+    passes,
+    passesWithDraftFallback: passes + recovered,
+    failedDraftsAccepted: cutoffs.length - recovered,
+  };
+});
+console.log('\n=== Hypothetical differential gate accepting drafts on verifier cutoff ===');
+console.table(fallbackRows);

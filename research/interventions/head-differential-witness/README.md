@@ -5,7 +5,7 @@
 Most production coding-agent tasks modify an existing file where the pre-edit baseline **`v1_HEAD` (`git show HEAD:path`) already exists on disk for free**. When adding a cross-cutting `v2` feature that requires refactoring `v1_HEAD`'s core parsing, routing, pricing, or state-machine loop, two failure modes compete at the post-build finish gate:
 
 1. **Change-Blindness Legacy Regressions:** Focusing on the new `v2` ticket causes agents and their self-written unit gates (`v2-unit-gate`) to silently drop subtle `v1_HEAD` conventions (`roundHalfEven`, `0123` leading-zero string preservation, `@`-tag case preservation, `...` YAML end-markers, `giftCard` shipping/tax exclusions, `cost: 0` quota probes).
-2. **Static-Diff Oracle Hallucination & Verifier CoT Exhaustion:** Simply showing `v1_HEAD` to a static regression-test writer (`static-diff-preservation-gate`) still forces the model to **mentally hand-compute expected `v1_HEAD` outputs** on tricky inputs—causing non-reasoning endpoints (`tencent/hy4.1-flash`, `effort: none`) to hallucinate wrong legacy expectations and corrupt already-valid builds (`3/10` passing builds spoiled into `4/10` legacy-regressed modules in our trial), while causing reasoning endpoints (`deepseek/deepseek-v4.1-flash-1214`) to exhaust all `24,000` CoT tokens hand-simulating 200-line modules (`4–6` Call-2 verifier cutoffs).
+2. **Incorrect expectations and verifier cutoffs:** A static regression gate asks the model to compute legacy outputs by hand. On HY4.1 Flash, three passing drafts failed after repair in this arm. On DeepSeek V4.1, four static verifiers reached the token limit. The receipts record outcomes and token counts, so the precise reasons for these errors remain uncertain.
 
 ## 2. Which concept might explain the failure?
 
@@ -48,14 +48,24 @@ Across 10 offline-verified brownfield `v1_HEAD -> v2` feature-extension tasks ([
 | Finish-Gate Arm | Call-1 Draft Passes | Final Passes | Non-Cutoff Final Legacy-Regressed Modules | False Alarms -> Spoiled Builds | Total Cutoffs (Call-2 Verifier Cutoffs) | Scored Spend |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `v2-unit-gate` | `24/30` | `19/30` | `1` (`config-env-interpolator` on HY4.1) | `10` -> `0` | `10` (**`8` Call-2**) | `$0.1341` |
-| `static-diff-preservation-gate` (`primary[0]`) | `26/30` | `19/30` | **`4`** *(4 HY4.1 modules corrupted from `0` legacy fails!)* | `11` -> **`3` spoiled** | `6` (**`5` Call-2**) | `$0.1161` |
-| `chianti-head-differential-gate` (`primary[1]`) | `22/30` | **`21/30`** | **`0`** *(`0` accepted modules with legacy regressions!)* | `8` -> **`0` spoiled** | `7` (**`3` Call-2**) | **`$0.1120`** |
+| `static-diff-preservation-gate` (`primary[0]`) | `26/30` | `19/30` | **`4`** (all on HY4.1) | `11` -> **`3` spoiled** | `6` (**`5` Call-2**) | `$0.1161` |
+| `chianti-head-differential-gate` (`primary[1]`) | `22/30` | **`21/30`** | **`0`** | `8` -> **`0` spoiled** | `7` (**`3` Call-2**) | **`$0.1120`** |
 
-### Key Scientific Insights
+### How verifier cutoffs affect the comparison
 
-1. **Static `v1_HEAD` Diffing Backfires Without Live Execution on Non-Reasoning Endpoints (`ADVANCE` on `tencent/hy4.1-flash`):** Showing `v1_HEAD` statically in `static-diff-preservation-gate` caused `HY4.1 Flash` (`effort: none`) to hallucinate wrong hand-computed legacy expectations on `cron-window-coalescer`, `semver-constraint-resolver`, `rate-limit-quota-script`, and `csv-schema-coercer`—spoiling `3` already-100%-passing Call-1 modules into legacy-regressed code (`7/10 -> 5/10`). Replacing hand-computed legacy assertions with live `v1Head(x)` differential execution (`chianti-head-differential-gate`) **eliminated 100% of static-diff spoilage (`3 -> 0` spoils) and 100% of accepted legacy regressions (`4 -> 0`)**, lifting `HY4.1 Flash` from `5/10` to `7/10` (`+2` valid `F -> P` gains, `0` losses, `0.84x` cost-per-pass -> **`advance`**). *(Note: `v2-unit-gate` scored `8/10` at higher cost `$0.0209` by rescuing `csv-schema-coercer` `v2` logic while leaving `config-env-interpolator` legacy-broken; `chianti`'s 1 cutoff on `semver-constraint-resolver` occurred in Call 2 on an already-passing Call-1 draft.)*
-2. **Live `v1Head(x)` Slashes Call-2 Verifier CoT Exhaustion on DeepSeek V4.1 (`6 -> 4 -> 1` Call-2 Cutoffs), Exposing a Critical Finish-Gate Rule:** On `DeepSeek V4.1`, Call 1 passed `7–9/10` tasks directly, yet hand-computing expected outputs in Call 2 triggered `6/10` Call-2 24k-token CoT cutoffs in `v2-unit-gate` (`8/10` Call-1 -> `3/10` final!) and `4/10` Call-2 cutoffs in `static-diff` (`9/10` -> `5/10`). `chianti-head-differential-gate` cut Call-2 verifier cutoffs down to **`1/10`** (`6/10` final passes at lowest cost `$0.0653`), though stochastic Call-1 parser cutoffs caused `2` `P -> C` losses (`retire` on the cutoff-rejecting wrapper). **Architectural lesson for Modulator:** A finish-gate **Call-2 verifier `length` cutoff** must NEVER invalidate an already-synthesized Call-1 patch—falling back to accepting Call-1 `v2Draft` on Call-2 verifier cutoffs would immediately lift `chianti-head-differential-gate` to `8/10` on HY4.1, `7/10` on DeepSeek, and `9/10` on Mistral.
-3. **When Full `v1_HEAD` Fits Inline in Call 1, Reasoning Models Already Avoid Legacy Regressions:** Across all non-cutoff Call-1 drafts on `DeepSeek V4.1` (`24/25`) and `Mistral 5 Nano` (`28/28`), supplying full `v1_HEAD` inline in the edit prompt yielded `0` legacy regressions out of the box—indicating Chianti differential gates on reasoning models should be targeted to multi-file repositories where full legacy callers do not fit inline in the edit prompt.
+On HY4.1 Flash, the static gate spoiled three passing drafts. Four modules ended with legacy regressions, including `csv-schema-coercer`, which already failed feature checks before repair. The differential gate spoiled no passing drafts and had no legacy failures among its nine non-cutoff submissions. It improved on the static gate from 5/10 to 7/10 at 0.84 times the cost per pass. The unit gate scored 8/10 but left a legacy regression in `config-env-interpolator`.
+
+On DeepSeek V4.1, the unit, static and differential gates had six, four and one verifier cutoffs respectively. The two losses against the static gate came at different stages. The CSV build hit the limit in Call 1. The semver verifier hit it in Call 2 after a passing draft.
+
+The registered rule scores every length cutoff as `C`. The following hypothetical scores accept the original draft only when Call 2 hits the limit. They use the recorded draft grades and leave all other outcomes unchanged.
+
+| Differential gate | Recorded passes | Draft at verifier cutoff | Passes with fallback |
+| --- | ---: | --- | ---: |
+| HY4.1 Flash | 7/10 | Semver passed | 8/10 |
+| DeepSeek V4.1 | 6/10 | Semver passed | 7/10 |
+| Mistral 5 Nano | 8/10 | Frontmatter failed 54 legacy and 40 feature checks | 8/10 |
+
+Across all arms, 24 of 25 completed DeepSeek drafts and 27 of 28 completed Mistral drafts passed. Both exceptions involved `markdown-frontmatter-extractor` followed by a verifier cutoff, in the DeepSeek unit arm and the Mistral differential arm. These drafts explain why counting stored legacy failures on cutoff rows would overstate regressions among completed submissions. An unconditional fallback would accept broken code. A future trial could require independent validation before accepting a draft after a cutoff.
 
 ### Limitations & Offline Verification
 
