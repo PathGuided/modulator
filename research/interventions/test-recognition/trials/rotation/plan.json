@@ -1,0 +1,55 @@
+{
+  "id": "rotation",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Measurement invariance and sequential testing",
+  "mechanism": "Reverse the order of three candidate disagreements while preserving IDs. Test sensitivity as an escalation signal and as a way to recover from unfinished reviews.",
+  "hypothesis": "Agreement across orders can identify cases where cheap reviewers suffice. Reversal may also rescue stalled deliberation more often than an identical retry.",
+  "trigger": "Execution leaves three candidate disagreements. The host knows only which choices were returned and whether each call completed.",
+  "arms": {
+    "slow": "Low reasoning, original order.",
+    "fast": "Reasoning off, original order.",
+    "fastRepeat": "Independent copy of fast.",
+    "fastReverse": "Fast with reversed list.",
+    "slowRepeat": "Independent copy of slow.",
+    "slowReverse": "Slow with reversed list."
+  },
+  "primary": [
+    "slow",
+    "fast"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "smoothing-correct",
+    "smoothing-buggy",
+    "median-correct",
+    "median-buggy",
+    "waterfall-correct",
+    "waterfall-buggy",
+    "shortlist-correct",
+    "shortlist-buggy",
+    "inventory-correct",
+    "inventory-buggy",
+    "sensor-correct",
+    "sensor-buggy",
+    "streak-correct",
+    "streak-buggy",
+    "leaderboard-correct",
+    "leaderboard-buggy",
+    "matching-correct",
+    "matching-buggy",
+    "histogram-correct",
+    "histogram-buggy"
+  ],
+  "repeats": 1,
+  "seed": 619221,
+  "budgetUsd": 0.065,
+  "settings": "OpenRouter tencent/fp8 and pareto-inference/fp8 only, no fallback. Temperature 0.3, max_tokens 256 for none and 1024 for low. Independent user messages, shuffled assignment, three workers per model. No retries beyond scheduled controls. Stop dispatch on transport, route or billing failure.",
+  "source": "Ten fresh contracts from transfer.mjs. Each has three disagreements on clean code and three on faulty code with exactly one valid witness on the latter.",
+  "outcome": "Grade the six physical arms as in fresh. Simulate mirror using fast and fastReverse, keeping the fast digit only on valid-format agreement and escalating to slow otherwise. Compare with identical using fastRepeat instead. Compare to uniform random escalation of as many fast calls, charging both quick calls. For rotate and retry use slowReverse or slowRepeat respectively only if slow produced no digit. Charge executed calls including failures. Report per route, no pooling.",
+  "decision": "Advance mirror for follow-up only with at least 18/20, no wrong accusations or matched losses against slow, 25% lower cost per pass than slow, at least as many passes as identical and more than expected random. Advance rotate separately only for two additional passes over retry, no matched losses or new wrong accusations versus retry and no higher cost per pass. Undefined costs hold.",
+  "limits": "Decision screen only. Two eligible routes, synthetic balanced pairs, one realization per arm. Policy costs reuse independent responses. Timing, test generation and execution costs excluded. Registry scores show physical calls. No profile change."
+}

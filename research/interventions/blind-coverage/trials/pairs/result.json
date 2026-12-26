@@ -1,0 +1,226 @@
+{
+  "planHash": "a7519097bdc46621148f1daf49efb80aedd302288d275762b6e3d52709b74018",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "offline/paired-routes",
+      "arm": "random",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/paired-routes",
+      "arm": "same",
+      "marks": "PPPPPFPPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/paired-routes",
+      "arm": "different",
+      "marks": "FFFFFFFFPFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "supports": false,
+  "finding": "Requiring both nominations, different routes caught 1.42 versus 2.75 faults for the same route at 1,024 tokens and 2.50 versus 3.50 at 2,560. Counting a lone returned test reversed both comparisons. Expected spend and cutoff counts matched.",
+  "next": "Keep the two-nomination standard unchanged. Test partial credit separately only where a lone valid test has a defensible use. Include new contracts, fewer cutoffs and invalid predictions.",
+  "data": {
+    "contracts": {
+      "arms": {
+        "random": {
+          "n": 16,
+          "counts": {
+            "caught": 28,
+            "missed": 7,
+            "falseAlarm": 0,
+            "missing": 61,
+            "duplicate": 33,
+            "availableCaught": 62,
+            "availableFalseAlarm": 0,
+            "cutoffs": 76,
+            "invalid": 0
+          },
+          "byFirst": {
+            "meta/muse-ember-1.1": 11,
+            "tencent/hy4.1-flash": 0,
+            "deepseek/deepseek-v4.1-flash-1214": 10,
+            "mistralai/mistral-5-nano": 7
+          },
+          "cells": {
+            "fare": { "caught": 9, "falseAlarm": 0 },
+            "clock": { "caught": 4, "falseAlarm": 0 },
+            "extension": { "caught": 2, "falseAlarm": 0 },
+            "runs": { "caught": 9, "falseAlarm": 0 },
+            "quota": { "caught": 4, "falseAlarm": 0 },
+            "bundles": { "caught": 0, "falseAlarm": 0 }
+          },
+          "usd": 0.00186933525,
+          "cutoffUsd": 0.00073004915,
+          "perDetection": 0.0010681915714285714
+        },
+        "same": {
+          "n": 4,
+          "counts": {
+            "caught": 11,
+            "missed": 2,
+            "falseAlarm": 0,
+            "missing": 11,
+            "duplicate": 12,
+            "availableCaught": 12,
+            "availableFalseAlarm": 0,
+            "cutoffs": 19,
+            "invalid": 0
+          },
+          "byFirst": {
+            "meta/muse-ember-1.1": 5,
+            "tencent/hy4.1-flash": 0,
+            "deepseek/deepseek-v4.1-flash-1214": 4,
+            "mistralai/mistral-5-nano": 2
+          },
+          "cells": {
+            "fare": { "caught": 3, "falseAlarm": 0 },
+            "clock": { "caught": 2, "falseAlarm": 0 },
+            "extension": { "caught": 1, "falseAlarm": 0 },
+            "runs": { "caught": 3, "falseAlarm": 0 },
+            "quota": { "caught": 2, "falseAlarm": 0 },
+            "bundles": { "caught": 0, "falseAlarm": 0 }
+          },
+          "usd": 0.00186933525,
+          "cutoffUsd": 0.00073004915,
+          "perDetection": 0.0006797582727272728
+        },
+        "different": {
+          "n": 12,
+          "counts": {
+            "caught": 17,
+            "missed": 5,
+            "falseAlarm": 0,
+            "missing": 50,
+            "duplicate": 21,
+            "availableCaught": 50,
+            "availableFalseAlarm": 0,
+            "cutoffs": 57,
+            "invalid": 0
+          },
+          "byFirst": {
+            "meta/muse-ember-1.1": 6,
+            "tencent/hy4.1-flash": 0,
+            "deepseek/deepseek-v4.1-flash-1214": 6,
+            "mistralai/mistral-5-nano": 5
+          },
+          "cells": {
+            "fare": { "caught": 6, "falseAlarm": 0 },
+            "clock": { "caught": 2, "falseAlarm": 0 },
+            "extension": { "caught": 1, "falseAlarm": 0 },
+            "runs": { "caught": 6, "falseAlarm": 0 },
+            "quota": { "caught": 2, "falseAlarm": 0 },
+            "bundles": { "caught": 0, "falseAlarm": 0 }
+          },
+          "usd": 0.0018693352499999998,
+          "cutoffUsd": 0.0007300491499999999,
+          "perDetection": 0.0013195307647058823
+        }
+      },
+      "supports": false
+    },
+    "allowance": {
+      "arms": {
+        "random": {
+          "n": 16,
+          "counts": {
+            "caught": 44,
+            "missed": 4,
+            "falseAlarm": 0,
+            "missing": 48,
+            "duplicate": 42,
+            "availableCaught": 74,
+            "availableFalseAlarm": 0,
+            "cutoffs": 56,
+            "invalid": 0
+          },
+          "byFirst": {
+            "meta/muse-ember-1.1": 16,
+            "tencent/hy4.1-flash": 0,
+            "deepseek/deepseek-v4.1-flash-1214": 15,
+            "mistralai/mistral-5-nano": 13
+          },
+          "cells": {
+            "fare": { "caught": 9, "falseAlarm": 0 },
+            "clock": { "caught": 9, "falseAlarm": 0 },
+            "extension": { "caught": 5, "falseAlarm": 0 },
+            "runs": { "caught": 9, "falseAlarm": 0 },
+            "quota": { "caught": 9, "falseAlarm": 0 },
+            "bundles": { "caught": 3, "falseAlarm": 0 }
+          },
+          "usd": 0.00269585835,
+          "cutoffUsd": 0.001305998075,
+          "perDetection": 0.0009803121272727274
+        },
+        "same": {
+          "n": 4,
+          "counts": {
+            "caught": 14,
+            "missed": 2,
+            "falseAlarm": 0,
+            "missing": 8,
+            "duplicate": 15,
+            "availableCaught": 15,
+            "availableFalseAlarm": 0,
+            "cutoffs": 14,
+            "invalid": 0
+          },
+          "byFirst": {
+            "meta/muse-ember-1.1": 6,
+            "tencent/hy4.1-flash": 0,
+            "deepseek/deepseek-v4.1-flash-1214": 4,
+            "mistralai/mistral-5-nano": 4
+          },
+          "cells": {
+            "fare": { "caught": 3, "falseAlarm": 0 },
+            "clock": { "caught": 3, "falseAlarm": 0 },
+            "extension": { "caught": 1, "falseAlarm": 0 },
+            "runs": { "caught": 3, "falseAlarm": 0 },
+            "quota": { "caught": 3, "falseAlarm": 0 },
+            "bundles": { "caught": 1, "falseAlarm": 0 }
+          },
+          "usd": 0.00269585835,
+          "cutoffUsd": 0.001305998075,
+          "perDetection": 0.0007702452428571428
+        },
+        "different": {
+          "n": 12,
+          "counts": {
+            "caught": 30,
+            "missed": 2,
+            "falseAlarm": 0,
+            "missing": 40,
+            "duplicate": 27,
+            "availableCaught": 59,
+            "availableFalseAlarm": 0,
+            "cutoffs": 42,
+            "invalid": 0
+          },
+          "byFirst": {
+            "meta/muse-ember-1.1": 10,
+            "tencent/hy4.1-flash": 0,
+            "deepseek/deepseek-v4.1-flash-1214": 11,
+            "mistralai/mistral-5-nano": 9
+          },
+          "cells": {
+            "fare": { "caught": 6, "falseAlarm": 0 },
+            "clock": { "caught": 6, "falseAlarm": 0 },
+            "extension": { "caught": 4, "falseAlarm": 0 },
+            "runs": { "caught": 6, "falseAlarm": 0 },
+            "quota": { "caught": 6, "falseAlarm": 0 },
+            "bundles": { "caught": 2, "falseAlarm": 0 }
+          },
+          "usd": 0.00269585835,
+          "cutoffUsd": 0.001305998075,
+          "perDetection": 0.00107834334
+        }
+      },
+      "supports": false
+    }
+  }
+}

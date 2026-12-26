@@ -1,0 +1,25 @@
+{
+  "id": "pairs",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Ecological response diversity",
+  "mechanism": "Different lineages may fail under different conditions. Spread two independent test nominations across distinct model routes before seeing either reply.",
+  "hypothesis": "Diversification exposes more faults without rejecting correct implementations or raising expected cost per detection. It may instead spread failures to deliver a nomination across more pairs.",
+  "trigger": "Fund exactly two independent reviewers for an unseen implementation, with a shared menu of candidate tests and no information about their responses.",
+  "arms": {
+    "random": "Draw both routes independently and uniformly, allowing a repeat.",
+    "same": "Draw a uniform route and use it in both roles.",
+    "different": "Draw a uniform first route, then uniformly among the other three."
+  },
+  "primary": ["random","different"],
+  "tasks": ["contracts/fare","contracts/clock","contracts/extension","contracts/runs","contracts/quota","contracts/bundles","allowance/fare","allowance/clock","allowance/extension","allowance/runs","allowance/quota","allowance/bundles"],
+  "models": ["offline/paired-routes"],
+  "repeats": 1,
+  "seed": 2401,
+  "settings": "Enumerate all eligible ordered model pairs in each cell. Each role has the same uniform marginal in all arms. Pair only first and independent nominations on the same contract and token allowance. No retries or filtering. Count duplicates once. Report the two allowances separately and break out results by first route.",
+  "budgetUsd": 0,
+  "source": "At bc5ae46c use shared-falsifiers/trials/{contracts,allowance}/observations.json and the fixed source grader. Same-route totals and cutoffs were already public. Ignore challenge and ratify. No new spend.",
+  "outcome": "Strict detection requires two delivered nominations, every prediction valid against correct code, and at least one failing against faulty code. Count incomplete pairs, false alarms, valid misses, duplicates, failed calls, all charges and cost per detection. Sensitivity only: also score the union of available nominations, still requiring at least one valid detection and no incorrect prediction. A registry P means strictly greater strict detection probability than random on that cell without a higher false alarm probability.",
+  "decision": "Hold all runtime changes. Report support for the transfer only if different beats both random and same on expected strict detections at each allowance, with no higher false alarms or dollars per detection. The available-only analysis cannot rescue the primary result.",
+  "limits": "One recorded nomination per role, model, contract and limit. Recombination estimates conditional expectations, not independent samples. Routes can differ in completion as well as reasoning. No tests authored or executed by a model, no live latency or deployment inference."
+}

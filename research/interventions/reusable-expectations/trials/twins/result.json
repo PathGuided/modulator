@@ -1,0 +1,190 @@
+{
+  "planHash": "374207363fffc9bf44f2b7ae08176192a575e3dddd2688d9f83da1ecb3b21f80",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00217123
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00106645
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPPPPPPPC",
+      "usd": 0.002021481
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0010039665
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0012289365
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "reuse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0007857288
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PFFPPPPPFF",
+      "usd": 0.00096408
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "reuse",
+      "marks": "PFPPPPPFPP",
+      "usd": 0.000375714
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.00217123,
+        "perPass": 0.000217123,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 10,
+        "usd": 0.00106645,
+        "perPass": 0.000106645,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [],
+      "losses": [],
+      "exact": 10,
+      "ratio": 0.4911732059708092,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 10 to 10 of ten. 10 masks were fully correct.",
+      "next": "Repeat with varied numbers of valid expectations on unrelated tasks."
+    },
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 9,
+        "usd": 0.002021481,
+        "perPass": 0.000224609,
+        "marks": "PPPPPPPPPC",
+        "falseAlarms": 0,
+        "detections": 9,
+        "bothWrong": 0,
+        "cutoffs": 1,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 10,
+        "usd": 0.0010039665,
+        "perPass": 0.00010039665,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [
+        "histogram"
+      ],
+      "losses": [],
+      "exact": 10,
+      "ratio": 0.44698409235604986,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 9 to 10 of ten. 10 masks were fully correct.",
+      "next": "Repeat with varied numbers of valid expectations on unrelated tasks."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.0012289365,
+        "perPass": 0.00012289365,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 10,
+        "usd": 0.0007857288,
+        "perPass": 0.00007857288,
+        "marks": "PPPPPPPPPP",
+        "falseAlarms": 0,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [],
+      "losses": [],
+      "exact": 10,
+      "ratio": 0.6393567120839848,
+      "decision": "advance",
+      "finding": "Complete pairs changed from 10 to 10 of ten. 10 masks were fully correct.",
+      "next": "Repeat with varied numbers of valid expectations on unrelated tasks."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.00096408,
+        "perPass": 0.00016067999999999999,
+        "marks": "PFFPPPPPFF",
+        "falseAlarms": 0,
+        "detections": 6,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "reuse": {
+        "passes": 8,
+        "usd": 0.000375714,
+        "perPass": 0.00004696425,
+        "marks": "PFPPPPPFPP",
+        "falseAlarms": 2,
+        "detections": 10,
+        "bothWrong": 0,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "gains": [
+        "waterfall",
+        "matching",
+        "histogram"
+      ],
+      "losses": [
+        "leaderboard"
+      ],
+      "exact": 8,
+      "ratio": 0.29228435399551905,
+      "decision": "hold",
+      "finding": "Complete pairs changed from 6 to 8 of ten. 8 masks were fully correct.",
+      "next": "Check for systematic errors before reusing a predicted reference."
+    }
+  },
+  "finding": "Reusable judgments qualified on 3 of 4 routes.",
+  "next": "Stress changes in contract and test inputs before considering reference reuse."
+}
