@@ -19,8 +19,8 @@
 | Retired (negative results) | 11 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 10 | 2 with no trials yet, 8 retrospective notes |
-| **Total logged trials** | **251** | 27 offline · 116 decision · 85 build · 0 holdout · 23 notes |
-| **Recorded trial spend** | **$40.79** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **252** | 27 offline · 117 decision · 85 build · 0 holdout · 23 notes |
+| **Recorded trial spend** | **$40.82** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (41)
 
@@ -31,7 +31,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [charnov-context-reset](interventions/charnov-context-reset/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for continue-polluted and 38/40 for… |
 | [constraint-loss](interventions/constraint-loss/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | The field disappearance check qualified on 1 of four routes. |
 | [factorial-grids](interventions/factorial-grids/README.md) | build | 8 (3/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
-| [reasoning-exit](interventions/reasoning-exit/README.md) | build | 5 (3/2/0) | DeepSeek V4.1: hold; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Reduced effort qualified for replication on 2 of 4 routes. |
+| [reasoning-exit](interventions/reasoning-exit/README.md) | build | 6 (4/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Reduced effort qualified for replication on 2 of 4 routes. |
 | [risk-ranked-review](interventions/risk-ranked-review/README.md) | build | 3 (1/0/1) | Ember 1.1: advance + retire | 2026-12-26 | A second session that reviews only the section a forecast ranks first repaired nine of fourteen rejected builds, against five for a second session th… |
 | [settled-readings](interventions/settled-readings/README.md) | build | 3 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-26 | On a second task, where one sentence decides whether this model's builds are accepted, six of six builds from the specification with voted readings w… |
 | [uv-environment](interventions/uv-environment/README.md) | build | 9 (4/5/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | Ember allowed the approved refreshes, replayed an archived lock and stopped a stale check without losing a pass. |

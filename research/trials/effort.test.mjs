@@ -72,3 +72,22 @@ test('Historical contrasts never inherit a decision about changing both effort a
     [['low','off'], null], [['lowKeep','offKeep'], null],
   ]);
 });
+
+test('Crossed comparisons cannot reuse one arm or leave a format unmatched', () => {
+  const plan = read('combined', 'plan');
+  checkPlan(plan);
+  plan.effort.contrasts[1].arms[0] = 'allLow';
+  assert.throws(() => checkPlan(plan), /Invalid reasoning effort/);
+});
+
+test('The decision to combine changes never attaches to a within-format effort comparison', () => {
+  const rows = effortReport([...studies()].filter(e => e.key === 'reasoning-exit/combined'));
+  const matches = lookup(rows, {model: 'tencent/hy4.1-flash'});
+  assert.deepEqual(matches.map(r => [r.workload, r.control.passes, r.reduced.passes, r.decision]), [
+    ['contract-all', 18, 3, null], ['contract-residual', 18, 8, null],
+  ]);
+  for (const r of matches) {
+    const ms = r.pairs.reduce((sum, p) => sum + p.usage[0].elapsedMs, 0);
+    assert.equal(r.control.meanMs, ms / r.pairs.length);
+  }
+});

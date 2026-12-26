@@ -18,6 +18,10 @@ Each pair lists the control and reduced marks in that order. The two `usage` rec
 
 Use `--task` to inspect individual observations. A task ID cannot earn a recommendation. Use a workload observable before dispatch for planning. Never use answer keys, whether a draft was healthy or post-response grades to select an effort. The report leaves [runtime profiles](model-profiles.md) and defaults unchanged.
 
+## When additional reasoning earns its cost
+
+The [combined review study](../interventions/reasoning-exit/README.md#can-a-shorter-prompt-pay-for-more-reasoning) tests the opposite direction. It spends more on reasoning while shortening the prompt. The [combined budget](model-profiles.md#budget-for-the-complete-combination) applies to that primary decision. To isolate effort in the lookup, declare `effort.contrasts` in place of `effort.workload` as in the [plan](../interventions/reasoning-exit/trials/combined/plan.json). Each entry names one workload and its two arms in higher-to-lower order. Cover every arm exactly once. Each pair holds the prompt format fixed and reports measured latency where available. Secondary comparisons carry no decision about the combination.
+
 ## What qualified for replication
 
 These [three prospective comparisons](../interventions/reasoning-exit/README.md) used 240 new calls costing $0.04186 in total. All rows start at low reasoning. Each row compares both settings on the same 12 inputs within one provider pin and one requested cap. USD changes are per accepted response.

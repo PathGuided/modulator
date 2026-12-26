@@ -31,6 +31,8 @@ Start with the [trial protocol](README.md) and [example profile study](profile.e
 | `maxLosses` | Cap all regressions, including a cutoff or invalid answer where the control passed. |
 | `maxCostPerPassRatio` | Divide total arm spend by accepted outcomes and compare with the control. A ratio of 1.1 allows a 10% increase. If either arm has no passes, the ratio cannot establish eligibility. |
 
+The last row is the relative cost option. Use the absolute allowances below instead when a small dollar increase can buy a meaningful accuracy gain.
+
 Use `criteria` without `profile` for a study of any mechanism, including witnesses or review strategies. For a reminder experiment, add `profile` to the plan. Record the host and role, plus provider, revision and reasoning level for each exact model. The low-cost development routes are Muse Ember 1.1 and HY4.1 Flash through OpenRouter. Record a known routing label when the provider has no immutable revision, and document that limitation.
 
 **Define the treatment once.** Each entry in `variants` has an intervention ID, version, formulation, v2 `when` trigger, `tell` template and `limit`. Use `start` or `tool_result` with available detectors and facts. Set `per_session` and optionally `cooldown_turns`. An optional `escalation` switches to stronger advice after the indicated number of prior selections. Only a matching event can trigger it. Suppression does not count as a selection. The normal compaction rules apply. The template cannot change a tool, create an obligation, refuse completion or request another model.
@@ -38,6 +40,36 @@ Use `criteria` without `profile` for a study of any mechanism, including witness
 Map every arm to its variant names. An empty list means the ordinary pack without extra guidance. A study runner can pass `modelProfiles: trialProfiles(plan, job)` to an isolated v2 `createEngine` call. Import `trialProfiles` from `research/trials/decisions.mjs`. The runner must use the planned host and inference route, preserve the original packs and keep treatment metadata away from graders. Do not load a personal profile into an experiment.
 
 **Measure interactions.** For two variants, assign four arms to `[]`, `["a"]`, `["b"]` and `["a","b"]`. Set the primary comparison to the empty arm and the pair. The interaction is the pair's pass rate minus the two individual rates plus the baseline rate. A negative value means the combined gain was smaller than the sum of the individual gains. This descriptive contrast cannot establish statistical significance.
+
+## Budget for the complete combination
+
+Choose the minimum quality gain first. Then specify the maximum acceptable increase in dollars and elapsed time per attempt. For example, the [combined review plan](../interventions/reasoning-exit/trials/combined/plan.json) used these study-specific limits.
+
+```json
+{
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxExtraUsdPerAttempt": 0.0003,
+    "maxExtraMeanMs": 10000
+  }
+}
+```
+
+Use both absolute limits together in place of `maxCostPerPassRatio`. The first three quality checks still apply. Compare the full combination to the original control on each model. Divide the difference in total charges by all attempts per arm, including failures. Compare mean elapsed milliseconds using the same timing boundary for every attempt. Missing timing prevents advancement. The report also gives the dollar difference divided by additional passes when acceptance increases. The plan's `budgetUsd` still limits the entire experiment.
+
+### Measure offsets
+
+Run four arms on the same tasks and route. Set `primary` to the original and both changes together. Record `call.input`, `call.output`, `usd` and `elapsedMs` per outcome. For sessions, include every model call and measure end-to-end session time. Include reasoning tokens only once in output.
+
+Call [measureOffsets(plan, log, first, second)](offsets.mjs) with the arm names of the two single changes. For each model, inspect `offsets[model]`.
+
+- `firstChange` and `secondChange` measure each intervention against the original.
+- `secondGivenFirst` measures what the second change adds when the first is already active. Negative tokens indicate a saving.
+- `net` measures the actual combination against the original. A better result can justify a positive token balance. Check dollars and elapsed time independently because token prices and execution speeds vary.
+
+[The review experiment](../interventions/reasoning-exit/README.md#can-a-shorter-prompt-pay-for-more-reasoning) shows why adding separate estimates can mislead. For changes that fire on different tasks, sample the expected workload mix and measure the whole policy against the original across that mix. Count unchanged sessions too. A saving in an unrelated trial cannot establish a deployment offset.
 
 ## Record the decisions
 

@@ -32,9 +32,17 @@ export function trialProfiles(plan, { model, arm }) {
 // profiles instead require that setting to stay fixed across both arms.
 function checkEffort(plan) {
   const e = plan.effort;
-  if (plan.profile !== undefined || Object.keys(plan.arms).length !== 2 ||
-      !exactKeys(e, ['workload','maxTokens','temperature','routes']) ||
-      typeof e.workload !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(e.workload) ||
+  // With a second factor, compare efforts only within each fixed format.
+  const crossed = e?.contrasts !== undefined;
+  const contrasts = crossed ? e.contrasts : [{workload: e?.workload, arms: plan.primary}];
+  const arms = Object.keys(plan.arms);
+  if (plan.profile !== undefined ||
+      !exactKeys(e, [crossed ? 'contrasts' : 'workload','maxTokens','temperature','routes']) ||
+      !Array.isArray(contrasts) || !contrasts.every(c => exactKeys(c, ['workload','arms']) &&
+        typeof c.workload === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.workload) &&
+        Array.isArray(c.arms) && c.arms.length === 2 && c.arms.every(a => arms.includes(a))) ||
+      new Set(contrasts.map(c => c.workload)).size !== contrasts.length ||
+      contrasts.length * 2 !== arms.length || new Set(contrasts.flatMap(c => c.arms)).size !== arms.length ||
       !Number.isSafeInteger(e.maxTokens) || e.maxTokens < 1 ||
       !Number.isFinite(e.temperature) || e.temperature < 0 || e.temperature > 2 ||
       !exactKeys(e.routes, plan.models)) throw new Error('Invalid reasoning effort comparison');
@@ -43,21 +51,28 @@ function checkEffort(plan) {
     const route = e.routes[model];
     if (!exactKeys(route, ['pin','provider','levels']) ||
         ![route.pin, route.provider].every(s => typeof s === 'string' && s.trim()) ||
-        !exactKeys(route.levels, plan.primary)) throw new Error('Incomplete reasoning route for ' + model);
-    const [base, reduced] = plan.primary.map(arm => order.indexOf(route.levels[arm]));
-    if (reduced < 0 || base <= reduced) throw new Error('Expected higher then lower reasoning effort for ' + model);
+        !exactKeys(route.levels, arms)) throw new Error('Incomplete reasoning route for ' + model);
+    for (const contrast of contrasts) {
+      const [base, reduced] = contrast.arms.map(arm => order.indexOf(route.levels[arm]));
+      if (reduced < 0 || base <= reduced) throw new Error('Expected higher then lower reasoning effort for ' + model);
+    }
   }
 }
 
 export function checkStudy(plan) {
   if (plan.effort !== undefined) checkEffort(plan);
   const c = plan.criteria;
-  if (c !== undefined && (!exactKeys(c, ['minNetGains','minImprovedTasks','maxLosses','maxCostPerPassRatio']) ||
-      !Number.isInteger(c.minNetGains) || c.minNetGains < 1 ||
-      !Number.isInteger(c.minImprovedTasks) || c.minImprovedTasks < 1 ||
-      !Number.isInteger(c.maxLosses) || c.maxLosses < 0 ||
-      !Number.isFinite(c.maxCostPerPassRatio) || c.maxCostPerPassRatio <= 0)) {
-    throw new Error('Invalid per-model advancement criteria');
+  if (c !== undefined) {
+    const quality = ['minNetGains','minImprovedTasks','maxLosses'];
+    const relative = exactKeys(c, [...quality, 'maxCostPerPassRatio']) &&
+      Number.isFinite(c.maxCostPerPassRatio) && c.maxCostPerPassRatio > 0;
+    const absolute = exactKeys(c, [...quality, 'maxExtraUsdPerAttempt','maxExtraMeanMs']) &&
+      [c.maxExtraUsdPerAttempt, c.maxExtraMeanMs].every(n => Number.isFinite(n) && n >= 0);
+    if ((!relative && !absolute) || !Number.isInteger(c.minNetGains) || c.minNetGains < 1 ||
+        !Number.isInteger(c.minImprovedTasks) || c.minImprovedTasks < 1 ||
+        !Number.isInteger(c.maxLosses) || c.maxLosses < 0) {
+      throw new Error('Invalid per-model advancement criteria');
+    }
   }
   if (plan.profile === undefined) return;
   const p = plan.profile;
@@ -122,13 +137,18 @@ export function assessModels(plan, result, comparisons) {
     const costPerPass = test.passes ? test.usd / test.passes : null;
     const controlCost = base.passes ? base.usd / base.passes : null;
     const c = plan.criteria;
+    const extraUsdPerAttempt = (test.usd - base.usd) / test.size;
+    const extraMeanMs = test.meanMs === undefined ? null : test.meanMs - base.meanMs;
     const reasons = [];
     if (!c) reasons.push('no registered thresholds');
     else {
       if (validGains - test.losses < c.minNetGains) reasons.push('net gains');
       if (improvedTasks < c.minImprovedTasks) reasons.push('distinct improved tasks');
       if (test.losses > c.maxLosses) reasons.push('regressions');
-      if (costPerPass === null || controlCost === null || costPerPass > controlCost * c.maxCostPerPassRatio) {
+      if (c.maxExtraUsdPerAttempt !== undefined) {
+        if (extraUsdPerAttempt > c.maxExtraUsdPerAttempt + 1e-12) reasons.push('extra cost per attempt');
+        if (extraMeanMs === null || extraMeanMs > c.maxExtraMeanMs) reasons.push('extra mean time');
+      } else if (costPerPass === null || controlCost === null || costPerPass > controlCost * c.maxCostPerPassRatio) {
         reasons.push('cost per pass');
       }
     }
@@ -143,6 +163,8 @@ export function assessModels(plan, result, comparisons) {
       gains: test.gains, validGains, losses: test.losses, improvedTasks,
       controlPasses: base.passes, passes: test.passes, cutoffs: test.cutoffs, invalid: test.invalid,
       ...(test.meanMs !== undefined ? { meanMs: test.meanMs, controlMeanMs: base.meanMs } : {}),
+      ...(c?.maxExtraUsdPerAttempt !== undefined ? {extraUsdPerAttempt, extraMeanMs,
+        usdPerAdditionalPass: test.passes > base.passes ? (test.usd - base.usd) / (test.passes - base.passes) : null} : {}),
       costPerPass, controlCost, interaction: interaction(plan, rows), status, reasons,
       decision: verdict?.decision ?? result.decision };
   });

@@ -1,0 +1,453 @@
+{
+  "planHash": "3f8a8b9f0ce581498e1d3c5858cf26909ca78e2c9046b38f14b2b34ba86075cc",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "allFloor",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.002237188,
+      "elapsedMs": 24364
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "allLow",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.004434514,
+      "elapsedMs": 36908
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shortFloor",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.001922796,
+      "elapsedMs": 21204
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "shortLow",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.00352647,
+      "elapsedMs": 31387
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "allFloor",
+      "marks": "FPFPFFFFFPFFFFFFFF",
+      "usd": 0.000143168,
+      "elapsedMs": 26482
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "allLow",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.002337012,
+      "elapsedMs": 117116
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shortFloor",
+      "marks": "PPPFPFPFFFPFFFFFPP",
+      "usd": 0.000114783,
+      "elapsedMs": 32562
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shortLow",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.0019207065,
+      "elapsedMs": 106064
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "allFloor",
+      "marks": "FPIIIIFPFFFIFFFFFF",
+      "usd": 0.0008469972,
+      "elapsedMs": 37686
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "allLow",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.0015512544,
+      "elapsedMs": 69604
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shortFloor",
+      "marks": "FPFFFIFPFFFFFPFFFF",
+      "usd": 0.0002411757,
+      "elapsedMs": 13331
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shortLow",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.0011788677,
+      "elapsedMs": 53111
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "allFloor",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0.001073976,
+      "elapsedMs": 36747
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "allLow",
+      "marks": "PPPPPPPFPPPPPPPPPP",
+      "usd": 0.000891936,
+      "elapsedMs": 30595
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shortFloor",
+      "marks": "PPPPPFPPPPPFPFPFPP",
+      "usd": 0.000717444,
+      "elapsedMs": 25159
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shortLow",
+      "marks": "PPPPPFPFPFPFPFPFPF",
+      "usd": 0.000697644,
+      "elapsedMs": 28823
+    }
+  ],
+  "offsets": {
+    "meta/muse-ember-1.1": {
+      "totals": {
+        "allFloor": {
+          "input": 3694,
+          "output": 5856,
+          "tokens": 9550,
+          "usd": 0.002237188,
+          "elapsedMs": 24364,
+          "passes": 18
+        },
+        "allLow": {
+          "input": 3694,
+          "output": 12089,
+          "tokens": 15783,
+          "usd": 0.004434514,
+          "elapsedMs": 36908,
+          "passes": 18
+        },
+        "shortFloor": {
+          "input": 2890,
+          "output": 5096,
+          "tokens": 7986,
+          "usd": 0.001922796,
+          "elapsedMs": 21204,
+          "passes": 18
+        },
+        "shortLow": {
+          "input": 2890,
+          "output": 9723,
+          "tokens": 12613,
+          "usd": 0.00352647,
+          "elapsedMs": 31387,
+          "passes": 18
+        }
+      },
+      "firstChange": {
+        "input": 0,
+        "output": 6233,
+        "tokens": 6233,
+        "usd": 0.0021973259999999994,
+        "elapsedMs": 12544,
+        "passes": 0
+      },
+      "secondChange": {
+        "input": -804,
+        "output": -760,
+        "tokens": -1564,
+        "usd": -0.00031439200000000014,
+        "elapsedMs": -3160,
+        "passes": 0
+      },
+      "secondGivenFirst": {
+        "input": -804,
+        "output": -2366,
+        "tokens": -3170,
+        "usd": -0.0009080439999999998,
+        "elapsedMs": -5521,
+        "passes": 0
+      },
+      "net": {
+        "input": -804,
+        "output": 3867,
+        "tokens": 3063,
+        "usd": 0.0012892819999999997,
+        "elapsedMs": 7023,
+        "passes": 0
+      }
+    },
+    "tencent/hy4.1-flash": {
+      "totals": {
+        "allFloor": {
+          "input": 3946,
+          "output": 36,
+          "tokens": 3982,
+          "usd": 0.000143168,
+          "elapsedMs": 26482,
+          "passes": 3
+        },
+        "allLow": {
+          "input": 3892,
+          "output": 15664,
+          "tokens": 19556,
+          "usd": 0.002337012,
+          "elapsedMs": 117116,
+          "passes": 18
+        },
+        "shortFloor": {
+          "input": 3135,
+          "output": 36,
+          "tokens": 3171,
+          "usd": 0.000114783,
+          "elapsedMs": 32562,
+          "passes": 8
+        },
+        "shortLow": {
+          "input": 3081,
+          "output": 12903,
+          "tokens": 15984,
+          "usd": 0.0019207065,
+          "elapsedMs": 106064,
+          "passes": 18
+        }
+      },
+      "firstChange": {
+        "input": -54,
+        "output": 15628,
+        "tokens": 15574,
+        "usd": 0.002193844,
+        "elapsedMs": 90634,
+        "passes": 15
+      },
+      "secondChange": {
+        "input": -811,
+        "output": 0,
+        "tokens": -811,
+        "usd": -0.000028384999999999993,
+        "elapsedMs": 6080,
+        "passes": 5
+      },
+      "secondGivenFirst": {
+        "input": -811,
+        "output": -2761,
+        "tokens": -3572,
+        "usd": -0.0004163054999999998,
+        "elapsedMs": -11052,
+        "passes": 0
+      },
+      "net": {
+        "input": -865,
+        "output": 12867,
+        "tokens": 12002,
+        "usd": 0.0017775385000000001,
+        "elapsedMs": 79582,
+        "passes": 15
+      }
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "totals": {
+        "allFloor": {
+          "input": 3604,
+          "output": 2956,
+          "tokens": 6560,
+          "usd": 0.0008469972,
+          "elapsedMs": 37686,
+          "passes": 2
+        },
+        "allLow": {
+          "input": 4072,
+          "output": 6046,
+          "tokens": 10118,
+          "usd": 0.0015512544,
+          "elapsedMs": 69604,
+          "passes": 18
+        },
+        "shortFloor": {
+          "input": 2793,
+          "output": 400,
+          "tokens": 3193,
+          "usd": 0.0002411757,
+          "elapsedMs": 13331,
+          "passes": 3
+        },
+        "shortLow": {
+          "input": 3261,
+          "output": 4553,
+          "tokens": 7814,
+          "usd": 0.0011788677,
+          "elapsedMs": 53111,
+          "passes": 18
+        }
+      },
+      "firstChange": {
+        "input": 468,
+        "output": 3090,
+        "tokens": 3558,
+        "usd": 0.0007042572000000001,
+        "elapsedMs": 31918,
+        "passes": 16
+      },
+      "secondChange": {
+        "input": -811,
+        "output": -2556,
+        "tokens": -3367,
+        "usd": -0.0006058215,
+        "elapsedMs": -24355,
+        "passes": 1
+      },
+      "secondGivenFirst": {
+        "input": -811,
+        "output": -1493,
+        "tokens": -2304,
+        "usd": -0.0003723867000000002,
+        "elapsedMs": -16493,
+        "passes": 0
+      },
+      "net": {
+        "input": -343,
+        "output": 1597,
+        "tokens": 1254,
+        "usd": 0.0003318704999999999,
+        "elapsedMs": 15425,
+        "passes": 16
+      }
+    },
+    "mistralai/mistral-5-nano": {
+      "totals": {
+        "allFloor": {
+          "input": 3788,
+          "output": 7624,
+          "tokens": 11412,
+          "usd": 0.001073976,
+          "elapsedMs": 36747,
+          "passes": 18
+        },
+        "allLow": {
+          "input": 3788,
+          "output": 6107,
+          "tokens": 9895,
+          "usd": 0.000891936,
+          "elapsedMs": 30595,
+          "passes": 17
+        },
+        "shortFloor": {
+          "input": 2982,
+          "output": 4935,
+          "tokens": 7917,
+          "usd": 0.000717444,
+          "elapsedMs": 25159,
+          "passes": 14
+        },
+        "shortLow": {
+          "input": 2982,
+          "output": 4770,
+          "tokens": 7752,
+          "usd": 0.000697644,
+          "elapsedMs": 28823,
+          "passes": 11
+        }
+      },
+      "firstChange": {
+        "input": 0,
+        "output": -1517,
+        "tokens": -1517,
+        "usd": -0.00018203999999999996,
+        "elapsedMs": -6152,
+        "passes": -1
+      },
+      "secondChange": {
+        "input": -806,
+        "output": -2689,
+        "tokens": -3495,
+        "usd": -0.0003565319999999999,
+        "elapsedMs": -11588,
+        "passes": -4
+      },
+      "secondGivenFirst": {
+        "input": -806,
+        "output": -1337,
+        "tokens": -2143,
+        "usd": -0.000194292,
+        "elapsedMs": -1772,
+        "passes": -6
+      },
+      "net": {
+        "input": -806,
+        "output": -2854,
+        "tokens": -3660,
+        "usd": -0.00037633199999999995,
+        "elapsedMs": -7924,
+        "passes": -7
+      }
+    }
+  },
+  "observationsHash": "129f02e580d4341457a002ea3f9b5da80986c2cca1db5e67caa6d898a7fb2456",
+  "finding": "The combined review qualified for replication on 2 of four routes.",
+  "next": "Check whether savings persist with natural candidate lists and end-to-end timing.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "reasons": [
+        "net gains",
+        "distinct improved tasks"
+      ],
+      "missedClean": [],
+      "lostVsReasoning": [],
+      "lostVsFiltering": [],
+      "finding": "Combined changed passes from 18 to 18 of 18. Net token change was 3063.",
+      "next": "Inspect the two single changes before spending more on this combination."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "reasons": [],
+      "missedClean": [],
+      "lostVsReasoning": [],
+      "lostVsFiltering": [],
+      "finding": "Combined changed passes from 3 to 18 of 18. Net token change was 12002.",
+      "next": "Replicate on independently graded reviews with natural proposals."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "reasons": [],
+      "missedClean": [],
+      "lostVsReasoning": [],
+      "lostVsFiltering": [],
+      "finding": "Combined changed passes from 2 to 18 of 18. Net token change was 1254.",
+      "next": "Replicate on independently graded reviews with natural proposals."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "reasons": [
+        "net gains",
+        "distinct improved tasks",
+        "regressions",
+        "fewer than 16 passes",
+        "lost passes against a single change"
+      ],
+      "missedClean": [],
+      "lostVsReasoning": [
+        "queue-dispatch-buggy",
+        "range-bin-buggy",
+        "range-blocks-buggy",
+        "string-subject-buggy",
+        "string-erase-buggy",
+        "string-packets-buggy"
+      ],
+      "lostVsFiltering": [
+        "range-window-buggy",
+        "range-bin-buggy",
+        "string-packets-buggy"
+      ],
+      "finding": "Combined changed passes from 18 to 11 of 18. Net token change was -3660.",
+      "next": "Inspect the two single changes before spending more on this combination."
+    }
+  }
+}

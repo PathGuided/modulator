@@ -1,6 +1,23 @@
 # When does less reasoning help a coding agent?
 
-**Replicate minimal reasoning on Ember for both workloads and on Nano for short declaration edits at 1,536 tokens.** The [model and task report](../../trials/effort.md) gives the decisions and costs for each route. All improvements in pass count came from completing more responses. Disabling reasoning lost many correct review decisions.
+**Replicate low reasoning with shorter review prompts on HY and DeepSeek.** Earlier trials also support replicating minimal reasoning on Ember for both workloads and on Nano for declaration edits at 1,536 tokens. See the [model and task report](../../trials/effort.md).
+
+## Can a shorter prompt pay for more reasoning?
+
+Partially. Low reasoning alone reached 18/18 on HY and DeepSeek. Removing predictions already satisfied by the implementation preserved both scores. It saved 3,572 of the extra 15,574 tokens on HY (23%) and 2,304 of the extra 3,558 on DeepSeek (65%). Both combinations still cost more than the original. The [registered rule](trials/combined/plan.json) allows that increase for a meaningful quality gain.
+
+The [four-arm comparison](trials/combined/result.json) starts with all six examples at the lowest supported effort. The two single changes are low reasoning and showing only the three disagreements. The last three columns compare both changes together against the original. Dollar and time differences are means per review.
+
+| Route | Original | Low alone | Filter alone | Both | Net tokens over 18 | Extra USD | Extra seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HY4.1 Flash | 3 | 18 | 8 | 18 | +12,002 | +0.00009875 | +4.42 |
+| DeepSeek V4.1 Flash 1214 | 2 | 18 | 3 | 18 | +1,254 | +0.00001844 | +0.86 |
+| Ember 1.1 | 18 | 18 | 18 | 18 | +3,063 | +0.00007163 | +0.39 |
+| Mistral 5 Nano | 18 | 17 | 14 | 11 | −3,660 | −0.00002091 | −0.44 |
+
+HY corrected 15 wrong verdicts. DeepSeek corrected 11 and recovered five invalid responses. Those five long responses inflate the original token count. As a post hoc sensitivity check, the 13 reviews with valid original replies used 2,575 tokens originally, 6,695 with low reasoning and 5,249 with both changes. That gives a 35% offset on this selected subset. All 18 count toward the decision. Ember already passed every review. Nano saved tokens but missed seven faulty implementations that the original caught. Hold the combination on those two routes.
+
+Nine new contracts contributed one clean and one faulty review each. The 288 calls cost $0.02384. The response cap was 1,536 tokens throughout. Timing includes network and concurrent provider load, excluding setup and grading. The examples were constructed and each condition had one draw. The paired intervals treat the two implementations of a contract as separate tasks even though they share inputs. Replication should use natural proposals and measure whole sessions.
 
 ## Comparing tasks at the same allowance
 
@@ -8,7 +25,7 @@ The [declaration study](trials/declarations/result.json) repeats [twelve public 
 
 The [larger allowance study](trials/headroom/result.json) repeats the declaration comparison at 3,072 tokens on the two routes that recovered every cutoff. Nano passed every task at both settings there. Its minimal calls used 9,864 reported reasoning tokens in total against 8,504 for low. A lower requested level can consume more tokens.
 
-Run `node research/interventions/reasoning-exit/replay.mjs` from the repository root to check all five scorecards. Replay reconstructs requests, checks normalized compiler outcomes and regrades retained review digits for the three new trials. Raw source replies are omitted.
+Run `node research/interventions/reasoning-exit/replay.mjs` from the repository root to check all six scorecards. Replay reconstructs requests, checks normalized compiler outcomes and regrades retained review digits for the four most recent trials. Raw source replies are omitted.
 
 ## Earlier studies on routes supporting reasoning off
 

@@ -339,3 +339,28 @@ test('Repeating one task cannot produce an interval across tasks', () => {
   const [row] = assessModels(plan, result, summarize(plan, result));
   assert.deepEqual([row.passRateDelta, row.low95, row.high95], [0.5, null, null]);
 });
+
+test('A more accurate combination can spend more only within both registered allowances', () => {
+  const {plan, result} = entry();
+  delete plan.criteria.maxCostPerPassRatio;
+  Object.assign(plan.criteria, {maxExtraUsdPerAttempt: 0.05, maxExtraMeanMs: 500});
+  result.planHash = digest(plan);
+  result.scores[1].usd = 0.30;
+  assert.throws(() => summarize(plan, result), /extra mean time/);
+  for (const row of result.scores) row.elapsedMs = 4000;
+  result.scores[1].elapsedMs = 6000;
+  const [row] = assessModels(plan, result, summarize(plan, result));
+  assert.equal(row.status, 'promising');
+  assert.equal(row.extraMeanMs, 500);
+  assert.ok(Math.abs(row.usdPerAdditionalPass - 0.1) < 1e-12);
+  result.scores[1].elapsedMs++;
+  assert.throws(() => summarize(plan, result), /extra mean time/);
+  result.scores[1].elapsedMs--;
+  result.scores[1].usd += 0.001;
+  assert.throws(() => summarize(plan, result), /extra cost per attempt/);
+  result.scores[1].usd = 0.01;
+  result.scores[0].marks = 'CPIP';
+  assert.throws(() => summarize(plan, result), /net gains/);
+  plan.criteria.maxCostPerPassRatio = 1.1;
+  assert.throws(() => assignments(plan), /criteria/);
+});

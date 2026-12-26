@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assignments, score } from './paired.mjs';
+import { measureOffsets } from './offsets.mjs';
 import { checkRetained, summarize } from './registry.mjs';
 
 function fixture() {
@@ -102,4 +103,24 @@ test('retaining a block requires a recorded stop and the same full design', () =
   assert.throws(() => checkRetained({ ...subset, arms }, original, stopped), /Changed trial/);
   assert.throws(() => checkRetained({ ...subset, seed: subset.seed + 1 }, original, stopped), /Changed trial/);
   assert.throws(() => checkRetained(subset, { ...original, seed: original.seed + 1 }, stopped), /interrupted source/);
+});
+
+test('The measured combination can reverse token savings from a change in isolation', () => {
+  const {plan} = fixture();
+  plan.arms = {base:'Original', first:'Reasoning', second:'Filter', both:'Combined'};
+  plan.primary = ['base','both'];
+  const {jobs, planHash} = assignments(plan);
+  const outcomes = jobs.map(job => ({
+    ...job, usd: 0.001, elapsedMs: 4, mark: job.task === 'go-current' ? 'P' : 'C',
+    call: {input: ['both','second'].includes(job.arm) ? 5 : 10,
+      output: {base:2, first:10, second:2, both:20}[job.arm], reasoningTokens:1},
+  }));
+  const measure = () => measureOffsets(plan, {planHash, date:'2026-12-26', outcomes}, 'first', 'second');
+  const report = measure().offsets[plan.models[0]];
+  assert.equal(report.secondChange.tokens, -20);
+  assert.equal(report.secondGivenFirst.tokens, 20);
+  assert.equal(report.net.tokens, 52);
+  assert.equal(report.totals.both.passes, 2);
+  delete outcomes[0].call.output;
+  assert.throws(measure, /token counts/);
 });
