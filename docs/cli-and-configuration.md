@@ -48,7 +48,7 @@ modulator replay docs/pg17-sysver/index.html --run vanilla-1 --verify-determinis
 ```sh
 modulator witness --spec spec.md                                   # uncommitted changes
 modulator witness --prompt "Return 0 for an empty list" --model provider/model-a,other-provider/model-b
-modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)" --json > witness.json
+modulator witness --spec spec.md --base "$(git merge-base origin/main HEAD)" --json > /tmp/witness.json
 modulator witness --spec spec.md --save-probes /tmp/probes         # keep the failing probes
 ```
 
@@ -60,7 +60,7 @@ modulator witness --spec spec.md --save-probes /tmp/probes         # keep the fa
 | `--cwd <dir>` | A directory in the checkout. The check always covers the whole repository. `--spec` and `--save-probes` stay relative to the current directory. |
 | `--timeout-ms <ms>` | Time limit for the whole check. Without it, each model's search has [the usual limit](#cross-harness-settings) of ten minutes. |
 | `--save-probes <dir>` | Keep the failing probes in this directory, which must be outside the checkout. Existing files stay. If the report names a path in the repository for a probe, copy it there before you run its command. |
-| `--json` | Print one JSON object on stdout: `ok`, `status` (`pass`, `fail`, `no-change` or `error`), `root`, `base_sha`, `models`, `checks`, `witnesses`, `cost_usd` and `elapsed_ms`, with `saved_probes` and `error` if they apply. `cost_usd` is `null` if a cost is not known. Wrong option names are reported on stderr only. |
+| `--json` | Print one JSON object on stdout: `ok`, `status` (`pass`, `fail`, `no-change` or `error`), `root`, `base_sha`, `models`, `checks`, `witnesses`, `cost_usd` and `elapsed_ms`, with `saved_probes` and `error` if they apply. `cost_usd` is `null` if a cost is not known. Wrong option names are reported on stderr only. Save the output outside the checkout or in a file that Git ignores. The shell creates the file before the check starts, so a new file in the checkout counts as a change and can start a billed check. |
 
 **Models.** The first of these that is set decides: `--model`, `MODULATOR_WITNESS`, `witness_models` in [your own config](#your-own-defaults-for-pi), then `auto`. `auto` takes a model from a provider that has a credential in Pi's configuration or the environment, and prints its name. It does not know which model made the change, so name one of another family if you can. `self` is an error, because there is no build model.
 
