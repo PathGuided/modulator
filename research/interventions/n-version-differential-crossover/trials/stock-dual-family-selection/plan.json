@@ -1,0 +1,39 @@
+{
+  "id": "stock-dual-family-selection",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Aerospace N-version programming (differential testing) and evolutionary crossover",
+  "mechanism": "Place two independent cross-family stock builds side-by-side, synthesize executable separating probes, select the lower-failure build, and surgically repair remaining failing probes with a deterministic revert guard.",
+  "hypothesis": "Differential selection captures >= 5/6 oracle union on multi-stack development tasks (0 regressions on mutual passes), and crossover surpasses single-build cross-family witnesses.",
+  "trigger": "Post-build arbitration over paired vanilla stock builds from two model families.",
+  "arms": {
+    "stock-hy41": "Frozen vanilla Pi build by openrouter-tencent/tencent/hy4.1-flash (baseline A).",
+    "stock-ember": "Frozen vanilla Pi build by openrouter-meta/meta/muse-ember-1.1 (baseline B).",
+    "nversion-select": "Zero-edit selection between stock-hy41 and stock-ember via dual-family differential cross-assay matrix.",
+    "nversion-crossover": "nversion-select winner followed by targeted repair of remaining confirmed probes with deterministic non-regression revert guard."
+  },
+  "primary": [
+    "stock-hy41",
+    "nversion-crossover"
+  ],
+  "tasks": [
+    "dev-ts-1",
+    "dev-ts-2",
+    "dev-js-1",
+    "dev-js-2",
+    "dev-js-3",
+    "dev-ex-1",
+    "oss-go-large-1"
+  ],
+  "models": [
+    "cross-family-hy41-ember"
+  ],
+  "repeats": 1,
+  "seed": 2026122524,
+  "settings": "OpenRouter Tencent (hy4.1-flash) and Meta (muse-ember-1.1) routes, high reasoning, up to 4 probes per judge family, offline Node/Elixir/Go cross-assay matrix.",
+  "budgetUsd": 0.6,
+  "source": "Post-build arbitration over paired frozen stock builds on 6 multi-stack development tasks (oracle union 5/6) plus 1 large Go OSS compound task (7 scored pairs; 2 additional Go/Rust pairs skipped due to patch filename mismatch after M8 6/6 already missed the advance bar).",
+  "outcome": "Independent offline acceptance grader pass (P), behavioral failure (F), or build cutoff (C).",
+  "decision": "Advance if nversion-select achieves >= 5/6 on the 6 development tasks with zero regressions on mutual passes, or nversion-crossover reaches 6/6; retire otherwise.",
+  "limits": "Evaluates post-hoc arbitration cost only (usd: 0 for frozen baseline builds; underlying dual-family build cost doubles base spend). Side-by-side comparison invited spurious probes against legitimate implementation differences."
+}
