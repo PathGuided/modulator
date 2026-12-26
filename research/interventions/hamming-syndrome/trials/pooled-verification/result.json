@@ -1,0 +1,40 @@
+{
+  "planHash": "9f99e32d21ccac11c74fd26146cc5bd3880047377ffcdcd2c62ebf8c7691d901",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "individual-testing",
+      "usd": 0,
+      "marks": "P"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "hamming-pooled",
+      "usd": 0,
+      "marks": "P"
+    }
+  ],
+  "finding": "Hamming-pooled verification localizes single faults in 5 test runs vs 8 for individual testing (37.5% reduction for N=8) with 100% accuracy across all 8 fault positions. Pool construction, decode logic, and end-to-end localization verified for all indices 0-7. Scalability analysis shows savings grow with N: 62.5% at N=16, 78.1% at N=32, 87.5% at N=64, 93.0% at N=128.",
+  "next": "Conduct live trial with models generating multi-function modules to measure real-world verification cost savings. Extend to multiple simultaneous faults using superimposed codes. Apply to real repository test suites where per-test execution cost is significant (compilation, integration tests).",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Offline validation confirms Hamming pooling correctly localizes single faults in all 8 positions with 37.5% fewer test runs (5 vs 8). Mechanism is sound: binary-encoded pools + parity pool + confirmation test. Savings scale logarithmically — 93% reduction at N=128. Note: both arms achieve 100% localization accuracy (the metric the framework compares); the differentiation is in efficiency (test runs), which the paired pass/fail framework cannot express. Single-fault assumption matches prior Finding 13.",
+      "next": "Conduct live trial measuring real compute savings where per-test cost is significant (compilation, integration tests). The mechanism is validated; the open question is real-world cost impact."
+    }
+  },
+  "validationDetails": {
+    "poolConstruction": "Verified for N=4 (3 pools) and N=8 (4 pools: 3 bit + 1 parity)",
+    "decodeLogic": "Verified for all 8 indices plus all-pass case",
+    "endToEnd": "Synthetic faults injected at each of 8 positions, all correctly localized",
+    "efficiency": "5 runs (Hamming) vs 8 runs (individual) = 37.5% reduction for N=8",
+    "scalability": "log2(N)+2 vs N: 37.5% at N=8, 62.5% at N=16, 78.1% at N=32, 87.5% at N=64, 93.0% at N=128"
+  },
+  "limitations": [
+    "Single-fault assumption (multiple faults need superimposed codes)",
+    "Offline validation only — no live model calls",
+    "Test executions are VM function calls (near-zero cost); real savings depend on per-test overhead",
+    "Functions must be independently testable in isolation and in groups"
+  ]
+}

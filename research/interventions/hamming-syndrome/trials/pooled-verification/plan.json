@@ -1,0 +1,37 @@
+{
+  "id": "pooled-verification",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Coding theory — Hamming codes and non-adaptive group testing (Dorfman 1943) applied to host-side fault localization",
+  "mechanism": "Binary-encoded pooled verification: assign each of N independently testable functions a unique binary index. Create ceil(log2(N)) pools where pool k contains functions whose k-th bit is set. Run each pool as a single test. The pass/fail pattern across pools directly encodes the faulty function's index. Single-fault assumption matches prior Finding 13 (most failures are one requirement implemented wrongly).",
+  "hypothesis": "Hamming-pooled verification localizes a single fault in ceil(log2(N))+1 test runs instead of N, reducing host-side verification compute by 50%+ for N=8 while maintaining 100% localization accuracy under the single-fault assumption.",
+  "trigger": "Host-side verification of a multi-function module where exactly one function contains a subtle bug.",
+  "arms": {
+    "individual-testing": "Test each of the 8 functions independently. 8 test runs. Baseline.",
+    "hamming-pooled": "Run 3 binary-encoded pool tests + 1 confirmation test. 4 test runs. Candidate."
+  },
+  "primary": [
+    "individual-testing",
+    "hamming-pooled"
+  ],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.0
+  },
+  "tasks": [
+    "string-utils-eight-functions"
+  ],
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 0,
+  "settings": "Offline deterministic validation. No model calls. Synthetic buggy modules created by injecting faults into the oracle at each of 8 positions. Measures: test runs needed, localization accuracy, false positive/negative rates.",
+  "budgetUsd": 0,
+  "source": "From main at 347542cf. Original 8-function string utility module with oracle implementation. Hamming pooling logic in services.mjs. Verified by check.mjs.",
+  "outcome": "For each of 8 fault positions: individual testing uses 8 runs and identifies the fault. Hamming pooled uses <=4 runs (3 pools + 1 confirm) and decodes the correct index. Success = correct localization with fewer test runs.",
+  "decision": "Advance if Hamming pooled achieves 100% localization accuracy with >=50% fewer test runs than individual testing across all 8 fault positions. Retire if any fault position is mislocalized or if test run savings are <50%.",
+  "limits": "Single-fault assumption (multiple simultaneous faults require more complex pool designs). Offline deterministic validation only — no live model calls. Test executions are VM function calls (near-zero cost); real-world savings depend on test execution cost (compilation, integration tests, etc.). N=8 functions; larger N gives greater savings (log2(N) vs N)."
+}
