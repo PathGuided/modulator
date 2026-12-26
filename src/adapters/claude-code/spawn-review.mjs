@@ -8,6 +8,7 @@ import { createIsolatedWorkspace, runIsolatedReview } from '../pi/isolated-revie
 import { runGit } from '../pi/observations.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
 import { parseReviewVerdict } from '../pi/spawn-review.mjs';
+import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 
 export { createIsolatedWorkspace };
 
@@ -158,6 +159,7 @@ export function buildReviewPrompt({ task, workspacePath, omittedLinks = [] }) {
       ? 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.'
       : 'The user\'s request is not known. Judge whether the change is correct and what it breaks.',
     'Read the changed files and the code that calls them before you decide. The diff does not show the content of new files (`??`), so read those. Report only problems that you confirmed in the code, with the file, the line and the evidence.',
+    REVIEW_AUDIT_GUIDE,
     'Severity: `blocking` for a defect that must be fixed before the work is done, `minor` for a smaller defect, `advisory` for a suggestion. Use verdict `needs-fix` only with at least one blocking finding.',
     'Your final answer must be only this JSON object: {"verdict":"pass" or "needs-fix","findings":[{"severity":"blocking","summary":"...","file":"path","line":1,"evidence":"..."}],"summary":"..."}',
     omittedLinks.length &&
