@@ -879,7 +879,7 @@ export function resolvePacks(packInputs, options = {}) {
     if (existing) {
       existing.disabled = true;
       existing.disabledBy = disabledSource;
-      existing.disabledReason = `explicitly disabled via ${disabledSource}`;
+      existing.disabledReason = (disabledSource === 'adapter' && options.builtInRules?.[targetId]) || `explicitly disabled via ${disabledSource}`;
     } else {
       explain.push({
         rule_id: targetId,

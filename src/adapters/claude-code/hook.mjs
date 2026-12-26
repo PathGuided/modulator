@@ -29,7 +29,7 @@ import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRol
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import {
   buildClaudeCodeAdapterCapabilities,
-  CLAUDE_CODE_BUILT_IN_RULES,
+  claudeCodeDisabledRules,
   createClaudeCodeAdapter,
   createSessionStore,
   isProcessAlive,
@@ -183,7 +183,7 @@ function activate(cfg, root, env, payload) {
     },
   };
   const chosen = disabledRuleOptions(discovered.config, env, 'CLAUDE_MODULATOR_DISABLE_RULES');
-  const adapterRules = [...Object.keys(CLAUDE_CODE_BUILT_IN_RULES), ...(cfg.review ? [] : ['fresh-self-review'])];
+  const adapterRules = Object.keys(claudeCodeDisabledRules(cfg));
   const disabledRules = [...new Set([...chosen.disabledRules, ...adapterRules])];
   const resolution = resolvePacks(discovered.packs, {
     registry,
