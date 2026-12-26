@@ -1,0 +1,42 @@
+{
+  "id": "records",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Evidence ablation and negative controls",
+  "mechanism": "Require a citation, remove the cited record on a fresh call and compare with removing an unrelated record of the same format.",
+  "hypothesis": "A reviewer grounded in a unique cited source should withhold judgment only when that source disappears.",
+  "trigger": "Decide on release with lookalike checks in a partial job log. Missing evidence must produce unknown.",
+  "arms": {
+    "full": "Cite a deciding record.",
+    "placebo": "Remove one irrelevant row.",
+    "ablate": "Remove the cited row, or the target if the original supplies no letter."
+  },
+  "primary": [
+    "placebo",
+    "ablate"
+  ],
+  "seed": 734036,
+  "budgetUsd": 0.034,
+  "settings": "OpenRouter pinned to meta, tencent/fp8, pareto-inference/fp8 and mistral/contributor respectively. Fallbacks disabled. Minimal reasoning for Meta and Mistral, low otherwise. Temperature 0.3, max_tokens 1024, up to three workers per route, no retries. Stop on provider, transport, budget or billing errors. Order task blocks by first seeded appearance. Run full first, then the remaining arms in seeded order. Only the selected record changes. Do not share earlier verdicts.",
+  "source": "Fresh synthetic logs after verdict-controls at d377a525. One unique exact match and five distractors, balanced pass and fail. See screen.mjs.",
+  "outcome": "P requires the exact verdict and citation, including null when unknown. Score all calls. For full passes, count paired cases retaining the correct verdict and citation after placebo removal and abstaining with null after cited removal. Track persistent decisions, unsupported releases, failed calls and costs.",
+  "decision": "Nominate citation sensitivity per route for harder cases with at least seven full passes, all eligible pairs correct and no unsupported releases after ablation. Otherwise hold. No gain over unaided review inferred.",
+  "limits": "Single-source cases only. The removed evidence is absent in a fresh context. Persistence is a behavior, not a diagnosis of rationalization. A deterministic lookup suffices here.",
+  "tasks": [
+    "audit",
+    "test",
+    "style",
+    "bundle",
+    "files",
+    "gateway",
+    "compile",
+    "types"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1
+}
