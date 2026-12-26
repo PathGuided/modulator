@@ -8,4 +8,8 @@ After the build session ends, a second session of the same model starts in the r
 
 The prediction is that more rejected builds become accepted than with the requirement review. The possible harms are a repair that breaks behavior that worked, tests that encode a wrong reading of the specification, and the cost of a second session on builds that were already accepted.
 
-A narrower form was tried first on one task: a second session told only about failed writes and killed processes repaired the targeted hidden check on most builds, with or without a fault-injection tool. Those trials are recorded under the fault sweep idea.
+A narrower form was tried first on one task: a second session told only about failed writes and killed processes repaired the targeted hidden check on most builds, with or without a fault-injection tool. Those trials are recorded under the [fault sweep](../fault-sweep/README.md) idea.
+
+## Result
+
+Guide words repaired no more builds than the plain review on either model: [Muse Ember 1.1](trials/second-pass-ember/result.json) two of six against three, [HY4.1 Flash](trials/second-pass-hy41/result.json) one of eight against one. Eight builds that were already accepted stayed accepted. By the rule set in the plans the idea is retired as tested. The builds that neither second pass repaired still failed the hidden check they failed before; on `dev-js-1` that check is where two rules of the specification meet.

@@ -1,0 +1,27 @@
+{
+  "planHash": "a754457f5aca53d4306a5cd93e33f63304a712faaf4beb9acc1f3d541998a48b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "review",
+      "marks": "FFFFFPFF",
+      "usd": 0.1753
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "guide-words",
+      "marks": "FFFFPFFF",
+      "usd": 0.1473
+    }
+  ],
+  "byModel": {
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Each arm turned one of eight rejected builds into an accepted one, a different `dev-js-3` build in each arm. The other seven stayed rejected on the hidden check they failed before, in both arms. Neither arm added a failing check. Six of the 16 sessions hit the 15-minute limit, two of them without changing the build. Guide-word sessions cost $0.018 each against $0.022. Four of four builds that were accepted before stayed accepted after a guide-word session; those sessions cost $0.09 more.",
+      "next": "Neither second pass helps this model on these builds. Do not spend a second session of this model on a general review."
+    }
+  },
+  "finding": "A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by requirement, so by the rule set beforehand it is retired.",
+  "next": "The builds that neither second pass repairs fail at interactions between rules. Test checks that cross two rules."
+}
