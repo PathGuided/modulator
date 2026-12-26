@@ -1,7 +1,7 @@
 {
   "planHash": "c4806f9a69cf2d63c4e3ff8c757dd3ff5cd16393d969f96c54a18435933c4128",
   "date": "2026-12-26",
-  "finding": "Across 12 stateful candidate builds (9 1-way-green collision-buggy C0 builds + 3 oracle-valid C0 controls; 144 paired assignments / 225 live API calls, $0.102665 total), both 1-call static-self-repair ($0.015893) and 2-call freeform-executable-witness ($0.042364, 36/36 buggy-build recall) hit 47/48 (97.9%) full-oracle passes, leaving zero task-pass headroom over freeform witness while preserving 100% (36/36) of valid C0 controls across all three arms. Pairwise t=2 witness targeting improved counterexample precision on HY4.1 Flash (cutting false-alarm probes from 11 to 5 and lifting precision from 57.7% to 77.3% at 11/12 passes) and reduced valid-control false triggers from 6/12 to 4/12 panel-wide, but incurred 1 loss each on Muse Ember (Markdown bullets emitted inside the ```js fence dropped 3 valid probes on kafka-consumer-rebalance) and DeepSeek V4.1 Flash (an over-aggressive false-alarm t=2 probe threw on C0, bypassed C0-only VM filtering, and misled Call 2 repair from 140/140 to 139/140).",
+  "finding": "Across 12 stateful candidate builds (9 1-way-green collision-buggy C0 builds + 3 oracle-valid C0 controls; 144 paired assignments / 225 live API calls, $0.102665 total), both 1-call static-self-repair ($0.015893) and freeform-executable-witness ($0.042364) hit 47/48 (97.9%) full-oracle passes, and all three arms preserved every valid control (36/36). Freeform probes triggered repair on 36/36 buggy builds and produced an oracle-confirmed counterexample on 34/36. Pairwise probes triggered on 35/36 and confirmed 33/36. Pairwise t=2 witness targeting improved counterexample precision on HY4.1 Flash (cutting false-alarm probes from 11 to 5 and lifting precision from 57.7% to 77.3% at 11/12 passes) and reduced valid-control false triggers from 6/12 to 4/12 panel-wide, but incurred 1 loss each on Muse Ember (Markdown bullets emitted inside the ```js fence dropped 3 valid probes on kafka-consumer-rebalance) and DeepSeek V4.1 Flash (an over-aggressive false-alarm t=2 probe threw on C0, bypassed C0-only VM filtering, and misled Call 2 repair from 140/140 to 139/140).",
   "next": "Hold pairwise-collision-witness on HY4.1 Flash and Mistral 5 Nano, and retire the single-turn bullet+code prompt variant on Muse Ember and DeepSeek V4.1 Flash. A C0-only sandbox filter drops execution hallucinations (probes that pass on C0) but cannot filter specification-oracle hallucinations (false-alarm probes that throw on both C0 and the true oracle); keep single-module review single-call or evaluate witness targeting only on multi-file repository diffs where 1-call static review fails.",
   "byModel": {
     "meta/muse-ember-1.1": {
@@ -11,7 +11,7 @@
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "pairwise-collision-witness tied freeform-executable-witness and static-self-repair at 11/12 (0 gains / 0 losses, 9/9 buggy-build recall, 3/3 valid controls preserved) while cutting false-alarm probes by more than half (from 11 down to 5) and lifting true counterexamples from 15 to 17 (probe precision 57.7% -> 77.3%); only stripe-subscription-proration remained unsolved across all arms.",
+      "finding": "pairwise-collision-witness tied freeform-executable-witness and static-self-repair at 11/12 (0 gains / 0 losses, both witness arms triggered on 9/9 buggy builds, 3/3 valid controls preserved) while cutting false-alarm probes by more than half (from 11 down to 5) and lifting true counterexamples from 15 to 17 (probe precision 57.7% -> 77.3%); confirmed recall rose from 7/9 to 8/9. Only stripe-subscription-proration remained unsolved across all arms.",
       "next": "Hold on HY4.1 Flash; t=2 collision targeting markedly improves HY4.1 witness probe precision, though 1-call static-self-repair matched 11/12 at 40.6% of witness cost on single-function modules."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
@@ -21,7 +21,7 @@
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "All three arms scored 12/12 (9/9 buggy builds repaired, 3/3 valid controls preserved, 0 cutoffs). pairwise-collision-witness reduced valid-control false triggers from 2/3 to 1/3 (22 vs 23 total calls) but increased false-alarm probes on buggy tasks (4 -> 8) and spend (+21.4%, $0.015572 vs $0.012828; static-self-repair cost $0.003793).",
+      "finding": "All three arms scored 12/12 (9/9 buggy builds repaired, 3/3 valid controls preserved, 0 cutoffs). Both witness arms triggered on 9/9 buggy builds. Confirmed recall fell from 9/9 to 8/9. pairwise-collision-witness reduced valid-control false triggers from 2/3 to 1/3 (22 vs 23 total calls) but increased false-alarm probes across all tasks (4 -> 8) and spend (+21.4%, $0.015572 vs $0.012828; static-self-repair cost $0.003793).",
       "next": "Hold on Mistral 5 Nano; evaluate t=2 witness targeting only on multi-file workspaces where 1-call static review and freeform witness fall below ceiling."
     }
   },

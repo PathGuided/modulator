@@ -11,20 +11,22 @@
 
 ### Paired repair, witness recall & Popperian counterexample precision
 
-| Model (pinned provider) | Arm | Full tasks (`P/12`) | Buggy repaired (`9`) | Valid kept (`3`) | Buggy witness recall | Valid false trigger | True counterexamples | False-alarm probes | API calls | Cost (USD) | Verdict |
+A **trigger** sends a failing probe to the repair call. **Confirmed recall** counts buggy builds with at least one such probe that passes on the reference oracle. Freeform probes triggered on 36/36 buggy builds and confirmed 34/36. Pairwise probes triggered on 35/36 and confirmed 33/36. In each witness arm, two buggy builds went to repair solely on false alarms. Probe counts below include both buggy builds and valid controls.
+
+| Model (pinned provider) | Arm | Full tasks (`P/12`) | Buggy repaired (`9`) | Valid kept (`3`) | Confirmed recall | Valid false trigger | True counterexamples | False-alarm probes | API calls | Cost (USD) | Verdict |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
 | `meta/muse-ember-1.1` (`meta`) | `static-self-repair` | **12/12** | 9/9 | 3/3 | — | — | — | — | 12 | $0.006275 | — |
 | `meta/muse-ember-1.1` (`meta`) | `freeform-executable-witness` | **12/12** | 9/9 | 3/3 | 9/9 | 2/3 | **25** | **3** | 23 | $0.015042 | — |
 | `meta/muse-ember-1.1` (`meta`) | `pairwise-collision-witness` | 11/12 | 8/9 | 3/3 | 8/9 | **1/3** | 23 | 4 | 21 | $0.013320 | **retire** |
 | `tencent/hy4.1-flash` (`tencent/fp8`) | `static-self-repair` | **11/12** | 8/9 | 3/3 | — | — | — | — | 12 | $0.002611 | — |
-| `tencent/hy4.1-flash` (`tencent/fp8`) | `freeform-executable-witness` | **11/12** | 8/9 | 3/3 | 9/9 | 1/3 | 15 | 11 | 22 | $0.006092 | — |
-| `tencent/hy4.1-flash` (`tencent/fp8`) | `pairwise-collision-witness` | **11/12** | 8/9 | 3/3 | 9/9 | 1/3 | **17** | **5** | 22 | $0.006435 | **hold** |
+| `tencent/hy4.1-flash` (`tencent/fp8`) | `freeform-executable-witness` | **11/12** | 8/9 | 3/3 | 7/9 | 1/3 | 15 | 11 | 22 | $0.006092 | — |
+| `tencent/hy4.1-flash` (`tencent/fp8`) | `pairwise-collision-witness` | **11/12** | 8/9 | 3/3 | 8/9 | 1/3 | **17** | **5** | 22 | $0.006435 | **hold** |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `static-self-repair` | **12/12** | 9/9 | 3/3 | — | — | — | — | 12 | $0.003215 | — |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `freeform-executable-witness` | **12/12** | 9/9 | 3/3 | 9/9 | 1/3 | 18 | **1** | 22 | $0.008402 | — |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `pairwise-collision-witness` | 11/12 | 8/9 | 3/3 | 9/9 | 1/3 | **20** | 3 | 22 | $0.009081 | **retire** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `static-self-repair` | **12/12** | 9/9 | 3/3 | — | — | — | — | 12 | $0.003793 | — |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `freeform-executable-witness` | **12/12** | 9/9 | 3/3 | 9/9 | 2/3 | **24** | **4** | 23 | $0.012828 | — |
-| `mistralai/mistral-5-nano` (`mistral/contributor`) | `pairwise-collision-witness` | **12/12** | 9/9 | 3/3 | 9/9 | **1/3** | 21 | 8 | 22 | $0.015572 | **hold** |
+| `mistralai/mistral-5-nano` (`mistral/contributor`) | `pairwise-collision-witness` | **12/12** | 9/9 | 3/3 | 8/9 | **1/3** | 21 | 8 | 22 | $0.015572 | **hold** |
 
 ### Key findings
 

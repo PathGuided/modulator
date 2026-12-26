@@ -106,6 +106,9 @@ export function analyze() {
       const colPass = subset.reduce((s, o) => s + o.collisionPassed, 0);
       const colTot = subset.reduce((s, o) => s + o.collisionTotal, 0);
       const apiCalls = subset.reduce((s, o) => s + o.calls.length, 0);
+      const hasWitness = arm !== 'static-self-repair';
+      // A probe can trigger repair even when it also fails on the reference oracle.
+      const confirmed = buggy.filter(o => o.trueCounterexamples > 0).length;
       const buggyTriggered = buggy.filter(o => o.witnessTriggered).length;
       const validTriggered = valid.filter(o => o.witnessTriggered).length;
       const trueCx = subset.reduce((s, o) => s + (o.trueCounterexamples ?? 0), 0);
@@ -117,8 +120,9 @@ export function analyze() {
         totalPasses: `${subset.filter(o => o.mark === 'P').length}/${subset.length}`,
         buggyRepaired: `${buggy.filter(o => o.mark === 'P').length}/${buggy.length}`,
         validPreserved: `${valid.filter(o => o.mark === 'P').length}/${valid.length}`,
-        buggyWitnessRecall: `${buggyTriggered}/${buggy.length}`,
-        validFalseTrigger: `${validTriggered}/${valid.length}`,
+        buggyTriggerRate: hasWitness ? `${buggyTriggered}/${buggy.length}` : null,
+        buggyWitnessRecall: hasWitness ? `${confirmed}/${buggy.length}` : null,
+        validFalseTrigger: hasWitness ? `${validTriggered}/${valid.length}` : null,
         trueCounterexamples: trueCx,
         falseAlarmProbes: falseAlarms,
         oneWay: `${owPass}/${owTot}`,

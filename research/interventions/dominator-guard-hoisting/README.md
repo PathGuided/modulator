@@ -11,6 +11,8 @@
 
 ### Paired task & sub-vector results
 
+These scores use the original trial oracle. On `wind-turbine-pitch`, the prompt requires `FEATHER_HOLD` while already latched, but the oracle returns `STORM_FEATHER` again if storm conditions recur. This affects 67 of 140 collision sequences. All 12 responses failed that task against the oracle. The saved observations lack the replies needed to rescore it. Excluding the task leaves the paired task differences unchanged, with 18/44 passes for direct synthesis, 14/44 for the checklist and 13/44 for hoisting. Correct the oracle before using this task in a new trial.
+
 | Model (pinned provider) | Arm | Full tasks (`P/12`) | Gains / Losses vs `top-down` | 1-way vectors | 2-way+ collision vectors | Mean out tokens | Cutoffs | Cost (USD) | Verdict |
 | --- | --- | ---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: |
 | `meta/muse-ember-1.1` (`meta`) | `direct` | **6/12** | +2 / −0 | 37/37 (100.0%) | **1,488/1,680 (88.6%)** | 2,288 | 0 | $0.009881 | — |
@@ -28,9 +30,9 @@
 
 ### Key findings
 
-1. **Order matters inside matched $O(k)$ length, especially on non-thinking DeepSeek:** At identical token count (`1,546` vs `1,559` mean output tokens), reversing the scan direction from top-down to bottom-up on `deepseek/deepseek-v4.1-flash-1214` jumped 2-way+ collision accuracy by **+9.5 percentage points** (`1,186/1,680 = 70.6%` $\rightarrow$ `1,345/1,680 = 80.1%`, also beating `direct`'s `1,207/1,680 = 71.8%`) and cut cost per pass by `37.2%` (`$0.002466` $\rightarrow$ `$0.001548`), solving `furnace-purge-ignition` and `grain-silo-aeration` where both `direct` and `top-down-checklist` failed.
-2. **Why 1-D linear dominator chains fail where multi-column tables succeed:** Across the 4-model panel, `direct` (`18/48 = 37.5%`) outperformed both 160-word prose-planning arms (`top-down-checklist` `14/48 = 29.2%`, `bottom-up-dominator-hoist` `13/48 = 27.1%`), and `tencent/hy4.1-flash` regressed from `3/12` to `0/12` (`retire`) despite hitting `37/37 (100%)` on 1-way vectors. Stateful specifications with cross-cutting counters are **not** total linear orders (`Rank 1 > Rank 2 > ...`): forcing a 1-D rank chain caused models to translate mid-rank mode latches (e.g., `VAC_HOLD` in `lithography-wafer-chuck`) into early `if (...) return` guards that exited before executing lower-ranked cross-cutting side-effect counters (`driftPauses++`). Unlike multi-column SCR tables (`parnas-tables`), a 1-D rank list conflates *control-flow exit precedence* with *orthogonal state-column updates*.
-3. **Pre-code prose compression tax:** Summarizing a dense multi-clause specification into `< 160` words before coding caused models to code from their lossy summary rather than the specification clauses, losing tasks that `direct` solved on 3 of 4 models (`Muse Ember`, `DeepSeek V4.1 Flash`, `Mistral 5 Nano`).
+1. **Order matters inside matched $O(k)$ length, especially on non-thinking DeepSeek:** At similar output lengths (`1,546` vs `1,559` mean output tokens), reversing the scan direction from top-down to bottom-up on `deepseek/deepseek-v4.1-flash-1214` jumped 2-way+ collision accuracy by **+9.5 percentage points** (`1,186/1,680 = 70.6%` $\rightarrow$ `1,345/1,680 = 80.1%`, also beating `direct`'s `1,207/1,680 = 71.8%`) and cut cost per pass by `37.2%` (`$0.002466` $\rightarrow$ `$0.001548`), solving `furnace-purge-ignition` and `grain-silo-aeration` where both `direct` and `top-down-checklist` failed.
+2. **Full-task results.** Direct synthesis passed 18/48 tasks (37.5%), the top-down checklist passed 14/48 (29.2%) and bottom-up hoisting passed 13/48 (27.1%). On HY4.1 Flash, hoisting passed all 37 single-feature sequences but dropped from 3/12 full tasks with the checklist to 0/12. DeepSeek gained two tasks and lost `lithography-wafer-chuck` relative to the checklist.
+3. **Possible explanation.** A ranked list may encourage early returns that skip updates required across multiple modes. The scores alone cannot identify which updates a model missed. In particular, the wafer-stage sequences never exceed the 60-degree limit after cooling, so they cannot test the `driftPauses` increment during `VAC_HOLD`.
 
 ### Limitations & offline verification
 
