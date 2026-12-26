@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **64** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **65** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 24 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 23 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 24 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 10 | All current verdicts are `retire` |
 | Planned / incomplete only | 0 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 7 | 2 with no trials yet, 5 retrospective notes |
-| **Total logged trials** | **157** | 23 offline · 69 decision · 54 build · 0 holdout · 11 notes |
-| **Recorded trial spend** | **$20.28** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **159** | 23 offline · 71 decision · 54 build · 0 holdout · 11 notes |
+| **Recorded trial spend** | **$20.30** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (24)
 
@@ -53,7 +53,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Held / Mixed / Needs Follow-Up (23)
+## Held / Mixed / Needs Follow-Up (24)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -78,6 +78,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-allocation](interventions/review-allocation/README.md) | decision | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Shared-trace simulation. |
 | [selection-menu](interventions/selection-menu/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | One additional pass per model with increased cost per pass. |
 | [unit-normalization](interventions/unit-normalization/README.md) | decision | 2 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember met the efficiency rule. |
+| [verdict-controls](interventions/verdict-controls/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Irrelevant edits brought 3 of 8 original errors to audit in expectation versus 2.5 for identical repeats. |
 | [verification-readback](interventions/verification-readback/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-25 | Ember passed all 21 assignments. |
 | [incident-memory](interventions/incident-memory/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-26 | At six probes per candidate, the mixed suite detected 11 of 16 seeded faults versus 10 for ordinary regression. |
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |

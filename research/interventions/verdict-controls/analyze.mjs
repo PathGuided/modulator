@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {score} from '../../trials/paired.mjs';
 import {sumUsd} from '../../trials/registry.mjs';
-import {read,routes,grade,tasks} from './review.mjs';
+import * as release from './review.mjs';
+import * as patch from './patch.mjs';
 
 const pass=r=>r.mark==='P';
 const error=r=>r.mark==='F';
-const released=r=>error(r)&&r.verdict==='release';
+const released=r=>error(r)&&['release','accept'].includes(r.verdict);
 const count=(rows,f)=>rows.filter(f).length;
 
 export function signal(original,probe) {
@@ -31,7 +32,7 @@ export function audit(queue,slots) {
   return {found,falseReleases};
 }
 
-function summarize(rows) {
+function summarize(rows,tasks) {
   const arm=name=>rows.filter(r=>r.arm===name);
   const original=arm('original');
   const valid=original.filter(r=>r.verdict);
@@ -64,7 +65,8 @@ function summarize(rows) {
       'Check whether additional detections justify a second call compared with direct verification.'};
 }
 
-export function analyze(log) {
+export function analyze(log,study=release) {
+  const {read,routes,grade,tasks}=study;
   const plan=read('plan');
   const card=score(plan,log);
   const byModel={};
@@ -76,13 +78,19 @@ export function analyze(log) {
       if(mark==='I'||mark==='C') assert.ok(verdict===undefined&&confidence===undefined);
       else assert.deepEqual(grade(task,arm,JSON.stringify({verdict,confidence}),false),{mark,verdict,confidence});
     }
-    byModel[model]=summarize(rows);
+    byModel[model]=summarize(rows,tasks);
   }
-  return {...card,byModel,finding:'All 192 release decisions were correct. There were no original errors to rank for audit.',
+  const total=metric=>Object.values(byModel).reduce((n,r)=>n+metric(r),0);
+  const errors=total(r=>r.errors);
+  const finding=study===release && Object.values(byModel).every(r=>r.complete===tasks.length)
+    ? 'All 192 release decisions were correct. There were no original errors to rank for audit.'
+    : 'Irrelevant edits brought '+total(r=>r.controls.irrelevant.found)+' of '+errors+
+      ' original errors to audit in expectation versus '+total(r=>r.controls.repeat.found)+' for identical repeats.';
+  return {...card,byModel,finding,
     next:'Compare any promising trigger with checking the underlying evidence directly.'};
 }
-if(import.meta.main) {
-  const result=analyze(read('observations'));
-  assert.deepEqual(result,read('result'));
+if(import.meta.main) for(const study of [release,patch]) {
+  const result=analyze(study.read('observations'),study);
+  assert.deepEqual(result,study.read('result'));
   for(const [model,r] of Object.entries(result.byModel)) console.log(model,r.decision,r.finding);
 }

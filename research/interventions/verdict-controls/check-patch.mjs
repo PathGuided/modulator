@@ -20,3 +20,9 @@ for(const task of tasks) {
     }
   }
 }
+
+import {audit} from './analyze.mjs';
+const incorrect={mark:'F',verdict:'accept',flag:false,confidence:99};
+const correct={mark:'P',verdict:'reject',flag:false,confidence:99};
+assert.deepEqual(audit([incorrect,correct,correct],1),{found:1/3,falseReleases:1/3});
+assert.deepEqual(audit([{...incorrect,flag:true},correct,correct],1),{found:1,falseReleases:1});
