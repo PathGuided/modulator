@@ -1,0 +1,36 @@
+{
+  "id": "cegis-loop",
+  "design": "retrospective",
+  "stage": "build",
+  "originalPlanHash": "e19ec1268b490c83a7079c89da005995f44275942344949a35e32ca34b3f5864",
+  "field": "Counterexample-guided code repair",
+  "mechanism": "After a non-pass, show the previous implementation with either a failure count or unminimized feedback from a stateful task.",
+  "hypothesis": "Concrete failures may help repair more than a count alone.",
+  "trigger": "A non-passing answer with turns remaining.",
+  "arms": {
+    "generic-feedback": "Number of failed tests and a request to review the specification.",
+    "cegis-counterexample": "Scenario names or sequence history with expected and actual values when available."
+  },
+  "primary": [
+    "generic-feedback",
+    "cegis-counterexample"
+  ],
+  "tasks": [
+    "sliding-window-counter",
+    "event-dispatcher",
+    "lease-manager",
+    "token-bucket"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 284761,
+  "settings": "Up to three turns. The original plan specifies temperature 0.2, a 24000 token cap and pinned routes. The seed and budget come from that plan. Actual sampling settings, provider responses and assignment order are unverified.",
+  "budgetUsd": 0.5,
+  "source": "The adjacent observations.json contains all 16 task assignments. The original-plan.json registration covered different tasks and feedback. This reconstruction uses the recorded task order and the feedback described by the pilot.",
+  "outcome": "Last recorded mark per assignment, including invalid answers. Sum all iteration charges for each model and arm.",
+  "decision": "Descriptive only. Hold both models pending a new trial with verified grading and comparable first turns.",
+  "limits": "One repeat. No saved answers or prompts for regrading. The original bucket grader used timestamps as keys and the dispatcher prompt omitted the handler signature. No direct check-ID or minimization comparison."
+}
