@@ -1,0 +1,198 @@
+{
+  "planHash": "6e452e32b9d07df8451fd75a724d96bf24099e7730da8bcf0029d2cc90dc634b",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPPPP",
+      "usd": 0.00044848999999999996
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "placebo",
+      "marks": "PPPPPPPP",
+      "usd": 0.00044436
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "ablate",
+      "marks": "PPPPPPPP",
+      "usd": 0.00047984599999999997
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "PPPPPPPP",
+      "usd": 0.0003725915
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "placebo",
+      "marks": "PPPPPPPP",
+      "usd": 0.00036121899999999997
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "ablate",
+      "marks": "PPPPPPPP",
+      "usd": 0.000433155
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "full",
+      "marks": "PPPPPPPP",
+      "usd": 0.0002125728
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "placebo",
+      "marks": "PPPPPPPP",
+      "usd": 0.00024705
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "ablate",
+      "marks": "PPPPPPPP",
+      "usd": 0.0002452932
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "full",
+      "marks": "PPPPPPPP",
+      "usd": 0.00011186400000000001
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "placebo",
+      "marks": "PPPPPPPP",
+      "usd": 0.000115896
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "ablate",
+      "marks": "PPPPPPPP",
+      "usd": 0.000144696
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "full": {
+        "passes": 8,
+        "usd": 0.00044849,
+        "perPass": 0.00005606125,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "placebo": {
+        "passes": 8,
+        "usd": 0.00044436,
+        "perPass": 0.000055545,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "ablate": {
+        "passes": 8,
+        "usd": 0.00047984599999999997,
+        "perPass": 0.000059980749999999997,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "pairs": 8,
+      "persisted": 0,
+      "unsupported": 0,
+      "decision": "advance",
+      "finding": "8 of 8 eligible cases preserved the unrelated control and abstained after removal of the cited record.",
+      "next": "Test redundant evidence and incomplete logs before using this as a diagnostic."
+    },
+    "tencent/hy4.1-flash": {
+      "full": {
+        "passes": 8,
+        "usd": 0.0003725915,
+        "perPass": 0.0000465739375,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "placebo": {
+        "passes": 8,
+        "usd": 0.00036121899999999997,
+        "perPass": 0.000045152374999999996,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "ablate": {
+        "passes": 8,
+        "usd": 0.000433155,
+        "perPass": 0.000054144375,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "pairs": 8,
+      "persisted": 0,
+      "unsupported": 0,
+      "decision": "advance",
+      "finding": "8 of 8 eligible cases preserved the unrelated control and abstained after removal of the cited record.",
+      "next": "Test redundant evidence and incomplete logs before using this as a diagnostic."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "full": {
+        "passes": 8,
+        "usd": 0.0002125728,
+        "perPass": 0.0000265716,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "placebo": {
+        "passes": 8,
+        "usd": 0.00024705,
+        "perPass": 0.00003088125,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "ablate": {
+        "passes": 8,
+        "usd": 0.0002452932,
+        "perPass": 0.00003066165,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "pairs": 8,
+      "persisted": 0,
+      "unsupported": 0,
+      "decision": "advance",
+      "finding": "8 of 8 eligible cases preserved the unrelated control and abstained after removal of the cited record.",
+      "next": "Test redundant evidence and incomplete logs before using this as a diagnostic."
+    },
+    "mistralai/mistral-5-nano": {
+      "full": {
+        "passes": 8,
+        "usd": 0.000111864,
+        "perPass": 0.000013983,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "placebo": {
+        "passes": 8,
+        "usd": 0.000115896,
+        "perPass": 0.000014487,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "ablate": {
+        "passes": 8,
+        "usd": 0.000144696,
+        "perPass": 0.000018087,
+        "cutoffs": 0,
+        "invalid": 0
+      },
+      "pairs": 8,
+      "persisted": 0,
+      "unsupported": 0,
+      "decision": "advance",
+      "finding": "8 of 8 eligible cases preserved the unrelated control and abstained after removal of the cited record.",
+      "next": "Test redundant evidence and incomplete logs before using this as a diagnostic."
+    }
+  },
+  "finding": "32 of 32 eligible cases passed both removal checks.",
+  "next": "Test redundant evidence and incomplete logs before using this as a diagnostic."
+}

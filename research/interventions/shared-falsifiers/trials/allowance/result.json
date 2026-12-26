@@ -1,0 +1,222 @@
+{
+  "planHash": "9de2bc77c3c3695834a393071c3d5d2e1366b7a6596ba86e5cec589f373d19fb",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "first",
+      "marks": "PPPPPF",
+      "usd": 0.0010829
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "independent",
+      "marks": "PPPPPP",
+      "usd": 0.001036622
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "challenge",
+      "marks": "IIPPPF",
+      "usd": 0.001427572
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "ratify",
+      "marks": "FFPPPF",
+      "usd": 0.000632652
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "first",
+      "marks": "CCCCCC",
+      "usd": 0.002171001
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "independent",
+      "marks": "CCCCCC",
+      "usd": 0.002166713
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "challenge",
+      "marks": "CICCCC",
+      "usd": 0.002084082
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "ratify",
+      "marks": "CFCCFF",
+      "usd": 0.001794059
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "first",
+      "marks": "PPFPPF",
+      "usd": 0.0011705229
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "independent",
+      "marks": "PPFPPC",
+      "usd": 0.0015704145000000002
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "challenge",
+      "marks": "CPPCCF",
+      "usd": 0.0025103025
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "ratify",
+      "marks": "FPPFFF",
+      "usd": 0.0014606694
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "first",
+      "marks": "PPCPPF",
+      "usd": 0.00085269
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "independent",
+      "marks": "PPFPPF",
+      "usd": 0.00073257
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "challenge",
+      "marks": "IPPCCC",
+      "usd": 0.0014613
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "ratify",
+      "marks": "FPPFFF",
+      "usd": 0.000606156
+    }
+  ],
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "baseline": {
+        "passes": 6,
+        "usd": 0.002119522,
+        "perPass": 0.0003532536666666667,
+        "cutoffs": 0,
+        "invalid": 0,
+        "falseAlarms": 0,
+        "misses": 0,
+        "vetoes": 0,
+        "missing": 0
+      },
+      "joint": {
+        "passes": 3,
+        "usd": 0.003143124,
+        "perPass": 0.001047708,
+        "cutoffs": 0,
+        "invalid": 2,
+        "falseAlarms": 0,
+        "misses": 0,
+        "vetoes": 2,
+        "missing": 1
+      },
+      "gains": 0,
+      "losses": 3,
+      "decision": "hold",
+      "finding": "Independent nominations detected 6 of six faults. Ratified tests detected 3.",
+      "next": "Compare joint selection with automatically checking independent nominations against an executable reference."
+    },
+    "tencent/hy4.1-flash": {
+      "baseline": {
+        "passes": 0,
+        "usd": 0.004337714,
+        "perPass": null,
+        "cutoffs": 12,
+        "invalid": 0,
+        "falseAlarms": 0,
+        "misses": 0,
+        "vetoes": 0,
+        "missing": 6
+      },
+      "joint": {
+        "passes": 0,
+        "usd": 0.006049142,
+        "perPass": null,
+        "cutoffs": 14,
+        "invalid": 1,
+        "falseAlarms": 0,
+        "misses": 0,
+        "vetoes": 3,
+        "missing": 3
+      },
+      "gains": 0,
+      "losses": 0,
+      "decision": "hold",
+      "finding": "Independent nominations detected 0 of six faults. Ratified tests detected 0.",
+      "next": "Compare joint selection with automatically checking independent nominations against an executable reference."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "baseline": {
+        "passes": 4,
+        "usd": 0.0027409374000000003,
+        "perPass": 0.0006852343500000001,
+        "cutoffs": 1,
+        "invalid": 0,
+        "falseAlarms": 0,
+        "misses": 1,
+        "vetoes": 0,
+        "missing": 1
+      },
+      "joint": {
+        "passes": 2,
+        "usd": 0.0051414948,
+        "perPass": 0.0025707474,
+        "cutoffs": 3,
+        "invalid": 0,
+        "falseAlarms": 0,
+        "misses": 1,
+        "vetoes": 1,
+        "missing": 2
+      },
+      "gains": 1,
+      "losses": 3,
+      "decision": "hold",
+      "finding": "Independent nominations detected 4 of six faults. Ratified tests detected 2.",
+      "next": "Compare joint selection with automatically checking independent nominations against an executable reference."
+    },
+    "mistralai/mistral-5-nano": {
+      "baseline": {
+        "passes": 4,
+        "usd": 0.00158526,
+        "perPass": 0.000396315,
+        "cutoffs": 1,
+        "invalid": 0,
+        "falseAlarms": 0,
+        "misses": 1,
+        "vetoes": 0,
+        "missing": 1
+      },
+      "joint": {
+        "passes": 2,
+        "usd": 0.002920146,
+        "perPass": 0.001460073,
+        "cutoffs": 4,
+        "invalid": 1,
+        "falseAlarms": 0,
+        "misses": 0,
+        "vetoes": 4,
+        "missing": 0
+      },
+      "gains": 1,
+      "losses": 3,
+      "decision": "hold",
+      "finding": "Independent nominations detected 4 of six faults. Ratified tests detected 2.",
+      "next": "Compare joint selection with automatically checking independent nominations against an executable reference."
+    }
+  },
+  "finding": "Independent tests detected 14 seeded faults versus 7 for ratified tests in 24 comparisons.",
+  "next": "Compare joint selection with automatically checking independent nominations against an executable reference."
+}
