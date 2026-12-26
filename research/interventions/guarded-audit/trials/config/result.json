@@ -1,0 +1,80 @@
+{
+  "planHash": "7be1b4b19f4f1e30a17305c1124387c3c33b988235a8859bfa0a7ecbbf47b956",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.03920558
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "gate",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.02833408
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "audit",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.03093411
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "confidence",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0.03093411
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "none",
+      "marks": "PPPPPPPPFFFFPPPPPPPPFFFFPPPPPPPPFFFFPPPPPPPPFFFF",
+      "usd": 0.02142763
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "full",
+      "marks": "FPPPPPPPPPPPPPPPPPPPPPPPPPPPPCCPPPPPPPPPPPPPPPPP",
+      "usd": 0.0319802685
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "gate",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPCFPPPPPPPPPPPPPPPP",
+      "usd": 0.02323756
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "audit",
+      "marks": "FPPPPPPPPPPPPPPPPPPPPPPPPPPPPPCFPPPPPPPPPPPPPPPP",
+      "usd": 0.02536613
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "confidence",
+      "marks": "FPPPPPPPPPPPPPPPPPPPPPPPPPPPPPCFPPPPPPPPPPPPPPPP",
+      "usd": 0.02536613
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "none",
+      "marks": "PPPPPPPPFFFFPPPPPPPPFFFFPPPPPPCFFFFFPPPPPPPPFFFF",
+      "usd": 0.0182897915
+    }
+  ],
+  "finding": "Review decisions replay the same edits and charges. The primary comparison audits one quarter of unchanged inputs. See README for sampling sensitivity and separate controls.",
+  "next": "Retain the current profiles. Evaluate concrete signals for permitted omissions before using random audits to replace full review.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "The audit passed 48 of 48 versus 48 under full review. It lost 0 full-review passes and gained 0. Savings per pass were 21.1%. Full review had no high-confidence correction on stable inputs.",
+      "next": "Retain the current profiles. Evaluate concrete signals for permitted omissions before using random audits to replace full review."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "The audit passed 45 of 48 versus 45 under full review. It lost 1 full-review passes and gained 1. Savings per pass were 20.7%. The audit retained 0 of 1 high-confidence corrections on unchanged inputs.",
+      "next": "Retain the current profiles. Evaluate concrete signals for permitted omissions before using random audits to replace full review."
+    }
+  }
+}
