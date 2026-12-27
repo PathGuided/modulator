@@ -2,7 +2,7 @@
 
 [Strix](https://github.com/usestrix/strix) is an agent for security tests: it looks for vulnerabilities in code and running apps, and can also fix them. The adapter in [`src/adapters/strix/`](../../src/adapters/strix/index.mjs) adds the Modulator engine to its scans of a local folder. It holds a scan open until the checks of a `build` pass, refuses calls that a rule forbids, and adds reminders.
 
-Strix has no plugins or hooks. The [launcher](../../src/adapters/strix/launch.py) is a small Python program that replaces two functions of Strix in memory, the one that starts a scan and the one that builds an agent, and then runs Strix with your options. It starts [`hook.mjs`](../../src/adapters/strix/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It needs Node.js 22.19 or later and has no other dependencies.
+**Experimental.** Strix has no plugins or hooks. The [launcher](../../src/adapters/strix/launch.py) is a small Python program that replaces two functions of Strix in memory, the one that starts a scan and the one that builds an agent, and then runs Strix with your options. It starts [`hook.mjs`](../../src/adapters/strix/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It needs Node.js 22.19 or later and has no other dependencies.
 
 ## Setup
 
@@ -15,7 +15,7 @@ STRIX_MODULATOR_ROLE=build uv run --no-project --python '>=3.12' --with strix-ag
 
 Use it in place of `strix --target .`. Every option of `strix` works. If you installed `strix-agent` with pip or pipx, you can also start `launch.py` with the Python of that installation. The program from the Strix install script has no such Python.
 
-The launcher depends on internal functions of Strix, so another version can need changes here. If a function is missing, the launcher stops with a message and starts no scan.
+The launcher depends on internal functions of Strix, so another version can need changes here. If a function is missing, the launcher stops with a message and starts no scan. Report problems with it [here](https://github.com/PathGuided/modulator/issues), not to Strix.
 
 Without the variable, a scan has the `chat` role, with only the safety and recovery rules. That role fits a scan that only looks for vulnerabilities.
 

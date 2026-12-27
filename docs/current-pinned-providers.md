@@ -1,10 +1,10 @@
-# Current Pinned OpenRouter Providers for Testing
+# Current Pinned Providers for Testing
 
-**These four pinned OpenRouter routes are our officially supported testing endpoints on OpenRouter for verifying Modulator interventions.**
+**These five pinned routes (four OpenRouter single-provider pins plus the official first-party SubQ API) are our officially supported testing endpoints for verifying Modulator interventions and running benchmarks.**
 
-Every intervention trial, behavior probe, checkpoint screen, and paired A/B run on OpenRouter must target one of these single-provider pins with `"allow_fallbacks": false`. Unpinned OpenRouter routing can silently switch quantization, KV-cache behavior, or tool-call decoding mid-run and invalidate paired comparisons.
+Every intervention trial, behavior probe, checkpoint screen, and paired A/B run on OpenRouter must target one of the four single-provider pins with `"allow_fallbacks": false`. Unpinned OpenRouter routing can silently switch quantization, KV-cache behavior, or tool-call decoding mid-run and invalidate paired comparisons. For SubQ Savant 1.5, target the official first-party `subq` provider (`https://api.subq.ai/v1`) with the pinned model ID `subq-savant-1.5` (never the floating `subq-savant-latest` alias).
 
-*Snapshot verified live on OpenRouter: **2026-12-26**.*
+*Snapshot verified live: **2026-12-27**.*
 
 ---
 
@@ -12,12 +12,13 @@ Every intervention trial, behavior probe, checkpoint screen, and paired A/B run 
 
 Costs per billion total tokens (**$/1B**) use our standardized coding-agent build mix (**95.11% cache read / 3.45% uncached input / 1.44% output**). OpenRouter API rates below already reflect active promotional discounts (live-verified via `/api/v1/generation`).
 
-| Model | Pi Selector | OpenRouter Pin (`allow_fallbacks: false`) | Quant | Effective In / Cache / Out ($/1M) | Active Discount | **Current $/1B** | Base $/1B | Context / Max Out | Thinking Levels |
+| Model | Pi Selector | Route / Pin | Quant | Effective In / Cache / Out ($/1M) | Active Discount | **Current $/1B** | Base $/1B | Context / Max Out | Thinking Levels |
 | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |
-| **Tencent HY4.1 Flash** | `openrouter-tencent/tencent/hy4.1-flash` | `tencent/fp8` | `fp8` | `$0.0350` / `$0.00150` / `$0.1405` | **50% off** | **$4.66** | `$9.31` | 1M / 65,536 | `off` (`none`), `low`, `high` |
-| **DeepSeek V4.1 Flash (1214)** | `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` | `pareto-inference/fp8` | `fp8` | `$0.0549` / `$0.00110` / `$0.2196` | None | **$6.10** | `$6.10` | 1M / 384,000 | `off` (`none`), `low`, `high`, `max` |
-| **Mistral 5 Nano** | `openrouter-mistral-contributor/mistralai/mistral-5-nano` | `mistral/contributor` | `unknown` | `$0.0420` / `$0.00500` / `$0.1200` | **50% off** | **$7.93** | `$15.86` | 1M / 262,144 | `minimal`–`max` *(mandatory; `none` returns 400)* |
-| **Meta Muse Ember 1.1** | `openrouter-meta/meta/muse-ember-1.1` | `meta` | `unknown` | `$0.0700` / `$0.00200` / `$0.3500` | None | **$9.36** | `$9.36` | 1M / 943,718 | `minimal`–`max` *(mandatory)* |
+| **Tencent HY4.1 Flash** | `openrouter-tencent/tencent/hy4.1-flash` | `tencent/fp8` (`allow_fallbacks: false`) | `fp8` | `$0.0350` / `$0.00150` / `$0.1405` | **50% off** | **$4.66** | `$9.31` | 1M / 65,536 | `off` (`none`), `low`, `high` |
+| **DeepSeek V4.1 Flash (1214)** | `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` | `pareto-inference/fp8` (`allow_fallbacks: false`) | `fp8` | `$0.0549` / `$0.00110` / `$0.2196` | None | **$6.10** | `$6.10` | 1M / 384,000 | `off` (`none`), `low`, `high`, `max` |
+| **Mistral 5 Nano** | `openrouter-mistral-contributor/mistralai/mistral-5-nano` | `mistral/contributor` (`allow_fallbacks: false`) | `unknown` | `$0.0420` / `$0.00500` / `$0.1200` | **50% off** | **$7.93** | `$15.86` | 1M / 262,144 | `minimal`–`max` *(mandatory; `none` returns 400)* |
+| **Meta Muse Ember 1.1** | `openrouter-meta/meta/muse-ember-1.1` | `meta` (`allow_fallbacks: false`) | `unknown` | `$0.0700` / `$0.00200` / `$0.3500` | None | **$9.36** | `$9.36` | 1M / 943,718 | `minimal`–`max` *(mandatory)* |
+| **SubQ Savant 1.5** | `subq/subq-savant-1.5` | Official `subq` (`https://api.subq.ai/v1`, `openai-responses`) | `proprietary` | `$0.1000` / `$0.01000` / `$0.5000` | None | **$20.16** | `$20.16` | 4M / 128,000 | `minimal`–`max` *(mandatory; `none` returns 400)* |
 
 ---
 
@@ -35,12 +36,13 @@ All four endpoints were selected under three constraints for realistic, reproduc
 - **DeepSeek V4.1 Flash 1214 (`pareto-inference/fp8`):** Cheapest non-FP4, non-spot FP8 DeepSeek V4.1 Flash endpoint on OpenRouter at **$6.10/1B** (`$0.001098/M` cache reads). Declared `maxTokens` is capped at `384,000` (below the endpoint's `943,718` ceiling) for safe context headroom. Live-verified for provider attribution, strict out-of-order tool arguments, multi-turn replay, image input, `none`/`low`/`high`/`max` reasoning efforts, and implicit prompt caching (`99.2%` hit rate billed at `$0.001098/M`).
 - **Mistral 5 Nano (`mistral/contributor`):** Confirmed live on `mistral/contributor` at **$7.93/1B** (`$0.042` / `$0.005` / `$0.12` per 1M with 50% promo; `$15.86/1B` base) — half the cost of `mistralai/mistral-5-flash` on the same `mistral/contributor` route (**$15.86/1B** with 50% promo, `$31.72/1B` base) and 20% cheaper than `mistralai/mistral-5-nano` on `mistral/zdr` (**$9.92/1B**). Reasoning is mandatory (`none` returns HTTP 400). Live-verified for provider attribution, strict out-of-order tool arguments, image input, and implicit prompt caching billed at `$0.005/M`.
 - **Meta Muse Ember 1.1 (`meta`):** Official first-party Meta route at **$9.36/1B** (`$0.07` / `$0.002` / `$0.35` per 1M). Reasoning is mandatory (`minimal`–`max`).
+- **SubQ Savant 1.5 (`subq` official first-party API):** Direct `openai-responses` route at `https://api.subq.ai/v1` (**$20.16/1B** at `$0.10` in / `$0.01` cache read / `$0.50` out, 4M context with zero long-context surcharge). Reasoning is mandatory (`minimal`–`max`; `none` returns HTTP 400, so map `"off": null` in `thinkingLevelMap`). Live-verified on 2026-12-27 for `161–239 tok/s` output throughput, `1.61s` 36k-token prefill, parallel `function_call` decoding & multi-turn replay, and `96.4%` multi-turn `cached_tokens` hit rate. Always pin `subq-savant-1.5` rather than `subq-savant-latest`.
 
 ---
 
 ## Required Pi Pinning Contract
 
-When configuring these providers in Pi (`models.json`), every entry must:
+When configuring the OpenRouter providers in Pi (`models.json`), every entry must:
 
 - Use `api: "openai-completions"` against `baseUrl: "https://openrouter.ai/api/v1"`.
 - Pin a single OpenRouter endpoint tag with fallbacks disabled:
@@ -57,9 +59,39 @@ When configuring these providers in Pi (`models.json`), every entry must:
   }
   ```
   *(DeepSeek V4.1 Flash 1214 on `pareto-inference/fp8` also sets `"requiresReasoningContentOnAssistantMessages": true`.)*
+
+When configuring **SubQ Savant 1.5** in Pi (`models.json`), pin `subq-savant-1.5` directly under `providers.subq` using `api: "openai-responses"` and `baseUrl: "https://api.subq.ai/v1"`:
+
+```json
+{
+  "id": "subq-savant-1.5",
+  "name": "SubQ Savant 1.5",
+  "reasoning": true,
+  "input": ["text"],
+  "thinkingLevelMap": {
+    "off": null,
+    "minimal": "minimal",
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "xhigh": "xhigh",
+    "max": "max"
+  },
+  "cost": { "input": 0.1, "output": 0.5, "cacheRead": 0.01, "cacheWrite": 0 },
+  "contextWindow": 4000000,
+  "maxTokens": 128000,
+  "compat": {
+    "supportsMidConvoSystemMessages": false,
+    "promptCacheKeyMode": "disabled",
+    "supportsLongCacheRetention": false
+  }
+}
+```
+
 - Pass the full `provider/model` selector in evaluation and trial commands, for example:
   ```sh
   pi --provider openrouter-pareto --model deepseek/deepseek-v4.1-flash-1214 --thinking high
+  pi --provider subq --model subq-savant-1.5 --thinking low
   ```
 
 ---
