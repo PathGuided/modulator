@@ -1,0 +1,16 @@
+# Can the repository scan reveal missing TypeScript inputs?
+
+In [the handover screen](https://github.com/PathGuided/modulator/pull/689), a generated TypeScript file changed during a pause. Both Git and the TypeScript input digest stayed the same. A scripted passing review let the resumed build finish. The compiler rejected the project. The repository topology header changed on that pair, but it changed on the healthy generated control too.
+
+[rsync's quick check and checksum comparison](https://download.samba.org/pub/rsync/rsync.1) suggest a local experiment. File names alone miss replacement in place. Size and time can survive extraction from a build cache. Comparing content costs more but could detect those changes. This analogy makes no claim about which files TypeScript actually uses.
+
+## Transfer gate
+
+- At a successful project check, compare the file set from [computeTsInputDigest](../../../src/adapters/pi/observations.mjs) with the bounded inventory from [hub-topology.mjs](../../../src/adapters/hub-topology.mjs). Record one local fingerprint of TypeScript paths outside the former set. Recompute on [continuation](../../../src/harness/session.mjs). A change could request a fresh typecheck. Silence never grants credit. This requires a new local observation at verification, since the current start header cannot reconstruct that fingerprint.
+- Use only local checkout observations. Keep file contents, individual paths and fingerprints away from the agent and out of reports. Compare stock digest, checking on every resumption, the presence of additional files, counts, path sets, size and modification time, and a digest of the text already read by the bounded scan. Never execute a generated module. Only the independent grader invokes the compiler.
+- In a real Git checkout, a cross-file consumer and API pass verification before a pause. Regeneration can add, replace or remove compiler inputs before the next turn. Hold the Git-visible project fixed. Include unchanged and excluded sources, same-count replacements and changes the scan cannot see. The goal is to request fresh evidence precisely when compiler inputs change or a previously passing build breaks.
+- Predict fewer missed replacements than path and metadata comparisons. Excluded outputs can cause redundant work and imports can bring excluded files into the program. Large, hidden and unsupported inputs can vanish from the scan. Calibrate on two separate projects, verify clean behavior and reject at least three defective signals with an independent compiler-backed grader before registration.
+
+The extra literal-exclusion control uses the root project file only when it is already an observed input, regular, small and strict JSON. It skips explicit directory exclusions as a whole. This is intentionally weaker than a compiler dependency graph. A relative import of excluded code is a reversal case.
+
+The two separate calibration projects restored a broken cache file with unchanged length and timestamp, then refreshed a different project without changing text. Stock scored 1/2, the text fingerprint 2/2. Always alerting, checking for presence, comparing counts, comparing names and checking metadata each failed at least one choice. Both clean references compiled before the change.
