@@ -20,6 +20,7 @@ import {
   validateRulePack,
   validateRulePacksForActivation,
 } from '../contracts/index.mjs';
+import { META_UV_EXPLICIT_POLICY_TELL, resolveFamilyPolicy } from '../config/family-policy.mjs';
 import { profileRules } from './model-profiles.mjs';
 import { timingRules, resolveYokedMessages } from './timing.mjs';
 import { checkMicroPlan, microArm } from './micro.mjs';
@@ -327,6 +328,7 @@ function normalizeSilentObserverRules({
  *   modelProfiles?: object[], // Validated, host- and context-selected profiles
  *   timingStudy?: {arm: string, queue: object[]},
  *   microRandomize?: {seed: string, rules: object, onAssign?: (row: object) => void}, // See micro.mjs
+ *   familyPolicyEnv?: Record<string, string | undefined>,
  *   recordSink?: import('../contracts/types.mjs').RecordSinkInterface | null,
  * }} options
  */
@@ -344,6 +346,7 @@ export function createEngine({
   modelProfiles = [],
   timingStudy = null,
   microRandomize = null,
+  familyPolicyEnv = undefined,
   recordSink = null,
 } = {}) {
   if (mode !== undefined && !VALID_ENGINE_MODES.has(mode)) {
@@ -467,6 +470,19 @@ export function createEngine({
   function effectiveModeForSession(session) {
     if (pinnedMode !== undefined) return pinnedMode;
     return session.modeOverride ?? 'active';
+  }
+
+  function resolveEffectiveTellTemplate(resolvedRule, template, session) {
+    if (timingStudy || template === undefined) return template;
+    if (
+      resolvedRule.pack_layer === 'stack' &&
+      resolvedRule.pack_id === 'pathguided-stack-uv' &&
+      resolvedRule.rule.id === 'python-env' &&
+      resolveFamilyPolicy(session.model, { env: familyPolicyEnv ?? process.env }).settings.uv_explicit_policy === true
+    ) {
+      return META_UV_EXPLICIT_POLICY_TELL;
+    }
+    return template;
   }
 
   function saveRecordToMap(targetMap, record) {
@@ -671,7 +687,11 @@ export function createEngine({
       const { rule } = resolvedRule;
 
       const info = describeActionForRule(rule, budgets);
-      const rendered = renderTemplateForEvent(info.template, event, trig.detectorFacts);
+      const rendered = renderTemplateForEvent(
+        resolveEffectiveTellTemplate(resolvedRule, info.template, session),
+        event,
+        trig.detectorFacts,
+      );
 
       // Check only this observer rule's own per-rule limits (zero interference with active pack).
       const rs = getOrCreateRuleState(session.observerRuleState, rule.id);
@@ -869,11 +889,12 @@ export function createEngine({
           }
 
           const info = describeActionForRule(resolvedRule.rule, budgets);
+          const effectiveTemplate = resolveEffectiveTellTemplate(resolvedRule, info.template, session);
           // A study arm may carry its own wording in place of the template.
           const studyArm = microRandomize?.rules[resolvedRule.rule.id] && event.type === 'tool_result'
             ? microArm(microRandomize, event.session_id, resolvedRule.rule.id, event.seq) : undefined;
           const arms = studyArm && microRandomize.rules[resolvedRule.rule.id].arms;
-          const shipped = renderTemplateForEvent(info.template, event, trig.detectorFacts);
+          const shipped = renderTemplateForEvent(effectiveTemplate, event, trig.detectorFacts);
           const rendered = typeof arms?.[studyArm] === 'string'
             ? renderTemplateForEvent(arms[studyArm], event, trig.detectorFacts) : shipped;
           // Every arm claims the bytes of the longest wording and shares the shipped text's facts
