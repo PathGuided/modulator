@@ -644,11 +644,12 @@ function jsDecls(tokens, lines) {
     return -1;
   };
 
-  const afterDecorators = (i) => {
+  const afterDecorators = (i, stop) => {
     while (t(i) === '@') {
       i += 2;
-      while (t(i) === '.') i += 2;
-      if (t(i) === '(') i = skip(i) + 1;
+      while (i < stop && t(i) === '.') i += 2;
+      if (i < stop && t(i) === '(') i = skip(i) + 1;
+      if (i >= stop) throw new SyntaxError('decorator without a declaration');
     }
     return i;
   };
@@ -670,7 +671,7 @@ function jsDecls(tokens, lines) {
 
   const classMembers = (i, stop) => {
     for (; i < stop; i += 1) {
-      const from = afterDecorators(i);
+      const from = afterDecorators(i, stop);
       i = from;
       while (MEMBER_MODIFIERS.has(t(i)) && i + 1 < stop && !/^[(=;:<?!]$/.test(t(i + 1))) i += 1;
       if (t(i) === '{') { i = skip(i); continue; } // static block
@@ -695,7 +696,7 @@ function jsDecls(tokens, lines) {
 
   // Reads the statement at `i`, records it if it declares something, and returns its last token.
   const statement = (i, stop) => {
-    const from = afterDecorators(i);
+    const from = afterDecorators(i, stop);
     let k = from;
     if (t(k) === 'export') k += 1;
     const isDefault = k > from && t(k) === 'default';

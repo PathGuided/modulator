@@ -326,6 +326,16 @@ test('indexTopLevelDecls gives no entries when a block is unterminated or over-c
   assert.deepEqual(indexTopLevelDecls('a.go', ['func f() {', '}', '}']), []);
 });
 
+test('indexTopLevelDecls gives no entries for a decorator without a declaration', () => {
+  const complete = 'function first() {}';
+  for (const decorator of ['@', '@sealed', '@tools.sealed()']) {
+    assert.deepEqual(indexTopLevelDecls('a.ts', [complete, decorator]), [], decorator);
+  }
+  const members = Array.from({ length: 60 }, (_, i) => `field${i}: string;`);
+  const longClass = [complete, 'class Store {', ...members, '@sealed', '}'];
+  assert.deepEqual(indexTopLevelDecls('a.ts', longClass), []);
+});
+
 test('buildFisheyeOutlineNote drops data and type entries before functions, keeping file order', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mod-fisheye-minor-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
