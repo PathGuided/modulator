@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Free ($0 API cost) local runtime probe harness for DeepSeek Harness (@deepseek-ai/dsh@0.3.0-rc.4).
-// Installs @deepseek-ai/dsh@0.3.0-rc.4 into a disposable temp directory outside the repository
+// Free ($0 API cost) local runtime probe harness for DeepSeek Harness (@deepseek-ai/dsh@0.4.0-rc.1).
+// Installs @deepseek-ai/dsh@0.4.0-rc.1 into a disposable temp directory outside the repository
 // (or uses --dsh-dir <path>), spins up an in-process 127.0.0.1 mock OpenAI-compatible SSE server,
 // registers temporary Cordis plugins via `--patch`, and runs Probes 1–4 with zero paid API calls.
 
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const PINNED_DSH_VERSION = '0.3.0-rc.4';
+export const PINNED_DSH_VERSION = '0.4.0-rc.1';
 export const PINNED_DSH_PACKAGE = `@deepseek-ai/dsh@${PINNED_DSH_VERSION}`;
 export const DEFAULT_PROBE_TIMEOUT_MS = 15_000;
 export const DEFAULT_INSTALL_TIMEOUT_MS = 180_000;
@@ -640,7 +640,7 @@ export function resolveDshInstall(dshDir) {
 }
 
 /**
- * Install `@deepseek-ai/dsh@0.3.0-rc.4` into a fresh disposable temp directory outside the repo.
+ * Install `@deepseek-ai/dsh@0.4.0-rc.1` into a fresh disposable temp directory outside the repo.
  */
 export function installDisposableDsh({
   pkgSpec = PINNED_DSH_PACKAGE,
@@ -1728,7 +1728,7 @@ export function parseCliArgs(argv) {
 
 const USAGE = `Usage: node scripts/dsh-probes.mjs [options]
 
-Runs DeepSeek Harness (@deepseek-ai/dsh@0.3.0-rc.4) Probes 1–4 using a $0-API-cost
+Runs DeepSeek Harness (@deepseek-ai/dsh@0.4.0-rc.1) Probes 1–4 using a $0-API-cost
 127.0.0.1 mock OpenAI-compatible SSE server and disposable temp workspaces.
 
 Options:

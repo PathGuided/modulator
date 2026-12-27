@@ -3,7 +3,7 @@
 import openCodePlugin from '../src/adapters/opencode/plugin-v2.mjs';
 
 /**
- * In-process Cordis runtime mock mirroring DeepSeek Harness (`dsh` 0.3.0-rc.4) hooks:
+ * In-process Cordis runtime mock mirroring DeepSeek Harness (`dsh` 0.4.0-rc.1) hooks:
  * `ctx.systemPrompt.section()`, `ctx.tools.guard()`, `agent/created`, `agent/pre-step`,
  * `tools/pre-execute`, `tools/execute`, `tools/post-execute`, `agent/turn-stopping`,
  * and `session/event`.
@@ -92,10 +92,10 @@ export function createCordisMock({ cwd, defaultModel = { provider: 'mocklocal', 
     }));
   }
 
-  async function preStep(agent, modelSelection = defaultModel) {
-    return runChain('agent/pre-step', [{ agent, modelSelection }], async () => ({
+  async function preStep(agent, modelSelection = defaultModel, messages = []) {
+    return runChain('agent/pre-step', [{ agent, modelSelection, messages }], async () => ({
       kind: 'continue',
-      messages: [],
+      messages,
     }));
   }
 

@@ -1,8 +1,8 @@
-# DeepSeek Harness (`dsh`) 0.3.0-rc.4 runtime probe results
+# DeepSeek Harness (`dsh`) 0.4.0-rc.1 runtime probe results
 
 > **Current adapter guide:** Based on these 2026-12-23 probe results, the 4-capability headless Cordis plugin shipped in [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) with the flat package layout preserved—see **[`dsh-adapter.md`](./dsh-adapter.md)** for setup. Interactive TUI, Web, SDK, and PTC modes remain unverified.
 
-On 2026-12-23, the [probe harness](../../scripts/dsh-probes.mjs) ran `@deepseek-ai/dsh@0.3.0-rc.4` (`dsh --profile headless --patch <overlay> --approval-policy never --json`) against a local `127.0.0.1` mock OpenAI-compatible SSE server with zero paid API calls. The probes verified four capabilities (`tell`, `change_output`, `refuse_call`, `refuse_finish`) plus byte-identical silent non-interference in headless native mode, while confirming that standalone plugin `cancel_observation` fails.
+On 2026-12-23, the [probe harness](../../scripts/dsh-probes.mjs) ran `@deepseek-ai/dsh@0.3.0-rc.4` (`dsh --profile headless --patch <overlay> --approval-policy never --json`) against a local `127.0.0.1` mock OpenAI-compatible SSE server with zero paid API calls. The probes verified four capabilities (`tell`, `change_output`, `refuse_call`, `refuse_finish`) plus byte-identical silent non-interference in headless native mode, while confirming that standalone plugin `cancel_observation` fails. On 2026-12-27, the same probes gave the same results on `@deepseek-ai/dsh@0.4.0-rc.1`.
 
 **Probe outcome:** **No-Go** for 7/7 full parity; **Go** for the narrow 4-capability headless plugin against compatible packs while keeping the flat repository layout (no npm workspace split).
 
@@ -81,8 +81,8 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 
 ## Limits and decision
 
-- **Verified surface:** Headless `dsh --profile headless` with native tools only (`@deepseek-ai/dsh@0.3.0-rc.4`). Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain **unverified**.
-- **Engine warning:** `@deepseek-ai/dsh@0.3.0-rc.4` declares `engines.node: "^24.22.3 || >=26.13.1"` and is a release candidate in developer preview; npm emits `EBADENGINE` on older Node 24 builds (e.g., Node 24.9.0), though the headless probes passed.
+- **Verified surface:** Headless `dsh --profile headless` with native tools only (`@deepseek-ai/dsh@0.4.0-rc.1`). Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain **unverified**.
+- **Engine warning:** `@deepseek-ai/dsh@0.4.0-rc.1` declares `engines.node: "^24.22.3 || >=26.13.1"` and is a release candidate in developer preview; npm emits `EBADENGINE` on older Node 24 builds (e.g., Node 24.9.0), though the headless probes passed.
 - **Unverified / unsupported flags:** `change_input` (excluded upstream), `isolated_review` (requires a separate snapshot/isolation/accounting probe), and `cancel_observation` (standalone plugin cannot distinguish `SIGINT` from `SIGTERM`) remain `false`.
 - Eight of the ten fixture definitions pass individual capability checks. Disabling `widen-narrow-read` and `fresh-self-review` leaves six active rules after overrides and existing disablements. The [fixture comparison](./dsh-spike.md#reproduce-the-comparison) reproduces both counts.
 - The bundled universal pack has 23 rules. `fresh-self-review`, `limit-root-search-time`, `limit-test-time` and `limit-command-time` require an unsupported capability; the plugin turns off the three time-limit rules itself.
@@ -92,13 +92,13 @@ Four headless runs executed `read` on `note.txt` (or held an open SSE stream for
 
 Run the commands from the repository root. The offline checks require Git and Node.js 22.19 or later. For the live probes, use a Node.js version in the pinned harness’s declared range (`^24.22.3 || >=26.13.1`).
 
-The default live run uses npm with a disposable home and dependency install scripts disabled. With `--dsh-dir`, the runner checks that the existing executable reports `0.3.0-rc.4` before starting the probes.
+The default live run uses npm with a disposable home and dependency install scripts disabled. With `--dsh-dir`, the runner checks that the existing executable reports `0.4.0-rc.1` before starting the probes.
 
 ```sh
 # Offline deterministic unit tests (fast, no network, no dsh install)
 node --test test/dsh-probes.test.mjs
 
-# Live $0-API-cost Probes 1–4 installing @deepseek-ai/dsh@0.3.0-rc.4 into a disposable temp dir
+# Live $0-API-cost Probes 1–4 installing @deepseek-ai/dsh@0.4.0-rc.1 into a disposable temp dir
 node scripts/dsh-probes.mjs
 node scripts/dsh-probes.mjs --json
 node scripts/dsh-probes.mjs --markdown

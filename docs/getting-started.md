@@ -193,7 +193,7 @@ If you name a stack with `MODULATOR_STACK` on 1.x, activation stops when that st
 | Pi, as installed (`chat`) | Help after a failed edit, a missing path or a cut-off write, and shorter long output. Failing tests do not hold a finish. | Pi `1.10.0` | None |
 | Pi with `--modulator-role build` | Also workspace facts, reminders, time limits for commands, stack checks, held finishes and self-review. The model gets two more tools, `modulator_artifact` and `modulator_complete_build`. | Pi `1.10.0` | Self-review, optional second look and witness check, held finishes, cut-off replies |
 | Pi with `/skill:modulator-build` | The same rules, because the skill switches the session to `build`. The skill also puts its own instructions, about 6.5 KB, in your prompt. They ask for a requirements matrix on complex specs. | Pi `1.10.0` | The same as `build` |
-| `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.3.0-rc.4`, headless | Self-review, optional second look and witness check, held finishes |
+| `dsh` with `MODULATOR_ROLE=build` | Build checks and self-review with the host's command time limits | `dsh` `0.4.0-rc.1`, headless or web | Self-review, optional second look and witness check, held finishes |
 | Claude Code with the hooks and the `build` role | Workspace facts, help after failed calls, reminders, stack checks and held finishes. It cannot shorten output. | `2.1.358`, `claude -p` | Held finishes; self-review, second look and witness check only if you turn them on |
 | Codex with the hooks and the `build` role | Workspace facts, help after failed commands, reminders, refused searches, stack checks, held finishes, and reviews if you choose a reviewer. It cannot shorten output. | `0.180.0` | Held finishes |
 | Antigravity CLI with the plugin and the `build` role | Workspace facts, help after failed calls, reminders, refused searches, stack checks and held finishes. It cannot shorten output or review a build. | `1.6.4` | Held finishes |
@@ -252,7 +252,7 @@ Use this self-contained lab when you want to test pack authoring, fail-closed ad
 
 ### 1. Prerequisites and temporary workspace
 
-Start at the root of a full [source checkout](../README.md#install) with Node.js `>= 22.19.0`, npm, Git, and Bash (the walkthrough uses test fixtures and archived reports that live in the repository). Optional live host checks in Section 5 use Pi `>= 1.9`, `@deepseek-ai/dsh@0.3.0-rc.4` (Node.js `^24.22.3 || >=26.13.1`), or OpenCode `1.18.31`.
+Start at the root of a full [source checkout](../README.md#install) with Node.js `>= 22.19.0`, npm, Git, and Bash (the walkthrough uses test fixtures and archived reports that live in the repository). Optional live host checks in Section 5 use Pi `>= 1.9`, `@deepseek-ai/dsh@0.4.0-rc.1` (Node.js `^24.22.3 || >=26.13.1`), or OpenCode `1.18.31`.
 
 Open a clean subshell whose `EXIT` trap removes the temporary directories automatically when you leave:
 
@@ -418,11 +418,11 @@ The fixture produces `non_interference: PASS`, `verdict: audit_required`, and `n
 If you want to verify the real headless binaries against an in-process `127.0.0.1` mock OpenAI SSE server without spending API credits:
 
 ```sh
-# Optional: install @deepseek-ai/dsh@0.3.0-rc.4 into the disposable sandbox (requires Node ^24.22.3 || >=26.13.1)
+# Optional: install @deepseek-ai/dsh@0.4.0-rc.1 into the disposable sandbox (requires Node ^24.22.3 || >=26.13.1)
 DSH_DIR="$MODULATOR_LAB/dsh"
 mkdir -p "$DSH_DIR"
 printf '{"name":"dsh-preview","private":true,"type":"module"}\n' > "$DSH_DIR/package.json"
-npm --prefix "$DSH_DIR" install --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.4
+npm --prefix "$DSH_DIR" install --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.4.0-rc.1
 DSH_BIN="$DSH_DIR/node_modules/.bin/dsh"
 
 DSH_LIVE_ADAPTER=1 DSH_LIVE_DIR="$DSH_DIR" \
