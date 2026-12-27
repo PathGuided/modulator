@@ -312,6 +312,156 @@ catch (...)
     ].join('\n'),
     expected: [['id', 1, 1], ['Panel', 3, 12], ['Row', 13, 15], ['default', 16, 18], ['cached', 19, 19]],
   },
+  {
+    file: 'A.cs',
+    source: String.raw`namespace Demo;
+
+#region Paths /*.cs
+public record Point(int X) { public int Twice() => X * 2; }
+public class Store<T> where T : class, new()
+{
+    public int Size { get { return 1; } set { } } = 2;
+    public string Name => $"{names["}"]}";
+
+    [Obsolete("}")]
+    public Store(int size) : base(new { A = 1 }) { }
+
+    public static bool operator ==(Store<T> a, Store<T> b) => ReferenceEquals(a, b);
+    public static explicit operator int?(Store<T> a) => null;
+    public static (int, string) Pair<TKey>(TKey key)
+        where TKey : class
+    {
+        var verbatim = @"
+{ ""{ \";
+        var both = $@"{verbatim["}"]} {{ \";
+        var holes = $"{(key is null ? "}" : "{")} {Size:\"0\"} {{";
+        var raw = $$"""
+            { "open {{Size}}
+            """;
+        char quote = '"';
+        void Local() { }
+        return (1, quote + "{");
+    }
+
+    public object Switch(int x) => x switch
+    {
+        1 => new() { Name = "}" },
+        _ => null,
+    };
+#if DEBUG
+    abstract void Gone();
+#endif
+}
+#endregion`,
+    expected: [
+      ['Twice', 4, 4], ['Store', 11, 11], ['operator ==', 13, 13], ['int', 14, 14], ['Pair', 15, 28], ['Switch', 30, 34],
+    ],
+  },
+  {
+    file: 'a.kt',
+    source: [
+      '@file:Suppress("x")',
+      'class Store<',
+      '    T : Any',
+      '> actual constructor(val seed: Int = 1) : Base({ "}" }) {',
+      '    /* outer /* inner */ { */',
+      '    val size: Int',
+      '        get() { return 1 }',
+      '    init { check(seed > 0) }',
+      '    constructor() : this(0)',
+      '    constructor(a: String) : this(a.length) {',
+      '    }',
+      '',
+      '    @Test',
+      "    fun `doesn't // {`() {",
+      '        val text = "${seed.let { "}" }} \\" {"',
+      '        val raw = """',
+      "            ${'$'} { ${listOf(\"}\").map { it }} \"\"\"\"",
+      "        val c = '{'",
+      '    }',
+      '    fun <E> List<E>.second() =',
+      '        drop(1)',
+      '            .firstOrNull { it != null }',
+      '    fun pick(x: Int) = if (x > 0) x',
+      '        else -x',
+      '    fun both() = x eq 1 and',
+      '        y',
+      '    fun multi() = $$"""',
+      '        ${ "',
+      '    """ + value',
+      '    override fun key(): Int = seed',
+      '    fun unsure() = run',
+      '    { 1 }',
+      '    companion object {',
+      '        fun make() = object : Store<Int>() {',
+      '            override fun close() {}',
+      '        }',
+      '    }',
+      '    fun annotated() =',
+      '        @Suppress("x")',
+      '        build {',
+      '        }',
+      '    val listener = object : Listener {',
+      '        override fun on() {}',
+      '    }',
+      '}',
+      'class Odd',
+      '<T> constructor(x: T) : Base() {',
+      '}',
+      'interface Shape {',
+      '    fun area(): Int',
+      '    fun name() = "shape"',
+      '}',
+    ].join('\n'),
+    expected: [
+      ['constructor', 10, 11], ["doesn't // {", 14, 19], ['second', 20, 22], ['pick', 23, 24], ['both', 25, 26],
+      ['multi', 27, 29], ['key', 30, 30], ['make', 34, 36], ['annotated', 38, 41], ['name', 51, 51],
+    ],
+  },
+  {
+    file: 'a.php',
+    source: [
+      '<p>{</p> <?= "}" ?>',
+      '<?php',
+      'namespace App;',
+      '// ?>',
+      '<p>{</p>',
+      '<?php # ?> } <?php',
+      "if (! function_exists('helper')) {",
+      '    function helper($x) {',
+      "        $a = \"{$x['a']} {$x[\"}\"]} {\";",
+      '        $b = <<<EOT',
+      '        } EOTX',
+      '        EOT;',
+      "        $c = [<<<'RAW'",
+      '{',
+      '  RAW, "multi',
+      '}"];',
+      '    }',
+      '}',
+      "#[Attr(['}'])]",
+      'final class Store extends Base {',
+      '    use Loads { load as protected traitLoad; }',
+      '    #[Other]',
+      '    public static function &make(#[P] $a = []): ?array {',
+      '        $f = function () use ($a) { return new class { function no() {} }; };',
+      '    }',
+      "    abstract protected function gone(): void; # '",
+      '}',
+      'interface Shape { public function area(); }',
+      'trait Loads {',
+      "    public function load() { return '{'; }",
+      '}',
+      "enum Side: string { case Left = '}'; public function flip() {} }",
+      'return new class extends Migration {',
+      '    public function up(): void {',
+      '    }',
+      '};',
+      '?>',
+      '<div>}</div>',
+    ].join('\n'),
+    expected: [['helper', 8, 17], ['make', 23, 25], ['Shape', 28, 28], ['load', 30, 30], ['flip', 32, 32], ['up', 34, 35]],
+  },
 ];
 
 for (const { file, source, expected } of DECL_CASES) {
@@ -320,6 +470,25 @@ for (const { file, source, expected } of DECL_CASES) {
     assert.deepEqual(decls.map((d) => [d.name, d.startLine, d.endLine]), expected);
   });
 }
+
+test('indexTopLevelDecls keeps Kotlin operands after operators at the end of a line', () => {
+  const lines = [
+    'fun enough(n: Int) = n >=',
+    '    10',
+    'fun caption(x: Any) = x as?',
+    '    String',
+    'fun indexes(n: Int) = 1..',
+    '    n',
+    'fun next() = 1',
+  ];
+  const decls = indexTopLevelDecls('sample.kt', lines);
+  assert.deepEqual(decls.map((d) => [d.name, d.startLine, d.endLine]), [
+    ['enough', 1, 2],
+    ['caption', 3, 4],
+    ['indexes', 5, 6],
+    ['next', 7, 7],
+  ]);
+});
 
 test('indexTopLevelDecls gives no entries when a block is unterminated or over-closed', () => {
   assert.deepEqual(indexTopLevelDecls('a.rs', ['fn closed() {}', 'fn open() {', '    let x = 1;']), []);

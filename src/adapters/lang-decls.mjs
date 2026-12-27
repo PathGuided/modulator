@@ -1,6 +1,6 @@
-// Declaration index for Go, Rust, C/C++, Java and JavaScript/TypeScript. A wrong end is worse
-// than no entry, so a file that does not balance yields no declarations at all.
-// For the first four, one pass blanks comments, literals and preprocessor lines across the
+// Declaration index for Go, Rust, C/C++, Java, C#, Kotlin, PHP and JavaScript/TypeScript. A
+// wrong end is worse than no entry, so a file that does not balance yields no declarations at all.
+// For all but the last, one pass blanks comments, literals and preprocessor lines across the
 // whole file and a second matches braces on what is left. JavaScript and TypeScript need
 // regex, template and JSX context, so they have their own lexer and statement reader below.
 
@@ -13,32 +13,69 @@ const RUST = {
   },
 };
 const C = {
-  quotes: '"\'', preprocessor: true, digitSeparators: true, decl: cDecl,
+  quotes: '"\'', preprocessor: true, splices: true, digitSeparators: true, decl: cDecl,
   raw: (before, rest) => {
     const m = /(?:^|\W)(?:u8|[uUL])?R$/.test(before) && /^"([^()\\\s]{0,16})\(/.exec(rest);
     return m ? `)${m[1]}"` : null;
   },
 };
 const JAVA = { quotes: '"\'', textBlocks: true, decl: javaDecl };
+// `literal` describes a string that the defaults would misread; `hole` matches what opens an
+// interpolation in it. In C#, `{{` is a brace and `{x:…}` ends its code at the colon.
+const CSHARP = {
+  quotes: '"\'', preprocessor: true, formats: true, decl: csDecl,
+  literal: (line, i) => {
+    if (line[i] !== '"') return null;
+    const prefix = /[$@]*$/.exec(line.slice(Math.max(0, i - 8), i))[0];
+    const raw = !prefix.includes('@') && /^"{3,}/.exec(line.slice(i))?.[0];
+    if (raw) return { close: raw, spans: true };
+    const verbatim = prefix.includes('@');
+    return { close: '"', escapes: !verbatim, doubled: verbatim, spans: verbatim, hole: prefix.includes('$') && /\{\{?/y };
+  },
+};
+// Kotlin ends statements at line ends, so literals leave a mark and it has its own reader.
+const KOTLIN = {
+  quotes: '"\'', nestedComments: true, backticks: true, marksLiterals: true,
+  literal: (line, i) => {
+    if (line[i] !== '"') return null;
+    const raw = line.startsWith('"""', i);
+    // In `$$"…"` only `$${` opens an interpolation.
+    const dollars = /\$*$/.exec(line.slice(Math.max(0, i - 8), i))[0].length || 1;
+    return { close: raw ? '"""' : '"', escapes: !raw, spans: raw, hole: new RegExp(`${'\\$'.repeat(dollars)}\\{`, 'y') };
+  },
+};
+const PHP = {
+  quotes: '"\'`', markup: true, hashComments: true, heredocs: true, decl: phpDecl,
+  literal: (line, i) => ({ close: line[i], escapes: true, spans: true, hole: line[i] !== "'" && /\{(?=\$)|\$\{/y }),
+};
 
 const LANGS = {
   '.go': GO, '.rs': RUST, '.java': JAVA,
   '.c': C, '.h': C, '.cc': C, '.cpp': C, '.cxx': C, '.hpp': C, '.hh': C, '.hxx': C,
+  '.cs': CSHARP, '.kt': KOTLIN, '.kts': KOTLIN, '.php': PHP,
 };
 
 const TOKEN = /'?[\p{L}_$][\p{L}\p{M}\p{N}_$]*|\d[\w'.]*|::|->|=>|==|!=|<=|>=|<<|&&|\|\||\.\.\.|\S/gu;
 // C++ only: `operator==`, `operator()` and the like are one name.
 const C_TOKEN = new RegExp(`operator\\b\\s*(?:\\(\\)|\\[\\]|[-+*/%^&|~!=<>,]+)?|${TOKEN.source}`, 'gu');
 const IDENT = /^[\p{L}_$]/u;
+CSHARP.token = new RegExp(`@[\\p{L}_][\\p{L}\\p{N}_]*|${C_TOKEN.source}`, 'gu');
+KOTLIN.token = new RegExp(`\`[^\`]*\`|${TOKEN.source}`, 'gu');
+C.token = C_TOKEN;
 
 // Returns the lines with everything that is not code replaced by spaces (columns kept).
 function blankNonCode(lines, lang) {
   let close = null; // delimiter of the open string literal
   let escapes = false;
   let spans = false; // the open literal may cross lines
+  let hole = null; // what opens an interpolation in the open literal
+  let doubled = false; // a doubled delimiter is part of the open literal
+  const holes = []; // the literals around the interpolation being read
   let comment = 0; // block comment depth
   let lineComment = false; // a `//` comment continued by a backslash
   let directive = false; // inside a preprocessor line and its continuations
+  let markup = lang.markup; // outside `<?php … ?>`
+  let heredoc = null; // matches the line that closes the open heredoc
   const directives = [];
   const code = lines.map((line, row) => {
     const continued = line.endsWith('\\');
@@ -48,8 +85,10 @@ function blankNonCode(lines, lang) {
       return ' '.repeat(line.length);
     }
     if (lang.preprocessor && !close && !comment && !directive && /^\s*#/.test(line)) {
-      directive = true;
       directives.push({ row, text: line });
+      // Where no backslash continues a directive, nothing in it opens anything.
+      if (!lang.splices) return ' '.repeat(line.length);
+      directive = true;
     }
     let out = '';
     let kept = 0;
@@ -57,43 +96,113 @@ function blankNonCode(lines, lang) {
       out += line.slice(kept, from) + ' '.repeat(Math.min(to, line.length) - from);
       kept = Math.min(to, line.length);
     };
+    const put = (at, ch) => {
+      blank(at, at);
+      out += ch;
+      kept = at + 1;
+    };
     let i = 0;
+    if (heredoc) {
+      const end = heredoc.exec(line);
+      if (end) heredoc = null;
+      i = end ? end[0].length : line.length;
+      blank(0, i);
+    }
     while (i < line.length) {
       const at = i;
       const ch = line[i];
-      if (comment) {
+      if (markup) {
+        const tag = /<\?(?:php(?!\w)|=)/i.exec(line.slice(i));
+        i = tag ? i + tag.index + tag[0].length : line.length;
+        markup = !tag;
+      } else if (comment) {
         if (ch === '*' && line[i + 1] === '/') { comment -= 1; i += 2; }
         else if (lang.nestedComments && ch === '/' && line[i + 1] === '*') { comment += 1; i += 2; }
         else i += 1;
       } else if (close) {
+        if (hole) hole.lastIndex = i;
+        const opened = hole && hole.exec(line)?.[0];
         if (escapes && ch === '\\') i += 2;
-        else if (line.startsWith(close, i)) { i += close.length; close = null; }
-        else i += 1;
-      } else if (ch === '/' && line[i + 1] === '/') {
-        lineComment = lang.preprocessor && continued;
-        i = line.length;
+        else if (opened) {
+          i += opened.length;
+          if (opened !== '{{') {
+            holes.push({ close, escapes, spans, hole, doubled, depth: 0 });
+            close = null;
+          }
+        } else if (line.startsWith(close, i)) {
+          i += close.length;
+          if (doubled && line[i] === close) i += 1;
+          else {
+            // A raw Kotlin string may end in quotes of its own.
+            if (lang === KOTLIN && close === '"""') while (line[i] === '"') i += 1;
+            close = null;
+            if (lang.marksLiterals && !holes.length) {
+              blank(at, i - 1);
+              put(i - 1, '~');
+              continue;
+            }
+          }
+        } else i += 1;
+      } else if (lang.markup && ch === '?' && line[i + 1] === '>') {
+        // A closing tag also ends the statement.
+        put(i, ';');
+        markup = true;
+        i += 1;
+        continue;
+      } else if ((ch === '/' && line[i + 1] === '/') || (lang.hashComments && ch === '#' && line[i + 1] !== '[')) {
+        lineComment = lang.splices && continued;
+        const tag = lang.markup ? line.indexOf('?>', i) : -1;
+        i = tag < 0 ? line.length : tag;
       } else if (ch === '/' && line[i + 1] === '*') {
         comment = 1;
         i += 2;
+      } else if (lang.heredocs && line.startsWith('<<<', i)) {
+        const label = /^<<<[ \t]*["']?([\p{L}_][\p{L}\p{N}_]*)/u.exec(line.slice(i))?.[1];
+        if (label) heredoc = new RegExp(`^\\s*${label}(?![\\p{L}\\p{N}_])`, 'u');
+        i = label ? line.length : i + 3;
+        if (!label) continue;
+      } else if (lang.backticks && ch === '`') {
+        // A quoted name stays, whatever characters it holds.
+        i = line.indexOf('`', i + 1) + 1 || i + 1;
+        if (!holes.length) continue;
       } else if (lang.quotes.includes(ch)) {
-        const raw = ch === '"' && lang.raw?.(line.slice(Math.max(0, i - 20), i), line.slice(i, i + 20));
-        if (ch === "'" && lang.lifetimes && line[i + 1] !== '\\' &&
-            line[i + 1 + (line.codePointAt(i + 1) > 0xffff ? 2 : 1)] !== "'") {
-          i += 1;
+        const literal = lang.literal?.(line, i);
+        if (literal) {
+          ({ close, escapes = false, spans = false, hole = null, doubled = false } = literal);
+          i += close.length;
+        } else {
+          const raw = ch === '"' && lang.raw?.(line.slice(Math.max(0, i - 20), i), line.slice(i, i + 20));
+          if (ch === "'" && lang.lifetimes && line[i + 1] !== '\\' &&
+              line[i + 1 + (line.codePointAt(i + 1) > 0xffff ? 2 : 1)] !== "'") {
+            i += 1;
+            continue;
+          }
+          if (ch === "'" && lang.digitSeparators && isInNumber(line, i)) {
+            i += 1;
+            continue;
+          }
+          const textBlock = lang.textBlocks && line.startsWith('"""', i);
+          close = raw || (textBlock ? '"""' : ch);
+          escapes = !raw && ch !== '`';
+          spans = Boolean(raw || textBlock || lang.multiline || ch === '`');
+          hole = null;
+          doubled = false;
+          i += textBlock ? 3 : 1;
+        }
+        if (lang.marksLiterals && !holes.length) {
+          put(at, '"');
+          blank(at + 1, i);
           continue;
         }
-        if (ch === "'" && lang.digitSeparators && isInNumber(line, i)) {
-          i += 1;
-          continue;
-        }
-        const textBlock = lang.textBlocks && line.startsWith('"""', i);
-        close = raw || (textBlock ? '"""' : ch);
-        escapes = !raw && ch !== '`';
-        spans = Boolean(raw || textBlock || lang.multiline || ch === '`');
-        i += textBlock ? 3 : 1;
       } else {
         i += 1;
-        continue;
+        const inner = holes.at(-1);
+        if (!inner) continue;
+        if ('([{'.includes(ch)) inner.depth += 1;
+        else if (inner.depth) inner.depth -= ')]}'.includes(ch) ? 1 : 0;
+        else if (ch === '}' || (lang.formats && ch === ':' && line[i] !== ':' && line[i - 2] !== ':')) {
+          ({ close, escapes, spans, hole, doubled } = holes.pop());
+        }
       }
       blank(at, i);
     }
@@ -156,7 +265,7 @@ function dropUnbalancedBranches(code, directives) {
 function tokenize(code, lang) {
   const tokens = [];
   code.forEach((line, row) => {
-    for (const m of line.matchAll(lang === C ? C_TOKEN : TOKEN)) tokens.push({ t: m[0], line: row + 1 });
+    for (const m of line.matchAll(lang.token ?? TOKEN)) tokens.push({ t: m[0], line: row + 1 });
   });
   return tokens;
 }
@@ -171,9 +280,11 @@ export function closingIndex(tokens, from, open, close) {
 }
 
 // Index of the last token of an annotation or attribute starting at `i`, or -1.
-function attributeEnd(tokens, i, lang) {
+function attributeEnd(tokens, i, lang, atStart) {
   const t = tokens[i].t;
   const next = tokens[i + 1]?.t;
+  if (lang === CSHARP && atStart && t === '[') return closingIndex(tokens, i, '[', ']');
+  if (lang === PHP && t === '#' && next === '[') return closingIndex(tokens, i + 1, '[', ']');
   if (lang === JAVA && t === '@' && next !== 'interface') {
     let j = i + 1;
     while (tokens[j + 1]?.t === '.') j += 2;
@@ -319,6 +430,214 @@ function cDecl(head, parent) {
   if (!tag && parent.record) return {};
   const isEnum = head[key].t === 'enum';
   return { name: tag?.t ?? null, at: tag ?? head[key], container: !isEnum, record: !isEnum };
+}
+
+// Words before a `(` that are not a method name; the modifiers come before a tuple type.
+const CS_NOT_NAMES = new Set([...NOT_FUNCTION_NAMES, ...('foreach lock using fixed when public private protected ' +
+  'internal static readonly async ref new unsafe override virtual abstract sealed partial extern required').split(' ')]);
+
+// `arrow` marks an expression-bodied method, which ends at its `;`.
+function csDecl(head) {
+  let depth = 0;
+  let method = null;
+  for (let i = 0; i < head.length; i += 1) {
+    const t = head[i].t;
+    if (t === '(' || t === '[') {
+      if (!depth && !method && t === '(') {
+        let at = i - 1;
+        if (head[at]?.t === '?') at -= 1; // `operator int?(`
+        if (head[at]?.t === '>') { // `Name<T>(`
+          for (let angles = 0; at >= 0; at -= 1) {
+            angles += head[at].t === '>' ? 1 : head[at].t === '<' ? -1 : 0;
+            if (!angles) break;
+          }
+          at -= 1;
+        }
+        const word = head[at]?.t ?? '';
+        if (/^@?[\p{L}_]/u.test(word) && !CS_NOT_NAMES.has(word)) method = head[at];
+      }
+      depth += 1;
+    } else if (t === ')' || t === ']') depth -= 1;
+    else if (depth) continue;
+    // Braces after these belong to an initializer or an expression body.
+    else if (t === '=') return { expr: true };
+    else if (t === '=>') return { expr: true, ...(method && { arrow: true, name: method.t, at: method }) };
+    else if (!method && t === 'namespace') {
+      return { name: head.slice(i + 1).map((h) => h.t).join(''), at: head[i], container: true };
+    } else if (!method && /^(?:class|struct|interface|enum|record)$/.test(t) &&
+        IDENT.test(head[i + 1]?.t ?? '') && !/^(?:class|struct)$/.test(head[i + 1].t)) {
+      return { name: head[i + 1].t, at: head[i + 1], container: true };
+    }
+  }
+  return method ? { name: method.t, at: method } : {};
+}
+
+const PHP_MODIFIER = /^(?:public|protected|private|static|abstract|final|readonly)$/i;
+
+function phpDecl(head) {
+  // Functions guarded by `if (!function_exists(…))` are still the file's own.
+  if (/^(?:if|else|elseif)$/i.test(head[0]?.t)) return { container: true };
+  let i = 0;
+  while (PHP_MODIFIER.test(head[i]?.t)) i += 1;
+  const word = head[i]?.t.toLowerCase();
+  if (word === 'function') {
+    const at = head[i + 1]?.t === '&' ? head[i + 2] : head[i + 1];
+    return IDENT.test(at?.t ?? '') ? { name: at.t, at } : {};
+  }
+  if (/^(?:class|interface|trait|enum)$/.test(word)) return { name: head[i + 1]?.t, at: head[i], container: true };
+  if (word === 'namespace') return { name: head.slice(i + 1).map((h) => h.t).join(''), at: head[i], container: true };
+  const anonymous = head.find((h, k) => h.t === 'class' && head[k - 1]?.t === 'new');
+  return anonymous ? { name: 'class', at: anonymous, container: true } : {};
+}
+
+// --- Kotlin ---
+
+const KT_MODIFIERS = new Set(('public private protected internal open final abstract override suspend inline operator ' +
+  'infix tailrec external actual expect data sealed inner enum annotation value companion').split(' '));
+const KT_DECLARES = /^(?:fun|val|var|class|interface|object|typealias|init)$/;
+// A line that ends, or that begins, with one of these is not the end of an expression.
+const KT_OPEN = /^(?:=|\+|-|\*|\/|%|&&|\|\||\.|:|,|->|==|!=|<=|>=|<|else|in|is|as|throw|try|by|if|when)$/;
+const KT_LEADS = /^(?:\.|&&|\|\||::|else|as|catch|finally)$/;
+// A name or a value. Two or more in a row on one line are operands and infix functions in turn.
+const KT_WORD = /^(?!(?:as|is|in|return|throw|else|object)$)[\p{L}\p{N}_`~]/u;
+
+// Declarations are found by keyword. Every other bracketed group is skipped whole, so lambdas,
+// initializers, accessors and anonymous objects are never read as members.
+function kotlinDecls(tokens, lines) {
+  const mate = []; // for each opening bracket, the index of the one closing it
+  const openOf = []; // and the reverse
+  const open = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const { t } = tokens[i];
+    if (t === '(' || t === '[' || t === '{') open.push(i);
+    else if (t === ')' || t === ']' || t === '}') {
+      const from = open.pop();
+      if (tokens[from]?.t !== (t === ')' ? '(' : t === ']' ? '[' : '{')) return [];
+      mate[from] = i;
+      openOf[i] = from;
+    }
+  }
+  if (open.length) return [];
+  const decls = [];
+  const t = (i) => tokens[i]?.t ?? '';
+  const newLine = (i) => tokens[i].line > tokens[i - 1].line;
+
+  // The `{` or `=` opening the body of the header read up to `i`, else the header's last token.
+  // Only a class header goes on to a primary constructor on a later line.
+  const headerEnd = (i, stop, isClass) => {
+    for (let k = i + 1, angles = 0; k < stop; k += 1) {
+      if (t(k) === '{' || t(k) === '=') return k;
+      if (t(k) === ';' || KT_DECLARES.test(t(k)) || (newLine(k) && !angles &&
+          !/^(?::|,|\.|where|by)$/.test(t(k)) &&
+          !(isClass && (/^(?:\(|constructor|@)$/.test(t(k)) || KT_MODIFIERS.has(t(k)))) &&
+          !/^(?::|,|\.|->|&|where|by|constructor)$/.test(t(k - 1)))) return k - 1;
+      angles += t(k) === '<' ? 1 : t(k) === '>' ? -1 : 0;
+      k = mate[k] ?? k;
+    }
+    return stop - 1;
+  };
+
+  const closesCondition = (k) => t(k) === ')' && /^(?:if|when|for|while)$/.test(t(openOf[k] - 1));
+
+  // Whether the line ending at `i` stops at an infix function: 1, 0, or -1 when a bracketed
+  // group in the row leaves that open.
+  const infixAt = (i) => {
+    let row = 1;
+    for (let k = i; KT_WORD.test(t(k)) && !newLine(k); k -= 1, row += 1) {
+      if (t(k) === '~') k -= 1; // a literal is the marks at its two ends
+      if (/^[)\]}]$/.test(t(k - 1)) && !closesCondition(k - 1)) return -1;
+      if (!KT_WORD.test(t(k - 1))) break;
+    }
+    return row % 2 ? 0 : 1;
+  };
+
+  // The last token of the expression after the `=` at `i`, or -1 when that is not certain.
+  const expressionEnd = (i, stop) => {
+    for (let next = i + 1; next < stop && t(next) !== ';'; next = i + 1) {
+      // No expression holds a named declaration outside brackets.
+      if (/^(?:fun|val|var)$/.test(t(next)) && t(next + 1) !== '(') return t(i) === '=' || !newLine(next) ? -1 : i;
+      if (newLine(next) && t(next) !== '~') {
+        const last = t(i);
+        const word = t(next);
+        const at = (last === ')' ? openOf[i] : i) - 2; // of the `@`, when the line ends in an annotation
+        const infix = infixAt(i);
+        // The shared lexer splits `as?` and keeps `1..` in a single numeric token.
+        const continuesOperator = (last === '?' && t(i - 1) === 'as') || /^\d.*\.\.$/.test(last);
+        const continues = KT_LEADS.test(word) || (word === '?' && /^[.:]$/.test(t(next + 1))) || infix === 1 ||
+          continuesOperator ||
+          (t(at) === '@' && (newLine(at) || KT_OPEN.test(t(at - 1)))) ||
+          (KT_OPEN.test(last) && !(/^[+-]$/.test(last) && t(i - 1) === last)) ||
+          closesCondition(i);
+        // A lambda may open on its own line, and `>` may compare or close type arguments.
+        if (!continues) {
+          const unsure = infix < 0 || word === '{' ||
+            (last === '>' && !KT_DECLARES.test(word) && !KT_MODIFIERS.has(word) && word !== '@');
+          return unsure ? -1 : i;
+        }
+      }
+      i = mate[next] ?? next;
+    }
+    return i;
+  };
+
+  const emit = (name, at, from, to) => {
+    const startLine = tokens[from].line;
+    const sig = lines.slice(startLine - 1, tokens[at].line).map((l) => l.trim()).join(' ')
+      .replace(/\s*\{$/, '').slice(0, 88);
+    decls.push({ name: name.replaceAll('`', ''), startLine, endLine: tokens[to].line, sig });
+  };
+
+  // Records the declarations of one body and returns how many there were.
+  const walk = (i, stop) => {
+    const before = decls.length;
+    for (; i < stop; i += 1) {
+      if (mate[i] !== undefined) { i = mate[i]; continue; }
+      const word = t(i);
+      if (t(i - 1) === '::' || t(i - 1) === '.') continue;
+      let from = t(i - 1) === 'fun' ? i - 1 : i; // `fun interface`
+      // A soft keyword may also be the name that ends the line before.
+      while (KT_MODIFIERS.has(t(from - 1)) && (!newLine(from) ||
+          (from === 1 || newLine(from - 1)) && !KT_OPEN.test(t(from - 2)))) from -= 1;
+
+      if (word === 'fun' && t(i + 1) !== 'interface') {
+        // The name is the word before the parameter list, after any receiver type.
+        for (let k = i + 1, angles = 0; k < stop && t(k) !== '{' && t(k) !== '=' && !/^(?:fun|val|var|class)$/.test(t(k)); k += 1) {
+          if (t(k) === '<') angles += 1;
+          else if (t(k) === '>') angles -= 1;
+          else if (t(k) === '(') {
+            if (!angles && k > i + 1 && /^[\p{L}_`]/u.test(t(k - 1))) {
+              const body = headerEnd(mate[k], stop);
+              const end = t(body) === '{' ? mate[body] : t(body) === '=' ? expressionEnd(body, stop) : -1;
+              if (end >= 0) emit(t(k - 1), k - 1, from, end);
+              i = end >= 0 ? end : body;
+              break;
+            }
+            k = mate[k];
+          }
+        }
+      } else if (word === 'constructor' && t(i + 1) === '(') {
+        const after = mate[i + 1] + 1;
+        // Anything else after the parameters belongs to a primary constructor.
+        if (t(after) === ':' ? !/^(?:this|super)$/.test(t(after + 1)) : t(after) !== '{') continue;
+        const body = headerEnd(after - 1, stop);
+        if (t(body) === '{') emit(word, i, from, mate[body]);
+        i = t(body) === '{' ? mate[body] : body;
+      } else if (word === 'class' || word === 'interface' || word === 'object') {
+        const named = /^[\p{L}_`]/u.test(t(i + 1)) && !newLine(i + 1);
+        if (!named && word === 'object' && t(i - 1) !== 'companion') continue; // anonymous
+        const at = named ? i + 1 : i;
+        const body = headerEnd(at, stop, true);
+        i = body;
+        if (t(body) !== '{') continue;
+        if (!walk(body + 1, mate[body])) emit(named ? t(at) : 'Companion', at, from, mate[body]);
+        i = mate[body];
+      }
+    }
+    return decls.length - before;
+  };
+
+  walk(0, tokens.length);
+  return decls.sort((a, b) => a.startLine - b.startLine);
 }
 
 // `G_DEFINE_TYPE(a, b)` or `BOOST_AUTO_TEST_SUITE(x)` with no `;` is not the start of the
@@ -792,6 +1111,7 @@ export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
   if (JS_EXTENSIONS.has(ext)) return indexJsDecls(ext, lines);
   const lang = LANGS[ext];
   if (!lang) return null;
+  if (lang === KOTLIN) return kotlinDecls(tokens, lines);
   const decls = [];
   const stack = [{ container: true, members: 0 }];
   let head = []; // tokens of the statement being read at container level
@@ -838,11 +1158,11 @@ export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
           emit(frame.name ?? (IDENT.test(after) ? after : 'anonymous'), frame.at, tokens[i].line);
         }
         stack.at(-1).members += frame.members || 1;
-      }
+      } else if (frame.container) stack.at(-1).members += frame.members;
       head = [];
       parens = 0;
     } else if (top.container) {
-      const skip = attributeEnd(tokens, i, lang);
+      const skip = attributeEnd(tokens, i, lang, !head.length);
       if (skip >= 0) {
         i = skip;
         continue;
@@ -862,9 +1182,9 @@ export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
         head = [];
         parens = 0;
       } else if (t === ';' && parens <= 0) {
-        // Tuple and unit structs are whole definitions without braces.
-        const item = lang === RUST && rustItem(head);
-        if (item && item.kind === 'struct') {
+        // Rust tuple and unit structs and C# `=>` methods are whole definitions without braces.
+        const item = lang === RUST ? rustItem(head) : lang === CSHARP && csDecl(head);
+        if (item && (item.kind === 'struct' || item.arrow)) {
           emit(item.name, item.at, line);
           top.members += 1;
         }
