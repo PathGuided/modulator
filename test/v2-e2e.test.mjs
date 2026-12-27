@@ -3302,3 +3302,19 @@ test('Pi workload build policy automatically lifts DeepSeek from off to low and 
   });
   assert.deepEqual(levels, ['off', 'low', 'off']);
 });
+
+test('Pi workload build policy automatically caps Mistral from high to low and restores high in chat', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const levels = [];
+  const observe = session => { levels.push(session.thinkingLevel); };
+  await runV2PiSession({
+    workspace,
+    provider: 'openrouter-mistral-contributor',
+    modelId: 'mistralai/mistral-5-nano',
+    thinkingLevel: 'high',
+    prompts: [observe, '/modulator build', observe, '/modulator chat', observe],
+    responses: [reply],
+  });
+  assert.deepEqual(levels, ['high', 'low', 'high']);
+});

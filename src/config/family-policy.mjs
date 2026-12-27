@@ -76,6 +76,14 @@ export const DEFAULT_WORKLOAD_THINKING_POLICIES = Object.freeze([
     summary: 'Keep Hy build reasoning at least high so default medium/low settings do not clamp into low.',
     evidence: 'M36 6-repo Pi build curve on hy4.1-flash (high 4/6 & 76/78 checks vs low 1/6 & 69/78, off 2/6 & 70/78)',
   },
+  {
+    id: 'mistral-build-max-low',
+    families: ['Mistral'],
+    workloads: ['build'],
+    max: 'low',
+    summary: 'Keep Mistral build reasoning at most low to avoid high-reasoning check regressions, timeouts, and spend bloat.',
+    evidence: 'M40 6-repo Pi build curve on mistral-5-nano (low 4/6, 72/78 checks, 0 TO, $0.1741/pass, 15.3m vs high 4/6, 57/78 checks, 1 TO, $0.2115/pass, 18.6m)',
+  },
 ]);
 
 export function isFamilyPolicyEnabled(env = process.env) {
