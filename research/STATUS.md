@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **312** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 141 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **313** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 142 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 130 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **483** | 89 offline · 193 decision · 170 build · 0 holdout · 31 notes |
+| **Total logged trials** | **484** | 90 offline · 193 decision · 170 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.40** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (141)
+## Advancing / Showing Promise (142)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -142,6 +142,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
 | [stopping-criteria](interventions/stopping-criteria/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-25 | Ember passed every proposal under both messages. |
 | [assertion-values](interventions/assertion-values/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All three arms kept 71 failed names. |
+| [attempt-space](interventions/attempt-space/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Progressive and brief both passed 12 of 18 histories. |
 | [build-freshness](interventions/build-freshness/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Changed headers with retained dependent objects identified five of six full recoveries and made eight exact decisions in eleven challenges. |
 | [capture-status](interventions/capture-status/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The 62-byte notice corrected 6/11 delivery decisions and lost none. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
