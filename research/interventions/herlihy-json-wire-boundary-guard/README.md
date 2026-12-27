@@ -46,7 +46,7 @@ What stays fixed across all three arms: identical 13-file workspaces, prompts, t
 - **Predicted improvement:** Higher multi-file wire-adaptation completion and dramatic reduction of surviving `"{}"` / `BigInt` / prototype-loss wire sinks on low-search builders (`Mistral 5 Nano`).
 - **Nearby reversal / failure regimes:**
   1. **Rich Wire Codecs (`SuperJSON`, `devalue`, `structuredClone`, `v8.serialize`):** Repositories using `SuperJSON.stringify` or `structuredClone` natively preserve `Set`, `Map`, `BigInt`, `Date`, and `Uint8Array`; scoping the trigger strictly to standard `JSON.stringify` / `JSON.parse` / `Response.json` / `res.json` avoids false positives on rich codecs.
-  2. **High-Verbosity CoT Inflation on Already-Searching Models (`HY4.1 Flash`):** On endpoints that already issue `5.8` `grep_files` calls/episode spontaneously (`HY4.1 Flash`), a concise prose alert suffices (`10/10`), whereas multi-line sink excerpts can trigger over-long reasoning monologues (`27k -> 54.7k` CoT tokens, `1` cutoff).
+  2. **Long responses on HY4.1 Flash.** The slice arm used more reasoning tokens than the prose arm. The only cutoff occurred before the agent received a note.
 
 ---
 
@@ -54,9 +54,13 @@ What stays fixed across all three arms: identical 13-file workspaces, prompts, t
 
 Pre-registered `planHash`: `2c4b7cc1b44605fe895b25d1c0c596a2bcc01749896f4c84a9de79356a672164` (`90` multi-turn episodes = `3` arms $\times$ `10` 13-file ESM tasks $\times$ `3` pinned low-cost endpoints at `effort: "low"`, total trial spend **`$0.036115`** vs `$0.25` budget; disjoint 2-task scratch calibration scored `3/6 = 50.0%` with `0` cutoffs).
 
-### Paired Pass Rates, Unadapted Wire-Sink Elimination, Cost, and Decisions
+### Paired pass rates, flagged sinks, cost and decisions
 
-| Model (Pinned Provider) | `stock-edit-hook` | `matched-trigger-wire-json-prose` | `herlihy-wire-boundary-sink-slice` | Unadapted Wire Sinks (`Stock -> Prose -> Slice`) | Valid `F->P` / `P->F` vs Stock | Valid `F->P` / `P->F` vs Prose | Cost / Pass (`Prose` vs `Slice`) | Decision |
+The [observations](trials/multifile-json-wire-idempotence-guard/observations.json) record 510 calls. A loss includes any transition from a pass to a non-pass. On HY4.1 Flash, one loss against each control was a cutoff.
+
+The grader counts flagged sinks only when unit tests pass and the hidden round trip fails. An episode that stops before the wire check contributes zero flags. For Mistral, 10 stock, 7 prose and 8 slice episodes reached the wire check. The drop from 20 to 6 flags does not establish a repair rate for all 20 sinks.
+
+| Model (Pinned Provider) | `stock-edit-hook` | `matched-trigger-wire-json-prose` | `herlihy-wire-boundary-sink-slice` | Flagged Sinks (`Stock -> Prose -> Slice`) | `F->P` / `P->non-pass` vs Stock | `F->P` / `P->non-pass` vs Prose | Cost / Pass (`Prose` vs `Slice`) | Decision |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `1/10` (`$0.00294`, `$0.00294/pass`) | `0/10` (`$0.00321`) | **`2/10`** (`$0.00319`, **`$0.00160/pass`**, **`0.54x`**) | `4 -> 6 -> 2` (`-50%`) | `+1 / -0` | **`+2 / -0`** | `—` vs **`$0.00160`** | **`hold`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `0/10` (`$0.00126`) | `2/10` (`$0.00294`, `$0.00147/pass`) | **`5/10`** (`$0.00302`, **`$0.00060/pass`**) | **`20 -> 9 -> 6` (`-70%`)** | **`+5 / -0`** | **`+4 / -1` (`+3` net)** | `$0.00147` vs **`$0.00060` (`0.41x`)** | **`advance`** |
@@ -65,29 +69,30 @@ Pre-registered `planHash`: `2c4b7cc1b44605fe895b25d1c0c596a2bcc01749896f4c84a9de
 
 ### Wire-Failure Tunnel Vision, Search Calls, and Reasoning Telemetry
 
-| Model | Arm | Mean Turns | Notes Delivered | `grep_files` Calls | Green-Unit Wire Failures | Unadapted Wire Sinks | Reasoning Tokens | Elapsed Latency |
+| Model | Arm | Mean Turns | Notes Delivered | `grep_files` Calls | Green-Unit Wire Failures | Flagged Sinks | Reasoning Tokens | Elapsed Latency |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek-v4.1-flash-1214` | `stock-edit-hook` | `5.6` | `0` | `13` | `2` (`4` unedited) | `4` | `1,376` | `68.6s` |
 | `deepseek-v4.1-flash-1214` | `matched-trigger-wire-json-prose` | `6.0` | `3` | `21` | `3` (`7` unedited) | `6` | `1,669` | `78.4s` |
 | `deepseek-v4.1-flash-1214` | `herlihy-wire-boundary-sink-slice` | `6.0` | `3` | `17` | **`1`** (`6` unedited) | **`2`** | `1,454` | `72.6s` |
 | `mistral-5-nano` | `stock-edit-hook` | `4.5` | `0` | `4` | **`10/10` (`100%`)** | **`20/20` (`100%`)** | `1,164` | `34.8s` |
-| `mistral-5-nano` | `matched-trigger-wire-json-prose` | `5.9` | `10` | `17` | `5/10` | `9/20` | `5,907` | `71.6s` |
-| `mistral-5-nano` | `herlihy-wire-boundary-sink-slice` | **`5.6`** | `10` | **`15`** | **`3/10` (`-70%`)** | **`6/20` (`-70%`)** | **`5,104` (`-13.6%` vs prose)** | **`56.3s` (`-21.4%` vs prose)** |
+| `mistral-5-nano` | `matched-trigger-wire-json-prose` | `5.9` | `10` | `17` | `5/10` | `9` | `5,907` | `71.6s` |
+| `mistral-5-nano` | `herlihy-wire-boundary-sink-slice` | **`5.6`** | `10` | **`15`** | **`3/10` (`-70%`)** | **`6` (`-70%`)** | **`5,104` (`-13.6%` vs prose)** | **`56.3s` (`-21.4%` vs prose)** |
 | `hy4.1-flash` | `stock-edit-hook` | `5.6` | `0` | `58` | `3` | `6` | `21,753` | `230.1s` |
 | `hy4.1-flash` | `matched-trigger-wire-json-prose` | `6.0` | `10` | **`45` (`-22.4%`)** | **`0` (`-100%`)** | **`0` (`-100%`)** | `27,127` | `259.9s` |
-| `hy4.1-flash` | `herlihy-wire-boundary-sink-slice` | `5.8` | `8` (`1` `C`) | `47` | `2` | `4` | `54,695` | `340.1s` |
+| `hy4.1-flash` | `herlihy-wire-boundary-sink-slice` | `5.8` | `8` | `47` | `2` | `4` | `54,695` | `340.1s` |
 
 ### Key Scientific Insights
 
-1. **`ADVANCE` on `Mistral 5 Nano` (`0/10 -> 2/10 prose -> 5/10` at `0.41x` $/pass vs Prose, `-70%` Unadapted Wire Sinks):**
+1. **`ADVANCE` on `Mistral 5 Nano` (`0/10 -> 2/10 prose -> 5/10` at `0.41x` $/pass vs Prose, `-70%` Flagged Sinks):**
    - Without a wire-boundary guard, `Mistral 5 Nano` suffered **`10/10` (`100%`) green-unit wire-collapse failures** across `Set` (`"{}"`), `Map` (`"{}"`), `BigInt` (`TypeError`), `Date` (`.getTime` loss), `Uint8Array` (`{"0":...}`), and `MoneyBreakdown` (`.grossCents` loss), finishing immediately on Turn 4.5 after `run_tests` printed `ℹ fail 0`.
    - Slicing the exact barrel-resolved `JSON.stringify`/`JSON.parse` sinks (`herlihy-wire-boundary-sink-slice`) beat generic prose **`5/10` vs `2/10` (`+4 / -1` vs prose, `+5 / -0` vs stock)** at **`0.41x` (`-58.9%` lower) cost/pass than prose** (`$0.00060` vs `$0.00147/pass`), `-13.6%` fewer reasoning tokens, and `-21.4%` lower latency, while also lifting `DeepSeek V4.1` `1/10 -> 0/10 prose -> 2/10` (`0.54x` $/pass vs stock, `hold`).
-2. **Model-Specific Dose Prescription on the Same `$0-LLM` Trigger (`Slice` for Low-Grep `Mistral` vs. `Prose` for High-Grep `HY4.1 Flash` `5/10 -> 10/10`!):**
-   - On `HY4.1 Flash` (which spontaneously issued **`58` `grep_files` calls** on `stock` vs `Mistral`'s `4`), firing the **exact same `$0-LLM` Herlihy wire detector** with the 2-sentence `matched-trigger-wire-json-prose` dose achieved a **perfect `10/10` (`100%`, `0/20` unadapted wire sinks) at `0.62x` (`-38.0%` lower) cost/pass vs stock**, whereas multi-line sink excerpts doubled `HY4.1`'s reasoning monologue (`27,127 -> 54,695` tokens, causing `1` length cutoff and `6/10`, `retire` for the slice dose on `HY4.1`). Modulator model profiles should prescribe `herlihy-wire-boundary-sink-slice` to `Mistral 5 Nano` and the concise `wire-json-prose` dose variant to `HY4.1 Flash`.
+2. **HY4.1 Flash passed more tasks with prose than with sink excerpts.**
+   - Prose passed 10/10 tasks at $0.00057 per pass. The slice arm passed 6/10 at $0.00155 per pass. The arms used 27,127 and 54,695 reasoning tokens respectively. The `token-supply-wei-bigint-outbox-crash` cutoff alone accounted for 25,100 tokens in the slice arm. That episode recorded zero edits and zero notes, so the excerpts cannot explain the cutoff.
 
 ## Limitations
 
 - Evaluated across 10 synthetic 13-file Node ESM repositories with direct and 1-hop aliased barrel imports under a 6-turn cap (`effort: "low"`).
+- The original grader shared JavaScript built-ins across workspaces. A repair that installed `BigInt.prototype.toJSON` could affect a later grade. The offline grader now uses separate built-ins. The observations do not show whether this affected any recorded score.
 - Production integration in `src/adapters/pi/pi-hooks.mjs:1590-1645` should suppress warnings when a class defines `toJSON()` (already enforced in `wire-boundary-guard.mjs`) or when custom serializers (`SuperJSON`, `devalue`, `structuredClone`) are used instead of `JSON.stringify`.
 
 ## Offline Reproduction Commands

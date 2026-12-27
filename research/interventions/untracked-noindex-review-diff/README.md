@@ -11,9 +11,9 @@ Whenever a multi-file feature build creates `3–4` new untracked modules (`?? s
 ## 2. Which concept might explain the failure?
 
 - **Michael E. Fagan (1976), *"Design and Code Inspections to Reduce Errors in Program Development"* (*IBM Systems Journal* 15(3):182–211) & Peter C. Rigby & Christian Bird (2013), *"Convergent Contemporary Software Peer Review Practices"* (*ESEC/FSE*):** Effective differential inspection requires complete visibility of newly introduced code *together with* the external module contracts and constants those new modules reference.
-- **Competing Cognitive Mechanism — *The Self-Contained Diff Sufficiency Illusion*:** When a **tool-equipped** reviewer sees `?? src/<feature>/*.mjs` listed in `git status --short -uall` *without* file bodies, it must enter active `read` exploration—batching `read` calls across both the `??` files and the untouched tracked `src/config/*.mjs` dependencies they import. Pre-inlining all `??` untracked bodies (including the builder's passing `?? tests/*.test.mjs`) into `modulator_review_diff` on Turn 1 can create an illusion that the diff packet is self-contained, suppressing external `read` calls on untouched tracked dependencies!
+- **Competing explanation.** Inlining untracked files could discourage reviewers from looking up the tracked dependencies those files import.
 
-*Distinguishing analogy from evidence:* Only a prospective 2-stage isolated-review + conditional-builder-repair trial across defective and clean multi-file Git checkouts can decide between these two mechanisms.
+The trial measures reads and end-to-end passes. Testing the dependency lookup explanation would also require recording which files reviewers opened.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -42,7 +42,7 @@ What stays fixed across all three arms: identical 13-file Git repositories, Stag
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
 - **Initial prediction:** Fewer manual `read` turns spent opening `??` files in Stage 1 and higher untracked defect recall.
-- **Reversal regime (empirically decisive across all 3 models below!):** Pre-inlining all `??` untracked modules (including the builder's green `?? tests/*.test.mjs`) inside `modulator_review_diff` suppresses active `read` exploration by **`-71%` to `-74%`**, causing reviewers to stop opening untouched tracked `src/config/*.mjs` dependency files (`MAX_DISCOUNT_SHARE_BPS`, `MAX_BACKOFF_MS`, `MAX_BANK_HOURS`, `RECOVER_THRESHOLD_MV`) and degrading end-to-end repair completeness!
+- **Possible downside.** Reviewers may stop exploring too early when the diff includes the entire new feature and its passing tests.
 
 ---
 
@@ -50,36 +50,38 @@ What stays fixed across all three arms: identical 13-file Git repositories, Stag
 
 Pre-registered `planHash`: `50f38fe96342d75b748d40d017568d383f5009ca557994c6a81e6f6b2f5412ba` (`90` two-stage review+repair episodes = `3` arms $\times$ `10` real 13-file Git checkouts $\times$ `3` pinned low-cost endpoints at `effort: "low"`, total trial spend **`$0.052243`** vs `$0.25` budget; disjoint 2-task scratch calibration scored `2/6 = 33.3%` with `0` cutoffs).
 
-### End-to-End Pass Rates, Defective (`7`) vs. Clean (`3`) Split, Cost, and Decisions
+### End-to-end pass rates, cost and decisions
 
-| Model (Pinned Provider) | `stock-tracked-only-review-diff` (Repaired / Clean) | `review-brief-read-untracked-prose` (Repaired / Clean) | `unified-noindex-untracked-review-diff` (Repaired / Clean) | Reviewer `read` Calls (`Stock -> Prose -> Unified`) | Valid `F->P` / `P->F` vs Stock | Extra USD / Attempt vs Stock | Decision |
+The [observations](trials/multifile-untracked-review-diff-repair/observations.json) record 591 calls. Of eight stock passes lost with the unified diff, five became failures, two became invalid reviewer completions (`I`) and one ended in a cutoff (`C`). One invalid completion and the cutoff occurred on clean builds.
+
+| Model (Pinned Provider) | `stock-tracked-only-review-diff` (Repaired / Clean) | `review-brief-read-untracked-prose` (Repaired / Clean) | `unified-noindex-untracked-review-diff` (Repaired / Clean) | Reviewer `read` Calls (`Stock -> Prose -> Unified`) | `F->P` / `P->non-pass` vs Stock | Extra USD / Attempt vs Stock | Decision |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `7/10` (`4/7` / `3/3`, `$0.00487`) | **`9/10`** (`6/7` / `3/3`, `$0.00601`) | `6/10` (`3/7` / `3/3`, `$0.00537`) | **`52 -> 50 -> 15` (`-71.2%`)** | `+1 / -2` | `+$0.00005` | **`retire`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | **`10/10`** (`7/7` / `3/3`, `$0.00419`, `$0.00042/pass`) | `6/10` (`4/7` / `2/3`, `$0.00359`) | `7/10` (`5/7` / `2/3`, `$0.00390`) | **`53 -> 50 -> 14` (`-73.6%`)** | `+0 / -3` | `-$0.00003` | **`retire`** |
 | `tencent/hy4.1-flash` (`tencent/fp8`) | **`8/10`** (`5/7` / `3/3`, `$0.00572`, `$0.00072/pass`) | `5/10` (`3/7` / `2/3`, `$0.00929`) | `6/10` (`4/7` / `2/3`, `$0.00930`) | **`48 -> 50 -> 38` (`-20.8%`)** | `+1 / -3` | `+$0.00036` | **`retire`** |
 | **3-Model Cohort Total** | **`25/30` (`83.3%`, `$0.01479`)** | **`20/30` (`66.7%`, `$0.01889`)** | **`19/30` (`63.3%`, `$0.01856`)** | **`153 -> 150 -> 67` (`-56.2%`)** | **`+2 / -8`** | `+$0.00013` | **`0 advance, 0 hold, 3 retire`** |
 
-### Stage-1 Reviewer Recall, Clean False Alarms, Stage-2 Repair Turns, and Reasoning Telemetry
+### Review flags, repair turns and reasoning tokens
 
-| Model | Arm | Untracked Defect Recall (`/7`) | Clean False Alarms (`/3`) | Reviewer Turns / Reads | Builder Repair Turns | Reasoning Tokens | Elapsed Latency |
+`flaggedNeedsFix` records whether the reviewer requested a repair for a build. A flag gives no count of individual defects identified. The two unflagged seeded Mistral builds in the unified arm were one missed build and one invalid completion.
+
+| Model | Arm | Seeded Builds Flagged (`/7`) | Clean False Alarms (`/3`) | Reviewer Turns / Reads | Builder Repair Turns | Reasoning Tokens | Elapsed Latency |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek-v4.1-flash-1214` | `stock-tracked-only-review-diff` | **`7/7`** | **`0/3`** | `40 / 52` | `28` | `2,739` | `107.7s` |
 | `deepseek-v4.1-flash-1214` | `review-brief-read-untracked-prose` | **`7/7`** | **`0/3`** | `40 / 50` | `28` | `7,029` | `144.6s` |
 | `deepseek-v4.1-flash-1214` | `unified-noindex-untracked-review-diff` | **`7/7`** | **`0/3`** | `35 / 15` | `28` | `6,313` | `134.8s` |
 | `mistral-5-nano` | `stock-tracked-only-review-diff` | **`7/7`** | **`0/3`** | `40 / 53` | `28` | `6,132` | `81.0s` |
 | `mistral-5-nano` | `review-brief-read-untracked-prose` | `4/7` | `1/3` | `40 / 50` | `20` | `5,726` | `71.0s` |
-| `mistral-5-nano` | `unified-noindex-untracked-review-diff` | `5/7` (`2` `I`) | **`0/3`** | `37 / 14` | `20` | `5,087` | `76.0s` |
+| `mistral-5-nano` | `unified-noindex-untracked-review-diff` | `5/7` | **`0/3`** | `37 / 14` | `20` | `5,087` | `76.0s` |
 | `hy4.1-flash` | `stock-tracked-only-review-diff` | **`7/7`** | **`0/3`** | `40 / 48` | `27` | `25,610` | `289.2s` |
 | `hy4.1-flash` | `review-brief-read-untracked-prose` | **`7/7`** | `1/3` | `40 / 50` | `32` | `49,273` (`+92.4%`) | `377.5s` |
 | `hy4.1-flash` | `unified-noindex-untracked-review-diff` | **`7/7`** | **`0/3`** | `40 / 38` | `28` | `50,442` (`+97.0%`) | `377.0s` |
 
-### Key Scientific Insights
+### Interpretation
 
-1. **Empirical Validation of `spawn-review.mjs`'s Design Split (`reviewDiff` vs. `readChange`) — *The Self-Contained Diff Sufficiency Illusion Law* (`25/30 -> 19/30`, Unanimous `3-for-3 RETIRE`):**
-   - Statically comparing `reviewDiff` (`spawn-review.mjs:21-54`) against `readChange` (`spawn-review.mjs:364-378`) makes `reviewDiff`'s omission of `git diff --no-index` look like an obvious bug. Prospective evaluation proves **the exact opposite**:
-   - Under `stock-tracked-only-review-diff`, `git status --short -uall` lists every `??` untracked file on Turn 1 *without* inlining its body, acting as an **active-inspection forcing function**: reviewers issued **`153` `read` calls** (`~5.1` reads/episode), batch-reading both the `??` untracked modules AND the untouched tracked `src/config/*.mjs` dependency modules they imported—achieving **`21/21` (`100%`) defect recall**, **`0/9` (`0%`) clean false alarms**, and **`25/30` (`83.3%`) end-to-end passes** (`10/10` on `Mistral 5 Nano`, `8/10` on `HY4.1 Flash`, `7/10` on `DeepSeek V4.1`).
-   - When `unified-noindex-untracked-review-diff` dumped all 4 untracked file hunks (including the builder's green `?? tests/*.test.mjs`) into `modulator_review_diff` on Turn 1, `read` calls collapsed **`-71.2%` on `DeepSeek` (`52 -> 15`)** and **`-73.6%` on `Mistral` (`53 -> 14`)**: reviewers treated the expanded diff as self-contained, skipped opening untouched tracked `src/config/*.mjs` constants (`MAX_DISCOUNT_SHARE_BPS`, `MAX_BACKOFF_MS`, `MAX_BANK_HOURS`, `RECOVER_THRESHOLD_MV`), and reported only 1 of the 2 defects per feature (`16/21 -> 12/21` repaired, `25/30 -> 19/30` overall)!
-   - **Architectural Conclusion for `src/adapters/pi/spawn-review.mjs`:** Keep `readChange()` (`lines 364–378`) with `--no-index` + `<interface_cone>` for **tool-less** `second-look`, and **preserve `reviewDiff()` (`lines 21–54`) exactly as shipped** (`git status --short -uall` + tracked `git diff HEAD --`) for **tool-equipped** isolated reviewers!
+Reviewers made 153 `read` calls with the stock diff and 67 with the unified diff. They flagged 21 of 21 seeded builds with stock and 19 of 21 with unified. Builders repaired 16 and 12 respectively. The records do not identify which paths reviewers read or which defects they reported.
+
+Overall passes fell from 25/30 to 19/30. All three models met the retirement rule for the unified diff. The results support keeping the current tracked diff and untracked file list for tool-equipped reviewers. The trial did not compare changes to the tool-less `readChange()` path.
 
 ## Limitations
 

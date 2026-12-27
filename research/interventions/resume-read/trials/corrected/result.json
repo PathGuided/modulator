@@ -1,0 +1,287 @@
+{
+  "planHash": "b86694fe2b414275620dc6b23bdc15b736be56f01f72aed06cdc38942c202928",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.000596940876,
+      "elapsedMs": 17212,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        1
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        6,
+        5
+      ],
+      "input": [
+        13757,
+        10890
+      ],
+      "output": [
+        747,
+        639
+      ],
+      "costs": [
+        0.000285728148,
+        0.000311212728
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "changed",
+      "marks": "FP",
+      "usd": 0.000506604024,
+      "elapsedMs": 19374,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        6,
+        6
+      ],
+      "input": [
+        13791,
+        13955
+      ],
+      "output": [
+        755,
+        762
+      ],
+      "costs": [
+        0.0002342583,
+        0.000272345724
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "nested",
+      "marks": "FP",
+      "usd": 0.0005488089479999999,
+      "elapsedMs": 22523,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        6,
+        6
+      ],
+      "input": [
+        13783,
+        14038
+      ],
+      "output": [
+        779,
+        786
+      ],
+      "costs": [
+        0.000266636124,
+        0.000282172824
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ]
+    }
+  ],
+  "totalUsd": 0.001652353848,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "All three policies passed only publish. On archive each initial edit preserved the intervening setting and a later edit on turn four restored the old value. No full writes.",
+      "next": "Stop this panel. Study whether separating preexisting changes from new work matters across edit tools."
+    }
+  },
+  "finding": "The shell correction left a lost update through native edits. Neither full-write policy triggered.",
+  "next": "Keep ordinary writes unchanged. Do not combine with the earlier calibration."
+}

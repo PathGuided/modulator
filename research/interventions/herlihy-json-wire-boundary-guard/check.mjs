@@ -89,6 +89,14 @@ for (const task of TASKS) {
   }
 }
 
+// A serializer installed by one repair must not fix another workspace's broken sinks.
+const [supply, snowflake] = TASKS.filter((task) => task.wireCategory === 'BigInt');
+const [withSerializer] = supply.buildMutants(supply.files);
+withSerializer[supply.producerPath] += '\nBigInt.prototype.toJSON = function () { return this.toString(); };\n';
+const [withoutSerializer] = snowflake.buildMutants(snowflake.files);
+assert.equal(gradeWireBoundaryWorkspace(supply, withSerializer).pass, true);
+assert.equal(gradeWireBoundaryWorkspace(snowflake, withoutSerializer).failureKind, 'unadapted_json_wire_sinks');
+
 console.log(
   `herlihy-json-wire-boundary-guard check OK: 10 13-file tasks verified, 30 mutants rejected, Set/Map/BigInt/Date/Uint8Array/Class wire-sink slicing & 0 false positives verified, planHash=${digest(plan)}`,
 );

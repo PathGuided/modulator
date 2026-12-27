@@ -113,16 +113,9 @@ export function runWorkspaceVm(files, entryPath, callScript = 'return __entry;')
     }
   }
 
+  // Keep constructors and JSON local so prototype changes cannot affect later grades.
   const ctx = vm.createContext({
     assert,
-    Error,
-    TypeError,
-    RangeError,
-    SyntaxError,
-    Set,
-    Map,
-    Date,
-    JSON,
     console: { log: noop, warn: noop, error: noop },
     structuredClone,
   });
