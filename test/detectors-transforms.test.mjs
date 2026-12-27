@@ -1709,6 +1709,80 @@ describe('Built-In Transformations (compact_output, store_and_reference, normali
     assert.equal(small.text, 'ok\n');
   });
 
+  it('compact_output prioritizes undominated middle-alphabet root compiler errors and collapses >=3-file cascades', () => {
+    const lines = [];
+    // Alphabetical head downstream consumer cascades (a..e)
+    for (const name of ['a-api', 'b-billing', 'c-cli', 'd-dispatch', 'e-events']) {
+      lines.push(`src/${name}.ts(12,5): error TS2305: Module './m-contract' has no exported member 'createLedger'.`);
+      lines.push(`src/${name}.ts(28,9): error TS2339: Property 'commit' does not exist on type 'Ledger'.`);
+    }
+    // Middle-alphabet upstream root syntax & definition errors (previously dropped by lo++/hi--!)
+    lines.push(`src/m-contract.ts(44,1): error TS1005: '}' expected.`);
+    lines.push(`src/m-contract.ts(18,14): error TS2322: Type 'string' is not assignable to type 'number'.`);
+    // Alphabetical tail downstream consumer cascades (v..z)
+    for (const name of ['v-view', 'w-worker', 'x-xml', 'y-yaml', 'z-zip']) {
+      lines.push(`src/${name}.ts(14,5): error TS2305: Module './m-contract' has no exported member 'createLedger'.`);
+      lines.push(`src/${name}.ts(31,9): error TS2339: Property 'commit' does not exist on type 'Ledger'.`);
+    }
+    lines.push('Found 22 errors in 11 files.');
+
+    const res = compactOutput({ text: lines.join('\n'), is_error: true, exit_code: 2 }, { max_lines: 10, max_bytes: 4096 });
+    assert.equal(res.changed, true);
+    assert.ok(res.output_lines <= 10, `expected <= 10 lines, got ${res.output_lines}`);
+    assert.ok(res.output_bytes <= 4096);
+    assert.match(res.text, /src\/m-contract\.ts\(44,1\): error TS1005/);
+    assert.match(res.text, /src\/m-contract\.ts\(18,14\): error TS2322/);
+    assert.ok(
+      res.text.indexOf('src/m-contract.ts(44,1)') < res.text.indexOf('src/a-api.ts(12,5)'),
+      'root upstream error must be ordered before downstream cascade',
+    );
+    assert.match(res.text, /\[cascade-collapsed: \+9 downstream TS2305 diagnostics for 'createLedger' across 10 files \(referencing src\/m-contract\.ts\)\]/);
+    assert.match(res.text, /Found 22 errors in 11 files\./);
+  });
+
+  // node --test --test-name-pattern="compact_output (reserves|distinguishes|keeps|fills)" test/detectors-transforms.test.mjs
+  it('compact_output reserves bytes for compiler summaries before truncating a long diagnostic', () => {
+    const errors = [
+      'src/a.ts(1,2): error TS1005: ' + '🌍'.repeat(200),
+      ...['b', 'c', 'd'].map(name => `src/${name}.ts(1,2): error TS2304: Cannot find name '${name}'.`),
+    ];
+    for (const summary of ['Found 4 errors in 4 files.', 'error: aborting due to 4 previous errors']) {
+      const result = compactOutput({ text: [...errors, summary].join('\n') }, { max_bytes: 512 });
+      assert.match(result.text, /TS1005/);
+      assert.ok(result.text.endsWith(summary));
+      assert.ok(result.text.isWellFormed());
+      assert.ok(Buffer.byteLength(result.text) <= 512);
+    }
+  });
+
+  it('compact_output distinguishes missing modules without a quoted symbol', () => {
+    const errors = ['a', 'b', 'c', 'd'].map(name =>
+      `src/${name}.ts(1,2): error TS2307: Cannot find module './${name}-missing'.`);
+    const text = [...errors, ...Array(8).fill('progress')].join('\n');
+    const result = compactOutput({ text }, { max_lines: 10 });
+    for (const error of errors) assert.ok(result.text.includes(error));
+    assert.doesNotMatch(result.text, /cascade-collapsed/);
+  });
+
+  it('compact_output keeps timestamped log errors on the ordinary diagnostic path', () => {
+    const logs = Array.from({ length: 12 }, (_, i) => `2026-01-${10 + i} 10:00:12: error: failed request`);
+    const result = compactOutput({ text: logs.join('\n') }, { max_lines: 10 });
+    assert.equal(result.preserved_error_lines, 9);
+    assert.ok(result.text.includes(logs[0]) && result.text.includes(logs.at(-1)));
+    assert.doesNotMatch(result.text, /cascade-collapsed/);
+  });
+
+  it('compact_output fills configured windows without restoring collapsed errors', () => {
+    const errors = ['a', 'b', 'c', 'd'].map(name =>
+      `src/${name}.ts(1,2): error TS2304: Cannot find name 'missing'.`);
+    const text = ['running tsc', ...Array(8).fill('progress'), ...errors, 'closing', 'build stopped'].join('\n');
+    const result = compactOutput({ text }, { max_lines: 10, head_lines: 1, tail_lines: 3 });
+    assert.match(result.text, /running tsc/);
+    assert.match(result.text, /closing\nbuild stopped/);
+    assert.match(result.text, /cascade-collapsed: \+3/);
+    assert.doesNotMatch(result.text, /src\/[bcd]\.ts/);
+  });
+
   it('store_and_reference returns external-scratch storage descriptor outside checkout and preserves errors', () => {
     const lines = Array.from({ length: 400 }, (_, i) =>
       i === 180 ? 'FAIL test/api.test.mjs: AssertionError expected 200 got 500' : `verbose output line ${i + 1}`,
