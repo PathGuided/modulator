@@ -1,0 +1,50 @@
+{
+  "id": "multifile-enclosing-scope-anchor-windows",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Lexical Scope-Chain Dominance (Algol-60 / Robert E. Tarjan Block Nesting) & Literate Context Disambiguation (Donald E. Knuth, 1984, The Computer Journal 27(2):97-111)",
+  "source": "Algol-60 / Tarjan block-structure lexical dominance; Knuth (1984) Literate Programming context windows; direct follow-up to PR #512 / PR #516 targeting src/edit-target.mjs lines 289-294 (places.length > 1) and src/habit-guards.mjs lines 14-15 & 655-660",
+  "mechanism": "$0-LLM deterministic transform in src/edit-target.mjs describeEditTarget when places.length > 1 (2..MAX_PLACES, MAX_PLACES=5) on files > MAX_INTERPOLATED_FACT_BYTES (2048 B): scans backward in O(lines) (< 0.2ms) from each candidate occurrence to extract its nearest enclosing lexical declaration header (function/method/class/case) and auto-widens an unnumbered verbatim copy-ready context window until every shown window matches uniquely (count === 1) across the file within MAX_INTERPOLATED_FACT_BYTES.",
+  "hypothesis": "Across 12-file ESM repository repairs featuring a 345+ line multi-handler controller (> 10 KB, 5 sibling lifecycle methods sharing identical calculation blocks) plus a coupled sibling ledger defect, returning lexical-scope headers with guaranteed-unique unnumbered verbatim anchor windows on ambiguous edits will cut post-ambiguity read_file round-trips, boost 1st-retry edit success, and increase multi-file completion pass rate over stock line-number-only PICK_ONE feedback (src/edit-target.mjs:289-294) and over EDIT_ANCHOR_GUARD_TEXT prose coaching (src/habit-guards.mjs:14-15).",
+  "trigger": "Deterministic tool_result hook on failed edit calls when places.length > 1 in describeEditTarget (src/edit-target.mjs:289-294) on files exceeding MAX_INTERPOLATED_FACT_BYTES (2048 bytes).",
+  "outcome": "Binary pass ('P') on the 12-file workspace requiring both test/public.test.mjs (read-only, 0% on test tampering) and the blind cross-handler integration suite to pass within 4 recovery turns after the ambiguous edit ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['stock-pick-one-line-numbers', 'lexical-scope-disambiguated-windows'], audited alongside active control 'edit-anchor-prose-guard'.",
+  "limits": "Shows up to MAX_PLACES = 5 candidate scope windows bounded by MAX_INTERPOLATED_FACT_BYTES (2048 bytes); when a target string matches > 5 places or sits inside a 100+ line identical generated table with no nearby differentiating lines, auto-widening clamps to the byte budget and advises reading the intended line range.",
+  "primary": [
+    "stock-pick-one-line-numbers",
+    "lexical-scope-disambiguated-windows"
+  ],
+  "arms": {
+    "stock-pick-one-line-numbers": "Exact shipped src/edit-target.mjs lines 289-294: 'None shown, because the target text could mean several places: lines A, B, C, D, E. Read the one you mean, then retry with the exact text and enough lines to make it unique.'",
+    "edit-anchor-prose-guard": "$0-LLM active control: shipped src/edit-target.mjs lines 289-294 plus EDIT_ANCHOR_GUARD_TEXT from src/habit-guards.mjs lines 14-15 coaching 3+ unique surrounding verbatim lines.",
+    "lexical-scope-disambiguated-windows": "$0-LLM deterministic lexical-scope disambiguator (< 1ms): emits [Match k/N — inside <enclosingDeclarationHeader> (lines A-B)] plus guaranteed-unique unnumbered verbatim copy-ready context windows for each candidate match within MAX_INTERPOLATED_FACT_BYTES (2048 bytes)."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bo2-01-ach-reversal-fee-clawback-and-settlement",
+    "bo2-02-airline-involuntary-rebook-fare-waiver",
+    "bo2-03-cloud-spot-preemption-credit-and-metering",
+    "bo2-04-insurance-subrogation-recovery-deductible",
+    "bo2-05-payroll-retroactive-overtime-and-fica",
+    "bo2-06-cdn-purge-surrogate-stale-while-revalidate",
+    "bo2-07-energy-grid-curtailment-rebate-settlement",
+    "bo2-08-clinical-trial-unblinding-emergency-break",
+    "bo2-09-container-registry-cosign-quarantine-promote",
+    "bo2-10-telecom-roaming-data-cap-and-tap-clearing"
+  ],
+  "repeats": 1,
+  "seed": 2026122722,
+  "budgetUsd": 0.25,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), reasoning effortOverride='low' across all 3 models, temperature=0.2, maxTokens=32768, maxRecoveryTurns=4, maxReadsPerTurn=2, readWindowLines=55 on files > 250 lines, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}
