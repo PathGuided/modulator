@@ -1,0 +1,25 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Information retrieval and event-triggered recording",
+  "mechanism": "In a staged multi-turn diagnosis, make the original Go JSON failure evidence retrievable in a supplemental buffer. Test a direct excerpt as a separate arm.",
+  "hypothesis": "The supplement may be ignored unless a brief source reference is also visible in the first preview.",
+  "trigger": "A developer receives the storage preview of a failing Go test command that already exceeded the harness collector.",
+  "arms": {
+    "stock": "Shipped shell ends and current indexed storage preview.",
+    "stored": "Keep both ends and add first source diagnostics from explicitly failed tests to the stored artifact.",
+    "inline": "Use the exact supplemented artifact and spend part of the existing preview budget on one visible named failure and location."
+  },
+  "primary": ["stock","stored"],
+  "tasks": ["minimum","prefix"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "settings": "OpenRouter only. DeepSeek pareto-inference/fp8 (Pareto Inference), Mistral mistral/contributor (Mistral), no fallbacks. Both low reasoning, temperature 0, 4096 maximum generated tokens per turn. JSON action protocol. No turn or time limit. Stop on identical invalid actions three times, budget reserve, authentication, unexpected route or unknown cost. Count format failures and cutoffs.",
+  "repeats": 1,
+  "seed": 420816,
+  "budgetUsd": 0.15,
+  "source": "The minimum and prefix calibration mutations from go-failure-history, 7e347144 development snapshot, shipped preview at 4ef8bf06. Three faulty source variants verified against clean tests, invalid test, file and line rejected. Exclude parent traversal discovery and all future scoring histories.",
+  "outcome": "P if an actually failing test and its exact diagnostic test file and line are identified without requesting a rerun. F for requesting a rerun even if eventually correct, or an incorrect location. I for invalid answer, C for length. Record eventual correct answers and reruns separately.",
+  "decision": "Calibration only, hold both routes. Proceed independently per route only with 1/2 stock, no infrastructure failure, no cutoffs and evidence that a treatment is usable. Stop if both fail calibration.",
+  "limits": "Two selected development histories, simulated recovery action. This is a retrieval decision, not a patch or time-saved claim."
+}
