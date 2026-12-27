@@ -653,6 +653,41 @@ const steerText = context => {
   return typeof m.content === 'string' ? m.content : m.content.map(block => block.text).join('\n');
 };
 
+for (const suffix of ['\n', '']) {
+  test(`Pi read pagination reaches EOF ${suffix ? 'with' : 'without'} a final newline`, async t => {
+    const repo = setup(t);
+    const path = 'catalog.mjs';
+    const source = Array.from({ length: 105 }, (_, i) =>
+      `export function entry_${i}() {\n  return ${i};\n}`).join('\n') + suffix;
+    writeFileSync(join(repo.cwd, path), source);
+    const page = (offset, limit) => call('read', { path, offset, limit });
+    const { complete } = scripted([page(281, 40), page(315, 1), page(316, 1), page(317, 40)]);
+    const result = await build(repo, complete, { createFileTools, maxTurns: 4 });
+    assert.equal(result.outcome, 'turn-limit');
+    const [tail, tiny, next, beyond] = readSession(sessionFile(repo), PI_TOOLS).messages
+      .filter(message => message.role === 'toolResult');
+    assert.match(tail.content[0].text, /return 104;/);
+    assert.doesNotMatch(tail.content[0].text, /Use offset=/, 'the final page covers the entire tail');
+    assert.match(tiny.content[0].text, /entry_104/, 'the tiny page still expands to its declaration');
+    assert.equal(next.isError, !suffix);
+    assert.doesNotMatch(next.content[0].text, /entry_104|Use offset=/, 'the next page cannot repeat the tail');
+    assert.equal(beyond.isError, true);
+  });
+}
+
+test('a tiny Pi read can advance past a line larger than the read byte cap', async t => {
+  const repo = setup(t);
+  const path = 'catalog.mjs';
+  const source = '\n'.repeat(250) + `export function last() {\n  return "${'界'.repeat(18000)}";\n}`;
+  writeFileSync(join(repo.cwd, path), source);
+  const { complete } = scripted([call('read', { path, offset: 253, limit: 1 })]);
+  const result = await build(repo, complete, { createFileTools, maxTurns: 1 });
+  assert.equal(result.outcome, 'turn-limit');
+  const last = readSession(sessionFile(repo), PI_TOOLS).messages.at(-1);
+  assert.equal(last.role, 'toolResult');
+  assert.equal(last.content[0].text, '}');
+});
+
 test('a failed Pi edit shows the model the current file and a corrected edit finishes', async t => {
   const repo = setup(t);
   const { complete, contexts } = scripted([
