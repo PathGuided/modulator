@@ -20,9 +20,11 @@ Retrospective offline replay · 1,007 saved build sessions on private developmen
 | Muse Ember 1.1 | A1 | 1 of 7 | 10 of 29 |
 | | A2, B | 0 | 0 |
 
-**Findings.** A1 fires on failing and passing sessions about equally often on every model, so it would interrupt many good builds. A2 is more selective but fired only on Mix commands in one Elixir task: 20 firings, behind `Unchecked dependencies` (14), `the dependency is not available` (3) and `module … is not loaded and could not be found` (3). On that task A2 fired on 12 of the 24 hidden compile errors. A1 missed nine of them because those sessions resumed a broken tree without an edit of their own; a gate that also inspects uncommitted changes would include them. B never fired there, because a parse-only script counts as a check.
+**Findings.** A1 fired more often on failing than passing Mistral sessions (50% versus 21%). The gap was smaller for DeepSeek (27% versus 20%) and HY4.1 (21% versus 20%). Ember showed the reverse pattern (14% versus 34%), with only seven failing sessions. Across all four models, A1 would have interrupted 107 of 512 passing builds (21%).
 
-The remedy decided the outcome, not another check flag. Every blocked command already used `--no-deps-check`. Passing sessions recovered from the block in 40 of 51 cases, by fetching dependencies, pointing Mix at a dependency folder, or a later identical command that went through. Failing sessions recovered in 4 of 25, and 19 tried no remedy.
+A2 is more selective but fired only on Mix commands in one Elixir task: 20 firings, behind `Unchecked dependencies` (14), `the dependency is not available` (3) and `module … is not loaded and could not be found` (3). On that task A2 fired on 12 of the 24 hidden compile errors. A1 missed nine of them because those sessions resumed a broken tree without an edit of their own; a gate that also inspects uncommitted changes would include them. B never fired there, because a parse-only script counts as a check.
+
+On that task, recovery was more common in passing sessions (40 of 51) than in failing sessions (4 of 25). Some sessions fetched dependencies or pointed Mix at a dependency folder. Others recovered when the same command succeeded on a later attempt. Of the 25 failing sessions, 19 tried no remedy. The replay cannot establish whether a remedy caused a build to pass. Every blocked command already used `--no-deps-check`, so there was no comparison without the flag.
 
 **Limits.** One task, one repository and partly an environment fault of the benchmark: resumed sessions lacked the dependency path. Saved sessions came from older Modulator versions.
 
