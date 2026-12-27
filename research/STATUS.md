@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **256** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 110 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **257** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 111 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 111 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 20 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **408** | 56 offline · 184 decision · 137 build · 0 holdout · 31 notes |
+| **Total logged trials** | **409** | 57 offline · 184 decision · 137 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.66** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (110)
+## Advancing / Showing Promise (111)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -125,6 +125,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
 | [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
+| [edit-context-splice](interventions/edit-context-splice/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All five policies reproduced all 16 literal pairs. |
 | [failure-panel](interventions/failure-panel/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. |
 | [go-failure-history](interventions/go-failure-history/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retaining output before Go failure events recovered eight reports beyond stock. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
