@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `modulator config` shows, changes and checks your own config: `path`, `show`, `init`, `set`, `unset` and `validate`. `set` checks a value before it writes and suggests the right name for a typo.
+- `modulator init --stack` writes a list of stacks, `--opinions` saves style preferences with `--write-user-config`, and `--shell` chooses the shell of the printed commands. On Windows, `init` prints PowerShell commands and finds programs by `PATHEXT`.
+- `modulator init` no longer writes `.modulator/config.json` unless you pass `--stack`, `--mode`, `--write-repo-config` or `--force`. It used to write the detected stacks, which turned detection off for languages added later. It names the stacks that an existing list leaves out.
 - Every host now reads `mode`, `opinions` and `disabled_rules` from the user config, not only Pi. Claude Code, Codex and dsh also use its `review_model` and `second_look_model` in build sessions, and those checks are billed. Set `MODULATOR_REVIEW_MODEL=` or `MODULATOR_SECOND_LOOK=` (empty) to turn one off for a session. `modulator-harness` reads the config only with `--use-user-config`.
 - Each built-in guard has an ID that `disabled_rules` accepts, such as `http-route-guard`. `modulator explain` lists the guards, the settings in use and where each setting comes from.
 - `MODULATOR_DISABLE_RULES` and a host's own variable, such as `PI_MODULATOR_DISABLE_RULES`, now add up. Before, the host's variable replaced the shared one, so an empty value turned its rules on again.

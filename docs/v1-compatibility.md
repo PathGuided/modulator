@@ -1,5 +1,7 @@
 # Archived v0.1 Profiles (Compatibility Mode)
 
+> **Deprecated:** use this mode only to reproduce historical runs. It gets no new features. New sessions use the v2 engine without any of the settings below.
+
 Modulator defaults to the multi-harness v2 rule-pack engine (`src/core/` and `packs/`). For reproducing historical v0.1 runs—such as the [PostgreSQL 17 temporal tables case study](../examples/pg17-sysver/README.md)—the Pi extension preserves the archived v0.1 profile engine (`src/engine.mjs`).
 
 ## Running an archived v0.1 profile in Pi
@@ -34,3 +36,14 @@ pi --modulator-profile "${PROFILE_URL:?Set the profile URL}" \
 ```
 
 Setting `PI_OFFLINE=1` restricts remote v1 profile loading to cached entries under `<agentDir>/modulator-cache/` while enforcing the same schema and SHA-256 checks.
+
+## Settings
+
+| Pi CLI flag | Environment variable | Purpose |
+| --- | --- | --- |
+| `--modulator-engine v1` | `MODULATOR_ENGINE=v1` / `PI_MODULATOR_ENGINE=v1` | Use the archived engine. The default is `v2`. |
+| `--modulator-profile <id\|path\|url\|off>` | `PI_MODULATOR_PROFILE` | Load an archived profile, or turn modulation `off`. |
+| `--modulator-sha256 <hex>` | `PI_MODULATOR_SHA256` | Pin the SHA-256 digest of the profile. |
+| *(env only)* | `PI_OFFLINE=1` | Load remote profiles only from the cache. |
+
+In v1, the default role is `ambient`, and `MODULATOR_SHADOW=1` selects its `shadow` mode.

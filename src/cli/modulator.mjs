@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Pure-ESM CLI for PathGuided Modulator (`modulator`, alias `pi-modulator`).
 // Subcommands:
-//   init       — Detect stacks and harnesses, write `.modulator/config.json`, and print how to start.
+//   init       — Detect stacks and harnesses, print how to start, and write a config when asked.
+//   config     — Show, change and check the user's own config (path|show|init|set|unset|validate).
 //   check-spec — Surface two-way spec ambiguities before a build and optionally prepend settled readings.
 //   witness    — Let another model test a change in any Git checkout with probes that Modulator runs again.
 //   summary    — Show what Modulator did in the latest session.
@@ -102,6 +103,7 @@ import {
   replayTrace,
   verifyReplayDeterminism,
 } from '../replay/index.mjs';
+import { cmdConfig } from './config.mjs';
 import { checkInitFlags, cmdInit } from './init.mjs';
 import { cmdSummary } from './session-summary.mjs';
 import { cmdWitness } from './witness.mjs';
@@ -114,25 +116,47 @@ Usage:
 
 Commands:
   init [options]
-      Set up a project: detect its stacks, write .modulator/config.json, and print the commands
-      that start each harness found on PATH. Starts nothing and never shows credentials.
+      Detect the stacks of a project and print the commands that start each harness found on PATH.
+      Writes .modulator/config.json only with --mode, --stack or --write-repo-config. Starts nothing
+      and never shows credentials.
       Options:
         --cwd <dir>            Project directory (default: cwd; --repo also works)
-        --mode <active|silent|off> Mode to store in the config (default: active)
+        --mode <active|silent|off> Store this mode in the project config
+        --stack <name[,name]|none> Store a fixed list of stack packs there, which turns automatic detection off
+        --write-repo-config    Create the project config without other settings
+        --shell <posix|powershell|cmd> Syntax of the printed commands (default: PowerShell on Windows outside
+                               Git Bash, otherwise posix)
         --review-model <provider/model> Add this review model to the printed commands
         --second-look <provider/model>  Add a second look by this model to the printed Pi, dsh, Claude Code
                                and modulator-harness build commands
         --witness <provider/model[,provider/model]> Let one or two other models test a finished build with
                                probes that Modulator runs again. Adds them to the printed Pi, dsh, Claude Code
-                               and modulator-harness build commands, and prints the setting for
-                               ~/.config/modulator/config.json. Keeps an existing project config as it is.
+                               and modulator-harness build commands, and prints the setting for the user
+                               config.
                                "self" is the build's own model. "auto" chooses a model of another family from
                                the providers you have credentials for, or "self" if there is none
-        --write-user-config    Save the chosen models in that file. Pi reads all of them, dsh and Claude Code
-                               only the witness models, and modulator-harness none. Keeps its other settings
-                               and a .bak copy, and refuses a file inside the project
+        --opinions <name[,name]> Opinion packs to save with --write-user-config
+        --write-user-config    Save the chosen models and opinions in the user config, so that the printed
+                               commands need no options for them. Keeps its other settings and a .bak copy,
+                               and refuses a file inside the project
         --dry-run              Show the changes without writing any file
         --force                Replace an existing project config that differs
+        --json                 Emit structured JSON output
+
+  config <path|show|init|set|unset|validate> [options]
+      Your own settings for every project and harness: mode, opinions, review_model, second_look_model,
+      witness_models and disabled_rules. Set MODULATOR_USER_CONFIG to use another file.
+      Subcommands:
+        path                   Print where the file is on this computer
+        show                   Print the settings that apply here, and where each comes from
+        init                   Create the file with the default settings
+        set <key> <value>      Check and save a setting. Separate the items of a list with commas
+        unset <key>            Remove a setting
+        validate               Check the user config and the project's .modulator/config.json
+      Options:
+        --adapter <name>       Show the settings for this harness (default: pi)
+        --repo <path>          Project directory (default: cwd)
+        --force                Let set save a rule ID that is not known here
         --json                 Emit structured JSON output
 
   check-spec (<spec-path> | --spec <path>) [options]
@@ -349,7 +373,7 @@ Commands:
 const BOOLEAN_FLAGS = new Set([
   'help', 'json', 'no-universal', 'full-digest', 'include-revoked', 'all', 'verify-determinism',
   'scorecard', 'markdown', 'show-zero-suppressions', 'local-only', 'opt-in', 'no-redact', 'keep-file-excerpts',
-  'force', 'write', 'dry-run', 'write-user-config',
+  'force', 'write', 'dry-run', 'write-user-config', 'write-repo-config',
 ]);
 
 const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
@@ -409,7 +433,14 @@ function formatAdapterSummaryLines(adapter) {
 const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
 const commands = {
-  init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'witness', 'write-user-config', 'dry-run', 'force'],
+  init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'witness', 'write-user-config',
+    'stack', 'write-repo-config', 'opinions', 'shell', 'dry-run', 'force'],
+  'config path': [2],
+  'config show': [2, 'adapter'],
+  'config init': [2],
+  'config set': [4, 'force'],
+  'config unset': [3],
+  'config validate': [2],
   'check-spec': [2, 'spec', 'cwd', 'model', 'max-items', 'timeout-ms', 'items', 'answers', 'out', 'force'],
   witness: [1, 'spec', 'prompt', 'model', 'base', 'cwd', 'timeout-ms', 'save-probes'],
   summary: [1, 'session', 'file', 'records-dir'],
@@ -447,7 +478,7 @@ function parseCliArgs(argv) {
   const { positionals, values: flags, tokens } = parseArgs({ args: argv, options, allowPositionals: true, tokens: true });
   const seenFlags = new Set();
   const [command, sub, target] = positionals;
-  const key = ['trust', 'records', 'rule', 'distill'].includes(command) ? `${command} ${sub}` : command;
+  const key = ['config', 'trust', 'records', 'rule', 'distill'].includes(command) ? `${command} ${sub}` : command;
   if (flags.help || !Object.hasOwn(commands, key)) return { positionals, flags, seenFlags };
 
   const [count, ...allowed] = commands[key];
@@ -2606,6 +2637,7 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
 
   try {
     if (command === 'init') return await cmdInit(flags, out);
+    if (command === 'config') return cmdConfig(rest, flags, out);
     if (command === 'check-spec') return await cmdCheckSpec(rest, flags, out);
     if (command === 'witness') return await cmdWitness(flags, out);
     if (command === 'summary') return cmdSessionSummary(flags, out);

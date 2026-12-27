@@ -8,7 +8,7 @@ Choose the path that matches what you want to do first:
 **Contents**
 - [Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)
   - [Set up a project with `modulator init`](#set-up-a-project-with-modulator-init)
-  - [Save your own review and witness models](#save-your-own-review-and-witness-models)
+  - [Save your own settings](#save-your-own-settings)
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
   - [DeepSeek Harness `dsh` (`5/7` capabilities, headless)](#deepseek-harness-dsh-57-capabilities-headless)
   - [Hermes Agent](#hermes-agent)
@@ -32,58 +32,50 @@ Choose the path that matches what you want to do first:
 
 ## Track A: Use Modulator in your harness (2 minutes)
 
-All four adapters share the same `.modulator/` repository files, out-of-repo SHA-256 trust store (`~/.local/state/modulator`), and `MODULATOR_*` environment variables (`MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, `MODULATOR_STATE_DIR`).
+All harnesses share the same project files in `.modulator/`, [your own config](cli-and-configuration.md#your-own-config), the approvals of team packs and the `MODULATOR_*` variables.
 
 ### Set up a project with `modulator init`
 
 You need the `modulator` command from a [source checkout](../README.md#install). Run `npm link` once in that checkout, then run `init` in your project:
 
 ```sh
-modulator init --dry-run   # show the config without writing it
 modulator init
 ```
 
-It detects the project's [stacks](cli-and-configuration.md#automatic-stack-packs), writes `.modulator/config.json`, and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `omp`, `cursor`, `cline`, `strix`, `hermes`). It does not start or install anything. For a TypeScript project, the config is:
+It names the project's [stacks](cli-and-configuration.md#automatic-stack-packs) and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `omp`, `cursor`, `cline`, `strix`, `hermes`). It does not start or install anything. A project needs no config file, so `init` writes one only when you choose something for the project:
 
-```json
-{
-  "schema_version": "pathguided-modulator-config/v2",
-  "stacks": ["typescript-node"],
-  "mode": "active"
-}
+```sh
+modulator init --mode silent          # write .modulator/config.json with a mode
+modulator init --stack go,rust        # write a fixed list of stacks
+modulator init --write-repo-config    # write the file without a choice, to edit it
 ```
 
-- **Existing config:** `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed. With `--witness` or `--write-user-config`, `init` keeps that config and continues.
-- **New stacks:** a `stacks` list replaces automatic detection. Run `modulator init --force` after you add a stack. Without a detected stack, `init` leaves the list out, so detection stays on.
+- **Languages added later:** Modulator detects the stacks at every session start, also in a repository with several languages. A `stacks` list turns that off. Earlier versions of `init` wrote such a list. If yours leaves out a detected stack, `init` names it. Remove the line to use detection again.
+- **Existing config:** with one of the options above, `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed. Add `--dry-run` to see the file without writing it.
+- **Windows:** `init` prints commands for PowerShell, or for a POSIX shell in Git Bash. Choose with `--shell <posix|powershell|cmd>`.
 - **OpenCode:** 1.x cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`. Leave that variable out on OpenCode 2.x, which can run them.
-- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The project config cannot store it, but [your own config](#save-your-own-review-and-witness-models) can, for Pi, `dsh`, Claude Code and Codex.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The project config cannot store it, but [your own config](#save-your-own-settings) can, for Pi, `dsh`, Claude Code and Codex.
 - **Probes by another model:** `--witness <provider/model[,provider/model]>` adds the [witness check](cli-and-configuration.md#witness-check-in-pi) by one or two models to the printed Pi, `dsh`, Claude Code and `modulator-harness` build commands. `init` also prints the setting for your own config. It is the cross-model check to try first, because the builder gets only failures that Modulator reproduced. Each provider bills its requests, and the model can run shell commands in a copy that is not a sandbox. If you save the models, Pi, `dsh` and Claude Code builds use them too. OpenCode has no witness check.
 - **Let `init` choose the witness:** `--witness auto` looks for a provider that has a credential in Pi's configuration or a standard variable such as `OPENAI_API_KEY`, and takes a model of another family than your build's. It needs Pi or `dsh` to run that model. If there is none, it uses `self`. The output gives the choice and the reason, also as `witness_auto` with `--json`. Check the model before you save it, because its provider bills each search.
 - **One model only:** `--witness self` lets the build's own model write the probes in a new session, in every harness that has the check. Use `self:<thinking>` to set its thinking level. A model of another family is the stronger check.
-- **Save the models once:** `--write-user-config` puts the models you name in [your own config](#save-your-own-review-and-witness-models). It keeps the other settings there, saves the previous version as `config.json.bak`, and refuses a file inside the project.
+- **Save the choices once:** `--write-user-config` puts the models you name in [your own config](#save-your-own-settings), and also the [style preferences](../packs/opinion/README.md) of `--opinions <names>`. The printed commands then need no options for them. It keeps the other settings there, saves the previous version as `config.json.bak`, and refuses a file inside the project.
 - **An extra check after review:** `--second-look <provider/model>` adds a separate second look to the [Pi](cli-and-configuration.md#second-look-in-pi), [`dsh`](adapters/dsh-adapter.md#second-look), [Claude Code](adapters/claude-code-adapter.md#isolated-review-and-second-look) and [`modulator-harness`](headless-harness.md#second-look) build commands. OpenCode has no reviews. You can choose different models for the two steps. The provider of each model bills its requests and receives your changes and the task.
 - **Credentials:** to count providers, `init` parses Pi's `auth.json` and `models.json` on your machine and keeps only the provider names. `--witness auto` also reads the listed model names, the default model in `settings.json`, and whether a provider has a key there or in its environment variable. `init` does not print or store any credential.
-- **Other options:** `--mode <active|silent|off>`, `--cwd <dir>` and `--json`.
+- **Other options:** `--cwd <dir>` and `--json`.
 
-### Save your own review and witness models
+### Save your own settings
 
-To avoid passing the models each time you start a harness, save them once:
+To use the same settings in every project and harness, save them once in your own config:
 
 ```sh
-modulator init --witness auto --write-user-config --dry-run   # preview the choice
-modulator init --witness auto --write-user-config
-modulator init --witness provider/model-a,other-provider/model-b --write-user-config   # or name them
+modulator config set opinions functional-js,minimal-changes
+modulator config set witness_models provider/model-a,other-provider/model-b
+modulator config show                                  # each setting and where it comes from
+
+modulator init --witness auto --write-user-config      # or let init choose the witness
 ```
 
-You can also edit `~/.config/modulator/config.json` yourself. All settings are optional:
-
-```json
-{
-  "witness_models": ["provider/model-a", "other-provider/model-b"],
-  "second_look_model": "provider/other-model",
-  "review_model": "provider/review-model"
-}
-```
+`modulator config path` prints where the file is: `~/.config/modulator/config.json` on macOS and Linux, `%APPDATA%\modulator\config.json` on Windows. See [your own config](cli-and-configuration.md#your-own-config) for all settings.
 
 `witness_models` takes one or two names, each `provider/model[:thinking]` or `self[:thinking]`. It turns on the billed [witness check](cli-and-configuration.md#witness-check-in-pi) for each `build` in Pi, `dsh` and Claude Code. It replaces the review by the build's own model, unless you choose a review model. `review_model` and `second_look_model` turn on a billed review and second look for each `build` in Pi, `dsh`, Claude Code and Codex. The other harnesses have none of these checks. `modulator-harness` reads this file only with `--use-user-config`. Flags and environment variables override this file, and a repository's `.modulator/config.json` cannot set these models.
 
@@ -94,7 +86,7 @@ You can also edit `~/.config/modulator/config.json` yourself. All settings are o
 | [Claude Code](adapters/claude-code-adapter.md#witness-check) | `CLAUDE_MODULATOR_WITNESS=<models>` | Yes | `CLAUDE_MODULATOR_WITNESS=""` |
 | [`modulator-harness`](headless-harness.md#witness-check) | `--witness <models>` or `MODULATOR_WITNESS=<models>` | With `--use-user-config` | Leave out the flag and set `MODULATOR_WITNESS=""` |
 
-`MODULATOR_WITNESS` also works in Pi, `dsh` and Claude Code, where the variable of the harness overrides it. See [your own defaults](cli-and-configuration.md#your-own-defaults-for-pi).
+`MODULATOR_WITNESS` also works in Pi, `dsh` and Claude Code, where the variable of the harness overrides it.
 
 ### Pi (`7/7` capabilities + 4 skills)
 

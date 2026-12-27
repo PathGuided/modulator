@@ -10,6 +10,7 @@ import { resolveReviewConfig, resolveWitnessConfig } from '../src/adapters/claud
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
+import { SHELLS, detectShell, findCommand } from '../src/cli/shell.mjs';
 import { chooseWitness, modelFamily } from '../src/cli/witness-auto.mjs';
 import { loadUserConfig } from '../src/config/user-config.mjs';
 import { createRecordStore, loadRepoConfig } from '../src/packs/index.mjs';
@@ -60,43 +61,57 @@ for (const [name, files, stacks] of [
   ['Rust', { 'Cargo.toml': '[package]\nname = "x"\n' }, ['rust']],
   ['Elixir', { 'mix.exs': 'defmodule X do\nend\n' }, ['elixir']],
 ]) {
-  test(`init writes a config that the loader accepts and that loads the packs: ${name}`, t => {
+  test(`init detects the stacks and, with --stack, writes a list that loads the packs: ${name}`, t => {
     const ws = workspace(t, files);
-    assert.equal(ws.run(['init']).code, 0);
+    const { status, detected_stacks: detected } = ws.run(['init', '--json']).json();
+    assert.deepEqual([status, detected.map(({ stack }) => stack), existsSync(ws.config)], ['not_needed', stacks, false]);
+    assert.equal(ws.run(['init', '--stack', stacks.join(',')]).code, 0);
     const loaded = loadRepoConfig(ws.repo);
     assert.deepEqual(loaded.errors, []);
-    assert.deepEqual(loaded.config, { schema_version: 'pathguided-modulator-config/v2', stacks, mode: 'active' });
+    assert.deepEqual(loaded.config, { schema_version: 'pathguided-modulator-config/v2', stacks });
     assert.equal(ws.run(['explain', '--json']).json().ok, true);
   });
 }
 
-test('init leaves stacks out of an empty project, so detection still finds one added later', t => {
-  const ws = workspace(t);
-  assert.equal(ws.run(['init']).code, 0);
-  assert.equal(Object.hasOwn(loadRepoConfig(ws.repo).config, 'stacks'), false);
-  ws.write('repo/go.mod', 'module example.com/x\n');
+test('init --stack none turns detection off', t => {
+  const ws = workspace(t, { 'go.mod': 'module example.com/x\n' });
+  assert.equal(ws.run(['init', '--stack', 'none']).code, 0);
+  assert.deepEqual(loadRepoConfig(ws.repo).config.stacks, []);
+});
+
+test('after init, detection still finds a language that is added later', t => {
+  const ws = workspace(t, { 'go.mod': 'module example.com/x\n' });
+  assert.equal(ws.run(['init', '--mode', 'active']).code, 0);
+  ws.write('repo/services/worker/Cargo.toml', '[package]\nname = "worker"\n');
   const { explain } = ws.run(['explain', '--json']).json();
-  assert.ok(explain.packs.some(({ detected_from: file }) => file === 'go.mod'));
+  assert.deepEqual(explain.packs.map(({ detected_from: file }) => file).filter(Boolean).sort(), ['go.mod', 'services/worker/Cargo.toml']);
+
+  // A list from an earlier version of init turns detection off, so init names what it leaves out.
+  writeFileSync(ws.config, '{"stacks":["go"]}');
+  assert.match(ws.run(['init', '--json']).json().notes.join(), /leaves out rust\./);
 });
 
 test('init previews without writing, repeats safely, and replaces a different config only with --force', t => {
   const ws = workspace(t, { 'tsconfig.json': '{}' });
-  const preview = ws.run(['init', '--dry-run', '--json']).json();
+  const args = ['init', '--stack', 'typescript-node', '--mode', 'active'];
+  const preview = ws.run([...args, '--dry-run', '--json']).json();
   assert.equal(preview.status, 'preview');
   assert.equal(existsSync(dirname(ws.config)), false);
 
-  assert.equal(ws.run(['init', '--json']).json().status, 'created');
+  assert.equal(ws.run([...args, '--json']).json().status, 'created');
   assert.deepEqual(JSON.parse(readFileSync(ws.config, 'utf8')), preview.config);
-  assert.equal(ws.run(['init', '--json']).json().status, 'unchanged');
+  assert.equal(ws.run([...args, '--json']).json().status, 'unchanged');
 
   const own = JSON.stringify({ mode: 'silent', disabled_rules: ['batch-calls'] });
   writeFileSync(ws.config, own);
-  const refused = ws.run(['init', '--json']);
+  const kept = ws.run(['init', '--json']).json();
+  assert.deepEqual([kept.status, kept.config.mode], ['kept', 'silent']);
+  const refused = ws.run([...args, '--json']);
   assert.deepEqual([refused.code, refused.json().status], [1, 'refused']);
-  assert.equal(ws.run(['init', '--dry-run', '--force']).code, 0);
+  assert.equal(ws.run([...args, '--dry-run', '--force']).code, 0);
   assert.equal(readFileSync(ws.config, 'utf8'), own);
 
-  const forced = ws.run(['init', '--force', '--json']).json();
+  const forced = ws.run([...args, '--force', '--json']).json();
   assert.equal(forced.status, 'replaced');
   assert.ok(forced.notes.some(note => note.includes('disabled_rules')), 'names the setting it removed');
   assert.deepEqual(loadRepoConfig(ws.repo).config, preview.config);
@@ -106,10 +121,11 @@ test('init rejects invalid flags and writes nothing', async t => {
   const ws = workspace(t);
   const silent = { stdout() {}, stderr() {} };
   for (const args of [
-    ['--bogus'], ['extra'], ['--mode', 'loud'], ['--mode', 'off', '--mode', 'active'], ['--state-dir', ws.state], ['--stack', 'go'],
+    ['--bogus'], ['extra'], ['--mode', 'loud'], ['--mode', 'off', '--mode', 'active'], ['--state-dir', ws.state], ['--stack', 'golang'],
     ['--cwd', ws.repo, '--repo', ws.repo], ['--review-model', 'no-provider'], ['--review-model', 'a/b;touch x'], ['--second-look', 'a/$(x)'],
     ['--witness', 'no-provider'], ['--witness', 'a/b,'], ['--witness', 'a/b,c/$(x)'], ['--witness', 'a/b,c/d,e/f'],
     ['--witness', 'self/foo'], ['--witness', 'auto,a/b'], ['--witness', 'auto:high'], ['--write-user-config'],
+    ['--shell', 'fish'], ['--opinions', 'test-first'], ['--opinions', 'test-fist', '--write-user-config'],
   ]) {
     // In this process, because a new one for each case takes seconds. The folder keeps a wrongly accepted flag out of the checkout.
     const folder = args.includes('--cwd') || args.includes('--repo') ? [] : ['--cwd', ws.repo];
@@ -139,7 +155,8 @@ test('init finds harnesses on PATH without running them', t => {
 test('the OpenCode command from init starts with the config that init wrote', t => {
   const ws = workspace(t, { 'tsconfig.json': '{}', 'go.mod': 'module example.com/x\n' });
   ws.install('opencode');
-  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
+  assert.match(ws.run(['init', '--json']).json().harnesses[0].commands[0], /^MODULATOR_ROLE=build /, 'detected stacks need no variable');
+  const [{ commands: [command] }] = ws.run(['init', '--json', '--stack', 'typescript-node,go']).json().harnesses;
   const [, rules] = /^OPENCODE_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
   for (const [adapter, without] of [['opencode', 1], ['opencode2', 0]]) {
     const explain = env => ws.run(['explain', '--adapter', adapter], env).code;
@@ -151,7 +168,7 @@ test('the OpenCode command from init starts with the config that init wrote', t 
 test('the Kilo Code command from init starts with the config that init wrote', t => {
   const ws = workspace(t, { 'tsconfig.json': '{}' });
   ws.install('kilo');
-  const [{ commands: [command], note }] = ws.run(['init', '--json']).json().harnesses;
+  const [{ commands: [command], note }] = ws.run(['init', '--json', '--stack', 'typescript-node']).json().harnesses;
   const [, name, rules] = /^(\w+)=(\S+) /.exec(command);
   assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
   assert.equal(ws.run(['explain', '--adapter', 'kilo'], { [name]: rules }).code, 0);
@@ -162,7 +179,7 @@ test('the dsh command from init creates a patch that names the plugin', { skip: 
   const ws = workspace(t);
   ws.install('dsh');
   const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home } });
+  execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home, PATH: dirname(process.execPath) } });
   const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
   assert.ok(existsSync(JSON.parse(name)));
 });
@@ -273,7 +290,7 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
   const ws = workspace(t);
   ws.install('pi', 'dsh', 'claude');
   for (const [value, models] of [['acme/one:high', ['acme/one:high']], ['acme/one, other/two', ['acme/one', 'other/two']]]) {
-    const result = ws.run(['init', '--json', '--witness', value]).json();
+    const result = ws.run(['init', '--json', '--mode', 'active', '--witness', value]).json();
     const flag = `--modulator-role build --modulator-witness ${models.join(',')}`;
     assert.equal(result.harnesses[0].commands.at(-1), `pi ${flag}`);
     const [, extension] = /^pi -e '?(.+?)'? --modulator-role/.exec(result.witness.command);
@@ -328,14 +345,16 @@ test('init --witness self runs in each harness without a second model', t => {
   const ws = workspace(t);
   ws.install('dsh', 'claude');
   const init = (...args) => ws.run(['init', '--json', '--witness', 'self:high', ...args]).json();
-  const { harnesses, user_config: saved, witness_auto: auto } = init('--write-user-config');
+  const { harnesses, witness_auto: auto } = init();
   const [dsh, claude] = harnesses;
   assert.match(dsh.commands.at(-1), /DSH_MODULATOR_WITNESS=self:high /);
   assert.match(claude.commands.at(-1), /CLAUDE_MODULATOR_WITNESS=self:high /);
   assert.doesNotMatch(claude.note, /through Pi/, 'Claude Code checks itself');
   assert.doesNotMatch(dsh.note, /WITNESS_HOST/);
   assert.equal(auto, null);
-  assert.deepEqual(JSON.parse(readFileSync(saved.path, 'utf8')), { witness_models: ['self:high'] });
+  const saved = init('--write-user-config', '--opinions', 'test-first,minimal-changes');
+  assert.deepEqual(JSON.parse(readFileSync(saved.user_config.path, 'utf8')), { witness_models: ['self:high'], opinions: ['test-first', 'minimal-changes'] });
+  assert.doesNotMatch(saved.harnesses.flatMap(({ commands }) => commands).join(), /WITNESS|OPINIONS/, 'saved settings need no variable');
   assert.match(ws.run(['init', '--witness', 'self']).stdout, /a new session of the build's own model tries to break/);
 });
 
@@ -791,4 +810,34 @@ test('the Cline command from init writes a file that loads the plugin', { skip: 
   execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
   const { default: plugin } = await import(pathToFileURL(join(ws.home, '.cline/plugins/modulator.js')).href);
   assert.equal(typeof plugin.hooks.beforeTool, 'function');
+});
+
+test('the commands for each shell pass the same settings', () => {
+  const args = ['acme/one,other/two:high', "it's", 'plain'];
+  const code = (text) => `console.log(${text("/a'b $HOME")})`;
+  assert.deepEqual(args.map(SHELLS.posix.quote), ['acme/one,other/two:high', `'it'\\''s'`, 'plain']);
+  // An unquoted comma makes a list in PowerShell, and a program would get two arguments.
+  assert.deepEqual(args.map(SHELLS.powershell.quote), [`'acme/one,other/two:high'`, `'it''s'`, 'plain']);
+  assert.deepEqual(args.map(SHELLS.cmd.quote), ['"acme/one,other/two:high"', `"it's"`, 'plain']);
+  const settings = { A: 'x,y', B: 'z' };
+  assert.equal(SHELLS.posix.env(settings), 'A=x,y B=z ');
+  assert.equal(SHELLS.powershell.env(settings), `$env:A='x,y'; $env:B='z'; `);
+  assert.equal(SHELLS.cmd.env(settings), 'set "A=x,y" && set "B=z" && ');
+  for (const { js } of [SHELLS.powershell, SHELLS.cmd]) {
+    assert.equal(js.quote(code(js.string)), `"console.log('/a%27b %24HOME')"`, 'neither shell changes this text');
+  }
+});
+
+test('Windows gets PowerShell commands, except in Git Bash', () => {
+  assert.equal(detectShell({}, 'darwin'), 'posix');
+  assert.equal(detectShell({}, 'win32'), 'powershell');
+  assert.equal(detectShell({ MSYSTEM: 'MINGW64' }, 'win32'), 'posix');
+  assert.equal(detectShell({ SHELL: 'C:\\Program Files\\Git\\bin\\bash.exe' }, 'win32'), 'posix');
+});
+
+test('on Windows, a program is found by the endings in PATHEXT and as a PowerShell script', () => {
+  const files = ['C:\\npm\\pi.cmd', 'D:\\tools\\codex.exe', 'D:\\tools\\dsh.ps1', 'D:\\tools\\readme.txt'];
+  const find = (name, env = {}) => findCommand(name, { Path: 'relative;C:\\npm;D:\\tools', ...env }, { platform: 'win32', isFile: (path) => files.includes(path) });
+  assert.deepEqual(['pi', 'codex', 'dsh', 'readme'].map((name) => find(name)), [files[0], files[1], files[2], null]);
+  assert.equal(find('pi', { PATHEXT: '.EXE' }), null);
 });
