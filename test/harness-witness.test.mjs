@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
+import { captureGitObservation } from '../src/adapters/pi/observations.mjs';
 import { main } from '../src/cli/harness.mjs';
 import { resolveRegisteredModel } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
@@ -171,6 +172,50 @@ test('probes that pass or cannot load do not interrupt the build', { skip }, asy
   assert.equal(result.outcome, 'finished', result.reason);
   assert.equal(checks[0].status, 'none');
   assert.deepEqual(checks[0].witnesses, []);
+  assert.deepEqual(warnings, []);
+});
+
+test('a frozen probe that can no longer import the function leaves the result unknown', { skip }, async t => {
+  const { result, checks, events, warnings } = await build(t, {
+    searches: [{ probes: [EMPTY] }],
+    steps: [write(BUGGY), text('Done.'), write('export default items => items.reduce((a, b) => a + b, 0);\n'), text('Fixed.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].outcome, 'unknown');
+  assert.deepEqual(checks[0].replays, [{ still_failing: 0, invalid: 1 }]);
+  assert.deepEqual(checks[0].still_failing, []);
+  assert.equal(events.find(event => event.phase === 'replay').invalid, 1);
+  assert.match(warnings.join('\n'), /1 invalid probe/);
+});
+
+// One probe relies on a default export which the first repair drops. The named export still works.
+const DEFAULT = probe('default', '', {
+  code: "import total from './total.mjs';\nimport assert from 'node:assert/strict';\nassert.equal(total([]), 0);\n",
+});
+const withDefault = source => source + 'export default total;\n';
+
+test('an invalid probe does not hide a failure when the builder keeps the repair', { skip }, async t => {
+  const { result, checks, warnings, script } = await build(t, {
+    searches: [{ probes: [DEFAULT, MISSING] }],
+    steps: [write(withDefault(BUGGY)), text('Done.'), write(FIXED), text('Fixed.'), text('Keeping it.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].outcome, 'failing');
+  assert.deepEqual(checks[0].replays, [{ still_failing: 1, invalid: 1 }]);
+  assert.deepEqual(checks[0].still_failing.map(p => p.summary), ['missing is wrong']);
+  assert.match(lastUser(script.contexts[4]), /missing is wrong/);
+  assert.doesNotMatch(lastUser(script.contexts[4]), /default is wrong/);
+  assert.match(warnings.join('\n'), /1 invalid probe/);
+});
+
+test('a new replay can pass after a repair restores the invalid probe and fixes the failure', { skip }, async t => {
+  const { result, checks, warnings } = await build(t, {
+    searches: [{ probes: [DEFAULT, MISSING] }],
+    steps: [write(withDefault(BUGGY)), text('Done.'), write(FIXED), text('Fixed.'), write(withDefault(FIXED_ALL)), text('Fixed both.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].outcome, 'passed');
+  assert.deepEqual(checks[0].replays, [{ still_failing: 1, invalid: 1 }, { still_failing: 0 }]);
   assert.deepEqual(warnings, []);
 });
 
@@ -396,6 +441,30 @@ test('the CLI runs the check, counts its cost and reports it', { skip }, async t
   assert.equal(result.review_model, null);
   assert.equal(cents(result.cost_usd), 8);
   assert.match(stderr, /--witness uses the build model \(mock\/workhorse\)/);
+});
+
+test('the CLI scopes an earlier failure to the check before a second repair', { skip }, async t => {
+  const repo = setup(t);
+  installPi(t, repo, [{ probes: [EMPTY] }, { probes: [MISSING] }]);
+  let before;
+  const builder = scripted([
+    write(BUGGY), text('Done.'),
+    () => {
+      before = captureGitObservation(repo.cwd).git.diff_sha256;
+      return text('Keep it.');
+    },
+    write(FIXED_ALL), text('Fixed both.'),
+  ]);
+  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'a/one,b/two'], { builder });
+  assert.equal(code, 0, stderr);
+  assert.equal(result.report, 'Fixed both.');
+  assert.doesNotMatch(stderr, /The build finished/);
+  assert.match(stderr, /a\/one still fail.*empty is wrong/);
+  const after = captureGitObservation(repo.cwd).git.diff_sha256;
+  assert.ok(before && after && before !== after);
+  assert.deepEqual(result.witness.checks.map(check => [check.outcome, check.outcome_diff_sha256]), [
+    ['failing', before], ['passed', after],
+  ]);
 });
 
 test('self is the build model with its thinking level, needs no second model and gives no warning', { skip }, async t => {

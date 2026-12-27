@@ -1,0 +1,30 @@
+{
+  "id": "ignored",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "File synchronization and inventory reconciliation",
+  "mechanism": "Compare the local text fingerprint of TypeScript files in the bounded topology walk but absent from computeTsInputDigest at the successful check and at resume.",
+  "trigger": "A prior successful project check with an unchanged input digest. A changed supplemental fingerprint can request a rerun. Never expose any paths, digests or source to an agent.",
+  "hypothesis": "Content detects in-place replacements that survive path and size/time comparison. Excluded generated outputs produce false alarms, and files skipped by the walker can change invisibly.",
+  "arms": {
+    "stock": "Current TypeScript input digest.",
+    "always": "Ask for a new check on every resume.",
+    "present": "Ask when an extra TypeScript file exists in the scan on resume.",
+    "count": "Compare the number of extra files.",
+    "paths": "Compare their path sets.",
+    "metadata": "Compare path, byte size and modification time.",
+    "text": "Compare paths and UTF-8 source text as read by the topology walk.",
+    "exclude": "Compare that text except under literal root project directory exclusions."
+  },
+  "primary": ["stock", "text"],
+  "tasks": ["new-client","removed-schema","cache-restore","select-options","api-rename","stable-output","mtime-only","exclude-regenerated","exclude-created","exclude-import","outside-root","narrow-include","declarations","hidden-source","skipped-output","oversize","module-extension","view-types","large-to-small","empty-cache"],
+  "models": ["offline/deterministic"],
+  "seed": 182755,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9, trusted TypeScript 5.9.3 and Git. No model or time limits. Share one pair of snapshots per setting across policies. Only the grader uses tsc --noEmit --listFiles. Stop for setup errors, an invalid clean reference or changed stock digest.",
+  "source": "Twenty controlled transitions of the same four-module project scaffold, specified in cases.mjs. Probe the production walker and digest at 2fc43ada. No real ignored files or generated modules executed. Omit patch matching since all changes are ignored.",
+  "outcome": "P when the signal requests a rerun exactly for a failed compiler check or a difference between the old and new path/text sets of compiler-listed generated members. Record passes, misses, missed compiler failures, false alarms and number of checks requested.",
+  "decision": "Advance only to broader offline checks if text gains at least four passes over stock and two over metadata with zero missed failures and at most one redundant request. Retire if it fails to beat stock or misses a compiler failure caught by metadata. Otherwise hold.",
+  "limits": "Synthetic post-pause transitions in isolated Git repositories with fixed file times to simulate restored caches. These are stress cases, not independent production projects, model sessions, or estimates of incidence."
+}

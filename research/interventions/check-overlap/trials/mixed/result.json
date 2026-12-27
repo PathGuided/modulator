@@ -1,0 +1,91 @@
+{
+  "planHash": "6031bb051a07c45ddda719719e0b692974d5c741cfac6f564180227511b97552",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/pi",
+      "arm": "stock",
+      "marks": "FFFFFPPPPPPPFFFFFPPPPPPP",
+      "usd": 0,
+      "elapsedMs": 40475
+    },
+    {
+      "model": "offline/pi",
+      "arm": "overlap",
+      "marks": "PPPPPFFFFFFFPPPPPFFFFFFF",
+      "usd": 0,
+      "elapsedMs": 40475
+    },
+    {
+      "model": "offline/pi",
+      "arm": "output",
+      "marks": "PPPPPFFFFPPPPPPPPFFFFPPP",
+      "usd": 0,
+      "elapsedMs": 40475
+    },
+    {
+      "model": "offline/pi",
+      "arm": "tap",
+      "marks": "PPPFFFFPPPPPPPPFFFFPPPPP",
+      "usd": 0,
+      "elapsedMs": 40475
+    }
+  ],
+  "counts": {
+    "stock": {
+      "missedStale": 10,
+      "missedBroken": 6,
+      "freshFlags": 0,
+      "orderChanges": 0
+    },
+    "output": {
+      "missedStale": 0,
+      "missedBroken": 0,
+      "freshFlags": 8,
+      "orderChanges": 0
+    },
+    "overlap": {
+      "missedStale": 0,
+      "missedBroken": 0,
+      "freshFlags": 14,
+      "orderChanges": 0
+    },
+    "tap": {
+      "missedStale": 4,
+      "missedBroken": 2,
+      "freshFlags": 4,
+      "orderChanges": 0
+    }
+  },
+  "free": {
+    "stock": {
+      "stale": 0,
+      "flagged": 0,
+      "total": 6
+    },
+    "output": {
+      "stale": 0,
+      "flagged": 0,
+      "total": 6
+    },
+    "overlap": {
+      "stale": 0,
+      "flagged": 6,
+      "total": 6
+    },
+    "tap": {
+      "stale": 0,
+      "flagged": 0,
+      "total": 6
+    }
+  },
+  "byModel": {
+    "offline/pi": {
+      "decision": "hold",
+      "finding": "TAP reached 16/24 correct decisions versus stock 14/24, gaining six and losing four. It missed two failing final checks. The early output control also reached 16/24.",
+      "next": "Do not invalidate green checks based solely on overlap or early output. Seek direct evidence of which revision was loaded."
+    }
+  },
+  "finding": "Six unforced batches all tested the final service. Among eighteen controlled schedules ten returned green after observing older code, including six with failing final tests.",
+  "next": "Hold. Neither partial output nor completion order establishes which bytes a test used."
+}

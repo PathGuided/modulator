@@ -1,0 +1,18 @@
+{
+  "planHash": "5fe738175a7b63084b1d57856d7f81e495133abaa40c51ce67a36056332792b0",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FPFFPPPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "literal", "marks": "PPPPPPPFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "revision", "marks": "PPPFPPPPPFF", "usd": 0 }
+  ],
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "Matching Git revisions prevented two reviews of broken builds but also stopped two correct builds after generated data changed outside the diff. Both stock and this variant scored 8/11. Literal paths alone scored 7/11.",
+      "next": "Require more evidence of which tests actually ran before changing the finish gate."
+    }
+  },
+  "finding": "A passing sibling can hide a real regression. Narrowing the exception by path or Git revision introduced false stops on valid recoveries.",
+  "next": "Keep the shipped gate. Look for runner-reported test locations before treating identical labels as separate checks."
+}

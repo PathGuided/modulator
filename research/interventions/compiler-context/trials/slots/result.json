@@ -1,0 +1,176 @@
+{
+  "planHash": "d1af17bdda09aec690ce8ada4de10f50358329f2aed2fda954fe7ac7f3cc083f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "stock",
+      "marks": "PFFFPFFPFFFFPFFFPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "syntax",
+      "marks": "PFFFPFFPFPPPPPPPPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "typed",
+      "marks": "PPPPPPPPPFFFPFPFPPPFPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "nonTop",
+      "marks": "PPPFPFFPPPPPPPPPPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "number",
+      "marks": "PPPPFPPFPPPPPPPPPPPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "context",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "stable",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "stock",
+      "marks": "PFFFPFFPFFFFPFFFPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "syntax",
+      "marks": "PFFFPFFPFPPPPPPPPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "typed",
+      "marks": "PPPPPPPPPFFFPFPFPPPFPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "nonTop",
+      "marks": "PPPFPFFPPPPPPPPPPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "number",
+      "marks": "PPPPFPPFPPPPPPPPPPPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "context",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "stable",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPFP",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "offline/typescript-5.9.3": {
+      "decision": "advance",
+      "totals": {
+        "stock": {"correct": 10, "falseCredit": 14},
+        "syntax": {"correct": 16, "falseCredit": 8},
+        "typed": {"correct": 16, "falseCredit": 8},
+        "nonTop": {"correct": 19, "falseCredit": 5},
+        "number": {"correct": 21, "falseCredit": 1},
+        "context": {"correct": 22, "falseCredit": 2},
+        "stable": {"correct": 23, "falseCredit": 0}
+      },
+      "finding": "Predicted 23/24 sensitivity outcomes, 14 gains and one loss against Pi as a proxy. Zero false approvals in the registered set. The API took 705 ms excluding imports, compared with 17655 ms to validate four independent copies per case. A separate wrapped edit led to false approval.",
+      "next": "Keep offline. Check diagnostic locations for split declarations and challenge more edit types before granting credit."
+    },
+    "offline/typescript-7.1.2": {
+      "decision": "advance",
+      "totals": {
+        "stock": {"correct": 10, "falseCredit": 14},
+        "syntax": {"correct": 16, "falseCredit": 8},
+        "typed": {"correct": 16, "falseCredit": 8},
+        "nonTop": {"correct": 19, "falseCredit": 5},
+        "number": {"correct": 21, "falseCredit": 1},
+        "context": {"correct": 22, "falseCredit": 2},
+        "stable": {"correct": 23, "falseCredit": 0}
+      },
+      "finding": "Predicted 23/24 sensitivity outcomes, 14 gains and one loss against Pi as a proxy. Zero false approvals in the registered set. The API took 2085 ms excluding imports, compared with 8720 ms to validate four independent copies per case. A separate wrapped edit led to false approval.",
+      "next": "Keep offline. Check diagnostic locations for split declarations and challenge more edit types before granting credit."
+    }
+  },
+  "measurements": {
+    "offline/typescript-5.9.3": [
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[181,108,677]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"any","string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[161,33,762]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"unknown","string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[178,36,745]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":false,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[214,27,752]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[175,13,744]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":false,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[194,34,706]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":true,"boolean":false}],"oracle":[[true,true],[true,false]],"ms":[220,26,767]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[186,33,833]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":null,"string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[169,19,723]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[170,15,697]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[188,21,741]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[181,13,754]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[206,33,818]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[388,44,712]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":null,"string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[182,21,655]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[185,25,718]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[179,25,724]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[215,16,740]},
+      {"stock":false,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":false}],"oracle":[[true,true],[false,false]],"ms":[181,14,774]},
+      {"stock":false,"rows":[{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[false,false],[false,false]],"ms":[206,20,705]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[140,14,709]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":true,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[178,61,799]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":true,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[186,27,699]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":true,"target":"75","string":true,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[176,27,701]}
+    ],
+    "offline/typescript-7.1.2": [
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[122,93,330]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"any","string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[93,80,334]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"unknown","string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[69,77,369]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":false,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[70,83,378]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[80,67,327]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":false,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[84,94,361]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":true,"boolean":false}],"oracle":[[true,true],[true,false]],"ms":[74,83,387]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"Duration","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[97,92,373]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":null,"string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[105,91,385]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[83,126,360]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[79,83,362]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[87,75,350]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[76,95,351]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[92,66,360]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":null,"string":false,"boolean":false}],"oracle":[[true,true],[false,false]],"ms":[88,97,355]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,false]],"ms":[74,108,419]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[86,92,372]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[86,88,362]},
+      {"stock":false,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":false}],"oracle":[[true,true],[false,false]],"ms":[83,72,373]},
+      {"stock":false,"rows":[{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":false,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[false,false],[false,false]],"ms":[78,89,348]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[82,86,389]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":true,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[89,81,374]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":true,"target":"number","string":true,"boolean":true}],"oracle":[[true,true],[true,true]],"ms":[81,87,330]},
+      {"stock":true,"rows":[{"present":true,"syntax":true,"unstable":false,"target":"number","string":true,"boolean":true},{"present":true,"syntax":true,"unstable":true,"target":"75","string":true,"boolean":true}],"oracle":[[true,true],[false,true]],"ms":[68,80,371]}
+    ]
+  },
+  "finding": "Each compiler classified 23/24 cases with a contextual-type check guarded by source directives and call shape. One valid overload was declined. On separate split declarations, a diagnostic can land above the edit and be suppressed there.",
+  "next": "Test diagnostic placement and richer edits offline. Keep this evidence separate from Pi check coverage, type correctness of arbitrary edits and behavioral tests."
+}

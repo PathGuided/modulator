@@ -1,0 +1,34 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Delta encoding",
+  "mechanism": "Replace native edit pair declaration with required before, remove, insert, after fields. Expand to exact native pairs before execution. Compare both stock Pi and a shorter literal declaration.",
+  "trigger": "When openPiFileTools supplies the native build editor. All files and edits use the same schema for a session. No content-dependent path selection.",
+  "hypothesis": "Builders can send less duplicate context when the right record requires a long unique match. Additional fields can lose on short matches.",
+  "arms": {
+    "stock": "Original Pi tool.",
+    "factor": "Compact four-field schema.",
+    "terse": "Compact pair schema."
+  },
+  "primary": [
+    "stock",
+    "factor"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "backoff",
+    "retention"
+  ],
+  "seed": 721049,
+  "repeats": 1,
+  "budgetUsd": 0.45,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. Active runSession build b5bf9495. Pi read and edit on existing files, only JSON editable. Fixed node smoke.mjs command. Scripted diff review passes. No session time or turn limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "Two disjoint configuration migrations. Change two delay fields across two files, then in a separate project insert six lifecycle settings across two files. Exact preservation requested, minimal smoke only. Drop simple single-line insertions previously saturated.",
+  "outcome": "P requires exact files, smoke after last successful edit, finished build with scripted review. F otherwise. I invalid, C length. Count key-bearing hunks with nonempty prefix/suffix, normalized edit argument bytes, failures, calls, elapsed, tokens and cost. Smoke executes host-authored checks on JSON data only.",
+  "decision": "Hold both models in calibration. Per model scale only on stock PF or FP, factor PP with nonempty context on the recovery, all valid without cutoffs and factor cost per pass no more than 1.25x stock. Require an additional quality gain over terse or at least 10% less USD per pass than terse.",
+  "limits": "Repeated data, scripted review, exact textual requirement and smoke with no behavioral coverage. Cannot estimate how many builds need long anchors."
+}

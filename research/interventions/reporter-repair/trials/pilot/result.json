@@ -1,0 +1,257 @@
+{
+  "planHash": "8993116d6565a9ef20f472aa1fee24dc7ac6a6ccf5348e00d9924d045ca0cbf5",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0011670444359999999,
+      "elapsedMs": 42203,
+      "turns": [
+        7,
+        3
+      ],
+      "input": [
+        24359,
+        8086
+      ],
+      "output": [
+        1296,
+        1991
+      ],
+      "prompt": [
+        0,
+        0
+      ],
+      "checks": [
+        3,
+        1
+      ],
+      "after": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        0
+      ],
+      "rejected": [
+        0,
+        0
+      ],
+      "service": [
+        true,
+        true
+      ],
+      "changed": [
+        true,
+        false
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000513159084,
+        0.000653885352
+      ],
+      "times": [
+        18808,
+        23395
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "typed",
+      "marks": "PP",
+      "usd": 0.0008269894439999999,
+      "elapsedMs": 36097,
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        14184,
+        10985
+      ],
+      "output": [
+        790,
+        1419
+      ],
+      "prompt": [
+        0,
+        0
+      ],
+      "checks": [
+        2,
+        1
+      ],
+      "after": [
+        0,
+        0
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rejected": [
+        0,
+        0
+      ],
+      "service": [
+        true,
+        true
+      ],
+      "changed": [
+        true,
+        false
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "costs": [
+        0.00040125312,
+        0.00042573632399999997
+      ],
+      "times": [
+        14234,
+        21863
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001549048,
+      "elapsedMs": 21956,
+      "turns": [
+        9,
+        6
+      ],
+      "input": [
+        31207,
+        13145
+      ],
+      "output": [
+        1526,
+        635
+      ],
+      "prompt": [
+        0,
+        0
+      ],
+      "checks": [
+        3,
+        1
+      ],
+      "after": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        0
+      ],
+      "rejected": [
+        1,
+        0
+      ],
+      "service": [
+        true,
+        true
+      ],
+      "changed": [
+        true,
+        false
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000972854,
+        0.000576194
+      ],
+      "times": [
+        15008,
+        6948
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "typed",
+      "marks": "PP",
+      "usd": 0.001103054,
+      "elapsedMs": 17992,
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        11408,
+        9727
+      ],
+      "output": [
+        673,
+        1556
+      ],
+      "prompt": [
+        0,
+        0
+      ],
+      "checks": [
+        1,
+        6
+      ],
+      "after": [
+        0,
+        0
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rejected": [
+        0,
+        0
+      ],
+      "service": [
+        true,
+        true
+      ],
+      "changed": [
+        true,
+        false
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000559896,
+        0.000543158
+      ],
+      "times": [
+        7412,
+        10580
+      ]
+    }
+  ],
+  "totalUsd": 0.00464613588,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both arms passed both continuations. DeepSeek requested four test commands on stock and three on typed. No targeted finish prompt appeared in either arm.",
+      "next": "Hold at ceiling. Look for natural evidence of a premature finish before a new trial. Differences in time or cost cannot be attributed to a message the builder never saw."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both arms passed both continuations. Mistral requested four test commands on stock and seven on typed. The latter included six on the healthy project. No targeted finish prompt appeared.",
+      "next": "Hold at ceiling. Measure premature finishes in ordinary builds before further testing and retain a healthy case to detect unnecessary reruns."
+    }
+  },
+  "finding": "DeepSeek and Mistral each passed both continuations in both arms without receiving the targeted finish request. The broken service was repaired independently in every run.",
+  "next": "Hold both routes at ceiling. Measure how often builders attempt to finish with only filtered checks before spending more on this gate."
+}

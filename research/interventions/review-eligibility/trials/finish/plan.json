@@ -1,0 +1,27 @@
+{
+  "id": "finish",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Queue admission control",
+  "mechanism": "Check the existing one-shot Pi scope refusal before review selection. Suppress only the candidate review on that attempt. Leave ordinary refusal handling first.",
+  "hypothesis": "A pending post-edit refusal can consume the only review and conceal its finding. Reserving the allowance should preserve the verdict and the sequence of finish attempts.",
+  "trigger": "Existing Rothermel check would refuse a current active build finish. Use the same observed files, edited paths, scoped command history, role and refusal counter.",
+  "arms": {
+    "stock": "Active Pi controller and bundled universal pack with default review allowance.",
+    "early": "Immediately return the scope refusal before recording or evaluating the finish.",
+    "late": "Veto adapter review dispatch once the engine has selected review.",
+    "reserve": "Record the pending gate on the finish event and suppress a review before selection using refusal precedence. Return the existing refusal after ordinary engine actions."
+  },
+  "primary": ["stock", "reserve"],
+  "tasks": ["shipping", "waiver", "refund", "loyalty", "voucher", "rebate", "grant", "discount", "cashback", "delivery"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 12514,
+  "budgetUsd": 0,
+  "settings": "Fresh local Git project per arm, Node 24, native Pi 1.10 edit, scripted sequential tool calls and isolated review with Mistral 5 Nano label. Real node --test exits. No model, network or session timeout. One project template varied by retry history. Stop on host error or auth failure.",
+  "source": "67942d19, scope gate after #700, default pack and approval path. Calibration credit and bonus stock 1/2 and reserve 2/2. Rejected five corrupt histories. Exclude duplicate polling after review and custom multi-review configurations.",
+  "outcome": "P only for the exact turns of review launch, expected verdict and finding delivery, finish attempt order and final boundary behavior in cases.mjs. Count hidden findings and abandoned reviews separately. Record action types and check that non-review action order matches stock.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to integration review if reserve beats both shortcuts, meets criteria, preserves every non-review action sequence and delivers all due findings. Retire on any regression against stock. Otherwise hold.",
+  "limits": "Controlled interaction coverage. No empirical frequency, repair after findings, measured inference savings, concurrent external edits, or independent project-family claims."
+}

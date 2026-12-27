@@ -1,0 +1,43 @@
+{
+  "id": "windows",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Delta encoding",
+  "mechanism": "Within the existing first edit preview, center a fixed width window around the first differing code unit in the first replacement. Compare first line, last line, first unequal line and sharing space with the second replacement.",
+  "trigger": "Successful Pi edit followed by failing verification, evicted into the deterministic attempt ledger at 2f27f024.",
+  "hypothesis": "A bounded change window identifies fee values more often than a first line while preserving exact single-line results. A different change may come first.",
+  "arms": {
+    "stock": "Original first line.",
+    "window": "First difference with up to 20 preceding units.",
+    "line": "First differing line, first 60 units.",
+    "last": "Last nonempty line.",
+    "split": "First difference for up to two replacements, dividing available space."
+  },
+  "primary": [
+    "stock",
+    "window"
+  ],
+  "tasks": [
+    "head",
+    "tail",
+    "wide",
+    "space",
+    "also",
+    "first",
+    "second",
+    "third",
+    "long-second",
+    "valid"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 1,
+  "seed": 84073,
+  "budgetUsd": 0,
+  "settings": "Node 24, Pi 1.10, Git, Bash. Active Pi editor on JSON, real caller and test, native compactor in memory with only one function varied. One history shared across all arms per case, window 4000 tokens, no provider, session or deadline.",
+  "source": "Ten anchored edit patterns in the same small service with distinct rates. Calibration exact and wrapped outside panel P/F with stock, P/P window. Exclude unauthorized shell execution and unstructured writes. Additional sensitivities on shorter window and public pre-compaction archive calls do not enter the primary decision.",
+  "outcome": "P if the one visible failed attempt identifies the file, original amount before the arrow, actual replacement after the arrow and failing case. Valid has a passing check and requires no failure. F otherwise. Compare lengths and touches. Also replay each case at 1550 tokens as budget stress.",
+  "decision": "Advance window to a model trial only with at least two net new passes versus stock, no regressions on stock passes including valid, at least one additional pass over first unequal line, and no pressure losses against stock. Retire if no net gain. Otherwise hold.",
+  "limits": "One service, related histories. Amount presence does not prove attribution or better repairs. Model edits may include sensitive data and multiple unrelated hunks."
+}

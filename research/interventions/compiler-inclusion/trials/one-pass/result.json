@@ -1,0 +1,196 @@
+{
+  "planHash": "ed86be8398b41f7978cbf877d2492f5431a2b8ff3d50ad6641e33563f711d0a8",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "stock",
+      "marks": "PFFPFPFFPFFPPPFPFPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "assumeAll",
+      "marks": "PPPFPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "staticRoots",
+      "marks": "PFFPFPFFPPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "shownRoots",
+      "marks": "PFFPFPFFPPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "included",
+      "marks": "PPPPPFPPFPFPFPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "settings",
+      "marks": "PPPPPPPPPPFPFPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "leading",
+      "marks": "PPPPPPPPPPPPPPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "lines",
+      "marks": "PPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "challenge",
+      "marks": "PPPPPPPPPPPPPPFFFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "stock",
+      "marks": "PFFPFPFFPFFPPPFPFPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "assumeAll",
+      "marks": "PPPFPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "staticRoots",
+      "marks": "PFFPFPFFPPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "shownRoots",
+      "marks": "PFFPFPFFPPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "included",
+      "marks": "PPPPPFPPFPFPFPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "settings",
+      "marks": "PPPPPPPPPPFPFPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "leading",
+      "marks": "PPPPPPPPPPPPPPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "lines",
+      "marks": "PPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "challenge",
+      "marks": "PPPPPPPPPPPPPPFFFPFF",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "offline/typescript-5.9.3": {
+      "decision": "advance",
+      "totals": {
+        "stock": {"correct": 10, "approvedWrongly": 3},
+        "assumeAll": {"correct": 19, "approvedWrongly": 1},
+        "staticRoots": {"correct": 14, "approvedWrongly": 0},
+        "shownRoots": {"correct": 14, "approvedWrongly": 0},
+        "included": {"correct": 13, "approvedWrongly": 7},
+        "settings": {"correct": 15, "approvedWrongly": 5},
+        "leading": {"correct": 17, "approvedWrongly": 3},
+        "lines": {"correct": 20, "approvedWrongly": 0},
+        "challenge": {"correct": 15, "approvedWrongly": 3}
+      },
+      "finding": "20/20 on the registered cases with zero incorrect approvals. Listed compiler time was 3510 ms versus 6554 ms for plain plus challenge. Two separate adverse probes produced false approvals.",
+      "next": "Expand comment and edit shapes in independent projects before testing a host integration."
+    },
+    "offline/typescript-7.1.2": {
+      "decision": "advance",
+      "totals": {
+        "stock": {"correct": 10, "approvedWrongly": 3},
+        "assumeAll": {"correct": 19, "approvedWrongly": 1},
+        "staticRoots": {"correct": 14, "approvedWrongly": 0},
+        "shownRoots": {"correct": 14, "approvedWrongly": 0},
+        "included": {"correct": 13, "approvedWrongly": 7},
+        "settings": {"correct": 15, "approvedWrongly": 5},
+        "leading": {"correct": 17, "approvedWrongly": 3},
+        "lines": {"correct": 20, "approvedWrongly": 0},
+        "challenge": {"correct": 15, "approvedWrongly": 3}
+      },
+      "finding": "20/20 on the registered cases with zero incorrect approvals. Listed compiler time was 1630 ms versus 3352 ms for plain plus challenge. Two separate adverse probes produced false approvals.",
+      "next": "Expand comment and edit shapes in independent projects before testing a host integration."
+    }
+  },
+  "measurements": {
+    "offline/typescript-5.9.3": [
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[145,172,110,163]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[169,194,96,189]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":491,"ms":[163,167,97,157]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":false,"settings":false,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,true],"reference":[false,true],"bytes":388,"ms":[158,162,106,122]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[159,150,96,172]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":false,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,false],"reference":[false,false],"bytes":591,"ms":[136,180,182,154]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[142,170,105,176]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":491,"ms":[158,176,103,168]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":false,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,false],"reference":[false,false],"bytes":591,"ms":[158,162,95,163]},
+      {"stock":false,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[167,152,91,181]},
+      {"stock":true,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,true],"reference":[false,true],"bytes":591,"ms":[143,183,95,191]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[178,167,104,176]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,true],"reference":[false,true],"bytes":591,"ms":[153,260,99,179]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[158,173,105,180]},
+      {"stock":true,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":false,"challenge":true,"agrees":true,"reached":[true,true],"reference":[false,true],"bytes":591,"ms":[160,188,95,163]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":false,"challenge":true,"agrees":true,"reached":[true,true],"reference":[false,true],"bytes":591,"ms":[155,194,104,181]},
+      {"stock":true,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":false,"challenge":true,"agrees":true,"reached":[true,true],"reference":[false,true],"bytes":591,"ms":[155,156,119,216]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":591,"ms":[178,171,89,169]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":false,"agrees":true,"reached":[false,true],"reference":[true,true],"bytes":591,"ms":[181,148,80,147]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":false,"agrees":true,"reached":[false,true],"reference":[true,true],"bytes":491,"ms":[142,185,81,149]}
+    ],
+    "offline/typescript-7.1.2": [
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[121,77,78,75]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[80,85,70,74]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":566,"ms":[88,91,71,80]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":false,"settings":false,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,true],"reference":[false,true],"bytes":463,"ms":[90,80,81,87]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[88,85,72,95]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":false,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,false],"reference":[false,false],"bytes":666,"ms":[86,72,88,77]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[79,80,78,92]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":566,"ms":[81,89,80,80]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":false,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,false],"reference":[false,false],"bytes":666,"ms":[85,80,86,96]},
+      {"stock":false,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[109,86,100,78]},
+      {"stock":true,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,true],"reference":[false,true],"bytes":666,"ms":[81,106,80,87]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[84,86,94,85]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":false,"lines":false,"challenge":false,"agrees":true,"reached":[false,true],"reference":[false,true],"bytes":666,"ms":[87,80,68,93]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[76,79,68,71]},
+      {"stock":true,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":false,"challenge":true,"agrees":true,"reached":[true,true],"reference":[false,true],"bytes":666,"ms":[80,81,88,73]},
+      {"stock":false,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":false,"challenge":true,"agrees":true,"reached":[true,true],"reference":[false,true],"bytes":666,"ms":[91,82,71,81]},
+      {"stock":true,"assumeAll":false,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":false,"challenge":true,"agrees":true,"reached":[true,true],"reference":[false,true],"bytes":666,"ms":[89,74,73,85]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":true,"agrees":true,"reached":[true,true],"reference":[true,true],"bytes":666,"ms":[67,85,71,72]},
+      {"stock":true,"assumeAll":true,"staticRoots":true,"shownRoots":true,"included":true,"settings":true,"leading":true,"lines":true,"challenge":false,"agrees":true,"reached":[false,true],"reference":[true,true],"bytes":666,"ms":[74,62,68,77]},
+      {"stock":false,"assumeAll":true,"staticRoots":false,"shownRoots":false,"included":true,"settings":true,"leading":true,"lines":true,"challenge":false,"agrees":true,"reached":[false,true],"reference":[true,true],"bytes":566,"ms":[76,70,73,82]}
+    ]
+  },
+  "finding": "Per compiler the one-pass check classified 20/20 paired projects, Pi 10, assuming full membership 19 and the appended challenge 15. Outside the registered cases two multiline comments defeated the scanner on both compilers.",
+  "next": "Advance only to broader offline validation. Require source-aware directive handling or abstention on ambiguity before considering any change to coverage credit."
+}
