@@ -1,0 +1,50 @@
+{
+  "id": "multifile-isolated-review-boundary-caller-brief",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Systems Safety Engineering (STAMP Interface-Boundary Hazard Analysis) & Isolated Code Review Context Engineering",
+  "source": "Nancy G. Leveson (2011, Engineering a Safer World: Systems Thinking Applied to Safety, MIT Press — STAMP / Interface Control Document cross-boundary hazard analysis) applied to src/adapters/review-brief.mjs (readChange, lines 56-118) & src/harness/review.mjs (REVIEW_PROMPT, lines 1-20)",
+  "mechanism": "$0-LLM deterministic Cross-Boundary Interface Delta Map appended inside src/adapters/review-brief.mjs below git diff --numstat: extracts modified exported declarations (HEAD -> working tree), resolves direct and 1-to-2-hop barrel/alias workspace imports to list untouched non-test consumers outside the diff (or confirm 0 untouched consumers when all callers were updated), and flags newly added non-test modules with 0 runtime importers.",
+  "hypothesis": "Appending a $0-LLM STAMP Cross-Boundary Interface Delta Map to review-brief.mjs raises isolated multi-turn reviewer detection of broken untouched consumers and unwired modules across 14-file workspaces while preserving zero false-positive blocking alarms on genuinely clean multi-file refactorings.",
+  "trigger": "An isolated review session starts (src/adapters/review-brief.mjs buildReviewBrief) on a git checkout with modified or newly added source files.",
+  "settings": "temperature=0.2, max_tokens=16384, effort=low across all 3 lower-cost pinned OpenRouter endpoints, <=5 read-only exploration turns (git_diff, read_file, grep_files, submit_review, up to 4 batched calls/turn) + 1 tool-free settle verdict turn only if submit_review was not yet called.",
+  "outcome": "Exact isolated review verdict & localization across 10 14-to-15-file ESM workspaces (7 cross-boundary interface regressions + 3 genuinely clean multi-file refactorings): P on defective diffs requires verdict='needs-fix' citing the broken boundary file & defect mechanism with 0 false-positive blocking claims on clean files; P on clean diffs requires verdict='pass' with 0 blocking claims.",
+  "decision": "Advance per model if validNetGains >= 2, validGains >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms vs stock-numstat-review-brief, and non-inferior pass count vs caller-audit-emphasis-brief; retire if losses > 1 or losses > validGains; otherwise hold.",
+  "limits": "Dynamic string-dispatched event buses, DI container reflection, or cross-repository microservice RPC consumers whose call sites do not appear as static ES-module imports inside the reviewed checkout.",
+  "arms": {
+    "stock-numstat-review-brief": "Shipped src/adapters/review-brief.mjs git diff --numstat + untracked list paired with src/harness/review.mjs REVIEW_PROMPT",
+    "caller-audit-emphasis-brief": "Active prose control appending an explicit cross-boundary caller, barrel re-export, alias, and unwired-module audit instruction paragraph to the stock review brief",
+    "stamp-interface-delta-brief": "$0-LLM deterministic STAMP Cross-Boundary Interface Delta Map appended to review-brief.mjs listing modified export contracts, exact untouched direct/barrel consumers outside the diff (or confirming 0 untouched consumers), and unwired newly added non-test modules"
+  },
+  "primary": [
+    "stock-numstat-review-brief",
+    "stamp-interface-delta-brief"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "async-inventory-reservation-unawaited-cli",
+    "pagination-envelope-renamed-key-worker",
+    "clean-retry-policy-options-migration",
+    "sentinel-index-to-null-coercion-bug",
+    "orphaned-sanitizer-unwired-upload-pipeline",
+    "clean-duration-sec-to-ms-migration",
+    "jwt-ttl-seconds-to-ms-double-multiply",
+    "error-throw-to-result-object-swallowed",
+    "clean-idempotency-guard-wired-pipeline",
+    "discount-cap-options-object-positional-caller"
+  ],
+  "repeats": 1,
+  "seed": 2026122721,
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}

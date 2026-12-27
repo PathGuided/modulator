@@ -1,0 +1,50 @@
+{
+  "id": "multifile-idf-subtoken-zero-hit-grep-recovery",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Information Retrieval (Spärck-Jones IDF Specificity Weighting) & Morphological Identifier Decompounding",
+  "source": "Karen Spärck Jones (1972, Journal of Documentation 28(1):11-21, Inverse Document Frequency IDF specificity weighting) applied as a $0-LLM zero-hit grep_files recovery transform in src/detectors/universal-build.mjs & src/transforms/",
+  "mechanism": "$0-LLM deterministic zero-hit grep_files recovery transform: fires strictly when a grep/rg tool call returns 0 matches (0 overhead on non-empty searches); decompounds the query across camelCase, PascalCase, snake_case, and regex separators into >=3-char sub-tokens and 4-char morphological stems, scores all workspace exported symbol declarations by Spärck-Jones IDF = ln(1 + N / df(stem)), and appends the top <=8 matching path:line: signature candidates.",
+  "hypothesis": "Appending top-8 Spärck-Jones IDF morphological sub-token symbol candidates when grep_files returns 0 matches collapses multi-turn zero-hit lookup streaks on black-box customer bug tickets, improving 2-module bugfix completion across 15-file layered repositories over both bare 0-hit responses and static workspace file-tree fallbacks.",
+  "trigger": "A LOOKUP_TOOLS grep_files / rg search executes cleanly and returns 0 matching lines across the workspace.",
+  "settings": "temperature=0.2, max_tokens=16384, effort=low across all 3 lower-cost pinned OpenRouter build endpoints, <=5 tool turns (up to 4 batched actions/turn), 1500ms VM timeout.",
+  "outcome": "Full 15-file layered repository behavioral verification: both coupled defects across src/services/*.mjs and src/domain/*.mjs resolved and verified against public integration scenarios plus hidden boundary oracle checks.",
+  "decision": "Advance per model if validNetGains >= 2, validGains >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms vs bare-zero-hit-grep, and non-inferior pass count vs zero-hit-file-tree-fallback; retire if losses > 1 or losses > validGains; otherwise hold.",
+  "limits": "Pure semantic synonymy with zero shared 4-char morphological stems (e.g. searching 'television' when code uses 'broadcastDisplay') or dynamically generated symbol names absent from static export declarations.",
+  "arms": {
+    "bare-zero-hit-grep": "Standard zero-match grep output ('No matches found for pattern <query>.')",
+    "zero-hit-file-tree-fallback": "Active $0-LLM control appending the workspace's 15 relative file paths whenever grep_files returns 0 matches, without IDF exported-symbol ranking",
+    "idf-subtoken-symbol-fallback": "$0-LLM deterministic Spärck-Jones IDF morphological sub-token symbol fallback triggered strictly when grep_files returns 0 matches, appending the top <=8 matching path:line: export signatures"
+  },
+  "primary": [
+    "bare-zero-hit-grep",
+    "idf-subtoken-symbol-fallback"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "freight-dimensional-surcharge-rounding",
+    "oauth-pkce-verifier-padding-rejection",
+    "sla-holiday-pause-elapsed-minutes",
+    "coupon-stacking-exclusivity-cap",
+    "circuit-halfopen-probe-quorum",
+    "tax-reverse-charge-vat-exemption",
+    "log-pii-iban-redaction-mask",
+    "rate-sliding-burst-penalty-header",
+    "inventory-fefo-expiry-quarantine",
+    "telemetry-quantile-outlier-clamp"
+  ],
+  "repeats": 1,
+  "seed": 2026122722,
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}
