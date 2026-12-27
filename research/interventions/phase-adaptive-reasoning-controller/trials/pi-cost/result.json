@@ -1,0 +1,35 @@
+{
+  "planHash": "03a2b4033870001b70f9fee215f8b8dfdfc63c1a2171562febcfeeeb8e08c122",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static",
+      "marks": "PPPPPP",
+      "usd": 0.009671246,
+      "elapsedMs": 165033,
+      "calls": 57,
+      "floorCalls": 0,
+      "reasoning": 21677
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "adaptive",
+      "marks": "PPPPPP",
+      "usd": 0.012969024,
+      "elapsedMs": 217040,
+      "calls": 71,
+      "floorCalls": 32,
+      "reasoning": 32680
+    }
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Both policies passed 6/6, with 0 lost passes. Adaptive effort was cheaper on 1/6, increased cost per pass by 34.1%, and used 71 calls against 57.",
+      "next": "Keep the Mistral build ceiling and static level. Reject this schedule for rollout."
+    }
+  },
+  "finding": "Both policies passed 6/6, with 0 lost passes. Adaptive effort was cheaper on 1/6, increased cost per pass by 34.1%, and used 71 calls against 57.",
+  "next": "Keep the Mistral build ceiling and static level. Reject this schedule for rollout."
+}
