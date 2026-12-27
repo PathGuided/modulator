@@ -156,22 +156,19 @@ export function analyze(log, trialId = 'winsorized-cusum-spike-vs-shift-detectio
         costRatioVsDirect,
       },
       decision,
-      finding: `Sequential changepoint passes out of 10 (4 statistical gates each: 10k-20k stationary ARL_0 immunity, 1-to-2-tick +-14-sigma spike immunity, +-1.15-1.35 sigma shift detection delay, onset localization) were ${directArm.passes} (direct), ${adviceArm.passes} (spike-resistant-drift-advice), and ${cusumArm.passes} (page-winsorized-cusum), at ${ratioTxt} cost per pass vs direct.`,
-      next:
-        decision === 'advance'
-          ? 'Inject Page Winsorized Two-Sided CUSUM (capZ = 2.5, k = 0.55, h = 11.0) and zero-departure onset tracking on sequential drift and canary changepoint monitors.'
-          : decision === 'retire'
-            ? 'Do not apply Page Winsorized CUSUM guidance on this route.'
-            : 'Hold Page Winsorized CUSUM guidance pending holdout verification or non-zero baseline cost-ratio calibration.',
+      finding: `Original grader (incomplete alarm and onset checks) scored ${directArm.passes} (direct), ${adviceArm.passes} (spike-resistant-drift-advice), and ${cusumArm.passes} (page-winsorized-cusum), at ${ratioTxt} cost per pass vs direct.`,
+      next: decision === 'retire'
+        ? 'Do not apply CUSUM guidance on this route.'
+        : 'Validate CUSUM on independent tasks with the corrected grader before adoption.',
     };
   }
 
+  const passes = (arm) => Object.values(byModel).reduce((total, row) => total + row[arm].passes, 0);
   const finalResult = {
     ...card,
     byModel,
-    finding:
-      'Evaluated Page (1954) + Huber (1964) + Siegmund (1985) Winsorized Two-Sided CUSUM and zero-departure onset estimation against direct synthesis and matched spike-resistant drift reminders across 10 sequential changepoint monitors.',
-    next: 'Scope Winsorized CUSUM guidance to sustained regime-shift and canary drift detection, suppressing on single-packet/single-tick point-anomaly intrusion detectors.',
+    finding: `Original grader (incomplete alarm and onset checks) scored ${passes('page-winsorized-cusum')}/30 with CUSUM, ${passes('direct')}/30 direct and ${passes('spike-resistant-drift-advice')}/30 with advice.`,
+    next: 'The submissions were not retained. Repeat the comparison with the corrected grader before adoption.',
   };
 
   const comparisons = summarize(plan, finalResult);

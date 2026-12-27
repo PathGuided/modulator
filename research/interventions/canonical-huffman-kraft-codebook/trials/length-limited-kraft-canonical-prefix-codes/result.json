@@ -127,8 +127,8 @@
         "costRatioVsDirect": null
       },
       "decision": "hold",
-      "finding": "Length-limited canonical prefix passes out of 10 (4 gates each: 0/1-symbol & overflow guards, Fibonacci Kraft redistribution, Schwartz-Kallick wire interoperability, padding & entropy efficiency) were 0 (direct), 1 (prefix-code-edge-case-advice), and 8 (schwartz-kallick-kraft-redistribution), at 0 -> >0 passes (undefined control cost/pass) cost per pass vs direct.",
-      "next": "Hold length-limited canonical Kraft redistribution guidance pending holdout verification or non-zero baseline cost-ratio calibration."
+      "finding": "Original grader (incomplete alphabet, Kraft and wire checks) scored 0 (direct), 1 (prefix-code-edge-case-advice), and 8 (schwartz-kallick-kraft-redistribution), at 0 -> >0 passes (undefined control cost/pass) cost per pass vs direct.",
+      "next": "Validate Kraft redistribution on independent tasks with the corrected grader before adoption."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -190,8 +190,8 @@
         "costRatioVsDirect": 1.0244335996455887
       },
       "decision": "hold",
-      "finding": "Length-limited canonical prefix passes out of 10 (4 gates each: 0/1-symbol & overflow guards, Fibonacci Kraft redistribution, Schwartz-Kallick wire interoperability, padding & entropy efficiency) were 9 (direct), 6 (prefix-code-edge-case-advice), and 9 (schwartz-kallick-kraft-redistribution), at 1.02x cost per pass vs direct.",
-      "next": "Hold length-limited canonical Kraft redistribution guidance pending holdout verification or non-zero baseline cost-ratio calibration."
+      "finding": "Original grader (incomplete alphabet, Kraft and wire checks) scored 9 (direct), 6 (prefix-code-edge-case-advice), and 9 (schwartz-kallick-kraft-redistribution), at 1.02x cost per pass vs direct.",
+      "next": "Validate Kraft redistribution on independent tasks with the corrected grader before adoption."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -253,10 +253,10 @@
         "costRatioVsDirect": 0.7292928385873568
       },
       "decision": "hold",
-      "finding": "Length-limited canonical prefix passes out of 10 (4 gates each: 0/1-symbol & overflow guards, Fibonacci Kraft redistribution, Schwartz-Kallick wire interoperability, padding & entropy efficiency) were 8 (direct), 7 (prefix-code-edge-case-advice), and 9 (schwartz-kallick-kraft-redistribution), at 0.73x cost per pass vs direct.",
-      "next": "Hold length-limited canonical Kraft redistribution guidance pending holdout verification or non-zero baseline cost-ratio calibration."
+      "finding": "Original grader (incomplete alphabet, Kraft and wire checks) scored 8 (direct), 7 (prefix-code-edge-case-advice), and 9 (schwartz-kallick-kraft-redistribution), at 0.73x cost per pass vs direct.",
+      "next": "Validate Kraft redistribution on independent tasks with the corrected grader before adoption."
     }
   },
-  "finding": "Evaluated Huffman (1952) + Kraft-McMillan (1949/1956) + Schwartz-Kallick (1964) scaled-integer Kraft debt redistribution and canonical lengths-only wire encoding against direct synthesis and matched prefix-code edge-case advice across 10 length-limited bit-packing codecs.",
-  "next": "Scope length-limited canonical prefix guidance to symbol-by-symbol prefix encoders/decoders with bounded table-lookup bit lengths, routing ultra-low-entropy (H << 1 bit/symbol) sources to Arithmetic Coding or ANS."
+  "finding": "Original grader (incomplete alphabet, Kraft and wire checks) scored 26/30 with Kraft redistribution, 17/30 direct and 14/30 with advice.",
+  "next": "The submissions were not retained. Repeat the comparison with the corrected grader before adoption."
 }

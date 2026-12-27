@@ -156,22 +156,19 @@ export function analyze(log, trialId = 'length-limited-kraft-canonical-prefix-co
         costRatioVsDirect,
       },
       decision,
-      finding: `Length-limited canonical prefix passes out of 10 (4 gates each: 0/1-symbol & overflow guards, Fibonacci Kraft redistribution, Schwartz-Kallick wire interoperability, padding & entropy efficiency) were ${directArm.passes} (direct), ${adviceArm.passes} (prefix-code-edge-case-advice), and ${kraftArm.passes} (schwartz-kallick-kraft-redistribution), at ${ratioTxt} cost per pass vs direct.`,
-      next:
-        decision === 'advance'
-          ? 'Inject 4-step Huffman + Scaled-Integer Kraft Debt Redistribution + Schwartz-Kallick Canonical Codebook guidance on length-limited prefix-coding and wire bit-packing tasks.'
-          : decision === 'retire'
-            ? 'Do not apply length-limited canonical Kraft redistribution guidance on this route.'
-            : 'Hold length-limited canonical Kraft redistribution guidance pending holdout verification or non-zero baseline cost-ratio calibration.',
+      finding: `Original grader (incomplete alphabet, Kraft and wire checks) scored ${directArm.passes} (direct), ${adviceArm.passes} (prefix-code-edge-case-advice), and ${kraftArm.passes} (schwartz-kallick-kraft-redistribution), at ${ratioTxt} cost per pass vs direct.`,
+      next: decision === 'retire'
+        ? 'Do not apply Kraft redistribution guidance on this route.'
+        : 'Validate Kraft redistribution on independent tasks with the corrected grader before adoption.',
     };
   }
 
+  const passes = (arm) => Object.values(byModel).reduce((total, row) => total + row[arm].passes, 0);
   const finalResult = {
     ...card,
     byModel,
-    finding:
-      'Evaluated Huffman (1952) + Kraft-McMillan (1949/1956) + Schwartz-Kallick (1964) scaled-integer Kraft debt redistribution and canonical lengths-only wire encoding against direct synthesis and matched prefix-code edge-case advice across 10 length-limited bit-packing codecs.',
-    next: 'Scope length-limited canonical prefix guidance to symbol-by-symbol prefix encoders/decoders with bounded table-lookup bit lengths, routing ultra-low-entropy (H << 1 bit/symbol) sources to Arithmetic Coding or ANS.',
+    finding: `Original grader (incomplete alphabet, Kraft and wire checks) scored ${passes('schwartz-kallick-kraft-redistribution')}/30 with Kraft redistribution, ${passes('direct')}/30 direct and ${passes('prefix-code-edge-case-advice')}/30 with advice.`,
+    next: 'The submissions were not retained. Repeat the comparison with the corrected grader before adoption.',
   };
 
   const comparisons = summarize(plan, finalResult);

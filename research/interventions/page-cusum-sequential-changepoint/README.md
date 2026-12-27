@@ -1,12 +1,10 @@
 # Page Winsorized Sequential Changepoint CUSUM (`page-cusum-sequential-changepoint`)
 
-## 1. Observed Failure & Evidence
+**How to read the scores.** The original grader could accept missing or backdated alarm ticks, missing onset estimates and a missed second shift. The current gates check observed alarm times, require bounded onset indices for every episode and verify both directions in the continuous heap test. The observations contain no submissions to regrade. All scores and decisions below come from the original grader and need independent validation. Failure labels identify the first failed check. They cannot establish which algorithms the models used or how they spent their reasoning tokens.
 
-When implementing streaming canary rollout sentinels, SLA regression monitors, memory-leak slope guards, SPC controllers, and sensor step-shift detectors required simultaneously to emit `0` false alarms over `10,000–20,000` stationary Gaussian samples, ignore isolated 1-to-2-tick `±14σ` outlier spikes, and detect subtle sustained `±1.15σ–1.35σ` step-shifts within `<= 32–35` ticks with accurate onset localization (`<= 12` ticks mean error), unguided coding models exhibit three coupled statistical failures (`2/6 = 33.3%` in disjoint scratch calibration; `7/30 = 23.3%` in the prospective `direct` arm):
+## 1. Observed results
 
-1. **Siegmund `ARL_0` Threshold Under-Sizing (`10/30` `direct` builds fail Gate 1):** Models that implement CUSUM or short-window z-tests pick textbook quality-control thresholds (`h ~ 4–5` at `k = 0.5` or `|z| > 3.5`), which yield two-sided stationary `ARL_0 ~ 785` ticks (`~25` false alarms per `20,000` stationary samples). `DeepSeek V4.1 Flash` failed Gate 1 on `8/10` `direct` tasks and `6/10` `spike-resistant-drift-advice` tasks.
-2. **Wide-Window Lag & Missed Subtle Shifts (`8/30` `direct` builds fail Gate 3):** To survive 2-tick `±14σ` spikes without false alarms, `Tencent HY4.1 Flash` widened moving-average/median confirmation windows or raised thresholds too high, missing `1.15σ` step-shifts on `7/10` `direct` tasks (`2/10` passes) and `4/10` `spike-resistant-drift-advice` tasks (`1/10` passes, plus `3/10` failing Gate 4 onset localization by reporting `alarmTick` instead of departure onset).
-3. **First-Principles `ARL_0` Derivation Cutoff Spiral (`4/10` `direct` cutoffs on `Mistral 5 Nano`):** Under mandatory `minimal` reasoning, `Mistral 5 Nano` burned `160,210` thinking tokens across 10 `direct` tasks (`16,021` thinking tokens/task, hitting the `24,000`-token ceiling on `4/10` tasks) trying to derive Brownian-motion / Markov-chain `ARL_0` vs `ARL_1` operating curves from scratch.
+On the 30 direct tasks, 10 submissions failed the stationary gate and eight failed the shift detection gate. DeepSeek V4.1 Flash accounted for eight of the stationary failures. HY4.1 Flash accounted for seven of the shift failures. Mistral 5 Nano used 160,210 reasoning tokens across ten direct tasks with four cutoffs, compared with 5,621 tokens and no cutoffs under CUSUM guidance. The disjoint direct calibration scored 2/6.
 
 ## 2. Explaining Concept & Source
 
@@ -15,7 +13,7 @@ When implementing streaming canary rollout sentinels, SLA regression monitors, m
   - Peter J. Huber (1964), *"Robust Estimation of a Location Parameter"*, *Annals of Mathematical Statistics*, 35(1), 73–101 (bounded-influence Winsorized score clamping).
   - Gary Lorden (1971), *"Procedures for Reacting to a Change in Distribution"*, *Annals of Mathematical Statistics*, 42(6), 1897–1908 (asymptotic minimax optimality of Page's CUSUM).
   - David Siegmund (1985), *Sequential Analysis: Tests and Confidence Intervals*, Springer (`ARL_0 ~ exp(2 k (h + 1.166)) / (2 k^2)` threshold calibration).
-- **Mechanism vs. Evidence:** Clamping standardized innovations via Huber Winsorization `z_c = clamp((x - mu0) / sigma, -2.5, +2.5)` bounds two consecutive `100σ` spikes to `2 * (2.5 - 0.55) = 3.90 << 11.0` (`0` transient spike false alarms), while Siegmund's calibration at `(k = 0.55, h = 11.0)` pushes two-sided Gaussian `ARL_0 > 400,000` ticks (`0` stationary false alarms over `20,000` ticks) while preserving `~18`-tick mean detection delay on `±1.15σ` shifts and `~1.8`-tick mean onset error via Page's last-zero-departure tracker. Tested prospectively across `90` paired cells (`3` models × `3` arms × `10` tasks) in [`trials/winsorized-cusum-spike-vs-shift-detection/`](trials/winsorized-cusum-spike-vs-shift-detection/).
+- **Spike and alarm limits.** Clipping standardized observations to ±2.5 with allowance 0.55 limits two consecutive spikes to a contribution of 3.90. Starting from zero, this falls short of the threshold of 11. Starting at 8, it can trigger an alarm. The prompt’s average run length is an approximation. The zero false alarms reported for successful submissions apply only to the seeded test streams. Tested prospectively across `90` paired cells (`3` models × `3` arms × `10` tasks) in [`trials/winsorized-cusum-spike-vs-shift-detection/`](trials/winsorized-cusum-spike-vs-shift-detection/).
 
 ## 3. Exact Intervention & Fixed Controls
 
@@ -39,7 +37,7 @@ When implementing streaming canary rollout sentinels, SLA regression monitors, m
 *(1) `deepseek/deepseek-v4.1-flash-1214` jumped `0/10 -> 10/10` (`+10` valid `F -> P` rescues, `0` losses, `-40.0%` lower total spend than `direct` and `19.8x` lower cost/pass than `spike-resistant-drift-advice`), recorded strictly as `hold` under `decisions.mjs` because `0/10` on `direct` leaves control `costPerPass` undefined (`null`).*
 *(2) `mistralai/mistral-5-nano` rose `5/10 -> 10/10` at **`0.045x` (`22.2x` cheaper!)** cost per pass while slashing reasoning tokens **`-96.5%` (`160,210 -> 5,621`)** and latency **`12.6x` (`541.0s -> 42.8s`)**, recorded strictly as `hold` under `decisions.mjs` because `4` of `direct`'s `5` failures were `24,000`-token thinking cutoffs (`C -> P`) and `1` was `F -> P` (`validGainsVsDirect = 1 < minImprovedTasks = 2`).*
 
-### Mechanistic 4-Gate Hazard Breakdown (Failures out of 10 per Arm)
+### First failed gate under the original grader (out of 10 per arm)
 
 | Model / Arm | Gate 1 (`ARL_0` Stationary FA) | Gate 2 (`±14σ` Spike FA) | Gate 3 (`ARL_1` Shift Miss/Lag) | Gate 4 (Onset Error / Contract) | Cutoffs (`C`) | Mean Gates (`/4`) |
 | --- | --- | --- | --- | --- | --- | --- |

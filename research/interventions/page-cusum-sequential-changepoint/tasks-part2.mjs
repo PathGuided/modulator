@@ -82,7 +82,11 @@ export const TASKS_PART2 = [
         for (let t = 0; t < 210; t++) {
           const a = c.inspectPart(200 + 0.5 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && a !== null) return 'early_FA';
-          if (t >= 110 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.partIndex !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.side !== side || hit.partIndex - 110 > 75) return 'miss_' + ep;
         sumD += (hit.partIndex - 110);
@@ -97,10 +101,19 @@ export const TASKS_PART2 = [
         c.resetLine();
         const rng = __makeRng(46000 + ep * 409);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const a = c.inspectPart(200 + 0.5 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && a !== null) { sumO += Math.abs(a.onsetPartIndex - 110); break; }
+          if (a !== null) {
+            if (t < 110 || a.partIndex !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.onsetPartIndex;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -193,7 +206,11 @@ export const TASKS_PART2 = [
         for (let t = 0; t < 210; t++) {
           const a = d.onProbeRtt(42 + 3 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && a !== null) return 'early_FA';
-          if (t >= 110 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.probeIdx !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.direction !== dir || hit.probeIdx - 110 > 75) return 'miss_' + ep;
         sumD += (hit.probeIdx - 110);
@@ -208,10 +225,19 @@ export const TASKS_PART2 = [
         d.reset();
         const rng = __makeRng(37000 + ep * 313);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const a = d.onProbeRtt(42 + 3 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && a !== null) { sumO += Math.abs(a.routeChangeIdx - 110); break; }
+          if (a !== null) {
+            if (t < 110 || a.probeIdx !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.routeChangeIdx;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -311,7 +337,11 @@ export const TASKS_PART2 = [
           if (a.pushServiceSpend('ec2', 1200) !== null) return 'ec2_leak';
           const res = a.pushServiceSpend('s3', 500 + 40 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && res !== null) return 'early_FA';
-          if (t >= 110 && res !== null) { hit = res; break; }
+          if (res !== null) {
+            if (res.tick !== t) return 'invalid_alarm_tick_' + ep;
+            hit = res;
+            break;
+          }
         }
         if (!hit || hit.serviceId !== 's3' || hit.direction !== dir || hit.tick - 110 > 75) return 'miss_' + ep;
         sumD += (hit.tick - 110);
@@ -329,10 +359,19 @@ export const TASKS_PART2 = [
         a.resetAll();
         const rng = __makeRng(28000 + ep * 271);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const res = a.pushServiceSpend('s3', 500 + 40 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && res !== null) { sumO += Math.abs(res.onsetTick - 110); break; }
+          if (res !== null) {
+            if (t < 110 || res.tick !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = res.onsetTick;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -425,7 +464,11 @@ export const TASKS_PART2 = [
         for (let t = 0; t < 200; t++) {
           const a = m.update(90 + 5 * (__randNorm(rng) + (t >= 100 ? dir * 1.35 : 0)));
           if (t < 100 && a !== null) return 'early_FA';
-          if (t >= 100 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.index !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.direction !== dir || hit.index - 100 > 70) return 'miss_' + ep;
         sumD += (hit.index - 100);
@@ -440,10 +483,19 @@ export const TASKS_PART2 = [
         m.reset();
         const rng = __makeRng(19000 + ep * 199);
         const dir = ep % 2 === 0 ? -1 : 1;
+        let detected = false;
         for (let t = 0; t < 200; t++) {
           const a = m.update(90 + 5 * (__randNorm(rng) + (t >= 100 ? dir * 1.35 : 0)));
-          if (t >= 100 && a !== null) { sumO += Math.abs(a.onsetIndex - 100); break; }
+          if (a !== null) {
+            if (t < 100 || a.index !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.onsetIndex;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 100);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -538,7 +590,11 @@ export const TASKS_PART2 = [
         for (let t = 0; t < 210; t++) {
           const a = g.observeBatchDiff(1.2 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && a !== null) return 'early_FA';
-          if (t >= 110 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.batchIdx !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.direction !== dir || hit.batchIdx - 110 > 75 || g.alarmHistory().length !== 1) return 'miss_' + ep;
         sumD += (hit.batchIdx - 110);
@@ -553,10 +609,19 @@ export const TASKS_PART2 = [
         g.reset();
         const rng = __makeRng(15000 + ep * 173);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const a = g.observeBatchDiff(1.2 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && a !== null) { sumO += Math.abs(a.changepointIdx - 110); break; }
+          if (a !== null) {
+            if (t < 110 || a.batchIdx !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.changepointIdx;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';

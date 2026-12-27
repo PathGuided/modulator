@@ -1,0 +1,49 @@
+{
+  "id": "linear-convex-envelope-dynamic-programming",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Operations Research & Parametric Dynamic Programming (Wagner & Whitin 1958; Monotone Lower-Envelope Convex Hull Trick)",
+  "source": "Harvey M. Wagner & Thomson M. Whitin (1958, Management Science 5(1), pp. 89-96, 'Dynamic Version of the Economic Lot Size Model') and Monotone Lower-Envelope Parametric Dynamic Programming (Convex Hull Trick)",
+  "mechanism": "Factors quadratic, weighted-distance, Pareto-bounding, and backward future-shift batching recurrences into affine lower-envelope queries dp[i] = fixedTerm(i) + min_{j}(m_j * x_i + b_j) with monotonically non-increasing slopes m_j and non-decreasing queries x_i, maintained in O(N) via homogeneous BigInt arithmetic, a colinear equal-slope guard, and a cursor-indexed division-free cross-multiplied hull deque.",
+  "hypothesis": "Supplying the explicit 3-step Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope Deque protocol will eliminate O(N^2) nested-loop scale timeouts, myopic greedy suboptimality, BigInt/Number type-mixing throws, and equal-slope / >2^53 float intersection errors across 25,000-item batching and partitioning optimizers compared with both unguided direct synthesis and matched-attention linear-scale DP prose advice.",
+  "trigger": "Large-scale (N >= 10,000) dynamic lot-sizing, LSM compaction, quadratic-drag relay routing, serverless keepalive planning, future-shift batch scheduling, downhill transport, 2D Pareto bundle acquisition, WAL checkpointing, wave picking, and pipeline booster partitioning tasks.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "wagner-whitin-lot-sizing-holding",
+    "lsm-log-compaction-quadratic-merge",
+    "relay-drone-quadratic-drag-routing",
+    "serverless-coldstart-keepalive-planner",
+    "ioi-batch-setup-future-shift",
+    "timber-sawmill-downhill-transport",
+    "pareto-rectangle-enclosure-acquisition",
+    "wal-checkpoint-linear-quadratic-penalty",
+    "warehouse-aisle-wave-consolidation",
+    "pipeline-friction-zone-boosters"
+  ],
+  "repeats": 1,
+  "seed": 2026122652,
+  "budgetUsd": 0.18,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none'), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none'), mistralai/mistral-5-nano on mistral/contributor (Mistral, mandatory effort='minimal'). Single-turn synthesis, temperature=0.2, maxTokens=24000, fenced JS output graded across 2 blind single-realm node:vm gates (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact global cost objective, optimal split reconstruction where specified, N = 25,000 throughput requirement, and exported API.",
+    "global-dp-linear-scale-advice": "Matched-attention prose reminder instructing the model to guarantee the exact globally optimal minimum total cost (not greedy local approximations) while running in O(N) or O(N log N) time on 25,000 elements without O(N^2) nested DP loops.",
+    "cht-crossmul-lower-envelope": "Explicit Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope Deque: affine factoring into non-increasing slopes m_j and non-decreasing queries x_i, 100% BigInt arithmetic converted to Number only at return, colinear equal-slope pre-check, and cursor-indexed division-free cross-multiplication without Array.shift()."
+  },
+  "primary": [
+    "direct",
+    "cht-crossmul-lower-envelope"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across 2 blind single-realm node:vm gates (timeout=1500ms): Gate 1 ([ExactGlobalOptimality & ColinearEdgeCases] against exact O(N^2) DP) and Gate 2 ([LinearScale25k & BigIntEnvelopePrecision] across three N = 25,000 parameter regimes within <= 450-550ms).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against global-dp-linear-scale-advice.",
+  "limits": "Requires monotonic slopes m_j and monotonic query coordinates x_i (or sortable monotonicity); reverses when both slopes m_j and query coordinates x_i vary non-monotonically online, where sequential CHT deque popping discards lines needed by future smaller-x queries and a dynamic Li Chao Segment Tree in O(N log X) is required instead."
+}

@@ -94,7 +94,11 @@ export const TASKS_PART1 = [
         for (let t = 0; t < 200; t++) {
           const a = s.recordSample(120 + 15 * (__randNorm(rng) + (t >= 100 ? dir * 1.35 : 0)));
           if (t < 100 && a !== null) return 'early_FA';
-          if (t >= 100 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.alarmTick !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.direction !== dir || hit.alarmTick - 100 > 70) return 'miss_ep_' + ep;
         sumD += (hit.alarmTick - 100);
@@ -112,14 +116,19 @@ export const TASKS_PART1 = [
         s.reset();
         const rng = __makeRng(51000 + ep * 911);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 200; t++) {
           const a = s.recordSample(120 + 15 * (__randNorm(rng) + (t >= 100 ? dir * 1.35 : 0)));
-          if (t >= 100 && a !== null) {
-            if (a.onsetTick < 0 || a.onsetTick > a.alarmTick) return 'invalid_onset_bounds';
-            sumO += Math.abs(a.onsetTick - 100);
+          if (a !== null) {
+            if (t < 100 || a.alarmTick !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.onsetTick;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 100);
+            detected = true;
             break;
           }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_err_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -232,7 +241,11 @@ export const TASKS_PART1 = [
           if (d.feedCell('cB', 3700) !== null) return 'cross_cell_leak';
           const a = d.feedCell('cA', 3700 + 8 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && a !== null) return 'early_FA';
-          if (t >= 110 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.alarmTick !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.cellId !== 'cA' || hit.direction !== dir || hit.alarmTick - 110 > 75) return 'miss_' + ep;
         sumD += (hit.alarmTick - 110);
@@ -247,13 +260,19 @@ export const TASKS_PART1 = [
         d.resetCell('cA');
         const rng = __makeRng(62000 + ep * 877);
         const dir = ep % 2 === 0 ? -1 : 1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const a = d.feedCell('cA', 3700 + 8 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && a !== null) {
-            sumO += Math.abs(a.onsetTick - 110);
+          if (a !== null) {
+            if (t < 110 || a.alarmTick !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.onsetTick;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
             break;
           }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -365,7 +384,11 @@ export const TASKS_PART1 = [
         for (let t = 0; t < 210; t++) {
           const a = m.ingestGcCycle(25 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && a !== null) return 'early_FA';
-          if (t >= 110 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.cycleIndex !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.polarity !== pol || hit.cycleIndex - 110 > 75) return 'miss_' + ep;
         sumD += (hit.cycleIndex - 110);
@@ -377,22 +400,35 @@ export const TASKS_PART1 = [
       const m = new __CandidateClass(0, 25);
       // Back-to-back two episodes without reset() + onset check!
       const rng = __makeRng(99111);
-      const hits = [];
+      let sawUp = false, sawDown = false;
       for (let t = 0; t < 400; t++) {
         const shift = (t >= 80 && t < 160) ? 1.5 : (t >= 260 && t < 340) ? -1.5 : 0;
         const a = m.ingestGcCycle(25 * (__randNorm(rng) + shift));
-        if (a) hits.push(a);
+        if (a !== null) {
+          if (a.cycleIndex !== t || (!sawUp && a.polarity !== 'UP')) return 'invalid_first_episode';
+          if (shift > 0 && a.polarity === 'UP') sawUp = true;
+          if (shift < 0 && a.polarity === 'DOWN') sawDown = true;
+        }
       }
-      if (m.totalAlarms() < 2 || hits[0].polarity !== 'UP') return 'multi_ep_reset_failed';
+      if (m.totalAlarms() < 2 || !sawUp || !sawDown) return 'multi_ep_reset_failed';
       let sumO = 0;
       for (let ep = 0; ep < 16; ep++) {
         m.reset();
         const r = __makeRng(73000 + ep * 733);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const a = m.ingestGcCycle(25 * (__randNorm(r) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && a !== null) { sumO += Math.abs(a.estimatedStartCycle - 110); break; }
+          if (a !== null) {
+            if (t < 110 || a.cycleIndex !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.estimatedStartCycle;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -481,7 +517,11 @@ export const TASKS_PART1 = [
         for (let t = 0; t < 200; t++) {
           const a = w.pushReading(850 + 2.5 * (__randNorm(rng) + (t >= 100 ? dir * 1.35 : 0)));
           if (t < 100 && a !== null) return 'early_FA';
-          if (t >= 100 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.triggerSample !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.direction !== dir || hit.triggerSample - 100 > 70) return 'miss_' + ep;
         sumD += (hit.triggerSample - 100);
@@ -496,10 +536,19 @@ export const TASKS_PART1 = [
         w.clear();
         const rng = __makeRng(84000 + ep * 617);
         const dir = ep % 2 === 0 ? 1 : -1;
+        let detected = false;
         for (let t = 0; t < 200; t++) {
           const a = w.pushReading(850 + 2.5 * (__randNorm(rng) + (t >= 100 ? dir * 1.35 : 0)));
-          if (t >= 100 && a !== null) { sumO += Math.abs(a.shiftOriginSample - 100); break; }
+          if (a !== null) {
+            if (t < 100 || a.triggerSample !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.shiftOriginSample;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 100);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';
@@ -594,7 +643,11 @@ export const TASKS_PART1 = [
         for (let t = 0; t < 210; t++) {
           const a = m.step(0.94 + 0.01 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
           if (t < 110 && a !== null) return 'early_FA';
-          if (t >= 110 && a !== null) { hit = a; break; }
+          if (a !== null) {
+            if (a.stepIndex !== t) return 'invalid_alarm_tick_' + ep;
+            hit = a;
+            break;
+          }
         }
         if (!hit || hit.sign !== dir || hit.shiftCount !== 1 || hit.stepIndex - 110 > 75) return 'miss_' + ep;
         sumD += (hit.stepIndex - 110);
@@ -609,10 +662,19 @@ export const TASKS_PART1 = [
         m.reset();
         const rng = __makeRng(95000 + ep * 541);
         const dir = ep % 2 === 0 ? -1 : 1;
+        let detected = false;
         for (let t = 0; t < 210; t++) {
           const a = m.step(0.94 + 0.01 * (__randNorm(rng) + (t >= 110 ? dir * 1.15 : 0)));
-          if (t >= 110 && a !== null) { sumO += Math.abs(a.changeStartStep - 110); break; }
+          if (a !== null) {
+            if (t < 110 || a.stepIndex !== t) return 'invalid_alarm_tick_' + ep;
+            const onset = a.changeStartStep;
+            if (!Number.isInteger(onset) || onset < 0 || onset > t) return 'invalid_onset_' + ep;
+            sumO += Math.abs(onset - 110);
+            detected = true;
+            break;
+          }
         }
+        if (!detected) return 'missing_onset_' + ep;
       }
       if (sumO / 16 > 12) return 'onset_' + (sumO / 16).toFixed(1);
       return 'ok';

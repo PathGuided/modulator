@@ -173,6 +173,7 @@ export const TASKS_PART2 = [
       if (e0.bitCount !== 0 || c.decodePids(e0.lengths, e0.bytes, 0).length !== 0) return 'empty';
       const e1 = c.encodePids([512, 512, 512], 6);
       if (e1.lengths[512] !== 1 || e1.bitCount !== 3 || !__deepEqual(c.decodePids(e1.lengths, e1.bytes, 3), [512, 512, 512])) return 'single';
+      assert.throws(() => c.encodePids([1, 2, 3], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -197,6 +198,7 @@ export const TASKS_PART2 = [
       const enc = c.encodePids(pids, 4);
       const entries = Object.entries(enc.lengths).map(([k, len]) => ({ sym: Number(k), len })).sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       if (!__deepEqual(__refCanonicalDecode(entries, enc.bytes, enc.bitCount), pids)) return 'numeric_sort_or_canonical_bug';
+      assert.throws(() => c.decodePids({ 1: 1, 2: 1, 3: 1 }, new Uint8Array([0]), 1));
       return 'ok';
     `,
     gate4Script: `
@@ -270,6 +272,7 @@ export const TASKS_PART2 = [
       if (e0.bitCount !== 0 || c.decodeString(e0.lengths, e0.payload, 0) !== '') return 'empty';
       const e1 = c.encodeString('zzzzzzz', 5);
       if (e1.lengths.length !== 1 || e1.lengths[0][1] !== 1 || e1.bitCount !== 7 || c.decodeString(e1.lengths, e1.payload, 7) !== 'zzzzzzz') return 'single';
+      assert.throws(() => c.encodeString('abc', 1));
       return 'ok';
     `,
     gate2Script: `
@@ -294,6 +297,7 @@ export const TASKS_PART2 = [
       const entries = enc.lengths.map(([sym, len]) => ({ sym, len })).sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       const units = __refCanonicalDecode(entries, enc.payload, enc.bitCount);
       if (String.fromCharCode(...units) !== s) return 'non_canonical';
+      assert.throws(() => c.decodeString([[65, 1], [66, 1], [67, 1]], new Uint8Array([0]), 1));
       return 'ok';
     `,
     gate4Script: `
@@ -400,6 +404,7 @@ export const TASKS_PART2 = [
       const z70 = new Array(70).fill(0);
       const e70 = c.encodeCoeffs(z70, 5);
       if (!__deepEqual(c.decodeCoeffs(e70.tokenLengths, e70.payload, e70.bitCount), z70)) return 'z70_split';
+      assert.throws(() => c.encodeCoeffs([1, 2, 3], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -424,6 +429,7 @@ export const TASKS_PART2 = [
       const entries = Object.entries(enc.tokenLengths).map(([k, len]) => ({ sym: Number(k), len })).sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       const toks = __refCanonicalDecode(entries, enc.payload, enc.bitCount);
       if (!__deepEqual(toks, [130, 5, 130, 9, 12])) return 'non_canonical_toks_' + JSON.stringify(toks);
+      assert.throws(() => c.decodeCoeffs({ 1: 1, 2: 1, 3: 1 }, new Uint8Array([0]), 1));
       return 'ok';
     `,
     gate4Script: `
@@ -498,6 +504,7 @@ export const TASKS_PART2 = [
       if (e0.bitCount !== 0 || e0.kraftSum !== 0 || c.decodeTags(e0.lengths, e0.bytes, 0).length !== 0) return 'empty';
       const e1 = c.encodeTags([35, 35, 35, 35], 6);
       if (e1.lengths[35] !== 1 || e1.kraftSum !== 0.5 || e1.bitCount !== 4 || !__deepEqual(c.decodeTags(e1.lengths, e1.bytes, 4), [35, 35, 35, 35])) return 'single';
+      assert.throws(() => c.encodeTags([1, 2, 3], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -506,8 +513,15 @@ export const TASKS_PART2 = [
       const tags = [];
       for (let i = 0; i < 16; i++) for (let k = 0; k < fib[i]; k++) tags.push(10 + i * 7);
       const enc = c.encodeTags(tags, 5);
-      if (enc.kraftSum > 1 || enc.kraftSum <= 0) return 'kraftSum_' + enc.kraftSum;
-      for (const L of Object.values(enc.lengths)) if (L < 1 || L > 5) return 'L_' + L;
+      let K = 0;
+      const active = new Set(tags);
+      if (Object.keys(enc.lengths).length !== active.size) return 'wrong_alphabet';
+      for (const tag of active) {
+        const L = enc.lengths[tag];
+        if (!Number.isInteger(L) || L < 1 || L > 5) return 'L_' + L;
+        K += 1 << (5 - L);
+      }
+      if (K > 32 || enc.kraftSum !== K / 32) return 'kraftSum_' + enc.kraftSum;
       if (!__deepEqual(c.decodeTags(enc.lengths, enc.bytes, enc.bitCount), tags)) return 'fib_roundtrip';
       return 'ok';
     `,
@@ -517,6 +531,7 @@ export const TASKS_PART2 = [
       const enc = c.encodeTags(tags, 5);
       const entries = Object.entries(enc.lengths).map(([k, len]) => ({ sym: Number(k), len })).sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       if (!__deepEqual(__refCanonicalDecode(entries, enc.bytes, enc.bitCount), tags)) return 'non_canonical';
+      assert.throws(() => c.decodeTags({ 1: 1, 2: 1, 3: 1 }, new Uint8Array([0]), 1));
       return 'ok';
     `,
     gate4Script: `
@@ -607,6 +622,7 @@ export const TASKS_PART2 = [
       if (e0.bitCount !== 0 || c.decodeDomains(e0).length !== 0) return 'empty';
       const e1 = c.encodeDomains(['localhost', 'localhost'], 5);
       if (!__deepEqual(c.decodeDomains(e1), ['localhost', 'localhost'])) return 'two_single_lbl';
+      assert.throws(() => c.encodeDomains(['a.b'], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -630,7 +646,8 @@ export const TASKS_PART2 = [
       const pkt = c.encodeDomains(doms, 5);
       const entries = Object.entries(pkt.lengths).map(([sym, len]) => ({ sym, len })).sort((a, b) => (a.len - b.len) || (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0));
       const toks = __refCanonicalDecode(entries, pkt.bytes, pkt.bitCount);
-      if (toks[toks.length - 1] !== '\\0' || toks[0] !== 'api') return 'non_canonical';
+      if (!__deepEqual(toks, doms.flatMap(d => [...d.split('.'), '\\0']))) return 'non_canonical';
+      assert.throws(() => c.decodeDomains({ lengths: { '\\0': 1, a: 1, b: 1 }, bytes: new Uint8Array([128]), bitCount: 2, domainCount: 1 }));
       return 'ok';
     `,
     gate4Script: `

@@ -127,8 +127,8 @@
         "costRatioVsDirect": 0.1229519671163792
       },
       "decision": "advance",
-      "finding": "Sequential changepoint passes out of 10 (4 statistical gates each: 10k-20k stationary ARL_0 immunity, 1-to-2-tick +-14-sigma spike immunity, +-1.15-1.35 sigma shift detection delay, onset localization) were 2 (direct), 1 (spike-resistant-drift-advice), and 10 (page-winsorized-cusum), at 0.12x cost per pass vs direct.",
-      "next": "Inject Page Winsorized Two-Sided CUSUM (capZ = 2.5, k = 0.55, h = 11.0) and zero-departure onset tracking on sequential drift and canary changepoint monitors."
+      "finding": "Original grader (incomplete alarm and onset checks) scored 2 (direct), 1 (spike-resistant-drift-advice), and 10 (page-winsorized-cusum), at 0.12x cost per pass vs direct.",
+      "next": "Validate CUSUM on independent tasks with the corrected grader before adoption."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -190,8 +190,8 @@
         "costRatioVsDirect": null
       },
       "decision": "hold",
-      "finding": "Sequential changepoint passes out of 10 (4 statistical gates each: 10k-20k stationary ARL_0 immunity, 1-to-2-tick +-14-sigma spike immunity, +-1.15-1.35 sigma shift detection delay, onset localization) were 0 (direct), 2 (spike-resistant-drift-advice), and 10 (page-winsorized-cusum), at 0 -> >0 passes (undefined control cost/pass) cost per pass vs direct.",
-      "next": "Hold Page Winsorized CUSUM guidance pending holdout verification or non-zero baseline cost-ratio calibration."
+      "finding": "Original grader (incomplete alarm and onset checks) scored 0 (direct), 2 (spike-resistant-drift-advice), and 10 (page-winsorized-cusum), at 0 -> >0 passes (undefined control cost/pass) cost per pass vs direct.",
+      "next": "Validate CUSUM on independent tasks with the corrected grader before adoption."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -253,10 +253,10 @@
         "costRatioVsDirect": 0.04503614356053292
       },
       "decision": "hold",
-      "finding": "Sequential changepoint passes out of 10 (4 statistical gates each: 10k-20k stationary ARL_0 immunity, 1-to-2-tick +-14-sigma spike immunity, +-1.15-1.35 sigma shift detection delay, onset localization) were 5 (direct), 9 (spike-resistant-drift-advice), and 10 (page-winsorized-cusum), at 0.05x cost per pass vs direct.",
-      "next": "Hold Page Winsorized CUSUM guidance pending holdout verification or non-zero baseline cost-ratio calibration."
+      "finding": "Original grader (incomplete alarm and onset checks) scored 5 (direct), 9 (spike-resistant-drift-advice), and 10 (page-winsorized-cusum), at 0.05x cost per pass vs direct.",
+      "next": "Validate CUSUM on independent tasks with the corrected grader before adoption."
     }
   },
-  "finding": "Evaluated Page (1954) + Huber (1964) + Siegmund (1985) Winsorized Two-Sided CUSUM and zero-departure onset estimation against direct synthesis and matched spike-resistant drift reminders across 10 sequential changepoint monitors.",
-  "next": "Scope Winsorized CUSUM guidance to sustained regime-shift and canary drift detection, suppressing on single-packet/single-tick point-anomaly intrusion detectors."
+  "finding": "Original grader (incomplete alarm and onset checks) scored 30/30 with CUSUM, 7/30 direct and 12/30 with advice.",
+  "next": "The submissions were not retained. Repeat the comparison with the corrected grader before adoption."
 }

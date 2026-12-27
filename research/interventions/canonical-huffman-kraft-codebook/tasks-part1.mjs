@@ -330,6 +330,7 @@ export const TASKS_PART1 = [
       const ramp = [10, 13, 16, 19, 22, 25];
       const er = c.encodeSeries(ramp, 5);
       if (er.codeLengths[6] !== 1 || er.bitCount !== 5 || !__deepEqual(c.decodeSeries(er), ramp)) return 'single_delta_failed';
+      assert.throws(() => c.encodeSeries([0, 1, 3, 6], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -357,7 +358,8 @@ export const TASKS_PART1 = [
       const pkt = c.encodeSeries(vals, 5);
       const entries = Object.entries(pkt.codeLengths).map(([k, len]) => ({ sym: Number(k), len })).sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       const zzs = __refCanonicalDecode(entries, pkt.dataBytes, pkt.bitCount);
-      if (zzs.length !== vals.length - 1 || zzs[0] !== 0 || zzs[1] !== 2 || zzs[2] !== 1) return 'non_canonical_zz';
+      if (!__deepEqual(zzs, [0, 2, 1, 1, 0, 10, 27, 0])) return 'non_canonical_zz';
+      assert.throws(() => c.decodeSeries({ count: 2, firstValue: 0, codeLengths: { 0: 1, 2: 1, 4: 1 }, dataBytes: new Uint8Array([0]), bitCount: 1 }));
       return 'ok';
     `,
     gate4Script: `
@@ -427,6 +429,7 @@ export const TASKS_PART1 = [
       if (p0.bitCount !== 0 || c.unpackTokens(p0.tokenLengths, p0.bitstream, 0).length !== 0) return 'empty';
       const p1 = c.packTokens(['INFO', 'INFO', 'INFO', 'INFO', 'INFO'], 5);
       if (p1.tokenLengths.INFO !== 1 || p1.bitCount !== 5 || !__deepEqual(c.unpackTokens(p1.tokenLengths, p1.bitstream, 5), ['INFO', 'INFO', 'INFO', 'INFO', 'INFO'])) return 'single';
+      assert.throws(() => c.packTokens(['a', 'b', 'c'], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -542,6 +545,7 @@ export const TASKS_PART1 = [
       const zRow = new Uint8Array(9);
       const ez = c.compressRow(zRow, 5);
       if (ez.residualLengths[0] !== 1 || ez.bitCount !== 9 || !__deepEqual(c.decompressRow(ez.residualLengths, ez.payload, 9), zRow)) return 'single_res';
+      assert.throws(() => c.compressRow(new Uint8Array([1, 3, 6]), 1));
       return 'ok';
     `,
     gate2Script: `
@@ -573,7 +577,10 @@ export const TASKS_PART1 = [
       for (let r = 0; r < 256; r++) if (enc.residualLengths[r] > 0) entries.push({ sym: r, len: enc.residualLengths[r] });
       entries.sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       const res = __refCanonicalDecode(entries, enc.payload, enc.bitCount);
-      if (res[0] !== 10 || res[1] !== 0 || res[3] !== 254) return 'non_canonical_res';
+      if (!__deepEqual(res, [10, 0, 1, 254, 1, 245, 1])) return 'non_canonical_res';
+      const badLengths = new Uint8Array(256);
+      badLengths.fill(1, 0, 3);
+      assert.throws(() => c.decompressRow(badLengths, new Uint8Array([0]), 1));
       return 'ok';
     `,
     gate4Script: `
@@ -664,6 +671,7 @@ export const TASKS_PART1 = [
       if (f0.length !== 136 || !__deepEqual(c.deserializeColumn(f0), [])) return 'empty';
       const f1 = c.serializeColumn([7, 7, 7, 7, 7], 5);
       if (f1[8 + 7] !== 1 || !__deepEqual(c.deserializeColumn(f1), [7, 7, 7, 7, 7])) return 'single';
+      assert.throws(() => c.serializeColumn([1, 2, 3], 1));
       return 'ok';
     `,
     gate2Script: `
@@ -693,6 +701,10 @@ export const TASKS_PART1 = [
       for (let s = 0; s < 128; s++) if (f[8 + s] > 0) entries.push({ sym: s, len: f[8 + s] });
       entries.sort((a, b) => (a.len - b.len) || (a.sym - b.sym));
       if (!__deepEqual(__refCanonicalDecode(entries, f.subarray(136), bitCount), cats)) return 'non_canonical_wire';
+      const badFrame = new Uint8Array(137);
+      badFrame[3] = badFrame[7] = 1; // One row, one bit.
+      badFrame.fill(1, 8, 11); // Three symbols with one-bit codes.
+      assert.throws(() => c.deserializeColumn(badFrame));
       return 'ok';
     `,
     gate4Script: `

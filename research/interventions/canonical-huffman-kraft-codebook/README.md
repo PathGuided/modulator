@@ -1,12 +1,10 @@
 # Canonical Huffman & Scaled-Integer Kraft Debt Redistribution (`canonical-huffman-kraft-codebook`)
 
-## 1. Observed Failure & Evidence
+**How to read the scores.** The original grader skipped alphabet overflow on nine tasks and invalid Kraft headers on eight. It sampled parts of three decoded streams and trusted the FIX encoder’s reported Kraft sum. The current checks cover those cases and recompute the FIX sum. The observations contain no submissions to regrade. All scores and decisions below come from the original grader and need independent validation. Failure labels identify the first failed check. They cannot establish which algorithms the models used or how they spent their reasoning tokens.
 
-When implementing length-limited canonical prefix codecs, RFC-1951/HPACK-style lengths-only wire serializers, and bounded-table-lookup bit-packers (`1 <= L_i <= maxBits`), unguided coding models exhibit four coupled information-theoretic and framing bugs (`4/6 = 66.7%` in disjoint scratch calibration, `0/2` on `tencent/hy4.1-flash`; `17/30 = 56.7%` in the prospective `direct` arm, `0/10` on `tencent/hy4.1-flash`):
+## 1. Observed results
 
-1. **Fibonacci Kraft Inequality Overflow & Rebalancing Infinite Loops (`6/30` `direct` Kraft overflows + `2/30` `1,500ms` infinite loops):** On Fibonacci-skewed symbol distributions (`1, 1, 2, 3, 5, 8, ...`) where unconstrained Huffman trees reach depth `15–17 > maxBits = 5..9`, `tencent/hy4.1-flash` scored **`0/10`** on `direct` (`5` Kraft overflows/length violations, `2` infinite-loop timeouts inside ad-hoc tree-depth clamping loops, and `3` degenerate `0/1`-symbol crashes).
-2. **Iatrogenic Prose-Advice Regression (`17/30 -> 14/30` on `prefix-code-edge-case-advice`):** Warning models in prose not to clamp `Math.min(len, maxBits)` without rebalancing $\sum 2^{-L_i} \le 1$—without providing the exact scaled-integer invariant—left `tencent/hy4.1-flash` at `1/10` (`8` Kraft overflows + `1` timeout) and **regressed** `deepseek/deepseek-v4.1-flash-1214` from `9/10 -> 6/10` and `mistralai/mistral-5-nano` from `8/10 -> 7/10` as models improvised buggy floating-point rebalancing loops.
-3. **Degenerate `N = 1` Zero-Bit Collapse & Skewed-Compression Loss:** Assigning `L_0 = 0` on 1-symbol streams or over-flattening lengths during rebalancing breaks canonical length headers (`1 <= L_i <= maxBits`) or balloons payload bit counts past entropy bounds.
+The direct arm scored 17/30 after a disjoint 4/6 calibration. Six direct submissions failed the Fibonacci length and Kraft gate. Two timed out. HY4.1 Flash had five of those gate failures and both timeouts. With prose advice, DeepSeek V4.1 Flash went from 9/10 to 6/10, Mistral 5 Nano from 8/10 to 7/10 and HY4.1 Flash from 0/10 to 1/10.
 
 ## 2. Explaining Concept & Source
 
@@ -26,7 +24,7 @@ When implementing length-limited canonical prefix codecs, RFC-1951/HPACK-style l
 
 ### Paired Scorecard (`trials/length-limited-kraft-canonical-prefix-codes/`, `planHash = d5bf31f6...299d4b3c`)
 
-Across all 30 model-task pairs, `schwartz-kallick-kraft-redistribution` lifted total verified passes from **`17/30 (56.7%)`** (`direct`) and **`14/30 (46.7%)`** (`prefix-code-edge-case-advice`) to **`26/30 (86.7%)`** (`+12` valid gains / `0` losses against `prefix-code-edge-case-advice`), rescuing `tencent/hy4.1-flash` from **`0/10 -> 8/10`** (`0` losses) and cutting `mistralai/mistral-5-nano` cost per pass to **`0.73x` (`-27.1%`)**. All three routes record honest `hold` verdicts under `decisions.mjs` (`0`-pass control denominator on `HY4.1 Flash`; high `8/10–9/10` direct baselines on `DeepSeek V4.1` and `Mistral 5 Nano`). Total 90-cell trial spend was **`$0.086443`** (`budgetUsd: 0.18`).
+Across all 30 model-task pairs, `schwartz-kallick-kraft-redistribution` lifted passes under the original grader from **`17/30 (56.7%)`** (`direct`) and **`14/30 (46.7%)`** (`prefix-code-edge-case-advice`) to **`26/30 (86.7%)`** (`+12` valid gains / `0` losses against `prefix-code-edge-case-advice`), rescuing `tencent/hy4.1-flash` from **`0/10 -> 8/10`** (`0` losses) and cutting `mistralai/mistral-5-nano` cost per pass to **`0.73x` (`-27.1%`)**. All three routes record `hold` verdicts under `decisions.mjs` (`0`-pass control denominator on `HY4.1 Flash`; high `8/10–9/10` direct baselines on `DeepSeek V4.1` and `Mistral 5 Nano`). Total 90-cell trial spend was **`$0.086443`** (`budgetUsd: 0.18`).
 
 | Model (Pinned Route) | `direct` (`primary[0]`) | `prefix-code-edge-case-advice` | `schwartz-kallick-kraft-redistribution` (`primary[1]`) | Valid `F->P` / All Gains / Losses | Cost/Pass Ratio vs `direct` | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -37,7 +35,7 @@ Across all 30 model-task pairs, `schwartz-kallick-kraft-redistribution` lifted t
 
 *(1) `tencent/hy4.1-flash` surged `0/10 -> 8/10` (`+8` valid `F -> P` rescues, `0` losses; `7.6x` lower cost per pass than `prefix-code-edge-case-advice`), recorded strictly as `hold` under `decisions.mjs` because `0/10` on `direct` leaves control `costPerPass` undefined (`null`).*
 
-### Mechanistic 4-Gate Hazard Breakdown (Failures out of 10 per Arm)
+### First failed gate under the original grader (out of 10 per arm)
 
 | Model / Arm | Gate 1 (`0/1`-Sym & Overflow) | Gate 2 (Fibonacci Kraft Limit) | Gate 3 (Canonical Wire Interop) | Gate 4 (Padding & Entropy) | Timeout / Other (`F`) | Cutoffs (`C`) | Mean Gates (`/4`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
