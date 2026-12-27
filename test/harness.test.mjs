@@ -673,6 +673,50 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
   assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
 });
 
+for (const view of ['preview', 'saved slice', 'stale slice', 'page footer']) {
+  test(`Pi state reminders credit only visible ledger methods after a ${view}`, async t => {
+    const repo = setup(t);
+    const path = 'ledger.mjs';
+    const rates = Array.from({ length: 150 }, (_, i) => `    [${i}, ${i / 100}],`);
+    const source = [
+      'export class Ledger {',
+      '  constructor() { this.total = 0; }',
+      '  charge(amount) { this.total += amount; }',
+      '  static rates = new Map([', ...rates, '  ]);',
+      '  refund(amount) { this.total -= amount; }',
+      '  static credits = new Map([', ...rates, '  ]);',
+      '  balance() { return this.total; }',
+      '}',
+    ].join('\n');
+    writeFileSync(join(repo.cwd, path), source);
+    const steps = [call('read', { path })];
+    if (view === 'saved slice' || view === 'stale slice') {
+      steps.push(context => {
+        if (view === 'stale slice') writeFileSync(join(repo.cwd, path), source.replace('refund(', 'reimburse('));
+        return call('read', { path: lastToolResult(context).details.storedArtifactPath, offset: 156, limit: 1 });
+      });
+    } else if (view === 'page footer') {
+      steps.push(call('read', { path, offset: 150, limit: 5 }));
+    }
+    const edits = [{ oldText: 'this.total += amount;', newText: 'this.total += Math.round(amount);' }];
+    steps.push(call('edit', { path, edits }), call('read', { path: 'add.mjs' }));
+    const { complete, contexts } = scripted(steps);
+    const result = await build(repo, complete, { createFileTools, maxTurns: steps.length });
+    assert.equal(result.outcome, 'turn-limit');
+    assert.match(resultText(contexts[1]), /output stored outside checkout/);
+    assert.match(resultText(contexts[1]), /charge\(amount\)/);
+    assert.match(resultText(contexts[1]), /balance\(\)/);
+    assert.doesNotMatch(resultText(contexts[1]), /refund\(amount\)/);
+    if (view.endsWith('slice')) assert.match(resultText(contexts[2]), /refund\(amount\)/);
+    if (view === 'page footer') assert.match(resultText(contexts[2]), /Use offset=155/);
+    assert.equal(lastToolResult(contexts.at(-1)).isError, false);
+    const note = steerText(contexts.at(-1));
+    if (view === 'saved slice') assert.doesNotMatch(note, /State coherence radar/);
+    else assert.match(note, view === 'stale slice' ? /L156: reimburse\(amount\)/ : /L156: refund\(amount\)/);
+    assert.doesNotMatch(note, /L\d+: (?:charge|balance|constructor)\(/);
+  });
+}
+
 test('a file changed with the Pi write tool needs a new TypeScript check', async t => {
   const repo = setup(t);
   writeTsProject(repo.cwd);
