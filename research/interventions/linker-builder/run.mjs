@@ -6,6 +6,7 @@ import { assignments } from '../../trials/paired.mjs';
 import { build, tools } from './builder.mjs';
 import { fixture, grade } from './workspace.mjs';
 import { tasks } from './tasks.mjs';
+import { panel } from './panel.mjs';
 
 const token = process.env.OPENROUTER_API_KEY;
 delete process.env.OPENROUTER_API_KEY;
@@ -14,7 +15,10 @@ const pins = {
   'deepseek/deepseek-v4.1-flash-1214': ['pareto-inference/fp8', 'Pareto Inference'],
   'mistralai/mistral-5-nano': ['mistral/contributor', 'Mistral']
 };
-const hashes = { calibration: 'bb81a3490df5e9f50096e41052338e595fd16f0d27a7b421569dfd6e33876c39' };
+const hashes = {
+  calibration: 'bb81a3490df5e9f50096e41052338e595fd16f0d27a7b421569dfd6e33876c39',
+  services: 'f19e3043df63c8cba3968648e019599d7a33d16414814aca84a161e62a67a7c1'
+};
 const [, , id, destination] = process.argv;
 assert(Object.hasOwn(hashes, id) && destination);
 const plan = JSON.parse(readFileSync(new URL('./trials/' + id + '/plan.json', import.meta.url)));
@@ -24,7 +28,7 @@ const path = resolve(destination);
 assert(relative(resolve(import.meta.dirname, '../../..'), path).startsWith('..' + sep));
 writeFileSync(path, JSON.stringify({ planHash, start: new Date().toISOString() }) + '\n', { flag: 'wx', mode: 0o600 });
 const log = row => appendFileSync(path, JSON.stringify(row) + '\n');
-const fixtures = Object.fromEntries(plan.tasks.map(t => [t, fixture(tasks[t])]));
+const fixtures = Object.fromEntries(plan.tasks.map(t => [t, fixture((id === 'services' ? panel : tasks)[t])]));
 let spent = 0;
 for (const [i, job] of jobs.entries()) {
   const { model, task, arm } = job;
@@ -66,6 +70,12 @@ for (const [i, job] of jobs.entries()) {
   const { reads, rejected } = attempt;
   const reason = attempt.mark ? 'protocol' : grade(f, attempt.edits);
   const mark = attempt.mark ?? (reason === 'pass' ? 'P' : 'F');
-  log({ i, outcome: { ...job, turns, reads, rejected, mark, reason, elapsedMs, usd } });
+  const telemetry = {};
+  if (id === 'services') {
+    telemetry.targetedCjs = !!attempt.edits?.some(e => typeof e?.file === 'string' && Object.hasOwn(f.files, e.file) &&
+      Number.isSafeInteger(e.line) && f.files[e.file].split('\n')[e.line - 1]?.includes('.cjs'));
+    telemetry.defaultImport = !!attempt.edits?.some(e => typeof e?.text === 'string' && /^\s*import\s+[\w$]+\s+from\b/.test(e.text));
+  }
+  log({ i, outcome: { ...job, turns, reads, rejected, mark, reason, elapsedMs, usd, ...telemetry } });
   console.log(i, provider, task, arm, mark, reason, turns, elapsedMs, spent);
 }

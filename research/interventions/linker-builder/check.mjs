@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { tasks } from './tasks.mjs';
+import { panel } from './panel.mjs';
 import { grade, fixture } from './workspace.mjs';
 import { explicit } from './note.mjs';
 
 assert.equal(explicit('function api(x) { return x }\nmodule.exports = api\n/* old\nmodule.exports.size = api\n*/', ['size']), false);
 assert.equal(explicit('function api(x) { return x }\nmodule.exports = api\nmodule.exports.size = api', ['size']), true);
-for (const [id, spec] of Object.entries(tasks)) {
+for (const [id, spec] of Object.entries({ ...tasks, ...panel })) {
   const f = fixture(spec), { fixes } = f;
   assert.equal(grade(f, fixes), 'pass');
   assert.equal(grade(f, fixes.map(e => ({ ...e, text: e.text.replaceAll("'", '"').replace(';', '') }))), 'pass');
@@ -16,7 +17,11 @@ for (const [id, spec] of Object.entries(tasks)) {
   }
   assert.notEqual(grade(f, [...fixes, fixes[0]]), 'pass');
   assert.notEqual(grade(f, [...fixes, { ...fixes[0], file: '../test.mjs' }]), 'pass');
-  assert.equal(grade(f, [...fixes, { ...fixes[0], line: 3 }]), 'changed working binding');
+  const working = Object.entries(f.files).flatMap(([file, text]) => text.split('\n')
+    .map((line, i) => ({ file, text: line, line: i + 1 }))).find(e => e.file.startsWith('src/') &&
+      e.text.startsWith('import ') && !fixes.some(p => p.file === e.file && p.line === e.line));
+  assert.equal(grade(f, [...fixes, { ...working, text: "import { unused } from './invalid.mjs';" }]), 'changed working binding');
+  assert(!f.guarded.includes('dynamic CommonJS'));
   if (import.meta.main) console.log(id, f.stderr.slice(0, 210), f.stock, f.guarded);
 }
 
