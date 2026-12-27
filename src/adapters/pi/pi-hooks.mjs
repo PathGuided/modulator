@@ -70,6 +70,7 @@ import { buildHttpRouteContractNote } from './http-route-guard.mjs';
 import { buildPubSubContractNote } from './pubsub-guard.mjs';
 import { buildRetrySideEffectNote } from './retry-guard.mjs';
 import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
+import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -591,6 +592,10 @@ export function createPiHookController({
   const schemaQueryKeysSeen = new Set();
   let schemaQueryDeliveries = 0;
 
+  // $0-LLM Dijkstra acquire-release exit-symmetry guard state (universal in active build mode).
+  const acquireReleaseKeysSeen = new Set();
+  let acquireReleaseDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -912,6 +917,8 @@ export function createPiHookController({
     retryGuardDeliveries = 0;
     schemaQueryKeysSeen.clear();
     schemaQueryDeliveries = 0;
+    acquireReleaseKeysSeen.clear();
+    acquireReleaseDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1726,6 +1733,14 @@ export function createPiHookController({
               allNotes.push(schemaHit.text);
             }
           }
+          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
+            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
+            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
+              acquireReleaseKeysSeen.add(arHit.key);
+              acquireReleaseDeliveries += 1;
+              allNotes.push(arHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1760,6 +1775,14 @@ export function createPiHookController({
               schemaQueryKeysSeen.add(schemaHit.key);
               schemaQueryDeliveries += 1;
               allNotes.push(schemaHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
+            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
+            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
+              acquireReleaseKeysSeen.add(arHit.key);
+              acquireReleaseDeliveries += 1;
+              allNotes.push(arHit.text);
             }
           }
         }
