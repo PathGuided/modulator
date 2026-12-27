@@ -358,14 +358,15 @@ function jvmImports(path, src, { byName, jvmPackage }) {
 }
 
 // `{a::{b, c}, d}` lists one path per leaf.
-function rustUsePaths(tree) {
+export function rustUsePaths(tree, { keepAliases = false } = {}) {
   const paths = [];
   const prefix = [];
   let leaf = '';
   for (const token of tree.match(/[{},]|[^{},]+/g) ?? []) {
     if (token === '{') prefix.push(leaf);
     else if (token !== ',' && token !== '}') {
-      leaf = token.replace(/\sas\s+\w+|\s/g, '');
+      leaf = keepAliases ? token.trim().replace(/\s*::\s*/g, '::').replace(/\s+as\s+/g, ' as ')
+        : token.replace(/\sas\s+\w+|\s/g, '');
       continue;
     } else if (leaf) paths.push(prefix.join('') + leaf);
     if (token === '}') prefix.pop();

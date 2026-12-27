@@ -113,6 +113,14 @@ function coneFor(files, changed) {
 }
 
 describe('second-look Python and Go dependency cone', () => {
+  it('keeps Python dependency lookup for a changed uppercase extension', () => {
+    const cone = coneFor({
+      'helper.py': 'def work():\n    return 1\n',
+      'Use.PY': 'from helper import work\nwork()\n',
+    }, { 'Use.PY': 2 });
+    assert.match(cone, /def work\(\):/);
+  });
+
   it('shows the Python definitions that added lines use', () => {
     const cone = coneFor({
       'pkg/__init__.py': 'from .impl import Widget\n',
@@ -281,6 +289,15 @@ describe('second-look Java, Kotlin and Rust dependency cone', () => {
     }, { 'src/lib.rs': 3 }), '');
   });
 
+  it('omits imported constructors and methods when a same-file Java type shadows the import', () => {
+    const cone = coneFor({
+      'x/Row.java': java('x', 'public class Row {', '  public Row() {}', '  public static int size() { return 10; }', '}'),
+      'a/Use.java': java('a', 'import x.Row;', 'class Use {', '  static class Row {',
+        '    static int size() { return 2; }', '  }', '  int run() {', '    new Row();', '    return Row.size();', '  }', '}'),
+    }, { 'a/Use.java': 8 });
+    assert.equal(cone, '');
+  });
+
   it('shows the Kotlin constructors and companion members that added lines use', () => {
     const cone = coneFor({
       'x/Entity.kt': 'package x\n\nclass Entity(val name: String) {\n    companion object {\n        fun from(value: Int): Entity = Entity("$value")\n    }\n}\n',
@@ -294,6 +311,22 @@ describe('second-look Java, Kotlin and Rust dependency cone', () => {
       '// Untouched imported dependency: x/Finding.kt',
       '  L3: data class Finding(',
       '  L4: val entity: Entity,',
+    ].join('\n'));
+  });
+
+  it('resolves each grouped Rust import by its own path and original name', () => {
+    const cone = coneFor({
+      'Cargo.toml': '[package]\nname = "demo"\n',
+      'src/worker.rs': 'pub struct Error;\npub fn run() {}\npub fn read() {}\npub fn load() {}\n',
+      'src/lib.rs': [
+        'mod worker;', 'use {std::fmt::Error, crate::worker::{run, read as load}};',
+        'fn do_work() -> Result<(), Error> {', '    run();', '    load();', '    Ok(())', '}', '',
+      ].join('\n'),
+    }, { 'src/lib.rs': 3 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: src/worker.rs',
+      '  L2: pub fn run() {}',
+      '  L3: pub fn read() {}',
     ].join('\n'));
   });
 

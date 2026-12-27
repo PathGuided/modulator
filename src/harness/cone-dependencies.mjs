@@ -2,7 +2,7 @@
 // the definitions, in untouched files, of the local names that added lines import and use.
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
-import { goImports, goModuleList, listSources, localImportReader, pythonImports, RE_PY_NOT_CODE } from '../adapters/hub-topology.mjs';
+import { goImports, goModuleList, listSources, localImportReader, pythonImports, RE_PY_NOT_CODE, rustUsePaths } from '../adapters/hub-topology.mjs';
 import { closingIndex, indexLangDecls, langTokens, rustItem } from '../adapters/lang-decls.mjs';
 
 const MAX_LINES_PER_FILE = 10;
@@ -420,8 +420,6 @@ const RE_TYPE_WORD = /^(?:class|interface|enum|record|object|struct|trait|union)
 // A type's header goes on to the next line after or before one of these.
 const RE_HEADER_JOINS = /^(?:[:,.<&=+(]|extends|implements|permits|where|constructor)$/;
 const MAX_HEADER_TOKENS = 200;
-// Words of an import statement that bind no name.
-const IMPORT_WORDS = new Set('import static use mod pub as self super crate'.split(' '));
 
 /** The code tokens, the types and Rust `impl` blocks, and the other declarations of one file. */
 function typedFile(ext, src) {
@@ -523,7 +521,7 @@ function definitionsOf(file, accessed) {
  * resolve to, and the lines that the statements cover.
  */
 function importBindings(rel, { raw, tokens }, imports, publicOnly = false) {
-  const rust = rel.endsWith('.rs');
+  const rust = /\.rs$/i.test(rel);
   const bindings = new Map();
   const lines = new Set();
   const modules = new Set(tokens.flatMap((token, i) => (token.t === 'mod' && tokens[i + 2]?.t === ';' ? [tokens[i + 1].t] : [])));
@@ -536,26 +534,37 @@ function importBindings(rel, { raw, tokens }, imports, publicOnly = false) {
     const skipped = publicOnly && tokens[i - 1]?.t !== 'pub';
     i = end;
     if (skipped) continue;
-    const names = statement.filter((token, j) => RE_NAME.test(token.t) && !IMPORT_WORDS.has(token.t)
-      && !/^(?:\.|::|as)$/.test(statement[j + 1]?.t ?? '')).map((token) => token.t);
-    // `process::{self, Group}` also binds `process`.
-    if (rust) statement.forEach((token, j) => {
-      if (token.t === 'self' && statement[j - 1]?.t === '{' && /^[,}]$/.test(statement[j + 1]?.t)) names.push(statement[j - 3]?.t);
-    });
-    // The statement alone, on one line: a line can hold more than it. The indent tells the Rust
-    // reader that `self` and `super` belong to an inline module.
-    // The Rust reader ignores spaces inside a path, and the Java and Kotlin reader does not.
-    let text = /^[^\S\n]*/.exec(raw[line - 1])[0] + statement.map(({ t: word }, j) =>
-      (rust || (RE_NAME.test(word) && RE_NAME.test(statement[j - 1]?.t ?? '')) ? ` ${word}` : word)).join('').trimStart();
-    // Rust: a `use` may start at a child module, and `mod x;` binds that module's name.
+    const bind = (bound, name, text) => {
+      if (!bound || bound === '_') return;
+      if (!bindings.has(bound)) bindings.set(bound, []);
+      for (const path of imports(rel, text)) {
+        if (path !== rel) bindings.get(bound).push({ path, name });
+      }
+    };
     if (rust) {
-      const children = statement.filter((token) => modules.has(token.t)).map((token) => `mod ${token.t};`);
-      text = [...children, t === 'mod' ? `use ${statement[1].t};` : text].join('\n');
-    }
-    const targets = imports(rel, text).filter((target) => target !== rel);
-    for (const name of names) {
-      if (!bindings.has(name)) bindings.set(name, new Set());
-      for (const target of targets) bindings.get(name).add(target);
+      const useEnd = statement.at(-1).t === ';' ? -1 : statement.length;
+      const paths = t === 'mod' ? [statement[1].t]
+        : rustUsePaths(statement.slice(1, useEnd).map((token) => token.t).join(' '), { keepAliases: true });
+      const indent = /^[^\S\n]*/.exec(raw[line - 1])[0];
+      for (const leaf of paths) {
+        const [path, alias] = leaf.split(' as ');
+        const segments = path.split('::');
+        if (segments.at(-1) === 'self') segments.pop();
+        const name = segments.at(-1);
+        if (!RE_NAME.test(name ?? '')) continue;
+        // Supply only the matching child declaration so the reader resolves this leaf alone.
+        const child = segments[0];
+        const declaration = modules.has(child) ? `mod ${child};\n` : '';
+        bind(alias ?? name, name, `${declaration}${indent}use ${segments.join('::')};`);
+      }
+    } else {
+      const spec = statement.slice(statement[1]?.t === 'static' ? 2 : 1).map((token) => token.t);
+      if (spec.at(-1) === ';') spec.pop();
+      const as = spec.indexOf('as');
+      const alias = as < 0 ? null : spec[as + 1];
+      const parts = as < 0 ? spec : spec.slice(0, as);
+      const name = parts.at(-1);
+      if (RE_NAME.test(name ?? '')) bind(alias ?? name, name, `import ${parts.join('')};`);
     }
     for (const token of statement) lines.add(token.line);
   }
@@ -570,7 +579,7 @@ function bindSamePackage(rel, src, { tokens }, imports, own, bindings) {
   for (const name of new Set(tokens.map((token) => token.t))) {
     if (!RE_TYPE_NAME.test(name) || bindings.has(name) || own.has(name)) continue;
     const targets = imports(rel, `import ${here}.${name};`).filter((target) => target !== rel);
-    if (targets.length) bindings.set(name, new Set(targets));
+    if (targets.length) bindings.set(name, targets.map((path) => ({ path, name })));
   }
 }
 
@@ -638,32 +647,38 @@ function typedUses(rel, added, reader, imports, parsed, report) {
   const file = typedFile(ext, src);
   const { tokens } = file;
   const { bindings, lines } = importBindings(rel, file, imports);
-  const own = new Set([...file.types.filter((type) => !type.impl), ...file.decls].map((decl) => decl.name));
+  const ownTypes = new Set(file.types.filter((type) => !type.impl).map((type) => type.name));
+  const own = new Set([...ownTypes, ...file.decls.map((decl) => decl.name)]);
   if (ext !== '.rs') bindSamePackage(rel, src, file, imports, own, bindings);
   if (!bindings.size) return;
   const receiver = receiverTypes(ext, file);
 
   // The one file, of those the statements for `bound` import, that defines `name`. A Rust crate
   // or module root may only re-export it; follow that one hop.
-  const locate = (bound, name) => {
-    const paths = new Set();
-    for (const path of bindings.get(bound) ?? []) {
-      if (parsed(path)?.definitions.has(name)) paths.add(path);
-      else if (/(?:^|\/)(?:lib|mod)\.rs$/.test(path)) {
-        for (const further of parsed(path)?.reexports().get(bound) ?? []) {
-          if (parsed(further)?.definitions.has(name)) paths.add(further);
-        }
+  const locate = (bound, definitionName = ({ name }) => name) => {
+    const candidates = new Map();
+    const add = (binding) => {
+      const { path } = binding;
+      const name = definitionName(binding);
+      const lines = name && parsed(path)?.definitions.get(name);
+      if (!lines) return false;
+      candidates.set(`${path}\0${name}`, { path, name, lines });
+      return true;
+    };
+    for (const binding of bindings.get(bound) ?? []) {
+      if (!add(binding) && /(?:^|\/)(?:lib|mod)\.rs$/.test(binding.path)) {
+        for (const further of parsed(binding.path)?.reexports().get(binding.name) ?? []) add(further);
       }
     }
-    const [path] = paths;
-    return paths.size === 1 ? { path, name, lines: parsed(path).definitions.get(name) } : null;
+    return candidates.size === 1 ? candidates.values().next().value : null;
   };
   // `bound.member`, where `bound` is a type or a Rust module.
-  const member = (bound, name) => {
-    const isModule = [...bindings.get(bound)].some((path) =>
-      (path.endsWith('/mod.rs') ? posix.basename(posix.dirname(path)) : posix.basename(path, '.rs')) === bound);
-    return locate(bound, `${bound}.${name}`) ?? (isModule ? locate(bound, name) : null);
-  };
+  const member = (bound, memberName) =>
+    locate(bound, ({ name }) => `${name}.${memberName}`) ??
+    locate(bound, ({ path, name }) => {
+      const module = path.endsWith('/mod.rs') ? posix.basename(posix.dirname(path)) : posix.basename(path, '.rs');
+      return module === name ? memberName : null;
+    });
 
   tokens.forEach(({ t, line }, i) => {
     if (lines.has(line) || !RE_NAME.test(t)) return;
@@ -672,21 +687,22 @@ function typedUses(rel, added, reader, imports, parsed, report) {
     const next = tokens[i + 1]?.t;
     const after = tokens[i + 2];
     if ((next === '.' || next === '::') && after && added.has(after.line) && RE_NAME.test(after.t)) {
-      const own = dotted && /^(?:this|self)$/.test(tokens[i - 2]?.t);
-      if (!dotted && bindings.has(t)) report(member(t, after.t));
-      else if ((!dotted || own) && tokens[i + 3]?.t === '(') {
+      const ownReceiver = dotted && /^(?:this|self)$/.test(tokens[i - 2]?.t);
+      if (!dotted && bindings.has(t) && !ownTypes.has(t)) report(member(t, after.t));
+      else if ((!dotted || ownReceiver) && tokens[i + 3]?.t === '(') {
         const type = receiver(t, line);
-        if (type && bindings.has(type)) report(locate(type, `${type}.${after.t}`));
+        if (type && bindings.has(type) && !ownTypes.has(type)) report(member(type, after.t));
       }
     }
-    if (dotted || !added.has(line) || !bindings.has(t)) return;
-    if (prev === 'new') report(locate(t, `${t}.${t}`));
+    if (dotted || !added.has(line) || !bindings.has(t) || ownTypes.has(t)) return;
+    if (prev === 'new') report(locate(t, ({ name }) => `${name}.${name}`));
     // A lower-case name is a function: without a call, it can be a variable that shares the name.
     if (own.has(t) || (!RE_TYPE_NAME.test(t) && !/^[({]$/.test(next))) return;
     // A name bound by a static or function import is a member of the imported type.
-    const owners = next === '(' ? [...bindings.get(t)].map((path) => posix.basename(path, extname(path))) : [];
-    const nested = owners.filter((owner) => owner !== t).map((owner) => locate(t, `${owner}.${t}`)).filter(Boolean);
-    report(locate(t, t) ?? (nested.length === 1 ? nested[0] : null));
+    report(locate(t) ?? (next === '(' ? locate(t, ({ path, name }) => {
+      const owner = posix.basename(path, extname(path));
+      return owner !== name ? `${owner}.${name}` : null;
+    }) : null));
   });
 }
 
@@ -740,8 +756,8 @@ export function findConeDependencies(cwd, diff, { changedPaths, fileMap, maxFile
   for (const rel of sources) {
     if (!added.get(rel)?.size) continue;
     if (rel.endsWith('.go')) goUses(rel, added.get(rel), reader, goModules, go, report);
-    else if (rel.endsWith('.py')) pythonUses(rel, added.get(rel), reader, python, words, report);
-    else typedUses(rel, added.get(rel), reader, imports, typed, report);
+    else if (/\.(?:java|kt|rs)$/i.test(rel)) typedUses(rel, added.get(rel), reader, imports, typed, report);
+    else pythonUses(rel, added.get(rel), reader, python, words, report);
   }
   return [...wanted.values()].sort((a, b) =>
     a.path.localeCompare(b.path) || b.uses - a.uses || a.lines[0][0] - b.lines[0][0]);
