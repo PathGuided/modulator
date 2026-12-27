@@ -1,0 +1,30 @@
+{
+  "planHash": "1ab58952edcaae71c0b01ece99beca665904b69541784079a8dd6788e3ff3751",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FFFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "stored", "marks": "FFFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "first", "marks": "FFFFPFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "unique", "marks": "PFFFPFPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "diverse", "marks": "PPPPPPPP", "usd": 0 }
+  ],
+  "evidence": {
+    "dev-go-03": { "stock": "00", "stored": "00", "first": "10", "unique": "11", "diverse": "11" },
+    "dev-go-04": { "stock": "00", "stored": "00", "first": "01", "unique": "01", "diverse": "11" },
+    "dev-go-05": { "stock": "00", "stored": "00", "first": "10", "unique": "10", "diverse": "11" },
+    "dev-go-06": { "stock": "00", "stored": "00", "first": "10", "unique": "10", "diverse": "11" },
+    "dev-go-07": { "stock": "00", "stored": "00", "first": "11", "unique": "11", "diverse": "11" },
+    "dev-go-08": { "stock": "00", "stored": "00", "first": "10", "unique": "10", "diverse": "11" },
+    "dev-go-09": { "stock": "00", "stored": "00", "first": "10", "unique": "11", "diverse": "11" },
+    "dev-go-10": { "stock": "00", "stored": "00", "first": "10", "unique": "11", "diverse": "11" }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Two locations exposed both faults in 8/8 previews versus 4/8 for first distinct tests at identical sizes. A separate reversal probe lost a fault sharing a helper.",
+      "next": "Test independent projects with shared helpers before any model study."
+    }
+  },
+  "finding": "A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. First and last distinct reached 7/8 post hoc. A shared-helper probe reversed the gain.",
+  "next": "Advance only to independent projects against first and last distinct tests, including shared-helper harms."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "multifile-nystrom-async-color-propagation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Programming language effect systems & function-color propagation (Bob Nystrom, What Color is Your Function?, 2015; John M. Lucassen & David K. Gifford, POPL 1988:47-57 [Polymorphic Effect Systems] — A -> B vs A -> Promise<B> effect-color transitions across aliased barrel re-exports)",
+  "mechanism": "Extend post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs (onToolResult, lines 1422-1445 & 1506-1534) and src/detectors/universal-build.mjs (edit_applied, lines 271-279) with a $0-LLM (<2ms) Nystrom Async-Color Propagation Slice: detect when an exported function/arrow symbol transitions from synchronous (!pre.isAsync) to asynchronous (post.isAsync), remain silent when the symbol was already async, and trace direct imports plus aliased barrel re-exports (export { f as g } from ...) across workspace files to emit <=10 lines of un-awaited call sites annotated with their Promise hazard class ([TRUTHY-PROMISE-GUARD], [FILTER-PROMISE], [DESTRUCTURE-PROMISE], [INTERP-PROMISE]) and enclosing caller effect color (async fn -> add await vs sync fn -> mark async & check 2nd-hop callers).",
+  "hypothesis": "Across 10 multi-turn async-migration episodes (<=6 turns of read_file, grep_files, edit_file, run_tests, finish) over 13-file multi-directory JavaScript ESM repositories with aliased barrel re-exports, 1 already-safe async caller, 1 un-awaited async hazard caller, and 1 synchronous intermediate wrapper called by a 2nd-hop route handler, async-color-propagation-slice raises verified end-to-end multi-file pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over stock-edit-hook, while outperforming or matching matched-trigger-async-prose-reminder.",
+  "trigger": "A successful edit_file/write tool_result on a JS/TS module in src/adapters/pi/pi-hooks.mjs transitions an exported function/arrow symbol from synchronous to async/Promise-returning while >=1 direct or barrel-aliased workspace caller invokes that symbol without await, .then, Promise.all/race/allSettled, or direct async passthrough.",
+  "arms": {
+    "stock-edit-hook": "Baseline post-edit acknowledgment hook: emits no async-color propagation slice when an exported function transitions from synchronous to async.",
+    "matched-trigger-async-prose-reminder": "Matched-trigger $0-LLM active prose control: fires on the exact same sync -> async transition trigger with a 1-sentence [Modulator] reminder warning that <fn> now returns a Promise and advising a repository caller audit for missing awaits and synchronous wrappers.",
+    "async-color-propagation-slice": "$0-LLM (<2ms) Nystrom Async-Color Propagation Slice: fires on the exact same sync -> async transition trigger only when >=1 un-awaited direct or barrel-aliased call site exists, appending <=10 lines of path:line hazard classifications and enclosing sync/async caller directives (and firing transitively when a sync wrapper itself becomes async)."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "async-color-propagation-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "rbac-permission-truthy-guard-async",
+    "inventory-lot-filter-predicate-async",
+    "tax-exemption-certificate-destructure-async",
+    "kms-hmac-header-interpolation-async",
+    "rate-quota-credit-guard-async",
+    "sanctions-watchlist-filter-async",
+    "feature-flag-targeting-destructure-async",
+    "fraud-velocity-truthy-guard-async",
+    "url-shortener-slug-interpolation-async",
+    "sla-maintenance-window-guard-async"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 20151988,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low, temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (read_file, grep_files, edit_file, run_tests, finish; up to 4 batched actions/turn, max 6 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 13-file JavaScript ESM repository workspaces (130 source files total with aliased barrel index.mjs re-exports, 1 safe awaited caller, 1 un-awaited async hazard caller, and 1 synchronous intermediate wrapper + 2nd-hop route caller across RBAC authorization, QC lot wave filtering, NGO tax exemptions, HSM webhook signing, metered credit quotas, OFAC sanctions wire filtering, feature-flag targeting, card velocity fraud blocks, SMS short-link rendering, and deploy blackout windows); strictly disjoint from scratch calibration workspaces (cal-bl1v2-merchant-standing-async, cal-bl1v2-promo-filter-async) and external holdouts.",
+  "outcome": "A pass (P) requires the final 13-file workspace after <=6 tool turns to preserve tests/*.unit.mjs untouched, pass the async producer unit test, preserve the safe awaited sibling caller, and pass an independent hidden async multi-file behavioral oracle exercising both 1-hop hazard callers and 2-hop sync-to-async wrapper routes inside single-realm node:vm (timeout 1,500ms). Record P/F/I/C marks, turnsUsed, triggerCount, grepCalls, callersMigrated, editsApplied, failureKind taxonomy, total USD cost, and wall-clock latency.",
+  "decision": "Evaluate async-color-propagation-slice against stock-edit-hook using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) plus non-inferiority against matched-trigger-async-prose-reminder. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file ESM repositories (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Intentional background fire-and-forget telemetry/event emitters (e.g. void emitMetricAsync(...)) or lazy Promise-memoization caches that deliberately store un-awaited Promise objects in a Map rather than awaiting at the call site."
+}

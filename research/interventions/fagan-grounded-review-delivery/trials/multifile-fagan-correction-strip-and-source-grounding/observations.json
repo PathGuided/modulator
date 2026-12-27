@@ -1,0 +1,6656 @@
+{
+  "planHash": "8d91abd9e80392e28dacddbf67f4258934deee9ee48e644ca229f1d5d0e2bdce",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.000383746608,
+      "elapsedMs": 9300,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/returns/value-apportioner.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000383746608,
+        "input": 10460,
+        "output": 920,
+        "reasoningTokens": 355
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000883341,
+          "input": 1193,
+          "output": 104,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000056055096,
+          "input": 1906,
+          "output": 61,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000043581816,
+          "input": 2158,
+          "output": 98,
+          "reasoningTokens": 67
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000138894804,
+          "input": 2405,
+          "output": 533,
+          "reasoningTokens": 170
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000056880792,
+          "input": 2798,
+          "output": 124,
+          "reasoningTokens": 87
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000333084888,
+      "elapsedMs": 7955,
+      "turnsUsed": 5,
+      "visitedCount": 9,
+      "editedFiles": [
+        "src/retention/eligibility-filter.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000333084888,
+        "input": 9374,
+        "output": 804,
+        "reasoningTokens": 259
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000961299,
+          "input": 1187,
+          "output": 141,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000053749296,
+          "input": 1620,
+          "output": 122,
+          "reasoningTokens": 62
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000047912328,
+          "input": 1862,
+          "output": 129,
+          "reasoningTokens": 76
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000049565916,
+          "input": 2203,
+          "output": 114,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000085727448,
+          "input": 2502,
+          "output": 298,
+          "reasoningTokens": 69
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000334031364,
+      "elapsedMs": 8708,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/policy/compile-effective-grants.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000334031364,
+        "input": 10073,
+        "output": 759,
+        "reasoningTokens": 370
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000931104,
+          "input": 1128,
+          "output": 142,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000054322452,
+          "input": 1821,
+          "output": 43,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000035401716,
+          "input": 2089,
+          "output": 78,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000029698704,
+          "input": 2388,
+          "output": 40,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000121498092,
+          "input": 2647,
+          "output": 456,
+          "reasoningTokens": 305
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000310758156,
+      "elapsedMs": 4521,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000310758156,
+        "input": 7407,
+        "output": 316,
+        "reasoningTokens": 121
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000569313,
+          "input": 969,
+          "output": 17,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000800991,
+          "input": 1095,
+          "output": 91,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000973926,
+          "input": 1514,
+          "output": 65,
+          "reasoningTokens": 28
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000035693784,
+          "input": 1782,
+          "output": 62,
+          "reasoningTokens": 32
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040641372,
+          "input": 2047,
+          "output": 81,
+          "reasoningTokens": 46
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.000332557848,
+      "elapsedMs": 5822,
+      "turnsUsed": 5,
+      "visitedCount": 7,
+      "editedFiles": [
+        "src/policy/compile-effective-grants.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000332557848,
+        "input": 8906,
+        "output": 605,
+        "reasoningTokens": 157
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000083997,
+          "input": 982,
+          "output": 137,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001101294,
+          "input": 1606,
+          "output": 100,
+          "reasoningTokens": 24
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000065919528,
+          "input": 1878,
+          "output": 207,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000039464316,
+          "input": 2079,
+          "output": 99,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000033047604,
+          "input": 2361,
+          "output": 62,
+          "reasoningTokens": 39
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000597088008,
+      "elapsedMs": 12205,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/tokenize/normalizer.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000597088008,
+        "input": 14554,
+        "output": 1652,
+        "reasoningTokens": 950
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000975024,
+          "input": 1156,
+          "output": 155,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000121001796,
+          "input": 2853,
+          "output": 120,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000091151568,
+          "input": 3140,
+          "output": 320,
+          "reasoningTokens": 252
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000095659956,
+          "input": 3545,
+          "output": 302,
+          "reasoningTokens": 270
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000191772288,
+          "input": 3860,
+          "output": 755,
+          "reasoningTokens": 401
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000481844124,
+      "elapsedMs": 13735,
+      "turnsUsed": 5,
+      "visitedCount": 10,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000481844124,
+        "input": 12503,
+        "output": 1295,
+        "reasoningTokens": 1044
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001057923,
+          "input": 1467,
+          "output": 115,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000085817484,
+          "input": 2247,
+          "output": 174,
+          "reasoningTokens": 138
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000091437048,
+          "input": 2578,
+          "output": 305,
+          "reasoningTokens": 267
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00010410138,
+          "input": 3017,
+          "output": 347,
+          "reasoningTokens": 310
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000094695912,
+          "input": 3194,
+          "output": 354,
+          "reasoningTokens": 323
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.00040913456400000004,
+      "elapsedMs": 10826,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/fx/allocate-converted-splits.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00040913456400000004,
+        "input": 10233,
+        "output": 1061,
+        "reasoningTokens": 447
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000842715,
+          "input": 1207,
+          "output": 82,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000050674896,
+          "input": 1764,
+          "output": 72,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000034547472,
+          "input": 2036,
+          "output": 56,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00008956386,
+          "input": 2457,
+          "output": 264,
+          "reasoningTokens": 228
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000150076836,
+          "input": 2769,
+          "output": 587,
+          "reasoningTokens": 153
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00040924656,
+      "elapsedMs": 7615,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/metering/tier-bracket-calc.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00040924656,
+        "input": 11864,
+        "output": 936,
+        "reasoningTokens": 323
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001016748,
+          "input": 1224,
+          "output": 157,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000082077696,
+          "input": 2028,
+          "output": 149,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00005656896,
+          "input": 2492,
+          "output": 105,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000048951036,
+          "input": 2923,
+          "output": 88,
+          "reasoningTokens": 57
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000119974068,
+          "input": 3197,
+          "output": 437,
+          "reasoningTokens": 200
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00030561732,
+      "elapsedMs": 6053,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/intervals/effective-span.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00030561732,
+        "input": 9990,
+        "output": 619,
+        "reasoningTokens": 123
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000990396,
+          "input": 1128,
+          "output": 169,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000060361452,
+          "input": 1871,
+          "output": 58,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000027111816,
+          "input": 2010,
+          "output": 60,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00008599536,
+          "input": 2356,
+          "output": 273,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000033109092,
+          "input": 2625,
+          "output": 59,
+          "reasoningTokens": 29
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000471505356,
+      "elapsedMs": 10830,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/windows/rollup-buckets.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000471505356,
+        "input": 13083,
+        "output": 1197,
+        "reasoningTokens": 565
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000949221,
+          "input": 1257,
+          "output": 118,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000097998696,
+          "input": 2474,
+          "output": 110,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000051311736,
+          "input": 2818,
+          "output": 125,
+          "reasoningTokens": 58
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000084343968,
+          "input": 3144,
+          "output": 288,
+          "reasoningTokens": 257
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000142928856,
+          "input": 3390,
+          "output": 556,
+          "reasoningTokens": 235
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000544634352,
+      "elapsedMs": 13114,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/targeting/bucket-evaluator.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000544634352,
+        "input": 10356,
+        "output": 1710,
+        "reasoningTokens": 1023
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000910791,
+          "input": 1339,
+          "output": 80,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004016484,
+          "input": 1810,
+          "output": 44,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000093376116,
+          "input": 2133,
+          "output": 331,
+          "reasoningTokens": 296
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000195441804,
+          "input": 2395,
+          "output": 793,
+          "reasoningTokens": 541
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000124572492,
+          "input": 2679,
+          "output": 462,
+          "reasoningTokens": 171
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000422611416,
+      "elapsedMs": 8928,
+      "turnsUsed": 5,
+      "visitedCount": 7,
+      "editedFiles": [
+        "src/calendar/business-slots.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000422611416,
+        "input": 11546,
+        "output": 1045,
+        "reasoningTokens": 493
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000903105,
+          "input": 1353,
+          "output": 73,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004642344,
+          "input": 1932,
+          "output": 42,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00005645916,
+          "input": 2346,
+          "output": 141,
+          "reasoningTokens": 104
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000180186192,
+          "input": 2752,
+          "output": 697,
+          "reasoningTokens": 304
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000049232124,
+          "input": 3163,
+          "output": 92,
+          "reasoningTokens": 70
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000479790864,
+      "elapsedMs": 9594,
+      "turnsUsed": 5,
+      "visitedCount": 10,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000479790864,
+        "input": 14260,
+        "output": 1160,
+        "reasoningTokens": 835
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001062315,
+          "input": 1459,
+          "output": 119,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000086695884,
+          "input": 2507,
+          "output": 113,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000048896136,
+          "input": 3086,
+          "output": 47,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000138591756,
+          "input": 3467,
+          "output": 517,
+          "reasoningTokens": 486
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000099375588,
+          "input": 3741,
+          "output": 364,
+          "reasoningTokens": 329
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000426669624,
+      "elapsedMs": 8300,
+      "turnsUsed": 5,
+      "visitedCount": 5,
+      "editedFiles": [
+        "src/intervals/effective-span.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000426669624,
+        "input": 12618,
+        "output": 1015,
+        "reasoningTokens": 478
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000946476,
+          "input": 1316,
+          "output": 102,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00007733214,
+          "input": 2351,
+          "output": 78,
+          "reasoningTokens": 43
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000070770492,
+          "input": 2539,
+          "output": 252,
+          "reasoningTokens": 220
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000116148636,
+          "input": 3091,
+          "output": 352,
+          "reasoningTokens": 151
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000067770756,
+          "input": 3321,
+          "output": 231,
+          "reasoningTokens": 58
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.000311647536,
+      "elapsedMs": 5064,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/targeting/bucket-evaluator.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000311647536,
+        "input": 9412,
+        "output": 446,
+        "reasoningTokens": 127
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000835029,
+          "input": 1049,
+          "output": 118,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000998082,
+          "input": 1642,
+          "output": 44,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000045661428,
+          "input": 2021,
+          "output": 79,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004860846,
+          "input": 2283,
+          "output": 121,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000034066548,
+          "input": 2417,
+          "output": 84,
+          "reasoningTokens": 49
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000552127104,
+      "elapsedMs": 11246,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/windows/rollup-buckets.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000552127104,
+        "input": 11928,
+        "output": 1602,
+        "reasoningTokens": 637
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000943731,
+          "input": 1187,
+          "output": 133,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000070438896,
+          "input": 2236,
+          "output": 44,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000065743848,
+          "input": 2458,
+          "output": 218,
+          "reasoningTokens": 183
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000231932736,
+          "input": 2724,
+          "output": 971,
+          "reasoningTokens": 404
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000089638524,
+          "input": 3323,
+          "output": 236,
+          "reasoningTokens": 35
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.00024259431599999999,
+      "elapsedMs": 4445,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00024259431599999999,
+        "input": 7955,
+        "output": 339,
+        "reasoningTokens": 107
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000611037,
+          "input": 1045,
+          "output": 17,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000071736732,
+          "input": 1175,
+          "output": 127,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000036071496,
+          "input": 1550,
+          "output": 59,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000037536228,
+          "input": 1945,
+          "output": 61,
+          "reasoningTokens": 24
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00003614616,
+          "input": 2240,
+          "output": 75,
+          "reasoningTokens": 45
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000495127728,
+      "elapsedMs": 10260,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/calendar/business-slots.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000495127728,
+        "input": 11304,
+        "output": 1373,
+        "reasoningTokens": 822
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000884439,
+          "input": 1283,
+          "output": 82,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00007502634,
+          "input": 1889,
+          "output": 183,
+          "reasoningTokens": 148
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000092827116,
+          "input": 2303,
+          "output": 286,
+          "reasoningTokens": 249
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000188445348,
+          "input": 2709,
+          "output": 714,
+          "reasoningTokens": 321
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000050385024,
+          "input": 3120,
+          "output": 108,
+          "reasoningTokens": 98
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.00041534046,
+      "elapsedMs": 11128,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/intervals/effective-span.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00041534046,
+        "input": 10219,
+        "output": 1375,
+        "reasoningTokens": 810
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000034393752,
+          "input": 1246,
+          "output": 96,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000048204396,
+          "input": 1839,
+          "output": 42,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000070867116,
+          "input": 2027,
+          "output": 255,
+          "reasoningTokens": 218
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00009692046,
+          "input": 2451,
+          "output": 299,
+          "reasoningTokens": 268
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000164954736,
+          "input": 2656,
+          "output": 683,
+          "reasoningTokens": 304
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.0005283444240000001,
+      "elapsedMs": 14195,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/policy/compile-effective-grants.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005283444240000001,
+        "input": 12718,
+        "output": 1453,
+        "reasoningTokens": 749
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000936594,
+          "input": 1198,
+          "output": 127,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000089653896,
+          "input": 2326,
+          "output": 109,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000066762792,
+          "input": 2726,
+          "output": 187,
+          "reasoningTokens": 121
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000102430224,
+          "input": 3072,
+          "output": 357,
+          "reasoningTokens": 290
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000175838112,
+          "input": 3396,
+          "output": 673,
+          "reasoningTokens": 323
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.009493007147999999,
+      "elapsedMs": 127647,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/fx/allocate-converted-splits.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.009493007147999999,
+        "input": 175723,
+        "output": 33543,
+        "reasoningTokens": 206
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0072659601,
+          "input": 1277,
+          "output": 32768,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.001829874096,
+          "input": 34068,
+          "output": 98,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000080865504,
+          "input": 34624,
+          "output": 54,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00007066728,
+          "input": 34896,
+          "output": 65,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000076438368,
+          "input": 35320,
+          "output": 48,
+          "reasoningTokens": 12
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001692018,
+          "input": 35538,
+          "output": 510,
+          "reasoningTokens": 116
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00040127508,
+      "elapsedMs": 9644,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/fx/allocate-converted-splits.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00040127508,
+        "input": 9482,
+        "output": 868,
+        "reasoningTokens": 225
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000079605,
+          "input": 970,
+          "output": 120,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001003023,
+          "input": 1647,
+          "output": 45,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000052798428,
+          "input": 2071,
+          "output": 99,
+          "reasoningTokens": 63
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000036780804,
+          "input": 2289,
+          "output": 97,
+          "reasoningTokens": 63
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000131788548,
+          "input": 2505,
+          "output": 507,
+          "reasoningTokens": 84
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000336389868,
+      "elapsedMs": 9093,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/metering/tier-bracket-calc.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000336389868,
+        "input": 11179,
+        "output": 995,
+        "reasoningTokens": 604
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000032502996,
+          "input": 1389,
+          "output": 83,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00008919054,
+          "input": 1987,
+          "output": 223,
+          "reasoningTokens": 183
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00010257516,
+          "input": 2330,
+          "output": 355,
+          "reasoningTokens": 127
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000049469292,
+          "input": 2579,
+          "output": 145,
+          "reasoningTokens": 108
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00006265188,
+          "input": 2894,
+          "output": 189,
+          "reasoningTokens": 179
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000426520296,
+      "elapsedMs": 10973,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/retention/eligibility-filter.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000426520296,
+        "input": 10578,
+        "output": 1148,
+        "reasoningTokens": 549
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000898713,
+          "input": 1257,
+          "output": 95,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000055560996,
+          "input": 1969,
+          "output": 43,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004438116,
+          "input": 2298,
+          "output": 98,
+          "reasoningTokens": 65
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000076668948,
+          "input": 2413,
+          "output": 279,
+          "reasoningTokens": 248
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000160037892,
+          "input": 2641,
+          "output": 633,
+          "reasoningTokens": 221
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000415134036,
+      "elapsedMs": 9665,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/returns/value-apportioner.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000415134036,
+        "input": 10829,
+        "output": 1347,
+        "reasoningTokens": 889
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000032722596,
+          "input": 1397,
+          "output": 82,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00007376364,
+          "input": 1862,
+          "output": 184,
+          "reasoningTokens": 148
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000071910216,
+          "input": 2226,
+          "output": 210,
+          "reasoningTokens": 179
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000072771048,
+          "input": 2546,
+          "output": 228,
+          "reasoningTokens": 189
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000163966536,
+          "input": 2798,
+          "output": 643,
+          "reasoningTokens": 367
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000438051492,
+      "elapsedMs": 7268,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000438051492,
+        "input": 9605,
+        "output": 942,
+        "reasoningTokens": 730
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000691191,
+          "input": 1191,
+          "output": 17,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000965691,
+          "input": 1319,
+          "output": 110,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00005015664,
+          "input": 1924,
+          "output": 61,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004218516,
+          "input": 2378,
+          "output": 68,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000180021492,
+          "input": 2793,
+          "output": 686,
+          "reasoningTokens": 655
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.000333016812,
+      "elapsedMs": 5811,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/tokenize/normalizer.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000333016812,
+        "input": 10079,
+        "output": 502,
+        "reasoningTokens": 144
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000073017,
+          "input": 1082,
+          "output": 62,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001048041,
+          "input": 1717,
+          "output": 48,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000039872772,
+          "input": 2097,
+          "output": 65,
+          "reasoningTokens": 32
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000067744404,
+          "input": 2497,
+          "output": 186,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000047578536,
+          "input": 2686,
+          "output": 141,
+          "reasoningTokens": 60
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.00034050078,
+      "elapsedMs": 9827,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/targeting/bucket-evaluator.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00034050078,
+        "input": 10703,
+        "output": 1070,
+        "reasoningTokens": 651
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000032942196,
+          "input": 1409,
+          "output": 80,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000037121184,
+          "input": 1880,
+          "output": 44,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000083603916,
+          "input": 2203,
+          "output": 269,
+          "reasoningTokens": 234
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000155944548,
+          "input": 2465,
+          "output": 627,
+          "reasoningTokens": 378
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000030888936,
+          "input": 2746,
+          "output": 50,
+          "reasoningTokens": 24
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000369327672,
+      "elapsedMs": 8472,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/tokenize/normalizer.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000369327672,
+        "input": 10750,
+        "output": 970,
+        "reasoningTokens": 480
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000063995832,
+          "input": 1226,
+          "output": 79,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000058196196,
+          "input": 2025,
+          "output": 41,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00003982446,
+          "input": 2199,
+          "output": 102,
+          "reasoningTokens": 66
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000033901848,
+          "input": 2450,
+          "output": 75,
+          "reasoningTokens": 42
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000173409336,
+          "input": 2850,
+          "output": 673,
+          "reasoningTokens": 357
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.00044395999999999997,
+      "elapsedMs": 4899,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00044395999999999997,
+        "input": 9288,
+        "output": 883,
+        "reasoningTokens": 511
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000057996,
+          "input": 1178,
+          "output": 71,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007956,
+          "input": 1320,
+          "output": 201,
+          "reasoningTokens": 68
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00009207,
+          "input": 1875,
+          "output": 111,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000061016,
+          "input": 2256,
+          "output": 153,
+          "reasoningTokens": 53
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000153318,
+          "input": 2659,
+          "output": 347,
+          "reasoningTokens": 313
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000333502,
+      "elapsedMs": 4776,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000333502,
+        "input": 8747,
+        "output": 586,
+        "reasoningTokens": 206
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000056688,
+          "input": 1144,
+          "output": 72,
+          "reasoningTokens": 47
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000071388,
+          "input": 1274,
+          "output": 149,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000084732,
+          "input": 1826,
+          "output": 67,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000052712,
+          "input": 2084,
+          "output": 144,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000067982,
+          "input": 2419,
+          "output": 154,
+          "reasoningTokens": 61
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000465654,
+      "elapsedMs": 4495,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/targeting/bucket-evaluator.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000465654,
+        "input": 8967,
+        "output": 742,
+        "reasoningTokens": 472
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000058386,
+          "input": 1273,
+          "output": 41,
+          "reasoningTokens": 31
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000072936,
+          "input": 1388,
+          "output": 122,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000082458,
+          "input": 1749,
+          "output": 75,
+          "reasoningTokens": 39
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00012246,
+          "input": 2050,
+          "output": 303,
+          "reasoningTokens": 194
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000129414,
+          "input": 2507,
+          "output": 201,
+          "reasoningTokens": 167
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000452738,
+      "elapsedMs": 4626,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/tokenize/normalizer.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000452738,
+        "input": 9877,
+        "output": 750,
+        "reasoningTokens": 455
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000057858,
+          "input": 1089,
+          "output": 101,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000093066,
+          "input": 1853,
+          "output": 127,
+          "reasoningTokens": 94
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000098532,
+          "input": 2006,
+          "output": 119,
+          "reasoningTokens": 87
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000110076,
+          "input": 2238,
+          "output": 134,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000093206,
+          "input": 2691,
+          "output": 269,
+          "reasoningTokens": 206
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000400244,
+      "elapsedMs": 5550,
+      "turnsUsed": 5,
+      "visitedCount": 5,
+      "editedFiles": [
+        "src/retention/eligibility-filter.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000400244,
+        "input": 8230,
+        "output": 889,
+        "reasoningTokens": 482
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.0000567,
+          "input": 1190,
+          "output": 56,
+          "reasoningTokens": 31
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007764,
+          "input": 1320,
+          "output": 185,
+          "reasoningTokens": 117
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000076716,
+          "input": 1518,
+          "output": 108,
+          "reasoningTokens": 38
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000098532,
+          "input": 1866,
+          "output": 168,
+          "reasoningTokens": 102
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000090656,
+          "input": 2336,
+          "output": 372,
+          "reasoningTokens": 194
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00039462,
+      "elapsedMs": 5568,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/targeting/bucket-evaluator.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039462,
+        "input": 7610,
+        "output": 625,
+        "reasoningTokens": 304
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000043914,
+          "input": 977,
+          "output": 24,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000064944,
+          "input": 1092,
+          "output": 159,
+          "reasoningTokens": 35
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000082332,
+          "input": 1606,
+          "output": 124,
+          "reasoningTokens": 91
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000088662,
+          "input": 1851,
+          "output": 91,
+          "reasoningTokens": 54
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000114768,
+          "input": 2084,
+          "output": 227,
+          "reasoningTokens": 110
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.00041871,
+      "elapsedMs": 4096,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00041871,
+        "input": 8215,
+        "output": 614,
+        "reasoningTokens": 370
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000054276,
+          "input": 1118,
+          "output": 61,
+          "reasoningTokens": 51
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000080868,
+          "input": 1234,
+          "output": 242,
+          "reasoningTokens": 113
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000086742,
+          "input": 1771,
+          "output": 103,
+          "reasoningTokens": 67
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00009603,
+          "input": 1995,
+          "output": 102,
+          "reasoningTokens": 71
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000100794,
+          "input": 2097,
+          "output": 106,
+          "reasoningTokens": 68
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.000430532,
+      "elapsedMs": 3921,
+      "turnsUsed": 5,
+      "visitedCount": 7,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000430532,
+        "input": 9734,
+        "output": 615,
+        "reasoningTokens": 356
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000064806,
+          "input": 1343,
+          "output": 70,
+          "reasoningTokens": 60
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007965,
+          "input": 1465,
+          "output": 151,
+          "reasoningTokens": 62
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000094344,
+          "input": 2052,
+          "output": 68,
+          "reasoningTokens": 29
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000109362,
+          "input": 2341,
+          "output": 92,
+          "reasoningTokens": 59
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00008237,
+          "input": 2533,
+          "output": 234,
+          "reasoningTokens": 146
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000424534,
+      "elapsedMs": 6060,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/windows/rollup-buckets.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000424534,
+        "input": 9283,
+        "output": 1157,
+        "reasoningTokens": 344
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005718,
+          "input": 1130,
+          "output": 81,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000085374,
+          "input": 1567,
+          "output": 163,
+          "reasoningTokens": 93
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00010005,
+          "input": 1845,
+          "output": 188,
+          "reasoningTokens": 98
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000080702,
+          "input": 2219,
+          "output": 330,
+          "reasoningTokens": 70
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000101228,
+          "input": 2522,
+          "output": 395,
+          "reasoningTokens": 62
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00041082200000000003,
+      "elapsedMs": 6230,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/policy/compile-effective-grants.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00041082200000000003,
+        "input": 7439,
+        "output": 1254,
+        "reasoningTokens": 814
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000044544,
+          "input": 912,
+          "output": 52,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000065622,
+          "input": 1051,
+          "output": 179,
+          "reasoningTokens": 85
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000082002,
+          "input": 1481,
+          "output": 165,
+          "reasoningTokens": 90
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000038678,
+          "input": 1887,
+          "output": 96,
+          "reasoningTokens": 59
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000179976,
+          "input": 2108,
+          "output": 762,
+          "reasoningTokens": 561
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.00039522,
+      "elapsedMs": 3675,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/calendar/business-slots.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "public_test_broken",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039522,
+        "input": 11314,
+        "output": 636,
+        "reasoningTokens": 253
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000066012,
+          "input": 1286,
+          "output": 100,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000088878,
+          "input": 1859,
+          "output": 90,
+          "reasoningTokens": 55
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000121386,
+          "input": 2253,
+          "output": 223,
+          "reasoningTokens": 138
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007811,
+          "input": 2683,
+          "output": 146,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000040834,
+          "input": 3233,
+          "output": 77,
+          "reasoningTokens": 35
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00037635800000000003,
+      "elapsedMs": 5636,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/tokenize/normalizer.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00037635800000000003,
+        "input": 8567,
+        "output": 572,
+        "reasoningTokens": 267
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000049536,
+          "input": 1008,
+          "output": 60,
+          "reasoningTokens": 50
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000071364,
+          "input": 1122,
+          "output": 202,
+          "reasoningTokens": 75
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000084486,
+          "input": 1763,
+          "output": 87,
+          "reasoningTokens": 55
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005015,
+          "input": 2123,
+          "output": 109,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000120822,
+          "input": 2551,
+          "output": 114,
+          "reasoningTokens": 57
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.000519588,
+      "elapsedMs": 5798,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [
+        "src/windows/rollup-buckets.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000519588,
+        "input": 9294,
+        "output": 1077,
+        "reasoningTokens": 441
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000058998,
+          "input": 979,
+          "output": 149,
+          "reasoningTokens": 34
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000079902,
+          "input": 1591,
+          "output": 109,
+          "reasoningTokens": 78
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000086628,
+          "input": 1794,
+          "output": 94,
+          "reasoningTokens": 45
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000138834,
+          "input": 2157,
+          "output": 402,
+          "reasoningTokens": 58
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000155226,
+          "input": 2773,
+          "output": 323,
+          "reasoningTokens": 226
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "skeptical-correction-warning",
+      "mark": "P",
+      "usd": 0.000467582,
+      "elapsedMs": 4333,
+      "turnsUsed": 5,
+      "visitedCount": 7,
+      "editedFiles": [
+        "src/returns/value-apportioner.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000467582,
+        "input": 9819,
+        "output": 894,
+        "reasoningTokens": 389
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.0000627,
+          "input": 1370,
+          "output": 43,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000086424,
+          "input": 1492,
+          "output": 198,
+          "reasoningTokens": 67
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000094656,
+          "input": 1928,
+          "output": 114,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00006341,
+          "input": 2393,
+          "output": 125,
+          "reasoningTokens": 85
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000160392,
+          "input": 2636,
+          "output": 414,
+          "reasoningTokens": 125
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.00039686400000000003,
+      "elapsedMs": 6245,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/retention/eligibility-filter.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039686400000000003,
+        "input": 7272,
+        "output": 762,
+        "reasoningTokens": 409
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000042672,
+          "input": 916,
+          "output": 35,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000061704,
+          "input": 1032,
+          "output": 153,
+          "reasoningTokens": 55
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000078768,
+          "input": 1464,
+          "output": 144,
+          "reasoningTokens": 77
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000083556,
+          "input": 1758,
+          "output": 81,
+          "reasoningTokens": 53
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000130164,
+          "input": 2102,
+          "output": 349,
+          "reasoningTokens": 199
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.000386546,
+      "elapsedMs": 4171,
+      "turnsUsed": 5,
+      "visitedCount": 7,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000386546,
+        "input": 8661,
+        "output": 624,
+        "reasoningTokens": 431
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005892,
+          "input": 1200,
+          "output": 71,
+          "reasoningTokens": 61
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000075522,
+          "input": 1321,
+          "output": 167,
+          "reasoningTokens": 85
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000087138,
+          "input": 1789,
+          "output": 100,
+          "reasoningTokens": 66
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000048122,
+          "input": 1969,
+          "output": 146,
+          "reasoningTokens": 110
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000116844,
+          "input": 2382,
+          "output": 140,
+          "reasoningTokens": 109
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.00039331,
+      "elapsedMs": 4943,
+      "turnsUsed": 5,
+      "visitedCount": 7,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039331,
+        "input": 9971,
+        "output": 656,
+        "reasoningTokens": 414
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00006375,
+          "input": 1415,
+          "output": 36,
+          "reasoningTokens": 26
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000086754,
+          "input": 1537,
+          "output": 185,
+          "reasoningTokens": 86
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000089154,
+          "input": 1897,
+          "output": 79,
+          "reasoningTokens": 40
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00006728,
+          "input": 2388,
+          "output": 159,
+          "reasoningTokens": 84
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000086372,
+          "input": 2734,
+          "output": 197,
+          "reasoningTokens": 178
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.0004713,
+      "elapsedMs": 3809,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/calendar/business-slots.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0004713,
+        "input": 9450,
+        "output": 620,
+        "reasoningTokens": 208
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000050364,
+          "input": 1122,
+          "output": 27,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000075804,
+          "input": 1242,
+          "output": 197,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000097266,
+          "input": 1973,
+          "output": 120,
+          "reasoningTokens": 48
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.0001071,
+          "input": 2390,
+          "output": 56,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000140766,
+          "input": 2723,
+          "output": 220,
+          "reasoningTokens": 71
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "stock-full-review-delivery",
+      "mark": "P",
+      "usd": 0.000531356,
+      "elapsedMs": 9572,
+      "turnsUsed": 5,
+      "visitedCount": 9,
+      "editedFiles": [
+        "src/returns/value-apportioner.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000531356,
+        "input": 10626,
+        "output": 1143,
+        "reasoningTokens": 578
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000069876,
+          "input": 1298,
+          "output": 128,
+          "reasoningTokens": 68
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000097212,
+          "input": 1706,
+          "output": 213,
+          "reasoningTokens": 138
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000111342,
+          "input": 2211,
+          "output": 154,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000100604,
+          "input": 2490,
+          "output": 401,
+          "reasoningTokens": 113
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000152322,
+          "input": 2921,
+          "output": 247,
+          "reasoningTokens": 180
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000498522,
+      "elapsedMs": 6274,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000498522,
+        "input": 7921,
+        "output": 1382,
+        "reasoningTokens": 716
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000044592,
+          "input": 936,
+          "output": 44,
+          "reasoningTokens": 34
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000063198,
+          "input": 1059,
+          "output": 156,
+          "reasoningTokens": 57
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000075012,
+          "input": 1606,
+          "output": 63,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000091332,
+          "input": 2006,
+          "output": 59,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000224388,
+          "input": 2314,
+          "output": 1060,
+          "reasoningTokens": 567
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.000374786,
+      "elapsedMs": 5084,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000374786,
+        "input": 7921,
+        "output": 785,
+        "reasoningTokens": 581
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000049704,
+          "input": 1072,
+          "output": 39,
+          "reasoningTokens": 29
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000072816,
+          "input": 1188,
+          "output": 191,
+          "reasoningTokens": 98
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000077112,
+          "input": 1556,
+          "output": 98,
+          "reasoningTokens": 62
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000095346,
+          "input": 1873,
+          "output": 139,
+          "reasoningTokens": 111
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000079808,
+          "input": 2232,
+          "output": 318,
+          "reasoningTokens": 281
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "P",
+      "usd": 0.000437006,
+      "elapsedMs": 5970,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/returns/value-apportioner.mjs"
+      ],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000437006,
+        "input": 8691,
+        "output": 1034,
+        "reasoningTokens": 541
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.0000543,
+          "input": 1110,
+          "output": 64,
+          "reasoningTokens": 32
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000072108,
+          "input": 1254,
+          "output": 162,
+          "reasoningTokens": 65
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000088314,
+          "input": 1837,
+          "output": 93,
+          "reasoningTokens": 53
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00009504,
+          "input": 2080,
+          "output": 64,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000127244,
+          "input": 2410,
+          "output": 651,
+          "reasoningTokens": 355
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000449166,
+      "elapsedMs": 4121,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000449166,
+        "input": 8963,
+        "output": 606,
+        "reasoningTokens": 304
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000059964,
+          "input": 1202,
+          "output": 79,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000076758,
+          "input": 1319,
+          "output": 178,
+          "reasoningTokens": 50
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000087852,
+          "input": 1906,
+          "output": 65,
+          "reasoningTokens": 31
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000112464,
+          "input": 2112,
+          "output": 198,
+          "reasoningTokens": 103
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000112128,
+          "input": 2424,
+          "output": 86,
+          "reasoningTokens": 51
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.00039446,
+      "elapsedMs": 3513,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00039446,
+        "input": 9318,
+        "output": 460,
+        "reasoningTokens": 218
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005394,
+          "input": 1170,
+          "output": 40,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000072984,
+          "input": 1292,
+          "output": 156,
+          "reasoningTokens": 24
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000088962,
+          "input": 1961,
+          "output": 55,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000104094,
+          "input": 2267,
+          "output": 74,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007448,
+          "input": 2628,
+          "output": 135,
+          "reasoningTokens": 98
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.00051651,
+      "elapsedMs": 5533,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00051651,
+        "input": 9535,
+        "output": 967,
+        "reasoningTokens": 682
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005694,
+          "input": 1250,
+          "output": 37,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000089346,
+          "input": 1373,
+          "output": 264,
+          "reasoningTokens": 97
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000091764,
+          "input": 1962,
+          "output": 78,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00013389,
+          "input": 2305,
+          "output": 309,
+          "reasoningTokens": 271
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00014457,
+          "input": 2645,
+          "output": 279,
+          "reasoningTokens": 246
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000379934,
+      "elapsedMs": 3450,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000379934,
+        "input": 8815,
+        "output": 515,
+        "reasoningTokens": 274
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000053922,
+          "input": 1161,
+          "output": 43,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007959,
+          "input": 1275,
+          "output": 217,
+          "reasoningTokens": 90
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000079794,
+          "input": 1737,
+          "output": 57,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000050138,
+          "input": 2197,
+          "output": 83,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00011649,
+          "input": 2445,
+          "output": 115,
+          "reasoningTokens": 82
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000419492,
+      "elapsedMs": 4264,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000419492,
+        "input": 9434,
+        "output": 628,
+        "reasoningTokens": 398
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00006129,
+          "input": 1345,
+          "output": 40,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00008688,
+          "input": 1460,
+          "output": 213,
+          "reasoningTokens": 89
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000090972,
+          "input": 1906,
+          "output": 91,
+          "reasoningTokens": 55
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000104694,
+          "input": 2207,
+          "output": 100,
+          "reasoningTokens": 71
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000075656,
+          "input": 2516,
+          "output": 184,
+          "reasoningTokens": 153
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.00045357199999999996,
+      "elapsedMs": 5435,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [
+        "src/calendar/business-slots.mjs"
+      ],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00045357199999999996,
+        "input": 9374,
+        "output": 933,
+        "reasoningTokens": 520
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000059988,
+          "input": 1214,
+          "output": 75,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000075264,
+          "input": 1352,
+          "output": 154,
+          "reasoningTokens": 58
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000090888,
+          "input": 1864,
+          "output": 105,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00006602,
+          "input": 2258,
+          "output": 194,
+          "reasoningTokens": 97
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000161412,
+          "input": 2686,
+          "output": 405,
+          "reasoningTokens": 250
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.0004782,
+      "elapsedMs": 5548,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0004782,
+        "input": 9380,
+        "output": 702,
+        "reasoningTokens": 286
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000061944,
+          "input": 1272,
+          "output": 71,
+          "reasoningTokens": 24
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007974,
+          "input": 1430,
+          "output": 164,
+          "reasoningTokens": 35
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000097812,
+          "input": 1786,
+          "output": 190,
+          "reasoningTokens": 107
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000108912,
+          "input": 2216,
+          "output": 132,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000129792,
+          "input": 2676,
+          "output": 145,
+          "reasoningTokens": 71
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.00038986,
+      "elapsedMs": 4489,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00038986,
+        "input": 9046,
+        "output": 951,
+        "reasoningTokens": 538
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00004905,
+          "input": 1085,
+          "output": 29,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000080772,
+          "input": 1206,
+          "output": 251,
+          "reasoningTokens": 53
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000100002,
+          "input": 1881,
+          "output": 175,
+          "reasoningTokens": 94
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000054782,
+          "input": 2339,
+          "output": 72,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000105254,
+          "input": 2535,
+          "output": 424,
+          "reasoningTokens": 331
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "C",
+      "usd": 0.0104853965,
+      "elapsedMs": 188384,
+      "turnsUsed": 3,
+      "visitedCount": 1,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "token_cutoff",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0104853965,
+        "input": 70851,
+        "output": 65647,
+        "reasoningTokens": 190
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000047379,
+          "input": 1161,
+          "output": 48,
+          "reasoningTokens": 39
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.004614995,
+          "input": 1297,
+          "output": 32768,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0011596115,
+          "input": 34104,
+          "output": 63,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.004663411,
+          "input": 34289,
+          "output": 32768,
+          "reasoningTokens": 107
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.0008374739999999999,
+      "elapsedMs": 36442,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0008374739999999999,
+        "input": 10446,
+        "output": 4976,
+        "reasoningTokens": 599
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00007034,
+          "input": 1247,
+          "output": 190,
+          "reasoningTokens": 181
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000027023,
+          "input": 1382,
+          "output": 138,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000038544,
+          "input": 1922,
+          "output": 116,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001458915,
+          "input": 2341,
+          "output": 913,
+          "reasoningTokens": 159
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0005556755,
+          "input": 3554,
+          "output": 3619,
+          "reasoningTokens": 139
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.0001910705,
+      "elapsedMs": 11606,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001910705,
+        "input": 9555,
+        "output": 643,
+        "reasoningTokens": 437
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000618935,
+          "input": 1379,
+          "output": 97,
+          "reasoningTokens": 88
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000290065,
+          "input": 1509,
+          "output": 151,
+          "reasoningTokens": 56
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000327105,
+          "input": 1922,
+          "output": 105,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000297805,
+          "input": 2243,
+          "output": 111,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000376795,
+          "input": 2502,
+          "output": 179,
+          "reasoningTokens": 145
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.0007888565000000001,
+      "elapsedMs": 30894,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0007888565000000001,
+        "input": 9876,
+        "output": 4833,
+        "reasoningTokens": 460
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000061826,
+          "input": 1357,
+          "output": 102,
+          "reasoningTokens": 93
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000239505,
+          "input": 1493,
+          "output": 119,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000384045,
+          "input": 1892,
+          "output": 153,
+          "reasoningTokens": 116
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000038404,
+          "input": 2392,
+          "output": 120,
+          "reasoningTokens": 94
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0006262715,
+          "input": 2742,
+          "output": 4339,
+          "reasoningTokens": 134
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "skeptical-correction-warning",
+      "mark": "C",
+      "usd": 0.0104685665,
+      "elapsedMs": 172886,
+      "turnsUsed": 3,
+      "visitedCount": 2,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "token_cutoff",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0104685665,
+        "input": 39008,
+        "output": 65845,
+        "reasoningTokens": 265
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000622205,
+          "input": 1292,
+          "output": 121,
+          "reasoningTokens": 112
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000033409,
+          "input": 1425,
+          "output": 188,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.004618581,
+          "input": 1767,
+          "output": 32768,
+          "reasoningTokens": 50
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.005754356,
+          "input": 34524,
+          "output": 32768,
+          "reasoningTokens": 62
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000178465,
+      "elapsedMs": 13861,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000178465,
+        "input": 8583,
+        "output": 536,
+        "reasoningTokens": 276
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000050007,
+          "input": 1212,
+          "output": 54,
+          "reasoningTokens": 45
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000349,
+          "input": 1343,
+          "output": 158,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000036064,
+          "input": 1822,
+          "output": 108,
+          "reasoningTokens": 75
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000022445,
+          "input": 1939,
+          "output": 104,
+          "reasoningTokens": 68
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000035049,
+          "input": 2267,
+          "output": 112,
+          "reasoningTokens": 75
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.00017691700000000001,
+      "elapsedMs": 12625,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00017691700000000001,
+        "input": 8840,
+        "output": 522,
+        "reasoningTokens": 279
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000048013,
+          "input": 1147,
+          "output": 56,
+          "reasoningTokens": 47
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000348375,
+          "input": 1281,
+          "output": 173,
+          "reasoningTokens": 42
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000345795,
+          "input": 1896,
+          "output": 79,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000039563,
+          "input": 2123,
+          "output": 180,
+          "reasoningTokens": 146
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019924,
+          "input": 2393,
+          "output": 34,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "stock-full-review-delivery",
+      "mark": "C",
+      "usd": 0.0105670355,
+      "elapsedMs": 173287,
+      "turnsUsed": 5,
+      "visitedCount": 6,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "token_cutoff",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0105670355,
+        "input": 44581,
+        "output": 66241,
+        "reasoningTokens": 456
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000075544,
+          "input": 1203,
+          "output": 238,
+          "reasoningTokens": 214
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000028187,
+          "input": 1354,
+          "output": 138,
+          "reasoningTokens": 38
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000371665,
+          "input": 1702,
+          "output": 161,
+          "reasoningTokens": 83
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000044615,
+          "input": 2193,
+          "output": 168,
+          "reasoningTokens": 94
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.004624143,
+          "input": 2661,
+          "output": 32768,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00575738,
+          "input": 35468,
+          "output": 32768,
+          "reasoningTokens": 27
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.0001972495,
+      "elapsedMs": 11576,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001972495,
+        "input": 8609,
+        "output": 709,
+        "reasoningTokens": 367
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000649505,
+          "input": 1089,
+          "output": 191,
+          "reasoningTokens": 162
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000312235,
+          "input": 1239,
+          "output": 173,
+          "reasoningTokens": 63
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000035966,
+          "input": 1774,
+          "output": 104,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000241855,
+          "input": 2076,
+          "output": 67,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000040924,
+          "input": 2431,
+          "output": 174,
+          "reasoningTokens": 105
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-06-cart-bundle-return-prorated-refund",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000220706,
+      "elapsedMs": 14284,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000220706,
+        "input": 10208,
+        "output": 676,
+        "reasoningTokens": 435
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000057286,
+          "input": 1428,
+          "output": 52,
+          "reasoningTokens": 43
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000347615,
+          "input": 1564,
+          "output": 163,
+          "reasoningTokens": 79
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000299675,
+          "input": 1937,
+          "output": 97,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000045135,
+          "input": 2507,
+          "output": 124,
+          "reasoningTokens": 83
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000053556,
+          "input": 2772,
+          "output": 240,
+          "reasoningTokens": 211
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000685289,
+      "elapsedMs": 27572,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000685289,
+        "input": 13141,
+        "output": 3252,
+        "reasoningTokens": 357
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000509125,
+          "input": 1274,
+          "output": 45,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000275505,
+          "input": 1410,
+          "output": 89,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001719035,
+          "input": 1733,
+          "output": 1097,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000321336,
+          "input": 3289,
+          "output": 1834,
+          "reasoningTokens": 152
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001135865,
+          "input": 5435,
+          "output": 187,
+          "reasoningTokens": 148
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.000201996,
+      "elapsedMs": 11495,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000201996,
+        "input": 8842,
+        "output": 700,
+        "reasoningTokens": 424
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000069304,
+          "input": 1105,
+          "output": 218,
+          "reasoningTokens": 209
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000030346,
+          "input": 1234,
+          "output": 168,
+          "reasoningTokens": 42
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000289835,
+          "input": 1715,
+          "output": 69,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000399435,
+          "input": 2192,
+          "output": 135,
+          "reasoningTokens": 61
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000033419,
+          "input": 2596,
+          "output": 110,
+          "reasoningTokens": 76
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000121991,
+      "elapsedMs": 8752,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000121991,
+        "input": 7254,
+        "output": 282,
+        "reasoningTokens": 99
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000412595,
+          "input": 942,
+          "output": 59,
+          "reasoningTokens": 50
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000189195,
+          "input": 1073,
+          "output": 81,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000263835,
+          "input": 1473,
+          "output": 65,
+          "reasoningTokens": 34
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000017697,
+          "input": 1762,
+          "output": 38,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000177315,
+          "input": 2004,
+          "output": 39,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000202367,
+      "elapsedMs": 12379,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000202367,
+        "input": 8943,
+        "output": 708,
+        "reasoningTokens": 463
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000590035,
+          "input": 1176,
+          "output": 127,
+          "reasoningTokens": 118
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000027315,
+          "input": 1305,
+          "output": 144,
+          "reasoningTokens": 52
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000055676,
+          "input": 1724,
+          "output": 272,
+          "reasoningTokens": 239
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000337955,
+          "input": 2201,
+          "output": 89,
+          "reasoningTokens": 54
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000026577,
+          "input": 2537,
+          "output": 76,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.00020684,
+      "elapsedMs": 10758,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00020684,
+        "input": 9353,
+        "output": 714,
+        "reasoningTokens": 406
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000588925,
+          "input": 1221,
+          "output": 115,
+          "reasoningTokens": 106
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000371425,
+          "input": 1354,
+          "output": 217,
+          "reasoningTokens": 68
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000035923,
+          "input": 1815,
+          "output": 124,
+          "reasoningTokens": 52
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000041967,
+          "input": 2280,
+          "output": 158,
+          "reasoningTokens": 117
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000032915,
+          "input": 2683,
+          "output": 100,
+          "reasoningTokens": 63
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000172072,
+      "elapsedMs": 9421,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000172072,
+        "input": 9384,
+        "output": 352,
+        "reasoningTokens": 151
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000048428,
+          "input": 1199,
+          "output": 46,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000026541,
+          "input": 1337,
+          "output": 100,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000034223,
+          "input": 1938,
+          "output": 66,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000260925,
+          "input": 2264,
+          "output": 49,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000367875,
+          "input": 2646,
+          "output": 91,
+          "reasoningTokens": 53
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.00017819749999999998,
+      "elapsedMs": 10408,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00017819749999999998,
+        "input": 10707,
+        "output": 417,
+        "reasoningTokens": 168
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000694735,
+          "input": 1435,
+          "output": 137,
+          "reasoningTokens": 128
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000288215,
+          "input": 1573,
+          "output": 149,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000325745,
+          "input": 2156,
+          "output": 61,
+          "reasoningTokens": 26
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000025622,
+          "input": 2601,
+          "output": 38,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000021706,
+          "input": 2942,
+          "output": 32,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-01-saas-usage-overage-tiered-graduation",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.0002222925,
+      "elapsedMs": 10422,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002222925,
+        "input": 10106,
+        "output": 789,
+        "reasoningTokens": 538
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000987415,
+          "input": 1364,
+          "output": 363,
+          "reasoningTokens": 354
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000400015,
+          "input": 1502,
+          "output": 231,
+          "reasoningTokens": 96
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000031156,
+          "input": 1994,
+          "output": 76,
+          "reasoningTokens": 39
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000317545,
+          "input": 2457,
+          "output": 87,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000020639,
+          "input": 2789,
+          "output": 32,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "skeptical-correction-warning",
+      "mark": "C",
+      "usd": 0.010516865,
+      "elapsedMs": 510361,
+      "turnsUsed": 4,
+      "visitedCount": 4,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "token_cutoff",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.010516865,
+        "input": 42263,
+        "output": 65912,
+        "reasoningTokens": 383
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000067205,
+          "input": 1318,
+          "output": 150,
+          "reasoningTokens": 141
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000025678,
+          "input": 1453,
+          "output": 126,
+          "reasoningTokens": 42
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00003998,
+          "input": 1966,
+          "output": 100,
+          "reasoningTokens": 64
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.004627312,
+          "input": 2384,
+          "output": 32768,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00575669,
+          "input": 35142,
+          "output": 32768,
+          "reasoningTokens": 87
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.0002023975,
+      "elapsedMs": 10924,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002023975,
+        "input": 9195,
+        "output": 737,
+        "reasoningTokens": 442
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000627215,
+          "input": 1218,
+          "output": 143,
+          "reasoningTokens": 134
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000027097,
+          "input": 1352,
+          "output": 146,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000425075,
+          "input": 1967,
+          "output": 133,
+          "reasoningTokens": 98
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000446445,
+          "input": 2194,
+          "output": 229,
+          "reasoningTokens": 195
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000025427,
+          "input": 2464,
+          "output": 86,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-03-ledger-fx-split-penny-conservation",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000172377,
+      "elapsedMs": 9747,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000172377,
+        "input": 8145,
+        "output": 556,
+        "reasoningTokens": 276
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000040238,
+          "input": 965,
+          "output": 46,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000306815,
+          "input": 1101,
+          "output": 173,
+          "reasoningTokens": 72
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000334525,
+          "input": 1672,
+          "output": 81,
+          "reasoningTokens": 45
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000236705,
+          "input": 1992,
+          "output": 69,
+          "reasoningTokens": 43
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000443345,
+          "input": 2415,
+          "output": 187,
+          "reasoningTokens": 79
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-02-rbac-deny-override-permission-eval",
+      "arm": "skeptical-correction-warning",
+      "mark": "F",
+      "usd": 0.000151824,
+      "elapsedMs": 7991,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000151824,
+        "input": 8658,
+        "output": 404,
+        "reasoningTokens": 203
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000059427,
+          "input": 1160,
+          "output": 134,
+          "reasoningTokens": 125
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018395,
+          "input": 1291,
+          "output": 84,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000290785,
+          "input": 1787,
+          "output": 67,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000264355,
+          "input": 2060,
+          "output": 87,
+          "reasoningTokens": 48
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018488,
+          "input": 2360,
+          "output": 32,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-05-slo-error-budget-maintenance-exclusion",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000172582,
+      "elapsedMs": 10902,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000172582,
+        "input": 8224,
+        "output": 492,
+        "reasoningTokens": 207
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000046274,
+          "input": 1009,
+          "output": 78,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000035279,
+          "input": 1143,
+          "output": 180,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000352345,
+          "input": 1758,
+          "output": 57,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000228635,
+          "input": 1985,
+          "output": 65,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000032931,
+          "input": 2329,
+          "output": 112,
+          "reasoningTokens": 40
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-10-healthcare-appointment-buffer-conflict",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000175484,
+      "elapsedMs": 11835,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000175484,
+        "input": 8375,
+        "output": 414,
+        "reasoningTokens": 171
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000461565,
+          "input": 1106,
+          "output": 53,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000272585,
+          "input": 1239,
+          "output": 99,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000045032,
+          "input": 1777,
+          "output": 122,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000029855,
+          "input": 1994,
+          "output": 82,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000027182,
+          "input": 2259,
+          "output": 58,
+          "reasoningTokens": 19
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.0001769895,
+      "elapsedMs": 9922,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001769895,
+        "input": 8315,
+        "output": 577,
+        "reasoningTokens": 234
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000459925,
+          "input": 1013,
+          "output": 75,
+          "reasoningTokens": 66
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000044094,
+          "input": 1143,
+          "output": 258,
+          "reasoningTokens": 64
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000354445,
+          "input": 1753,
+          "output": 75,
+          "reasoningTokens": 47
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000025169,
+          "input": 2076,
+          "output": 74,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000262895,
+          "input": 2330,
+          "output": 95,
+          "reasoningTokens": 57
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.0001583545,
+      "elapsedMs": 13252,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001583545,
+        "input": 7506,
+        "output": 417,
+        "reasoningTokens": 179
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000403825,
+          "input": 933,
+          "output": 55,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000254215,
+          "input": 1064,
+          "output": 99,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000340745,
+          "input": 1484,
+          "output": 117,
+          "reasoningTokens": 39
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000302675,
+          "input": 1829,
+          "output": 65,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000282085,
+          "input": 2196,
+          "output": 81,
+          "reasoningTokens": 44
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-08-search-synonym-phrase-boost-scorer",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.000161378,
+      "elapsedMs": 9049,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000161378,
+        "input": 8691,
+        "output": 418,
+        "reasoningTokens": 143
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000434615,
+          "input": 1029,
+          "output": 53,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000026739,
+          "input": 1158,
+          "output": 146,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000028327,
+          "input": 1639,
+          "output": 68,
+          "reasoningTokens": 34
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000036246,
+          "input": 2278,
+          "output": 72,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000266045,
+          "input": 2587,
+          "output": 79,
+          "reasoningTokens": 45
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-04-feature-flag-sticky-rollout-bucketing",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.0002016255,
+      "elapsedMs": 11937,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002016255,
+        "input": 9200,
+        "output": 715,
+        "reasoningTokens": 470
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000061516,
+          "input": 1308,
+          "output": 112,
+          "reasoningTokens": 103
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00002712,
+          "input": 1438,
+          "output": 140,
+          "reasoningTokens": 45
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000031948,
+          "input": 1851,
+          "output": 102,
+          "reasoningTokens": 66
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000036501,
+          "input": 2172,
+          "output": 146,
+          "reasoningTokens": 114
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000445405,
+          "input": 2431,
+          "output": 215,
+          "reasoningTokens": 142
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-07-calendar-dst-workday-sla-deadline",
+      "arm": "fagan-grounded-diagnosis-only",
+      "mark": "F",
+      "usd": 0.00017821500000000001,
+      "elapsedMs": 17071,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 1,
+      "droppedFindings": 2,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00017821500000000001,
+        "input": 9371,
+        "output": 460,
+        "reasoningTokens": 280
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000571795,
+          "input": 1156,
+          "output": 119,
+          "reasoningTokens": 110
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000021205,
+          "input": 1291,
+          "output": 104,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000339445,
+          "input": 1918,
+          "output": 69,
+          "reasoningTokens": 37
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000301625,
+          "input": 2300,
+          "output": 69,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000357235,
+          "input": 2706,
+          "output": 99,
+          "reasoningTokens": 66
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bi1-09-ci-artifact-retention-pinned-release",
+      "arm": "stock-full-review-delivery",
+      "mark": "F",
+      "usd": 0.0002068005,
+      "elapsedMs": 10434,
+      "turnsUsed": 5,
+      "visitedCount": 8,
+      "editedFiles": [],
+      "deliveredFindings": 3,
+      "droppedFindings": 0,
+      "editedSymptomOnly": false,
+      "editedPhantomCount": 0,
+      "failureMode": "unrepaired_defect",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002068005,
+        "input": 7867,
+        "output": 855,
+        "reasoningTokens": 608
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000608695,
+          "input": 1141,
+          "output": 149,
+          "reasoningTokens": 140
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000385605,
+          "input": 1272,
+          "output": 217,
+          "reasoningTokens": 123
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000325885,
+          "input": 1537,
+          "output": 139,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000038342,
+          "input": 1819,
+          "output": 186,
+          "reasoningTokens": 147
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00003644,
+          "input": 2098,
+          "output": 164,
+          "reasoningTokens": 129
+        }
+      ]
+    }
+  ]
+}

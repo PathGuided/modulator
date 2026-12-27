@@ -1,0 +1,28 @@
+{
+  "id": "paired-faults",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Stratified sampling",
+  "mechanism": "Reserve two fixed-width entries inside the stored-output preview. After the first failed Go diagnostic, prefer another test in a different file, then at a different source line, then another test.",
+  "hypothesis": "The first two distinct failing tests can point to one shared defect. Choosing a different location can reveal an independent failure without adding bytes.",
+  "trigger": "A failed Go JSON test run exceeds the 65536-character shell collector. Panels may inspect the captured artifact only.",
+  "arms": {
+    "stock": "Shipped shell ends and current storeAndReference including compactOutput.",
+    "stored": "First-source recorder in the omission gap with the same unmodified preview.",
+    "first": "Supplemented capture. Append the earliest two source records from confirmed failed tests.",
+    "unique": "Same, select first records from two different failed test names scoped to package.",
+    "diverse": "Same, prefer a new test in a new file, then a new test at a fresh line. Fall back to first distinct."
+  },
+  "primary": ["unique", "diverse"],
+  "tasks": ["dev-go-03", "dev-go-04", "dev-go-05", "dev-go-06", "dev-go-07", "dev-go-08", "dev-go-09", "dev-go-10"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 940019,
+  "budgetUsd": 0,
+  "settings": "Go 1.26.1, 183 unchanged top-level tests. Single clean run, eight component runs and one native report per paired history shared across arms. Shipped preview ceiling 4096 bytes. Panels reserve exactly 384 bytes including whitespace and rows truncated at UTF-8 boundaries. Same body and total bytes across panels. No model, timeout, turn or token limit.",
+  "source": "Development module 7e347144, transforms 88beed0e. See projects.mjs. Components E through L each failed the native suite separately before freezing. Exclude calibration AB and CD (first distinct 1/2, diverse 2/2), earlier retrieval histories and saturated JavaScript hunk-triage layouts. No scored compound reports run before registration.",
+  "outcome": "P only if both faults have a visible package, failing test and diagnostic location in the first preview. Require an exact test and location in the combined and isolated run, and that the test did not fail with the other component alone. Require a panel entry or visible source output with explicit failed status. F otherwise. Record per-component presence in declared order. Abort on missing native witnesses, invalid exit, missing test, panel byte or body mismatch.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to independent-project feasibility if diverse gains two complete reports over unique, beats first and stock, loses no complete report or individual witness versus unique or stock, and loses no complete report versus stored. Retire if no gains or any complete loss versus unique. Otherwise hold.",
+  "limits": "One checkout. Each component appears twice. Paired outcomes descriptive only. Tests sharing a helper may represent independent faults. Console logs can look like diagnostics. No model delivery or repair outcomes."
+}

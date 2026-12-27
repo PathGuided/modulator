@@ -1,0 +1,50 @@
+{
+  "id": "multifile-codd-env-key-referential-integrity",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Relational database foreign-key referential integrity (E. F. Codd, Commun. ACM 13(6):377-387, 1970 [A Relational Model of Data for Large Shared Data Banks]; Codd, ACM TODS 4(4):397-434, 1979 [RM/T Referential Integrity]) applied to non-import-linked environment & configuration schemas",
+  "mechanism": "Extend post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs (onToolResult, lines 1422-1445 & 1506-1534) and src/detectors/universal-build.mjs (edit_applied, lines 271-279) with a $0-LLM (<2ms) Codd Environment-Key Referential Integrity Slice: diff pre-edit vs post-edit uppercase environment-key tokens (process.env.KEY, env.KEY, .env* entries, and env-schema/seed hubs), remain silent when no env keys are added or removed, and intersect removedKeys and addedKeys across tracked workspace files (.mjs/.js/.ts/.json/.env*) to emit <=10 lines of orphan <OLD_KEY> readers/validators/fixtures (path:line: snippet) and unregistered <NEW_KEY> entries in established >=3-key env hubs — bridging zero-import-edge configuration couplings.",
+  "hypothesis": "Across 10 multi-turn configuration-migration episodes (<=6 turns of read_file, grep_files, edit_file, run_tests, finish) over 13-file multi-directory JavaScript ESM repositories coupling a config loader with 4 non-import-linked files (strict boot-time validateBootEnv allowlist/required schema, direct env-reading background worker/middleware, tests/helpers/test-env.mjs fixture seed, and .env.example manifest), codd-env-referential-slice raises verified end-to-end multi-file pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over stock-edit-hook, while outperforming or matching matched-trigger-env-prose-reminder.",
+  "trigger": "A successful edit_file/write tool_result in src/adapters/pi/pi-hooks.mjs adds or removes >=1 uppercase environment-key token (removedKeys = preEnvKeys \\ postEnvKeys, addedKeys = postEnvKeys \\ preEnvKeys) while >=1 other tracked workspace file retains an orphan removedKey reference or >=1 established >=3-key env hub lacks an addedKey declaration.",
+  "arms": {
+    "stock-edit-hook": "Baseline post-edit acknowledgment hook (where ES-module import-graph analyzers remain silent because non-importing workers, boot env-schema validators, .env.example, and test-env fixtures share no import edge with the edited config loader).",
+    "matched-trigger-env-prose-reminder": "Matched-trigger $0-LLM active prose control: fires on the exact same addedKeys/removedKeys diff trigger with a 1-sentence [Modulator] reminder naming the added and removed env keys and advising a repository-wide grep across workers, boot validators, .env manifests, and test fixtures.",
+    "codd-env-referential-slice": "$0-LLM (<2ms) Codd Environment Referential Slice: fires on the exact same addedKeys/removedKeys diff trigger only when referential drift exists, appending <=10 lines of exact path:line orphan <OLD_KEY> sites and unregistered <NEW_KEY> env-hub paths."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "codd-env-referential-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "lease-ttl-sec-to-ms-env-migration",
+    "jwt-hs256-keypair-split-env-migration",
+    "batch-upload-max-bytes-env-addition",
+    "redis-url-read-write-replica-split-env",
+    "rate-window-min-to-sec-env-migration",
+    "s3-bucket-raw-curated-split-env",
+    "circuit-cooldown-sec-to-ms-env-migration",
+    "stripe-api-billing-connect-split-env",
+    "log-retention-weeks-to-days-env-migration",
+    "otlp-trace-metrics-endpoint-split-env"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19701979,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low, temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (read_file, grep_files, edit_file, run_tests, finish; up to 4 batched actions/turn, max 6 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 13-file JavaScript ESM repository workspaces (130 files total across distributed lease TTLs, asymmetric JWT keypair splits, byte-exact upload caps, primary/replica Redis endpoints, rate-limiter windows, raw/curated lake buckets, circuit-breaker cooldowns, charge/payout API keys, audit retention days, and OTLP traces/metrics sinks); strictly disjoint from scratch calibration workspaces (cal-bl2-session-idle-sec-to-ms-env, cal-bl2-webhook-secret-split-env) and external holdouts.",
+  "outcome": "A pass (P) requires the final 13-file workspace after <=6 tool turns to preserve protected tests/*.unit.mjs untouched, pass the config loader unit test, pass strict boot-time validateBootEnv(createSeedEnv()) with zero MissingRequiredEnv/UnknownEnvKey errors, pass non-importing worker/middleware behavioral assertions, and keep .env.example referentially coherent inside single-realm node:vm (timeout 1,500ms). Record P/F/I/C marks, turnsUsed, triggerCount, grepCalls, nonImportSitesUpdated, editsApplied, failureKind taxonomy, total USD cost, and wall-clock latency.",
+  "decision": "Evaluate codd-env-referential-slice against stock-edit-hook using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) plus non-inferiority against matched-trigger-env-prose-reminder. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file ESM repositories (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Dynamic prefix-constructed environment lookups (e.g. process.env[`TENANT_${id}_SECRET`]) or intentional backward-compatible dual-read deprecation shims (env.NEW_KEY ?? env.LEGACY_KEY) where retaining the legacy key in one module while omitting it from .env.example is deliberate."
+}
