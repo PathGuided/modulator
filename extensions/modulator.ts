@@ -1510,9 +1510,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				"Record a structured build or review artifact (Requirements-to-Test matrix, plan, or certification) outside the repository checkout. An invalid matrix or certification returns an error that says what to fix.",
 			promptSnippet:
 				"Record a structured Requirements-to-Test matrix, plan, or certification artifact",
-			promptGuidelines: [
-				"Use modulator_artifact with kind='matrix' before editing production files on medium or hard specs.",
-			],
 			defaultActive: false,
 			parameters: artifactParameters,
 			async execute(_toolCallId, params) {
