@@ -86,6 +86,7 @@ import {
   readSpec,
   runDshReview,
   runDshSecondLook,
+  runningDsh,
 } from './spawn-review.mjs';
 import { routeSessions } from './sessions.mjs';
 import { DSH_WITNESS_TIMEOUT_MS, findDshWitnesses } from './witness.mjs';
@@ -841,7 +842,7 @@ export function attachDshModulator(ctx, options = {}) {
     // A stand-in for the host, as in tests and `npm run rehearse`, must not start a paid review.
     if (!cfg.bin && !profile) throw new Error('the plugin does not run in dsh, and DSH_MODULATOR_BIN is not set');
     return {
-      bin: cfg.bin ?? 'dsh', env: { ...env, ...(disabledRules.length ? { DSH_MODULATOR_DISABLE_RULES: disabledRules.join(',') } : {}) },
+      ...(cfg.bin ? { bin: cfg.bin } : runningDsh() ?? { bin: 'dsh' }), env: { ...env, ...(disabledRules.length ? { DSH_MODULATOR_DISABLE_RULES: disabledRules.join(',') } : {}) },
       overlays: profile?.overlayPaths ?? [], providers: providerRows(), stateDir: cfg.stateDir, dshHome: profile?.home,
     };
   }

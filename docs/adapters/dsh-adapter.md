@@ -173,7 +173,7 @@ Options can be set under `config:` on the inserted Cordis plugin entry, through 
 | `DSH_MODULATOR_WITNESS_HOST` | `witness_host` | `dsh` (default), `pi` | Program that runs the witness models. `pi` uses the providers and sign-ins of Pi. |
 | `DSH_MODULATOR_WITNESS_TIMEOUT_MS` / `MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
 | `DSH_MODULATOR_SPEC` / `MODULATOR_SPEC` | `spec` | Path, relative to the working directory. Default: none | Spec that the review, the second look and the witness check compare the change with. |
-| `DSH_MODULATOR_BIN` | `bin` | `dsh` | Command that starts reviews and witness checks. On Windows, set it to the JavaScript entry of `dsh`, because the plugin cannot start `dsh.cmd`. |
+| `DSH_MODULATOR_BIN` | `bin` | The [running `dsh`](#which-dsh-the-checks-start) | Command that starts reviews and witness checks. |
 
 Set `review_model`, `second_look`, `witness`, `witness_host`, `spec` and `bin` in the Cordis overlay or use their environment variables. The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules` among the options above. This config loads the TypeScript stack and disables one rule.
 
@@ -212,6 +212,10 @@ What a review can and cannot do:
 - The review settings are ignored in a project's `.env` file. `dsh` itself refuses `DSH_*` names there.
 
 The line of the build command says that your provider bills the review and how to skip it. If the role comes from a setting, a line says so once, when the first review starts. To turn reviews off, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`, or add `fresh-self-review` to **Rules to turn off** in the [settings form](#settings-form).
+
+### Which `dsh` the checks start
+
+Reviews, the second look and the witness check start the same `dsh` that runs the build: its Node.js with the script of the `@deepseek-ai/dsh` package. `dsh` does not have to be on the `PATH`, so this also works after `npx @deepseek-ai/dsh`. `DSH_MODULATOR_BIN` names another program. If neither applies, for example because another program embeds `dsh`, the plugin starts `dsh` from the `PATH`. On Windows it cannot start `dsh.cmd`, so set `DSH_MODULATOR_BIN` to the JavaScript entry of `dsh` in that case.
 
 ### Second look
 

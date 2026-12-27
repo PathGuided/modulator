@@ -108,6 +108,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- dsh: the review, the second look and the witness check start the same `dsh` that runs the build. They no longer fail when `dsh` is not on the `PATH`, for example after `npx @deepseek-ai/dsh`, and they do not switch to another installed version. `DSH_MODULATOR_BIN` still names another program.
 - Installing from Git or as a dependency works with npm 12, which refuses dependencies that are URLs. `@pathguided/agent-eval` is now a development dependency, and the Pi packages are optional peers.
 - The Ruff reminder now warns about automatic edits when a project sets both `fix = false` and `fix-only = true`. Ruff can still change files and suppress remaining diagnostics in this configuration.
 - An untracked link to a folder, such as a shared `node_modules`, no longer stops the isolated Pi review. Untracked links that lead outside the project or to a missing target are left out of the review copy, and the reviewer is told which ones.

@@ -4,12 +4,12 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { attachDshModulator, createDshUserMessage, resolveDshPluginConfig } from '../src/adapters/dsh/index.mjs';
-import { parseDshModel, parseDshVerdict, parseSecondLook } from '../src/adapters/dsh/spawn-review.mjs';
+import { parseDshModel, parseDshVerdict, parseSecondLook, runningDsh } from '../src/adapters/dsh/spawn-review.mjs';
 import { createCordisMock } from '../scripts/stand-in-hosts.mjs';
 
 // Records each launch, damages its own copy of the project, and prints the next prepared reply.
@@ -147,6 +147,28 @@ function start(t, { replies = [], options = {}, env = {}, projectEnv = null, ser
     left: () => existsSync(join(state, 'scratch/witness')) ? readdirSync(join(state, 'scratch/witness')) : [],
     reviewEvents: () => handle.getEmittedEvents().filter(event => event.phase.startsWith('review-')),
   };
+}
+
+/** A `dsh` package as a global npm install lays it out, with `script` as its program. */
+function installDsh(root, script = '') {
+  const dir = join(root, 'lib/node_modules/@deepseek-ai/dsh');
+  mkdirSync(join(dir, 'lib'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', type: 'module', bin: { dsh: 'lib/bin.js' } }));
+  const entry = join(dir, 'lib/bin.js');
+  writeFileSync(entry, script);
+  let started = entry; // Windows needs a permission to make links.
+  if (process.platform !== 'win32') {
+    mkdirSync(join(root, 'bin'));
+    symlinkSync(entry, started = join(root, 'bin/dsh'));
+  }
+  return { dir, entry, started };
+}
+
+/** Run this test as if `script` had started the process. */
+function startedBy(t, script) {
+  const own = process.argv[1];
+  t.after(() => { process.argv[1] = own; });
+  process.argv[1] = script;
 }
 
 const userMessage = (text, id = text) => ({ id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] });
@@ -369,6 +391,32 @@ describe('dsh isolated review', () => {
     run.edit('limit 10\n');
     assert.equal(await run.session().stop(), undefined);
     assert.match(run.warnings.join(''), /does not run in dsh, and DSH_MODULATOR_BIN is not set/);
+  });
+
+  // A stand-in that reports a profile, as `dsh` does, so no program has to be named.
+  const INSTALLED = { env: { DSH_MODULATOR_BIN: '' }, services: { profileContext: { overlayPaths: [], home: '/dsh-home' } } };
+
+  it('starts the review with the dsh that runs now, when none is on the PATH', async t => {
+    const PATH = process.env.PATH.split(delimiter).filter(dir => !['dsh', 'dsh.cmd'].some(name => existsSync(join(dir, name)))).join(delimiter);
+    const run = start(t, { ...INSTALLED, env: { ...INSTALLED.env, PATH }, replies: [PASS] });
+    startedBy(t, installDsh(join(run.repo, '..', 'global'), FAKE_DSH).started);
+    run.edit('limit 10\n');
+    assert.equal(await run.session().stop(), undefined);
+    assert.deepEqual(run.reviewEvents().map(event => event.verdict), ['pass']);
+    assert.equal(run.calls()[0].args[1], 'headless');
+  });
+
+  it('prefers the named program to the running dsh, and takes the dsh of the PATH last', async t => {
+    for (const [settings, running] of [
+      [INSTALLED, false], // This process is the test runner, and a stand-in named `dsh` is on the PATH.
+      [{ services: INSTALLED.services }, true], // `DSH_MODULATOR_BIN` names the stand-in.
+    ]) {
+      const run = start(t, { ...settings, replies: [PASS] });
+      if (running) startedBy(t, installDsh(join(run.repo, '..', 'global'), 'process.exit(3);').started);
+      run.edit('limit 10\n');
+      assert.equal(await run.session().stop(), undefined);
+      assert.deepEqual(run.reviewEvents().map(event => event.verdict), ['pass']);
+    }
   });
 
   it('stops with the build when the user cancels', async t => {
@@ -752,6 +800,30 @@ describe('dsh witness check', POSIX_ONLY, () => {
       assert.equal(run.warnings.length, 1);
       assert.match(run.warnings[0], reason);
     }
+  });
+});
+
+describe('dsh program lookup', () => {
+  it('accepts only the program of the dsh package', t => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-program-')));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const { dir, entry, started } = installDsh(root);
+    const lookup = (script, execPath = process.execPath) => runningDsh({ argv: [execPath, script], execPath });
+    for (const script of [entry, started]) assert.deepEqual(lookup(script), { bin: process.execPath, args: [entry] });
+
+    const other = join(root, 'other');
+    mkdirSync(join(other, 'lib'), { recursive: true });
+    writeFileSync(join(other, 'package.json'), JSON.stringify({ name: 'other', bin: { dsh: 'lib/bin.js' } }));
+    for (const file of [join(other, 'lib/bin.js'), join(root, 'dsh'), join(dir, 'lib/worker.js')]) writeFileSync(file, '');
+    for (const [name, script] of [
+      ['node alone', undefined],
+      ['a script named dsh', join(root, 'dsh')],
+      ['the dsh bin of another package', join(other, 'lib/bin.js')],
+      ['another script of dsh', join(dir, 'lib/worker.js')],
+      ['a deleted script', join(dir, 'lib/gone.js')],
+    ]) assert.equal(lookup(script), null, name);
+    assert.equal(lookup(entry, join(root, 'gone/node')), null, 'a deleted Node.js');
+    assert.equal(runningDsh(), null, 'the test runner');
   });
 });
 
