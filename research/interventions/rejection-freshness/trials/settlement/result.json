@@ -1,0 +1,25 @@
+{
+  "planHash": "3365288ec6654bdf61caaf6c74d49dcb46886e4ea0b41042d26640ce0e46cb1a",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FFFFFFPPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "revision", "marks": "PPPPPPFFFFFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "fragment", "marks": "PPFFFFPPPFFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "line", "marks": "PPPPFFPPPFFP", "usd": 0 }
+  ],
+  "counts": {
+    "stock": { "alerts": 0, "falseAlarms": 0, "missed": 6, "turns": 93 },
+    "revision": { "alerts": 11, "falseAlarms": 5, "missed": 0, "turns": 93 },
+    "fragment": { "alerts": 4, "falseAlarms": 2, "missed": 4, "turns": 93 },
+    "line": { "alerts": 6, "falseAlarms": 2, "missed": 2, "turns": 93 }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "Rechecking the complete line improved four histories and lost two against stock, for 8/12 correct flags. It missed a different function with the original line and a changed caller argument.",
+      "next": "Do not reopen findings from citation drift. Limit any future notice study to reporting whether the cited source could be located again."
+    }
+  },
+  "finding": "Four of eleven factual rejections no longer passed source validation at acceptance. Only two of those four services violated the disputed behavior. Four other violations retained the fragment.",
+  "next": "Keep factual rejections unverified. Assess a source status indicator separately from a claim of defective behavior."
+}

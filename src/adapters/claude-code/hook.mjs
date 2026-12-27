@@ -611,7 +611,7 @@ function closeWitnesses({ st }, { cfg }, notices, { current = true } = {}) {
   if (!st.witness) return;
   const { dir, model, failing } = st.witness;
   if (failing.length) {
-    notices.push(`modulator: ${current ? `Claude finished although these probes of ${model} still fail.`
+    notices.push(`modulator: ${current ? `These probes of ${model} still fail on the version checked.`
       : `the turn ended before Modulator could run the probes of ${model} on the latest change. These failed before it.`
     } Check whether the task requires what they expect: ${failing.join(' | ')}`);
   }
