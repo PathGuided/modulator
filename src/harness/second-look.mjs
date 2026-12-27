@@ -32,11 +32,19 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function collectConeFiles(cwd) {
+const CONE_FALLBACK_MAX_VISITS = 800;
+
+function collectConeFiles(cwd, { rank = null, maxVisits = Infinity } = {}) {
   const root = resolve(cwd);
   const files = [];
   const queue = [root];
+  let visits = 0;
   while (queue.length > 0 && files.length < CONE_MAX_FILES) {
+    if (rank) {
+      if (visits >= maxVisits) break;
+      queue.sort((a, b) => rank(relative(root, b).split(sep)) - rank(relative(root, a).split(sep)));
+    }
+    visits += 1;
     const dir = queue.shift();
     let entries;
     try {
@@ -88,7 +96,23 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
   const changedPaths = changedSourcePathsFromDiff(diff);
   if (!changedPaths.length) return '';
 
-  const allFiles = collectConeFiles(cwd);
+  let allFiles = collectConeFiles(cwd);
+  if (
+    changedPaths.length === 1 &&
+    allFiles.length === CONE_MAX_FILES &&
+    !allFiles.some((f) => f.rel === changedPaths[0])
+  ) {
+    const dirs = changedPaths[0].split('/').slice(0, -1);
+    const rank = (parts) => {
+      let n = 0;
+      while (n < dirs.length && parts[n] === dirs[n]) n += 1;
+      return n;
+    };
+    const nearby = collectConeFiles(cwd, { rank, maxVisits: CONE_FALLBACK_MAX_VISITS });
+    if (nearby.some((f) => f.rel === changedPaths[0])) {
+      allFiles = nearby;
+    }
+  }
   const fileMap = new Map();
   for (const { rel, full } of allFiles) {
     try {
