@@ -1,0 +1,33 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Exception handling after batched edits",
+  "mechanism": "At the first builder request after a native batch, remove only caller rows with a recognized complete repair and a synchronous producer whose only change was return null to throw. Remove empty warnings. Leave later steers intact.",
+  "trigger": "The actual active headless harness at 9667793d emits the nullable-to-throw user steer before siblings in the same batch are reflected. Call IDs and ordered native edits establish the prefix.",
+  "hypothesis": "A completed handler named by a stale warning can divert effort from the remaining caller or incur unnecessary work.",
+  "arms": {
+    "stock": "Shipped user steer.",
+    "selective": "Filter the original warning using the synchronous producer and positive caller comparison."
+  },
+  "primary": [
+    "stock",
+    "selective"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "parcel",
+    "stockroom"
+  ],
+  "seed": 920213,
+  "repeats": 1,
+  "budgetUsd": 0.35,
+  "settings": "OpenRouter only. DeepSeek V4.1 Flash 1214 low on pareto-inference/fp8 verify Pareto Inference. Mistral 5 Nano low on mistral/contributor verify Mistral. No fallback. Verify provider and model each response. Temperature zero. Serial. 16384 tokens per response. One scripted native batch then live builder. No session time or turn limit. Default 120s command guard on literal Git and smoke checks. Native read and edit only on permitted paths. Scripted passing review. I after three consecutive wholly refused shell batches.",
+  "source": "Two disjoint calibration services. Parcel already migrated, stockroom still needs sync. Drop blanket suppression because it would remove the live sync warning. Exclude asynchronous changes after the negative challenge in #697. Compare stock against selective only. Existing parallel screen used other services and measured locations.",
+  "outcome": "P on reviewed finish with exact files, unchanged index and successful smoke check following any edits. F otherwise, I invalid, C length. Track missed repair, collateral, checks, reads and edits, read/edit requests on seeded files, allowed Git commands, tool errors, tokens, cost and elapsed. One job per arm per task per model.",
+  "decision": "Per model, continue only if stock passes exactly one task, selective passes both, no invalids or cutoffs and selective cost/pass <=1.25x stock. Hold calibration otherwise. Cost changes alone at a ceiling are exploratory.",
+  "limits": "Only two small, similar service upgrades. Authored migration pattern and read-only source smoke check. Exact matching can reject equivalent formatting or behavior. No proof of async safety or prevalence."
+}

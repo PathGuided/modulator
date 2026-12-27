@@ -1,0 +1,430 @@
+{
+  "planHash": "4f071bdc8763b3914e89fd9ab7561c8c51062a12ad3d6ccf686a68612be21631",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/node",
+      "arm": "stock",
+      "marks": "FPFPFPPFFFFFPPPFPPP",
+      "usd": 0,
+      "reruns": [],
+      "missed": [
+        "direct",
+        "shared",
+        "branch",
+        "table",
+        "data",
+        "added",
+        "removed",
+        "label",
+        "combined"
+      ],
+      "falseAlarms": [],
+      "projectedMs": 10545.530084000002
+    },
+    {
+      "model": "offline/node",
+      "arm": "overlap",
+      "marks": "PPFPFPPFFFFFPPPFPPP",
+      "usd": 0,
+      "reruns": [
+        "direct",
+        "incidental"
+      ],
+      "missed": [
+        "shared",
+        "branch",
+        "table",
+        "data",
+        "added",
+        "removed",
+        "label",
+        "combined"
+      ],
+      "falseAlarms": [],
+      "projectedMs": 11611.968960000002
+    },
+    {
+      "model": "offline/node",
+      "arm": "scripts",
+      "marks": "PPPPPPPFFFFFPPPFPFP",
+      "usd": 0,
+      "reruns": [
+        "direct",
+        "incidental",
+        "shared",
+        "harmless",
+        "branch",
+        "alternate",
+        "offset"
+      ],
+      "missed": [
+        "table",
+        "data",
+        "added",
+        "removed",
+        "label",
+        "combined"
+      ],
+      "falseAlarms": [
+        "alternate"
+      ],
+      "projectedMs": 14833.143916999998
+    },
+    {
+      "model": "offline/node",
+      "arm": "broad",
+      "marks": "PPPPPPPPPPPFPPPPPFP",
+      "usd": 0,
+      "reruns": [
+        "direct",
+        "incidental",
+        "shared",
+        "harmless",
+        "branch",
+        "table",
+        "data",
+        "added",
+        "removed",
+        "docs",
+        "newfile",
+        "combined",
+        "alternate",
+        "offset"
+      ],
+      "missed": [
+        "label"
+      ],
+      "falseAlarms": [
+        "alternate"
+      ],
+      "projectedMs": 18925.762667999996
+    },
+    {
+      "model": "offline/node",
+      "arm": "all",
+      "marks": "PPPPPPPPPPPPPPPPPFP",
+      "usd": 0,
+      "reruns": [
+        "direct",
+        "incidental",
+        "shared",
+        "harmless",
+        "branch",
+        "other",
+        "cold",
+        "table",
+        "data",
+        "added",
+        "removed",
+        "label",
+        "stale",
+        "docs",
+        "newfile",
+        "combined",
+        "alternate",
+        "offset"
+      ],
+      "missed": [],
+      "falseAlarms": [
+        "alternate"
+      ],
+      "projectedMs": 20424.124002999997
+    }
+  ],
+  "observed": {
+    "direct": {
+      "initialMs": 585.829666,
+      "tracedMs": 565.401834,
+      "coverageBytes": 98684,
+      "extraMs": 574.566292,
+      "invalid": true,
+      "value": 8,
+      "decisions": {
+        "stock": false,
+        "overlap": true,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    },
+    "incidental": {
+      "initialMs": 523.560583,
+      "tracedMs": 516.3802089999999,
+      "coverageBytes": 98684,
+      "extraMs": 491.8725840000002,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": true,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    },
+    "shared": {
+      "initialMs": 526.0820830000002,
+      "tracedMs": 475.9694169999998,
+      "coverageBytes": 98684,
+      "extraMs": 489.9022499999992,
+      "invalid": true,
+      "value": 7,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    },
+    "harmless": {
+      "initialMs": 454.824208,
+      "tracedMs": 582.1016659999996,
+      "coverageBytes": 98684,
+      "extraMs": 563.894875,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    },
+    "branch": {
+      "initialMs": 593.7678749999995,
+      "tracedMs": 541.3504579999999,
+      "coverageBytes": 98684,
+      "extraMs": 510.1028750000005,
+      "invalid": true,
+      "value": 7,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    },
+    "other": {
+      "initialMs": 538.1317080000008,
+      "tracedMs": 516.0763339999994,
+      "coverageBytes": 98684,
+      "extraMs": 491.3399590000008,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": false,
+        "all": true
+      }
+    },
+    "cold": {
+      "initialMs": 539.7099170000001,
+      "tracedMs": 461.7551249999997,
+      "coverageBytes": 98684,
+      "extraMs": 495.4133329999986,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": false,
+        "all": true
+      }
+    },
+    "table": {
+      "initialMs": 532.6974589999991,
+      "tracedMs": 596.7635000000009,
+      "coverageBytes": 98684,
+      "extraMs": 518.9327499999999,
+      "invalid": true,
+      "value": 6,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "data": {
+      "initialMs": 726.8733339999999,
+      "tracedMs": 646.0856249999997,
+      "coverageBytes": 98684,
+      "extraMs": 640.8458749999991,
+      "invalid": true,
+      "value": 7,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "added": {
+      "initialMs": 624.6427079999994,
+      "tracedMs": 674.8862079999999,
+      "coverageBytes": 98684,
+      "extraMs": 585.7541249999995,
+      "invalid": true,
+      "value": 9,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "removed": {
+      "initialMs": 557.4188340000001,
+      "tracedMs": 656.8286250000019,
+      "coverageBytes": 98684,
+      "extraMs": 607.9745419999999,
+      "invalid": true,
+      "value": 8,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "label": {
+      "initialMs": 561.3057919999992,
+      "tracedMs": 573.710750000002,
+      "coverageBytes": 98684,
+      "extraMs": 587.2608749999999,
+      "invalid": true,
+      "value": 3,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": false,
+        "all": true
+      }
+    },
+    "stale": {
+      "initialMs": 583.2564170000005,
+      "tracedMs": 562.9279170000009,
+      "coverageBytes": 98684,
+      "extraMs": 589.1825419999986,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": false,
+        "all": true
+      }
+    },
+    "docs": {
+      "initialMs": 569.2146249999969,
+      "tracedMs": 617.687332999998,
+      "coverageBytes": 98684,
+      "extraMs": 561.4853750000002,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "newfile": {
+      "initialMs": 521.4239589999997,
+      "tracedMs": 636.1583329999994,
+      "coverageBytes": 98684,
+      "extraMs": 626.3414169999996,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "combined": {
+      "initialMs": 530.2193750000006,
+      "tracedMs": 614.7263330000023,
+      "coverageBytes": 98684,
+      "extraMs": 551.2846669999999,
+      "invalid": true,
+      "value": 4,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": true,
+        "all": true
+      }
+    },
+    "unchanged": {
+      "initialMs": 575.0767909999995,
+      "tracedMs": 719.7098329999972,
+      "coverageBytes": 98684,
+      "extraMs": 530.7515840000015,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": false,
+        "broad": false,
+        "all": false
+      }
+    },
+    "alternate": {
+      "initialMs": 505.16412500000297,
+      "tracedMs": 716.2982080000002,
+      "coverageBytes": 98684,
+      "extraMs": 506.4169580000016,
+      "invalid": true,
+      "value": 6,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    },
+    "offset": {
+      "initialMs": 496.3306250000023,
+      "tracedMs": 535.5477499999979,
+      "coverageBytes": 98684,
+      "extraMs": 486.0226249999978,
+      "invalid": false,
+      "value": 5,
+      "decisions": {
+        "stock": false,
+        "overlap": false,
+        "scripts": true,
+        "broad": true,
+        "all": true
+      }
+    }
+  },
+  "audit": {
+    "expectedReruns": 15,
+    "expectedMisses": 0.75,
+    "projectedMs": 19466.561845249995
+  },
+  "decision": "retire",
+  "finding": "Loaded scripts with conservative fallback found eight of nine regressions in 14 final checks. A script used as text escaped V8. The tariff alternative was valid but the probe rejected it.",
+  "next": "Retire script coverage as authority to skip checks. A quarter audit still leaves a 75% chance of missing the unseen regression in this set."
+}

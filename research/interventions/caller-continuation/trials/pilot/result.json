@@ -1,0 +1,337 @@
+{
+  "planHash": "092695c77f41f3c947cc0c92a7a4087ee71834bb62ba338841bb6f04f7f567b3",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.00038380589999999996,
+      "elapsedMs": 16217,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        3,
+        4
+      ],
+      "input": [
+        6612,
+        8811
+      ],
+      "output": [
+        439,
+        589
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        2,
+        2
+      ],
+      "lookups": [
+        1,
+        1
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "touched": [
+        0,
+        0
+      ],
+      "rereads": [
+        3,
+        2
+      ],
+      "costs": [
+        0.000156390336,
+        0.00022741556399999999
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "selective",
+      "marks": "PP",
+      "usd": 0.00047096953200000005,
+      "elapsedMs": 13273,
+      "reads": [
+        0,
+        1
+      ],
+      "turns": [
+        2,
+        4
+      ],
+      "input": [
+        4172,
+        8027
+      ],
+      "output": [
+        252,
+        505
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        0,
+        1
+      ],
+      "lookups": [
+        1,
+        1
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "touched": [
+        0,
+        0
+      ],
+      "rereads": [
+        0,
+        0
+      ],
+      "costs": [
+        0.000194855472,
+        0.00027611406
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000602668,
+      "elapsedMs": 11408,
+      "reads": [
+        4,
+        4
+      ],
+      "turns": [
+        3,
+        4
+      ],
+      "input": [
+        5885,
+        7865
+      ],
+      "output": [
+        377,
+        701
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        2,
+        2
+      ],
+      "lookups": [
+        2,
+        2
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "touched": [
+        0,
+        0
+      ],
+      "rereads": [
+        3,
+        2
+      ],
+      "costs": [
+        0.00029241,
+        0.000310258
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "selective",
+      "marks": "FP",
+      "usd": 0.000907876,
+      "elapsedMs": 13926,
+      "reads": [
+        4,
+        4
+      ],
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        12174,
+        7400
+      ],
+      "output": [
+        1059,
+        524
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        1
+      ],
+      "checks": [
+        2,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        2,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        0,
+        1
+      ],
+      "lookups": [
+        4,
+        2
+      ],
+      "exact": [
+        false,
+        true
+      ],
+      "touched": [
+        2,
+        0
+      ],
+      "rereads": [
+        3,
+        2
+      ],
+      "costs": [
+        0.000534196,
+        0.00037368
+      ]
+    }
+  ],
+  "totalUsd": 0.002365319432,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both arms passed both tasks. Selective retraction eliminated five rereads but increased cost.",
+      "next": "Do not expand after the stock ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Selective retraction lost the completed migration after two edits on previously changed files. Stock passed twice.",
+      "next": "Keep the current notification. A stricter behavioral grader would be needed to distinguish a formatting change from broken code."
+    }
+  },
+  "finding": "No calibration headroom on either model. All four stock continuations passed. One selective Mistral build changed two completed files.",
+  "next": "Keep the current warning. Fewer stale paths alone did not establish a builder benefit."
+}

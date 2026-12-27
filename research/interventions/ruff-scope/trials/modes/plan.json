@@ -1,0 +1,54 @@
+{
+  "id": "modes",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Process control interlocks",
+  "mechanism": "Resolve Ruff write mode using a directly named regular file in the working directory as a control. Preserve all command options when checking effective settings. Compare with the file being linted, two static location signals and a flag-only rule.",
+  "hypothesis": "The general fix-only option may follow the invoking directory even where the file inherits other settings. Trusting the target alone could miss an edit or needlessly flag a clean inspection.",
+  "trigger": "A direct Ruff lint inspection with literal --no-fix, known executable and known working directory. Look only for a conflict with that switch. Do not apply any rule to an explicit request for fixes.",
+  "arms": {
+    "source": "Shipped stackFileFacts auto-fix signal on reading the target, conditioned on --no-fix.",
+    "local": "Same broad detector on reading the other working-directory source.",
+    "flags": "Flag every --no-fix without --no-fix-only.",
+    "target": "Ruff check --show-settings on the target with the same options. Either fix or fix_only true.",
+    "mode": "Same command-level settings measured on the existing source directly in the working directory."
+  },
+  "primary": [
+    "source",
+    "mode"
+  ],
+  "tasks": [
+    "ancestor",
+    "nested",
+    "child-off",
+    "child-on",
+    "extends",
+    "disable",
+    "double",
+    "plain",
+    "shadow",
+    "pyproject",
+    "foreign",
+    "forced",
+    "isolated",
+    "inline-on",
+    "inline-off",
+    "package",
+    "inspection",
+    "repair"
+  ],
+  "models": [
+    "offline/ruff-0.14.10",
+    "offline/ruff-0.15.13",
+    "offline/ruff-0.17.8"
+  ],
+  "repeats": 1,
+  "seed": 483605,
+  "budgetUsd": 0,
+  "source": "Fresh synthetic app.py plus one target containing an unused import and an undefined name. Matched nested TOML, working-directory, inheritance, precedence, explicit config and flag cases in cases.mjs. Exclude both exploratory nested projects. Two separate pyproject calibration checks per version gave source 1/2 and mode 2/2, no infrastructure failures.",
+  "settings": "Node 24, trusted local Ruff builds, one thread, no cache, no model calls or elapsed cutoff. Run each exact command once per version in a disposable workspace. All policies score the same observations. One settings invocation for each dynamic policy. Tool output stays local.",
+  "outcome": "P if the policy anticipates a source change during an explicit --no-fix inspection, or remains silent when it stays intact or on authorized repair. F false negative or false alarm. Grade command by exact bytes, diagnostic codes and exit status. Abort on other edits, unexpected output or invalid invocation. Report authorized repair separately.",
+  "decision": "Advance mode per version to a feasibility check only on perfect classification with at least three net gains over source and at least one gain over each alternative. Retire on a missed unintended write. Otherwise hold. Sanity check clean-file reversal separately. No enforcement or builder benefit claim.",
+  "limits": "A write-permitting mode need not edit a clean source. Two example files, curated configs and directly invoked executable only. No shell parser, user configuration, dynamic discovery, CI or prevalence inference.",
+  "casesSha256": "7c272718094f64e0c8398ad68b64ee0d5ada54be6e6c9a71bde2caa080880879"
+}

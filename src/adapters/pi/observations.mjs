@@ -16,6 +16,7 @@ import {
   mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
   RE_MIX_NO_RESULT,
+  RE_PI_DUPLICATE_EDIT,
   isNonCheckTsCommand,
   RE_TS_BUILD_FLAG,
   RE_TS_NON_CHECK_FLAG,
@@ -3175,7 +3176,8 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'tool_result' && cwd) {
-    if (tool === 'edit' && isError && path && RE_EDIT_MISMATCH.test(outputExcerpt)) {
+    if (tool === 'edit' && isError && path &&
+        (RE_EDIT_MISMATCH.test(outputExcerpt) || RE_PI_DUPLICATE_EDIT.test(outputExcerpt))) {
       const cap = captureEditTarget(cwd, path, toolInput, outputExcerpt);
       if (cap.current) facts.current = cap.current;
       if (cap.excerpt) {

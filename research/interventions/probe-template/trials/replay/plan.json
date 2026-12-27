@@ -1,0 +1,43 @@
+{
+  "id": "replay",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Process snapshot reuse",
+  "mechanism": "Reuse a clean private Git workspace as a template for one serial batch. Copy and rebind both private pointers before running earlier probes. Run the last in the untouched seed.",
+  "trigger": "After the builder submits a repair, replayWitnesses has multiple frozen checks. Only trusted fixtures in this experiment.",
+  "hypothesis": "Preserve stock observations on stable inputs with lower median three-check batch time. A change to the builder between probes can make the template stale.",
+  "arms": {
+    "stock": "Create the entire private Git workspace afresh per check.",
+    "template": "Clone the clean container for earlier checks. Rebind both Git paths and verify before execution.",
+    "shared": "Naive control using the same writable workspace."
+  },
+  "primary": [
+    "stock",
+    "template"
+  ],
+  "models": [
+    "offline/node"
+  ],
+  "tasks": [
+    "single",
+    "pair",
+    "pairRed",
+    "tracked",
+    "install",
+    "staging",
+    "config",
+    "links",
+    "newFile",
+    "packed",
+    "broken",
+    "change"
+  ],
+  "repeats": 2,
+  "seed": 987261,
+  "budgetUsd": 0,
+  "settings": "macOS Git 2.49 Node 24.9. Replay at 2fc43ada. Local cp -Rpc. Retain host guards of 60s for isolated review creation and 90s per probe. No other limit. Serial shuffled order in block one, reverse task and within-task arm order in block two. Keep each task's arms together in order of first appearance. No providers.",
+  "source": "Single billing service, trusted Node scripts. Test local file, index, Git config, symlink, ignored dependency and untracked edits, a 512-file dependency tree, a broken repair and a separate between-check builder change. Exclude two calibration cases (naive shared 1/2, stock and template 2/2). No skipping after #691.",
+  "outcome": "P if every value, index state, diff path set, residue bit and returned failing probe matches expected state at each execution. Reject missing observations, skipped checks, timeouts, builder mutations or leaks. Record host milliseconds through cleanup excluding fixture construction, full materializations, private copies and distinct paths.",
+  "decision": "Hold unconditional reuse on any change miss. Retire on any stable regression. Advance only if all cases match stock, every template check has its own path, and median paired elapsed ratio on stable three-probe batches is at most 0.80. Hold otherwise. Report stable results separately.",
+  "limits": "No model calls or adversarial inputs. One local machine, repeated variants of one project. The template does not detect external changes. Tests current behavior per probe, not a guarantee against concurrent writes."
+}
