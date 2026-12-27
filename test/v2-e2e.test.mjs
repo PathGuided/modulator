@@ -3062,9 +3062,22 @@ test('activity lines go to the terminal UI only, and leave the requests and the 
   const results = entries.slice(first + 1).filter(({ message }) => message).slice(0, 2);
   assert.deepEqual(results.map(({ message }) => message.toolCallId), calls);
 
-  const off = await build({ mode: 'tui', env: { MODULATOR_NOTICES: 'off' } }, ['/modulator build', 'one']);
-  assert.deepEqual(lines(off.run), []);
+  const off = await build({ mode: 'tui', env: { MODULATOR_NOTICES: 'off' } });
+  assert.deepEqual(lines(off.run).map(({ data }) => data.summary), [true]);
   assert.equal(off.requests, requests);
+
+  const preferences = makeTempGitRepo();
+  try {
+    const config = join(preferences.outer, 'modulator.json');
+    writeFileSync(config, JSON.stringify({ notices: 'off' }));
+    const run = (env) => runV2PiSession({
+      workspace: preferences, mode: 'tui', env: { MODULATOR_USER_CONFIG: config, ...env },
+    });
+    assert.deepEqual(lines(await run({ MODULATOR_NOTICES: '' })), []);
+    assert.ok(lines(await run({ MODULATOR_NOTICES: 'on' })).some(({ data }) => data.once === 'on'));
+  } finally {
+    preferences.cleanup();
+  }
   for (const options of [{ mode: 'rpc' }, { mode: 'json', ui: false }, { mode: 'print', ui: false }, { mode: 'tui', env: { MODULATOR_MODE: 'silent' } }]) {
     assert.deepEqual(lines((await build(options, ['/modulator build'])).run), [], JSON.stringify(options));
   }

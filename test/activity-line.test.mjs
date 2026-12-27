@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { describeActivity, ruleDescriptions, showsActivity } from '../src/adapters/activity-line.mjs';
+import { describeActivity, ruleDescriptions } from '../src/adapters/activity-line.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/activity-line.test.mjs
 const act = (rule_id, action_type, target) => ({
@@ -74,11 +74,5 @@ describe('activity line', () => {
     assert.doesNotMatch(line, /\p{Cc}/u);
     assert.ok(line.length < 160);
     assert.match(describeActivity([act('other', 'refuse', 'finish')], sent('other')), /rule other/);
-  });
-
-  it('is on unless MODULATOR_NOTICES turns it off', () => {
-    assert.equal(showsActivity({}), true);
-    assert.equal(showsActivity({ MODULATOR_NOTICES: 'on' }), true);
-    assert.equal(showsActivity({ MODULATOR_NOTICES: ' OFF ' }), false);
   });
 });

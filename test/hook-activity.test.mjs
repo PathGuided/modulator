@@ -160,6 +160,22 @@ describe('the activity line in the hooks', () => {
     }
   });
 
+  it('uses the checkout boundary for the activity line preference', async (t) => {
+    const session = createSession(t, { env: { MODULATOR_ROLE: 'build' } });
+    session.settings.MODULATOR_USER_CONFIG = join(session.repo, 'own.json');
+    writeFileSync(session.settings.MODULATOR_USER_CONFIG, '{"notices":"off"}');
+    assert.match(line(await session.start()), /on/);
+
+    session.settings.MODULATOR_USER_CONFIG = join(session.outer, 'own.json');
+    writeFileSync(session.settings.MODULATOR_USER_CONFIG, '{"notices":"off"}');
+    assert.equal(line(await session.start()), null);
+    await session.prompt('Change x');
+    await session.edit('app.py', 'x = 2\n');
+    const held = await session.stop();
+    assert.equal(held.decision, 'block');
+    assert.equal(line(held), null);
+  });
+
   it('says once that the checks are off, and only where the build command exists', async (t) => {
     const session = createSession(t);
     await session.prompt('Change x');

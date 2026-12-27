@@ -22,7 +22,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { activityLine, ruleDescriptions, showsActivity } from "../src/adapters/activity-line.mjs";
+import { activityLine, ruleDescriptions } from "../src/adapters/activity-line.mjs";
 import { parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
@@ -567,7 +567,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const canShowLines = typeof pi.registerEntryRenderer === "function";
 		if (canShowLines) {
 			pi.registerEntryRenderer<{ text?: string; summary?: boolean }>(ACTIVITY_ENTRY, (entry, _options, theme) =>
-				entry.data?.summary || showsActivity() ? new Text(theme.fg("dim", String(entry.data?.text ?? "")), 1, 0) : undefined);
+				entry.data?.summary || v2Settings?.notices === "on" ? new Text(theme.fg("dim", String(entry.data?.text ?? "")), 1, 0) : undefined);
 		}
 
 		/**
@@ -582,14 +582,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				// The line is not worth the tool result or finish that the caller still has to return.
 			}
 		};
-		const showLine = (line: string, once?: string) => {
-			if (canShowLines && showsActivity()) showInChat(line, once ? { once } : {});
+		const showLine = (line: string, metadata?: { once?: string; onceKeys?: string[] }) => {
+			if (canShowLines && v2Settings?.notices === "on") showInChat(line, metadata);
 		};
 		const wasShown = (ctx: ExtensionContext, once: string) => ctx.sessionManager.getEntries().some((entry) =>
 			entry.type === "custom" && entry.customType === ACTIVITY_ENTRY && (entry.data as { once?: string })?.once === once);
 		const activity = createActivityLog({
 			show: (line, onceKeys) => {
-				if (canShowLines && showsActivity()) showInChat(line, onceKeys?.length ? { onceKeys } : {});
+				showLine(line, onceKeys?.length ? { onceKeys } : undefined);
 			},
 			describeRule: (id) => ruleDescriptions(v2Resolution?.activeRules)(id),
 		});
@@ -865,7 +865,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const told = ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" &&
 				entry.customType === CHAT_NOTICE_ENTRY && (entry.data as { reviews?: boolean })?.reviews);
 			if (told || wasShown(ctx, "review")) return;
-			showLine(activityLine("this build can run one self-review, billed by your model provider. Use /modulator review-off to skip it"), "review");
+			showLine(activityLine("this build can run one self-review, billed by your model provider. Use /modulator review-off to skip it"), { once: "review" });
 		};
 
 		/** Tell the user once in each new session that Modulator runs, and how to start. */
@@ -874,7 +874,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (wasShown(ctx, "on") || ctx.sessionManager.getEntries().some((entry) => entry.type === "message")) return;
 			// The skills are absent if the user loads only the extension or turns skill commands off.
 			const hasSkill = pi.getCommands().some(({ name }) => name === "skill:modulator-spec");
-			showLine(activityLine(`on. ${hasSkill ? "Start with /skill:modulator-spec <goal>" : "Use /modulator build to turn the build checks on"}`), "on");
+			showLine(activityLine(`on. ${hasSkill ? "Start with /skill:modulator-spec <goal>" : "Use /modulator build to turn the build checks on"}`), { once: "on" });
 		};
 
 		const stopV2 = () => {

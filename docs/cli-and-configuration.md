@@ -210,6 +210,7 @@ All settings are optional:
 | Setting | Meaning | Read by |
 | --- | --- | --- |
 | `mode` | `active`, `silent` or `off` | Every harness |
+| `notices` | `off` hides the lines in the chat about what Modulator does. The default is `on`. | Every harness that shows them |
 | `opinions` | [Style preferences](../packs/opinion/README.md) for builds | Every harness |
 | `disabled_rules` | IDs of rules and [built-in guards](#built-in-guards) to turn off. They add to the project's list. | Every harness |
 | `review_model` | Another model for the review of a build | Pi, `dsh`, Claude Code, Codex |
@@ -347,6 +348,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
 | `MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-config), otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. [`modulator witness`](#standalone-witness-check-modulator-witness) reads the shared variable and your own config, and does not accept `self`. |
 | `MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
+| `MODULATOR_NOTICES` | *(env only)* | `notices` in [your own config](#your-own-config) | `off` hides the lines in the chat about what Modulator does. The checks stay on. |
 | `MODULATOR_OPINIONS` | *(env only)* | `opinions` in [your own config](#your-own-config) | Turn on comma-separated [style preferences](../packs/opinion/README.md). An empty value turns them off. |
 | `MODULATOR_USER_CONFIG` | *(env only)* | [depends on the system](#your-own-config) | Use another file for your own config. An empty value uses none. |
 | `MODULATOR_FAMILY_POLICY` | *(env only)* | `on` | Set to `off` to disable automatic per-family runtime policies and per-workload reasoning bounds (inspect active policies with `modulator explain --model <provider/model>`). |
@@ -363,7 +365,6 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | *(env only)* | `PI_MODULATOR_INLINE_FAILURES` | `0` | When `modulator-harness` truncates a failed Bash command, the stored file can include up to eight earlier diagnostic excerpts. The preview points to their line range. Set to `1` to also show the first excerpt when it fits without removing compacted text or flagged landmarks. |
 | *(env only)* | `PI_MODULATOR_REMINDER_CHANNEL` | `steer` | Deliver mid-session reminders in Pi and `modulator-harness` as standalone `[Modulator]` steering turns at `turn_end`. Set to `tool_result` to append them to the end of tool results instead. |
-| *(env only)* | `MODULATOR_NOTICES` | `on` | Set to `off` to hide the [activity lines](#activity-lines). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
 | *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
 | *(env only)* | `MODULATOR_RECORDS_DIR` / `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override the local JSONL intervention records directory. |
@@ -441,7 +442,7 @@ Modulator · checks passed, finish allowed
 - If the tool of a check is not installed, a line says once that the finish was not checked, and why.
 - When a build starts that can run a billed [self-review](../README.md#roles-and-model-billing), a line says so once per session. Use `/modulator review-off` to skip the review.
 - There are no lines in `silent` or `off` mode, with `pi -p`, or in JSON and RPC mode. The archived v1 engine has none either.
-- Set `MODULATOR_NOTICES=off` to turn the lines off. Warnings and `/modulator summary` still appear.
+- Use `modulator config set notices off` to hide the lines across sessions, or `MODULATOR_NOTICES=off` for one launch. Warnings and `/modulator summary` still appear.
 
 The footer shows the role and the checks that would hold a finish now, for example `modulator: build · 1 check open`.
 
