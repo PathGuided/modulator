@@ -26,13 +26,13 @@ Both stock controls were already at ceiling. Stop at calibration. The same two s
 
 ## Reproduce from the repository root
 
-Use Node 24.9 with Pi 1.10.0 at 7d227f19 and the study added. The check accepts separate and grouped direct re-exports, rejects six mutations per service and exercises both native repair paths. File syntax is checked through standard input with an empty environment. The scorer accepts simple variations in quotes and whitespace, with a narrow expected resource expression.
+Use Node 24.9 with Pi 1.10.0 and a checkout containing 7d227f19 in its history. After [#720](https://github.com/PathGuided/modulator/pull/720), the current finish gate already confirms warnings. Preload the original gate for this trial with the command below. Its source digest must match. The rest of the imports come from the checkout. The check accepts separate and grouped direct re-exports, rejects six mutations per service and exercises both native repair paths. File syntax is checked through standard input with an empty environment. The scorer accepts simple variations in quotes and whitespace, with a narrow expected resource expression.
 
 ```sh
 D=research/interventions/module-repairs
 (cd "$D" && shasum -a 256 -c freeze.sha256)
-node "$D/check.mjs"
+node --import "./$D/baseline.mjs" "$D/check.mjs"
 node "$D/score.mjs"
 ```
 
-For paid replication only, supply OPENROUTER_API_KEY and a fresh external ledger path to run.mjs. Pass the ledger path to score.mjs to reconstruct the measurements. Keep it private.
+For paid replication only, supply OPENROUTER_API_KEY and a fresh external ledger path to run.mjs with the same preload. Pass the ledger path to score.mjs to reconstruct the measurements. Keep it private.
