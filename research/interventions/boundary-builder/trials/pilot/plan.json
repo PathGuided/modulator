@@ -1,0 +1,25 @@
+{
+  "id":"pilot",
+  "design":"prospective",
+  "stage":"build",
+  "field":"Source attribution in structured logging",
+  "mechanism":"Attach a quoted historic failed-case name to the originating compacted Bash command. Reuse the exact 120-character policies from #725.",
+  "trigger":"A failed long Bash result crosses a second shortening after an edit was evicted at the first. Compare only the historical record in the resumed request.",
+  "hypothesis":"A named assertion helps a builder deliver the correct first repair without repeating an unchanged consumer suite, including when a TODO precedes the real failure.",
+  "arms":{
+    "stock":"Current shortened record.",
+    "marker":"Quote the first failure marker.",
+    "named":"Quote the first non-file failed case."
+  },
+  "primary":["stock","named"],
+  "tasks":["returns","dispatch"],
+  "models":["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "seed":918352,
+  "repeats":1,
+  "budgetUsd":0.25,
+  "settings":"OpenRouter low, temperature zero, max_tokens 16384, serial. DeepSeek pareto-inference/fp8 only (Pareto Inference), Mistral mistral/contributor only (Mistral). No fallback. Validate every response. Reserve before each call. Stop on route, attribution, auth, billing, budget or infrastructure error. No turn or time limit. Trusted command subprocess guard 30s. Native Pi read and edit restricted to listed JSON, literal Node check run without shell.",
+  "source":"Two new scripted customer migrations at 70e8804a, using exact policies from 6b7f40d3 and compaction from 90703f06. One active build and continuation per service, two scripted threshold crossings and empty notes, reuse identical history across arms and families except the excerpt. Live continuation uses a restricted tool host. Drop raw prefix after 3/11 tied stock.",
+  "outcome":"P for an accepted final service with a correct first changed assistant batch and no verification before the first effective edit. The check must pass and the independent full JSON contract must hold. F for other completed sessions. I for three consecutive no-progress batches or malformed output, C for output cutoff. Also record final acceptance, first correction, pre-edit checks, actions, turns, elapsed ms, tokens and USD. No pooled family verdict.",
+  "decision":"Calibration only. Per route qualify named for a disjoint panel only with exactly 1/2 stock, 2/2 named, no final acceptance loss, zero I or C across all arms, named cost per primary pass <= 1.25x stock. Prefer marker for follow-up if equally successful with no final loss and lower charge. Hold unqualified or inconclusive routes. No rollout.",
+  "limits":"Scripted history and usage, visible service data, only two tasks, JSON-only patches. A test rerun may be a prudent choice. Report final correctness separately. The first-patch score cannot establish time savings or natural incidence."
+}

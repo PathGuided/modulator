@@ -246,7 +246,9 @@ Each search and replay also produces a `witness` event in `events.jsonl`. Here i
 }
 ```
 
-`status` is `delivered`, `none` (no confirmed failure) or `skipped` (with `reason`). `outcome` of delivered probes is `passed`, `failing`, `unknown` if they could not be run again, or `open` if the run ended before that. The probes and copies are deleted when the run ends.
+`status` is `delivered`, `none` (no confirmed failure) or `skipped` (with `reason`). The probes and copies are deleted when the run ends.
+
+A delivered check stays `open` until the builder finishes responding. Its `outcome` is `failing` if any probe still fails and `passed` only if all probes pass. A skipped replay or a replay with invalid probes and no confirmed failure leaves the outcome `unknown`. For example, if a repair removes an export a probe imports, the replay records an `invalid` count. Only confirmed failures go back to the builder.
 
 ## Results
 
