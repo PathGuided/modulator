@@ -1,0 +1,27 @@
+{
+  "id": "channel-pairs",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Metamorphic testing of documented precedence",
+  "mechanism": "Run two conflicts that add the lower-priority source to an explicit override and to an empty override. Compare only the named result of a trusted existing fixture.",
+  "hypothesis": "A conflict and an empty override may expose priority and fallback defects that checking each source alone misses. Both mixed checks can miss a deleted fallback.",
+  "trigger": "A project fixture defines two safe alternatives for one setting, a priority order, and the meaning of an explicitly empty value. Apply only to unchanged contracts before witness feedback.",
+  "arms": {
+    "singles": "Host A alone, shared B alone.",
+    "mixed": "Host A with shared B, then host empty with shared B.",
+    "swap": "Host A with shared B, then host B with shared A.",
+    "fallback": "Host A with shared B, then shared B alone.",
+    "grid": "Eight observations including all pairs, host empty alone, matching values and no settings. Higher cost positive control."
+  },
+  "primary": ["singles", "mixed"],
+  "tasks": ["dev-js-01", "dev-js-02", "dev-js-03", "dev-js-04", "dev-js-05", "dev-js-06", "dev-js-07", "dev-js-08", "dev-js-09", "dev-js-10", "dev-js-11", "dev-js-12"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 155111,
+  "settings": "Node 24. One disposable Git archive. Fixed trusted edits to real DSH, OpenCode and hook call sites. Cache eight reference and eight mutated results per site, then apply schedules as selectors over the same observations. Count logical candidate calls with no early stopping. No provider calls, subprocess deadlines or model turns.",
+  "budgetUsd": 0,
+  "source": "Modulator 95a06297484646877d7dc09375ae389e5ede57de. Exclude the known CLI defect, three validation mutations and valid combination controls. Two disjoint calibration builds returned 1/2 for both singles and mixed. No changes to user settings.",
+  "outcome": "P when any selected input exposes a changed result against the unchanged trusted source, including an observable validation rejection. F otherwise. Abort on missing fixture, unexpected throw, broken reference relation, duplicated substitution target or mutant equivalent under all eight inputs.",
+  "decision": "Advance only to an independent codebase if mixed gains at least two net against singles with at most one loss, and beats each two-call alternative. Retire as a replacement if mixed has no net gain against singles or fails to beat the strongest two-call control. Otherwise hold.",
+  "limits": "Twelve selected source mutations in one project. The mix is neither natural prevalence nor independent projects. Every arm uses a pre-existing oracle. Healthy merges and changed priority in review mode are harms for assuming precedence without a fixture. Do not gate builds or infer model behavior."
+}
