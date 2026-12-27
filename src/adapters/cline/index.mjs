@@ -5,6 +5,7 @@ import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkStoreFile, isPathInsideDir, writeFileAtomic } from '../../packs/local-files.mjs';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
+import { commandName } from './commands.mjs';
 
 export { readClineToolEvents } from './observations.mjs';
 
@@ -29,6 +30,7 @@ export const CLINE_HOST = Object.freeze({
   disabledAutomaticRules: CLINE_BUILT_IN_RULES,
   projectDir: () => null, // The `cwd` of every event is the project.
   sessionCapabilities: () => ({}),
+  workflowCommand: () => commandName,
   /** The plugin sends one payload for each Cline event. A call with several commands is several events. */
   readEvents: ({ events = [{}], ...payload }) => events.map((event) => ({ ...payload, ...event })),
 });

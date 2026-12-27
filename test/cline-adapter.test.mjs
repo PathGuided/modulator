@@ -48,7 +48,8 @@ function createSession(t, { files = FILES, env = {} } = {}) {
 
   const plugin = createClinePlugin();
   const steered = [];
-  plugin.setup({}, { cwd, session: { sessionId: 'session-1' }, emitEvent: (name, { prompt }) => { assert.equal(name, 'steer_message'); steered.push(prompt); } });
+  const commands = {};
+  plugin.setup({ registerCommand: ({ name, handler }) => { commands[name] = handler; } }, { cwd, session: { sessionId: 'session-1' }, emitEvent: (name, { prompt }) => { assert.equal(name, 'steer_message'); steered.push(prompt); } });
   const message = (role, text) => ({ role, content: [{ type: 'text', text }] });
   let messages = [];
   let calls = 0;
@@ -59,7 +60,7 @@ function createSession(t, { files = FILES, env = {} } = {}) {
     return answer;
   };
   const session = {
-    cwd, stateDir, steered,
+    cwd, stateDir, steered, commands,
     told: () => JSON.stringify(messages),
     compact: () => { messages = [message('user', 'Summary of the work.')]; },
     async prompt(text = 'Do it.', agent) {
@@ -160,6 +161,23 @@ describe('Cline plugin', () => {
     await session.prompt(session.steered[0]);
     await session.end();
     assert.equal(session.steered.length, 1, 'the same state is held once');
+  });
+
+  it('gives a typed build command its skill and holds the finish', async (t) => {
+    const session = createSession(t, { env: { CLINE_MODULATOR_ROLE: '' } });
+    const [typed, skill] = session.commands['modulator-build']('spec.md').submitPrompt.split(/\n\n(.*)/s);
+    assert.equal(typed, '/modulator-build spec.md');
+    assert.ok((await session.prompt(typed)).includes(skill));
+    await session.edit('src/app.ts', BAD);
+    assert.equal((await session.submit()).skip, true);
+  });
+
+  it('does not add the skill again to the prompt of a build command', async (t) => {
+    const session = createSession(t, { env: { CLINE_MODULATOR_ROLE: '' } });
+    const { submitPrompt } = session.commands['modulator-build']('spec.md');
+    assert.ok(!(await session.prompt(submitPrompt))?.includes(submitPrompt.split('\n\n')[1]));
+    await session.edit('src/app.ts', BAD);
+    assert.equal((await session.submit()).skip, true);
   });
 
   it('tells the model the project facts once, and again after a compaction', async (t) => {

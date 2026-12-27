@@ -5,6 +5,7 @@
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { clineCommands, skillFor } from './commands.mjs';
 import { readClineToolEvents } from './observations.mjs';
 
 const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
@@ -115,7 +116,7 @@ export function createClinePlugin() {
       if (held) return withWaiting();
       // This event cannot stop the prompt. When the settings are wrong, every tool call is refused with the same reason.
       const { text, block } = await send('UserPromptSubmit', { prompt }, snapshot, deadline);
-      return withWaiting(block ?? text);
+      return withWaiting([skillFor(prompt), block ?? text].filter(Boolean).join('\n\n'));
     },
 
     /** Cline compacts the messages of a request and has no event for it. */
@@ -153,7 +154,11 @@ export function createClinePlugin() {
       ctx.emitEvent?.('steer_message', { prompt: block });
     },
   };
-  return { name: 'modulator', manifest: { capabilities: ['hooks'] }, setup: (_, context) => { ctx = context; }, hooks };
+  function setup(api, context) {
+    ctx = context;
+    for (const command of clineCommands()) api.registerCommand?.(command);
+  }
+  return { name: 'modulator', manifest: { capabilities: ['hooks', 'commands'] }, setup, hooks };
 }
 
 export const modulator = createClinePlugin();
