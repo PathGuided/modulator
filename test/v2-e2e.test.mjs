@@ -2256,16 +2256,16 @@ test('second look: the command-line flag replaces the environment', async t => {
   assert.deepEqual([reviews.length, looks.length], [1, 0], 'an empty flag turns it off');
 });
 
-for (const [name, reviewers] of [
-  ['exits with an error', { look: { exit: 3 } }],
-  ['answers with prose', { look: { reply: 'Everything looks fine.' } }],
-  ['names nothing', { look: { reply: { requirements: [] } } }],
+for (const [name, reviewers, expectedWarnings] of [
+  ['exits with an error', { look: { exit: 3 } }, 1],
+  ['answers with prose', { look: { reply: 'Everything looks fine.' } }, 1],
+  ['names nothing (abstains cleanly)', { look: { reply: { requirements: [] } } }, 0],
 ]) {
   test(`second look: a model that ${name} does not hold the build`, async t => {
     const { run, looks, finishes } = await buildWithLook(t, { reviewers, responses: [addRoute, complete()] });
     assert.equal(looks.length, 1);
     assert.equal(finishes[0].details.ok, true, finishes[0].firstText);
-    assert.equal(lookWarnings(run).length, 1);
+    assert.equal(lookWarnings(run).length, expectedWarnings);
   });
 }
 

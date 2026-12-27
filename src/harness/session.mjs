@@ -349,7 +349,7 @@ export async function runSession({
         });
       secondLookRecord = record;
       log({ type: 'second_look', timestamp: now(), ...record });
-      if (!message) onWarning(`Second look ${record.status}: ${record.reason ?? record.error}`);
+      if (!message && record.status !== 'abstained') onWarning(`Second look ${record.status}: ${record.reason ?? record.error}`);
       if (cancelled()) return null;
       if (message) return reopen(message);
     }
