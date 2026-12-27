@@ -1,0 +1,239 @@
+{
+  "planHash": "cace9d18ce751d044507b6086ca746295777faf10228676b56f204c374cb5a76",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "signal",
+      "marks": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFPPPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFPPPPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "window",
+      "marks": "FFFFFFFFFFFFFFFFFFFFFFPFPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFFFFPFPFFPFFFFFFFFFFFFFFFFFFFFFFFFFFPPFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFPPPPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "six",
+      "marks": "PPPPPPPPFPPPFPPPPFPPFPPFPPFPPFPPPFPPPPFPPPFPPFFFPPFPPFPFPFPFPFPPPFPPPPPFPFPFPFPFPPPFFFPFPFPFPPFPPFPPPPFPPPPFPPFPPFPPPFPPFPPPFPPPPPPPPFPPFPPFPPFPPFPPPFPPPFPFPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPFPPPFPFPPPPPFPFPFPPFPFPPPFPFPPFPPPPPPFPPPPPPPPPPPPPPPPFPPPFPPPPPFPFPPPPPPPFPPPFPPPPFPPPPPPPPPPFPPPPPPPPPPPPFPPFPFPPFPFPPPPFPPPPPPFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "distance",
+      "marks": "PPPPPPPPFPPPFPPPPFPPFPPFPPFPPFPPPFPPPPFPPPFPPFFFPPFPPFPFPFPFPFPPPFPPPPPFPFPFPFPFPPPFFFPFPFPFPPFPPFPPPPFPPPPFPPFPPFPPPFPPFPPPFPPPPPPPPFPPFPPFPPFPPFPPPFPPPFPFPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPFPPPFPFPPPPPFPFPFPPFPFPPPFPFPPFPPPPPPFPPPPPPPPPPPPPPPPFPPPFPPPPPFPFPPPPPPPFPPPFPPPPFPPPPPPPPPPFPPPPPPPPPPPPFPPFPFPPFPFPPPPFPPPPPPFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "exact",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFFPPPPPPPFPPPFPPPPPPPPPPPPPFPPPFPPPPPPFFPPPFPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPFPPPPPPPFPPPPPPFPPPFPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPFPPPPFPPPPFPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "hybrid",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPFPPPPPPPPFPPPPPPPPPPPPPPFPPPPPPPPPPPPPFPFPFPFPPPFPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPFPPPPPPFPPPFPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPFPPPPFPPPPFPPPPFPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "all": {
+    "n": 327,
+    "signal": {"first": 10, "visible": 268, "bytes": 83919},
+    "window": {"first": 16, "visible": 266, "bytes": 43098},
+    "six": {"first": 250, "visible": 307, "bytes": 42708},
+    "distance": {"first": 250, "visible": 319, "bytes": 66502},
+    "exact": {"first": 304, "visible": 326, "bytes": 66516},
+    "hybrid": {"first": 306, "visible": 327, "bytes": 66599},
+    "gains": 57,
+    "losses": 1,
+    "dropped": 0,
+    "recovered": 8
+  },
+  "byKind": {
+    "repeat": {
+      "n": 153,
+      "signal": {"first": 5, "visible": 134, "bytes": 37044},
+      "window": {"first": 7, "visible": 144, "bytes": 19237},
+      "six": {"first": 153, "visible": 153, "bytes": 18773},
+      "distance": {"first": 153, "visible": 153, "bytes": 30191},
+      "exact": {"first": 153, "visible": 153, "bytes": 30191},
+      "hybrid": {"first": 153, "visible": 153, "bytes": 30216},
+      "gains": 0,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "camel": {
+      "n": 68,
+      "signal": {"first": 2, "visible": 54, "bytes": 18157},
+      "window": {"first": 2, "visible": 29, "bytes": 9436},
+      "six": {"first": 12, "visible": 52, "bytes": 9125},
+      "distance": {"first": 12, "visible": 61, "bytes": 14149},
+      "exact": {"first": 66, "visible": 68, "bytes": 14163},
+      "hybrid": {"first": 59, "visible": 68, "bytes": 14247},
+      "gains": 47,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 7
+    },
+    "extra": {
+      "n": 68,
+      "signal": {"first": 2, "visible": 54, "bytes": 18157},
+      "window": {"first": 6, "visible": 56, "bytes": 9165},
+      "six": {"first": 65, "visible": 68, "bytes": 9824},
+      "distance": {"first": 65, "visible": 68, "bytes": 14441},
+      "exact": {"first": 65, "visible": 68, "bytes": 14441},
+      "hybrid": {"first": 68, "visible": 68, "bytes": 14385},
+      "gains": 3,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "short": {
+      "n": 38,
+      "signal": {"first": 1, "visible": 26, "bytes": 10561},
+      "window": {"first": 1, "visible": 37, "bytes": 5260},
+      "six": {"first": 20, "visible": 34, "bytes": 4986},
+      "distance": {"first": 20, "visible": 37, "bytes": 7721},
+      "exact": {"first": 20, "visible": 37, "bytes": 7721},
+      "hybrid": {"first": 26, "visible": 38, "bytes": 7751},
+      "gains": 7,
+      "losses": 1,
+      "dropped": 0,
+      "recovered": 1
+    }
+  },
+  "byProject": {
+    "g1": {
+      "n": 122,
+      "signal": {"first": 3, "visible": 63, "bytes": 37590},
+      "window": {"first": 6, "visible": 93, "bytes": 17336},
+      "six": {"first": 83, "visible": 111, "bytes": 17708},
+      "distance": {"first": 83, "visible": 114, "bytes": 20173},
+      "exact": {"first": 112, "visible": 121, "bytes": 20187},
+      "hybrid": {"first": 112, "visible": 122, "bytes": 20270},
+      "gains": 30,
+      "losses": 1,
+      "dropped": 0,
+      "recovered": 8
+    },
+    "p1": {
+      "n": 56,
+      "signal": {"first": 2, "visible": 56, "bytes": 12061},
+      "window": {"first": 4, "visible": 41, "bytes": 6970},
+      "six": {"first": 46, "visible": 52, "bytes": 6699},
+      "distance": {"first": 46, "visible": 56, "bytes": 12061},
+      "exact": {"first": 54, "visible": 56, "bytes": 12061},
+      "hybrid": {"first": 55, "visible": 56, "bytes": 12061},
+      "gains": 9,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "p2": {
+      "n": 47,
+      "signal": {"first": 1, "visible": 47, "bytes": 11417},
+      "window": {"first": 2, "visible": 37, "bytes": 6748},
+      "six": {"first": 35, "visible": 45, "bytes": 6409},
+      "distance": {"first": 35, "visible": 47, "bytes": 11417},
+      "exact": {"first": 42, "visible": 47, "bytes": 11417},
+      "hybrid": {"first": 43, "visible": 47, "bytes": 11417},
+      "gains": 8,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "r2": {
+      "n": 55,
+      "signal": {"first": 4, "visible": 55, "bytes": 11714},
+      "window": {"first": 4, "visible": 51, "bytes": 6484},
+      "six": {"first": 47, "visible": 53, "bytes": 6283},
+      "distance": {"first": 47, "visible": 55, "bytes": 11714},
+      "exact": {"first": 53, "visible": 55, "bytes": 11714},
+      "hybrid": {"first": 54, "visible": 55, "bytes": 11714},
+      "gains": 7,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "r1": {
+      "n": 11,
+      "signal": {"first": 0, "visible": 11, "bytes": 2783},
+      "window": {"first": 0, "visible": 10, "bytes": 1237},
+      "six": {"first": 10, "visible": 11, "bytes": 1238},
+      "distance": {"first": 10, "visible": 11, "bytes": 2783},
+      "exact": {"first": 10, "visible": 11, "bytes": 2783},
+      "hybrid": {"first": 10, "visible": 11, "bytes": 2783},
+      "gains": 0,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "g2": {
+      "n": 26,
+      "signal": {"first": 0, "visible": 26, "bytes": 7124},
+      "window": {"first": 0, "visible": 24, "bytes": 3281},
+      "six": {"first": 20, "visible": 25, "bytes": 3367},
+      "distance": {"first": 20, "visible": 26, "bytes": 7124},
+      "exact": {"first": 23, "visible": 26, "bytes": 7124},
+      "hybrid": {"first": 22, "visible": 26, "bytes": 7124},
+      "gains": 2,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    },
+    "g3": {
+      "n": 10,
+      "signal": {"first": 0, "visible": 10, "bytes": 1230},
+      "window": {"first": 0, "visible": 10, "bytes": 1042},
+      "six": {"first": 9, "visible": 10, "bytes": 1004},
+      "distance": {"first": 9, "visible": 10, "bytes": 1230},
+      "exact": {"first": 10, "visible": 10, "bytes": 1230},
+      "hybrid": {"first": 10, "visible": 10, "bytes": 1230},
+      "gains": 1,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    }
+  },
+  "bySize": {
+    "large": {
+      "n": 90,
+      "signal": {"first": 0, "visible": 31, "bytes": 30870},
+      "window": {"first": 3, "visible": 66, "bytes": 13045},
+      "six": {"first": 60, "visible": 82, "bytes": 13453},
+      "distance": {"first": 60, "visible": 82, "bytes": 13453},
+      "exact": {"first": 81, "visible": 89, "bytes": 13467},
+      "hybrid": {"first": 81, "visible": 90, "bytes": 13550},
+      "gains": 22,
+      "losses": 1,
+      "dropped": 0,
+      "recovered": 8
+    },
+    "small": {
+      "n": 237,
+      "signal": {"first": 10, "visible": 237, "bytes": 53049},
+      "window": {"first": 13, "visible": 200, "bytes": 30053},
+      "six": {"first": 190, "visible": 225, "bytes": 29255},
+      "distance": {"first": 190, "visible": 237, "bytes": 53049},
+      "exact": {"first": 223, "visible": 237, "bytes": 53049},
+      "hybrid": {"first": 225, "visible": 237, "bytes": 53049},
+      "gains": 35,
+      "losses": 0,
+      "dropped": 0,
+      "recovered": 0
+    }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. One distance winner fell to second. All 327 targets remained visible.",
+      "next": "Advance to a navigation screen comparing both word-aware rules. Measure incorrect opens and successful recovery."
+    }
+  },
+  "finding": "Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. One distance winner fell to second. All 327 targets remained visible.",
+  "next": "Advance to a navigation screen comparing both word-aware rules. Measure incorrect opens and successful recovery."
+}
