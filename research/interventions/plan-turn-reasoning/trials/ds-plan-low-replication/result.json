@@ -1,0 +1,10 @@
+{
+  "planHash": "e506a2b309ffe2e3b3c187b84b61dcea34b05f9f133d20220d8000df7a78b8fb",
+  "date": "2026-12-27",
+  "decision": "incomplete",
+  "knownUsd": 1.613379,
+  "unknownCharges": 0,
+  "completed": 17,
+  "finding": "The operator stopped the trial after 17 of 36 sessions, about 3.5 hours in, because the remaining sessions needed another 3 to 4 hours. Four sessions in progress were stopped and 15 never started. With at most 6 attempts per arm against the 12 the rule requires, the rule cannot be applied, and no grades enter this record. Known charges are $1.387391 recorded by scripts/ab.mjs for the 17 finished sessions and $0.226 billed by OpenRouter for the 4 stopped ones, which had not reached their self-review; there are no unknown charges. The end-of-build self-review accounted for $0.592867 (43%) of the cost of the finished sessions. Every build response (843 across the 21 sessions) was looked up on OpenRouter and came from Pareto Inference. Self-review responses go through the same pinned route but are not in the session traces and were not looked up. Pi on the trial machine was reinstalled as 1.12.0 at 09:27 during the run; the plan names Pi 1.10.0, so later sessions may have used a different Pi version. The runner also ran four sessions at once, not the three the plan names.",
+  "next": "To decide the schedule, register a new prospective plan rather than resuming this one, and measure the self-review separately from the build, since it is a large share of the cost and neither reasoning arm changes it."
+}

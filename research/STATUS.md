@@ -19,8 +19,8 @@
 | Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **590** | 143 offline · 195 decision · 221 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$56.53** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **591** | 143 offline · 195 decision · 222 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$58.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (187)
 
@@ -58,7 +58,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [linker-builder](interventions/linker-builder/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both builders passed 4/6 with stock notes and 6/6 with guarded notes. |
 | [liskov-return-shape-consumer-guard](interventions/liskov-return-shape-consumer-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Liskov Return-Record Width-Subtyping Consumer Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-heade… |
 | [missing-path-alias-and-stem-resolver](interventions/missing-path-alias-and-stem-resolver/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: hold | 2026-12-27 | In multifile-triggered-enoent-alias-stem-recovery across 30 paired 18-file monorepo repairs per arm (90 episodes, $0.0161 total), the simulated dirna… |
-| [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
+| [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 2 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
 | [read-revalidation](interventions/read-revalidation/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both models passed all eight tagged builds. |
 | [repair-history](interventions/repair-history/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: hold | 2026-12-27 | Inline evidence gained three repairs on DeepSeek and none on Mistral. |
 | [resume-boundary](interventions/resume-boundary/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-27 | The file list recovered two of four first-turn field losses across two schemas. |
