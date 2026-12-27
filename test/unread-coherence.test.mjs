@@ -260,3 +260,59 @@ test('C++ peers cover declared and conventionally named members of one type', ()
     'void Queue::Add(int n) { this->m_total += *m_total + n; } — mutates: m_total',
   ]);
 });
+
+test('unread peers belong to the same qualified type as the edit', () => {
+  const cases = [
+    ['src/Queue.php', [
+      '<?php', 'namespace A;', 'class Queue {',
+      '  function read() {', '    return $this->head;', '  }',
+      ...OWNED_PAD, '  function reset() { $this->head = 0; }', '}',
+      'namespace B;', 'class Queue {',
+      '  function unrelated() { $this->head = 0; }', '}',
+    ], '    return $this->head;', '    return $this->head + 1;', 'function reset() { $this->head = 0; } — mutates: $this->head'],
+    ['src/Queue.cs', [
+      'namespace A {', 'class Queue {', '  int head;',
+      '  int Read() {', '    return head;', '  }',
+      ...OWNED_PAD, '  void Reset() { head = 0; }', '}', '}',
+      'namespace B {', 'class Queue {', '  int head;',
+      '  void Unrelated() { head = 0; }', '}', '}',
+    ], '    return head;', '    return head + 1;', 'void Reset() { head = 0; } — mutates: head'],
+    ['src/queue.cpp', [
+      'namespace A {', 'class Queue {', '  int head;',
+      '  int Read() {', '    return head;', '  }',
+      '  void Reset();', '};', '}', ...OWNED_PAD,
+      'void A::Queue::Reset() { head = 0; }',
+      'namespace B {', 'void Queue::Unrelated() { this->head = 0; }', '}',
+    ], '    return head;', '    return head + 1;', 'void A::Queue::Reset() { head = 0; } — mutates: head'],
+  ];
+  for (const [path, lines, from, to, writer] of cases) {
+    assert.deepEqual(ownedPeers(path, lines, from, to), [writer], path);
+  }
+});
+
+test('PHP property names can match methods and only __construct names the constructor', () => {
+  const lines = [
+    '<?php', 'class Queue {', '  private $state;',
+    '  function read() {', '    return $this->state;', '  }',
+    ...OWNED_PAD,
+    '  function __Construct() { $this->state = 0; }',
+    '  function Queue() { $this->state = 1; }',
+    '  function state() { $this->state = 2; }',
+    '}',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.php', lines, '    return $this->state;', '    return $this->state + 1;'), [
+    'function Queue() { $this->state = 1; } — mutates: $this->state',
+    'function state() { $this->state = 2; } — mutates: $this->state',
+  ]);
+});
+
+test('C# finds fields before the final declarator and lists ordinary __construct methods', () => {
+  const lines = [
+    'class Queue {', '  int head, tail;',
+    '  int Read() {', '    return head;', '  }',
+    ...OWNED_PAD, '  void __construct() { head = 0; }', '}',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.cs', lines, '    return head;', '    return head + 1;'), [
+    'void __construct() { head = 0; } — mutates: head',
+  ]);
+});

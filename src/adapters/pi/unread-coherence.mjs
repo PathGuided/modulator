@@ -401,14 +401,86 @@ function typeBodies(kind, tokens, mate) {
   return types;
 }
 
+function qualifiedName(parent, name) {
+  return parent ? `${parent}::${name}` : name;
+}
+
+function typedScopes(kind, tokens, mate, types) {
+  const at = (i) => tokens[i]?.t ?? '';
+  const scopes = new Map(types.map((type) => [type.open, type]));
+  const namespaceSeparator = { cpp: '::', cs: '.', php: '\\' }[kind];
+  const around = [];
+  const scopeAt = [];
+  let fileNamespace = '';
+  for (let i = 0; i < tokens.length; i += 1) {
+    while (around.length && around.at(-1).close < i) around.pop();
+    const parent = around.at(-1);
+    if (at(i) === 'namespace' && !parent?.type && at(i - 1) !== 'using') {
+      const parts = [];
+      let j = i + 1;
+      while (NAME.test(at(j))) {
+        parts.push(at(j++));
+        if (at(j) !== namespaceSeparator) break;
+        j += 1;
+      }
+      const name = kind === 'cpp' && !parts.length ? '<anonymous>' : parts.join('::');
+      if (at(j) === '{') {
+        scopes.set(j, { namespace: qualifiedName(parent?.namespace ?? fileNamespace, name), close: mate[j] ?? tokens.length });
+      } else if (at(j) === ';' && kind !== 'cpp') {
+        fileNamespace = name;
+      }
+    }
+    const scope = scopes.get(i);
+    if (scope) {
+      if (scope.name) {
+        scope.namespace = parent?.namespace ?? fileNamespace;
+        const name = scope.name === 'class' ? `class@${i}` : scope.name;
+        scope.type = qualifiedName(parent?.type ?? scope.namespace, name);
+      }
+      around.push(scope);
+    }
+    scopeAt[i] = around.at(-1) ?? fileNamespace;
+  }
+  return scopeAt;
+}
+
+// Resolve out-of-line C++ methods to the same qualified identity as inline methods.
+function cppOwner(tokens, end, namespace, knownTypes) {
+  const at = (i) => tokens[i]?.t ?? '';
+  const parts = [];
+  for (let i = end; i >= 0;) {
+    if (at(i) === '>') {
+      let depth = 1;
+      while (i > 0 && depth) {
+        i -= 1;
+        depth += at(i) === '>' ? 1 : at(i) === '<' ? -1 : 0;
+      }
+      i -= 1;
+    }
+    if (!NAME.test(at(i))) break;
+    parts.unshift(at(i));
+    if (at(i - 1) !== '::') break;
+    i -= 2;
+  }
+  const name = parts.join('::');
+  const local = qualifiedName(namespace, name);
+  let candidate = local;
+  for (let parent = namespace; parent;) {
+    if (knownTypes.has(candidate)) return candidate;
+    parent = parent.slice(0, Math.max(0, parent.lastIndexOf('::')));
+    candidate = qualifiedName(parent, name);
+  }
+  return knownTypes.has(name) ? name : local;
+}
+
 // The methods of each type, and into `fieldDecls` the fields that types declare in this file.
 function typedMethods(kind, decls, tokens, mate, first, fieldDecls) {
   const at = (i) => tokens[i]?.t ?? '';
   const methods = [];
   const types = typeBodies(kind, tokens, mate);
-  for (const type of types) declaredFields(kind, type.name, tokens, mate, type.open, fieldDecls);
-  const around = []; // the types around the declaration being read
-  let next = 0;
+  const scopeAt = typedScopes(kind, tokens, mate, types);
+  const knownTypes = new Set(types.map(({ type }) => type));
+  for (const type of types) declaredFields(kind, type.type, tokens, mate, type.open, fieldDecls);
   for (const decl of decls) {
     // The name stands in the header, outside any brackets.
     let i = first[decl.startLine] ?? tokens.length;
@@ -416,21 +488,15 @@ function typedMethods(kind, decls, tokens, mate, first, fieldDecls) {
       i = (at(i) === '(' || at(i) === '[' ? mate[i] ?? tokens.length : i) + 1;
     }
     if (at(i) !== decl.name) continue;
-    while (next < types.length && types[next].open < i) around.push(types[next++]);
-    while (around.length && around.at(-1).close < i) around.pop();
-    let type = around.at(-1)?.name;
+    const scope = scopeAt[i];
+    let type = scope?.type;
     if (kind === 'cpp' && at(i - 1) === '::') {
-      let q = i - 2;
-      if (at(q) === '>') {
-        for (let depth = 0; q > 0; q -= 1) {
-          depth += at(q) === '>' ? 1 : at(q) === '<' ? -1 : 0;
-          if (!depth) break;
-        }
-        q -= 1;
-      }
-      type = at(q);
+      const namespace = typeof scope === 'string' ? scope : scope.namespace;
+      type = cppOwner(tokens, i - 2, namespace, knownTypes);
     }
-    if (type) methods.push({ ...decl, type, ctor: decl.name === type || decl.name === '__construct' });
+    if (!type) continue;
+    const ctor = kind === 'php' ? /^__construct$/i.test(decl.name) : decl.name === type.split('::').at(-1);
+    methods.push({ ...decl, type, ctor });
   }
   return methods;
 }
@@ -441,6 +507,7 @@ function declaredFields(kind, type, tokens, mate, open, fieldDecls) {
   const end = mate[open] ?? tokens.length;
   let no = false; // the statement cannot declare a field
   let value = false; // past its `=`
+  let angles = 0; // generic arguments in the declaration
   let time = false; // its type answers changes with a new value
   const add = (i) => {
     const name = at(i).replace(/^\$/, '');
@@ -449,7 +516,7 @@ function declaredFields(kind, type, tokens, mate, open, fieldDecls) {
   for (let i = open + 1; i < end; i += 1) {
     const t = at(i);
     if (t === '(' || t === '[') {
-      no ||= t === '(';
+      no ||= t === '(' && !value;
       i = mate[i] ?? end;
     } else if (kind === 'php') {
       if (t === '{') i = mate[i] ?? end;
@@ -457,6 +524,14 @@ function declaredFields(kind, type, tokens, mate, open, fieldDecls) {
     } else if (t === ';') {
       if (!no && !value) add(i - 1);
       no = value = time = false;
+      angles = 0;
+    } else if (t === '<' && !value) {
+      angles += 1;
+    } else if (t === '>' && angles) {
+      angles -= 1;
+    } else if (t === ',' && !angles && !no && NAME.test(at(i + 1)) && /^[=;,]$/.test(at(i + 2))) {
+      if (!value) add(i - 1);
+      value = false;
     } else if (t === '{') {
       const close = mate[i] ?? end;
       if (value) i = close;
@@ -587,7 +662,7 @@ function scanState(ext, prevContent, nextContent, readMask) {
       const [nameAt, field, label] = access;
       const key = `${type}.${field}`;
       // Not a field: a type assertion, a call or a method value such as `r.handle`.
-      if (!NAME.test(field) || at(nameAt + 1) === '(' || methodKeys.has(key)) continue;
+      if (!NAME.test(field) || at(nameAt + 1) === '(' || (kind !== 'php' && methodKeys.has(key))) continue;
       // Step over `[k]`, `.g` and further assignment targets (`r.a, err =`) to what acts on the field.
       let k = nameAt + 1;
       let listed = false;
