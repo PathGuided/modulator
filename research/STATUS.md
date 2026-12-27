@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **246** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 103 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **247** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 104 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 111 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **390** | 46 offline · 180 decision · 133 build · 0 holdout · 31 notes |
+| **Total logged trials** | **392** | 47 offline · 181 decision · 133 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.26** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (103)
+## Advancing / Showing Promise (104)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -68,6 +68,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [gotoh-affine-gap-alignment](interventions/gotoh-affine-gap-alignment/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 global, local, dovetail, glocal, banded, asymmetric, spliced-intron, quality-weighted, and piecewise-concave affine-gap alignment evaluatio… |
 | [hdr-subbucket-percentile-histogram](interventions/hdr-subbucket-percentile-histogram/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate streaming percentile passes across 30 cells/arm: 11/30 direct (quantiles 14/30, merge/mem 13/30), 13/30 streaming-quantile-telemetry… |
 | [iterative-binary-lifting-lca](interventions/iterative-binary-lifting-lca/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Across 30 deep-tree LCA, vertex/edge path-monoid, asymmetric corridor, and dynamic virtual-root/Steiner evaluations, stack-safe iterative BFS + binar… |
+| [missing-read-neighbors](interventions/missing-read-neighbors/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deterministic: advance; Mistral 5 Nano: hold | 2026-12-27 | The active harness gave no target in 18 stock reminders. |
 | [mvcc-snapshot-visibility-vacuum](interventions/mvcc-snapshot-visibility-vacuum/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate MVCC storage passes across 30 cells/arm: 5/30 direct (write-conflict 17/30, vacuum 14/30), 5/30 mvcc-snapshot-isolation-advice (writ… |
 | [myers-ses-edit-graph](interventions/myers-ses-edit-graph/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete script and cost checks) scored 28/30 for Myers, 19/30 direct and 16/30 with advice. |
 | [page-cusum-sequential-changepoint](interventions/page-cusum-sequential-changepoint/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete alarm and onset checks) scored 30/30 with CUSUM, 7/30 direct and 12/30 with advice. |
