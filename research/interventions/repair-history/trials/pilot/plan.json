@@ -1,0 +1,40 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Transaction recovery using before images",
+  "mechanism": "At repair, offer access to a working-tree line preserved at build entry either as a read-only tool or an inline excerpt. Leave actual edits to the builder.",
+  "trigger": "Blocking finding, same file and line as the single local substitution measured against HEAD at entry, now equal to its unique committed line and no remaining copy of the old line. Only small preauthorized plain synthetic files.",
+  "hypothesis": "When no copy remains in the index or previous reads, retained state may permit an exact repair. Staged values may already be recoverable. A false finding could prompt an unwanted restoration.",
+  "arms": {
+    "stock": "Ordinary repair with Git diff and index tools.",
+    "inline": "Append just the earlier line, path and line number to the repair request.",
+    "ask": "Offer read_entry(path,line) on matching review findings. Return the same fact only when requested."
+  },
+  "primary": [
+    "stock",
+    "inline"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "dispatch",
+    "statements"
+  ],
+  "seed": 814232,
+  "repeats": 1,
+  "budgetUsd": 0.4,
+  "settings": "Serial active Pi build, scripted writes then smoke and first review, paid repair, scripted pass on resubmission. OpenRouter only with allow_fallbacks false. DeepSeek low pareto-inference/fp8 verify Pareto Inference. Mistral low mistral/contributor verify Mistral. Verify model on each call. Temperature 0, 16384 tokens per response. No session time or turn limit. Three consecutive batches entirely of forbidden Bash requests are I.",
+  "source": "Two independent three-file migrations plus smoke tests for calibration only. Dispatch local value is staged and recoverable via git diff. Statements value existed only in working tree. Both lost by scripted overwrites, both require correcting a dependent second file. No prior model read of either original.",
+  "outcome": "Pass only for exact final state ignoring JSON whitespace with a fresh post-edit smoke success, reviewed completion and no collateral files. F other completed attempts including blocked. C response length. I unusable response. Record restoration, peer, evidence delivery, requests, time and dollars from first repair request.",
+  "decision": "Hold calibration. Per route require clean PF results in all arms and stock PF (staged success and unstaged failure). A qualifying treatment must produce PP with delivery on the unstaged job and no more than 1.5x stock cost per pass. Compare qualifying variants on disjoint tasks including false alarms. Assess value of retained state separately from model competence.",
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  },
+  "limits": "No live reviewer, unknown natural event rate. No recovery possible from ordinary Git for the unstaged setting. Artificial losses measure conditional recoverability, not frequency or intent. Secrets, arbitrary files and ambiguous histories excluded."
+}
