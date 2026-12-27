@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-27",
+  "results": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "raw",
+      "mark": "F",
+      "errorsRemaining": 12,
+      "filesModified": 2,
+      "rootCauseAddressed": true,
+      "symptomaticPatch": true,
+      "usd": 0.000088659,
+      "cutoff": false
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "collapsed",
+      "mark": "F",
+      "errorsRemaining": 10,
+      "filesModified": 2,
+      "rootCauseAddressed": true,
+      "symptomaticPatch": false,
+      "usd": 0.0001519165,
+      "cutoff": false
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "raw",
+      "mark": "F",
+      "errorsRemaining": 8,
+      "filesModified": 1,
+      "rootCauseAddressed": true,
+      "symptomaticPatch": false,
+      "usd": 0.002140002,
+      "cutoff": false
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "collapsed",
+      "mark": "C",
+      "errorsRemaining": 6,
+      "filesModified": 0,
+      "rootCauseAddressed": false,
+      "symptomaticPatch": false,
+      "usd": 0.0052861563,
+      "cutoff": true
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "raw",
+      "mark": "F",
+      "errorsRemaining": 6,
+      "filesModified": 0,
+      "rootCauseAddressed": false,
+      "symptomaticPatch": false,
+      "usd": 0.000026526,
+      "cutoff": false
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "collapsed",
+      "mark": "F",
+      "errorsRemaining": 6,
+      "filesModified": 0,
+      "rootCauseAddressed": false,
+      "symptomaticPatch": false,
+      "usd": 0.000043368,
+      "cutoff": false
+    }
+  ],
+  "totalUsd": 0.0077366278
+}

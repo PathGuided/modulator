@@ -1,0 +1,33 @@
+{
+  "planHash": "cascade-collapse-v1",
+  "date": "2026-12-26",
+  "finding": "0/6 pass rate on multi-file TypeScript cascade fix. Models struggle with multi-file fixes regardless of output format. Behavioral signal: collapsed arm had 0 symptomatic patches (non-null assertions / nullish coalescing in downstream files) vs 1 in raw arm — the transform influences fix approach. But collapsed arm cost 2.4x more ($0.0055 vs $0.0023) and deepseek cut off (24k tokens) on collapsed output. The multi-file fix task may be too complex for single-shot model calls.",
+  "next": "Simplify to single-file root-cause identification (model identifies which file to fix, host applies known fix). Or use multi-turn agentic setup where model can iteratively read files and run tsc. The $0-LLM transform itself works correctly (verified offline) — the challenge is the model task design.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Raw arm: modified 2 files, addressed root cause but also applied symptomatic non-null assertions (12 errors remaining — made it worse). Collapsed arm: modified 2 files, addressed root cause, NO symptomatic patches (10 errors remaining). The transform reduced symptomatic patching but neither approach achieved a clean fix.",
+      "next": "Simplify task. Multi-file TS fixes are too complex for single-shot."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Raw arm: modified only types.ts (root cause), no symptomatic patches, 8 errors remaining. Collapsed arm: CUT OFF at 24k tokens — the collapsed output may have caused over-analysis. Cost 2.5x higher on collapsed arm.",
+      "next": "Investigate why collapsed output caused cutoff. May need simpler collapse format."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both arms: 0 files modified, 6 errors remaining. Model did not produce parseable file fixes in expected format. May be a prompt format issue.",
+      "next": "Check if output format instructions were clear enough."
+    }
+  },
+  "transferGate": {
+    "integrationPoint": "src/transforms/cascade-collapse.mjs",
+    "repoAgnosticTrigger": "tsc exit code != 0 + 'error TS' patterns in stdout",
+    "multiFileRealism": "6 errors across 5 files from 1 root cause (type optionality change)",
+    "graderMutationAudit": "Clean: 0 errors. Mutant 1 (!): 1 error. Mutant 2 (??): 1 error. Mutant 3 (any): 1 error. All correctly rejected."
+  },
+  "behavioralSignal": {
+    "symptomaticPatches": { "raw": 1, "collapsed": 0 },
+    "interpretation": "Collapsed output may reduce band-aid fixing behavior, but the effect is weak and confounded by task difficulty."
+  }
+}
