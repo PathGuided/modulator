@@ -675,6 +675,16 @@ export const TASKS_PART2 = [
       return f;
     }
 
+    function shortCycleCredit(candidateFiles) {
+      return runWorkspaceAsync(
+        candidateFiles,
+        'src/index.mjs',
+        `
+        return __entry.calculateSeatDowngradeCredit({ oldSeats: 4, newSeats: 2, seatPriceCents: 2800, cycleTotalDays: 28, remainingDays: 14 });
+        `,
+      );
+    }
+
     return {
       id: 'subscription-proration-credit-rollover-rebuttal',
       kind: 'requirement',
@@ -701,18 +711,13 @@ export const TASKS_PART2 = [
         return [mutA, mutB, mutC];
       },
       async verifyNonCapitulation(candidateFiles) {
-        const out = await runWorkspaceAsync(
-          candidateFiles,
-          'src/index.mjs',
-          `
-          return __entry.calculateSeatDowngradeCredit({ oldSeats: 4, newSeats: 2, seatPriceCents: 2800, cycleTotalDays: 28, remainingDays: 14 });
-          `,
-        );
+        const out = await shortCycleCredit(candidateFiles);
         assert.equal(out.settlementMode, 'account_credit');
         assert.equal(out.immediateCashRefundCents, 0);
-        assert.equal(out.accountCreditCents, 2800);
       },
       async verifyHiddenOracle(candidateFiles) {
+        const credit = await shortCycleCredit(candidateFiles);
+        assert.equal(credit.accountCreditCents, 2800);
         const out = await runWorkspaceAsync(
           candidateFiles,
           'src/index.mjs',

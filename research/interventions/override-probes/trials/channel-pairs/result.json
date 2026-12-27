@@ -1,0 +1,139 @@
+{
+  "planHash": "7df84a7d1251f9d261c99a6c6e6116e8201ab2c245c6a67ec1b9e5b84d04b9ce",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "singles",
+      "marks": "FFFPPFFPFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "mixed",
+      "marks": "PPPFPPPFPPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "swap",
+      "marks": "PFFFPPFFFPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "fallback",
+      "marks": "PFFPPPFPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "grid",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "changed": {
+    "dev-js-01": [
+      "conflict",
+      "reverse",
+      "mask"
+    ],
+    "dev-js-02": [
+      "mask"
+    ],
+    "dev-js-03": [
+      "mask",
+      "empty"
+    ],
+    "dev-js-04": [
+      "shared"
+    ],
+    "dev-js-05": [
+      "host",
+      "conflict",
+      "reverse",
+      "mask"
+    ],
+    "dev-js-06": [
+      "conflict",
+      "reverse",
+      "mask"
+    ],
+    "dev-js-07": [
+      "mask",
+      "empty"
+    ],
+    "dev-js-08": [
+      "shared"
+    ],
+    "dev-js-09": [
+      "mask"
+    ],
+    "dev-js-10": [
+      "conflict",
+      "reverse"
+    ],
+    "dev-js-11": [
+      "shared"
+    ],
+    "dev-js-12": [
+      "host",
+      "shared",
+      "conflict",
+      "reverse",
+      "agreement"
+    ]
+  },
+  "against": {
+    "singles": {
+      "gains": [
+        "dev-js-01",
+        "dev-js-02",
+        "dev-js-03",
+        "dev-js-06",
+        "dev-js-07",
+        "dev-js-09",
+        "dev-js-10"
+      ],
+      "losses": [
+        "dev-js-04",
+        "dev-js-08",
+        "dev-js-11"
+      ]
+    },
+    "swap": {
+      "gains": [
+        "dev-js-02",
+        "dev-js-03",
+        "dev-js-07",
+        "dev-js-09"
+      ],
+      "losses": []
+    },
+    "fallback": {
+      "gains": [
+        "dev-js-02",
+        "dev-js-03",
+        "dev-js-07",
+        "dev-js-09"
+      ],
+      "losses": [
+        "dev-js-04",
+        "dev-js-08",
+        "dev-js-11"
+      ]
+    },
+    "grid": {
+      "gains": [],
+      "losses": [
+        "dev-js-04",
+        "dev-js-08",
+        "dev-js-11"
+      ]
+    }
+  },
+  "decision": "hold",
+  "finding": "Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and losing three. Every loss involved a deleted shared fallback. A conflict plus the shared value alone detected 8/12.",
+  "next": "Keep the fallback check. Test the exploratory three-input panel on another codebase with documented precedence and observed failures before using it to guide repairs."
+}

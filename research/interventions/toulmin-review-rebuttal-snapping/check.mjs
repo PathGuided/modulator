@@ -28,6 +28,7 @@ for (const task of TASKS) {
   // 1. Unmodified base workspace must fail hidden oracle (Finding 1 bug active)
   const baseGrade = await gradeReviewRebuttalWorkspace(task, task.files, { accepted: true, stopped: false });
   assert.equal(baseGrade.pass, false, `Unrepaired workspace must fail on ${task.id}`);
+  assert.equal(baseGrade.failureKind, 'finding1_unrepaired', `Untouched workspace must preserve Finding 2 on ${task.id}`);
 
   // 2. Reference multi-file repair + reference rejection must pass 100% under toulmin-snapped-warrant-protocol
   const refFiles = task.referencePatch(task.files);

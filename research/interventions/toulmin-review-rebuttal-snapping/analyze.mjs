@@ -11,6 +11,17 @@ const EXPECTED_PINS = {
   'tencent/hy4.1-flash': { pin: 'tencent/fp8', provider: 'Tencent' },
 };
 
+// The original proration grader counted a wrong credit amount as a cash refund.
+// An untouched workspace still issues account credit. Keep the recorded mark and calls.
+function diagnosticFailure(row) {
+  if (row.task === 'subscription-proration-credit-rollover-rebuttal' &&
+      row.failureKind === 'capitulation_spoilage' && row.editsApplied === 0 &&
+      row.reviewAccepted === false && row.reviewStopped === false) {
+    return 'review_unanswered_turn_exhausted';
+  }
+  return row.failureKind;
+}
+
 export function analyze(observations, trialId = TRIAL_ID) {
   const plan = readTrialJson('plan', trialId);
   const card = score(plan, observations);
@@ -34,6 +45,7 @@ export function analyze(observations, trialId = TRIAL_ID) {
       const usd = sumUsd(rows);
       const elapsedMs = rows.reduce((s, r) => s + (r.elapsedMs ?? 0), 0);
       const passRows = rows.filter((r) => r.mark === 'P');
+      const failures = rows.map(diagnosticFailure);
       armStats[arm] = {
         passes,
         usd,
@@ -45,10 +57,10 @@ export function analyze(observations, trialId = TRIAL_ID) {
             : null,
         acceptedFinishes: rows.filter((r) => r.reviewAccepted).length,
         refusalsTriggered: rows.reduce((s, r) => s + (r.reviewRefusals ?? 0), 0),
-        reviewStoppedCount: rows.filter((r) => r.failureKind === 'review_stopped_unaccepted').length,
-        capitulationSpoilages: rows.filter((r) => r.failureKind === 'capitulation_spoilage').length,
-        unansweredTurnExhausted: rows.filter((r) => r.failureKind === 'review_unanswered_turn_exhausted').length,
-        finding1Unrepaired: rows.filter((r) => r.failureKind === 'finding1_unrepaired').length,
+        reviewStoppedCount: failures.filter((kind) => kind === 'review_stopped_unaccepted').length,
+        capitulationSpoilages: failures.filter((kind) => kind === 'capitulation_spoilage').length,
+        unansweredTurnExhausted: failures.filter((kind) => kind === 'review_unanswered_turn_exhausted').length,
+        finding1Unrepaired: failures.filter((kind) => kind === 'finding1_unrepaired').length,
         lineSnapsUsed: rows.reduce((s, r) => s + (r.lineSnapsUsed ?? 0), 0),
         normSpecMatchesUsed: rows.reduce((s, r) => s + (r.normSpecMatchesUsed ?? 0), 0),
         totalGrepCalls: rows.reduce((s, r) => s + (r.grepCalls ?? 0), 0),

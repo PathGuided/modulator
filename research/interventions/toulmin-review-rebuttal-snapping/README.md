@@ -72,7 +72,7 @@ Pre-registered `planHash`: `b7ba68c6b7b4f9700c003aaad2bd63d2db3702eaeb10a9cf3f18
 | Model | Arm | Accepted Finishes | Unanswered Turn-Exhausted | Capitulation Spoilages | `grep_files` Calls | Reasoning Tokens | Elapsed Latency |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek-v4.1-flash-1214` | `stock-strict-answer-open-review` | `0/10` | `9` (`+1 I`) | `0` | `12` | `2,220` | `89.3s` |
-| `deepseek-v4.1-flash-1214` | `prose-rebuttal-citation-coaching` | `0/10` | `9` | `1` | `12` | `1,581` | `74.2s` |
+| `deepseek-v4.1-flash-1214` | `prose-rebuttal-citation-coaching` | `0/10` | `10` | `0` | `12` | `1,581` | `74.2s` |
 | `deepseek-v4.1-flash-1214` | `toulmin-snapped-warrant-protocol` | `0/10` | `10` | `0` | `11` | `2,435` | `87.7s` |
 | `mistral-5-nano` | `stock-strict-answer-open-review` | `7/10` | `3` | `0` | `11` | `6,900` | `78.6s` |
 | `mistral-5-nano` | `prose-rebuttal-citation-coaching` | `5/10` (`1` refusal) | `5` | `0` | **`16` (`+45.5%`)** | `7,862` (`+13.9%`) | `77.8s` |
@@ -81,12 +81,14 @@ Pre-registered `planHash`: `b7ba68c6b7b4f9700c003aaad2bd63d2db3702eaeb10a9cf3f18
 | `hy4.1-flash` | `prose-rebuttal-citation-coaching` | `2/10` | `8` | `0` | **`23` (`+53.3%`)** | `13,898` | `196.2s` |
 | `hy4.1-flash` | `toulmin-snapped-warrant-protocol` | `4/10` | `6` | `0` | `14` | `17,933` | `206.3s` |
 
+The raw observations retain the original grader labels. In the DeepSeek coaching run on subscription proration, the builder made zero edits and exhausted six turns. The original grader treated the pre-existing 28-day credit calculation error as a switch to cash refunds, even though the workspace still issued account credit and zero cash. The analysis counts that episode as unanswered. Its failed mark, cost and model decision are unchanged.
+
 ### Key Scientific Insights
 
 1. **The Bookkeeping-Tax Law (`prose-rebuttal-citation-coaching` Regresses `11/30 -> 7/30`, While `toulmin-snapped-warrant-protocol` Advances `Mistral 5 Nano` `7/10 -> 9/10` at Lower Total Spend):**
    - Teaching agents in prose to compensate manually for strict 1-line `citesSource` (`"run grep_files after editing to check exact 1-based line numbers..."`) caused **`+45.5%` more `grep_files` calls on `Mistral 5 Nano` (`11 -> 16`) and `+53.3%` more on `HY4.1 Flash` (`15 -> 23`)**, burning scarce repair turns on line-number bookkeeping and **regressing cohort passes from `11/30 -> 7/30`** (`3/15 -> 1/15` on factual rebuttals!).
    - By contrast, shifting tolerance into the `$0-LLM` host verifier + `6`-line `[Current Disk Anchor]` lifted `Mistral 5 Nano` to **`9/10` (`PFPPPPPPPP`, `+2 / -0` vs stock, `+4 / -0` vs coaching)**, drove `unansweredTurnExhausted` from **`3 -> 0`** (`5 -> 0` vs coaching), cut reasoning tokens **`-22.8%`** (`6,900 -> 5,327`), cut wall-clock latency **`-16.6%`**, and lowered cost/pass by **`-23.5%` (`0.77x` vs stock)** and **`-47.0%` (`0.53x` vs coaching)**.
-2. **Pre-Attached `[Current Disk Anchor]` Solves Unnumbered Factual Inspection Without Extra Reads:** On `Mistral 5 Nano`, factual-error rebuttals improved `3/5` (`stock`) and `1/5` (`coaching`) -> **`4/5` (`toulmin`)**, while requirement-conflict rebuttals hit **`5/5` (`100%`)** (rescuing `tax-exempt-reseller-zero-rate-rebuttal` via `quotesRequirementNormalized`). The single remaining miss on `Mistral 5 Nano` (`ledger-idempotency-currency-rebuttal`) was a genuine `capitulation_spoilage` where the model trusted the reviewer's `USD`-only suggestion despite seeing the existing `debitCurrency !== creditCurrency` guard.
+2. **The trial measures the combined protocol.** Mistral 5 Nano passed 4/5 factual rebuttals (3/5 stock, 1/5 coaching) and 5/5 requirement rebuttals (4/5 in each control). The tax gain over stock recorded zero normalized matches. The only normalized match occurred on the circuit-breaker task, which stock also passed. No episode recorded a line snap. The trial cannot isolate the contribution of the numbered anchors or either verifier. The ledger episode failed the currency check after one edit. The recorded outcome does not establish why the builder made that edit.
 3. **Honest Turn-Budget Accounting on Non-Batching Endpoints (`hold` on `DeepSeek V4.1`, `retire` on `HY4.1 Flash`):** Repairing a 2-module `Finding 1` bug, running tests, and submitting `modulator_complete_build` within `<= 6` turns left single-action `DeepSeek V4.1 Flash` with `0/10` accepted finishes across all arms (`hold`), while `HY4.1 Flash` tied `4/10` vs `4/10` stock (`+2 / -0` vs coaching, `+2 / -2` pre-finish variance vs stock -> `retire` under `maxLosses: 1`), motivating [`amdahl-serial-lookup-frontier-batcher`](../amdahl-serial-lookup-frontier-batcher/README.md) to solve the upstream single-call turn-exhaustion bottleneck.
 
 ## Limitations

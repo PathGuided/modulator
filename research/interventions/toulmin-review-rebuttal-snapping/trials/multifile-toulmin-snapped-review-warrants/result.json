@@ -100,8 +100,8 @@
         "acceptedFinishes": 0,
         "refusalsTriggered": 0,
         "reviewStoppedCount": 0,
-        "capitulationSpoilages": 1,
-        "unansweredTurnExhausted": 9,
+        "capitulationSpoilages": 0,
+        "unansweredTurnExhausted": 10,
         "finding1Unrepaired": 0,
         "lineSnapsUsed": 0,
         "normSpecMatchesUsed": 0,
@@ -147,7 +147,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Review-rebuttal passes out of 10 (12-file ESM repos, <=6 turns) were 0 (stock-strict-answer-open-review, 0 stopped, 0 capitulations), 0 (prose-rebuttal-citation-coaching, 0 stopped, 1 capitulations), and 0 (toulmin-snapped-warrant-protocol, 0 stopped, 0 capitulations), at $-0.00001/attempt vs stock.",
+      "finding": "Review-rebuttal passes out of 10 (12-file ESM repos, <=6 turns) were 0 (stock-strict-answer-open-review, 0 stopped, 0 capitulations), 0 (prose-rebuttal-citation-coaching, 0 stopped, 0 capitulations), and 0 (toulmin-snapped-warrant-protocol, 0 stopped, 0 capitulations), at $-0.00001/attempt vs stock.",
       "next": "Hold snapped review-warrant verification on this route pending larger polyglot holdout evaluation."
     },
     "mistralai/mistral-5-nano": {
