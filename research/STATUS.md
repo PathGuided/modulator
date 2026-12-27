@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **284** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 127 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 119 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **286** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 128 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 120 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 23 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **445** | 72 offline · 191 decision · 151 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$53.43** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **447** | 72 offline · 191 decision · 153 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$53.62** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (127)
+## Advancing / Showing Promise (128)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -39,6 +39,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [kalman-joseph-innovation-gate](interventions/kalman-joseph-innovation-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | All three models advanced under the original checks. |
 | [khanna-pierce-diff3-conflict-slice](interventions/khanna-pierce-diff3-conflict-slice/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Compared Stage-1 Git conflict slices with two-way markers and the shipped git-unmerged reminder in 90 episodes. |
 | [kocher-constant-time-branchless](interventions/kocher-constant-time-branchless/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.7%, direct) and 16/30 (53.3%,… |
+| [lexical-scope-edit-disambiguator](interventions/lexical-scope-edit-disambiguator/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | The lexical feedback arm passed 25/30 repairs versus 12/30 with line numbers (+14/-1) and 11/30 with prose (+14/-0). |
 | [linker-builder](interventions/linker-builder/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both builders passed 4/6 with stock notes and 6/6 with guarded notes. |
 | [liskov-return-shape-consumer-guard](interventions/liskov-return-shape-consumer-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Liskov Return-Record Width-Subtyping Consumer Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-heade… |
 | [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
@@ -162,7 +163,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (119)
+## Held / Mixed / Needs Follow-Up (120)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -177,6 +178,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [go-diagnostic-repair](interventions/go-diagnostic-repair/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Neither route qualified. |
 | [line-scoped-edit](interventions/line-scoped-edit/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes completed every task through native edits with no failed operations. |
 | [native-edit-diff](interventions/native-edit-diff/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes repaired the label even with ordinary native text. |
+| [parnas-posthoc-clause-coverage-gate](interventions/parnas-posthoc-clause-coverage-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Stock passed 29/30 builds. |
 | [peterson-gf2-crc-polynomials](interventions/peterson-gf2-crc-polynomials/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/10 on HY4.1 Flash, 6/10 -> 7/10… |
 | [phase-adaptive-reasoning-controller](interventions/phase-adaptive-reasoning-controller/README.md) | build | 3 (0/2/1) | DeepSeek V4.1: hold/retire; Ember 1.1: retire; HY4.1 Flash: hold/retire; Mistral 5 Nano: hold/retire | 2026-12-27 | Across 24 paired multi-file multi-turn sessions per arm (72 total, $0.06316 total spend), static-floor-effort scored 24/24 (100.0%), static-elevated-… |
 | [pipeline-status](interventions/pipeline-status/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes recovered the stale override even without producer status. |

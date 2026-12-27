@@ -1,0 +1,88 @@
+{
+  "planHash": "306cacd7127709d469254690c7f09f31a05f8eaf658c090792fbdc4c8107ccc0",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-no-junior-protocol",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007711,
+      "elapsedMs": 159302
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-upfront-junior-protocol",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011705,
+      "elapsedMs": 228663
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "parnas-posthoc-clause-diff-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.008753,
+      "elapsedMs": 181724
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-no-junior-protocol",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.010438,
+      "elapsedMs": 152935
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-upfront-junior-protocol",
+      "marks": "PFPPPPFPPP",
+      "usd": 0.01447,
+      "elapsedMs": 210502
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "parnas-posthoc-clause-diff-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011226,
+      "elapsedMs": 163132
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-no-junior-protocol",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.025423,
+      "elapsedMs": 1046429
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-upfront-junior-protocol",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.043011,
+      "elapsedMs": 1404147
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "parnas-posthoc-clause-diff-gate",
+      "marks": "PPPPPFPFPP",
+      "usd": 0.024261,
+      "elapsedMs": 1031972
+    }
+  ],
+  "finding": "Stock passed 29/30 builds. The enabled junior protocol and the post-hoc clause gate each passed 27/30, costing $0.0692 and $0.0442 respectively versus $0.0436 for stock. All specs were below the default activation threshold. The gate flagged C5 and C6 in 15/30 episodes. Each arm had one blind failure after both public checks passed.",
+  "next": "Hold for Mistral pending replication on larger tasks. Retire for DeepSeek and HY4.1 against their 10/10 stock baselines. Evaluate default activation separately.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "The post-hoc gate passed 9/10 versus 10/10 for stock (+0/-1). It flagged C5 and C6 in seven episodes.",
+      "next": "Retire for this comparison given the loss against stock."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "The post-hoc gate passed 10/10 versus 9/10 for stock (+1/-0) and 8/10 for the enabled junior protocol (+2/-0). It flagged C5 and C6 in eight episodes. The net gain against stock was below the threshold of two.",
+      "next": "Hold on mistral-5-nano pending replication on larger 25+ file repositories where maxReadsPerTurn=6 cannot read the full workspace in 2 turns."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "The post-hoc gate passed 8/10 versus 10/10 for stock (+0/-2). Neither failed episode recorded a finish or a gate refusal.",
+      "next": "Retire for this comparison given the two losses against stock."
+    }
+  }
+}
