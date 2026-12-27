@@ -1,0 +1,49 @@
+{
+  "id": "gf2-cyclic-and-quasigroup-error-detection",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Algebraic Coding Theory & Check-Digit Quasigroup Algebra (W. Wesley Peterson & D. T. Brown 1961; H. Michael Damm 2004)",
+  "source": "W. Wesley Peterson & D. T. Brown (1961, Proceedings of the IRE 49(1), pp. 228-235, 'Cyclic Codes for Error Detection': GF(2)[x] Polynomial Remainder Arithmetic & Burst/Bit Error Syndromes) and H. Michael Damm (2004, Marburg PhD Dissertation, 'Total anti-symmetrische Quasigruppen' / GF(2^m) Transposition-Proof Check Digits)",
+  "mechanism": "Grounds binary integrity codecs, rolling/concatenable chunk digests, Galois parity engines, and identifier validators in (1) carry-free GF(2) XOR arithmetic with explicit JavaScript unsigned 32-bit coercion (>>> 0 and width===32 mask guard), (2) strict reflected LSB-first vs normal MSB-first polynomial bit alignment, (3) affine GF(2) seed/xorout decomposition raw(M) = L(M) ^ Z(|M|) for chunk concatenation, sparse O(log N) differential patching, and homogeneous single-bit error syndromes, and (4) finite-field GF(2^m) multiplication (avoiding composite Z_{2^m} zero divisors) for dual-parity erasure solving and totally anti-symmetric transposition checks.",
+  "hypothesis": "Providing the explicit Peterson-Brown GF(2)[x] / GF(2^m) unsigned polynomial-division and affine seed-decomposition architecture will improve exact pass rates across CRC interoperability, O(log N) chunk concatenation/patching, O(1) Rabin GF(2)[x] sliding windows, Koopman single-bit syndrome localization, RAID-6 dual-erasure recovery, and hex transposition-proof check digits compared with both unguided direct synthesis and matched-attention integrity prose advice.",
+  "trigger": "Binary frame checksums, parameterized/streaming/concatenable CRC engines, sliding-window polynomial fingerprints, RAID/erasure Galois parity codecs, and human-entered transposition-proof check-digit validators.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "ieee8023-crc32-stream-combine",
+    "castagnoli-crc32c-frame-codec",
+    "ccitt-false-crc16-packet-guard",
+    "rocksoft-parameterized-crc-engine",
+    "damm-gf16-hex-check-codec",
+    "koopman-can-hd4-short-frame",
+    "gf256-raid6-pq-dual-parity",
+    "rabin-gf2-rolling-window-fingerprint",
+    "crc32-sparse-biterror-algebra",
+    "t10dif-segmented-sector-recovery"
+  ],
+  "repeats": 1,
+  "seed": 2026122641,
+  "budgetUsd": 0.24,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none'), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none'), mistralai/mistral-5-nano on mistral/contributor (Mistral, mandatory effort='minimal'). Single-turn synthesis, temperature=0.2, maxTokens=24000, fenced JS output graded in isolated single-realm node:vm (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact algebraic/interoperability specification, check requirements, and exported API only.",
+    "error-detection-integrity-advice": "Matched-attention prose reminder instructing the model to ensure bit ordering, unsigned 32-bit arithmetic, initial/final XOR masks, leading/trailing zero sensitivity, and adjacent transposition / burst-error detection satisfy every requirement.",
+    "peterson-gf2-unsigned-division": "Explicit Peterson-Brown (1961) & Damm (2004) GF(2)[x]/GF(2^m) Architecture: carry-free XOR with JS >>> 0 unsigned & 32-bit mask safety, reflected vs normal bit-shift alignment, affine L(M) ^ Z(|M|) seed/xorout cancellation for combine/differential/syndrome operations, and GF(2^m) primitive-polynomial field inverses."
+  },
+  "primary": [
+    "direct",
+    "peterson-gf2-unsigned-division"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across both Gate 1 ([Interoperability & Unsigned Check Vectors]) and Gate 2 ([GF(2) Linearity, Zero-Padding Sensitivity, Syndrome/Erasure/Transposition Invariants]) inside isolated single-realm node:vm (timeout=1500ms).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against error-detection-integrity-advice.",
+  "limits": "Applies to accidental corruption, erasure, and human transcription error detection; unsuitable for adversarial tamper resistance or message authentication, where an attacker knowing the public GF(2) polynomial solves a 32-bit linear system to forge collisions (requiring keyed HMAC-SHA256 or Poly1305)."
+}
