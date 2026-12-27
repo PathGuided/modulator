@@ -33,9 +33,10 @@ node modulator/scripts/build-plugin.mjs ~/modulator-plugins
 **In the Cursor app**, copy the plugin and restart Cursor:
 
 ```sh
-mkdir -p ~/.cursor/plugins/local
-cp -R ~/modulator-plugins/cursor ~/.cursor/plugins/local/modulator
+mkdir -p ~/.cursor/plugins/local && mkdir ~/.cursor/plugins/local/modulator && cp -R ~/modulator-plugins/cursor/. ~/.cursor/plugins/local/modulator
 ```
+
+If `~/.cursor/plugins/local/modulator` already exists, move it aside before copying.
 
 **For the Cursor CLI** (`agent`, or `cursor-agent`), also add the hooks to your project. The CLI ignores the finish hook and the prompt hook of a plugin, so without this step nothing holds a finish there. Run it in the project folder, and again if you move the Modulator folder:
 

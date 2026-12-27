@@ -27,15 +27,14 @@ git clone https://github.com/PathGuided/modulator.git
 node modulator/scripts/build-plugin.mjs ~/modulator-plugins
 ```
 
-Then copy it into the Hermes profile you use, and turn it on:
+Then copy it into the Hermes profile you use, and turn it on. If `$plugins/modulator` already exists, move it aside before copying:
 
 ```sh
 plugins="${HERMES_HOME:-$HOME/.hermes}/plugins"
-mkdir -p "$plugins" && cp -R ~/modulator-plugins/hermes "$plugins/modulator"
-hermes plugins enable modulator
+mkdir -p "$plugins" && mkdir "$plugins/modulator" && cp -R ~/modulator-plugins/hermes/. "$plugins/modulator" && hermes plugins enable modulator
 ```
 
-To update it, delete `$plugins/modulator` and copy the new folder. Start a new Hermes session in the project you want to work on.
+Start a new Hermes session in the project you want to work on.
 
 Until you start a build, Modulator can add facts about the project, block a broad search and shorten large results.
 

@@ -111,11 +111,11 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
     return {
       commands: [
         'plugins="${HERMES_HOME:-$HOME/.hermes}/plugins"',
-        `mkdir -p "$plugins" && cp -R ${SHELLS.posix.home(`${PLUGINS}/hermes`)} "$plugins/modulator"`,
-        'hermes plugins enable modulator',
+        `mkdir -p "$plugins" && mkdir "$plugins/modulator" && cp -R ${SHELLS.posix.home(`${PLUGINS}/hermes/.`)} "$plugins/modulator" && hermes plugins enable modulator`,
         'hermes',
       ],
       note: `${shell === 'posix' ? '' : 'Run these commands in Git Bash or WSL. '}${workflow('/modulator:')}`
+        + ' If "$plugins/modulator" already exists, move it aside before installing.'
         + (active ? ' A build may start one review, billed by your provider.' : ''),
     };
   }
@@ -193,14 +193,20 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
     };
   }
   if (id === 'cursor') {
-    const copy = (text) => `require(${text('fs')}).cpSync(...process.argv.slice(1), { recursive: true })`;
+    const copy = (text) => [
+      `const { cpSync, mkdirSync } = require(${text('fs')})`,
+      'const [source, target] = process.argv.slice(1)',
+      `mkdirSync(require(${text('path')}).dirname(target), { recursive: true })`,
+      'mkdirSync(target)',
+      'cpSync(source, target, { recursive: true })',
+    ].join('; ');
     const write = (text) => `import(${text(adapterUrl('cursor/index.mjs'))}).then(m => m.writeCursorHooks(process.argv[1]))`;
     return {
       commands: [
         nodeCommand(sh, copy, plugin('cursor'), sh.home('.cursor/plugins/local/modulator')),
         nodeCommand(sh, write, sh.cwd('.cursor/hooks.json')),
       ],
-      note: `Restart Cursor after the first command. ${workflow('/modulator-')} The Cursor CLI ignores the finish hook of a plugin, so for the CLI also run the second command in the project folder. `
+      note: `If ~/.cursor/plugins/local/modulator already exists, move it aside before installing. Restart Cursor after the first command. ${workflow('/modulator-')} The Cursor CLI ignores the finish hook of a plugin, so for the CLI also run the second command in the project folder. `
         + 'It writes hooks with the path of this installation, so do not commit them. The print mode of the CLI (-p) does not hold a finish. Cursor has no model review through Modulator.',
     };
   }
@@ -393,7 +399,7 @@ export async function cmdInit(flags, io, env = process.env) {
       : `Detected stacks (automatic): ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none yet, so the general rules apply'} — updates as languages are added`,
     `Mode:   ${config.mode}`,
     ...(plugins ? ['', `First, build the plugins for ${plugins.harnesses.join(', ')}`, `  ${plugins.command}`,
-      '  # The folder must be new. To update, delete it, run this again, and repeat the install command.'] : []),
+      '  # Build into a new or empty folder. When updating, follow the instructions for your agent below.'] : []),
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
     ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, kilo, claude, codex, agy, omp, cursor, cline, strix, hermes). Install one, then run init again.']),
     ...(harnesses.length && config.mode === 'active' ? ['', `Install once. The build command turns the finish checks on for its session. To turn them on in every session, run: ${cli} config set role build`] : []),

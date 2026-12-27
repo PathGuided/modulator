@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
@@ -196,7 +196,7 @@ test('init builds the plugins once, in the folder that the install commands use'
   const ws = workspace(t);
   ws.install('claude', 'codex', 'agy', 'cursor', 'dsh', 'hermes', 'pi');
   const { plugins, harnesses } = ws.run(['init', '--json']).json();
-  const env = { HOME: ws.home, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` };
+  const env = { HOME: ws.home, HERMES_HOME: join(ws.home, 'Hermes profile'), PATH: `${dirname(process.execPath)}:/usr/bin:/bin:${ws.bin}` };
   const sh = command => execFileSync('/bin/sh', ['-c', command], { cwd: ws.repo, env });
   sh(plugins.command);
   assert.equal(plugins.harnesses.length, 6);
@@ -207,10 +207,32 @@ test('init builds the plugins once, in the folder that the install commands use'
   }
   assert.equal(ws.run(['init', '--json'], { PATH: '' }).json().plugins, null);
 
-  const copies = ['hermes', 'cursor'].flatMap(id => harnesses.find(harness => harness.id === id).commands).filter(command => /plugins|hooks/.test(command) && !command.startsWith('hermes'));
-  sh(copies.join('\n'));
-  assert.ok(existsSync(join(ws.home, '.hermes/plugins/modulator/plugin.yaml')));
-  assert.ok(existsSync(join(ws.home, '.cursor/plugins/local/modulator/.cursor-plugin/plugin.json')));
+  const { commands: [hermesProfile, hermesCopy] } = harnesses.find(({ id }) => id === 'hermes');
+  const { commands: [cursorCopy, cursorHooks] } = harnesses.find(({ id }) => id === 'cursor');
+  const hermesInstall = `${hermesProfile}\n${hermesCopy}`;
+  sh(hermesInstall);
+  sh(cursorCopy);
+  sh(cursorHooks);
+  const hermesTarget = join(env.HERMES_HOME, 'plugins/modulator');
+  const cursorTarget = join(ws.home, '.cursor/plugins/local/modulator');
+  assert.ok(existsSync(join(hermesTarget, 'plugin.yaml')));
+  assert.ok(existsSync(join(cursorTarget, '.cursor-plugin/plugin.json')));
+
+  const hermesRan = join(ws.outer, 'harness-ran');
+  assert.ok(existsSync(hermesRan));
+  rmSync(hermesRan);
+  const refuses = command => assert.equal(spawnSync('/bin/sh', ['-c', command], { cwd: ws.repo, env }).status, 1);
+  for (const [install, target, nestedName] of [[hermesInstall, hermesTarget, 'hermes'], [cursorCopy, cursorTarget, 'cursor']]) {
+    refuses(install);
+    assert.ok(!existsSync(join(target, nestedName)));
+    rmSync(target, { recursive: true });
+    const legacy = join(ws.outer, `legacy-${nestedName}`);
+    mkdirSync(legacy);
+    symlinkSync(legacy, target);
+    refuses(install);
+    assert.deepEqual(readdirSync(legacy), []);
+  }
+  assert.ok(!existsSync(hermesRan));
   const { hooks } = JSON.parse(readFileSync(join(ws.repo, '.cursor/hooks.json'), 'utf8'));
   for (const [{ command }] of Object.values(hooks)) assert.equal(execFileSync('/bin/sh', ['-c', command], { input: '{}', encoding: 'utf8' }), '{}\n');
 });

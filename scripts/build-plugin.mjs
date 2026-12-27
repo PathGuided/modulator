@@ -86,7 +86,8 @@ const TARGETS = {
       // Cursor runs `stop` in the folder of the project, so the path must not be relative.
       'hooks/cursor-hooks.json': { version: 1, hooks: mapValues(buildCursorHooks(`"\${CURSOR_PLUGIN_ROOT}/${entry}"`), (hook) => [hook]) },
     }),
-    install: ['mkdir -p ~/.cursor/plugins/local', 'cp -R ~/modulator-plugins/cursor ~/.cursor/plugins/local/modulator'],
+    install: ['mkdir -p ~/.cursor/plugins/local && mkdir ~/.cursor/plugins/local/modulator && cp -R ~/modulator-plugins/cursor/. ~/.cursor/plugins/local/modulator'],
+    update: 'If `~/.cursor/plugins/local/modulator` already exists, move it aside before installing.',
     skill: {
       hostName: 'Cursor', command: (name) => `/modulator-${name}`,
       tools: { read: 'Read', edit: 'Write', write: 'Write', bash: 'Shell', grep: 'Grep' },
@@ -116,7 +117,8 @@ const TARGETS = {
       'plugin.yaml': readFileSync(join(ROOT, 'src/adapters/hermes/plugin.yaml'), 'utf8')
         .replace(/^version: .+$/m, `version: ${pkg.version}`),
     }),
-    install: ['mkdir -p ~/.hermes/plugins', 'cp -R ~/modulator-plugins/hermes ~/.hermes/plugins/modulator', 'hermes plugins enable modulator'],
+    install: ['plugins="${HERMES_HOME:-$HOME/.hermes}/plugins"', 'mkdir -p "$plugins" && mkdir "$plugins/modulator" && cp -R ~/modulator-plugins/hermes/. "$plugins/modulator" && hermes plugins enable modulator'],
+    update: 'If `$plugins/modulator` already exists, move it aside before installing.',
     skill: { hostName: 'Hermes', command: (name) => `/modulator:${name}` },
     runs: 'The plugin starts a local Node.js program in the project of a session. It can refuse a tool call or hold a finish. At the end of a build, a read-only reviewer checks the change with your Hermes model, and your provider bills it.',
   },
@@ -184,7 +186,7 @@ const findData = () => [
 
 const HOOKS_RUN = 'The plugin starts a local Node.js program when a session starts, before and after tool calls, and when the agent finishes. The program reads the project and runs with your permissions. It can refuse a tool call or hold a finish. It sends nothing over the network, unless you configure a review by another model.';
 
-const readme = ({ skill: { hostName, command }, install, note, runs = HOOKS_RUN }) => `# Modulator for ${hostName}
+const readme = ({ skill: { hostName, command }, install, update, note, runs = HOOKS_RUN }) => `# Modulator for ${hostName}
 
 Modulator helps ${hostName} implement a spec. During a build, it reminds the agent of open checks and holds the finish until the checks of your project pass.
 
@@ -193,7 +195,7 @@ It needs Node.js ${pkg.engines.node.replace('>=', '')} or later on your \`PATH\`
 \`\`\`sh
 ${install.join('\n')}
 \`\`\`
-
+${update ? `\n${update}\n` : ''}
 | Command | Purpose |
 | --- | --- |
 | \`${command('spec')} <goal>\` | Write a spec |
