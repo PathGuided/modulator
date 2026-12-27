@@ -2,9 +2,9 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
-In multi-turn bug-repair sessions across multi-package repositories (`18–19` files across `10+` directories) where a failing check (`test/public.test.mjs`) points to a symptom module `F` (`src/rating/quote-shipment.mjs`, `src/auth/rotate-refresh.mjs`, `src/returns/calculate-refund.mjs`, etc.) while a second coupled defect lives in an incoming pipeline importer or co-wired post-hook `N*` (`src/hooks/fuel-surcharge-hook.mjs`, `src/http/session-bridge.mjs`, `src/hooks/inventory-restock-hook.mjs`), weaker/low-effort models stall in unproductive multi-turn loops:
+In multi-turn bug-repair sessions across ESM workspaces (`16–19` files each) where a failing check (`test/public.test.mjs`) points to a symptom module `F` (`src/rating/quote-shipment.mjs`, `src/auth/rotate-refresh.mjs`, `src/returns/calculate-refund.mjs`, etc.) while a second coupled defect lives in an incoming pipeline importer or co-wired post-hook `N*` (`src/hooks/fuel-surcharge-hook.mjs`, `src/http/session-bridge.mjs`, `src/hooks/inventory-restock-hook.mjs`), weaker/low-effort models stall in unproductive multi-turn loops:
 
-1. **Low-Effort Multi-Turn Stall on `tencent/hy4.1-flash` (`0/10` passes, `2` cutoffs, `35.3s` mean latency on `silent-churn-continuation`):** At `effortOverride: "low"`, `tencent/hy4.1-flash` read the workspace files (`collabVisited = 10/10`) yet failed to complete coordinated 2-file repairs within the 7-turn loop on all `10/10` tasks (`8` unresolved public test failures + `2` `32,768`-token reasoning cutoffs, `$0.01296` total spend).
+1. **Low-Effort Multi-Turn Stall on `tencent/hy4.1-flash` (`0/10` passes, `2` cutoffs, `35.3s` mean latency on `silent-churn-continuation`):** At `effortOverride: "low"`, `tencent/hy4.1-flash` read the workspace files (`collabVisited = 10/10`) yet failed to complete repairs within the 7-turn loop on all `10/10` tasks (`8` unresolved public test failures + `2` `32,768`-token reasoning cutoffs, `$0.01296` total spend).
 2. **Prose Step-Back Nudges Slightly Regress Stronger Workhorses (`17/20 -> 15/20` on `DeepSeek` + `Mistral`):** Injecting a generic `[Modulator]` prose step-back reminder (`generic-step-back-prose-nudge`) on the same stall trigger rescued `tencent/hy4.1-flash` (`0/10 -> 4/10`, `-61.9%` spend), but caused `-1` net task regression on `deepseek/deepseek-v4.1-flash-1214` (`8/10 -> 7/10`) and `-1` regression on `mistralai/mistral-5-nano` (`9/10 -> 8/10`).
 
 Evidence is recorded in [`trials/multiturn-multifile-churn-limit-cycle-breaker/observations.json`](trials/multiturn-multifile-churn-limit-cycle-breaker/observations.json) and [`result.json`](trials/multiturn-multifile-churn-limit-cycle-breaker/result.json) (`planHash: b002b3e6d6777923344404c7ae9bd436153b738f219399eb625a61b0bb9876a2`).
@@ -22,14 +22,14 @@ Evidence is recorded in [`trials/multiturn-multifile-churn-limit-cycle-breaker/o
   1. `silent-churn-continuation` (`primary[0]`): Standard tool outputs with zero stall steering.
   2. `generic-step-back-prose-nudge` (matched-trigger active prose control): Appends a 1-sentence `[Modulator]` reminder to stop re-patching in isolation or browsing unrelated files and trace direct callers, callees, and pipeline wiring.
   3. `poincare-neighbor-delta-radar` (`primary[1]`): Appends a `$0-LLM` deterministic radar containing (a) live session `diff --stat` (`+ins -del` and edit count per file) and (b) top unread outgoing imports, incoming importers, and co-wired pipeline siblings ranked by shared failing-test identifiers with their exported function/const signatures.
-- **What stays fixed:** Identical 10 multi-package `19`-file ESM repositories, identical 3 pinned OpenRouter endpoints (`allow_fallbacks: false`, `effortOverride: "low"`, `maxTokens: 32768`, `temperature: 0.2`), identical 7-turn (`max 2` `read_file`/turn) workspace loop, and identical blind multi-scenario grading.
+- **What stays fixed:** The same 10 ESM workspaces, identical 3 pinned OpenRouter endpoints (`allow_fallbacks: false`, `effortOverride: "low"`, `maxTokens: 32768`, `temperature: 0.2`), identical 7-turn (`max 2` `read_file`/turn) workspace loop, and identical blind multi-scenario grading.
 
 ## 4. Prediction, Mandatory Transfer Gate & nearby reversal regime
 
 ### Mandatory Transfer Gate Audit
 1. **Exact Modulator Integration Point:** Pure detector `edit_or_lookup_subspace_stall` in [`src/detectors/universal-build.mjs`](../../../src/detectors/universal-build.mjs) (alongside `single_lookup_streak` and `tests_regressed_twice`), fact builder in `src/adapters/pi/pi-hooks.mjs` / `src/transforms/`, and per-family activation in [`src/config/family-policy.mjs`](../../../src/config/family-policy.mjs).
 2. **100% Repo-Agnostic Observable Trigger:** Uses only tool names/paths (`read_file`, `edit_file`, `run_tests`), exit codes, session `git diff --stat`, static ESM `import`/`export` edges, and identifier overlap with test output.
-3. **Multi-File / Multi-Turn Realism:** Evaluated in a 7-turn interactive tool loop across `19`-file multi-directory ESM repositories (`190` files across the 10-task suite) where fixing only one module fails public and blind checks.
+3. **Multi-file repairs.** The seven-turn loop used 10 workspaces with 176 initial files in total. The reference solutions change the symptom module and a collaborator. The grader accepts any repair that passes the public and blind checks.
 4. **3-Mutant Grader Audit (`check.mjs`):** Deterministically verifies `10/10` clean reference solutions pass (`100%`), `30/30` multi-file mutants (including symptom-only and collaborator-only partial fixes) fail (`0%`), and `10/10` `$0-LLM` radar outputs surface the true coupled collaborator in `topPaths`.
 
 - **Prediction vs. empirical outcome:** `poincare-neighbor-delta-radar` cleared all pre-registered `primary` advancement thresholds on `tencent/hy4.1-flash` against `silent-churn-continuation` (`0/10 -> 3/10`, `+3` valid `F->P` gains, `0` losses, `-$0.00039`/attempt, `-5.95s` mean latency), and avoided the `-1` regressions that `generic-step-back-prose-nudge` caused on `DeepSeek V4.1` (`8/10` vs `7/10`) and `Mistral 5 Nano` (`9/10` vs `8/10`). However, because `generic-step-back-prose-nudge` scored `4/10` (`$0.00495`) on `tencent/hy4.1-flash` and `DeepSeek`/`Mistral` were already at `8/10`–`9/10` ceiling via top-level barrel `src/index.mjs` discovery, all three models are recorded as **`hold`**.
@@ -73,7 +73,8 @@ Evidence is recorded in [`trials/multiturn-multifile-churn-limit-cycle-breaker/o
 
 ## Limitations
 
-- Single repeat (`repeats: 1`) across 10 `19`-file ESM repositories where top-level `src/index.mjs` barrel exports allowed `DeepSeek V4.1` and `Mistral 5 Nano` to locate incoming pipeline wrappers within 2 reads (`collabVisited = 9/10` and `10/10` on baseline); larger (`>200`-file) repositories without barrel re-exports are needed to stress-test incoming-importer discovery on stronger models.
+- The frozen plan describes 18–19 files per task. The actual initial workspaces contain 16–19 files, with four below the planned range. The supplied partial mutants failed, but two passing `search-bm25-synonym-boosting` sessions recorded only one edited file (DeepSeek with silence and HY with radar).
+- With one repeat, DeepSeek and Mistral visited the collaborator in 9/10 and 10/10 silent sessions respectively. Larger workspaces without barrel re-exports would test discovery under different conditions.
 
 ## Offline Verification
 

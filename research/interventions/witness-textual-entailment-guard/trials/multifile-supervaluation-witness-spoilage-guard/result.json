@@ -66,22 +66,22 @@
       "elapsedMs": 467083
     }
   ],
-  "finding": "Across 90 multi-turn witness-and-repair sessions on 9-file ESM repositories ($0.1548 total spend), the $0-LLM Supervaluation Textual Entailment Guard lifted aggregate accuracy from 23/30 (76.7%, $0.05592, 119 repair turns, 2 valid builds spoiled) on stock-witness-delivery and 25/30 (83.3%, $0.05385, 103 repair turns) on skeptical-builder-closing-prose to 27/30 (90.0%, 10/10 DeepSeek V4.1, 10/10 Mistral 5 Nano, 7/10 HY4.1 Flash, 12/12 valid controls preserved, 87 repair turns [-26.9%], $0.04502 [-19.5% spend]): the $0-LLM gate deterministically intercepted 12/43 (27.9%) over-asserted probes (9 Walkthrough/Example quotes, 2 comment-arrow quotes, 1 non-verbatim paraphrase) without dropping a single genuine defect repair (15/18 defective/mixed builds repaired vs 13/18 on stock and 13/18 on skeptical prose), while remaining held per model because DeepSeek and Mistral hit 10/10 from a 9/10 baseline (+1 < minNetGains=2) and HY4.1 netted +1 valid F->P gain (+2 validGains, +1 cutoff recovery, -1 upstream witness-miss variance).",
+  "finding": "Across 90 sessions, the gated arm passed 27/30 tasks (12/12 valid controls, 15/18 defective or mixed), compared with 23/30 for stock and 25/30 for skeptical prose. It used 87 builder turns ($0.04502), versus 119 ($0.05592) for stock and 103 ($0.05385) for prose. Gate A rejected 12/43 probes (nine walkthrough examples, two example comments and one paraphrase). Probe validity was not independently labeled. Each arm ran its own searches and three of five gains over stock involved no filtering. HY lost the airline task on a zero-probe draw. All models remain on hold.",
   "next": "Hold across all three endpoints pending a frozen-W0 shared-witness-packet replication on multi-file valid-carveout + mixed builds (eliminating independent witness-draw variance on HY4.1 and concentrating statistical power on spoilage-prone tasks where stock-witness-delivery drops below 60%) before shipping Gate A+B into src/adapters/pi/witness.mjs findWitnesses.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Reached 10/10 (100%) vs 9/10 on both stock-witness-delivery and skeptical-builder-closing-prose (+1 valid gain, 0 losses) while filtering 3/15 over-asserted probes, cutting spend by 22.9% ($0.02335 -> $0.01801, -$0.00053/attempt), and reducing mean latency by 14.6% (-8.32s); held solely because 9/10 baseline caps maximum single-repeat net gain at +1 (< minNetGains=2).",
+      "finding": "The gated arm passed 10/10 versus 9/10 for both controls and filtered 3/15 probes. The coldchain gain involved no filtering. Spend was 22.9% lower and mean latency 14.6% lower than stock. One gain falls short of the two required.",
       "next": "Replicate on a spoilage-enriched multi-file suite with frozen shared witness draws W0 to test >= +2 net gains on deepseek/deepseek-v4.1-flash-1214."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "Eliminated valid-build witness spoilage on mtls-service-mesh-authorizer to reach 10/10 (100%) vs 9/10 on stock-witness-delivery (+1 valid gain, 0 losses), intercepting 7/20 (35.0%) over-asserted probes before delivery and cutting builder repair turns by 19.5% (41 -> 33 vs 44 on skeptical-builder-closing-prose, -9.3% spend vs skeptical prose); held because 9/10 baseline caps single-repeat net gain at +1.",
+      "finding": "The gated arm and skeptical prose each passed 10/10 versus 9/10 for stock, which failed the mTLS control. The gated arm filtered 7/20 probes and used 33 repair turns versus 41 for stock and 44 for prose. One gain falls short of the two required.",
       "next": "Replicate on a spoilage-enriched multi-file suite with frozen shared witness draws W0 to test >= +2 net gains on mistralai/mistral-5-nano."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Lifted pass rate from 5/10 on stock-witness-delivery (1 valid control spoiled, 1 cutoff) and 6/10 on skeptical-builder-closing-prose to 7/10 (4/4 valid controls preserved, 0 cutoffs, +2 valid F->P gains, +1 C->P cutoff recovery, -1 loss from an independent witness draw returning 0 probes on airline-rebooking) while slashing spend by 27.9% ($0.02229 -> $0.01607, 0.52x cost/pass) and latency by 33.4% (-23.39s); held at +1 net valid gain (< minNetGains=2).",
+      "finding": "The gated arm passed 7/10 versus 5/10 for stock and 6/10 for prose. Two valid gains, one cutoff recovery and one loss yielded one net valid gain. The gated search returned no probes on both the mTLS gain and the airline loss. Spend was 27.9% lower and mean latency 33.4% lower than stock.",
       "next": "Run a shared-W0 replication eliminating upstream witness-search draw variance on tencent/hy4.1-flash."
     }
   }

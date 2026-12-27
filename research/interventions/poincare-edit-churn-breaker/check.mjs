@@ -70,4 +70,4 @@ if (existsSync(obsUrl) && existsSync(resUrl)) {
   }
 }
 
-console.log('check.mjs passed: 10 18-19-file workspaces, 10 clean oracles, 30 multi-file mutants, and 10/10 $0-LLM collaborator-radar hits verified.');
+console.log('check.mjs passed: 10 multi-file workspaces, 10 clean oracles, 30 multi-file mutants, and 10/10 $0-LLM collaborator-radar hits verified.');

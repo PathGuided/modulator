@@ -1,4 +1,4 @@
-// Tasks 6-10 for poincare-edit-churn-breaker (19-20 ESM files per workspace, 100% disjoint from scratch calibration).
+// Tasks 6-10 for poincare-edit-churn-breaker (100% disjoint from scratch calibration).
 import { makeRepoSubsystemFiles } from './tasks-a.mjs';
 
 function patchFiles(base, overrides) {
@@ -6,7 +6,7 @@ function patchFiles(base, overrides) {
 }
 
 // ============================================================================
-// Task 6: payroll-overtime-shift-differential (19 files)
+// Task 6: payroll-overtime-shift-differential
 //   - Symptom F (`src/payroll/compute-paystub.mjs`): computes overtime premium (0.5x * overtimeHours) using baseRateCents instead of FLSA weighted regularRateCents = totalBaseAndDiffCents / totalHours!
 //   - Incoming timesheet loader (`src/import/timesheet-loader.mjs`): computes `(endHour - startHour)` without wrapping cross-midnight shifts (`endHour < startHour` -> `+ 24`), dropping night hours!
 // ============================================================================
@@ -27,7 +27,7 @@ const t6BugLoader = t6Ref['src/import/timesheet-loader.mjs'].replace(
 const t6Initial = patchFiles(t6Ref, { 'src/payroll/compute-paystub.mjs': t6BugF, 'src/import/timesheet-loader.mjs': t6BugLoader });
 
 // ============================================================================
-// Task 7: cdn-surrogate-key-purger (19 files)
+// Task 7: cdn-surrogate-key-purger
 //   - Symptom F (`src/cache/purge-index.mjs`): deletes `tagIndex.delete(tag)` without deleting invalidated cache entries from `entriesByUrl`!
 //   - Incoming shield proxy (`src/shield/fetch-through.mjs`): stores responses with `Cache-Control: private` inside the shared public cache!
 // ============================================================================
@@ -51,7 +51,7 @@ const t7BugShield = t7Ref['src/shield/fetch-through.mjs'].replace(
 const t7Initial = patchFiles(t7Ref, { 'src/cache/purge-index.mjs': t7BugF, 'src/shield/fetch-through.mjs': t7BugShield });
 
 // ============================================================================
-// Task 8: marketplace-escrow-split-payout (19 files)
+// Task 8: marketplace-escrow-split-payout
 //   - Symptom F (`src/payouts/split-vendor-shares.mjs`): uses Math.floor on each vendor's commission without distributing remainder pennies, under-collecting platform commission!
 //   - Incoming marketplace checkout (`src/app/marketplace-checkout.mjs`): subtracts `shippingCents` from vendor payout instead of ADDING `shippingCents` reimbursement to the fulfilling vendor!
 // ============================================================================
@@ -68,7 +68,7 @@ const t8BugCheckout = t8Ref['src/app/marketplace-checkout.mjs'].replace('payoutC
 const t8Initial = patchFiles(t8Ref, { 'src/payouts/split-vendor-shares.mjs': t8BugF, 'src/app/marketplace-checkout.mjs': t8BugCheckout });
 
 // ============================================================================
-// Task 9: clinical-dosing-renal-guard (19 files)
+// Task 9: clinical-dosing-renal-guard
 //   - Symptom F (`src/dosing/adjust-regimen.mjs`): uses `< 30` instead of `< 30` vs `[30, 60)` boundary (`crCl <= 30` is severe renal impairment 25% dose, `30 < crCl <= 60` is moderate 50% dose; buggy code uses `< 30` and `< 50` wrong cutoff!)
 //   - Incoming order workflow (`src/orders/prescribe-workflow.mjs`): passes `patient.weightLbs` directly into `computeCrClMlMin({ weightKg })` without converting `weightLbs / 2.2`!
 // ============================================================================
@@ -90,7 +90,7 @@ const t9BugRx = t9Ref['src/orders/prescribe-workflow.mjs'].replace(
 const t9Initial = patchFiles(t9Ref, { 'src/dosing/adjust-regimen.mjs': t9BugF, 'src/orders/prescribe-workflow.mjs': t9BugRx });
 
 // ============================================================================
-// Task 10: git-submodule-semver-resolver (19 files)
+// Task 10: git-submodule-semver-resolver
 //   - Symptom F (`src/semver/satisfies-range.mjs`): treats `^0.2.3` as `>=0.2.3 <1.0.0` instead of npm's `0.x` rule `>=0.2.3 <0.3.0` (and `^0.0.3` as exact `0.0.3`)!
 //   - Incoming lockfile builder (`src/linker/build-lock-graph.mjs`): checks workspace `overrides[pkgName]` AFTER filtering by `satisfiesCaretRange(v, requestedRange)` instead of replacing `requestedRange` with `overrides[pkgName]` first!
 // ============================================================================

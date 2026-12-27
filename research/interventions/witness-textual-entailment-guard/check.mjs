@@ -43,6 +43,25 @@ for (const task of TASKS) {
   }
 }
 
+// Post-trial reference check. Keep the blind grader used for the recorded scores unchanged.
+const dnsTask = TASKS.find(task => task.id === 'multi-region-dns-failover-router');
+const previewTest = `import assert from 'node:assert/strict';
+import { createGeoDnsRouter } from '../src/index.mjs';
+const dns = createGeoDnsRouter({
+  origins: [{ id: 'primary', zone: 'api.example', weight: 2 }, { id: 'backup', zone: 'api.example', weight: 1 }],
+  tripThreshold: 2,
+});
+dns.reportHealth('primary', false);
+dns.reportHealth('primary', false);
+const preview = dns.reportHealth('primary', true, { dryProbe: true });
+assert.equal(preview.healthy, true);
+assert.equal(dns.resolve('api.example').primary, 'backup');
+`;
+for (const key of ['referenceFiles', 'altValidFiles']) {
+  const preview = runWorkspaceScript({ ...dnsTask[key], 'test/preview.mjs': previewTest }, 'test/preview.mjs');
+  assert.equal(preview.code, 0, `DNS recovery preview failed for ${key}: ${preview.output}`);
+}
+
 // 6. Verify $0-LLM Supervaluation Witness Entailment Gate (Gates A, B, C) offline
 const sampleTask = TASKS[0]; // coldchain-pharma-lot-allocator
 assert.equal(

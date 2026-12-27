@@ -1,0 +1,26 @@
+{
+  "id": "focused-regression",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Delta debugging and regression test selection",
+  "mechanism": "Restore one changed source file at a time in fresh snapshots and ask whether all previously passing cases in the focused test command recover. Require exactly one rescue and reproduce the original failure.",
+  "hypothesis": "For wrong outputs without a changed stack frame, isolated reversals identify more injected files than the narrowest shared import. Running all suites may supply the same information more cheaply.",
+  "trigger": "The same test command fails on an unchanged, previously passing test after three files change. The static relative import graph has multiple changed candidates.",
+  "arms": {
+    "imports": "Rank changed dependencies shared by every newly failing case by fewest exposed previously passing cases, then first import traversal from the first failing suite.",
+    "replay": "On ambiguity run the focused suite once per candidate, then rerun the failing revision after a unique rescue. Abstain if test names change, a suite cannot load or the original failures do not repeat.",
+    "widen": "Use all five suites for the same import ranking, with previous results for all five assumed available. Charge one current full run in addition to the focused failure."
+  },
+  "primary": ["imports", "replay"],
+  "tasks": ["sku", "billing", "log", "search", "webhook", "metric", "geo", "flag"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 923706,
+  "settings": "No provider, reasoning, time or turn cap. Inherited VM runaway guard of 1500 ms per suite. Fresh module cache per suite. One single-file mutation per distinct workspace, four callers and four dependencies. Compare extra suite invocations beyond cached observations, not provider charges.",
+  "budgetUsd": 0,
+  "source": "46d8f519 failing-test-hunk-attribution fixtures, with new wrong returns in fixtures.mjs. Exclude the original exception cases where stack attribution already succeeds. Disjoint freight and quota calibration gave imports 1/2 and replay 2/2. The metric mutation was changed before scoring because the original variant did not fail the focused test.",
+  "outcome": "P only for the exact mutated path. A wrong path or abstention is F. Stop on fixture, runner or calibration error. Report direct rollbacks separately against the original multi-file grader.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Nominate a live feasibility study only for at least two net gains over imports, zero losses, no wrong replay attribution and at most three extra suite runs per task. Also require at least one gain over widening or equal accuracy with fewer suite runs. Otherwise hold. Retire on a wrong replay attribution. No runtime promotion.",
+  "limits": "Synthetic relative ESM imports, fixed graph topology and a balanced caller/helper split. Separate cases share a scaffold. The static tie break is sensitive to this mix. Extra suite counts ignore variable duration and setup. Real trigger prevalence and model benefit unknown."
+}

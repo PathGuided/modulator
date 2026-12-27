@@ -1,4 +1,4 @@
-// Tasks 1-5 for poincare-edit-churn-breaker (19-20 ESM files per workspace, 100% disjoint from scratch calibration).
+// Tasks 1-5 for poincare-edit-churn-breaker (100% disjoint from scratch calibration).
 // Each task models a multi-package repository where the failing symptom module F has a local defect AND
 // an unvisited incoming importer / co-wired pipeline hook N* carries a coupled cross-module defect.
 
@@ -24,7 +24,7 @@ function patchFiles(base, overrides) {
 }
 
 // ============================================================================
-// Task 1: freight-fuel-surcharge-pipeline (19 files)
+// Task 1: freight-fuel-surcharge-pipeline
 //   - Symptom F (`src/rating/quote-shipment.mjs`): uses actualWeightLbs instead of billableWeightLbs = max(actualWeightLbs, ceil(L*W*H / 139))!
 //   - Incoming pipeline + co-wired hook (`src/hooks/fuel-surcharge-hook.mjs` wired in `src/dispatch/booking-pipeline.mjs`):
 //     computes fuelSurchargeCents on (linehaulCents + liftgateAccessorialCents) instead of linehaulCents ONLY!
@@ -45,7 +45,7 @@ const t1BugHook = `export function attachFuelSurcharge(quote, fuelBps = 0) {\n  
 const t1Initial = patchFiles(t1Ref, { 'src/rating/quote-shipment.mjs': t1BugF, 'src/hooks/fuel-surcharge-hook.mjs': t1BugHook });
 
 // ============================================================================
-// Task 2: jwt-refresh-rotation-family (19 files)
+// Task 2: jwt-refresh-rotation-family
 //   - Symptom F (`src/auth/rotate-refresh.mjs`): marks replayed token invalid without revoking its entire familyId in familyStore!
 //   - Incoming session bridge (`src/http/session-bridge.mjs`): overwrites `familyId` with `'fam_' + nextGen` instead of preserving `rec.familyId` across rotations!
 // ============================================================================
@@ -64,7 +64,7 @@ const t2BugBridge = t2Ref['src/http/session-bridge.mjs'].replace('familyId: prev
 const t2Initial = patchFiles(t2Ref, { 'src/auth/rotate-refresh.mjs': t2BugF, 'src/http/session-bridge.mjs': t2BugBridge });
 
 // ============================================================================
-// Task 3: usage-metering-idempotent-rollup (19 files)
+// Task 3: usage-metering-idempotent-rollup
 //   - Symptom F (`src/metering/aggregate-window.mjs`): uses `<= windowEndMs` instead of half-open `[windowStartMs, windowEndMs)`!
 //   - Incoming stream consumer (`src/ingest/stream-consumer.mjs`): normalizes dedup key to `ev.tenantId + ':' + ev.metric` (dropping `ev.eventId`!), dropping distinct events in the same window!
 // ============================================================================
@@ -83,7 +83,7 @@ const t3BugIngest = t3Ref['src/ingest/stream-consumer.mjs'].replace('const key =
 const t3Initial = patchFiles(t3Ref, { 'src/metering/aggregate-window.mjs': t3BugF, 'src/ingest/stream-consumer.mjs': t3BugIngest });
 
 // ============================================================================
-// Task 4: order-refund-restock-waterfall (19 files)
+// Task 4: order-refund-restock-waterfall
 //   - Symptom F (`src/returns/calculate-refund.mjs`): deducts 15% restocking fee even when `reason === 'DEFECTIVE'`!
 //   - Co-wired post-return hook (`src/hooks/inventory-restock-hook.mjs` wired in `src/app/returns-service.mjs`):
 //     adds `DEFECTIVE` returned units back into `sellableQty` instead of `quarantineQty`!
@@ -106,7 +106,7 @@ const t4BugHook = t4Ref['src/hooks/inventory-restock-hook.mjs'].replace(
 const t4Initial = patchFiles(t4Ref, { 'src/returns/calculate-refund.mjs': t4BugF, 'src/hooks/inventory-restock-hook.mjs': t4BugHook });
 
 // ============================================================================
-// Task 5: search-bm25-synonym-boosting (19 files)
+// Task 5: search-bm25-synonym-boosting
 //   - Symptom F (`src/ranking/score-doc.mjs`): fails to deduplicate repeated query terms, double-scoring duplicated query/synonym tokens!
 //   - Incoming query pipeline (`src/pipeline/search-controller.mjs`): calls `expandSynonyms` BEFORE `normalizeTokens` (lowercase), so uppercase queries like `"TV"` miss lowercase synonym keys `"tv": ["television"]`!
 // ============================================================================
