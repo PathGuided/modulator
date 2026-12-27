@@ -466,10 +466,12 @@ export const TASKS_B = [
         throw new Error('[ZeroBucketPlateauOrIndexZeroBug] Zeroed depth 30 skip failed');
       }
       // Sorted multiset is [0,0,0,0,0, 120,120,120,120,120]: ranks 4..8 = two 0s + three 120s => sum = 360 / 5 = 72!
-      if (Math.abs(idx.meanDepthInRankBand(4, 8) - 72) > 1e-6) {
-        throw new Error('[PartialBucketOrRankValueMismatch] Rank-band mean expected 72, got ' + idx.meanDepthInRankBand(4, 8));
+      const mean = idx.meanDepthInRankBand(4, 8);
+      if (!Number.isFinite(mean) || Math.abs(mean - 72) > 1e-6) {
+        throw new Error('[PartialBucketOrRankValueMismatch] Rank-band mean expected 72, got ' + mean);
       }
-      if (Math.abs(idx.fractionAtLeastDepth(1) - 0.5) > 1e-9) {
+      const fraction = idx.fractionAtLeastDepth(1);
+      if (!Number.isFinite(fraction) || Math.abs(fraction - 0.5) > 1e-9) {
         throw new Error('[PartialBucketOrRankValueMismatch] fractionAtLeastDepth failed');
       }
 

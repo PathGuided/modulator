@@ -116,8 +116,11 @@ export const TASKS_A = [
         { kind: 'LAG_WINDOW', pred: 4, succ: 5, minLag: 12, maxLag: 18 },
       ];
       const r1 = solvePertBidirectionalSchedule(6, c1);
-      if (!r1 || r1.feasible !== true || !Array.isArray(r1.startTimes)) {
+      if (!r1 || r1.feasible !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Rejected valid bidirectional PERT schedule: ' + JSON.stringify(r1));
+      }
+      if (!Array.isArray(r1.startTimes) || r1.startTimes.length !== 6 || ![...r1.startTimes].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 6 finite values in startTimes');
       }
       const exp = [0, 11, 26, 21, 0, 12];
       for (let i = 0; i < 6; i++) {
@@ -125,7 +128,7 @@ export const TASKS_A = [
           throw new Error('[InequalityOrOptimumViolation] Expected earliest ' + JSON.stringify(exp) + ', got ' + JSON.stringify(r1.startTimes));
         }
       }
-      if (Math.abs(r1.projectMakespan - 26) > 1e-6) {
+      if (!Number.isFinite(r1.projectMakespan) || Math.abs(r1.projectMakespan - 26) > 1e-6) {
         throw new Error('[InequalityOrOptimumViolation] Wrong projectMakespan: ' + r1.projectMakespan);
       }
 
@@ -137,11 +140,9 @@ export const TASKS_A = [
         { kind: 'LAG_WINDOW', pred: 3, succ: 5, minLag: 0, maxLag: 18 },
       ];
       const r2 = solvePertBidirectionalSchedule(6, c2);
-      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictTasks) || r2.conflictTasks.length < 2) {
-        throw new Error('[MissedContradictoryNegativeCycle] Failed to detect disconnected PERT negative cycle: ' + JSON.stringify(r2));
-      }
-      if (new Set(r2.conflictTasks).size !== r2.conflictTasks.length || r2.conflictTasks.some(x => ![3, 4, 5].includes(x))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Invalid conflictTasks witness: ' + JSON.stringify(r2.conflictTasks));
+      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictTasks) || r2.conflictTasks.length !== 3 ||
+          ![3, 4, 5].every(id => r2.conflictTasks.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Invalid conflictTasks witness: ' + JSON.stringify(r2));
       }
       return true;
     })`,
@@ -277,7 +278,7 @@ export const TASKS_A = [
       if (!r1 || r1.feasible !== true || !Array.isArray(r1.positions) || r1.positions.length !== 7) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Layout rejected: ' + JSON.stringify(r1));
       }
-      if (r1.positions.some(x => !Number.isFinite(x))) {
+      if (![...r1.positions].every(Number.isFinite)) {
         throw new Error('[InequalityOrOptimumViolation] Non-finite coordinates: ' + JSON.stringify(r1.positions));
       }
       const p = r1.positions;
@@ -297,11 +298,9 @@ export const TASKS_A = [
         { kind: 'PIN_OFFSET', boxA: 3, boxB: 4, exactOffset: 25 },
       ];
       const r2 = solveAnchorStripLayout(5, 0, rules2);
-      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictBoxes) || r2.conflictBoxes.length < 2) {
-        throw new Error('[MissedContradictoryNegativeCycle] Missed modal conflict: ' + JSON.stringify(r2));
-      }
-      if (r2.conflictBoxes.some(b => ![3, 4].includes(b))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Wrong conflictBoxes: ' + JSON.stringify(r2.conflictBoxes));
+      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictBoxes) || r2.conflictBoxes.length !== 2 ||
+          ![3, 4].every(id => r2.conflictBoxes.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Wrong conflictBoxes: ' + JSON.stringify(r2));
       }
       return true;
     })`,
@@ -417,6 +416,9 @@ export const TASKS_A = [
       if (!r1 || r1.arbitrageFree !== true || !r1.logPotentials) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Valid FX quotes rejected: ' + JSON.stringify(r1));
       }
+      if (!cur1.every(code => Number.isFinite(r1.logPotentials[code]))) {
+        throw new Error('[InequalityOrOptimumViolation] Expected finite potentials for all currencies');
+      }
       if (Math.abs(r1.logPotentials.USD) > 1e-7 || Math.abs(r1.logPotentials.ARS) > 1e-7) {
         throw new Error('[InequalityOrOptimumViolation] Island anchors USD and ARS must be 0: ' + JSON.stringify(r1.logPotentials));
       }
@@ -437,11 +439,9 @@ export const TASKS_A = [
         { base: 'CHF', quote: 'SEK', minRate: 11.0, maxRate: 11.8 },
       ];
       const r2 = detectFxArbitrageOrFairLogRates(cur2, q2);
-      if (!r2 || r2.arbitrageFree !== false || !Array.isArray(r2.arbitrageCycle) || r2.arbitrageCycle.length < 2) {
-        throw new Error('[MissedContradictoryNegativeCycle] Missed disconnected FX arbitrage: ' + JSON.stringify(r2));
-      }
-      if (new Set(r2.arbitrageCycle).size !== r2.arbitrageCycle.length || r2.arbitrageCycle.some(c => !['CHF', 'GBP', 'SEK'].includes(c))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Invalid arbitrageCycle: ' + JSON.stringify(r2.arbitrageCycle));
+      if (!r2 || r2.arbitrageFree !== false || !Array.isArray(r2.arbitrageCycle) || r2.arbitrageCycle.length !== 3 ||
+          !['CHF', 'GBP', 'SEK'].every(id => r2.arbitrageCycle.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Invalid arbitrageCycle: ' + JSON.stringify(r2));
       }
       return true;
     })`,
@@ -560,8 +560,11 @@ export const TASKS_A = [
       ];
       const caps1 = [{ reg: 1, maxAbsSkewPs: 250 }, { reg: 2, maxAbsSkewPs: 250 }];
       const r1 = solveClockTreeSkewWindow(3, 1000, paths1, caps1);
-      if (!r1 || r1.timingClean !== true || !Array.isArray(r1.skewsPs)) {
+      if (!r1 || r1.timingClean !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Useful-skew ring rejected: ' + JSON.stringify(r1));
+      }
+      if (!Array.isArray(r1.skewsPs) || r1.skewsPs.length !== 3 || ![...r1.skewsPs].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 3 finite values in skewsPs');
       }
       if (Math.abs(r1.skewsPs[0]) > 1e-6) throw new Error('[InequalityOrOptimumViolation] skew[0] !== 0');
       for (const p of paths1) {
@@ -580,11 +583,9 @@ export const TASKS_A = [
         { launch: 3, capture: 2, minCombDelayPs: 300, maxCombDelayPs: 950, setupMarginPs: 50, holdMarginPs: 40 },
       ];
       const r2 = solveClockTreeSkewWindow(4, 1000, paths2, []);
-      if (!r2 || r2.timingClean !== false || !Array.isArray(r2.violatingRegs) || r2.violatingRegs.length < 2) {
-        throw new Error('[MissedContradictoryNegativeCycle] Missed ring setup violation: ' + JSON.stringify(r2));
-      }
-      if (r2.violatingRegs.some(x => ![2, 3].includes(x))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Wrong violatingRegs: ' + JSON.stringify(r2.violatingRegs));
+      if (!r2 || r2.timingClean !== false || !Array.isArray(r2.violatingRegs) || r2.violatingRegs.length !== 2 ||
+          ![2, 3].every(id => r2.violatingRegs.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Wrong violatingRegs: ' + JSON.stringify(r2));
       }
       return true;
     })`,
@@ -695,6 +696,10 @@ export const TASKS_A = [
       if (!r1 || r1.consistent !== true || !Array.isArray(r1.intervals)) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Consistent sensor mesh rejected: ' + JSON.stringify(r1));
       }
+      if (r1.intervals.length !== 4 || ![...r1.intervals].every(interval =>
+        Number.isFinite(interval?.minOffsetMs) && Number.isFinite(interval?.maxOffsetMs))) {
+        throw new Error('[InequalityOrOptimumViolation] Expected four finite sensor intervals');
+      }
       const exp = [[0, 0], [10, 20], [25, 35], [-100, 100]];
       for (let i = 0; i < 4; i++) {
         if (Math.abs(r1.intervals[i].minOffsetMs - exp[i][0]) > 1e-6 || Math.abs(r1.intervals[i].maxOffsetMs - exp[i][1]) > 1e-6) {
@@ -709,11 +714,9 @@ export const TASKS_A = [
         { sensorA: 1, sensorB: 3, lowerDeltaMs: 10, upperDeltaMs: 70 },
       ];
       const r2 = reconcileSensorClockOffsets(4, 0, 500, b2);
-      if (!r2 || r2.consistent !== false || !Array.isArray(r2.faultySensors) || r2.faultySensors.length < 2) {
-        throw new Error('[MissedContradictoryNegativeCycle] Missed sensor triangle conflict: ' + JSON.stringify(r2));
-      }
-      if (r2.faultySensors.some(s => ![1, 2, 3].includes(s))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Wrong faultySensors: ' + JSON.stringify(r2.faultySensors));
+      if (!r2 || r2.consistent !== false || !Array.isArray(r2.faultySensors) || r2.faultySensors.length !== 3 ||
+          ![1, 2, 3].every(id => r2.faultySensors.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Wrong faultySensors: ' + JSON.stringify(r2));
       }
       return true;
     })`,

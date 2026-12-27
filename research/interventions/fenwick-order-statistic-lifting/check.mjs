@@ -47,4 +47,16 @@ for (const task of TASKS) {
   );
 }
 
+const latency = TASKS.find(task => task.fnName === 'createLatencyWindowStats');
+const invalidMean = gradeFenwickSubmission(latency, `
+  const makeStats = ${latency.oracleCode};
+  function createLatencyWindowStats(max) {
+    const stats = makeStats(max);
+    const mean = stats.trimmedMeanMicros;
+    stats.trimmedMeanMicros = trim => trim === 1 / 3 ? NaN : mean(trim);
+    return stats;
+  }
+`);
+assert.equal(invalidMean.failureKind, 'partial_bucket_or_rank_mismatch', 'NaN trimmed mean must fail');
+
 console.log('fenwick-order-statistic-lifting check passed (10/10 tasks verified).');

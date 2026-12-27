@@ -104,8 +104,11 @@ export const TASKS_B = [
         { kind: 'DUTY_SPAN', firstLeg: 0, lastLeg: 2, maxDutyMin: 330 },
       ];
       const r1 = scheduleCrewTurnaroundLegs(durs, rules1);
-      if (!r1 || r1.feasible !== true || !Array.isArray(r1.departuresMin)) {
+      if (!r1 || r1.feasible !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Crew schedule rejected: ' + JSON.stringify(r1));
+      }
+      if (!Array.isArray(r1.departuresMin) || r1.departuresMin.length !== 4 || ![...r1.departuresMin].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 4 finite values in departuresMin');
       }
       const exp = [60, 170, 300, 0];
       for (let i = 0; i < 4; i++) {
@@ -121,11 +124,9 @@ export const TASKS_B = [
         { kind: 'DUTY_SPAN', firstLeg: 2, lastLeg: 3, maxDutyMin: 150 },
       ];
       const r2 = scheduleCrewTurnaroundLegs([50, 50, 60, 70], rules2);
-      if (!r2 || r2.feasible !== false || !Array.isArray(r2.infeasibleLegs) || r2.infeasibleLegs.length < 2) {
-        throw new Error('[MissedContradictoryNegativeCycle] Missed duty-span violation: ' + JSON.stringify(r2));
-      }
-      if (r2.infeasibleLegs.some(x => ![2, 3].includes(x))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Wrong infeasibleLegs: ' + JSON.stringify(r2.infeasibleLegs));
+      if (!r2 || r2.feasible !== false || !Array.isArray(r2.infeasibleLegs) || r2.infeasibleLegs.length !== 2 ||
+          ![2, 3].every(id => r2.infeasibleLegs.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Wrong infeasibleLegs: ' + JSON.stringify(r2));
       }
       return true;
     })`,
@@ -244,8 +245,11 @@ export const TASKS_B = [
         { kind: 'PHASE_LOCK', trackA: 4, trackB: 5, phaseLockMs: -12 },
       ];
       const r1 = solveAvTrackSyncOffsets(6, 0, b1);
-      if (!r1 || r1.feasible !== true || !Array.isArray(r1.offsetsMs)) {
+      if (!r1 || r1.feasible !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Valid AV lip-sync rejected: ' + JSON.stringify(r1));
+      }
+      if (!Array.isArray(r1.offsetsMs) || r1.offsetsMs.length !== 6 || ![...r1.offsetsMs].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 6 finite values in offsetsMs');
       }
       const o = r1.offsetsMs;
       if (Math.abs(o[0]) > 1e-6) throw new Error('[InequalityOrOptimumViolation] refTrack !== 0');
@@ -264,7 +268,8 @@ export const TASKS_B = [
         { kind: 'DRIFT', fromTrack: 2, toTrack: 3, minLeadMs: -10, maxLeadMs: 30 },
       ];
       const r2 = solveAvTrackSyncOffsets(4, 0, b2);
-      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictTracks) || r2.conflictTracks.some(x => ![2, 3].includes(x))) {
+      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictTracks) || r2.conflictTracks.length !== 2 ||
+          ![2, 3].every(id => r2.conflictTracks.includes(id))) {
         throw new Error('[MissedContradictoryNegativeCycle] Missed AV phase conflict: ' + JSON.stringify(r2));
       }
       return true;
@@ -384,6 +389,12 @@ export const TASKS_B = [
       if (!r1 || r1.feasible !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Clinical protocol rejected: ' + JSON.stringify(r1));
       }
+      if (!Array.isArray(r1.latestHours) || r1.latestHours.length !== 5 || ![...r1.latestHours].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 5 finite values in latestHours');
+      }
+      if (!Array.isArray(r1.earliestHours) || r1.earliestHours.length !== 5 || ![...r1.earliestHours].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 5 finite values in earliestHours');
+      }
       const expE = [0, 8, 20, 22, 0];
       const expL = [0, 12, 22, 24, 48];
       for (let i = 0; i < 5; i++) {
@@ -399,7 +410,8 @@ export const TASKS_B = [
         { kind: 'INTERVAL', priorDose: 2, nextDose: 4, minGapHours: 4, maxWindowHours: 18 },
       ];
       const r2 = planClinicalDoseTimestamps(5, 72, rules2);
-      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictingDoses) || r2.conflictingDoses.some(d => ![2, 3, 4].includes(d))) {
+      if (!r2 || r2.feasible !== false || !Array.isArray(r2.conflictingDoses) || r2.conflictingDoses.length !== 3 ||
+          ![2, 3, 4].every(id => r2.conflictingDoses.includes(id))) {
         throw new Error('[MissedContradictoryNegativeCycle] Missed clinical loop conflict: ' + JSON.stringify(r2));
       }
       return true;
@@ -511,13 +523,16 @@ export const TASKS_B = [
       if (!r1 || r1.feasible !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Cold-chain rejected: ' + JSON.stringify(r1));
       }
+      if (!Array.isArray(r1.stageTimesMin) || r1.stageTimesMin.length !== 5 || ![...r1.stageTimesMin].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 5 finite values in stageTimesMin');
+      }
       const exp = [45, 70, 100, 15, 0];
       for (let i = 0; i < 5; i++) {
         if (Math.abs(r1.stageTimesMin[i] - exp[i]) > 1e-6) {
           throw new Error('[InequalityOrOptimumViolation] Expected ' + JSON.stringify(exp) + ', got ' + JSON.stringify(r1.stageTimesMin));
         }
       }
-      if (Math.abs(r1.totalStageMinutesSum - 230) > 1e-6) {
+      if (!Number.isFinite(r1.totalStageMinutesSum) || Math.abs(r1.totalStageMinutesSum - 230) > 1e-6) {
         throw new Error('[InequalityOrOptimumViolation] Wrong sum: ' + r1.totalStageMinutesSum);
       }
 
@@ -528,11 +543,9 @@ export const TASKS_B = [
         { kind: 'CHAMBER_WINDOW', stage: 2, floorMin: 60, ceilingMin: 85 },
       ];
       const r2 = solveColdChainStageSchedule(3, rules2);
-      if (!r2 || r2.feasible !== false || !Array.isArray(r2.bottleneckCycle) || r2.bottleneckCycle.length < 1) {
-        throw new Error('[MissedContradictoryNegativeCycle] Missed chamber-cure conflict: ' + JSON.stringify(r2));
-      }
-      if (r2.bottleneckCycle.some(s => ![1, 2].includes(s))) {
-        throw new Error('[MissedContradictoryNegativeCycle] Wrong bottleneckCycle: ' + JSON.stringify(r2.bottleneckCycle));
+      if (!r2 || r2.feasible !== false || !Array.isArray(r2.bottleneckCycle) || r2.bottleneckCycle.length !== 2 ||
+          ![1, 2].every(id => r2.bottleneckCycle.includes(id))) {
+        throw new Error('[MissedContradictoryNegativeCycle] Wrong bottleneckCycle: ' + JSON.stringify(r2));
       }
       return true;
     })`,
@@ -641,6 +654,9 @@ export const TASKS_B = [
       if (!r1 || r1.serializable !== true) {
         throw new Error('[FalseInfeasibleOnValidWindowCycle] Valid MVCC staleness schedule rejected: ' + JSON.stringify(r1));
       }
+      if (!Array.isArray(r1.commitTimestamps) || r1.commitTimestamps.length !== 4 || ![...r1.commitTimestamps].every(Number.isFinite)) {
+        throw new Error('[InequalityOrOptimumViolation] Expected 4 finite values in commitTimestamps');
+      }
       const exp = [0, 10, 20, 20];
       for (let i = 0; i < 4; i++) {
         if (Math.abs(r1.commitTimestamps[i] - exp[i]) > 1e-6) {
@@ -657,7 +673,8 @@ export const TASKS_B = [
         { kind: 'BOUNDED_STALENESS', staleReaderTx: 2, overwriteTx: 4, maxStaleness: 15 },
       ];
       const r2 = assignMvccCommitTimestamps(5, rules2);
-      if (!r2 || r2.serializable !== false || !Array.isArray(r2.cycleTxns) || r2.cycleTxns.some(t => ![2, 3, 4].includes(t))) {
+      if (!r2 || r2.serializable !== false || !Array.isArray(r2.cycleTxns) || r2.cycleTxns.length !== 3 ||
+          ![2, 3, 4].every(id => r2.cycleTxns.includes(id))) {
         throw new Error('[MissedContradictoryNegativeCycle] Missed MVCC shard cycle: ' + JSON.stringify(r2));
       }
       return true;

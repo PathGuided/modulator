@@ -45,4 +45,18 @@ for (const task of TASKS) {
   );
 }
 
+const mvcc = TASKS.find(task => task.fnName === 'assignMvccCommitTimestamps');
+function gradeMvcc(timestamps, cycle) {
+  return gradePrattSubmission(mvcc, `function assignMvccCommitTimestamps(n) {
+    return n === 4
+      ? { serializable: true, commitTimestamps: ${timestamps}, cycleTxns: null }
+      : { serializable: false, commitTimestamps: null, cycleTxns: ${cycle} };
+  }`);
+}
+assert.equal(gradeMvcc('[]', '[2, 3, 4]').failureKind, 'inequality_or_optimum_violation');
+assert.equal(gradeMvcc('[0, NaN, 20, 20]', '[2, 3, 4]').failureKind, 'inequality_or_optimum_violation');
+for (const cycle of ['[]', '[2, 3, 3]']) {
+  assert.equal(gradeMvcc('[0, 10, 20, 20]', cycle).failureKind, 'missed_contradictory_negative_cycle');
+}
+
 console.log('pratt-difference-constraint-potentials check passed (10/10 tasks verified).');

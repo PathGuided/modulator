@@ -33,6 +33,8 @@
 
 ## Scope and limitations
 
+The recorded scores use the original verifier. Subsequent checks reject missing or nonfinite means and fractions before comparing numeric tolerances. The saved observations omit submission code, so we cannot tell whether any historical passes would change under these checks.
+
 All 10 benchmarks were single-file JavaScript cumulative-frequency and order-statistic modules (`repeats: 1`). The `450ms` cold-VM timeout conflated `400ms–1,197ms` `Number.isInteger`-guarded $O(\log M)$ solutions with `>2,600ms` $O(M)$ linear scans; future `node:vm` algorithmic complexity gates should allow at least a `3x` margin (`~1,500ms`) between worst-case guarded $O(\log M)$ code in a cold VM realm and fastest $O(M)$ `Float64Array` scans (`>3,000ms`). No follow-up trial is warranted because unguided `direct` and 1-sentence complexity advice already achieve `80%–87%` algorithmic exactness on these routes.
 
 ## Offline verification

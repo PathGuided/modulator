@@ -121,8 +121,9 @@ export const TASKS_A = [
       s.removeSample(8000, 3); // now total=9: four 0s, five 50000s!
       if (s.percentile(0.45) !== 50000) throw new Error('[ZeroBucketPlateauOrIndexZeroBug] Zeroed bucket 8000 not skipped: ' + s.percentile(0.45));
       // trimmedMeanMicros(1/3) on [0,0,0,0, 50000x5] (N=9 -> k=3 dropped each side -> [0, 50000, 50000] -> mean = 100000/3):
-      if (Math.abs(s.trimmedMeanMicros(1 / 3) - (100000 / 3)) > 1e-6) {
-        throw new Error('[PartialBucketOrRankValueMismatch] Mid-bucket trimmedMean failed: ' + s.trimmedMeanMicros(1 / 3));
+      const trimmed = s.trimmedMeanMicros(1 / 3);
+      if (!Number.isFinite(trimmed) || Math.abs(trimmed - (100000 / 3)) > 1e-6) {
+        throw new Error('[PartialBucketOrRankValueMismatch] Mid-bucket trimmedMean failed: ' + trimmed);
       }
 
       // Scale gate: M = 65,536, Q = 20,000 upper-tail p95 + trimmedMean(0.05) queries!

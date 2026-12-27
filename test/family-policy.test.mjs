@@ -130,10 +130,21 @@ test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors whi
   assert.equal(dsReviewHigh.thinking, 'high');
   assert.equal(dsReviewHigh.changed, false);
 
-  // Build workload on DeepSeek is untouched by review floor.
+  // Build workload on DeepSeek lifts from off -> low (M39 6-repo build curve), while high stays untouched and explicit :off wins.
   const dsBuildOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'off', { env: {} });
-  assert.equal(dsBuildOff.thinking, 'off');
-  assert.equal(dsBuildOff.changed, false);
+  assert.equal(dsBuildOff.thinking, 'low');
+  assert.equal(dsBuildOff.changed, true);
+  assert.equal(dsBuildOff.source, 'family:DeepSeek');
+  assert.equal(dsBuildOff.policyId, 'deepseek-build-min-low');
+  const dsBuildHigh = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'high', { env: {} });
+  assert.equal(dsBuildHigh.thinking, 'high');
+  assert.equal(dsBuildHigh.changed, false);
+  const dsBuildExplicitOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'build', 'off', {
+    env: {},
+    explicitThinking: 'off',
+  });
+  assert.equal(dsBuildExplicitOff.thinking, 'off');
+  assert.equal(dsBuildExplicitOff.source, 'explicit');
 
   // Hy build lifts from low/medium/off -> high (M36 6-repo build curve), while explicit :off wins.
   const hyBuildLow = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'build', 'low', { env: {} });
