@@ -1,0 +1,50 @@
+{
+  "id": "multifile-toolless-second-look-caller-slice-and-abstention",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Program Slicing & Statistical Signal Detection (Mark Weiser 1981 1-Hop Interface Slicing; Jerzy Neyman & Egon Pearson 1933 Null-Hypothesis Abstention)",
+  "source": "Mark Weiser (1981), 'Program Slicing', ICSE / IEEE TSE SE-10(4):352-357; Jerzy Neyman & Egon S. Pearson (1933), 'On the Problem of the Most Efficient Tests of Statistical Hypotheses', Phil. Trans. Royal Society A 231:289-337; PathGuided Modulator src/harness/second-look.mjs (lines 40-113) & src/harness/session.mjs (lines 326-356)",
+  "mechanism": "Before buildSecondLookPrompt in src/harness/second-look.mjs sends its single tool-less cross-model check request, a $0-LLM deterministic host slicer (extractInterfaceCone) appends <=55 lines of <interface_cone> context showing untouched sibling call sites invoking modified exports and declaration/return headers of untouched imported helpers, while parseSecondLookPicks permits explicit [] abstention when <change> and <interface_cone> satisfy every specification section without contradiction.",
+  "hypothesis": "Stock diff-only tool-less second-look (buildSecondLookPrompt lines 40-73) misses cross-file caller/callee contract mismatches (changed return shape, unit scale, signedness, or type breaking an untouched consumer module) because untouched callers do not appear in git diff, while mandatory 3-section picking manufactures false-alarm builder reopens on already-clean builds. Adding a $0-LLM 1-hop interface cone plus evidence-gated [] abstention rescues hidden cross-file defects and eliminates clean-build false-alarm churn.",
+  "trigger": "Build finish boundary inside src/harness/session.mjs finish() (lines 326-356) -> runSecondLook() in src/harness/second-look.mjs after local checks pass on a non-empty uncommitted git diff HEAD.",
+  "tasks": [
+    "ach-wire-fx-batch-settlement",
+    "jwt-jwks-thumbprint-verifier",
+    "webrtc-simulcast-bitrate-allocator",
+    "hl7-fhir-consent-redactor",
+    "kafka-outbox-partition-router",
+    "stripe-webhook-idempotency-deduper",
+    "k8s-hpa-cpu-window-autoscaler",
+    "graphql-dataloader-batch-coalescer",
+    "clean-s3-multipart-etag-verifier",
+    "clean-cron-dst-window-scheduler"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 202612273,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider attribution (tencent/hy4.1-flash -> tencent/fp8 'Tencent'; deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'). Orthogonal cross-family tool-less second-look partner cycle (HY4.1 <- DeepSeek, DeepSeek <- Mistral, Mistral <- HY4.1; effort='low', maxTokens=16384, temperature=0.2) followed when picks.length > 0 by a multi-turn builder follow-up loop (maxTurns=5, effort='none' on HY4.1/DeepSeek, 'minimal' on Mistral, maxTokens=16384). Both second-look and builder turns are charged to cell USD and elapsedMs.",
+  "arms": {
+    "stock-diff-only-second-look": "Production baseline: exact buildSecondLookPrompt({ task, diff }) and parseSecondLookPicks from src/harness/second-look.mjs (diff-only <change>, mandatory 3 section picks).",
+    "diff-only-with-abstention": "Active abstention-only control: diff-only <change> (without <interface_cone>) upgraded solely to allow 0 to 3 picks ({\"sections\":[]}) when no rule violation is visible in the diff.",
+    "interface-cone-abstaining-second-look": "$0-LLM 1-hop <interface_cone> (<=55 lines of untouched workspace callers of modified exports + imported helper signatures) appended to <change> with evidence-gated [] abstention."
+  },
+  "primary": [
+    "stock-diff-only-second-look",
+    "interface-cone-abstaining-second-look"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 11-file repository pass mark P/F/I/C graded inside a single-realm IIFE-isolated node:vm harness (timeout=1500ms) requiring both immutable local unit tests and hidden cross-module integration tests to pass (audited against 30/30 failing multi-file mutant patches), alongside total pipeline USD (second-look + builder follow-up), clean-build false-alarm reopen rate, and wall-clock latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-diff-only-second-look (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against diff-only-with-abstention; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 11-file CommonJS service repositories (8 subtle cross-file caller/contract defects passing local unit tests + 2 already-clean multi-file diffs); dynamic string-dispatched event buses or reflection-based DI containers without static symbol references fall outside 1-hop lexical caller slicing."
+}
