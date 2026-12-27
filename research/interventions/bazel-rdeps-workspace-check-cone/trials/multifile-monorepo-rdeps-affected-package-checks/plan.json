@@ -1,0 +1,50 @@
+{
+  "id": "multifile-monorepo-rdeps-affected-package-checks",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Incremental build systems and transitive DAG invalidation (Bazel / Blaze reverse-dependency query algebra `rdeps(universe, edited_targets)` in package graph G = (P, E)) applied to multi-package workspace check discovery and finish verification",
+  "mechanism": "Extend `describeChecks` (`src/adapters/check-commands.mjs`, lines 82-139, which currently walks only upward via `foldersUp(cwd)` and stops at root `package.json`) downward across workspace packages (`packages/*/package.json`) to surface per-package check commands + reverse-dependency cones, and gate `finish` in `src/adapters/stack-session.mjs` on $0-LLM `unverified = rdeps(G, editedPackages) \\ verifiedAtCurrentTreeDigest` (approving in 0 extra turns when all affected packages passed checks against the current tree digest, and holding `finish` with exact missing package check commands otherwise).",
+  "hypothesis": "Surfacing workspace `rdeps` check cones at session start and gating `finish` on unverified `rdeps(editedPackages)` at the current tree digest increases 16-file 4-package monorepo feature-upgrade pass rates by >= 2 net valid tasks per model over stock upward-only root check discovery within +$0.008/attempt and +35,000ms mean wall time while outperforming flat sub-package check listing + unconditional static prose finish reminders.",
+  "trigger": "Any build session in a multi-package repository (`workspaces` in root `package.json` or nested `packages/*/package.json` manifests) where `git diff` modifies files inside one or more workspace packages.",
+  "arms": {
+    "stock-upward-only-checks": "Current Modulator `describeChecks` behavior (primary[0], `src/adapters/check-commands.mjs` lines 82-139): walks upward only (`foldersUp(cwd)`), reports root `package.json` scripts (`check:smoke`), and allows immediate `finish`.",
+    "flat-subpackage-checks-and-prose": "Active prose & flat-discovery control: lists all sub-package `test` scripts at Turn 1 without `rdeps` edges and holds the 1st `finish` attempt once with static prose reminding the builder to run test suites for any downstream packages affected by its edits.",
+    "bazel-rdeps-affected-check-gate": "Bazel `rdeps` DAG discovery + tree-digest finish gate (primary[1], $0-LLM <4ms host mechanism): surfaces per-package check commands + transitive `rdeps` cones at Turn 1, approves `finish` in 0 extra turns when all `rdeps(editedPackages)` passed checks at the current tree digest, and holds `finish` naming only the unverified affected package check command(s) otherwise."
+  },
+  "primary": [
+    "stock-upward-only-checks",
+    "bazel-rdeps-affected-check-gate"
+  ],
+  "tasks": [
+    "webhook-retry-schedule-monorepo",
+    "scope-claim-parser-monorepo",
+    "slug-route-canonicalizer-monorepo",
+    "rate-bucket-quota-monorepo",
+    "semver-range-gate-monorepo",
+    "csv-row-sanitizer-monorepo",
+    "feature-rollout-bucketer-monorepo",
+    "tenant-cache-key-monorepo",
+    "audit-redaction-mask-monorepo",
+    "sla-deadline-budget-monorepo"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 986301,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8 (Pareto Inference), mistral/contributor (Mistral), and tencent/fp8 (Tencent) respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort `low` across all three routes (matching Modulator's live build defaults #488 and #499), temperature 0, max_tokens 24000, up to 8 live multi-turn tool-calling turns (1 to 5 `<action>` blocks/turn: `list_files`, `read_file`, `grep_files`, `edit_file`, `run_check`, `finish`) per 16-file 4-package ESM monorepo workspace, bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "Ten prospective 16-file, 4-package JavaScript ESM monorepo tasks (`@acme/shared` <- `@acme/domain` <- `{@acme/api, @acme/worker}` plus root `package.json` and `test/smoke.test.mjs`), strictly disjoint from the two scratch calibration monorepos (calib-bk1-cursor-page-monorepo, calib-bk1-money-minor-units-monorepo; baseline `3/6 = 50.0%`). Verified deterministically in check.mjs against 10 4-package reference patches (100% pass) and 30 multi-package mutant patches (0% pass).",
+  "outcome": "Execute the live multi-turn tool loop (`<= 8` turns) in an isolated 16-file 4-package ESM monorepo workspace and grade the finished workspace in single-realm node:vm across an independent hidden cross-package oracle exercising `@acme/shared`, `@acme/domain`, 1-hop `@acme/api`, and 2-hop `@acme/worker` contracts plus manifest integrity. Mark P iff the builder calls `finish` within budget and all 4-package integration checks pass; mark C on length cutoff; mark F otherwise.",
+  "decision": "Evaluate per model route against `stock-upward-only-checks` under registered multi-turn criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000), additionally requiring non-inferior passes against `flat-subpackage-checks-and-prose` to advance; retire if losses > validGains against `stock-upward-only-checks` or rdeps.passes < Math.min(stock.passes, flat.passes); otherwise hold.",
+  "limits": "Ten 16-file, 4-package JavaScript ESM monorepo tasks (repeats: 1, 90 multi-turn episodes across three pinned OpenRouter routes). Reverses or incurs excessive test wall-clock cost in giant 200-package monorepos when editing a root utility (`rdeps` fan-out > 50 packages) unless bounded to direct + 2-hop consumers or delegated to a native build runner (`turbo run test --filter=...[HEAD]`, `nx affected`, `bazel test`)."
+}
