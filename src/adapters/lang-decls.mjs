@@ -1,8 +1,11 @@
-// Declaration index for Go, Rust, C/C++, Java, C#, Kotlin, PHP and JavaScript/TypeScript. A
-// wrong end is worse than no entry, so a file that does not balance yields no declarations at all.
-// For all but the last, one pass blanks comments, literals and preprocessor lines across the
-// whole file and a second matches braces on what is left. JavaScript and TypeScript need
-// regex, template and JSX context, so they have their own lexer and statement reader below.
+// Declaration index for Go, Rust, C/C++, Java, C#, Kotlin, PHP and JavaScript/TypeScript, and
+// through script-decls.mjs for scripts, SQL and markup. A wrong end is worse than no entry, so a
+// file that does not balance yields no declarations at all. For all but the last, one pass blanks
+// comments, literals and preprocessor lines across the whole file and a second matches braces on
+// what is left. JavaScript and TypeScript need regex, template and JSX context, so they have
+// their own lexer and statement reader below.
+
+import { SCRIPT_READERS } from './script-decls.mjs';
 
 const GO = { quotes: '"\'`', decl: goDecl };
 const RUST = {
@@ -1109,6 +1112,7 @@ export function langTokens(ext, lines) {
 /** Returns [{ name, startLine, endLine, sig, minor? }] (1-based, inclusive), or null for other extensions. */
 export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
   if (JS_EXTENSIONS.has(ext)) return indexJsDecls(ext, lines);
+  if (Object.hasOwn(SCRIPT_READERS, ext)) return SCRIPT_READERS[ext](lines);
   const lang = LANGS[ext];
   if (!lang) return null;
   if (lang === KOTLIN) return kotlinDecls(tokens, lines);

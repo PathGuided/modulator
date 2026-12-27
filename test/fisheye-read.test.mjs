@@ -462,6 +462,156 @@ public class Store<T> where T : class, new()
     ].join('\n'),
     expected: [['helper', 8, 17], ['make', 23, 25], ['Shape', 28, 28], ['load', 30, 30], ['flip', 32, 32], ['up', 34, 35]],
   },
+  {
+    file: 'a.lua',
+    source: String.raw`local M = {}
+--[==[ function hidden()
+end ]==]
+function M.a:b(x)
+  local s = [[ end ]] .. "end \" end" -- end
+  if x then for i = 1, 2 do end elseif x then x() end
+  while x do repeat until x end
+end
+local function c()
+  local function inner() end
+  return function() end
+end
+M.d = function() return '}' end
+local e = function()
+end
+return {
+  f = function()
+  end,
+}`,
+    expected: [['M.a:b', 4, 8], ['c', 9, 12], ['M.d', 13, 13], ['e', 14, 15], ['f', 17, 18]],
+  },
+  {
+    file: 'a.sh',
+    source: [
+      '#!/bin/sh',
+      'a() {',
+      '  echo "a }',
+      "  $(echo \")\") \\\" }\" '}' {x,y} {} }",
+      '  : $# ${x#\\}} ${y:-"}"} $((1 << 2)) <<< "}" # }',
+      "  # don't count this {",
+      "  echo ${x#*;} 'one",
+      "} two'",
+      "  cat <<EOF <<-'END'",
+      '}',
+      'EOF',
+      '\t}',
+      '\tEND',
+      '}',
+      'function b {',
+      '  case $1 in',
+      '    a) echo ;;',
+      '    (b|c) x=$(case y in y) echo ;; esac) ;;',
+      '    *) { echo; } ;;',
+      '  esac',
+      '}',
+      'c () (',
+      '  e() { :; }',
+      '  (( i++ ))',
+      ')',
+      'if true; then',
+      '  d() { echo `date`; }',
+      'fi',
+    ].join('\n'),
+    expected: [['a', 2, 14], ['b', 15, 21], ['c', 22, 25], ['d', 27, 27]],
+  },
+  {
+    file: 'a.ps1',
+    source: [
+      '<# function hidden {',
+      '} #>',
+      'function Get-A {',
+      '  param($x = @{ a = 1 })',
+      '  $s = "a $(if ($x) { "}" }) `" }" # }',
+      '  $h = @"',
+      '"} }',
+      '"@',
+      "  $i = @'",
+      "'@ }",
+      "'@",
+      '}',
+      "FILTER b($x) { '}''}' }",
+      'class C : B {',
+      "  [string] $Name = '}'",
+      '  C([int]$a) : base($a) {',
+      '  }',
+      '  static [string]',
+      '  Get() { return `} }',
+      '}',
+    ].join('\n'),
+    expected: [['Get-A', 3, 12], ['b', 13, 13], ['C', 16, 17], ['Get', 18, 19]],
+  },
+  {
+    file: 'a.sql',
+    source: String.raw`\set x ';'
+/* a /* nested; */ CREATE TABLE no (); */
+CREATE TABLE IF NOT EXISTS public."T;" (
+  a text DEFAULT ';', -- );
+  b text DEFAULT E'\';'
+);
+create or replace function f() returns int as $body$
+  select $$;$$;
+$body$ language sql;
+CREATE VIEW short AS
+  SELECT 1;
+CREATE FUNCTION g() RETURNS int
+BEGIN ATOMIC
+  SELECT CASE WHEN true THEN 1 END;
+END;
+SELECT 1 \gset
+CREATE TRIGGER tr AFTER INSERT ON t
+  FOR EACH ROW
+  EXECUTE FUNCTION f();`,
+    expected: [['public."T;"', 3, 6], ['f', 7, 9], ['g', 12, 15], ['tr', 17, 19]],
+  },
+  {
+    file: 'a.scss',
+    source: [
+      '// {',
+      '@use "a";',
+      '/* } */',
+      '.a-#{$x},',
+      'a::before {',
+      '  background: url(//x.png);',
+      '  content: "#{map-get($m, "}")}}"; // }',
+      '}',
+      '@mixin m($a: (k: 1)) {',
+      '}',
+      '@media screen {',
+      '  .b { c: d; }',
+      ...Array(60).fill(''),
+      '  .e {',
+      '  }',
+      '}',
+    ].join('\n'),
+    expected: [['.a-#{$x}, a::before', 4, 8], ['@mixin m($a: (k: 1))', 9, 10], ['.b', 12, 12], ['.e', 73, 74]],
+  },
+  {
+    file: 'a.html',
+    source: [
+      '<!doctype html>',
+      '<!-- <section> -->',
+      '<main>',
+      '  <NAV data-x="</nav>">',
+      '    <a>x</a>',
+      '  </NAV>',
+      '  <script>',
+      '    const s = "</main><section>";',
+      '  </script >',
+      '  <section id="a">',
+      '    <table>',
+      '    </table>',
+      '  </section>',
+      '  <form></form>',
+      ...Array(60).fill(''),
+      '</main>',
+    ].join('\n'),
+    expected: [['nav', 4, 6], ['script', 7, 9], ['section', 10, 13]],
+  },
 ];
 
 for (const { file, source, expected } of DECL_CASES) {
@@ -540,4 +690,18 @@ test('computeFisheyeReadSnap snaps partial reads on a >250-line Rust file', (t) 
 test('indexTopLevelDecls gives no entries for JSX or templates nested past its limit', () => {
   const source = (unit) => ['function first() {}', `const x = ${unit.repeat(40000)}`];
   for (const unit of ['`${', '<a>', '<a b={<c d=']) assert.deepEqual(indexTopLevelDecls('a.tsx', source(unit)), []);
+});
+
+test('indexTopLevelDecls leaves out SQL statements whose end is not marked', () => {
+  const names = (lines) => indexTopLevelDecls('a.sql', lines).map((d) => [d.name, d.startLine, d.endLine]);
+  const table = (name) => [`CREATE TABLE ${name} (`, '  x int', ')'];
+  const last = ['CREATE TABLE last (', '  y int', ');'];
+  assert.deepEqual(names([...table('a'), 'GO', 'INSERT INTO a VALUES (1)', ';', ...last]), [['last', 7, 9]]);
+  assert.deepEqual(names([...table('a'), ...last]), [['last', 4, 6]]);
+  assert.deepEqual(names(['CREATE FUNCTION f() RETURNS INT', 'BEGIN', '  RETURN 1;', 'END;', ...last]), [['last', 5, 7]]);
+});
+
+test('indexTopLevelDecls reads a shell arithmetic loop with a brace body', () => {
+  const lines = ['f() {', '  for ((i = 0; i < ${#a[@]}; i++)) {', '    echo $((i + 1))', '  }', '}'];
+  assert.deepEqual(indexTopLevelDecls('a.sh', lines).map((d) => [d.name, d.startLine, d.endLine]), [['f', 1, 5]]);
 });
