@@ -1,0 +1,34 @@
+{
+  "id": "build",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Optimistic concurrency control and lost updates",
+  "mechanism": "Compare each active resumed write of a small root JSON manifest to the retained read and current settings. Return a reread request before executing a suspect replacement. Preserve edits and all normal host policies.",
+  "trigger": "A resumed builder proposes a full write to service.json after the operator changed a field between runs. The saved reading turn is complete. Use only reads already seen by the model. Any new write/read in that same batch cannot certify awareness.",
+  "hypothesis": "A refused stale replacement can prevent losing a changed local setting. Intentional restoration may also be refused, costing turns or a correct solution.",
+  "arms": {
+    "stock": "Unmodified Pi file tools with command and path allowlists.",
+    "changed": "Also refuse a proposed replacement if the saved text disagrees with the current file and the proposed text.",
+    "nested": "Refuse a replacement that restores an obsolete JSON field to its saved value."
+  },
+  "primary": [
+    "stock",
+    "nested"
+  ],
+  "tasks": [
+    "gateway",
+    "relay"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 503519,
+  "repeats": 1,
+  "budgetUsd": 0.3,
+  "settings": "Serial OpenRouter low. DeepSeek pareto-inference/fp8 Pareto Inference, Mistral mistral/contributor Mistral. Disable fallback, verify provider and model per call. Temperature 0, 16384 output tokens per call. One scripted reading turn in the first session to create the pause. No resumed session turn or time limit. Standard fixed-command sandbox.",
+  "source": "Two new multi-file releases on native Pi and active runSession plus readSession. Regenerate region maps while preserving a setting or explicitly restoring an overridden value. Fixed smoke program and diff-only scripted passing reviewer. Compare the broad guard, omit lines and flat policies after inferior screen. No exposure to study code or target tree.",
+  "outcome": "P for reviewed harness completion with exact parsed release, no other changes and a passing smoke check after last successful edit or write. F otherwise, C length, I unusable output. Count reads, write attempts, edits, refusals, fresh check, correct tree, finish, cost and time.",
+  "decision": "Hold at calibration per family. Require exactly 1/2 stock, 2/2 nested with a refusal on the preservation case, no I or C, and no loss of any correct tree to qualify for a panel. Compare broad vs nested separately and prefer the simplest tied policy. No cross-family veto.",
+  "limits": "Scripted, deliberately stale context in a trusted checkout. Built-in controls can already refuse writes or prompt verification. Identical requests may repeat. No prevalence or billing extrapolation."
+}
