@@ -1,0 +1,39 @@
+{
+  "id": "search",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Inventory management and economic order quantity",
+  "mechanism": "At the inventory interval, shorten only runs of numbered search hits in older successful grep or rg results. Keep other data, message roles, pairing and first and last rows. Full compaction still occurs at capacity.",
+  "trigger": "Same price and growth trigger as the cost study. Exclude the last six turns, outputs of at most 1500 characters, errors and runs shorter than eight. Require 32k estimated tokens removed per rewrite. Always give priority to the stock full reset.",
+  "hypothesis": "Removing only search rows will retain literal source in mixed results. Smaller rewrites could fail to cover the cost of rebuilding the rest of the prefix.",
+  "arms": {
+    "stock": "compactAt on a one-million-token window. Initial 800k threshold.",
+    "inventory": "Also at max(128k, sqrt(2 * setup * mean growth / cache price)). Setup uses the larger of 32k and previous retained tokens at fresh rates, current context at cache rates and a 600-token note. Growth uses up to 16 prior outputs plus tool estimates.",
+    "whole": "Remove the entire older successful grep-led output with the same cooldown and rewrite minimum.",
+    "numbered": "Shorten numbered search runs only. Both partial policies pay for a fully uncached rebuilt prompt, without a note, and restart the economic interval after each rewrite."
+  },
+  "primary": [
+    "stock",
+    "numbered"
+  ],
+  "models": [
+    "prices-deepseek",
+    "prices-mistral",
+    "prices-tencent",
+    "prices-ember"
+  ],
+  "tasks": [
+    "profiled",
+    "vanilla",
+    "review",
+    "repair"
+  ],
+  "repeats": 1,
+  "seed": 571713,
+  "budgetUsd": 0,
+  "settings": "Offline. No requests. Four price scenarios from docs/current-pinned-providers.md on 2026-12-26, no route behavior inferred. Reprice reported input, cache reads and output, subtract removed tokens from cache first. A reset additionally pays 600 output tokens plus the question and entire rebuilt prefix uncached. No Git diff or real note available. Repeat with rebuilt estimates scaled by 0.9 and with 1500-token notes. Partial rewrites deduct estimated token savings scaled by the same factor and charge the resulting request at fresh rates.",
+  "source": "PG17 public v1 zip main streams only. Initial builds through first actual compaction (255 and 189 turns), first review and repair (56 and 106). No nested copies or post-compaction segments. One repository. Compare at fixed tool and reply sequence. Frozen harness d4a2cf92. Same sequences as cost, selected after observing the first study. Treat this as a mechanism follow-up, not replication.",
+  "outcome": "P per sequence for original task retained, zero missing exact oldText matches from previous successful tool output on future successful editor calls, and estimated cost within 5% of cheapest schedule. Also report missed whole calls, unique anchors at least 32 characters, resets and modeled expense. Zero denominators supply no retention evidence.",
+  "decision": "For each price schedule advance to independent incidence only with at least 10% aggregate estimated savings, zero new missing anchors relative to stock, no task loss and no individual premium over 5% across all settings. Also require fewer missing anchors or lower cost than whole in base. Retire if base cost reaches stock or adds a missing anchor. Hold otherwise.",
+  "limits": "Recorded turns from an older Pi agent, replayed with harness shortening. Costs are conditional estimates. Source excerpts or paraphrases may substitute for missing literal text. Two histories have no native edits. Repeated price scenarios and role streams are not independent builds."
+}

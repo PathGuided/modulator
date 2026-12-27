@@ -1,0 +1,38 @@
+{
+  "id": "cost",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Inventory management and economic order quantity",
+  "mechanism": "Balance cache rent against rebuilding a shortened prefix. Apply the unmodified harness compactor at capacity or when accumulated context reaches a price- and growth-dependent interval.",
+  "trigger": "Estimated prompt before a request, using only prior usage plus the pending result estimate. At least eight prior turns for the adaptive schedule.",
+  "hypothesis": "Earlier resets reduce repriced cost in large sequences but can remove text used by a later successful edit. Shorter roles can reverse the trade.",
+  "arms": {
+    "stock": "compactAt on a one-million-token window. Initial 800k threshold.",
+    "fixed": "Also at 256k additional tokens since last reset.",
+    "inventory": "Also at max(128k, sqrt(2 * setup * mean growth / cache price)). Setup uses the larger of 32k and previous retained tokens at fresh rates, current context at cache rates and a 600-token note. Growth uses up to 16 prior outputs plus tool estimates."
+  },
+  "primary": [
+    "stock",
+    "inventory"
+  ],
+  "models": [
+    "prices-deepseek",
+    "prices-mistral",
+    "prices-tencent",
+    "prices-ember"
+  ],
+  "tasks": [
+    "profiled",
+    "vanilla",
+    "review",
+    "repair"
+  ],
+  "repeats": 1,
+  "seed": 611091,
+  "budgetUsd": 0,
+  "settings": "Offline. No requests. Four price scenarios from docs/current-pinned-providers.md on 2026-12-26, no route behavior inferred. Reprice reported input, cache reads and output, subtract removed tokens from cache first. A reset additionally pays 600 output tokens plus the question and entire rebuilt prefix uncached. No Git diff or real note available. Repeat with rebuilt estimates scaled by 0.9 and with 1500-token notes.",
+  "source": "PG17 public v1 zip main streams only. Initial builds through first actual compaction (255 and 189 turns), first review and repair (56 and 106). No nested copies or post-compaction segments. One repository. Compare at fixed tool and reply sequence. Frozen harness d4a2cf92.",
+  "outcome": "P per sequence for original task retained, zero missing exact oldText matches from previous successful tool output on future successful editor calls, and estimated cost within 5% of cheapest schedule. Also report missed whole calls, unique anchors at least 32 characters, resets and modeled expense. Zero denominators supply no retention evidence.",
+  "decision": "Per price scenario, advance only for at least 15% aggregate modeled savings relative to stock, at least 5% relative to fixed, no individual run more than 5% above stock, no additional lost anchor vs stock and no lost task. All three sensitivity settings must qualify. Retire if base cost is at least stock or any additional base anchor is lost, hold otherwise.",
+  "limits": "Recorded turns from an older Pi agent, replayed with harness shortening. Costs are conditional estimates. Source excerpts or paraphrases may substitute for missing literal text. Two histories have no native edits. Repeated price scenarios and role streams are not independent builds."
+}
