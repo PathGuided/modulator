@@ -1,0 +1,33 @@
+{
+  "id": "corrected",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Optimistic concurrency control and lost updates",
+  "mechanism": "Same three resumed write policies, now with the exact allowed commands exposed in the tool schema and truthful host refusals on every arm.",
+  "trigger": "Resume after a complete single-block read, with an intervening edit to the local settings of a generated manifest. Native edits bypass the write guard.",
+  "hypothesis": "A guard can intercept a real reversion before a builder loses the updated alert policy. A required restoration can cause an extra stop.",
+  "arms": {
+    "stock": "Unmodified writes.",
+    "changed": "Refuse a conflicting replacement of a changed file.",
+    "nested": "Refuse a replacement that restores a stale field."
+  },
+  "primary": [
+    "stock",
+    "nested"
+  ],
+  "tasks": [
+    "archive",
+    "publish"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "seed": 740831,
+  "repeats": 1,
+  "budgetUsd": 0.25,
+  "settings": "Serial, DeepSeek low OpenRouter pareto-inference/fp8 only, no fallback. Verify Pareto Inference and model for each. Temperature zero and 16384 tokens per response. One fixed reading turn in initial session then no resumed turn or time limit. Decline all unlisted commands. Three consecutive batches entirely declined by the sandbox end as I.",
+  "source": "Two new package jobs for calibration, both outside earlier panels. No pooling. Drop Mistral because the guard did not trigger on its gain. Retain all three policies for competing risk explanations. Supersedes calibration for panel qualification after a sandbox error.",
+  "outcome": "P for finished and reviewed exact file tree plus successful fixed smoke after final change. F other normal completion, I invalid, C length. Record pre/proposed/post/final field states and elapsed time, spend and usage.",
+  "decision": "Hold at calibration. Proceed to new comparison only if stock is 1/2 with final old value on archive, no C/I and either guard recovers both with a blocked stale archive write and current final value. Otherwise stop.",
+  "limits": "Two package fixtures, one model, no natural incidence estimate."
+}

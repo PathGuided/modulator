@@ -1,0 +1,33 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Change attribution and revision boundaries",
+  "mechanism": "A one-time historical message identifies previously read tracked files already changed on disk before continuation. Include only paths, or paths plus line ranges from the resume-time diff against HEAD.",
+  "trigger": "On first resumed request after a multi-file read, Git exposes a tracked text change. No prior receipt, missing turn, or task metadata needed.",
+  "hypothesis": "A builder may be less likely to revert a change already present at the beginning of work if that boundary is visible. Deference to the snapshot can spoil explicit overrides.",
+  "arms": {
+    "stock": "Ordinary continuation.",
+    "names": "Append names of previously read changed paths once.",
+    "lines": "Same notice plus original new-side hunk intervals from git diff -U0 HEAD."
+  },
+  "primary": [
+    "stock",
+    "lines"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "tickets",
+    "invoice"
+  ],
+  "seed": 573288,
+  "repeats": 1,
+  "budgetUsd": 0.25,
+  "settings": "Serial. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. One fixed reading turn, no resumed turn or time limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "Two new multi-file export jobs with a different schema. Resume-read corrected command schema, active harness, native tools. Scripted passing reviewer. Only DeepSeek showed the observed repeated turn-four reversal in corrected calibration. Drop full-write checks, which never activated there.",
+  "outcome": "P for exact integrated tree, active reviewed finish and fresh smoke after last mutation. I unusable response, C cutoff, F other. Record observed field changes, first ordinary diff result turn, marker delivery, tokens, time and cost.",
+  "decision": "Hold at calibration. Proceed per policy only if stock FP with a final obsolete setting in tickets, the policy shows its message and passes both, and no I or C in any arm. Prefer names on a tie for follow-up. No transfer or deployment claim.",
+  "limits": "An already changed path can belong to the same builder. The starting interval may move. No attribution of intent, no exposure of current values, no prevalence measurement. Real Pi tools, scripted prefix and constrained shell."
+}
