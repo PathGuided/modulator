@@ -1,0 +1,38 @@
+{
+  "id": "source",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Information retrieval and ranking of matching documents",
+  "trigger": "Successful Bash context search with numbered grep rows on a compacted Pi result, an omitted colon row and spare room. Keep raw, failed, incompatible and offloaded results unchanged.",
+  "mechanism": "Append exact rows identified by output number. Spread coverage over the omitted colon rows first, using the remaining preview budget only.",
+  "hypothesis": "Full match lists survive more often than with plain fill or grouped neighborhoods. Isolated rows could hide neighboring predicates relative to grouped alternatives. Clipping by byte rather than line can leave no room.",
+  "arms": {
+    "stock": "The active Pi build hook with universal rules apart from isolated self-review.",
+    "fill": "Spend the allowance on omitted rows by recursive bisection in breadth-first order.",
+    "windows": "Sample omitted hits in the same spread order, taking immediately adjacent context rows for each before moving on.",
+    "hits": "Only omitted colon rows in spread order.",
+    "layered": "All omitted colon rows first, then their immediate context, under identical caps."
+  },
+  "primary": ["stock", "hits"],
+  "tasks": ["h01","h02","h03","h04","h05","h06","h07","h08","h09","h10","h11","c01","c02","c03","c04","c05","t01","t02","p01","p02","p03","p04","p05"],
+  "cases": [
+    ["harness","toolCallId",8], ["harness","contextWindow",12], ["harness","lastReview",5],
+    ["harness","readFileSync",10], ["harness","cost",4], ["harness","sessionId",7],
+    ["harness","changedFiles",1], ["harness","transcript",7], ["harness","usage",6],
+    ["harness","signal",15], ["harness","review_result",18],
+    ["core","sessionId",6], ["core","review_result",12], ["core","usage",5],
+    ["core","command",4], ["core","cost",3],
+    ["transforms","preview",7], ["transforms","root",16],
+    ["adapters/pi","realpathSync",6], ["adapters/pi","targetPath",1],
+    ["adapters/pi","review_result",3], ["adapters/pi","cost",15], ["adapters/pi","sessionId",20]
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 271318,
+  "budgetUsd": 0,
+  "source": "Modulator source under src at 60e9fc929fabc3dd6ee3d6fb8c089dcc0fab0a1f. Each case supplies subtree, case-sensitive literal and surrounding lines for git grep across mjs files. Selected by match counts and file coverage, with intentional short and very long searches. Exclude public PG17 discovery and core/create/4 and core/model/2 calibration. Those compact controls kept 9 of 22 and 20 of 35 hits under stock, 22 and 33 under hits.",
+  "settings": "Node 24, Git, one active hook replay per command. Remove only the pinned revision prefix from search output. Grade every arm on the same first result. Append at most 1536 bytes including heading and marks and at most min(16, 3 times the omitted colon count) rows within 8192 bytes and 120 lines. No model, network or provider cutoff.",
+  "outcome": "P requires every row returned by independent no-context git grep, exact text including path and line number, in the first packet. F includes missing evidence behind a complete stored pointer. Abort on infrastructure failure, invented or reordered extras, changed stock prefix, budget violation or missing stored text. Also count hits, distinct hit files per query, complete hit and two adjacent same-file rows when supplied by grep, and additional harness estimateTokens over stock. Count lost and gained complete triples on individual hits, not just net totals.",
+  "decision": "Advance hits to a comprehension test only at three or more additional complete results over stock, more than fill and windows separately, no hit or complete neighborhood loss from stock, at most 180 extra estimated input tokens per query on average and at least half as many additional intact neighborhoods as windows if windows gains any. Retire if no gain over stock or any loss from stock. Hold otherwise. Layered is an exploratory tradeoff.",
+  "limits": "A single project, correlated queries, selected sizes. Physical context is a proxy for useful evidence. No causal inference on later commands, edit accuracy or token savings."
+}

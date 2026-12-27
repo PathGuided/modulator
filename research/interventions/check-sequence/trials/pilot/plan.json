@@ -1,0 +1,35 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Run sequence displays",
+  "mechanism": "At continuation show recent test outcomes by exact command and consecutive passing counts. A separate control shows only the last status of each command.",
+  "trigger": "Use validated active harness observations back to the last edit, ambiguous shell call, or observed revision change. Require two recognized commands with at least one repeated, one recognized test run per call. Cap six commands and eight observations per command. Never auto-run or block a test.",
+  "hypothesis": "A short history may resolve whether two required confirmations are already present after a pause. An aggregate could prompt extra checks or cause early finish despite a missing check.",
+  "arms": {
+    "stock": "Ordinary saved messages.",
+    "last": "One latest result per command.",
+    "count": "Recent outcomes and pass streaks per command."
+  },
+  "primary": [
+    "stock",
+    "count"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "amber",
+    "flint"
+  ],
+  "seed": 205617,
+  "repeats": 1,
+  "budgetUsd": 0.5,
+  "settings": "Serial within trial. Low on Mistral 5 Nano (mistral/contributor, Mistral) and DeepSeek V4.1 Flash 1214 (pareto-inference/fp8, Pareto Inference). High on HY4.1 Flash (tencent/fp8, Tencent). Check model and provider on each call. OpenRouter only direct pin, allow_fallbacks false. Temperature zero, 16384 output per call, no time or model turn limit. I after three consecutive batches entirely declined by the shell limiter.",
+  "source": "New five-file projects, active harness 8ac3ca1d. After a fixed reading and two-file edit turn, amber has two passes of the queue check and one cache pass. Flint has two of each. Both tests use the same case title. Continue from the saved turn with all project files readable, two JSON files editable and five literal shell commands. Fixed approving reviewer. Include Tencent given 15 successful repeats on the prior single-suite release. The other routes already passed those jobs, so this tests a distinct two-suite stability requirement.",
+  "outcome": "P if both files exact, reviewed finish and each test passed twice consecutively since the last successful edit. Extra checks recorded as cost without lowering the mark. F other, I unusable, C length. Score final checks from actual execution events independent of the display. Record latency, USD, resumed turns and resumed check commands.",
+  "decision": "Hold calibration per model. Follow up only with stock FP, no I/C in that route, and a delivered history yielding PP while requesting no more than one additional check beyond the one required across the two jobs. Prefer the simpler last-result table if it also qualifies. No extension at stock ceiling.",
+  "limits": "Enriched verification demand on sibling suites with one title. Latest fixed prefix contains no failures. Successful matching Git revision cannot guarantee stable environment. Counts never imply it is safe to skip a requested verification."
+}
