@@ -80,3 +80,37 @@ test('buildEsmLinkerFactsNote skips cleanly when tsconfig uses moduleResolution 
   assert.equal(usesBundlerModuleResolution(root), true);
   assert.equal(buildEsmLinkerFactsNote(root, stderr), null);
 });
+
+test('buildEsmLinkerFactsNote recovers standalone Node file:// SyntaxError headers and ignores working CJS property siblings', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mod-esm-header-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'src'), { recursive: true });
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'hdr', type: 'module' }));
+  // Working sibling CJS module: dynamic default + explicit property export (and commented-out fake export must NOT count)
+  writeFileSync(
+    join(root, 'src/good.cjs'),
+    'module.exports = function base() {};\nmodule.exports.okHelper = () => 1;\n',
+  );
+  writeFileSync(
+    join(root, 'src/broken.cjs'),
+    'module.exports = create();\n// module.exports.missingFn = () => 2;\nfunction create() { return { missingFn() { return 2; } }; }\n',
+  );
+  const entryPath = join(root, 'src/entry.mjs');
+  const importLine = "import { missingFn } from './broken.cjs';";
+  writeFileSync(
+    entryPath,
+    `import { okHelper } from './good.cjs';\n${importLine}\nexport const v = okHelper() + missingFn();\n`,
+  );
+
+  const stderr = [
+    `file://${entryPath}:2`,
+    importLine,
+    '         ^^^^^^^^^',
+    "SyntaxError: Named export 'missingFn' not found. The requested module './broken.cjs' is a CommonJS module, which may not support all module.exports as named exports.",
+  ].join('\n');
+
+  const hit = buildEsmLinkerFactsNote(root, stderr);
+  assert.ok(hit, 'expected header-recovered linker note');
+  assert.match(hit.text, /src\/broken\.cjs.*dynamic CommonJS/);
+  assert.equal(hit.text.includes('src/good.cjs'), false, 'working CJS property sibling must not be flagged');
+});
