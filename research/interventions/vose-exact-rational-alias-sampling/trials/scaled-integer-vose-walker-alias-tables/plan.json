@@ -1,0 +1,49 @@
+{
+  "id": "scaled-integer-vose-walker-alias-tables",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Computational Statistics & Monte Carlo Simulation (Walker ACM TOMS 1977; Vose IEEE TSE 1991)",
+  "source": "Alastair J. Walker (1977, ACM Transactions on Mathematical Software 3(3), pp. 253-256, 'An Efficient Method for Generating Discrete Random Variables with General Distributions') and Michael D. Vose (1991, IEEE Transactions on Software Engineering 17(9), pp. 972-975, 'A Linear Algorithm for Generating Random Numbers with a Given Distribution')",
+  "mechanism": "Filters out zero-weight buckets up front, lifts active integer weights to BigInt, scales every active weight by the active slot count K (s_i = BigInt(w_i) * BigInt(K)) against total W = sum(w_i) so total scaled mass is conserved identically at K * W without division or >2^53 overflow, drains small (s_i < W) against large (s_i >= W) via exact integer subtraction s_g = (s_g + s_l) - W where large can never empty early by pigeonhole conservation, and projects thresholds and IDs back to exact public types at egress.",
+  "hypothesis": "Supplying the concise Scaled-Integer Vose Mass-Conservation Invariant with explicit ingress-BigInt / egress-projection rules will eliminate IEEE-754 Float64 (prob[g] + prob[l]) - 1 worklist drift under 1 : 10^12 weight skew, >2^53 w_i * K overflow, non-dyadic Walker drain crashes, and zero-weight dead-bucket draws compared with both unguided direct synthesis and matched alias-table prose advice.",
+  "trigger": "O(N)-constructed, O(1)-draw discrete weighted routers, DNS/partition/venue load balancers, Monte Carlo scattering & Gillespie reaction pickers, A/B canary allocators, Markov transition steppers, and importance-sampling tables over skewed integer weights.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "weighted-dns-srv-record-selector",
+    "monte-carlo-photon-scattering-table",
+    "kafka-partition-throughput-router",
+    "genomic-kmer-mutation-hotspot-sampler",
+    "stochastic-chemical-gillespie-channel-picker",
+    "ab-experiment-variant-traffic-allocator",
+    "loot-drop-rarity-tier-table",
+    "synthetic-orderbook-venue-router",
+    "markov-transition-row-alias-matrix",
+    "federated-client-importance-cohort-picker"
+  ],
+  "repeats": 1,
+  "seed": 2026122711,
+  "budgetUsd": 0.18,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none', maxTokens=16384), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none', maxTokens=16384), mistralai/mistral-5-nano on mistral/contributor (Mistral, effortOverride='minimal', maxTokens=32768). Single-turn synthesis, temperature=0.2, fenced JS output graded across 4 blind single-realm node:vm gates (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact O(N)-build, O(1)-draw weighted alias sampler specification, zero-weight exclusion contract, slot-inspection schema, and exported API.",
+    "constant-time-alias-sampling-advice": "Matched 1-sentence prose reminder to precompute a linear-time Walker-Vose two-outcome alias table for constant-time categorical draws and guard worklist partitioning and draining against floating-point rounding drift, zero-weight buckets, and extreme multi-order-of-magnitude weight skew.",
+    "vose-scaled-integer-conservation": "Unified Scaled-Integer Vose Mass-Conservation Invariant (<= 190 words): upfront zero-weight filtering, ingress BigInt scaling s_i = BigInt(w_i) * BigInt(K) against W = sum(w_i), exact pigeonhole worklist drain s_g = (s_g + s_l) - W, and explicit egress projection back to Number/string contract types."
+  },
+  "primary": [
+    "direct",
+    "vose-scaled-integer-conservation"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across all 4 blind single-realm node:vm gates (timeout=1500ms): Gate 1 ([ExactSlotMassConservation & ExtremeSkew]), Gate 2 ([ZeroWeightExclusion & NonDyadicWalkerDrain]), Gate 3 ([DeterministicSlotDrawConsistency & EgressTypeSafety]), and Gate 4 ([ConstantTime250kThroughput]).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against constant-time-alias-sampling-advice.",
+  "limits": "Designed for static or batch-rebuilt discrete distributions where O(N) table construction amortizes over many O(1) draws; reverses when individual item weights mutate on almost every single draw (requiring an O(log N) Fenwick/segment-tree prefix sampler rather than O(N) full Vose table rebuilds per mutation)."
+}

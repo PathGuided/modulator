@@ -1,0 +1,49 @@
+{
+  "id": "chunked-4096-crossover-roaring-bitmaps",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Columnar Databases & Inverted-Index Compression (Lemire, Ssi-Yan-Kai & Kaser SPE 2016, Roaring Bitmaps)",
+  "source": "Daniel Lemire, Gregory Ssi-Yan-Kai & Owen Kaser (2016, Software: Practice and Experience 46(11), pp. 1547-1569, 'Consistently faster and smaller compressed bitmaps with Roaring')",
+  "mechanism": "Coerces every integer via u = x >>> 0 into high-16-bit chunk key hi = u >>> 16 and low-16-bit offset lo = u & 0xFFFF (reconstructing outputs via (((hi << 16) | lo) >>> 0)), switches each non-empty 65,536-value chunk canonically at the 4,096-element (8,192-byte) crossover between a sorted Uint16Array(card) and a fixed Uint32Array(2048) bitset, normalizes every mutating or binary chunk operation with bidirectional promotion/demotion and empty-chunk deletion, and computes rank/select via cached chunk cardinalities and bit-31-safe mask 0xFFFFFFFF >>> (31 - (lo & 31)).",
+  "hypothesis": "Supplying the unified Lemire Roaring 4,096-Crossover Hybrid Container Invariant will eliminate flat-bitset high-u32 OOMs, sparse/stride-2-dense memory blowups, missing Bitmap -> Uint16Array post-operation demotion, negative Int32 >= 2^31 select outputs, and JS 1 << 32 bit-31 rank wraparound bugs compared with both unguided direct synthesis and matched 16-bit chunked-bitmap prose advice.",
+  "trigger": "Compressed 32-bit unsigned integer sets, IPv4 CIDR blocklists, OLAP row-group predicate bitmaps, graph adjacency sets, TSDB series indexes, chunk fingerprint catalogs, cohort rollouts, genome coordinate maps, TCP SACK trackers, and log-offset compaction masks.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "roaring-ipv4-blocklist-cidr-engine",
+    "columnar-olap-rowgroup-predicate-bitmap",
+    "social-graph-adjacency-outneighbor-set",
+    "timeseries-metric-series-id-index",
+    "dedup-chunk-fingerprint-bloom-exact-set",
+    "feature-flag-cohort-uid-rollout-bitmap",
+    "genomic-variant-locus-coordinate-bitmap",
+    "packet-sequence-sack-reassembly-bitmap",
+    "ecommerce-sku-inventory-warehouse-bitmap",
+    "audit-event-offset-compaction-bitmap"
+  ],
+  "repeats": 1,
+  "seed": 2026122712,
+  "budgetUsd": 0.18,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none', maxTokens=16384), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none', maxTokens=16384), mistralai/mistral-5-nano on mistral/contributor (Mistral, effortOverride='minimal', maxTokens=32768). Single-turn synthesis, temperature=0.2, fenced JS output graded across 3 blind single-realm node:vm gates (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact compressed unsigned 32-bit set operations, rank/select contract, adaptive TypedArray memory budgets across sparse, stride-2 dense, and post-algebra shrunken sets, and exported API.",
+    "compressed-chunk-bitmap-advice": "Matched 1-sentence prose reminder to partition 32-bit unsigned integers by their upper 16 bits and dynamically switch each 65,536-value chunk between a sorted 16-bit array when sparse and a fixed 8 KB bitset when dense.",
+    "lemire-roaring-chunk-containers": "Unified Lemire Roaring 4,096-Crossover Hybrid Container Invariant (<= 195 words): unsigned u >>> 16 / u & 0xFFFF split with (((hi << 16) | lo) >>> 0) egress coercion, canonical 4,096-element Uint16Array(card) vs Uint32Array(2048) crossover, post-operation demotion & empty-chunk deletion, and bit-31-safe 0xFFFFFFFF >>> (31 - (lo & 31)) rank/select."
+  },
+  "primary": [
+    "direct",
+    "lemire-roaring-chunk-containers"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across all 3 blind single-realm node:vm gates (timeout=1500ms): Gate 1 ([Unsigned32BitExactness & Bit31RankSelect]), Gate 2 ([SparseAndStride2DenseHybridCompression]), and Gate 3 ([ContainerDemotion & EmptyChunkPruning]).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against compressed-chunk-bitmap-advice.",
+  "limits": "Designed for arbitrary sparse-and-dense 32-bit integer universes (0 .. 2^32 - 1); reverses on small fixed-universe dense flags (e.g., 0 .. 1,023) where a single flat 32-word Uint32Array(32) bitset (128 bytes) avoids chunk-map lookup and container-promotion overhead altogether."
+}
