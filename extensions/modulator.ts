@@ -474,7 +474,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-engine", {
-			description: "Modulator engine version: v2 (default) or v1 (archived profile mode)",
+			description: "Archived v1 only (deprecated), see docs/v1-compatibility.md. Default: v2",
 			type: "string",
 			default: "",
 		});
@@ -509,13 +509,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-profile", {
-			description:
-				"Archived v1 profile id, file path, HTTPS URL, or 'off' (activates v1 compatibility mode when set)",
+			description: "Archived v1 only (deprecated), see docs/v1-compatibility.md",
 			type: "string",
 			default: "",
 		});
 		pi.registerFlag("modulator-sha256", {
-			description: "Optional SHA-256 hex digest pin for archived v1 remote or file profiles",
+			description: "Archived v1 only (deprecated), see docs/v1-compatibility.md",
 			type: "string",
 			default: "",
 		});

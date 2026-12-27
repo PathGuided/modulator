@@ -2,6 +2,7 @@
 
 import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeFileAtomic } from '../../packs/local-files.mjs';
 import { CLAUDE_CODE_TOOLS } from './observations.mjs';
 
 export {
@@ -80,4 +81,10 @@ export function buildClaudeSettingsSnippet({ hookPath = HOOK_PATH, role = 'chat'
       Stop: entry(STOP_TIMEOUT_SECONDS),
     },
   };
+}
+
+/** Save the settings of `buildClaudeSettingsSnippet` for the build role. `modulator init` prints a command that calls this. */
+export function writeClaudeSettings(file) {
+  if (typeof file !== 'string' || !isAbsolute(file)) throw new TypeError('The settings file must be an absolute path');
+  writeFileAtomic(file, `${JSON.stringify(buildClaudeSettingsSnippet({ role: 'build' }), null, 2)}\n`);
 }
