@@ -22,6 +22,6 @@
     }
   ],
   "decision": "retire",
-  "finding": "Stock delivered all seven required probes and five unsupported ones. The published gate retained one required probe and one unsupported one. Narrow delivery retained three required probes and one unsupported probe. Both lose required checks.",
+  "finding": "Stock delivered all seven required probes and five unsupported ones. The published gate retained two required probes and two unsupported ones. Narrow delivery retained three required probes and one unsupported probe. Both lose required checks.",
   "next": "Keep delivery. Test annotation separately before ever suppressing a failing probe."
 }

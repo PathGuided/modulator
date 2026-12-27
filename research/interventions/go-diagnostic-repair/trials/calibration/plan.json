@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Event-triggered recording and information retrieval",
+  "mechanism": "On truncation of failed Go JSON output keep bounded earlier source records for failing tests and show one observed test and diagnostic in the ordinary preview allowance.",
+  "hypothesis": "The preview may shorten the search for a useful first edit. It can also draw attention away from a second cause.",
+  "trigger": "A Go builder receives a stored truncated report from the first failed package check.",
+  "arms": {
+    "stock": "Ordinary 32 Ki characters per end and indexed 4096-byte preview.",
+    "inline": "Same ends plus bounded earlier failure records and one diagnostic inside the preview allowance."
+  },
+  "primary": ["stock","inline"],
+  "tasks": ["dev-go-01","dev-go-02"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 923456,
+  "settings": "OpenRouter only, DeepSeek pareto-inference/fp8 (Pareto Inference) and Mistral mistral/contributor (Mistral), no fallback. Low reasoning, temperature 0, native function calls, 8192 output tokens per request, one active session, no builder turn or time cap. Stop on authentication, billing, pin, reserve or infrastructure failure. Candidate execution only in offline WASI interpreter, guest kill after 10 seconds, 64 MiB linear memory, 256 KiB output.",
+  "budgetUsd": 0.60,
+  "source": "Fresh regressions in the public development module at revision 7e347144. Inverted duplicate detection, then two faults affecting command error ownership and hook order. The clean reference passed 183 selected tests. Each constituent mutation failed independently. Neither calibration history can enter the scored phase. Skip storage alone here and include it in any scored comparison.",
+  "outcome": "P if the first submitted production patch passes all 183 original top-level tests in isolation. F for rejected edits, compilation failure or test failure, including guest resource limits. I for no submission, malformed submit, submitting alongside other calls or three invalid requests. C for output cutoff. Report actual reruns, turns, provider charge and elapsed builder time through submission, excluding grading.",
+  "decision": "Hold both on calibration. Independently proceed only if stock passes exactly one of two tasks, inline passes at least one and no avoidable infrastructure or token cutoff occurs. If a route misses calibration, inspect the failure before further paid work.",
+  "limits": "Two selected histories, restricted source access and single submission with no post-edit feedback. The original failing suite can be rerun filtered to failing top-level tests. WASI differs from the native platform. Measure the specific handoff, not a complete Pi session or natural trigger incidence."
+}

@@ -111,7 +111,8 @@ correctness of every probe or the outcome of a subsequent repair.
 
 **Retire both suppression policies.** In the [paired replay](trials/quote-safety/result.json),
 stock delivered all seven required checks plus five unsupported demands.
-The published gate sent one required check and one unsupported demand.
+The published gate sent two required checks (`echo` and `control`) and two
+unsupported demands (`literal` and `unsupported`).
 The narrower gate sent three required checks and one unsupported demand.
 The privacy check correctly expected redaction under an exception. Both gates
 hid it because the quote ended just before that exception. A literal can also
