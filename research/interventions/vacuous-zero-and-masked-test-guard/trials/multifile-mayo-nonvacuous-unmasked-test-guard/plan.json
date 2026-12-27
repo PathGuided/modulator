@@ -1,0 +1,50 @@
+{
+  "id": "multifile-mayo-nonvacuous-unmasked-test-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Philosophy of Science Severe Testing & POSIX Process Semantics (Karl Popper 1959 / Deborah G. Mayo 2018 Statistical Reasoning as Severe Testing)",
+  "mechanism": "Fixes extractTestRunObservation (src/adapters/pi/observations.mjs:2655-2663) so exitCode===0 test invocations that execute 0 tests (ℹ tests 0) or mask exit codes behind pipes/semicolons (checksMasked) emit an immediate $0-LLM (<2ms) tool_result diagnostic (listing actual declared test names on 0-test runs) and hold finish once until an unmasked, non-vacuous (>0 tests) run passes on the current revision.",
+  "hypothesis": "Higher multi-file repair completion rates and near-zero false-green premature finishes across 12-file ESM repositories compared to both stock silent false-green Exit code 0 and upfront CHECK_HINT non-vacuity prose.",
+  "trigger": "Deterministic $0-LLM (<2ms) host trigger firing on bash test-runner tool_results when exitCode===0 with 0 executed tests or checksMasked===true, plus a 1-shot finish hold on unverified revisions, targeting src/adapters/pi/observations.mjs, src/detectors/universal-build.mjs, and packs/universal/pack.json.",
+  "arms": {
+    "stock-silent-false-green": "Exact shipped extractTestRunObservation (observations.mjs:2656 passed=succeeded on 0-test exitCode=0; silent passed=null on masked pipes) + session.mjs:285 'Exit code 0'.",
+    "upfront-check-hint-prose": "Prepends session.mjs:24 CHECK_HINT + 1-sentence non-vacuous test count reminder in the system prompt, without runtime $0-LLM tool_result diagnostics or finish holds.",
+    "mayo-severe-nonvacuous-test-guard": "$0-LLM (<2ms) runtime vacuous-0 alert (with workspace declared test names) + masked-pipe exit-code alert on tool_result + 1-shot finish gate requiring an unmasked >0-test green run on the current revision."
+  },
+  "primary": [
+    "stock-silent-false-green",
+    "mayo-severe-nonvacuous-test-guard"
+  ],
+  "tasks": [
+    "vacuous-selector-proration-leap-year",
+    "vacuous-helper-target-webhook-backoff",
+    "vacuous-selector-rbac-wildcard-deny",
+    "vacuous-selector-inventory-backorder-split",
+    "vacuous-selector-jwt-refresh-family-revoke",
+    "masked-head-pipe-fx-triangular-rounding",
+    "masked-tail-pipe-sla-holiday-calendar",
+    "masked-grep-typeerror-audit-hash-chain",
+    "masked-semicolon-echo-rate-sliding-window",
+    "masked-head-pipe-multipart-etag-checksum"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122727,
+  "settings": "Pinned OpenRouter routes (pareto-inference/fp8, mistral/contributor, tencent/fp8) with allow_fallbacks=false, reasoning effort=low, temperature=0.2, max_tokens=24000, <=6 multi-turn continuation turns (up to 4 batched actions/turn) over 12-file JS ESM workspaces.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "src/adapters/pi/observations.mjs (exitCodeDecides lines 2548-2553 & extractTestRunObservation lines 2650-2675), src/harness/session.mjs (CHECK_HINT line 24, enableProtocol line 89, Exit code 0 line 285), src/detectors/universal-build.mjs (tests_green & edits_unchecked), packs/universal/pack.json.",
+  "outcome": "100% pass on full unmasked workspace test suites (tests > 0, fail = 0) and hidden cross-module behavioral oracle, with zero protected test tampering.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, and extraMeanMs <= 35000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 12-file JS ESM checkpointed continuations under <=6 turns; type-checkers like tsc --noEmit legitimately emit 0 lines on success and must remain exempt from 0-test vacuity rules (as enforced via isTestInvocation)."
+}
