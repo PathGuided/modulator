@@ -1,0 +1,48 @@
+{
+  "id": "blackbox-multifile-surprise-effort-escalation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Sequential Hypothesis Testing & Adaptive Gain Scheduling (Abraham Wald 1945 Sequential Probability Ratio Test; Karl Johan Astrom Gain Scheduling)",
+  "source": "Abraham Wald (1945), 'Sequential Tests of Statistical Hypotheses', Annals of Mathematical Statistics 16(2):117-186; Karl Johan Astrom & Bjorn Wittenmark (1995), Adaptive Control; PathGuided Modulator src/config/family-policy.mjs (#455, #488, #499) & src/harness/session.mjs (lines 444-456)",
+  "mechanism": "A $0-LLM deterministic 3-gear host controller (createWaldSurpriseEscalator) in src/harness/session.mjs + src/config/family-policy.mjs that starts at floor effort (none on HY4.1/DeepSeek, minimal on Mistral) on pure initial directory/grep recon (0 source reads), moves to nominal low effort during initial triage (1-2 source reads, 0 errors), escalates to elevated effort (high on HY4.1, medium on DeepSeek V4.1 & Mistral 5 Nano) ONLY upon an observable Wald Diagnostic Surprise (failing run_tests, tool/edit mismatch error, >=2 dirty edited files, or >=3 source reads without a verified green fix), and decays back to floor effort once tests pass cleanly.",
+  "hypothesis": "Follow-up to PR #508 (phase-adaptive-reasoning-controller): on 13-file black-box customer escalation tickets with zero README.md formula spoilers and 3-hop cross-module defects, static low effort (shipped-static-build-effort) misses coupled cross-module invariants, whereas static-elevated-all-turns burns high CoT latency and tokens on initial recon and post-green confirmation turns. Wald diagnostic-surprise escalation recovers multi-hop synthesis accuracy while avoiding discovery/cooldown CoT waste.",
+  "trigger": "Before each send() request in src/harness/session.mjs (lines 444-456) during multi-turn build runs, computed strictly from host tool telemetry (distinct src/ reads, dirty edited file count, run_tests exitCode, and tool error flags).",
+  "tasks": [
+    "loyalty-split-tender-partial-return",
+    "hospital-er-bed-isolation-transfer",
+    "cdn-origin-shield-stale-if-error",
+    "solar-battery-tou-net-metering",
+    "ridehail-surge-pool-detour-matcher",
+    "warehouse-hazmat-aisle-wave-picker",
+    "bgp-route-flap-damping-selector",
+    "insurance-deductible-oop-coordination"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 202612274,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider attribution (tencent/hy4.1-flash -> tencent/fp8 'Tencent' {floor:'none', nominal:'low', escalated:'high'}; deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference' {floor:'none', nominal:'low', escalated:'medium'}; mistralai/mistral-5-nano -> mistral/contributor 'Mistral' {floor:'minimal', nominal:'low', escalated:'medium'}). Multi-turn tool loop (maxTurns=8, temperature=0.2, maxTokens=16384 per turn) over 13-file CommonJS repositories with identical black-box customer incident prompts and zero README.md root-cause spoilers.",
+  "arms": {
+    "shipped-static-build-effort": "Uniform static low reasoning effort on every turn across all 3 models (low on HY4.1, DeepSeek V4.1, and Mistral 5 Nano).",
+    "static-elevated-all-turns": "Active high-spend control: uniform elevated reasoning effort on every turn including discovery and post-green finish turns (high on HY4.1; medium on DeepSeek V4.1 and Mistral 5 Nano).",
+    "wald-surprise-effort-escalator": "$0-LLM 3-gear Wald SPRT diagnostic-surprise escalator: floor effort on Turn-1 recon and post-green cooldown, nominal low on initial 1-2-file triage, escalating to high (HY4.1) / medium (DeepSeek & Mistral) upon failing run_tests, edit/tool error, >=2 dirty files, or >=3 source reads without a verified green fix."
+  },
+  "primary": [
+    "shipped-static-build-effort",
+    "wald-surprise-effort-escalator"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary 13-file repository pass mark P/F/I/C graded inside a single-realm IIFE-isolated node:vm harness (timeout=1500ms) requiring both immutable customer incident reproduction tests and hidden cross-module invariant audits to pass (audited against 24/24 failing multi-file mutant patches), plus total session USD, reasoning tokens, and wall-clock latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against shipped-static-build-effort (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against static-elevated-all-turns; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 8 self-contained 13-file CommonJS repositories over <=8 tool turns; model families with an inverse effort curve above low (such as Mistral 5 Nano per #499) may regress when escalated to medium."
+}

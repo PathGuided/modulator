@@ -1,0 +1,88 @@
+{
+  "planHash": "b2e1688bdf5935880d0e223d22764b903ea5b59adbc773282fbfe0409140773b",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-diff-only-second-look",
+      "marks": "PPPFFPPFPP",
+      "usd": 0.011648,
+      "elapsedMs": 447850
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "diff-only-with-abstention",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.006876,
+      "elapsedMs": 268840
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "interface-cone-abstaining-second-look",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.005201,
+      "elapsedMs": 182195
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-diff-only-second-look",
+      "marks": "PFFFFFPFPP",
+      "usd": 0.006567,
+      "elapsedMs": 148865
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "diff-only-with-abstention",
+      "marks": "PFFFFPPFPP",
+      "usd": 0.003824,
+      "elapsedMs": 89558
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "interface-cone-abstaining-second-look",
+      "marks": "PPFFFPFPPP",
+      "usd": 0.004292,
+      "elapsedMs": 83484
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-diff-only-second-look",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.018405,
+      "elapsedMs": 617738
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "diff-only-with-abstention",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.013976,
+      "elapsedMs": 455997
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "interface-cone-abstaining-second-look",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.013246,
+      "elapsedMs": 411533
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "stock-diff-only=7/10 (defects 5/8, clean 2/2 with 2/2 false-alarm reopens & 10 wasted turns, $0.00166/pass), diff-only-abstaining=9/10 (defects 7/8, clean false alarms 0/2, $0.00076/pass), interface-cone-abstaining=9/10 (+2/-0 vs stock; defects 7/8, clean 2/2 with 0/2 false alarms & 0 clean turns, $0.00058/pass).",
+      "next": "Append $0-LLM <interface_cone> caller/callee slice and [] abstention directly inside buildSecondLookPrompt & parseSecondLookPicks in src/harness/second-look.mjs."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-diff-only=4/10 (defects 2/8, clean 2/2 with 2/2 false-alarm reopens & 10 wasted turns, $0.00164/pass), diff-only-abstaining=5/10 (defects 3/8, clean false alarms 1/2, $0.00076/pass), interface-cone-abstaining=6/10 (+3/-1 vs stock; defects 4/8, clean 2/2 with 0/2 false alarms & 0 clean turns, $0.00072/pass).",
+      "next": "Append $0-LLM <interface_cone> caller/callee slice and [] abstention directly inside buildSecondLookPrompt & parseSecondLookPicks in src/harness/second-look.mjs."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "stock-diff-only=10/10 (defects 8/8, clean 2/2 with 2/2 false-alarm reopens & 9 wasted turns, $0.00184/pass), diff-only-abstaining=10/10 (defects 8/8, clean false alarms 1/2, $0.00140/pass), interface-cone-abstaining=9/10 (+0/-1 vs stock; defects 7/8, clean 2/2 with 0/2 false alarms & 0 clean turns, $0.00147/pass).",
+      "next": "Do not enable interface-cone second-look slicing for this builder/partner route."
+    }
+  },
+  "finding": "Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored 21/30 (70.0%, 6/6 clean-build false-alarm reopens), diff-only-with-abstention scored 24/30 (80.0%), and $0-LLM interface-cone-abstaining-second-look scored 24/30 (80.0%, 0/6 clean-build false alarms).",
+  "next": "Upgrade buildSecondLookPrompt and parseSecondLookPicks in src/harness/second-look.mjs with $0-LLM 1-hop interface cone slicing and [] null-hypothesis abstention."
+}
