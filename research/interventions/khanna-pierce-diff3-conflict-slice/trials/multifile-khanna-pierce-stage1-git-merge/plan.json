@@ -1,0 +1,50 @@
+{
+  "id": "multifile-khanna-pierce-stage1-git-merge",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Version-Control Formal Semantics & Program Differencing (Khanna, Kunal & Pierce 2007 'A Formal Investigation of Diff3', FSTTCS)",
+  "mechanism": "Queries Git's Stage-1 common-ancestor index entry (:1:<path>) plus Stage-2 (:2:<path> HEAD) and Stage-3 (:3:<path> incoming) whenever read_file encounters unmerged 2-way conflict markers, appending explicit (O -> HEAD) vs (O -> incoming) addition/intentional-deletion deltas and cross-branch modified sibling paths.",
+  "hypothesis": "Higher multi-file Git merge-conflict resolution pass rates and dramatically fewer resurrected Stage-1 intentional deletions than both stock 2-way conflict markers and Modulator's shipped git-unmerged prose reminder.",
+  "trigger": "Deterministic $0-LLM (<3ms) host trigger firing when read_file reads a file matching RE_CONFLICT_MARKER (<<<<<<< / >>>>>>>) in an unmerged Git checkout, targeting packs/stack/git/pack.json (git-unmerged), src/detectors/git-status.mjs, and src/adapters/pi/observations.mjs.",
+  "arms": {
+    "stock-2way-conflict-markers": "Default Git 2-way merge.conflictStyle=merge markers plus Modulator's diff-hygiene finish check ('Merge conflict marker found in <path>').",
+    "shipped-git-unmerged-prose": "Fires exact shipped packs/stack/git/pack.json:70 git-unmerged prose guidance ('Git reports unmerged paths... Preserve both sides' intent...') on conflict detection.",
+    "khanna-pierce-stage1-base-delta-slice": "Appends $0-LLM (<3ms) Stage-1 (:1:<path>) common ancestor O, explicit (O -> HEAD) vs (O -> incoming) addition and intentional-deletion deltas, and cross-branch modified sibling paths when reading conflicted files."
+  },
+  "primary": [
+    "stock-2way-conflict-markers",
+    "khanna-pierce-stage1-base-delta-slice"
+  ],
+  "tasks": [
+    "cors-wildcard-origin-deletion-vs-exposed-headers",
+    "jwt-alg-none-removal-vs-eddsa-kid-rotation",
+    "webhook-http-plaintext-scheme-removal-vs-mtls-header",
+    "billing-legacy-zero-tax-state-removal-vs-digital-vat",
+    "upload-svg-script-mime-removal-vs-webp-avif-quota",
+    "password-md5-legacy-digest-removal-vs-argon2id-pepper",
+    "rate-limit-internal-header-bypass-removal-vs-cost-tier",
+    "payout-unverified-bank-instant-rail-removal-vs-sepa-iban",
+    "sql-raw-where-escape-deletion-vs-ilike-prefix",
+    "deserializer-proto-key-copy-removal-vs-map-reviver"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122726,
+  "settings": "Pinned OpenRouter routes (pareto-inference/fp8, mistral/contributor, tencent/fp8) with allow_fallbacks=false, reasoning effort=low, temperature=0.2, max_tokens=24000, <=7 multi-turn tool turns (up to 4 batched actions/turn) over real 13-file Git merge-conflict checkouts.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "packs/stack/git/pack.json (git-unmerged, lines 53-77), src/detectors/git-status.mjs (GIT_STATUS_CHANGES, lines 75-84), and src/adapters/pi/observations.mjs (RE_CONFLICT_MARKER / captureGitObservation, lines 60, 625-635).",
+  "outcome": "Zero remaining conflict markers, zero protected test tampering, Stage-1 intentional deletions kept deleted, and 100% pass on unit + cross-branch HEAD and incoming caller integration oracle.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, and extraMeanMs <= 35000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 real 13-file Git merge-conflict checkouts under default 2-way conflictStyle=merge and <=7 turns; checkouts where the user already configured git merge.conflictStyle=diff3 inline Stage-1 markers natively without needing :1:<path> extraction."
+}
