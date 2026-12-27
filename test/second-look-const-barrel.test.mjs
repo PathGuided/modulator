@@ -169,6 +169,26 @@ describe('second-look Python and Go dependency cone', () => {
     assert.equal(externalCone, '');
   });
 
+  it('omits a Python import that a reassignment or another import can replace', () => {
+    const dependency = { 'rules.py': 'def validate(data):\n    return bool(data)\n', 'other.py': 'def validate(a, b):\n    pass\n' };
+    const coneOf = (source) => {
+      const lines = source.split('\n');
+      return coneFor({ 'app.py': `${source}\n`, ...dependency }, { 'app.py': lines.length });
+    };
+    const local = (...body) => ['def run(override):', '    from rules import validate', ...body.map((l) => `    ${l}`), '    return validate(1)'].join('\n');
+    assert.match(coneOf(local('other = 1')), /def validate\(data\)/);
+    assert.match(coneOf(local('call(', '    validate=1,', ')')), /def validate\(data\)/);
+    for (const rebind of [
+      ['validate = override or validate'],
+      ['if override: validate = override'],
+      ['first = validate = override'],
+      ['(validate, other) = override'],
+      ['def validate(x, y):', '    pass'],
+      ['if override:', '    from other import validate'],
+    ]) assert.equal(coneOf(local(...rebind)), '', rebind[0]);
+    assert.equal(coneOf('from rules import validate\nvalidate = wrap(validate)\ndef run():\n    return validate(1)'), '');
+  });
+
   it('omits ambiguous Go declarations while keeping unique package members', () => {
     const cone = coneFor({
       'go.mod': 'module example.com/app\n',

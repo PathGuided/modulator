@@ -158,16 +158,22 @@ function pythonDefinition({ raw, statements }, name, words) {
   return byLine([...header, ...signature, ...usedFirst(fields, words, name)].slice(0, MAX_ENTRY_LINES));
 }
 
-/** Whether the function `fn` binds `name` itself. */
-function pythonBinds({ statements }, fn, name) {
-  const binds = new RegExp(
-    `^\\s*(?:\\w+\\s*,\\s*)*${name}(?:\\s*,\\s*\\w+)*\\s*(?::[^=\\n]*)?=(?!=)|\\bfor\\s[^:]*?\\b${name}\\b[^:]*?\\sin\\b|\\bas\\s+${name}\\b|\\b${name}\\s*:=`,
-    'm',
-  );
+/** Whether `owner` (a `def`, a `class`, or undefined for the module) gives `name` a value other than by importing it. */
+function pythonBinds({ statements }, owner, name) {
+  const binds = new RegExp([
+    // An assignment, also after `if x:` on one line, in a chain, or to several targets.
+    `^\\s*(?:(?:if|elif|else|for|while|with|try|except|finally)\\b.*:\\s*)?(?:[\\w.]+\\s*=\\s*)*[(\\[]?\\s*(?:\\*?\\w+\\s*,\\s*)*\\*?${name}\\b(?:\\s*,\\s*\\*?\\w+)*\\s*,?\\s*[)\\]]?\\s*(?::[^=\\n]*)?=(?!=)`,
+    `^\\s*(?:async\\s+)?(?:def|class)\\s+${name}\\b`,
+    `\\bfor\\s[^:]*?\\b${name}\\b[^:]*?\\sin\\b`,
+    `\\bas\\s+${name}\\b`,
+    `\\b${name}\\s*:=`,
+  ].join('|'));
   const parameter = new RegExp(`(?:\\(|,)\\s*\\*{0,2}${name}\\s*(?=[,:=)])`);
-  return parameter.test(fn.text) || statements.some((s) =>
-    s.scope.includes(fn) && !/^\s*(?:from|import)\b/.test(s.text) && binds.test(s.text));
+  return Boolean(owner && isPythonFunction(owner) && parameter.test(owner.text)) || statements.some((s) =>
+    s.scope.at(-1) === owner && !/^\s*(?:from|import)\b/.test(s.text) && binds.test(s.text));
 }
+
+const isPythonFunction = (statement) => /^\s*(?:async\s+)?def\b/.test(statement.text);
 
 /** Answers `check(scope, name)` once per pair: a function can use one name thousands of times. */
 function oncePerScope(check) {
@@ -203,9 +209,15 @@ function pythonUses(rel, added, reader, parsed, words, report) {
     if (!names.size) continue;
     const scope = statement.scope.at(-1);
     if (!imports.has(scope)) imports.set(scope, new Map());
-    for (const [local, binding] of names) imports.get(scope).set(local, binding);
+    for (const [local, binding] of names) {
+      const known = imports.get(scope).get(local);
+      // Two branches can import one name from different places; neither is certain.
+      const same = !known || (known.target === binding.target && known.name === binding.name);
+      imports.get(scope).set(local, same ? binding : { target: null, name: null });
+    }
   }
   if (!imports.size) return;
+  const roots = new Set([...imports.values()].flatMap((names) => [...names.keys()].map((local) => local.split('.')[0])));
 
   // `__init__.py` may only re-export the name; follow that one hop.
   const locate = (target, name) => {
@@ -222,31 +234,33 @@ function pythonUses(rel, added, reader, parsed, words, report) {
     return null;
   };
 
-  const binds = oncePerScope((fn, name) => pythonBinds(file, fn, name));
-  const isFunction = (statement) => /^\s*(?:async\s+)?def\b/.test(statement.text);
+  const binds = oncePerScope((owner, name) => pythonBinds(file, owner, name));
   for (const statement of file.statements) {
     if (/^\s*(?:from|import)\b/.test(statement.text)) continue;
     // A class namespace is visible in its own body, but it does not enclose a method.
     const scope = [...statement.scope].reverse();
-    const visible = [...scope.filter((owner, i) => i === 0 || isFunction(owner)), undefined];
+    const visible = [...scope.filter((owner, i) => i === 0 || isPythonFunction(owner)), undefined];
     for (let i = statement.start; i <= statement.end; i += 1) {
       if (!added.has(i + 1)) continue;
       for (const match of file.lines[i].matchAll(/(?<![\w.])[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*/g)) {
         const parts = match[0].split(/\s*\.\s*/);
+        if (!roots.has(parts[0])) continue;
         const before = file.lines[i].slice(0, match.index);
         // A keyword argument, an assignment target and a new definition are not uses.
         if (/\b(?:def|class)\s+$/.test(before)) continue;
         if (parts.length === 1 && /^\s*=(?!=)/.test(file.lines[i].slice(match.index + match[0].length))) continue;
-        if (isFunction(statement) && binds(statement, parts[0])) continue;
+        if (isPythonFunction(statement) && binds(statement, parts[0])) continue;
         let binding;
         let length;
         for (const owner of visible) {
+          // A reassignment can replace the import, so its signature may be the wrong one.
+          if (binds(owner, parts[0])) break;
           const names = imports.get(owner);
           for (length = parts.length; names && length > 0; length -= 1) {
             binding = names.get(parts.slice(0, length).join('.'));
             if (binding) break;
           }
-          if (binding || (owner && isFunction(owner) && binds(owner, parts[0]))) break;
+          if (binding) break;
         }
         if (!binding?.target) continue;
         let { target, name } = binding;
