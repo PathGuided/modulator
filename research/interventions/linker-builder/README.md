@@ -32,3 +32,79 @@ diagnosis could also distract from a further dependency. Compare
 complete import-only patches by binding, including unaffected imports.
 Exercise trusted references and rejected mutants before freezing the plan.
 This is a constrained repair task, without post-submission feedback.
+
+## Calibration · both eligible for a separate panel
+
+[Plan](trials/calibration/plan.json) · [Results](trials/calibration/result.json)
+
+Both models passed the analytics repair in both arms. On billing both
+stock submissions failed the import edit contract and both guarded
+submissions passed. The rejection category did not identify the attempted
+change. It cannot establish that the incorrect CommonJS warning caused
+either failure. All eight sessions used two turns and nine reads each.
+We counted calls, without retaining paths or model output.
+
+| Model | Arm | Pass | Cost | Cost/pass | Time across two builds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DeepSeek | Stock | 1/2 | $0.001071648 | $0.001071648 | 28.541 s |
+| DeepSeek | Guarded | 2/2 | $0.001450783 | $0.000725392 | 41.507 s |
+| Mistral | Stock | 1/2 | $0.000330450 | $0.000330450 | 5.979 s |
+| Mistral | Guarded | 2/2 | $0.000275142 | $0.000137571 | 6.800 s |
+
+Calibration cost $0.003128023008. Each model met the preregistered
+1/2 stock, at least 1/2 guarded gate with no invalids or cutoffs.
+Keep these cases out of the following results.
+
+## Design of the six-service comparison
+
+[Plan](trials/services/plan.json) · [Results](trials/services/result.json)
+
+Each case starts from a working project with Node assertions. Alter
+three or four import lines in two or three source files, run
+`node test.mjs`, and retain that single real failure. Supply all available
+filenames, normalize the temporary path to `/work`, and use the same
+stderr for both arms. Supply the formatted note as a separate user
+message when present. The runner calls the resolver directly and
+simulates the handoff after the initial attempt. It does not run a
+full Pi session.
+
+| Tasks | Services | What differs |
+| --- | --- | --- |
+| dev-js-3, dev-js-4 | Courier estimates, inventory availability | Remove a false alarm about a working CommonJS import after a different module fails to resolve |
+| dev-js-5, dev-js-6 | Customer receipts, on-call routing | Recover the missing caller and show its failing imports |
+| dev-js-7, dev-js-8 | Maintenance reminders, booking capacity | Recover the caller while withholding a false alarm about its CommonJS sibling |
+
+The model can read project files in batches, then submits all production
+edits at once. Each edit replaces one original line containing one named
+import. The checker matches the module specifier, exported symbol and
+local alias across the **complete** service, preserving unaffected imports.
+Bindings determine the submitted patch under this restricted grammar.
+Only trusted original and reference sources execute. A default import
+and destructuring can work in Node and still violate the task contract.
+No claim about broader patch equivalence follows.
+
+We added two telemetry flags for these six services. One records any
+submitted edit targeting a line containing `.cjs`. The other records
+whether any submitted text starts with a plain default import. These
+flags apply to the entire submission, not necessarily to the same edit.
+Neither flag influences grading. Timings include every provider call,
+read and tool handoff through submission, excluding project setup and
+grading. Each session runs separately.
+
+### Transfer limitation discovered after registration
+
+The guarded filter recognizes a deliberately small source grammar to
+avoid [a commented-out assignment hiding a real failure](https://github.com/PathGuided/modulator/pull/588).
+As a post hoc scope check, we inspected the JavaScript files under `lib/`
+and the package entry file in two public projects as plain text.
+
+| Repository | Files | Standalone module assignment followed by property assignments | Eligible for suppression |
+| --- | ---: | ---: | ---: |
+| [Fastify](https://github.com/fastify/fastify/tree/683453c4734ec0e15e11de66d1ce659a232a9776) | 33 | 7 | 0 |
+| [Undici](https://github.com/nodejs/undici/tree/1c13124331979e1f251e0cf05026863b556a8784) | 116 | 2 | 0 |
+
+The pattern count is lexical. It says nothing about observed runtime
+errors. Even Fastify's motivating provider falls outside the experiment's
+grammar. Before considering real deployment, validate a broader parser
+against actual Node linking behavior and counterexamples, then replicate.
+The header change has a different trigger and needs its own assessment.

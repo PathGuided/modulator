@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { assignments, score } from '../../trials/paired.mjs';
-import { sumUsd } from '../../trials/registry.mjs';
+import { sumUsd, summarize } from '../../trials/registry.mjs';
+import { assessModels } from '../../trials/decisions.mjs';
 
 const [, , id = 'calibration', file] = process.argv;
 assert(/^[a-z-]+$/.test(id));
@@ -54,6 +55,10 @@ for (const [i, row] of rows.entries()) {
   for (const [key, value] of Object.entries(jobs[i])) assert.equal(row[key], value);
   assert.equal(row.mark === 'P', row.reason === 'pass');
   assert(row.providerMs <= row.elapsedMs && row.turns > 0);
+  if (id === 'services') {
+    assert.equal(typeof row.defaultImport, 'boolean');
+    assert.equal(typeof row.targetedCjs, 'boolean');
+  }
 }
 const report = score(plan, { planHash, date, outcomes: rows });
 report.totalUsd = sumUsd(report.scores);
@@ -66,7 +71,15 @@ if (file) console.log(JSON.stringify(report, null, 2));
 else {
   const { byModel, finding, next, ...actual } = saved;
   assert.deepEqual(report, actual);
-  for (const model of plan.models) {
+  if (id === 'services') {
+    for (const r of assessModels(plan, saved, summarize(plan, saved))) {
+      const protocol = report.scores.some(s => s.model === r.model && /[IC]/.test(s.marks));
+      const verdict = r.status === 'promising' && !protocol ? 'advance' :
+        r.losses > r.validGains ? 'retire' : 'hold';
+      assert.equal(verdict, byModel[r.model].decision);
+      console.log(r.model, verdict, r.controlPasses, r.passes, r.validGains, r.losses);
+    }
+  } else for (const model of plan.models) {
     const [stock, guarded] = report.scores.filter(s => s.model === model);
     const eligible = !/[IC]/.test(stock.marks + guarded.marks) &&
       stock.marks.split('P').length === 2 && guarded.marks.includes('P');

@@ -13,7 +13,7 @@
       "next": "Eligible for the separate six-service screen. Check for displacement of working imports."
     }
   },
-  "finding": "Both routes met the calibration gate, 1/2 stock to 2/2 guarded. All eight builds read every file. The rejected edit category cannot establish which change was attempted.",
+  "finding": "Both routes met the calibration gate, 1/2 stock to 2/2 guarded. All eight builds made nine reads each. The rejected edit category cannot establish which change was attempted.",
   "next": "Score distinct services with finer rejection categories. Keep these two calibration cases out of all prospective panel totals.",
   "scores": [
     {
