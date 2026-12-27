@@ -21,3 +21,7 @@ Predicted: the witness flags more of the failing builds. Harm: more flags on bui
 ## Trials
 
 - [witness-saved-builds](trials/witness-saved-builds/plan.json): `modulator witness` on 12 saved failing builds and 6 passing builds, with and without Casework, HY4.1 Flash and Muse Ember 1.1 as witness models.
+
+  [Result](trials/witness-saved-builds/result.json): incomplete. The operator stopped the trial after the 72 HY4.1 checks and before the 72 Ember checks, so the rule cannot be applied. Known charges were $1.12.
+
+  Observed before the stop and not scored: with Casework, HY4.1 flagged 22 of 24 failing-build checks against 18 without it, and 5 of 12 passing-build checks against 10. It ran a Casework check, not only help, in 35 of 36 checks. Each confirmed probe from a failing build was also run on a passing build of the same task. In both arms, 11 failing-build flags had at least one probe that passed on the passing build. Most other probes also failed there, so they tested behavior the hidden grader does not check. These observations suggest Casework may reduce flags on passing builds more than it increases specific flags on failing ones. A new plan would need both witness models to test that.

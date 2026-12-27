@@ -1,0 +1,10 @@
+{
+  "planHash": "280e6e7e8df4956e61714c628851b7ba868018c8eef0c57755c614c762015aa7",
+  "date": "2026-12-27",
+  "decision": "incomplete",
+  "knownUsd": 1.115754,
+  "unknownCharges": 0,
+  "completed": 72,
+  "finding": "The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember half of the rule cannot be applied and no grades enter this record. Known charges are $1.115754 billed by OpenRouter; there are no unknown charges. Every response was looked up on OpenRouter and came from Tencent. One check started while Pi was being reinstalled on the trial machine, ended at once without sending a request, and was run again; Pi 1.12.0 was installed at 09:27, after 37 of the 72 HY4.1 checks had finished. The runner was restarted twice. The first time, it had stopped with no reason in its log. The second time, a provider lookup had failed and later succeeded on retry, as did one more lookup after that. Finished checks were kept, and none was repeated.",
+  "next": "To decide, register a new prospective plan with both witness models. Count flags on passing builds as an outcome of equal weight, and count a failing-build flag as specific only when one of its confirmed probes passes on a passing build of the same task."
+}
