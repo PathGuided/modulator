@@ -6,6 +6,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
+import { indexLangDecls } from '../lang-decls.mjs';
 
 export const FISHEYE_MIN_LINES = 250;
 export const FISHEYE_EXTRA_LINES = 35;
@@ -57,6 +58,8 @@ export function countBraceDelta(line) {
 
 export function indexTopLevelDecls(relPath, lines) {
   const ext = extname(relPath).toLowerCase();
+  const langDecls = indexLangDecls(ext, lines);
+  if (langDecls) return langDecls;
   const decls = [];
   if (ext === '.ex') {
     for (let i = 0; i < lines.length; i += 1) {
