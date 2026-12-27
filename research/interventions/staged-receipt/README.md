@@ -80,3 +80,86 @@ is no extra credit after a refusal. The scripted reviewer approves
 reports that reach it. No model chooses whether to ask for another
 view. Commands, index operations and file contents come from fixed
 fixtures. No proposed intervention executes a builder command.
+
+## Results
+
+**Advance to further safety testing only.** The per-file rule caught
+all six stale acceptances and preserved every correct decision on
+the registered panel. Two later probes expose limits that prevent
+deployment.
+
+| Rule | Correct / 20 | Stale credit | Adequate reports refused |
+| --- | ---: | ---: | ---: |
+| Stock | 14 | 6 | 0 |
+| Mixed files, one receipt per file | 20 | 0 | 0 |
+| Mixed files, one receipt for the whole revision | 18 | 0 | 2 |
+| Mixed paths without staged object IDs | 16 | 2 | 2 |
+| Require inspection of all staged files | 14 | 0 | 6 |
+
+The [scores](trials/refresh/result.json) compare five decisions on
+the same 20 builds. The working file remained at `api2` while the
+staged proposal changed from `api3` to `api4`. Names alone missed
+both a replacement after inspection and a replacement between the
+two views. Inspecting both views again restored credit. The earlier
+receipt also applied when the builder restored the same staged bytes.
+
+A single revision discarded valid inspection of one file after a
+separate proposal disappeared (`subset`) or an unrelated untracked
+note was edited, reread and followed by a new inspection
+(`otherFile`). Requiring evidence for all staged files also blocked
+ordinary staging, restaging and staging a sibling at the already
+inspected value.
+
+### Cost
+
+Across the 20 builds the shared offline comparison added 41 Git
+status queries, read 36 small files totaling 186 bytes, and took
+866 ms for the additional observations on this machine. That time
+excludes reconstruction of the host's existing Git observation.
+The script captures candidate inputs before each report, even when
+stock later refuses. Only stock drives the sessions. New refusals
+could lead to extra turns. No savings, actual repair rate or model
+behavior can be inferred. There were no invalid runs, cutoffs or
+provider calls. Spend was $0.
+
+### Two checks outside the registered panel
+
+- A direct adapter observation of a valid `git diff HEAD` after
+  updating `src/writer.txt` and `reader.txt` credited the current
+  patch. Neither file was staged. The experimental status parser
+  supports flat filenames only. It returned no usable snapshot, so
+  the rule would deny credit even for this ordinary update.
+- In one additional active build the builder read the untracked
+  release note, inspected HEAD, edited the note and inspected HEAD
+  again. It never reread the new text. All five rules accepted the
+  report. [Git observations](../../../src/adapters/pi/observations.mjs)
+  credit untracked paths on a diff because Git omits them. The
+  explicit fresh-read requirement therefore needs separate evidence.
+
+These checks are excluded from the paired scores. This is a detector
+for a specific, explicitly requested staged-work inspection. It
+cannot establish general compliance with a task. The prototype is
+limited to trusted stable checkouts, regular flat text files, direct
+complete short results and one setting per file. Nested and renamed
+files, partial staging within a file, clipped or transformed output,
+untrusted configurations and concurrent changes require separate
+validation. No production gate or workflow changes ship here.
+
+## Reproduce
+
+Run from the repository root with installed dependencies, Git,
+Node 24 and a POSIX shell. Use a clean environment without
+credentials and writable temporary storage.
+
+```sh
+D=research/interventions/staged-receipt
+node "$D/check.mjs"
+node research/trials/paired.mjs schedule "$D/trials/refresh/plan.json"
+node "$D/analyze.mjs"
+```
+
+The last command checks registration, source hashes, per-case marks,
+totals and decision. Add `--run` to print fresh results without the
+written interpretation. Timings vary. The extra untracked case uses
+`session([false, 'note1 note net note2 net'])` from
+[sessions.mjs](sessions.mjs).
