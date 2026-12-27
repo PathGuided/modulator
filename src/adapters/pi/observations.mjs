@@ -21,7 +21,7 @@ import {
   RE_TS_NON_CHECK_FLAG,
   RE_TS_VALUE_FLAG,
 } from '../../detectors/helpers.mjs';
-import { commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
+import { collectCheckoutInventory, commandAndArgs, isTestFilePath, splitCommands, tokenizeShell } from '../../habit-guards.mjs';
 import {
   filtersKeepAll, filtersKeepEnd, hasExUnitFailures, listsPassedCases, normalizeToolNames, npmOptionWidth, npmPrefixOption,
   npxCommandIndex, parseNpmArgs, parseShellCommand, pnpmLocalOptionWidth, readTestSummary,
@@ -32,6 +32,8 @@ import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
 import { applyFlutterResult, flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
+import { buildHubTopologySummary } from '../hub-topology.mjs';
+import { findNearestExistingAncestor, rankMissingPathCandidates } from '../missing-path-resolver.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -706,12 +708,15 @@ export function projectNodeVersion(cwd, { execPath = process.execPath, version =
   }
 }
 
-/** The `facts` of a start event: the runtime, the Git state and the project's checks. */
+/** The `facts` of a start event: the runtime, the Git state, the project's checks, and hub topology. */
 export function startFacts(cwd, git) {
   const node = projectNodeVersion(cwd);
   const state = [...(node ? [`node ${node}`] : []), ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
   const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
-  return [state, checks].filter(Boolean).join('\n');
+  const topology = process.env.PI_MODULATOR_HUB_TOPOLOGY !== '0'
+    ? buildHubTopologySummary(cwd, { maxBytes: 420 })
+    : '';
+  return [state, checks, topology].filter(Boolean).join('\n');
 }
 
 /**
@@ -3193,10 +3198,34 @@ export function captureObservationsForEvent({
     }
 
     if (isError && path && RE_PATH_NOT_FOUND.test(outputExcerpt)) {
-      const cap = captureDirectoryListing(cwd, dirname(path));
+      const targetDir = dirname(path);
+      const normTargetDir = targetDir.replace(/\\/g, '/').replace(/^\.\//, '') || '.';
+      const cap = captureDirectoryListing(cwd, targetDir);
+      const normListingPath = cap.listing ? String(cap.listing.path ?? '.').replace(/\\/g, '/').replace(/^\.\//, '') || '.' : null;
+      const exactDirHit = Boolean(cap.listing && normListingPath === normTargetDir);
+      const inv = collectCheckoutInventory(cwd);
+      const candidates = rankMissingPathCandidates(inv.allFiles, path, { cwd, maxResults: 6 });
+      const resolved = candidates
+        .filter((c) => c.aliasReason || c.score >= 30)
+        .map((c) => c.file);
+
       if (cap.listing) {
         dirListings.push(cap.listing);
-        facts.nearby = cap.listing.entries.slice(0, 40);
+        if (!exactDirHit && resolved.length > 0) {
+          const fallbackEntries = cap.listing.entries.filter((e) => !resolved.includes(e));
+          facts.nearby = [...resolved, ...fallbackEntries].slice(0, 40);
+        } else if (exactDirHit && resolved.length > 0) {
+          const extra = resolved.filter((r) => !cap.listing.entries.includes(r));
+          facts.nearby = [...cap.listing.entries, ...extra].slice(0, 40);
+        } else {
+          facts.nearby = cap.listing.entries.slice(0, 40);
+        }
+      } else if (resolved.length > 0) {
+        const nearest = findNearestExistingAncestor(cwd, path);
+        const ancCap = nearest ? captureDirectoryListing(cwd, nearest) : null;
+        if (ancCap?.listing) dirListings.push(ancCap.listing);
+        const fallbackEntries = ancCap?.listing ? ancCap.listing.entries.filter((e) => !resolved.includes(e)) : [];
+        facts.nearby = [...resolved, ...fallbackEntries].slice(0, 40);
       } else if (cap.missing) {
         missing.push(cap.missing);
       }

@@ -64,6 +64,9 @@ import { resolveCodegenProvenance } from './codegen-provenance.mjs';
 import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
+import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.mjs';
+import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
+import { buildHttpRouteContractNote } from './http-route-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -561,6 +564,17 @@ export function createPiHookController({
   const exceptionGuardKeysSeen = new Set();
   let exceptionGuardDeliveries = 0;
 
+  // $0-LLM Furnas fisheye outline deduplication state (once per file rev in active build mode).
+  const fisheyeOutlinesSeen = new Set();
+
+  // $0-LLM Herlihy-Liskov JSON wire-boundary guard state (universal in active build mode).
+  const jsonWireKeysSeen = new Set();
+  let jsonWireDeliveries = 0;
+
+  // $0-LLM Fielding HTTP route-to-consumer contract guard state (universal in active build mode).
+  const httpRouteKeysSeen = new Set();
+  let httpRouteDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -870,6 +884,11 @@ export function createPiHookController({
     nonVacuousDeliveries = 0;
     exceptionGuardKeysSeen.clear();
     exceptionGuardDeliveries = 0;
+    fisheyeOutlinesSeen.clear();
+    jsonWireKeysSeen.clear();
+    jsonWireDeliveries = 0;
+    httpRouteKeysSeen.clear();
+    httpRouteDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1274,8 +1293,10 @@ export function createPiHookController({
     const unreadCoherenceEnabled = process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0';
     const codegenProvenanceEnabled = process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0';
     const exceptionGuardEnabled = process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0';
+    const jsonWireEnabled = process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0';
+    const httpRouteEnabled = process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1350,6 +1371,22 @@ export function createPiHookController({
       }
       // Transformed input already passed adapter.runApprovalCheck inside applyDecision.
       return undefined;
+    }
+
+    if (
+      process.env.PI_MODULATOR_FISHEYE_READ !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      toolName === 'read' &&
+      pathVal
+    ) {
+      const snap = computeFisheyeReadSnap(sessionCwd, pathVal, inputObj.offset, inputObj.limit);
+      if (snap) {
+        const nextInput = { ...inputObj, offset: snap.offset, limit: snap.limit };
+        syncMutatedInput(inputObj, nextInput);
+        const tracked = openCalls.get(callId);
+        if (tracked) tracked.input = structuredClone(nextInput);
+      }
     }
 
     // Run the same adapter safety/approval check on direct calls before execution.
@@ -1578,6 +1615,16 @@ export function createPiHookController({
         const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
         if (returnedLines > 0) {
           recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
+          if (process.env.PI_MODULATOR_FISHEYE_READ !== '0') {
+            const outline = buildFisheyeOutlineNote(
+              sessionCwd,
+              pathVal,
+              startLine,
+              startLine + returnedLines - 1,
+              fisheyeOutlinesSeen,
+            );
+            if (outline) allNotes.push(outline);
+          }
         }
         if (
           process.env.PI_MODULATOR_DIFF3_CONFLICT !== '0' &&
@@ -1610,6 +1657,32 @@ export function createPiHookController({
               exceptionGuardDeliveries += 1;
               allNotes.push(exHit.text);
             }
+          }
+          if (process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0' && jsonWireDeliveries < 4) {
+            const wireHit = buildJsonWireBoundaryNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (wireHit && !jsonWireKeysSeen.has(wireHit.key)) {
+              jsonWireKeysSeen.add(wireHit.key);
+              jsonWireDeliveries += 1;
+              allNotes.push(wireHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
+            const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
+              httpRouteKeysSeen.add(routeHit.key);
+              httpRouteDeliveries += 1;
+              allNotes.push(routeHit.text);
+            }
+          }
+        }
+      } else if (toolName === 'write' && tracked?.prevEditContent != null) {
+        const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
+        if (nextText != null && process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
+          const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+          if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
+            httpRouteKeysSeen.add(routeHit.key);
+            httpRouteDeliveries += 1;
+            allNotes.push(routeHit.text);
           }
         }
       }

@@ -1,0 +1,49 @@
+{
+  "id": "repeat",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Observer effects and repeated negative controls",
+  "mechanism": "Background CPU profiling, no startup wait, unchanged from timing.",
+  "trigger": "Single direct one-second Node checks. Show at most two frames on timeout only.",
+  "hypothesis": "Asynchronous startup can localize delayed hangs reproducibly, but small timing margins may still reverse correct checks.",
+  "arms": {
+    "stock": "Bare script.",
+    "repeat": "Second bare script as a scheduling jitter control.",
+    "async": "Background CPU worker."
+  },
+  "primary": [
+    "stock",
+    "async"
+  ],
+  "tasks": [
+    "hang0-1",
+    "hang0-2",
+    "hang0-3",
+    "hang125-1",
+    "hang125-2",
+    "hang125-3",
+    "work895-1",
+    "work895-2",
+    "work895-3",
+    "wait895-1",
+    "wait895-2",
+    "wait895-3",
+    "work915-1",
+    "work915-2",
+    "work915-3",
+    "wait915-1",
+    "wait915-2",
+    "wait915-3"
+  ],
+  "models": [
+    "node-24.9.0"
+  ],
+  "budgetUsd": 0,
+  "seed": 192545,
+  "repeats": 1,
+  "settings": "Node 24.9.0, sequential. Rotate three orders for each scenario. Fixed one-second SIGKILL to test the command boundary. No session time limit. No model calls.",
+  "source": "Six conditions reused from timing, three fresh executions per arm per condition. Two hang start times and both work forms at two smallest margins. No pooling with timing. Same disjoint initial and clean calibration and mutation audit. Drop synchronous wait after three losses.",
+  "outcome": "Same P as timing. Count each finite profile timeout with two plain completions, plus any discordance between plain runs, any gains and losses over first plain arm and recovered hang locations separately. Treat immediate hangs as coverage measurements.",
+  "decision": "Retire automatic use on any finite profile loss against two passing plain runs or zero delayed hits. Advance to opt-in calibration only with all 36 finite executions passing and all three delayed hits. Hold otherwise.",
+  "limits": "Conservative stress veto. Even a timeout against two plain passes could reflect host jitter. Six distinct conditions, intentionally narrow margins. No population inference."
+}

@@ -5,6 +5,8 @@
 // Summaries lose rules about how to work and turn open questions into conclusions, so the
 // only text the model writes is a short note, asked for while it still sees everything.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { extractTestRunObservation, sha256Prefixed } from '../adapters/pi/observations.mjs';
 import { testCaseName } from '../shell-command.mjs';
 
@@ -90,6 +92,42 @@ export function isTooLong(error) {
     /context.{0,20}(length|window|size)|(prompt|input|request|body).{0,30}too (long|large)|maximum (prompt|input|allowed)|too many tokens|token limit|request_too_large|reduce the length|exceeds the limit of \d|\b413\b/i.test(error);
 }
 
+const CHANGED_HUNK_MAX_CHARS = 2600;
+const HUNK_MARK = '[harness] Worktree diff hunks & untracked module contracts:';
+const RE_EXPORT_DECL =
+  /^export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let)\s+([A-Za-z_$][\w$]*)/;
+
+function extractUntouchedExports(fileContent, diffForFile) {
+  const allExports = [];
+  for (const line of String(fileContent || '').split(/\r?\n/)) {
+    const m = RE_EXPORT_DECL.exec(line.trim());
+    if (m) allExports.push(m[1]);
+  }
+  if (allExports.length <= 1) return [];
+  return allExports.filter((sym) => !new RegExp(`\\b${sym}\\b`).test(diffForFile));
+}
+
+function summarizeUntrackedModule(rawContent, maxLines = 14) {
+  const lines = String(rawContent || '').split(/\r?\n/);
+  const kept = [];
+  let inReturnObj = false;
+  for (const raw of lines) {
+    const t = raw.trim();
+    if (!t || t.startsWith('//') || t.startsWith('/*') || t.startsWith('*')) continue;
+    if (/^export\s+/.test(t)) {
+      kept.push(`  ${t.slice(0, 120)}`);
+    } else if (/^return\s*\{/.test(t)) {
+      kept.push(`    ${t.slice(0, 120)}`);
+      if (!t.includes('}')) inReturnObj = true;
+    } else if (inReturnObj) {
+      kept.push(`      ${t.slice(0, 120)}`);
+      if (t.includes('}')) inReturnObj = false;
+    }
+    if (kept.length >= maxLines) break;
+  }
+  return kept;
+}
+
 /** What Git says changed since `base`, or null when it cannot tell. */
 export function changedFiles(cwd, base = 'HEAD') {
   const git = (...args) => execFileSync('git', args, {
@@ -102,6 +140,88 @@ export function changedFiles(cwd, base = 'HEAD') {
     return [...cut(git('diff', '--stat=120', base)), ...cut(added.map(path => ` ${path} (new)`))].join('\n');
   } catch {
     return null;
+  }
+}
+
+/**
+ * Bounded $0-LLM worktree diff hunks (-U1), untouched sibling exports on partially edited
+ * multi-export files, and exported signatures/return shapes of untracked (new) files.
+ */
+export function worktreeHunks(cwd, base = 'HEAD', { maxChars = CHANGED_HUNK_MAX_CHARS } = {}) {
+  const gitRaw = (...args) => execFileSync('git', args, {
+    cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  try {
+    const sections = [HUNK_MARK];
+    let used = HUNK_MARK.length;
+
+    const rawDiff = gitRaw('diff', '-U1', '--no-color', base).trim();
+    if (rawDiff && used < maxChars - 100) {
+      const chunksByFile = rawDiff.split(/^diff --git /m).filter(Boolean);
+      const renderedChunks = [];
+      for (const chunk of chunksByFile) {
+        const lines = chunk.trimEnd().split('\n');
+        const header = lines[0] || '';
+        const pathMatch = /^a\/(.+?)\s+b\/(.+)$/.exec(header);
+        const relPath = pathMatch ? pathMatch[2] : '';
+        const bodyLines = lines
+          .slice(1)
+          .filter((l) => !l.startsWith('index ') && !l.startsWith('--- ') && !l.startsWith('+++ '));
+        let rendered = `diff --git ${header}\n${bodyLines.join('\n')}`;
+        if (relPath) {
+          try {
+            const fullCurrent = readFileSync(join(cwd, relPath), 'utf8');
+            const untouched = extractUntouchedExports(fullCurrent, bodyLines.join('\n'));
+            if (untouched.length > 0) {
+              rendered += `\n  [untouched exports in ${relPath}: ${untouched.join(', ')}]`;
+            }
+          } catch {
+            // deleted or unreadable
+          }
+        }
+        renderedChunks.push(rendered);
+      }
+      const hunkSection = `\n${renderedChunks.join('\n')}`;
+      const budget = Math.max(0, Math.floor((maxChars - used) * 0.65));
+      if (budget > 90) {
+        const clipped =
+          hunkSection.length <= budget
+            ? hunkSection
+            : `${hunkSection.slice(0, budget - 24)}\n... [hunks truncated]`;
+        sections.push(clipped);
+        used += clipped.length;
+      }
+    }
+
+    const added = gitRaw('ls-files', '--others', '--exclude-standard', '--full-name', ':/')
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (added.length > 0 && used < maxChars - 80) {
+      const uEntries = [];
+      for (const rel of added.slice(0, 6)) {
+        try {
+          const raw = readFileSync(join(cwd, rel), 'utf8');
+          if (raw.includes('\u0000')) continue;
+          const sigs = summarizeUntrackedModule(raw, 14);
+          if (sigs.length > 0) {
+            uEntries.push(`${rel} (new exports & return shape):\n${sigs.join('\n')}`);
+          }
+        } catch {
+          // binary or unreadable
+        }
+      }
+      if (uEntries.length > 0) {
+        const uSection = `\nUntracked (new) module contracts:\n${uEntries.join('\n')}`;
+        const room = maxChars - used;
+        const clipped = uSection.length <= room ? uSection : `${uSection.slice(0, Math.max(0, room - 18))}...`;
+        sections.push(clipped);
+      }
+    }
+
+    return sections.length > 1 ? sections.join('').slice(0, maxChars) : '';
+  } catch {
+    return '';
   }
 }
 
@@ -135,7 +255,7 @@ function stepsOf(messages, reminders) {
   return messages.flatMap(message => {
     if (message.role === 'toolResult' || reminders?.has(message)) return [];
     if (isRecord(message)) return blocksOf(message).slice(1, -1)
-      .filter(block => !ledgerEntries.has(block)).map(({ text }) => text);
+      .filter(block => !ledgerEntries.has(block) && !block.text?.startsWith(HUNK_MARK)).map(({ text }) => text);
     return blocksOf(message).flatMap(block => {
       if (block.type === 'thinking') {
         const thought = block.thinking.trim();
@@ -349,7 +469,7 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
  * The result is the first message, then `inserted`, then the last `kept` messages.
  * `tokens` estimates the size up to the last reply, as a provider would have reported it.
  */
-export function compact(messages, { window, role = 'build', note = '', changed = null, reminders }) {
+export function compact(messages, { window, role = 'build', note = '', changed = null, reminders, hunks = '' }) {
   const chars = (window || ASSUMED_WINDOW) * CHARS_PER_TOKEN;
   const replies = messages.flatMap(({ role: from }, index) => from === 'assistant' ? [index] : []);
   if (!replies.length) return null;
@@ -375,7 +495,8 @@ export function compact(messages, { window, role = 'build', note = '', changed =
     changed !== null && (changed ? `Changed since the starting commit, according to Git just now:\n${changed}` : 'Git shows no change since the starting commit.'),
   ].filter(Boolean).join('\n');
   const end = `[harness] The latest steps follow in full. Carry on with the work in progress, and do not start again. If the task refers to other documents, read them again when you need them. ${TEXT[role].end}`;
-  const record = { role: 'user', content: [header, ...steps, end].map(text => ({ type: 'text', text })), timestamp: Date.now() };
+  const hunkBlock = typeof hunks === 'string' && hunks.trim() ? [hunks.trim()] : [];
+  const record = { role: 'user', content: [header, ...steps, ...hunkBlock, end].map(text => ({ type: 'text', text })), timestamp: Date.now() };
 
   const block = ledger && record.content.find(b => b.text === ledger);
   if (block) ledgerEntries.set(block, entries);

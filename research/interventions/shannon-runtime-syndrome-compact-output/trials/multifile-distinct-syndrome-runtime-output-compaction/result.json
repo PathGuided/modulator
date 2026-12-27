@@ -1,0 +1,88 @@
+{
+  "planHash": "38dcfc7ebc0394033a52166bf8174ed7c454f58f46306de842b1aadf384b7b37",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-outer-edge-compact-output",
+      "marks": "PFPFFPPPFP",
+      "usd": 0.004059,
+      "elapsedMs": 71743
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "wider-170line-unclustered-compact",
+      "marks": "PFFPPPFPFP",
+      "usd": 0.004402,
+      "elapsedMs": 63911
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shannon-distinct-syndrome-compact-output",
+      "marks": "PPPPPPPPFF",
+      "usd": 0.003899,
+      "elapsedMs": 69272
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-outer-edge-compact-output",
+      "marks": "FFFPFPPFFF",
+      "usd": 0.00491,
+      "elapsedMs": 79657
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "wider-170line-unclustered-compact",
+      "marks": "FFFFFPPPPP",
+      "usd": 0.005662,
+      "elapsedMs": 80745
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shannon-distinct-syndrome-compact-output",
+      "marks": "PPFPPPPPPF",
+      "usd": 0.004214,
+      "elapsedMs": 67184
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-outer-edge-compact-output",
+      "marks": "PPPFFPPPPP",
+      "usd": 0.00557,
+      "elapsedMs": 215921
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "wider-170line-unclustered-compact",
+      "marks": "PFPFFFPFFF",
+      "usd": 0.006752,
+      "elapsedMs": 285476
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shannon-distinct-syndrome-compact-output",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006343,
+      "elapsedMs": 252571
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-120-outer-edge=6/10 (Turn-1 middle recall 0/20, ~120 lines, 11 test runs, $0.00068/pass), wider-170-unclustered=6/10 (middle recall 0/20, ~170 lines, $0.00073/pass), shannon-syndrome-120=8/10 (+3/-1 vs stock; Turn-1 middle recall 20/20 in ~37 lines, 11 test runs, $0.00049/pass).",
+      "next": "Replace the lo++, hi-- outer-edge runtime diagnostic loop in src/transforms/compact-output.mjs (lines 306-335) with $0-LLM (< 1ms) distinct-syndrome equivalence quota and duplicate-syndrome collapse inside max_lines=120."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-120-outer-edge=3/10 (Turn-1 middle recall 0/20, ~120 lines, 19 test runs, $0.00164/pass), wider-170-unclustered=5/10 (middle recall 0/20, ~170 lines, $0.00113/pass), shannon-syndrome-120=8/10 (+5/-0 vs stock; Turn-1 middle recall 20/20 in ~37 lines, 17 test runs, $0.00053/pass).",
+      "next": "Replace the lo++, hi-- outer-edge runtime diagnostic loop in src/transforms/compact-output.mjs (lines 306-335) with $0-LLM (< 1ms) distinct-syndrome equivalence quota and duplicate-syndrome collapse inside max_lines=120."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "stock-120-outer-edge=8/10 (Turn-1 middle recall 0/20, ~120 lines, 18 test runs, $0.00070/pass), wider-170-unclustered=3/10 (middle recall 0/20, ~170 lines, $0.00225/pass), shannon-syndrome-120=10/10 (+2/-0 vs stock; Turn-1 middle recall 20/20 in ~37 lines, 20 test runs, $0.00063/pass).",
+      "next": "Replace the lo++, hi-- outer-edge runtime diagnostic loop in src/transforms/compact-output.mjs (lines 306-335) with $0-LLM (< 1ms) distinct-syndrome equivalence quota and duplicate-syndrome collapse inside max_lines=120."
+    }
+  },
+  "finding": "Across 30 paired 13-file multi-turn debugging episodes per arm (90 total, $0.04581 total spend), stock-outer-edge-compact-output (max_lines=120) scored 17/30 (56.7%, Turn-1 middle-syndrome recall 0/60), wider-170line-unclustered-compact (max_lines=170) scored 14/30 (46.7%, Turn-1 middle recall 0/60), and $0-LLM shannon-distinct-syndrome-compact-output (max_lines=120) scored 26/30 (86.7%, Turn-1 middle recall 60/60).",
+  "next": "Upgrade src/transforms/compact-output.mjs (lines 306-335) to allocate Pass-1 diagnostic quota across distinct runtime failure syndromes (errorClass + topFrame + normalizedAssertionTemplate) before filling remaining budget."
+}

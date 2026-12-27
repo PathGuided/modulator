@@ -1,0 +1,46 @@
+{
+  "id": "locations",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Statistical profiling and localization of liveness failures",
+  "mechanism": "Preload a Node worker to sample main-thread CPU over a private inspector connection. Preserve the existing hard kill. Return up to two file locations after a timeout only.",
+  "trigger": "An opted-in direct Node script timed out. Require 70% of at least 40 samples at one node. Return nearest project file and distinct parent file, if present.",
+  "hypothesis": "Tail samples and a caller identify more repair files than static changed loops alone. Slow correct work can also be hot.",
+  "arms": {
+    "stock": "Bare output only, no proposed path.",
+    "static": "Up to two changed hunk files from corrected timeout-inflight-liveness-triage.",
+    "full": "Dominant frame in the entire interval and first distinct project caller.",
+    "leaf": "First project file for dominant frame in final 80 sample IDs.",
+    "stack": "As leaf plus nearest distinct project caller.",
+    "mixed": "Static candidates, filling two slots from stack without duplication."
+  },
+  "primary": [
+    "static",
+    "stack"
+  ],
+  "tasks": [
+    "peers",
+    "scan",
+    "parse",
+    "chunks",
+    "late",
+    "pair",
+    "change",
+    "pending",
+    "warm",
+    "slow",
+    "near",
+    "fast"
+  ],
+  "models": [
+    "node-24.9.0"
+  ],
+  "seed": 708412,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "No API calls. One bare and one profiled execution per case, alternating first arm by fixture index, sequential. One second SIGKILL per explicit runaway fixture including near-deadline controls. Worker start wait capped at 200ms. 2ms nominal interval for 650ms. No session limit.",
+  "source": "12 hand-written multi-file projects. Seven stalls with terminating single-file repairs, one idle handle, one finite warmup followed by idle, one healthy overlong check and two within deadline. Scan and change share a loop. No reuse of the earlier 10 projects or two calibrations. Drop SIGINT because it requires an early signal or grace after deadline.",
+  "outcome": "P for including the predeclared repair file within two locations for a defect, or no locations for a control, preserving expected timeout and text. Score stock and static on plain commands. Other arms derive from the same profiled command. Record wall times, termination, paths and output identity. Check all seven fixed versions terminate and slow finishes under a separate generous sandbox before scoring.",
+  "decision": "Advance stack only to opt-in behavior calibration if it gains >=3 net over static and stock, beats leaf, keeps every static pass on a defect, matches every original status and output, and makes no false suggestion except possibly on deliberately overlong slow. Retire on zero net over static or failure of a fast control. Otherwise hold. No claim of automatic fault attribution.",
+  "limits": "Enriched positives. Deliberately finite slow cannot be distinguished from a loop by a short observation. Compare localization only. Real deployment must account for startup time, nested runners, script trust and platform."
+}

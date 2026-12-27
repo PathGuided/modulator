@@ -87,6 +87,24 @@ test('a build that outgrows the window keeps its task, its note and what it chan
   assert.equal(Math.round(result.usage.cost.total * 100), 6, 'the note is paid for by this run');
 });
 
+test('continuing a build counts the last tool result once when deciding whether to pay for a note', async t => {
+  const repo = setup(t);
+  const first = scripted([fix(), long('FIRST', 3000), long('LAST', 3400)]);
+  assert.equal((await build(repo, first.complete, { maxTurns: 3 })).outcome, 'turn-limit');
+
+  // The saved history is about 2,300 tokens, between the 1,920 and 3,200
+  // thresholds. Counting LAST twice pushes it past 3,200.
+  for (const [contextWindow, expectedNotes] of [[WINDOW, 0], [2400, 1]]) {
+    const saved = readSession(join(repo.outer, 'run', 'session.json'), ['bash']);
+    const second = scripted([text('Done.'), PASS]);
+    const result = await build(repo, second.complete, {
+      saved, contextWindow, runDir: join(repo.outer, 'resume-' + contextWindow),
+    });
+    assert.equal(result.outcome, 'finished', result.reason);
+    assert.equal(second.notes.length, expectedNotes, `window of ${contextWindow} tokens`);
+  }
+});
+
 test('a shortened session can be continued', async t => {
   const repo = setup(t);
   const first = scripted([fix(), long('FIRST'), long('SECOND'), bash('true')]);
