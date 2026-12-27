@@ -1,0 +1,126 @@
+{
+  "planHash": "cbb10f844601a3dfce32a040b15ad51da5867a92048508b763fa8adfa1c0132b",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/ts5",
+      "arm": "stock",
+      "marks": "FFFFFFFFFFFFFPPPPPPPPPFP",
+      "usd": 0,
+      "requested": "000000000000000000000000",
+      "unnecessary": 0,
+      "missed": 14,
+      "eligibleMiss": 13
+    },
+    {
+      "model": "offline/ts5",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPPPFFFFFFFFFPF",
+      "usd": 0,
+      "requested": "111111111111111111111111",
+      "unnecessary": 10,
+      "missed": 0,
+      "eligibleMiss": 0
+    },
+    {
+      "model": "offline/ts5",
+      "arm": "listed",
+      "marks": "PPPPPPFPFFFFFPFFPPPPPFFP",
+      "usd": 0,
+      "requested": "111111010000001100000100",
+      "unnecessary": 3,
+      "missed": 7,
+      "eligibleMiss": 6
+    },
+    {
+      "model": "offline/ts5",
+      "arm": "siblings",
+      "marks": "FFFFFFFPPPFFFPPPPPPFFFFP",
+      "usd": 0,
+      "requested": "000000011100000000011100",
+      "unnecessary": 3,
+      "missed": 11,
+      "eligibleMiss": 10
+    },
+    {
+      "model": "offline/ts5",
+      "arm": "combined",
+      "marks": "PPPPPPFPPPFFFPFFPPPFFFFP",
+      "usd": 0,
+      "requested": "111111011100001100011100",
+      "unnecessary": 5,
+      "missed": 5,
+      "eligibleMiss": 4
+    },
+    {
+      "model": "offline/ts7",
+      "arm": "stock",
+      "marks": "FFFFFFFFFFFFFPPPPPPPPPFP",
+      "usd": 0,
+      "requested": "000000000000000000000000",
+      "unnecessary": 0,
+      "missed": 14,
+      "eligibleMiss": 13
+    },
+    {
+      "model": "offline/ts7",
+      "arm": "always",
+      "marks": "PPPPPPPPPPPPPFFFFFFFFFPF",
+      "usd": 0,
+      "requested": "111111111111111111111111",
+      "unnecessary": 10,
+      "missed": 0,
+      "eligibleMiss": 0
+    },
+    {
+      "model": "offline/ts7",
+      "arm": "listed",
+      "marks": "PPPPPPFPFFFFFPFFPPPPPFFP",
+      "usd": 0,
+      "requested": "111111010000001100000100",
+      "unnecessary": 3,
+      "missed": 7,
+      "eligibleMiss": 6
+    },
+    {
+      "model": "offline/ts7",
+      "arm": "siblings",
+      "marks": "FFFFFFFPPPFFFPPPPPPFFFFP",
+      "usd": 0,
+      "requested": "000000011100000000011100",
+      "unnecessary": 3,
+      "missed": 11,
+      "eligibleMiss": 10
+    },
+    {
+      "model": "offline/ts7",
+      "arm": "combined",
+      "marks": "PPPPPPFPPPFFFPFFPPPFFFFP",
+      "usd": 0,
+      "requested": "111111011100001100011100",
+      "unnecessary": 5,
+      "missed": 5,
+      "eligibleMiss": 4
+    }
+  ],
+  "byModel": {
+    "offline/ts5": {
+      "before": "111111111111111111111100",
+      "after": "111111101111111111111000",
+      "broken": "111111111111100000000010",
+      "decision": "hold",
+      "finding": "Combined 14/24 against 10 for stock, with 4 missed failures on eligible records.",
+      "next": "Verify directory additions and unnecessary requests before any behavior study."
+    },
+    "offline/ts7": {
+      "before": "111111111111111111111100",
+      "after": "111111101111111111111000",
+      "broken": "111111111111100000000010",
+      "decision": "hold",
+      "finding": "Combined 14/24 against 10 for stock, with 4 missed failures on eligible records.",
+      "next": "Verify directory additions and unnecessary requests before any behavior study."
+    }
+  },
+  "finding": "On the same 24 transitions in both compiler versions, combining file metadata and direct sibling names scored 14 against 10 for stock. Listed metadata alone also scored 14. Checking siblings caught two more failures and added two unnecessary checks.",
+  "next": "Hold both versions. Before testing builders, address unsupported generated route names, new directories and requests on healthy cache refreshes. Never use a matching manifest to grant credit."
+}

@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **401** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **404** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 187 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 169 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 172 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **583** | 139 offline · 195 decision · 218 build · 0 holdout · 31 notes |
+| **Total logged trials** | **586** | 142 offline · 195 decision · 218 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.49** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (187)
@@ -222,7 +222,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (169)
+## Held / Mixed / Needs Follow-Up (172)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -358,14 +358,17 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [verdict-controls](interventions/verdict-controls/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Irrelevant edits brought 3 of 8 original errors to audit in expectation versus 2.5 for identical repeats. |
 | [weakest-precondition-backward](interventions/weakest-precondition-backward/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Backward weakest-precondition tracing outperformed forward branch tracing on non-thinking HY4.1 Flash (11/12 vs 8/12 passes, 4/12 direct; -66.8% cost… |
 | [verification-readback](interventions/verification-readback/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-25 | Ember passed all 21 assignments. |
+| [buildinfo](interventions/buildinfo/README.md) | offline | 1 (0/1/0) | ts5: hold; ts7: hold | 2026-12-27 | On the same 24 transitions in both compiler versions, combining file metadata and direct sibling names scored 14 against 10 for stock. |
 | [caller-checkpoint](interventions/caller-checkpoint/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Immediate and deferred call filters each matched 10/14 decisions. |
 | [capacity-clock](interventions/capacity-clock/README.md) | offline | 2 (0/1/1) | prices-deepseek: retire; prices-ember: retire; prices-mistral: hold/retire; prices-tencent: retire | 2026-12-27 | Numbered hits can be the only copy of a later edit. |
 | [check-overlap](interventions/check-overlap/README.md) | offline | 1 (0/1/0) | pi: hold | 2026-12-27 | Six unforced batches all tested the final service. |
 | [compacted-repair-evidence](interventions/compacted-repair-evidence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | The same grep miss can discredit a correct edit or consume the slot needed for an actual failing assertion. |
 | [compaction-read-freshness](interventions/compaction-read-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Stock retained obsolete guard excerpts in 7 of 12 stress traces, including two limits after a second compaction and full reread. |
 | [compiler-source](interventions/compiler-source/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Numbered source rows raised complete compiler previews from 5/14 to 10/14 while preserving all 56 visible error headers. |
+| [edit-factors](interventions/edit-factors/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Across 16 public change sets the one-line projection saved 5.47% of generated argument bytes, below the 10% bar. |
 | [edit-windows](interventions/edit-windows/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Shortest exact hints covered 15 of 16 paired multi-edit jobs versus 13 for both stock and symmetric growth. |
 | [exception-batch](interventions/exception-batch/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Deferred delivery removed all 16 stale warnings from ordered batches but lost two live caller locations that stock reported. |
+| [generator-read](interventions/generator-read/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | On 24 native Pi read histories, the static writer cue scored 21 against 13 for stock and 15 for early use of the shipped recognizer. |
 | [go-cache](interventions/go-cache/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 14 cached Go passes were credited. |
 | [go-rerun](interventions/go-rerun/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The same 36 Go histories gave 28 correct finish decisions with revision-bound case checks, 24 with a repeat request and 20 with stock. |
 | [green-sibling](interventions/green-sibling/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A passing sibling can hide a real regression. |

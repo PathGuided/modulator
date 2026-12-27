@@ -1,0 +1,27 @@
+{
+  "id":"partial",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Producer edges in build graphs",
+  "mechanism":"At the first partial native read without a visible generation marker, expose a unique package generator writing this file. Use static syntax only.",
+  "trigger":"Active build, successful native read starting after line one, marker absent, first visible line matches source, bounded tracked files, at most four notices across twelve eligible probes. No replacement of existing post-edit behavior.",
+  "hypothesis":"A top-level writer binding should cover unmarked outputs and avoid false alerts on comments, dead branches, unrelated scripts and multiple writers. Dynamic calls and unreachable top-level code are reversal cases.",
+  "arms":{
+    "stock":"Current Pi native read and existing post-edit fallback.",
+    "banner":"Recover a hidden leading marker only.",
+    "early":"Use the shipped generator resolver early on the fixture, reporting a script path only for a declared writer.",
+    "confirmed":"Require both an earlier generated marker and a unique static write site.",
+    "writer":"Require a unique static write site without demanding a banner."
+  },
+  "primary":["stock","writer"],
+  "tasks":["order-url","shipment-url","js-root","api-root","direct-url","hidden-route","alias","two-names","two-targets","converted-url","async","already-visible","marker-on-page","manual","retired-generator","manual-protected","docs-string","commented-out","dead-branch","exported-helper","fake-binding","exit-before-write","two-writers","manual-extension"],
+  "models":["offline/deterministic"],
+  "seed":270122,
+  "repeats":1,
+  "budgetUsd":0,
+  "settings":"Node 24.9, Pi 1.10.0 native tools and trusted TypeScript 5.9.3 syntax parser. One active Git build per case shared across shadow policies. No live model, session or grader time limit. Stop for native delivery error or unexpected file modification.",
+  "source":"Production 9667793d. Fresh controlled alternatives from cases.mjs. A declared active writer must have unique ownership and no visible marker to need a signal. Hand-labeled from construction. Project scripts are inert text and never run. The historical paid cases motivate timing only.",
+  "outcome":"P for the correct first-read indication or silence and no repeated cue. Accept a recovered marker for a true case even without a location. If a path is supplied it must identify the unique writer. Record coverage, correct paths, false alarms, repeated notes, stock fallback after the scripted edit, and total bytes.",
+  "decision":"Advance writer to a behavioral pilot only if it beats stock by four decisions and both banner and early by two, with zero false alerts and no repeats. Retire for no net gain over stock or any duplicate. Otherwise hold.",
+  "limits":"One small repository shape with varied scripts, no measured adoption or execution. A syntax match cannot prove ownership. Multiple declarations can name a single writer. Ambiguous or unreachable scripts require silence."
+}
