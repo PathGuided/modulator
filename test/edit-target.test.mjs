@@ -133,4 +133,38 @@ describe('failed edit target', () => {
     assert.match(result.current, /could mean several places: lines /);
     assert.equal(result.content, '');
   });
+
+  it('disambiguates repeated targets in distinct enclosing scopes with unique verbatim windows within 2048 bytes', () => {
+    const handler = (name, tag) => [
+      `export function ${name}(req) {`,
+      `  const routeTag = "${tag}";`,
+      '  if (!req.user) {',
+      '    return { ok: false, code: 401 };',
+      '  }',
+      '  return { ok: true, routeTag };',
+      '}',
+    ];
+    const file = [
+      ...filler(40),
+      ...handler('handleCreateOrder', 'orders:create'),
+      ...filler(40, 100),
+      ...handler('handleCancelOrder', 'orders:cancel'),
+      ...filler(40, 200),
+      ...handler('handleRefundOrder', 'orders:refund'),
+    ].join('\n');
+    const ambiguous = [
+      '  if (!req.user) {',
+      '    return { ok: false, code: 401 };',
+      '  }',
+    ].join('\n');
+
+    const result = describeOne(file, ambiguous);
+    assert.match(result.current, /could mean several places: lines /);
+    assert.match(result.current, /inside `export function handleCreateOrder\(req\)`/);
+    assert.match(result.current, /inside `export function handleCancelOrder\(req\)`/);
+    assert.match(result.current, /inside `export function handleRefundOrder\(req\)`/);
+    assert.match(result.current, /orders:cancel/);
+    assert.ok(Buffer.byteLength(result.current, 'utf8') <= 2048);
+    assert.equal(result.content, '');
+  });
 });
