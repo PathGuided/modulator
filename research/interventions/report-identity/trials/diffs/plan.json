@@ -1,0 +1,31 @@
+{
+  "id": "diffs",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Content-addressed storage",
+  "mechanism": "Bind an adapter-reported path and captured byte identity to a tool result. Recheck that identity before preserving a historical handle in the shortened step.",
+  "trigger": "An evicted Bash preview longer than 500 characters carries an in-memory receipt for the current session. The file is still a regular file at that exact path, at most 256 KiB and identical to the captured output. The handle fits and costs no other step.",
+  "hypothesis": "An old working diff can be recovered after another edit, but a text header can point to an altered, missing or unrelated capture.",
+  "arms": {
+    "stock": "Original compact with no model note.",
+    "header": "Keep the first complete offload header up to 500 characters without checking its source.",
+    "bound": "Keep only a historical handle tied to the delivered object and adapter path, without reopening the file.",
+    "verified": "Same binding, plus a bounded regular-file check against the original size and SHA256."
+  },
+  "primary": ["stock","verified"],
+  "tasks": ["d01","d02","d03","d04","d05","d06","d07","d08","d09","d10","d11","d12"],
+  "cases": [
+    ["55bdcbf4","intact"], ["a386affa","intact"], ["7d8a203f","intact"], ["b1ad6528","intact"],
+    ["46215ccd","intact"], ["e65e4d87","intact"], ["8ecaf500","intact"], ["37e7a2a8","intact"],
+    ["03c3777a","deleted"], ["496c23ef","appended"], ["d67c0b18","replaced"], ["cf6a35ab","spoof"]
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 524219,
+  "budgetUsd": 0,
+  "settings": "Node 24.9. Reconstruct modified src and test MJS files only. Actual harness Bash with explicit 120-second production command safety bound for the two Git inspections and optional fixed cat. Active build adapter and stock compact forced at a 6000-token window. No external model, note, run deadline or turn cap. Same command and recent tail in all arms. Reject changes in kept or omitted step counts.",
+  "source": "Public Modulator parent and child objects identified in cases. Disjoint calibration aa381644 and c63b5cf0 gave 1/2 stock, header and bound, 2/2 verified. Exclude exploratory git show reports and earlier source-read studies.",
+  "outcome": "P for an exact usable historical path beside the old command on intact reports or no reissued address on a missing, altered or copied report. Preserve the task, operator correction, exit code, recent tail and 500-character body limit. F otherwise. Track intact and harm groups separately. Halt on unexpected shell failure, truncation or storage mismatch.",
+  "decision": "Advance only to a natural-incidence check if verified recovers at least six of eight intact reports, loses no stock pass and reissues no bad address. Retire on any bad reference, lost stock pass or no intact gain. Hold otherwise. No recommendation for live calls without independent evidence that agents need the original report.",
+  "limits": "Forced compaction, deterministic Git reports from one repository and four injected challenges. Unused in-session reports only. No frequency estimate or evidence of task success, model decisions or savings. A user note or later handle could independently restore access."
+}
