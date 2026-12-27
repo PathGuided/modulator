@@ -566,29 +566,31 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Without a renderer, Pi hides these entries, so nothing would be gained by saving them.
 		const canShowLines = typeof pi.registerEntryRenderer === "function";
 		if (canShowLines) {
-			pi.registerEntryRenderer<{ text?: string }>(ACTIVITY_ENTRY, (entry, _options, theme) =>
-				new Text(theme.fg("dim", String(entry.data?.text ?? "")), 1, 0));
+			pi.registerEntryRenderer<{ text?: string; summary?: boolean }>(ACTIVITY_ENTRY, (entry, _options, theme) =>
+				entry.data?.summary || showsActivity() ? new Text(theme.fg("dim", String(entry.data?.text ?? "")), 1, 0) : undefined);
 		}
 
 		/**
 		 * Show text in the chat. Pi keeps custom entries out of the model's context. JSON and RPC output
 		 * would carry them to a program, so only the terminal UI gets them.
 		 */
-		const showInChat = (text: string, once?: string) => {
+		const showInChat = (text: string, metadata: { once?: string; onceKeys?: string[]; summary?: boolean } = {}) => {
 			try {
 				if (lastCtx?.mode !== "tui") return;
-				pi.appendEntry(ACTIVITY_ENTRY, { text, ...(once ? { once } : {}) });
+				pi.appendEntry(ACTIVITY_ENTRY, { text, ...metadata });
 			} catch {
 				// The line is not worth the tool result or finish that the caller still has to return.
 			}
 		};
 		const showLine = (line: string, once?: string) => {
-			if (canShowLines && showsActivity()) showInChat(line, once);
+			if (canShowLines && showsActivity()) showInChat(line, once ? { once } : {});
 		};
 		const wasShown = (ctx: ExtensionContext, once: string) => ctx.sessionManager.getEntries().some((entry) =>
 			entry.type === "custom" && entry.customType === ACTIVITY_ENTRY && (entry.data as { once?: string })?.once === once);
 		const activity = createActivityLog({
-			show: (line) => showLine(line),
+			show: (line, onceKeys) => {
+				if (canShowLines && showsActivity()) showInChat(line, onceKeys?.length ? { onceKeys } : {});
+			},
 			describeRule: (id) => ruleDescriptions(v2Resolution?.activeRules)(id),
 		});
 
@@ -687,8 +689,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		};
 
 		/** Show what the last event did: one line in the chat, and the status line if it changed. */
-		const showActivity = (ctx: ExtensionContext) => {
-			activity.flush();
+		const refreshWorkStatus = (ctx: ExtensionContext) => {
 			if (JSON.stringify(describeWork()) !== shownStatus) showStatus(ctx);
 		};
 
@@ -1169,7 +1170,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				// Both a completion tool and a plain final reply can start or finish a repair.
 				onDecision: activity.decide,
 				onOutcomes: activity.report,
-				onNote: activity.note,
+				onToolResultActivity(outcomes: any[], noteTool: string | null) {
+					activity.report(outcomes);
+					if (noteTool) activity.note(noteTool);
+					activity.flush();
+				},
 				onFinishResult(result: any) {
 					study?.hooks.onFinishResult(result);
 					activity.finish(result);
@@ -1849,7 +1854,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
-			activity.reset();
+			activity.reset(ctx.sessionManager.getEntries().flatMap((entry) => {
+				if (entry.type !== "custom" || entry.customType !== ACTIVITY_ENTRY) return [];
+				const keys = (entry.data as { onceKeys?: string[] })?.onceKeys;
+				return Array.isArray(keys) ? keys : [];
+			}));
 			previousReviewPasses = 0;
 			v2MatrixIds = [];
 			v2RecordsWarned = false;
@@ -1955,6 +1964,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				await initializeV2(ctx, { explicitMode });
 				tellUserConfigProblems(ctx);
 				tellOn(ctx);
+				tellReviewBilled(ctx);
 				return;
 			}
 
@@ -2039,6 +2049,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("before_agent_start", async (event, ctx) => {
 			if (engineKind === "v2") {
 				if (!v2Controller) return;
+				tellReviewBilled(ctx);
 				return await v2Controller.onBeforeAgentStart(event, ctx);
 			}
 
@@ -2108,7 +2119,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}
 				v2FinishAccepted = false;
 				const result = await v2Controller.onToolCall(event);
-				showActivity(ctx);
+				activity.flush();
+				refreshWorkStatus(ctx);
 				return result;
 			}
 
@@ -2144,7 +2156,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					return;
 				}
 				const result = await v2Controller.onToolResult(event);
-				showActivity(ctx);
+				refreshWorkStatus(ctx);
 				return result;
 			}
 
@@ -2282,7 +2294,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						eventsDir: v2EventStore?.eventsDir ?? null,
 						repoPath: checkoutRoot(ctx.cwd),
 					});
-					if (canShowLines && ctx.mode === "tui") showInChat(text.trimEnd());
+					if (canShowLines && ctx.mode === "tui") showInChat(text.trimEnd(), { summary: true });
 					else ctx.ui.notify(text.trimEnd(), "info");
 					return;
 				}

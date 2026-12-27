@@ -3087,6 +3087,11 @@ test('the user is told once per session that Modulator is on and that a build ca
     });
     assert.deepEqual(told(resumed), ['on', 'review']);
 
+    const startup = await runV2PiSession({
+      workspace, mode: 'tui', env: { MODULATOR_ROLE: 'build' },
+    });
+    assert.deepEqual(told(startup), ['on', 'review']);
+
     for (const options of [
       { prompts: ['/modulator review-off', '/modulator build'] },
       { modelId: 'anthropic/claude-opus-4.8', prompts: ['/modulator build'] },

@@ -38,7 +38,7 @@ function skippedChecks({ observations } = {}, options) {
 
 /**
  * @param {object} options
- * @param {(line: string) => void} options.show Shows one line to the user
+ * @param {(line: string, onceKeys?: string[]) => void} options.show Shows one line to the user
  * @param {(id: string) => string | undefined} [options.describeRule] Returns the description of a rule
  */
 export function createActivityLog({ show, describeRule = () => undefined }) {
@@ -47,9 +47,15 @@ export function createActivityLog({ show, describeRule = () => undefined }) {
   let records = [];
   let held = null; // What held the last finish: 'rule', or 'other' for a check without a verdict of its own.
   // A changed input is a time limit, which most commands get. One line for each rule is enough.
-  const inputRules = new Set();
+  const seen = new Set();
+  let onceKeys = [];
   let attempt; // The event of the last finish attempt of a build.
-  const skipsTold = new Set();
+  const markOnce = (key) => {
+    if (seen.has(key)) return false;
+    seen.add(key);
+    onceKeys.push(key);
+    return true;
+  };
   const addBuiltIn = (id, type, target) => actions.push({ rule_id: id, action_type: type, target });
 
   function flush() {
@@ -58,7 +64,8 @@ export function createActivityLog({ show, describeRule = () => undefined }) {
     });
     actions = [];
     records = [];
-    if (line) show(line);
+    if (line) show(line, onceKeys);
+    onceKeys = [];
   }
 
   return {
@@ -79,11 +86,7 @@ export function createActivityLog({ show, describeRule = () => undefined }) {
         if (!action || status === 'proposed') continue;
         decided.delete(id);
         if (status !== 'delivered') continue;
-        if (action.target === 'input') {
-          const rule = `${action.pack_id}/${action.rule_id}`;
-          if (inputRules.has(rule)) continue;
-          inputRules.add(rule);
-        }
+        if (action.target === 'input' && !markOnce(`input:${action.pack_id}/${action.rule_id}`)) continue;
         actions.push(action);
       }
     },
@@ -112,15 +115,16 @@ export function createActivityLog({ show, describeRule = () => undefined }) {
         else if (result.ruleIds?.length) held ??= 'rule';
         return;
       }
-      if (!result.chatBypass && result.mode !== 'silent') {
-        const skipped = skippedChecks(attempt, { isNew: (reason) => !skipsTold.has(reason) && skipsTold.add(reason) });
+      if (!result.chatBypass && result.mode !== 'silent' && result.mode !== 'off') {
+        const skipped = skippedChecks(attempt, { isNew: (reason) => markOnce(`skip:${reason}`) });
         // The other holds ask the agent to look again. When it finishes, no check has shown that it was right.
-        const passed = held === 'rule' && !skippedChecks(attempt) && !result.unresolvedChecks?.length;
-        if (skipped) show(skipped);
+        const passed = held === 'rule' && !result.reviewSkipReason && !skippedChecks(attempt) && !result.unresolvedChecks?.length;
+        if (skipped) show(skipped, onceKeys);
         // With `incompleteVerification`, the user already has a warning about what is still open.
         else if (held && !result.incompleteVerification) {
           show(activityLine(passed ? 'checks passed, finish allowed' : 'finish allowed'));
         }
+        onceKeys = [];
       }
       held = null;
       attempt = undefined;
@@ -128,13 +132,14 @@ export function createActivityLog({ show, describeRule = () => undefined }) {
 
     flush,
 
-    reset() {
+    reset(savedKeys = []) {
       decided.clear();
       actions = [];
       records = [];
       held = null;
-      inputRules.clear();
-      skipsTold.clear();
+      seen.clear();
+      for (const key of savedKeys) seen.add(key);
+      onceKeys = [];
       attempt = undefined;
     },
   };

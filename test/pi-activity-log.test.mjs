@@ -86,6 +86,7 @@ describe('activity log of a Pi session', () => {
     }
     const open = (result) => last(Object.assign((log) => refuse(log), { result }));
     assert.doesNotMatch(open({ unresolvedChecks: [{}] })[0], PASSED);
+    assert.doesNotMatch(open({ reviewSkipReason: 'Git could not provide a complete diff' })[0], PASSED);
     assert.deepEqual(open({ unresolvedChecks: [{}], incompleteVerification: 'warned' }), []);
   });
 
@@ -105,6 +106,36 @@ describe('activity log of a Pi session', () => {
     refuse(log);
     lines.length = 0;
     assert.doesNotMatch(finish('build')[0], PASSED);
+  });
+
+  it('restores notice deduplication from the saved session', () => {
+    const savedKeys = [];
+    const log = createActivityLog({ show: (_line, keys = []) => savedKeys.push(...keys) });
+    const timedCall = (activity) => {
+      deliver(activity, 'tool_call', act('limit-command-time', 'change', 'input'));
+      activity.flush();
+    };
+    const skippedFinish = (activity) => {
+      activity.decide({
+        type: 'finish', role: 'build',
+        observations: { facts: { ts_checker_missing: 'no compiler' }, git: { review_sha256: 'x' } },
+      }, { actions: [] });
+      activity.finish({ accepted: true });
+    };
+    timedCall(log);
+    skippedFinish(log);
+    assert.equal(savedKeys.length, 2);
+
+    const resumed = start();
+    resumed.log.reset(savedKeys);
+    timedCall(resumed.log);
+    skippedFinish(resumed.log);
+    assert.deepEqual(resumed.lines, []);
+
+    resumed.log.reset();
+    timedCall(resumed.log);
+    skippedFinish(resumed.log);
+    assert.equal(resumed.lines.length, 2);
   });
 
   it('does not call a cancelled finish held', () => {

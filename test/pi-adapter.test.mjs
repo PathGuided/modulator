@@ -4782,9 +4782,13 @@ test('user_steer separates mid-session reminders from tool_result, respects sile
     registry, capabilities: adapter.getCapabilities(), mode: 'active',
   });
   const steered = [];
+  const activityAfterSteers = [];
   const controller = createPiHookController({
     adapter, engine, cwd: repoDir, role: 'build',
     onUserSteer: (content, details) => steered.push({ content, details }),
+    onToolResultActivity(outcomes) {
+      if (outcomes.some(({ status }) => status === 'delivered')) activityAfterSteers.push(steered.length);
+    },
   });
   const rt = createScriptedPiRuntime({ cwd: repoDir });
   controller.attachToPi(rt.pi);
@@ -4795,10 +4799,12 @@ test('user_steer separates mid-session reminders from tool_result, respects sile
   const r1 = await rt.invokeTool({ toolCallId: 'steer-1', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'FILE_BODY_ONLY' }) });
   assert.deepEqual(r1.result.content, [{ type: 'text', text: 'FILE_BODY_ONLY' }]);
   assert.equal(steered.length, 0, 'not sent before turn_end');
+  assert.deepEqual(activityAfterSteers, []);
   await rt.emit('turn_end');
   assert.equal(steered.length, 1);
   assert.equal(steered[0].content, '[Modulator] Keep reads clean.');
   assert.deepEqual(steered[0].details, { call_ids: ['steer-1'] });
+  assert.deepEqual(activityAfterSteers, [1]);
 
   // Limit prevents duplicate firing while the custom_message remains in context.
   rt.ctx.sessionManager = {
@@ -4826,6 +4832,13 @@ test('user_steer separates mid-session reminders from tool_result, respects sile
   assert.equal(steered.length, 2);
   assert.deepEqual(steered[1].details, { call_ids: ['steer-3'] });
 
+  // Disabling before turn_end drops both the steer and its activity.
+  rt.ctx.sessionManager.buildContextEntries = () => [];
+  await rt.emit('session_compact');
+  await rt.emit('turn_start', { turnCallCount: 1 });
+  await rt.invokeTool({ toolCallId: 'dropped', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'UNDELIVERED' }) });
+  assert.deepEqual(activityAfterSteers, [1, 2]);
+
   // Silent mode: zero steer deliveries even after compaction.
   await rt.runCommand('modulator', 'silent');
   rt.ctx.sessionManager = {
@@ -4838,4 +4851,5 @@ test('user_steer separates mid-session reminders from tool_result, respects sile
   await rt.invokeTool({ toolCallId: 'steer-4', toolName: 'read', input: { path: 'src/a.js' }, execute: async () => ({ text: 'FILE_BODY_4' }) });
   await rt.emit('turn_end');
   assert.equal(steered.length, 2, 'silent mode never steers');
+  assert.deepEqual(activityAfterSteers, [1, 2]);
 });
