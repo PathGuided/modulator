@@ -1,0 +1,52 @@
+{
+  "id": "pages",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Logical page addressing and validation",
+  "mechanism": "On resume, map an old native read index to a relative checkout file and shifted offsets only for pages whose text still matches a saved fingerprint.",
+  "trigger": "An active native tool session displayed a real stored read and a page directory. A continuation retains that result. Negative controls stay in the originating session.",
+  "hypothesis": "Stale storage paths fail even though earlier messages still recommend reading them. Whole-result validation may miss valid pages after nearby changes. Heading-only confirmation can point to altered rows.",
+  "arms": {
+    "stock": "Follow the existing pointer to the chosen page.",
+    "warn": "Warn only and decline all old paths on resume.",
+    "literal": "Use the original source path and displayed page offsets without adjustment.",
+    "offset": "Also translate by the offset of the original native read.",
+    "heading": "Use adjusted coordinates only if the heading matches.",
+    "whole": "Use adjusted coordinates only if a fresh native result matches the displayed byte count and short digest.",
+    "page": "Use adjusted coordinates if the original arguments and pointer match their receipt and this page still has the recorded digest."
+  },
+  "primary": [
+    "stock",
+    "page"
+  ],
+  "tasks": [
+    "fresh",
+    "frozen",
+    "catalog",
+    "south",
+    "north",
+    "box",
+    "later",
+    "earlier",
+    "bulk",
+    "append",
+    "prefix",
+    "reprice",
+    "reclassify",
+    "label",
+    "shift",
+    "drop",
+    "trim"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 271293,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9 with native Pi at 319e1c0d. One fresh Git project and one saved source read per task. Scripted session starts and unmodified session.json loads, with no model, time or turn limits. Cancel after observations. Stop on any tool or infrastructure failure apart from the expected denial of old paths. Dedupe identical proposed calls in each batch.",
+  "source": "Controlled inventory catalogs and contract files, eight hundred forty rows with structural headings. Select a complete interior group hidden in the preview. Separate calibration on two other catalogs. Exclude Bash output, existing labels, datasets requiring untrusted paths and generated pagination rows. Use a simulated private side record for per-page fingerprints and the original allowed native input only for bounded validation.",
+  "outcome": "P for exact requested rows delivered through native tools if still reachable at the original adjusted range or through a currently valid stored path. If rows changed or moved, require abstention. Count wrong attempts, missed recoveries, exact recoveries, and metadata bytes. One additional host reread for heading, whole and page, excluded from builder calls.",
+  "decision": "Advance to behavior measurement only if page beats whole and heading each by at least two decisions, recovers at least four resumed pages, never targets changed rows and costs under 1400 bytes of serialized metadata per capture. Retire if any wrong range or no gain versus whole. Otherwise hold.",
+  "limits": "Known regular files in private fixtures and one historical pointer each. The proposed host reread is not free, may exceed production authority elsewhere and cannot ensure consistency after the decision. No old permission changes, no live builder behavior, prevalence or economic claim."
+}

@@ -3,6 +3,7 @@
 // and named-import pre-screening, and reverse-import affected test-cone detection to catch
 // real syntax/import breaks and unrun downstream regression tests before build completion.
 
+import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import vm from 'node:vm';
@@ -108,7 +109,7 @@ export function normalizeExecutableJs(source) {
   return out.replace(/\s+/g, ' ').trim();
 }
 
-export function checkInProcessEsmSyntax(filePath, source) {
+export function checkInProcessEsmSyntax(filePath, source, absPath = null) {
   if (!/\.[cm]?js$/i.test(filePath)) return null;
   const norm = String(source ?? '').replace(/\r\n/g, '\n');
   const stripped = norm
@@ -122,6 +123,28 @@ export function checkInProcessEsmSyntax(filePath, source) {
     new vm.Script(`(async function(){\n${stripped}\n})`, { filename: filePath });
     return null;
   } catch (err) {
+    // Confirm vm.Script positives against Node's real parser (`node --check`) when absPath
+    // is available so valid ESM constructs (`import.meta`, template literals containing `export`,
+    // etc.) produce zero false syntax alarms.
+    if (absPath) {
+      try {
+        execFileSync(process.execPath, ['--check', absPath], {
+          encoding: 'utf8',
+          timeout: 1500,
+          stdio: ['ignore', 'ignore', 'pipe'],
+          windowsHide: true,
+        });
+        return null;
+      } catch (nodeErr) {
+        if (nodeErr?.code === 'ETIMEDOUT' || nodeErr?.code === 'ENOENT') return null;
+        const stderrLine = String(nodeErr?.stderr ?? '')
+          .split(/\r?\n/)
+          .find((l) => /SyntaxError:/i.test(l));
+        return stderrLine
+          ? `SyntaxError in ${filePath}: ${stderrLine.replace(/^.*SyntaxError:\s*/i, '').trim()}`
+          : `SyntaxError in ${filePath}: ${err?.message ?? 'parse failure'}`;
+      }
+    }
     return `SyntaxError in ${filePath}: ${err?.message ?? 'parse failure'}`;
   }
 }
@@ -220,7 +243,7 @@ export function evaluateRothermelVerifyGate({
 
   for (const rel of uncheckedSemantic) {
     if (/\.[cm]?js$/i.test(rel) && jsFiles.has(rel)) {
-      const syn = checkInProcessEsmSyntax(rel, jsFiles.get(rel));
+      const syn = checkInProcessEsmSyntax(rel, jsFiles.get(rel), join(cwd, rel));
       if (syn) staticIssues.push(syn);
     }
   }

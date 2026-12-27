@@ -1,0 +1,73 @@
+{
+  "planHash": "b442175fc3020da583d731e89f840256d1e3c81c916064d1c7fdb98a03c70605",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFFFFPPPFPPPFP",
+      "usd": 0,
+      "elapsedMs": 22662
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "path",
+      "marks": "PPPPPPFPFFPFPP",
+      "usd": 0,
+      "elapsedMs": 22951
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "arrival",
+      "marks": "PPPPPFFPPPPPFP",
+      "usd": 0,
+      "elapsedMs": 24313
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "conditional",
+      "marks": "PPPPPPFPFPPPFP",
+      "usd": 0,
+      "elapsedMs": 23754
+    }
+  ],
+  "counts": {
+    "arrival": {
+      "acceptedBroken": 1,
+      "refusedCorrect": 2,
+      "gains": 5,
+      "losses": 2,
+      "turns": 64
+    },
+    "stock": {
+      "acceptedBroken": 6,
+      "refusedCorrect": 0,
+      "gains": 0,
+      "losses": 0,
+      "turns": 64
+    },
+    "conditional": {
+      "acceptedBroken": 2,
+      "refusedCorrect": 1,
+      "gains": 4,
+      "losses": 1,
+      "turns": 64
+    },
+    "path": {
+      "acceptedBroken": 1,
+      "refusedCorrect": 3,
+      "gains": 5,
+      "losses": 3,
+      "turns": 64
+    }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "The conditional checkpoint made 11 of 14 correct decisions against 8 for stock. It prevented four unwarranted repair reports and refused one valid caller repair.",
+      "next": "Keep explicit fix reports available. Test eliciting them on an ambiguous edit before considering a blocking change."
+    }
+  },
+  "finding": "A delivery checkpoint and the conditional variant tied at 11/14, with different errors. All three alternatives refused a valid edit in the caller made during review.",
+  "next": "Hold automatic blocking because of false refusals. The panel does not measure natural incidence or the response to an additional turn."
+}

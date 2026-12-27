@@ -1,0 +1,85 @@
+{
+  "planHash": "3bb8425e2d235455eff00bb091330fb32eb4cf9311a6341049a6495f068896a8",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/node",
+      "arm": "stock",
+      "marks": "FPFPFFFFPFFFFFFPFPFPFFFFPFFFFFFPFPFPFFFFPFFFFFFP",
+      "usd": 0,
+      "elapsedMs": 69.1003730000009
+    },
+    {
+      "model": "offline/node",
+      "arm": "pair",
+      "marks": "PPPPFFFFPFFFFFFPPPPPFFFFPFFFFFFPPPPPFFFFPFFFFFFP",
+      "usd": 0,
+      "elapsedMs": 4858.170166999998
+    },
+    {
+      "model": "offline/node",
+      "arm": "all",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "elapsedMs": 11030.390626999993
+    },
+    {
+      "model": "offline/node",
+      "arm": "batch",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "elapsedMs": 2412.7355470000093
+    }
+  ],
+  "totals": {
+    "stock": {
+      "meanMs": 1.44,
+      "p95Ms": 3.11,
+      "calls": 0,
+      "extra": 9,
+      "missed": 9,
+      "gains": 0,
+      "losses": 0,
+      "intact": true
+    },
+    "pair": {
+      "meanMs": 101.21,
+      "p95Ms": 140.32,
+      "calls": 96,
+      "extra": 7,
+      "missed": 7,
+      "gains": 2,
+      "losses": 0,
+      "intact": true
+    },
+    "all": {
+      "meanMs": 229.8,
+      "p95Ms": 428.86,
+      "calls": 228,
+      "extra": 0,
+      "missed": 0,
+      "gains": 12,
+      "losses": 0,
+      "intact": true
+    },
+    "batch": {
+      "meanMs": 50.27,
+      "p95Ms": 62.51,
+      "calls": 48,
+      "extra": 0,
+      "missed": 0,
+      "gains": 12,
+      "losses": 0,
+      "intact": true
+    }
+  },
+  "byModel": {
+    "offline/node": {
+      "decision": "advance",
+      "finding": "The batch matched all 16 distinct histories, gaining 12 against stock and 10 against two isolated checks without losses. Mean 50.27 ms across 48 gates, versus 229.8 ms for per-file checks over all modules.",
+      "next": "Limit the next step to builder behavior. Preserve existing diagnostic paths under display pressure before deployment."
+    }
+  },
+  "finding": "All eligible modules were checked in one process per finish on the panel. A separate overflow challenge displaced genuine paths from the four-item message.",
+  "next": "Test actual repairs with the full syntax check. Hold deployment pending overflow handling and resource bounds."
+}
