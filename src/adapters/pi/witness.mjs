@@ -491,7 +491,8 @@ export async function findWitnesses({
 
 /**
  * Run the frozen probes again on the builder's current changes. Resolves to `{ witnesses }` with those
- * that still fail, or to `{ skipped }`. A probe that can no longer load does not count. Never rejects.
+ * that still fail, or to `{ skipped }`. An optional `invalid` count records inconclusive probes separately
+ * so callers can tell a clean pass from a probe that could no longer load. Never rejects.
  */
 export async function replayWitnesses(found, {
   root, baseSha = null, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
@@ -499,12 +500,14 @@ export async function replayWitnesses(found, {
   const { limit, why } = limitTo(remainingMs, signal);
   try {
     const witnesses = [];
+    let invalid = 0;
     for (const probe of found.witnesses) {
       const scratchDir = dirname(dirname(probe.path));
       const run = await runProbe(probe, { root, baseSha, scratchDir, signal: limit, env, probeTimeoutMs });
-      if (['failed', 'timeout'].includes(run.status)) witnesses.push({ ...probe, run });
+      if (run.status === 'probe-invalid') invalid++;
+      else if (['failed', 'timeout'].includes(run.status)) witnesses.push({ ...probe, run });
     }
-    return { witnesses };
+    return invalid ? { witnesses, invalid } : { witnesses };
   } catch (error) {
     return { skipped: limit.aborted ? why() : String(error?.message ?? error) };
   }
