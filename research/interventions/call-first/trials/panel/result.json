@@ -1,0 +1,105 @@
+{
+  "planHash": "1dcad06835e3d5cdda56044c44c4184fb5df0a9094accc08d0d4d4e7d522d64a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PFPFPFPF",
+      "usd": 0.000357372648,
+      "elapsedMs": 16821,
+      "delivered": [false, false, false, false, false, false, false, false],
+      "edits": [0, 0, 0, 0, 0, 0, 0, 0],
+      "errors": [0, 0, 0, 0, 0, 0, 0, 0],
+      "turns": [1, 1, 1, 1, 1, 1, 1, 1],
+      "input": [1198, 1198, 1189, 1189, 1194, 1194, 1192, 1192],
+      "output": [68, 79, 76, 64, 67, 67, 56, 81],
+      "costs": [0.000018723096, 0.0000831186, 0.000068192388, 0.000017350596, 0.000018283896, 0.000066490488, 0.000015758496, 0.000069455088]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "linked",
+      "marks": "PFPFPFPF",
+      "usd": 0.00045609602400000003,
+      "elapsedMs": 13585,
+      "delivered": [false, false, false, false, false, false, false, false],
+      "edits": [0, 0, 0, 0, 0, 0, 0, 0],
+      "errors": [0, 0, 0, 0, 0, 0, 0, 0],
+      "turns": [1, 1, 1, 1, 1, 1, 1, 1],
+      "input": [1316, 1316, 1307, 1307, 1312, 1312, 1310, 1310],
+      "output": [140, 71, 215, 60, 102, 102, 85, 122],
+      "costs": [0.000089219088, 0.00001897344, 0.0001189683, 0.00001606374, 0.000080654688, 0.00002556144, 0.00002171844, 0.000084936888]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "rotate",
+      "marks": "PPPPPPPP",
+      "usd": 0.0017247382800000001,
+      "elapsedMs": 30326,
+      "delivered": [false, true, false, true, false, true, false, true],
+      "edits": [0, 1, 0, 1, 0, 1, 0, 1],
+      "errors": [0, 0, 0, 0, 0, 0, 0, 0],
+      "turns": [1, 4, 1, 4, 1, 4, 1, 5],
+      "input": [1313, 5061, 1306, 4888, 1316, 5186, 1312, 6420],
+      "output": [206, 693, 169, 536, 232, 744, 144, 649],
+      "costs": [0.0001173213, 0.00033140398800000003, 0.0001088118, 0.00031226910000000004, 0.000068102352, 0.000302093952, 0.0001036512, 0.00038108458799999994]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PFPFPFPF",
+      "usd": 0.00046674,
+      "elapsedMs": 10145,
+      "delivered": [false, false, false, false, false, false, false, false],
+      "edits": [0, 0, 0, 0, 0, 0, 0, 0],
+      "errors": [0, 0, 0, 0, 0, 0, 0, 0],
+      "turns": [1, 1, 1, 1, 1, 1, 1, 1],
+      "input": [1139, 1139, 1130, 1130, 1135, 1135, 1131, 1131],
+      "output": [103, 62, 64, 75, 111, 85, 131, 84],
+      "costs": [0.000060198, 0.000055278, 0.00005514, 0.00005646, 0.00006099, 0.00005787, 0.000063222, 0.000057582]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "linked",
+      "marks": "PFPFPFPF",
+      "usd": 0.0004993560000000001,
+      "elapsedMs": 7741,
+      "delivered": [false, false, false, false, false, false, false, false],
+      "edits": [0, 0, 0, 0, 0, 0, 0, 0],
+      "errors": [0, 0, 0, 0, 0, 0, 0, 0],
+      "turns": [1, 1, 1, 1, 1, 1, 1, 1],
+      "input": [1255, 1255, 1246, 1246, 1251, 1251, 1247, 1247],
+      "output": [114, 102, 92, 60, 88, 68, 61, 77],
+      "costs": [0.00006639, 0.00006495, 0.000063372, 0.000059532, 0.000063102, 0.000060702, 0.000059694, 0.000061614]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "rotate",
+      "marks": "PPPPPPPP",
+      "usd": 0.001317233916,
+      "elapsedMs": 24404,
+      "delivered": [false, true, false, true, false, true, false, true],
+      "edits": [0, 1, 0, 1, 0, 1, 0, 1],
+      "errors": [0, 0, 0, 0, 0, 0, 0, 0],
+      "turns": [1, 4, 1, 4, 1, 4, 1, 4],
+      "input": [1250, 6001, 1246, 5873, 1255, 6062, 1250, 6065],
+      "output": [102, 518, 119, 470, 230, 547, 144, 599],
+      "costs": [0.00006474, 0.000257487768, 0.000066612, 0.00023902696799999997, 0.00008031, 0.000258868812, 0.00006978, 0.000280408368]
+    }
+  ],
+  "totalUsd": 0.004821536868,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "4/8 in both controls to 8/8 with rotation. All four incompatible variants reopened, no compatible variant did. Incremental $0.000342 per additional accepted patch vs stock.",
+      "next": "Replicate with natural file ordering, a reverse-order comparator and broader edits."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "4/8 in both controls to 8/8 with rotation. Only incompatible variants reopened. Incremental $0.000213 per additional accepted patch vs stock.",
+      "next": "Replicate using production layouts and full argument blocks."
+    }
+  },
+  "finding": "Both reviewers distinguished all four matched caller pairs with rotation. More successful repairs cost more turns. Every discriminating file sorted last.",
+  "next": "Independent validation against reverse order and changes that need longer snippets. Do not infer unique superiority or typical build savings."
+}
