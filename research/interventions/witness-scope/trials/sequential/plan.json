@@ -1,0 +1,56 @@
+{
+  "id": "sequential",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Regression test selection",
+  "mechanism": "Label earlier witness outcomes when the Git diff identity changes after a second independent verifier prompts a repair. Compare selecting by overlapping edits, and a trusted experimental benchmark repeating one fixed authored probe.",
+  "hypothesis": "A broad revision signal identifies changed evidence but may request too many checks. Path overlap can reduce those needless checks yet miss a change in another module. A repeated probe can reject a valid alternative price.",
+  "trigger": "At completion of two delivered witness checks, compare the snapshot when the first settled with the final state. Interpret flags as requests for attention, never evidence of a defect or a builder directive.",
+  "arms": {
+    "stock": "Leave both historical outcomes untouched. No added signal.",
+    "revision": "Flag the first outcome if the diff digest changed.",
+    "overlap": "Flag only when a file in the first settled diff has different bytes at the end.",
+    "selected": "Compare a trusted fresh replay of the first probe with its historical outcome only on overlap. Flag a disagreement.",
+    "repeat": "Compare a trusted fresh replay of the first probe with its historical outcome on any revision change. Flag a disagreement."
+  },
+  "primary": [
+    "stock",
+    "revision"
+  ],
+  "tasks": [
+    "displaced",
+    "adjacent",
+    "regional",
+    "surcharge",
+    "seasonal",
+    "restored",
+    "pending",
+    "sufficient",
+    "independent",
+    "alternative",
+    "unchanged",
+    "recovered"
+  ],
+  "models": [
+    "offline/scripted-witnesses"
+  ],
+  "repeats": 1,
+  "seed": 782114,
+  "budgetUsd": 0,
+  "source": "Modulator 2f27f024. New Git workspace per history in cases.mjs, one application. Fixed local Pi stand-in for two independent witness searches, actual runSession, native Pi writes restricted to JSON settings. Calibration city and island used distinct thresholds and were excluded. Stock 1/2, overlap and repeat 2/2 in calibration. Historical test records motivated the risk but do not show its frequency.",
+  "settings": "Node 24, local Pi file tools, POSIX. Serial, no model or session cutoff. Preserve host safety limits on copies, search and probes. Stop on unexpected session status, invalid probe, missing check, inconsistent observations or setup error. Every policy uses identical historical outcomes. Measure one extra trusted first-probe observation per history for the two replay policies. Report counterfactual probe counts separately.",
+  "outcome": "P when the policy signals exactly those histories where the first historical outcome disagrees with current standard shipping at the two user-specified totals. F for a missed reversal or raising attention on still-correct evidence. Check express independently. Score the historical label as a signal of changed behavior, not as a claim that stock promises final applicability.",
+  "decision": "Advance revision as an alert only if at least three gains over stock, no misses and at most one false alarm. Retire it as an alert if it misses a reversal or fails to improve total correct decisions. Otherwise hold. A historical revision label may remain useful provenance without any alert. No automatic replay irrespective of results.",
+  "limits": "Constructed histories, one application with fixed endpoints, no model decisions or prevalence estimate. Read-only assertions in authored probes, trusted frozen test source only. Invalid and nondeterministic probes are out of scope. Replaying arbitrary witness code is unsafe and not authorized by this study.",
+  "sha256": {
+    "probe.mjs": "d2725d6443f097291c1e7dd02893e6783eb02d9ed4952063b6aa9ee742099358",
+    "grade.mjs": "0b51c0b270921661192443233348e2fc13b7001e641b93b760500f0b711f7212",
+    "cases.mjs": "5c5725ed5cade461d738242363443898b3294ba7b5ee91801dc84efcfd90306c",
+    "fixtures/pi.cjs": "51fdc11f8c5238409054afa31c64b932b4249301fab0444c38ff2fa6c114af97",
+    "fixtures/prices.cjs": "2506c286c987d05d2ab4b4faae98effbb4c139f4ee71dabad4e0e3fba8e556f2",
+    "fixtures/rush.cjs": "e2d5c49592eb80df96a3f95d9dd52873458b47b4b6ea267d2f3a8cf7f192244d",
+    "fixtures/shipping.cjs": "5bd2df1eeea4cfef878b2c26ca413a0a752fa3131fb36bc83314f3c3c176c7c0",
+    "fixtures/standard.cjs": "1cba5918d7983937d38aae237800a5aa508d6407e104ce9f2657c733b73cc1d3",
+    "fixtures/strict.cjs": "c9913ba96e2e2e9b0758045057982cd5d07ec2950077c97094e06acb9dcdef78"
+  }
+}

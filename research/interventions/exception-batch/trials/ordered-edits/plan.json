@@ -1,0 +1,27 @@
+{
+  "id": "ordered-edits",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Signal processing and debouncing",
+  "mechanism": "Move exception-guard evaluation and charging to turn end after successful edits. Use the first pre-edit source and final current consumers.",
+  "hypothesis": "A turn-end sample removes stale references during coordinated migrations and preserves limited deliveries for later unresolved callers without hiding defects.",
+  "trigger": "Successful native edit of a tracked JavaScript module in a multi-call Pi build. Evaluate exception boundaries at the end of each tool batch.",
+  "arms": {
+    "stock": "Shipped per-edit guard with deferred steer.",
+    "drop": "Drop the warning on any later successful edit in the same batch. Keep charges.",
+    "refresh": "Rerun the detector on the final tree for each allocated warning. Keep original charges and deduplication keys.",
+    "defer": "Run once per changed path at turn end with original pre-edit text. Allocate and deduplicate at that point."
+  },
+  "primary": ["stock", "defer"],
+  "tasks": ["parcel", "freight", "ticket", "grant", "queue", "locker", "cart", "desk", "route", "memo", "portal", "order", "slot", "invoice", "seat", "key"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 639007,
+  "settings": "Sequential native Pi 1.10.0 batches in active v2 build mode, Mistral 5 Nano label at low with an in-process scripted provider, review off, Node 24. No model, provider network or default turn or time limit. Assert each new input separately. Two calibration projects, 1/2 stock correct. Compare stock to independent runSession on all tasks. Separately sample default parallel Pi stock three times on parcel, freight, ticket, grant. No pooling.",
+  "budgetUsd": 0,
+  "source": "2fc43ada. src/adapters/pi/exception-contract-guard.mjs, pi-hooks.mjs, src/harness/session.mjs and authored fixtures in cases.mjs. No ABI study projects reused. No repeated failed-edit selector study.",
+  "outcome": "P only if every request after a batch contains the exact unresolved caller paths with current line numbers for the producers edited there. Grade independently on service behavior, no exemptions for limits. Record positions, false suppressions by path, stale notes, warning bytes, charged and actually delivered notes separately. A missing scripted response, unexpected tool error or distinct checkout invalidates the run.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance defer to a behavior pilot only if registered criteria pass, it loses no previously delivered broken caller, and beats drop and refresh. Retire if no net gain or stock is already exact. Hold otherwise.",
+  "limits": "A designed stress set. The default Pi SDK runs ordinary edits in parallel and can avoid the transient state. A charged slot is distinct from an actual warning in input. Handler path and line accuracy is not evidence of quoted text quality or model acceptance."
+}

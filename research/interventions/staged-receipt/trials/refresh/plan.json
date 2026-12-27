@@ -1,0 +1,59 @@
+{
+  "id": "refresh",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Optimistic concurrency control",
+  "mechanism": "Keep the current hard-protocol inspection requirement. For staged versions different from both HEAD and the working file, require current evidence of the two transitions. Avoid invalidating the receipt for changes in unrelated paths.",
+  "hypothesis": "Path, working bytes, staged mode and staged blob identity can distinguish changed staged values on the same path without requesting reinspection of a whole-file stage or unrelated note.",
+  "trigger": "Current inspection credit at a hard-protocol report, with completed direct cached and working diff results tagged at delivery. The trial uses compact complete direct outputs. Never grant stock refusals.",
+  "arms": {
+    "stock": "Use the actual active hard-protocol session outcome.",
+    "local": "Validate both views for each currently divergent path against its path, staged mode and blob and current working mode and content.",
+    "global": "Require a matching pair for the entire divergent path and staged identity set and the stock working revision.",
+    "names": "Like global, using the divergent path names and working revision only.",
+    "all": "Like global, including all staged files, even when they equal the working tree."
+  },
+  "primary": [
+    "stock",
+    "local"
+  ],
+  "tasks": [
+    "same",
+    "staged",
+    "restaged",
+    "replaced",
+    "reverted",
+    "inspect",
+    "undo",
+    "swapped",
+    "renewed",
+    "halfway",
+    "oneSide",
+    "sameBytes",
+    "otherStage",
+    "subset",
+    "newTrial",
+    "approved",
+    "note",
+    "changed",
+    "noted",
+    "otherFile"
+  ],
+  "models": [
+    "offline/scripted"
+  ],
+  "repeats": 1,
+  "seed": 416503,
+  "budgetUsd": 0,
+  "settings": "Serial Node 24, POSIX and Git with porcelain v2. Active runSession, existing host command limits, no session or turn cutoff. Stop on setup or tool failure, unexpected report, disagreement between oracle and authored label or mismatched registration. No provider or billing.",
+  "source": "Modulator 9667793d. Separate clean Git repositories on a single writer-reader application, fixed scripts and review. The two earlier calibration histories used producer and consumer settings and were excluded. Calibration stock 1/2, local 2/2.",
+  "outcome": "P when report acceptance matches the user-requested coverage. The working changes require an inspection and any optional release note a current read. A distinct staged value requires both the change from HEAD to the index and the change from the index to the working file. Score coverage by independent current values and actual output. F on stale credit or unnecessary refusal.",
+  "decision": "Advance local to further safety validation only for at least three gains over stock, no false credit, no loss of a valid stock acceptance and strictly more correct decisions than every control. Retire for no gain over stock or any loss of a correct ordinary staging or untracked-only acceptance. Otherwise hold. Report per-script verdicts and additional query cost.",
+  "limits": "Flat regular one-line text files, immutable HEAD, stable checkout during observation, known commands, small complete results. No adverse config, conflicts, partial per-line staging, concurrent writer or autonomous behavioral measurements. The explicit inspection contract is stronger than the shipped default.",
+  "sha256": {
+    "sessions.mjs": "107b2d89d7e7501c25cb683468175a45f4e19e1d7d4f3450078799862536c19d",
+    "signal.mjs": "f404c190c961d9022b3412bb1d739483fb1921351f51835e172545650c974c57",
+    "oracle.mjs": "e2bdd55e0cda612ca0dcac29be787f98c8d0c1c75519720623492e1904995807",
+    "cases.mjs": "2cefc840a29faf0c1b35e692588c48d179deda9578583559b19c8d40434a032a"
+  }
+}

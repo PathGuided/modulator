@@ -270,7 +270,7 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
   }
 
   const preview = compactOutput(
-    { text: capture, is_error: isError, exit_code: exitCode },
+    { text: capture, is_error: isError, exit_code: exitCode, tool: payload?.tool },
     {
       max_lines: Math.max(10, headLines + tailLines + 10),
       max_bytes: Math.max(0, remaining - tocBytes - 1),
@@ -311,6 +311,7 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
     output_bytes: Buffer.byteLength(pointerText, 'utf8'),
     output_lines: countLines(pointerText),
     preserved_error_lines: preview.preserved_error_lines,
+    ...(preview.retained_read_lines && { retained_read_lines: preview.retained_read_lines }),
     storage_instruction: {
       outside_repo_checkout: true,
       relative_artifact_path: relativeArtifactPath,
