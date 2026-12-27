@@ -131,6 +131,7 @@ export function buildCheckSpecPromptForArm(arm, specText, files, { maxItems = 3 
   }
   if (arm === 'jackson-zave-contract-grounded-check') {
     const contracts = extractRepositoryContracts(files, specText, { maxLines: 55 });
+    if (!contracts) return buildAmbiguityPrompt(specText, { maxItems });
     return [
       `Read the feature specification \`<specification>\` against the target codebase's exported contracts \`<repository_contracts>\` (Jackson & Zave W, S |- R check) and list at most ${maxItems} high-impact two-way behavioral ambiguities or spec-vs-codebase interface collisions.`,
       '1. SKIP conventions already settled by `<repository_contracts>` (such as lines marked `@settled-convention:`, currency/unit helpers, or canonical rounding/timestamp functions).',
@@ -151,8 +152,8 @@ export function buildCheckSpecPromptForArm(arm, specText, files, { maxItems = 3 
 
 /**
  * Deterministic human specification author responder:
- *   - Settles a genuine `W ∩ S` collision ONLY if the surfaced question (`situation + reading_a + reading_b`)
- *     specifically identifies that collision's codebase phenomenon (`col.detectRe`).
+ *   - Credits the first unmatched collision whose regex matches the situation or either reading.
+ *     A keyword or number can match even if the question concerns a different rule.
  *   - Counts already-settled repository conventions (`task.settledTrapRe`) as false-alarm pseudo-ambiguities.
  */
 export function simulateAuthorSettlement(task, items) {

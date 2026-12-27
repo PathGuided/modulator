@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { buildAmbiguityPrompt } from '../../../src/cli/check-spec.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -13,6 +14,14 @@ import { TASKS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'multifile-world-grounded-spec-ambiguity-settling');
+
+// Run with node research/interventions/jackson-zave-codebase-spec-check/check.mjs
+// An empty repository must use the stock prompt and respect the requested item limit.
+const greenfieldSpec = 'Create an appointment scheduler.';
+assert.equal(
+  buildCheckSpecPromptForArm('jackson-zave-contract-grounded-check', greenfieldSpec, {}, { maxItems: 2 }),
+  buildAmbiguityPrompt(greenfieldSpec, { maxItems: 2 })
+);
 
 // 1. Unit-test $0-LLM Jackson-Zave <repository_contracts> extractor & author settlement
 assert.equal(TASKS.length, 8, 'Expected 8 disjoint 12-file ESM tasks');

@@ -84,5 +84,5 @@
     }
   },
   "finding": "Across 30 paired 12-file ESM refactoring sessions per arm (90 total, $0.10963 spend), stock-eof-partial-write scored 30/30 (100.0%), prose-preserve-exports-reminder scored 30/30 (100.0%), and $0-LLM abi-symbol-and-syntax-guard scored 30/30 (100.0%).",
-  "next": "Upgrade src/partial-write.mjs and src/engine.mjs (lines 491-502) to run zero-when-clean in-process syntax localization + downstream-imported export preservation checks on both write and edit tool calls."
+  "next": "Keep the current EOF recovery. Test ABI checks after the full edit batch on larger repositories before enabling them by default. An intermediate rename can temporarily break imports that a later edit in the same batch fixes."
 }
