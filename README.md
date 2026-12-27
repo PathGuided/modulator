@@ -65,22 +65,22 @@ modulator summary                                  # after a session: held finis
 
 `init` detects the project's stacks and prints start commands for every supported coding agent it finds on `PATH`, without starting or installing anything. See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
 
-### 3. Run in Pi
+### 3. Build a spec in Pi
 
 ```sh
 pi install git:github.com/PathGuided/modulator
-pi --modulator-role build
 ```
 
-Modulator defaults to the lightweight `chat` role (`0` start bytes, tool recovery and output trimming only). Use `build` for coding work, or export `MODULATOR_ROLE=build` in your shell profile to start there every time. Finishing a `build` with changes on a workhorse model can start one billed self-review; add `--modulator-no-review` to skip it (see [roles and model billing](#roles-and-model-billing)).
+Start `pi` in your project. Write a spec, read and correct it, then build it. The build command turns the checks on for the session.
 
 ```text
-/modulator status               # Current role, mode, model, and active packs
-/modulator explain              # Active, overridden, disabled, and rejected rules
-/modulator build                # Switch this session to build (/modulator chat to switch back)
-/modulator silent               # Observe rules at 0 injected bytes (/modulator active to re-enable)
-/modulator off                  # Disable all modulation hooks for the session
+/skill:modulator-spec Add rate-limit headers to /api/search
+/skill:modulator-build .modulator/specs/add-rate-limit-headers/spec.md
 ```
+
+One dim line in the chat says each time what Modulator did, such as `Modulator · finish held: typecheck has not passed since the last edit`. The model does not see these lines. `/modulator summary` shows what it did in the whole session.
+
+A build with changes can start one billed self-review on a workhorse model. `/modulator review-off` skips it. **[Modulator for Pi](docs/adapters/pi-adapter.md)** describes the whole workflow, the commands and the cost. For work without a spec, `/modulator build` or `pi --modulator-role build` turns the same checks on.
 
 ### 4. Run in other coding agents, CI, or headless scripts
 
@@ -183,7 +183,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 
 | Coding agent | Checked version | Where it runs | Reminders | Refuses calls | Holds a finish | Shortens long output | Reviews a build | Second look and witness check | Universal rules on, of 23 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Pi](extensions/modulator.ts) | `>= 1.9` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
+| [Pi](docs/adapters/pi-adapter.md) | `>= 1.9` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
 | [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) | `0.3.0-rc.4` | Headless | Yes | Yes | Yes | Yes | Yes | Yes | 18 |
 | [Hermes Agent](docs/adapters/hermes-adapter.md) | `1.1.1` | Local plugin | Yes | Yes | After edits | Yes | Yes | No | 18 |
 | [OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x) | `2.6.7` | Terminal UI and `opencode run` | Yes | Yes | Yes | Yes | No | No | 17 |
