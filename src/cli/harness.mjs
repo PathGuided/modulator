@@ -159,8 +159,9 @@ export async function main(argv, { openModel = openPiModel } = {}) {
   const cancel = new AbortController();
   const onSignal = () => cancel.abort(new Error('cancelled'));
   const onHangup = hangupStopsRun ? onSignal : () => {};
-  process.once('SIGINT', onSignal);
-  process.once('SIGTERM', onSignal);
+  // `on`, not `once`: Pi's file locks re-send a signal that has no other listener, which would end the process.
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
   // Protect checkout discovery too. The shell and the system can each send a hangup.
   process.on('SIGHUP', onHangup);
   try {
