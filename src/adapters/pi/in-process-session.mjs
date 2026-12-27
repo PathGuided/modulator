@@ -51,6 +51,17 @@ export function createModelRuntime(piAgent, agentDir = piAgent.getAgentDir()) {
 }
 
 /**
+ * The model runtime of the calling session, so that its logins, `--api-key` values and extension
+ * providers work. Pi's model registry holds it as `runtime`, which the types keep private. Without
+ * it a new runtime is made, and `close` disposes only that one.
+ */
+export async function openModelRuntime(piAgent, modelRegistry) {
+  if (modelRegistry?.runtime) return { modelRuntime: modelRegistry.runtime, close: async () => {} };
+  const modelRuntime = await createModelRuntime(piAgent);
+  return { modelRuntime, close: () => modelRuntime.dispose() };
+}
+
+/**
  * Send `input` to a new conversation in `cwd` and wait for its end. Each finished message goes to
  * `onMessage`, and `onUsage` receives the usage so far after each assistant message.
  * Resolves to `{ usage }`, or to `{ error, usage }` when the conversation could not start or its last

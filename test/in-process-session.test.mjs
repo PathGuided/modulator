@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import * as piAi from '@earendil-works/pi-ai';
 import * as piAgent from '@earendil-works/pi-coding-agent';
-import { resolveSessionModel, runInProcessSession } from '../src/adapters/pi/in-process-session.mjs';
+import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../src/adapters/pi/in-process-session.mjs';
 
 // node --test test/in-process-session.test.mjs
 async function setup(t, responses) {
@@ -85,4 +85,16 @@ test('a model name never selects another provider', async t => {
   assert.ok(resolve('unknown-provider/model').error);
   const own = { provider: 'extension-only', id: 'x' };
   assert.equal(resolve('extension-only/x', own).model, own);
+});
+
+test('uses the model runtime of the calling session, and disposes only one that it made', async t => {
+  const { session: { modelRuntime } } = await setup(t, []);
+  const shared = await openModelRuntime(piAgent, { runtime: modelRuntime });
+  assert.equal(shared.modelRuntime, modelRuntime);
+  await shared.close();
+  assert.equal(modelRuntime.lifetime.signal.aborted, false);
+  const own = await openModelRuntime(piAgent, {});
+  assert.notEqual(own.modelRuntime, modelRuntime);
+  await own.close();
+  assert.equal(own.modelRuntime.lifetime.signal.aborted, true);
 });
