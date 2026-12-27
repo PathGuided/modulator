@@ -96,13 +96,12 @@ export function passesThrough(path, checkout) {
 const toList = (value) => (typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [null])
   .map((item) => typeof item === 'string' ? item.trim() : null).filter((item) => item !== '');
 
-/** Keep the usable names of a list. Only text with the form of a name is quoted, because the file can hold secrets. */
+/** Keep the usable names of a list without quoting rejected values, which can contain secrets. */
 function readNames(raw, accepts, expected) {
   const names = [...new Set(toList(raw))];
   const usable = names.filter((name) => name !== null && accepts(name));
   if (usable.length === names.length) return { value: usable };
-  const bad = names.filter((name) => !usable.includes(name)).map((name) => RE_SLUG.test(name ?? '') ? `"${name}"` : 'an entry');
-  return { ...(usable.length ? { value: usable } : {}), problem: `has ${[...new Set(bad)].join(', ')}, and ${expected}` };
+  return { ...(usable.length ? { value: usable } : {}), problem: `contains invalid entries, and ${expected}` };
 }
 
 /**

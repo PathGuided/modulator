@@ -82,12 +82,15 @@ export function resolveSessionConfig({
   const opinions = explicitOpinions ? list(explicitOpinions.value) : user.config.opinions ?? [];
   sources.opinions = explicitOpinions?.source ?? (user.config.opinions ? user.path : 'default');
 
-  const explicitDisabled = chosen('disabledRules', 'DISABLE_RULES');
+  const hostDisabledEnv = adapterEnvName('DISABLE_RULES', adapterId);
+  const sharedDisabledEnv = 'MODULATOR_DISABLE_RULES';
   const disabled = new Map();
   for (const [ids, source] of [
     [repo.disabled_rules ?? [], REPO_CONFIG_SOURCE],
     [user.config.disabled_rules ?? [], user.path],
-    [list(explicitDisabled?.value), explicitDisabled?.source],
+    [list(cliFlags.disabledRules), 'command line'],
+    [parseCommaList(env[hostDisabledEnv]), hostDisabledEnv],
+    [parseCommaList(env[sharedDisabledEnv]), sharedDisabledEnv],
   ]) for (const id of ids) if (!disabled.has(id)) disabled.set(id, source);
   sources.disabledRules = Object.fromEntries(disabled);
 

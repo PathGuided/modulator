@@ -11,7 +11,7 @@ import { detectStacks } from '../packs/detect-stacks.mjs';
 import {
   MODULATOR_CONFIG_FILE, MODULATOR_DIR_NAME, loadBundledPacks, loadRepoConfig, validateRepoConfig,
 } from '../packs/index.mjs';
-import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
+import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, parseJsonText, writeFileAtomic } from '../packs/local-files.mjs';
 import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
 const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', kilo: 'Kilo Code', claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', omp: 'omp', cursor: 'Cursor', cline: 'Cline', strix: 'Strix', hermes: 'Hermes Agent' });
@@ -61,7 +61,7 @@ function planUserConfig(settings, root, env) {
   const previous = readFileSync(path, 'utf8');
   let data;
   try {
-    data = JSON.parse(previous);
+    data = parseJsonText(previous);
   } catch {
     throw new Error(`${path} is not valid JSON. Correct it, then run init again.`);
   }

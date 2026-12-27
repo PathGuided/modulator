@@ -148,10 +148,11 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
   assert.deepEqual([load(all).config, load(all).warnings], [settings, []]);
   assert.deepEqual(load({ opinions: 'functional-js, test-first' }).config, { opinions: ['functional-js', 'test-first'] });
 
-  const typo = load({ opinions: ['functonal-js', 'test-first', 'sk-SECRET value'] });
+  const secret = 'sk-ant-do-not-print-0123456789';
+  const typo = load({ opinions: ['functonal-js', 'test-first', secret] });
   assert.deepEqual(typo.config, { opinions: ['test-first'] });
-  assert.match(typo.warnings.join(), /"functonal-js", an entry, and the opinion packs are .*functional-js/);
-  assert.doesNotMatch(typo.warnings.join(), /SECRET/);
+  assert.ok(!typo.warnings.join().includes(secret));
+  assert.match(typo.warnings.join(), /invalid entries.*the opinion packs are .*functional-js/);
   // A reserved ID would stop every session, so it is dropped here.
   const rules = load({ disabled_rules: ['spend-ceiling', 'batch-calls'] });
   assert.deepEqual([rules.config, rules.warnings.length], [{ disabled_rules: ['batch-calls'] }, 1]);

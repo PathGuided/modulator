@@ -59,10 +59,13 @@ test('the mode of the project comes before the one of the user, and a mode that 
 
 test('disabled rules of every source add up, and each names the first source that has it', t => {
   const { path, resolve } = workspace(t, { repo: { disabled_rules: ['a-rule', 'constructor'] }, user: { disabled_rules: ['a-rule', 'b-rule'] } });
-  const config = resolve({ env: { PI_MODULATOR_DISABLE_RULES: 'b-rule,c-rule', MODULATOR_DISABLE_RULES: 'd-rule' } });
-  assert.deepEqual(config.disabledRules, ['a-rule', 'constructor', 'b-rule', 'c-rule']);
+  const config = resolve({
+    cliFlags: { disabledRules: ['a-rule', 'flag-rule'] },
+    env: { PI_MODULATOR_DISABLE_RULES: 'b-rule,host-rule', MODULATOR_DISABLE_RULES: 'host-rule,shared-rule' },
+  });
+  assert.deepEqual(config.disabledRules, ['a-rule', 'constructor', 'b-rule', 'flag-rule', 'host-rule', 'shared-rule']);
   assert.deepEqual(config.disabledRules.map(config.disabledRulesSource),
-    ['.modulator/config.json', '.modulator/config.json', path, 'PI_MODULATOR_DISABLE_RULES']);
+    ['.modulator/config.json', '.modulator/config.json', path, 'command line', 'PI_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES']);
 });
 
 test('a host without a model check leaves the model out and says so', t => {
