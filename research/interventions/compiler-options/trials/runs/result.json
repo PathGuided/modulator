@@ -1,0 +1,47 @@
+{
+  "planHash": "9989abb0cc857221273ac5e8742bfa745affda4726b8d38ffd21d5fc44748b70",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFFFFFFFPFF",
+      "usd": 0,
+      "pair": [0, 0, 0, 0, 0, 0, 0, 1, null, 0, 0, 0, 1, 1, 0, 0],
+      "header": [1, 1, 1, 1, 1, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, 1],
+      "bytes": [8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 3141, null, null]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "whole",
+      "marks": "PPFFFFFFFFFFFPFF",
+      "usd": 0,
+      "pair": [1, 1, 0, 0, 0, 0, 0, 1, null, 0, 0, 0, 1, 1, 0, 0],
+      "header": [1, 1, 1, 1, 1, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, 1],
+      "bytes": [1599, 2250, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 3141, null, null]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "front",
+      "marks": "PFPFPFFPPFFFFPFF",
+      "usd": 0,
+      "pair": [1, 0, 1, 0, 1, 0, 0, 1, null, 0, 0, 0, 1, 1, 0, 0],
+      "header": [1, 1, 1, 1, 1, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, 1],
+      "bytes": [1599, 8192, 8102, 8192, 1939, 8192, 8192, 7356, 7784, 8192, 8192, 8192, 8192, 3141, null, null]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "edges",
+      "marks": "PPPPPPPPPPFFFPFF",
+      "usd": 0,
+      "pair": [1, 1, 1, 1, 1, 1, 1, 1, null, 1, 0, 0, 1, 1, 0, 0],
+      "header": [1, 1, 1, 1, 1, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, 1],
+      "bytes": [1599, 2250, 2095, 1922, 1939, 2176, 3148, 1983, 1777, 2142, 8192, 8192, 8192, 3141, null, null]
+    }
+  ],
+  "raw": [11503, 12240, 13843, 13674, 13387, 13786, 14383, 12483, 13540, 14403, 11811, 12022, 13015, 3141, 20623, 18820],
+  "route": ["compact", "compact", "compact", "compact", "compact", "compact", "compact", "compact", "compact", "compact", "compact", "compact", "compact", "raw", "stored", "stored"],
+  "decision": "advance",
+  "finding": "Exact first previews rose from 1/16 to 11/16. Whole options recovered 3/16 and common prefixes 6/16. Complete failing commands and headlines rose from 3/15 to 11/15. All policies retained all 15 headlines.",
+  "next": "Test whether builders read dictionary references and notice changed options without missing errors later in the log. These selected C builds establish mechanical delivery only."
+}
