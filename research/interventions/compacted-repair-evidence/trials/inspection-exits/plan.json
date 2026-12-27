@@ -1,0 +1,27 @@
+{
+  "id": "inspection-exits",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Tabu search with evidence-qualified memory",
+  "mechanism": "Retain edited paths alongside named failures in the shortened harness record. Decide which shell commands may separate an edit and its check.",
+  "hypothesis": "Requiring an observed test case will curb false repair records. Bridging literal inspections should preserve real failures without carrying an edit across an opaque rewrite.",
+  "trigger": "Overflow compaction evicts a successful structured edit followed by shell calls in the file-tool harness.",
+  "arms": {
+    "stock": "Shipped compact at e8166656. Pair the next nonzero shell exit with pending edits, clear on a successful exit.",
+    "inspect": "Keep named failures using the Pi test observer and testCaseName. Bridge only simple cat, grep, ls or pwd inspections. All other shell calls consume pending edits.",
+    "immediate": "Require a named failure and never bridge a shell call.",
+    "carry": "Require a named failure and bridge every unrecognized command."
+  },
+  "primary": ["stock", "inspect"],
+  "tasks": ["tap","spec","fixed","no-match","missing-input","empty-suite","read","search-hit","search-miss","opaque-read","opaque-write","loader"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 216578,
+  "settings": "Node 24.9.0 and Bash. Use the same fresh project history for all policies per task. Force compact with window 3000, no self-note, final catalog retained. No provider, effort, turn or time limits. Validate tail identity. Test output timings excluded from grading.",
+  "source": "New Node workspace and scripted histories. Two calibration histories outside scoring yielded stock 1/2 vs inspect 2/2. The clean implementation passed and three mutants failed. Exclude billed notes and default bash-only builds, which cannot fire this structured-edit intervention.",
+  "budgetUsd": 0,
+  "outcome": "P if the delivered ledger pairs the edited path with the actual boundary assertion when that check fails on the exact edited bytes, or omits a repair entry otherwise. F for false, missing or wrong entries. No credit for mere status or an unrelated label. Abort on infrastructure or fixture disagreement.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance inspect only to an incidence audit if it gains at least two over stock with no losses, strictly beats immediate, produces no false or wrong entries and at least ties carry. Retire if no better than stock. Otherwise hold.",
+  "limits": "One repeated codebase and distinct command histories. One named failing assertion, no concurrent external changes. Grading is specific to the repair ledger. Other step summaries may preserve diagnostics. Natural exposure and effects on models are unknown."
+}
