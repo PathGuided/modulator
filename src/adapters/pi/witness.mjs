@@ -467,7 +467,7 @@ export async function searchWithPiProgram({ model, thinking, cwd, env, marks, pr
     // Pi can treat a qualified name alone as a model ID on another signed-in provider.
     ...(model.includes('/') ? ['--provider', model.split('/', 1)[0]] : []),
     '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
-  ], { cwd, env: { ...isolatedEnv(env, cwd, model), ...marks }, input: prompt, signal, onMessage, stopLeftovers: true });
+  ], { cwd, env: { ...isolatedEnv(env, cwd, model), ...marks }, input: prompt, signal, onMessage });
   const error = launchError !== undefined ? `Pi did not start: ${launchError}`
     : code !== 0 ? `Pi exited (${code ?? reason}) ${stderr}`.trim() : null;
   return { error, usage };

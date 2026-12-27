@@ -1,6 +1,7 @@
 // The extra model calls of the Pi adapter. A review runs in this process as a second Pi session that
 // loads only this package's extension and works in the isolated copy. It gets file inspection and a
-// fixed Git query instead of an arbitrary shell. `check-spec` and the witness check start `pi`.
+// fixed Git query instead of an arbitrary shell. The second look runs in this process too. Only the witness
+// check of dsh and Claude Code still starts `pi`, through `runPiOnce`.
 import { spawn } from 'node:child_process';
 import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { clipFindingText, clipText, findingDetails } from './isolated-review.mjs';
@@ -170,11 +171,10 @@ export function extraCheckModel(reference, buildThinking = null, { workload = nu
 
 /**
  * Run Pi once with `input` as its prompt, and pass each finished message to `onMessage`.
- * `onUsage` receives cumulative usage as each assistant message is read.
- * Resolves to `{ code, reason, stderr, usage }`, or to `{ launchError }`. Never rejects.
- * `stopLeftovers` also ends the commands that Pi started and left running.
+ * Resolves to `{ code, reason, stderr, usage }`, or to `{ launchError }`. Never rejects. The commands
+ * that Pi started and left running are stopped when it exits.
  */
-export function runPiOnce(args, { cwd, env, input, signal, onMessage, onUsage, stopLeftovers = false }) {
+export function runPiOnce(args, { cwd, env, input, signal, onMessage }) {
   return new Promise(resolve => {
     let child;
     try {
@@ -198,11 +198,7 @@ export function runPiOnce(args, { cwd, env, input, signal, onMessage, onUsage, s
       try { event = JSON.parse(line); } catch { return; }
       if (event?.type !== 'message_end') return;
       const msg = event.message;
-      if (msg?.role === 'assistant') {
-        const total = usage.add(msg);
-        // A failed progress observer must not interrupt message delivery.
-        try { onUsage?.(total); } catch {}
-      }
+      if (msg?.role === 'assistant') usage.add(msg);
       onMessage(msg);
     });
     child.stderr.setEncoding('utf8');
@@ -211,7 +207,7 @@ export function runPiOnce(args, { cwd, env, input, signal, onMessage, onUsage, s
       signal?.removeEventListener('abort', abort);
       resolve({ launchError: error.message });
     });
-    if (stopLeftovers) child.once('exit', () => stopPi(child));
+    child.once('exit', () => stopPi(child));
     child.once('close', (code, reason) => {
       signal?.removeEventListener('abort', abort);
       resolve({ code, reason, stderr: stderr.trim(), usage: usage.total() });
