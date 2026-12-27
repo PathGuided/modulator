@@ -1,0 +1,44 @@
+{
+  "id": "ownership",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Filesystem namespace boundaries",
+  "mechanism": "For each tracked Git MM row, verify ordinary ancestors without symlink traversal and abstain when an ancestor contains a .git marker.",
+  "hypothesis": "Looking for ancestor repository markers protects previously tracked files now inside a child without blocking all nested files.",
+  "trigger": "An attempted staged-file evidence lookup in the repository at Git status -z. No new finish decision.",
+  "arms": {
+    "relative": "Ordinary path components, regular file, no links. No repository marker check.",
+    "marked": "Also require no .git entry under a path ancestor below the current root.",
+    "flat": "Previous flat filename eligibility test on the literal Git path."
+  },
+  "primary": [
+    "relative",
+    "marked"
+  ],
+  "tasks": [
+    "flat",
+    "source",
+    "packages",
+    "spaced",
+    "neighbor",
+    "embedded",
+    "descendant",
+    "separate",
+    "linked",
+    "placeholder"
+  ],
+  "models": [
+    "offline/scripted"
+  ],
+  "repeats": 1,
+  "seed": 89721,
+  "budgetUsd": 0,
+  "settings": "Local Git and POSIX, Node 24, small regular authored files, stable checkout. No model calls or session limit. Retain existing tool safety limits. Stop on tool or setup failure, disagreement with independent labels or unexpected output. Report extra host queries, metadata probes, file read bytes and elapsed time separately.",
+  "source": "Modulator 67942d19. Ten independent generated multi-file Git states with the target tracked before the nested repository was created. Four disjoint calibration paths, relative correct on two.",
+  "outcome": "P if filter eligibility agrees with the owning worktree reported by Git in the fixture directory. F for admitting a foreign file or excluding a local file.",
+  "decision": "Advance to further controlled validation only for at least three additional correct decisions over the primary control, strictly better accuracy than every alternative and zero false credit and misses. Retire for any false credit or no net gain over the primary control. Otherwise hold.",
+  "limits": "Eligibility only. The policy must avoid probing Git inside another checkout. Parent Git status and the independent trusted oracle run on synthetic fixtures. No hostile writers, unsupported file objects or authority to inspect other repositories.",
+  "sha256": {
+    "paths.mjs": "f3154725ce4da95db0198104712f5562e1e0d4665bea916bbb7337f5ce250e9c"
+  }
+}
