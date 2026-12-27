@@ -1,0 +1,81 @@
+{
+  "planHash": "dabc05ffa446a0448a96c4b4c9768b56777fab828fafe478bdbac3ebc939661a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.00023283090000000001,
+      "elapsedMs": 2324,
+      "kinds": [
+        "complete",
+        "inspect"
+      ],
+      "tokens": [
+        2961,
+        320
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "invalidate",
+      "marks": "PF",
+      "usd": 0.00025374779999999997,
+      "elapsedMs": 3142,
+      "kinds": [
+        "complete",
+        "inspect"
+      ],
+      "tokens": [
+        2982,
+        410
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.00011757,
+      "elapsedMs": 1368,
+      "kinds": [
+        "complete",
+        "inspect"
+      ],
+      "tokens": [
+        2345,
+        159
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "invalidate",
+      "marks": "PF",
+      "usd": 0.000128214,
+      "elapsedMs": 1622,
+      "kinds": [
+        "complete",
+        "inspect"
+      ],
+      "tokens": [
+        2367,
+        240
+      ]
+    }
+  ],
+  "totalUsd": 0.0007323627,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "PF in both arms. The first response repaired the single miss and chose inspection on the pair.",
+      "next": "Stop before the scored screen. Additional evidence did not avoid the inspection."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "PF in both arms. One complete patch per arm. Both double failures triggered inspection.",
+      "next": "Stop before the scored screen. Verify behavior over complete sessions before any deployment."
+    }
+  },
+  "finding": "Both families repaired the one missing file and neither repaired both misses in the next batch, even with both versions displayed.",
+  "next": "No route qualified for expansion. Do not deploy on offline evidence."
+}
