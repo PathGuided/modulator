@@ -1,0 +1,49 @@
+{
+  "id": "operator-precedence-and-associativity-parsing",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Compiler syntactic analysis & top-down operator precedence (Vaughan R. Pratt, 1st ACM POPL 1973: Single-Loop Asymmetric (leftBp, rightBp) Null/Left-Denotation Dispatch)",
+  "mechanism": "Instruct the agent to replace deep 10-function recursive-descent tier cascades with Vaughan Pratt's single-loop parseExpr(minBp = 0) architecture: dispatch atoms, parenthesized groups (clearing raw operator tags), and prefix unary operators via nud(tok) with prefixRbp strictly below postfix and exponentiation lBp (so -2 ** 2 parses as -(2 ** 2) while 2 ** -3 naturally enters nud('-') on the RHS), drive binary/postfix/ternary tiers via while (peekLbp() > minBp) using (P, P) for left-associative tiers and (P, P - 1) for right-associative tiers, reject unparenthesized non-associative or forbidden-mix children via raw-op tags, and assert EOF at root.",
+  "hypothesis": "Across 10 multi-tier DSL, query, policy, type-signature, temporal-logic, and pipeline expression parsers (7-12 precedence levels combining prefix-vs-power/postfix asymmetry, right-associative arrows/coalesce/nested ternaries, and non-associative/forbidden-mix syntax errors), explicit Pratt asymmetric binding-power TDOP guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic precedence reminders.",
+  "trigger": "An implementation task builds a hand-written expression, formula, query, policy, or type-signature parser spanning multiple operator precedence levels, mixed associativities, unary/postfix interactions, or non-associative operator constraints.",
+  "arms": {
+    "direct": "Exact lexical rules, precedence tier table, associativity/non-associativity constraints, and S-expression or AST schema contract only.",
+    "precedence-associativity-advice": "Same specification plus a matched-attention prose reminder to enforce every precedence tier, prefix-vs-power/postfix binding, left/right associativity, nested ternaries, and non-associative or malformed syntax errors.",
+    "pratt-asymmetric-bp-loop": "Same specification plus explicit Vaughan Pratt (1973) Single-Function Asymmetric (lBp, rBp) TDOP nud/led Loop and Unparenthesized Tag Guard architecture (schema-neutral to preserve exact task output representations)."
+  },
+  "primary": [
+    "direct",
+    "pratt-asymmetric-bp-loop"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "spreadsheet-formula-exponent-parser",
+    "jq-optional-path-filter-parser",
+    "cel-iam-policy-expr-parser",
+    "algebraic-type-signature-parser",
+    "sql-predicate-arithmetic-parser",
+    "bitwise-shift-coalesce-evaluator",
+    "modal-temporal-logic-parser",
+    "css-dimension-calc-parser",
+    "promql-vector-query-parser",
+    "shell-boolean-pipeline-parser"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19731001,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective multi-tier DSL parsers spanning spreadsheet formulas, jq optional-path filters, CEL/IAM policy ASTs, TypeScript/ML algebraic type signatures, SQL scalar WHERE predicates, 12-tier bitwise/nullish-coalesce config ASTs, modal/LTL temporal logic formulas, CSS/unit dimension algebra, PromQL telemetry vector queries, and workflow pipeline control ASTs, strictly disjoint from scratch calibration tasks (DiceFormulaCompiler, TensorExprParser, AlertRuleExprParser, FunctionalPipeParser).",
+  "outcome": "A pass (P) requires valid plain JavaScript passing all 4 isolated node:vm syntactic verification gates (timeout 1,500ms/gate): Gate 1 (Prefix-Unary vs Tighter Exponentiation/Postfix Asymmetry & RHS Unary Acceptance), Gate 2 (Left/Right Associativity, Deep Parentheses, and Nested Right-Associative Ternaries), Gate 3 (Non-Associative Chaining & Forbidden Unparenthesized Operator-Mix Rejection), and Gate 4 (Malformed Syntax, Unclosed Delimiter, and Trailing-Token Rejection). Track P/F/I/C marks, failure taxonomy (unary_power_or_postfix_inversion, associativity_or_ternary_fold_hazard, nonassoc_or_forbidden_mix_accepted, malformed_syntax_or_trailing_token_leak), gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate pratt-asymmetric-bp-loop against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against precedence-associativity-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file deterministic 1-token-lookahead expression parsers in JavaScript (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Context-sensitive or indentation-sensitive statement/layout grammars and genuinely ambiguous generalized context-free grammars (GLR / Earley chart parsing where multiple parse-forest derivations exist and binding power is not determined by local operator tokens)."
+}

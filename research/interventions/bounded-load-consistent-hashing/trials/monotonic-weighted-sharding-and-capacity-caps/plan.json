@@ -1,0 +1,49 @@
+{
+  "id": "monotonic-weighted-sharding-and-capacity-caps",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Distributed hashing & randomized load balancing (Thaler & Ravishankar, IEEE/ACM Trans. Networking 1998 [HRW Rendezvous]; Schindelhauer & Schomaker 2005 [Exponential-Race Weighted Rendezvous -w/ln(u)]; Mirrokni, Thorup & Zadimoghaddam, ACM SODA 2018 [Consistent Hashing with Bounded Loads])",
+  "mechanism": "Instruct the agent to implement weighted consistent shard/replica routers via Exponential-Race Weighted Rendezvous Hashing and Ranked Spillover: derive a well-avalanched 32-bit uniform u = (mix32(key, nodeId) + 0.5) / 2^32 strictly in (0, 1), score every active node via score = -weight / Math.log(u) (never linear weight * u, which biases heavy nodes), rank nodes by score descending for each key, select distinct failure-domain replicas greedily down that ranking with a seenDomains set, and enforce Mirrokni (1 + eps) capacity caps by assigning each batch item to the highest-ranked node satisfying load < Math.ceil((1 + eps) * B * w_i / W).",
+  "hypothesis": "Across 10 dynamic weighted consistent-sharding, failure-domain-disjoint replication, and bounded-load hot-key spillover modules (5:3:1 and 6:2:1 asymmetric weights across 4,000 keys, node join/leave/scale/quarantine monotonicity, and Zipfian hot-key bursts), explicit Exponential-Race HRW & Ranked Spillover guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic consistent-sharding reminders.",
+  "trigger": "An implementation task routes keys, replicas, or tenant traffic across weighted nodes with dynamic membership/scaling, distinct failure-domain placement, or bounded-load hot-key spillover.",
+  "arms": {
+    "direct": "Exact functional class specification, monotonicity/proportionality bounds, failure-domain diversity, and bounded-load batch contract only.",
+    "consistent-sharding-advice": "Same specification plus a matched-attention prose reminder to preserve zero peer-to-peer churn on membership/weight changes, accurate asymmetric weight shares, distinct failure-domain replicas, and strict per-node capacity ceilings.",
+    "hrw-exponential-bounded-spillover": "Same specification plus explicit Thaler-Schindelhauer-Mirrokni 32-bit Avalanche Uniform Mix, -weight / Math.log(u) Exponential-Race Weighted Rendezvous Score, Seen-Domain Greedy Replica Filter, and Ranked load < cap Spillover architecture."
+  },
+  "primary": [
+    "direct",
+    "hrw-exponential-bounded-spillover"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "cdn-edge-pop-object-router",
+    "distributed-kv-rack-placer",
+    "kafka-partition-consumer-assigner",
+    "gpu-inference-lora-adapter-router",
+    "timeseries-ingester-az-ring",
+    "s3-erasure-stripe-rack-allocator",
+    "graphql-subgraph-gateway-balancer",
+    "search-index-shard-replica-router",
+    "payment-ledger-cell-router",
+    "feature-store-redis-cluster-router"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19980201,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective weighted consistent-sharding and bounded-load routing tasks spanning multi-metro CDN edge POPs, rack-aware KV partition placers, Kafka stream consumer assigners, LoRA-adapter NVLink GPU pools, multi-AZ time-series ingester rings, S3 chassis-disjoint erasure-stripe allocators, GraphQL canary subgraph balancers, quarantine-capable search shard directors, multi-region payment ledger cell routers, and ML feature-store Redis sharders, strictly disjoint from scratch calibration tasks (RelayClusterRouter, MqttBrokerSharder).",
+  "outcome": "A pass (P) requires valid plain JavaScript passing all 4 isolated node:vm distributed-routing verification gates (timeout 1,500ms/gate): Gate 1 (Strict Membership & Weight-Change Monotonicity with 0 Peer-to-Peer Churn), Gate 2 (Exact Asymmetric Weight Proportionality within +-3.5% across 4,000 Keys on 5:3:1 / 6:2:1 Ratios), Gate 3 (Failure-Domain Disjoint Top-R Replica Placement & Edge Contracts), and Gate 4 (Mirrokni (1 + eps) Capacity-Capped Hot-Key Spillover & Determinism). Track P/F/I/C marks, failure taxonomy (non_monotonic_churn_or_modulo_stampede, linear_hash_or_low_vnode_weight_skew, zone_collision_or_edge_contract_hazard, unbounded_overload_or_cap_violation), gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate hrw-exponential-bounded-spillover against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against consistent-sharding-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript shard routers over moderate cluster sizes N <= 64 (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Ultra-large cluster fan-out (N >= 10,000 storage nodes per lookup at millions of QPS), where flat O(N) per-key Rendezvous evaluation exceeds lookup CPU budgets compared to O(log N) Skeleton-Tree Hierarchical HRW or O(1) Maglev permutation lookup tables."
+}
