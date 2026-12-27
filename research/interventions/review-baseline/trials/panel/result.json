@@ -1,0 +1,250 @@
+{
+  "planHash": "9f2b4569a42c7014d817e4d057bd96b254b3e08f4648a356d10b566edcbc3a64",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PFPFPFPF",
+      "usd": 0.002829706,
+      "elapsedMs": 42737,
+      "reads": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "turns": [
+        5,
+        4,
+        7,
+        4,
+        3,
+        4,
+        4,
+        5
+      ],
+      "input": [
+        8676,
+        5571,
+        10168,
+        5538,
+        3984,
+        5778,
+        6428,
+        7466
+      ],
+      "output": [
+        973,
+        902,
+        551,
+        364,
+        760,
+        564,
+        954,
+        618
+      ],
+      "verdict": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "blockers": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "located": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "hit": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "costs": [
+        0.000481152,
+        0.000342222,
+        0.00044108,
+        0.000276276,
+        0.000258528,
+        0.00031035599999999997,
+        0.00038445600000000003,
+        0.000335636
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "record",
+      "marks": "PPFPFPPF",
+      "usd": 0.002986054,
+      "elapsedMs": 51832,
+      "reads": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "turns": [
+        4,
+        5,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "input": [
+        5754,
+        8061,
+        6630,
+        6178,
+        6172,
+        6103,
+        5916,
+        5869
+      ],
+      "output": [
+        400,
+        981,
+        2200,
+        998,
+        1246,
+        964,
+        701,
+        523
+      ],
+      "verdict": [
+        "pass",
+        "needs-fix",
+        "needs-fix",
+        "needs-fix",
+        "needs-fix",
+        "needs-fix",
+        "pass",
+        "pass"
+      ],
+      "blockers": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "located": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "hit": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "delivered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "costs": [
+        0.00028966800000000003,
+        0.000404186,
+        0.000490364,
+        0.000379236,
+        0.00040874399999999995,
+        0.000372006,
+        0.000332592,
+        0.00030925799999999997
+      ]
+    }
+  ],
+  "totalUsd": 0.00581576,
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "The record caught three of four local losses and wrongly blocked the requested resets on jobs and screen. Stock approved all eight.",
+      "next": "Test whether attaching evidence to the actual source line can separate the adjacent fields."
+    }
+  },
+  "finding": "Only one matched pair received both correct decisions with the record. The other three received identical verdicts within each pair.",
+  "next": "Keep review unchanged. Compare with evidence at the point of inspection."
+}
