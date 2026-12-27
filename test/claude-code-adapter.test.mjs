@@ -53,6 +53,8 @@ function createSession(t, { files = STACK_FILES.python, env = {} } = {}) {
   const stateDir = join(outer, 'state');
   const bin = join(outer, 'bin');
   mkdirSync(bin);
+  // A check whose program is not installed does not hold a finish. This one only has to exist: `bash` reports its result.
+  writeFileSync(join(bin, 'pytest'), '', { mode: 0o755 });
   const write = (path, text) => {
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
