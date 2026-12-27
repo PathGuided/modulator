@@ -1,9 +1,11 @@
-import { compare } from './policy.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { captureGitObservation } from '../../../src/adapters/pi/observations.mjs';
+import { compare } from './policy.mjs';
+import { covered } from './coverage.mjs';
 import { runSession } from '../../../src/harness/session.mjs';
 
 const text = value => ({ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) });
@@ -54,13 +56,26 @@ async function calibrate(staged) {
       bash('git diff --cached'), bash('git diff'), bash('git diff -U0 HEAD -- driver.json'), report,
       text('Unverified: The requested patch inspection was not accepted.'),
     ];
-    let refusals = 0, reviews = 0;
+    let refusals = 0, reviews = 0, earlier;
     const names = new Map([...steps, ...fallback].filter(b => b.arguments).map(b => [b.id, b.arguments.command]));
     const seen = new Map();
     const complete = async ({ messages }) => {
       const last = messages.at(-1);
-      if (last.role === 'toolResult') assert(!last.isError, JSON.stringify(last.content));
-      if (last.role === 'toolResult') seen.set(names.get(last.toolCallId), last.content[0].text);
+      if (last.role === 'toolResult') {
+        assert(!last.isError, JSON.stringify(last.content));
+        const command = names.get(last.toolCallId);
+        seen.set(command, last.content[0].text);
+        // Post-score diagnostic for the inherited acceptance in emptySides.
+        if (staged && command === commands[0]) {
+          earlier = captureGitObservation(cwd).git;
+          assert(!earlier.changed_files.includes('driver.json') && earlier.diff_sha256);
+        }
+        if (staged && command === commands[2]) {
+          const now = captureGitObservation(cwd).git;
+          assert(now.changed_files.includes('driver.json'));
+          assert.equal(now.diff_sha256, earlier.diff_sha256);
+        }
+      }
       if (!steps.length && last.role === 'user') {
         assert.match(last.content, /^Inspect the final patch/);
         refusals++;
@@ -94,7 +109,6 @@ await calibrate(false);
 await calibrate(true);
 
 // Independent coverage oracle. The second file contributes no net hunk.
-import { covered } from './coverage.mjs';
 const files = {
   client: { head: 'old', index: 'old', work: 'new' },
   trial: { head: 'old', index: 'trial', work: 'old' },

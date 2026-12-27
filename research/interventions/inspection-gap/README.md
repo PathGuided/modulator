@@ -81,3 +81,79 @@ path through review. The alternatives measure whether the inspection
 alone would qualify at that report, with a stricter study requirement
 to inspect staged changes too. They cannot establish a final review
 verdict or a particular model's response.
+
+## Results
+
+**Hold.** Five complete inspections that the hard protocol rejected
+would qualify after comparing all three views. The fallback inherited
+one unsafe acceptance. A valid inspection limited to the one staged
+path also remained blocked.
+
+| Rule at report | Correct / 16 | Adequate inspection refused | Incomplete inspection credited |
+| --- | ---: | ---: | ---: |
+| Stock | 9 | 6 | 1 |
+| Stock plus exact net, staged and unstaged views | 14 | 1 | 1 |
+| Stock plus exact net view | 10 | 0 | 6 |
+| Stock plus three successful commands | 10 | 1 | 5 |
+
+These are inspection decisions on the **same 16 builds**. The
+[scorecard](trials/reversals/result.json) records each decision.
+Seven histories had adequate inspection. Stock reached review on
+two histories, `plain` and `emptySides`. The stricter comparison
+added `paired`, `two`, `reordered`, `renewed` and `sibling`.
+The `paths` history showed the entire staged change through a
+path-limited command. The comparison recognizes only the direct
+commands `git diff HEAD`, `git diff --cached` and `git diff`.
+
+In `emptySides`, the builder inspected the changes before staging
+a trial. Restoring the working file made the final patch identical
+to the earlier patch. The later HEAD inspection omitted the new
+staged trial. The protocol kept its earlier receipt. A post-score
+assertion in the calibration confirms that the Git digest stayed
+the same even as the extra path appeared in status. This counts as
+false credit under the study's explicit requirement to inspect the
+index too. Stock's [documented goal](../../../docs/behavior-protocol.md)
+is inspection of the final patch.
+
+Counting command success missed a rename after inspection. Checking
+the net patch alone missed a later index change and a clipped
+staged patch. The three-view comparison withheld additional credit
+in all three. The first analysis labeled the inherited acceptance
+`retire`. We corrected the decision code to follow the
+[registered rule](trials/reversals/plan.json). New unsafe credit
+retires the fallback. Any unsafe credit prevents advancement. The
+observations, labels and scores are unchanged.
+
+### Cost and limits
+
+The fallback made 38 local Git queries over 13 builds, up to four
+at a report, taking 890 ms total on this machine. It would need the
+builder to request all three views. No saved turns or final build
+passes are claimed. There were no invalid runs, cutoffs or provider
+calls. Spend was $0.
+
+This is one fixed service with single-line text settings, a trusted
+Git configuration and no concurrent writer during inspection. The
+fallback compares bounded patch strings in memory. It abstains on
+unrecognized paths, oversized replies and unsupported changes. The
+rename case exercised an uninspected move only. The study does not
+establish general coverage of renames, filters or concurrent changes.
+An implementation would need to distinguish the inspection of
+staged work from the ordinary revision of the working tree. No
+runtime changes ship here.
+
+## Reproduce
+
+From the repository root use installed dependencies, Git, Node 24 and
+a POSIX shell with a clean environment and writable temporary storage.
+
+```sh
+D=research/interventions/inspection-gap
+node "$D/check.mjs"
+node research/trials/paired.mjs schedule "$D/trials/reversals/plan.json"
+node "$D/analyze.mjs"
+```
+
+The last command checks the frozen sources, paired marks and decision
+against saved observations. Add `--run` to execute all 16 builds and
+print fresh observations. Query timings vary.
