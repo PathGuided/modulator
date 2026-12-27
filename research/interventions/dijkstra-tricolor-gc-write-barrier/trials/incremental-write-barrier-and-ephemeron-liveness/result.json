@@ -66,17 +66,17 @@
       "elapsedMs": 590645
     }
   ],
-  "finding": "Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremental-liveness-safety-advice to 24/30 (80.0%, 24/25 = 96.0% on non-cutoff completions) for $0.0840 total spend: advancing tencent/hy4.1-flash (5/10 -> 8/10, 0 losses, 0.75x cost/pass) and lifting deepseek/deepseek-v4.1-flash-1214 from 0/10 direct (1/10 advice) to 9/10 (+9 valid gains, 0 losses), while retiring on mistralai/mistral-5-nano (8/10 -> 7/10 due to 24k CoT cutoffs).",
+  "finding": "Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremental-liveness-safety-advice to 24/30 (80.0%, 24/27 = 88.9% on non-cutoff completions) for $0.0840 total spend: advancing tencent/hy4.1-flash (5/10 -> 8/10, 0 losses, 0.75x cost/pass) and lifting deepseek/deepseek-v4.1-flash-1214 from 0/10 direct (1/10 advice) to 9/10 (+9 valid gains, 0 losses), while retiring on mistralai/mistral-5-nano (8/10 -> 7/10 due to 24k CoT cutoffs).",
   "next": "Advance dijkstra-tricolor-ephemeron-barrier for tencent/hy4.1-flash, run a confirmation trial against active control on deepseek/deepseek-v4.1-flash-1214 (held only because 0/10 direct baseline yields null controlCost ratio despite +9/10 net gain and 0.13x cost/pass vs advice), and retire on mistralai/mistral-5-nano where unguided direct already reaches 8/10.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "advance",
-      "finding": "Lifts pass rate from 5/10 (direct) and 6/10 (advice) to 8/10 (+3 valid gains, 0 losses vs direct; +4 gains, 2 losses vs advice) while cutting cost per pass by 25.2% ($0.000491 -> $0.000367, 0.75x), eliminating 100% of Black-to-White lost-object and ephemeron self-cycle failures.",
+      "finding": "The barrier prompt passed 8/10 tasks, up from 5/10 direct (+3 gains, 0 losses) and 6/10 with advice (+4 gains, 2 losses). Cost per pass fell from $0.000491 to $0.000367 versus direct. Both failed attempts failed all four gates, with a cycle or incremental failure and a timeout recorded first.",
       "next": "Ship the Dijkstra Tri-Color Write-Barrier & Hayes Ephemeron Fixed-Point architecture cue for incremental reachability/GC synthesis on tencent/hy4.1-flash."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Jumps pass rate from 0/10 on direct (9/10 Black-to-White lost-object bugs) and 1/10 on advice to 9/10 (+9 valid gains, 0 losses, 95% CI [+67.4%, +100%], $0.000462/pass vs $0.003512/pass on advice = 0.13x); marked hold strictly because 0/10 direct baseline leaves controlCost undefined under maxCostPerPassRatio.",
+      "finding": "Jumps pass rate from 0/10 on direct (9/10 lost-object primary faults) and 1/10 on advice to 9/10 (+9 valid gains, 0 losses, paired 95% interval [+67.4, +100] percentage points capped at 100, $0.000462/pass vs $0.003512/pass on advice = 0.13x); marked hold strictly because 0/10 direct baseline leaves controlCost undefined under maxCostPerPassRatio.",
       "next": "Re-test against incremental-liveness-safety-advice (non-zero baseline) or ship alongside HY4.1 Flash once zero-baseline cost-ratio handling is confirmed."
     },
     "mistralai/mistral-5-nano": {

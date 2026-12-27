@@ -66,17 +66,17 @@
       "elapsedMs": 119091
     }
   ],
-  "finding": "Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-flash-1214 from 8/10 (both direct and advice) to 10/10 (100%, +2 valid gains, 0 losses, 0.73x cost/pass, -29.2% latency), holds on mistralai/mistral-5-nano at 9/10 while cutting reasoning spend by 46.9% ($0.00961 -> $0.00510, 0.53x cost/pass) and latency by 54.6%, and retires on zero-CoT tencent/hy4.1-flash (2/10 -> 1/10) where symbolic polynomial sign expansion fails without a scratchpad or executed small-N DP check. Total 90-cell spend: $0.0399 (0 cutoffs).",
+  "finding": "Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-flash-1214 from 8/10 (both direct and advice) to 10/10 (100%, +2 valid gains, 0 losses, 0.73x cost/pass, -29.2% latency), holds on mistralai/mistral-5-nano at 9/10 while cutting total spend by 46.9% ($0.00961 -> $0.00510, 0.53x cost/pass) and latency by 54.6%, and retires on zero-CoT tencent/hy4.1-flash (2/10 -> 1/10) with nine Gate 1 mismatches. Total 90-cell spend: $0.0399 (0 cutoffs).",
   "next": "Advance cht-crossmul-lower-envelope for deepseek/deepseek-v4.1-flash-1214 on large-N batching/partitioning DP tasks, hold as an optional token-compression cue on mistralai/mistral-5-nano, and retire prose-only CHT factoring on zero-CoT tencent/hy4.1-flash in favor of an executed small-N O(N^2) equivalence witness.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "With effortOverride=\"none\" (zero scratchpad tokens), HY4.1 Flash emits the BigInt CHT deque structure (eliminating runtime BigInt/Number throws) but commits sign flips during per-task polynomial cross-term expansion (2/10 direct, 3/10 advice, 1/10 CHT).",
+      "finding": "HY4.1 Flash passed 2/10 direct tasks, 3/10 with advice and 1/10 with CHT. All nine CHT failures recorded a Gate 1 mismatch. Sign errors are a possible explanation, but the grader does not identify the specific cause.",
       "next": "Retire unexecuted prose affine-factoring instructions on zero-CoT tencent/hy4.1-flash; pair CHT synthesis on HY4.1 Flash with a 10-line executed N=8 brute-force DP check gate instead."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
-      "finding": "Reaches 10/10 (100%) from 8/10 on direct and 8/10 on global-dp-linear-scale-advice (+2 valid gains, 0 losses, 2 improved tasks) while reducing cost per pass by 27.2% ($0.000373 -> $0.000271, 0.73x) and mean latency by 29.2% (7.65s -> 5.42s), curing multi-term affine slope factoring and zero-delta colinear equal-slope traps.",
+      "finding": "Reaches 10/10 (100%) from 8/10 on direct and 8/10 on global-dp-linear-scale-advice (+2 valid gains, 0 losses, 2 improved tasks) while reducing cost per pass by 27.2% ($0.000373 -> $0.000271, 0.73x) and mean latency by 29.2% (7.65s -> 5.42s).",
       "next": "Ship cht-crossmul-lower-envelope for large-scale 1D monotone dynamic programming and batching/partitioning optimizers on deepseek/deepseek-v4.1-flash-1214."
     },
     "mistralai/mistral-5-nano": {

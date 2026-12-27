@@ -4,9 +4,9 @@
 
 On large-scale ($N = 25,000$) 1D dynamic-programming batching, lot-sizing, compaction, routing, and partitioning tasks (`dp[i] = fixedTerm(i) + min_{0 <= j < i} cost(j, i)`), models face a sharp structural cliff between $O(N^2)$ nested-loop timeouts (`> 1,500ms` at $3.1 \times 10^8$ transitions) and fragile Convex Hull Trick (`CHT`) attempts:
 
-1. **Multi-Cross-Term Affine Factoring & Sign Flips:** When a cost function combines two coupled terms sharing the same query coordinate—such as linear item-holding travel plus quadratic cart-span congestion in `warehouse-aisle-wave-consolidation` (`sum c_k*(p_{i-1} - p_k) + R*(p_{i-1} - p_j)^2`, combined slope `m_j = -C_j - 2*R*p_j`) or zone-dependent intake friction plus quadratic head loss in `pipeline-friction-zone-boosters` (`f_j*(D_i - D_j) + (D_i - D_j)^2`, slope `m_j = f_j - 2*D_j`, intercept `dp[j] + D_j^2 - f_j*D_j`)—unguided builds mis-factor the intercept or slope signs (`8/10` on `deepseek/deepseek-v4.1-flash-1214`).
-2. **Colinear Equal-Slope & `BigInt`/`Number` Mixing Hazards:** Zero-delta steps (zero-byte tombstone SSTables, zero-demand periods, simultaneous burst timestamps) produce consecutive lines with identical slope (`m_j === m_{j+1}`). Under `global-dp-linear-scale-advice`, `deepseek/deepseek-v4.1-flash-1214` regressed on `lsm-log-compaction-quadratic-merge` (`[0, 0, 10, 0, 0, 12, 0]`, returning `634` instead of `544`) due to mishandled equal-slope hull lines; in disjoint scratch calibration, partial `BigInt` adoption threw `TypeError: Cannot mix BigInt and other types`.
-3. **Zero-CoT Symbolic Expansion Breakdown on `tencent/hy4.1-flash` (`effortOverride: 'none'`):** Without a reasoning scratchpad, `HY4.1 Flash` emitted the `BigInt` CHT deque skeleton (`0` runtime throws on `cht-crossmul-lower-envelope`), yet committed sign errors during in-place polynomial expansion on `9/10` tasks (`2/10` direct, `3/10` advice, `1/10` CHT).
+1. **Affine factoring.** DeepSeek passed 8/10 direct tasks. Its two Gate 1 mismatches involved combined cost terms in `warehouse-aisle-wave-consolidation` and `pipeline-friction-zone-boosters`. Factoring those terms requires slopes of `-C_j - 2*R*p_j` and `f_j - 2*D_j` respectively. A sign error is one possible explanation.
+2. **Equal slopes.** DeepSeek passed `lsm-log-compaction-quadratic-merge` with the direct prompt and failed Gate 1 with advice. Zero-byte runs can produce equal slopes. For example, with `[0, 0, 10, 0, 0, 12, 0]` and overhead `150`, two batches cost `544` versus `634` for one. The recorded fault does not identify the failing input or cause.
+3. **Tencent HY4.1 Flash.** With reasoning effort set to `none`, the model passed 2/10 direct tasks, 3/10 with advice and 1/10 with CHT. The other nine CHT attempts recorded `suboptimal_or_formula_mismatch` as their first fault. This category covers several errors, including an incorrect partition or cost.
 
 Evidence is recorded in [`trials/linear-convex-envelope-dynamic-programming/observations.json`](trials/linear-convex-envelope-dynamic-programming/observations.json) and [`result.json`](trials/linear-convex-envelope-dynamic-programming/result.json) (`planHash: dd4ec17d666f54669542b4485fc78f24101ad8175b3570123c00c3a3f1d3083d`).
 
@@ -30,7 +30,7 @@ Evidence is recorded in [`trials/linear-convex-envelope-dynamic-programming/obse
 - **Prediction:** `cht-crossmul-lower-envelope` will eliminate equal-slope glitches, `BigInt` mixing throws, and multi-term factoring bugs on models with sufficient algebraic fluency while compressing reasoning latency on CoT models.
 - **Where it causes harm (nearby reversal regime):**
   1. **Non-Monotone Slopes and Queries:** When *both* inserted slopes `m_j` and online query coordinates `x_i` vary non-monotonically, sequential CHT deque popping permanently deletes hull segments needed by future smaller-`x` queries, producing silently suboptimal answers; a dynamic **Li Chao Segment Tree** in $O(N \log X)$ is required instead.
-  2. **Zero-CoT Endpoints With Weak In-Weights Symbolic Algebra (`tencent/hy4.1-flash` at `effort: 'none'`):** Forcing zero-scratchpad symbolic foil expansion into `m_j` and `b_j` without an executed small-$N$ brute-force sanity check causes polynomial sign flips (`2/10 -> 1/10`).
+  2. **Tencent HY4.1 Flash.** The CHT prompt reduced passes from 2/10 to 1/10 versus direct. Testing whether a small brute-force check catches algebra errors would require a separate comparison.
 
 ---
 
@@ -38,7 +38,7 @@ Evidence is recorded in [`trials/linear-convex-envelope-dynamic-programming/obse
 
 - **Frozen Plan SHA-256:** `dd4ec17d666f54669542b4485fc78f24101ad8175b3570123c00c3a3f1d3083d`
 - **Total Spend:** `$0.039898` across `90/90` cells (`budgetUsd: 0.18`, `0/90` cutoffs, `0/90` invalid extractions)
-- **Key Cross-Model Discovery:** Advancing **`10/10` (`100%`)** on `deepseek/deepseek-v4.1-flash-1214` at **`0.73x` cost/pass** and cutting `mistralai/mistral-5-nano` spend by **`-46.9%`** (`0.53x` cost/pass, `-54.6%` latency), while exposing a sharp zero-CoT symbolic-algebra capacity split against `tencent/hy4.1-flash` (`retire`).
+- **Key Cross-Model Discovery:** Advancing **`10/10` (`100%`)** on `deepseek/deepseek-v4.1-flash-1214` at **`0.73x` cost/pass** and cutting `mistralai/mistral-5-nano` spend by **`-46.9%`** (`0.53x` cost/pass, `-54.6%` latency), with only 1/10 CHT passes on `tencent/hy4.1-flash` (`retire`).
 
 ### Paired Outcomes Across All 3 Arms
 
@@ -70,8 +70,8 @@ Evidence is recorded in [`trials/linear-convex-envelope-dynamic-programming/obse
 
 ## Limitations
 
-- Single repeat (`repeats: 1`) across 10 1-variable monotone CHT tasks where $N = 25,000$ was stated in the prompt; because the scale bound already prompted models to attempt CHT (`0` quadratic timeouts across arms), this study isolates *correctness of affine factoring, equal-slope handling, and `BigInt` hull maintenance* rather than discovery of CHT when no scale hint is present.
-- Unexecuted prose factoring guidance cannot rescue zero-CoT `tencent/hy4.1-flash` from polynomial sign flips; pairing `HY4.1 Flash` with an executed $N = 8$ brute-force equivalence gate is the natural follow-up.
+- Each task ran once per arm and model. All prompts stated the scale bound of 25,000 items. The grader records the first fault, so zero primary timeout labels cannot establish which algorithms the models used or whether every submission met the time limit.
+- The study held reasoning effort fixed within each model. The observations cannot distinguish sign errors from other formula or reconstruction mistakes or isolate the effect of a scratchpad.
 
 ## Offline Verification
 
