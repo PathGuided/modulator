@@ -74,6 +74,26 @@ for (const task of TASKS) {
   assert.equal(g.mark, 'P', `VM grader failed OracleClass on ${task.id}: ${g.failureKind}`);
 }
 
+// Check the reference separately so the prospective scale gate stays unchanged.
+// No rival exceeds 44 wins, and teams 3 and 4 can reach 89 between them.
+const league = TASKS.find(task => task.id === 'league-mathematical-elimination-judge');
+league.runScaleProbe(class extends league.OracleClass {
+  checkTeam(teams, matchups, queryTeam) {
+    const result = super.checkTeam(teams, matchups, queryTeam);
+    assert.equal(result.maxPossibleWins, 44);
+    assert.ok(teams.every(team => team.wins <= 44));
+    assert.equal(result.eliminatingRivals.length, 2);
+    const [a, b] = result.eliminatingRivals;
+    assert.ok(a < b && a !== queryTeam && b !== queryTeam);
+    let games = 0;
+    for (const m of matchups) {
+      if ((m.teamA === a && m.teamB === b) || (m.teamA === b && m.teamB === a)) games += m.games;
+    }
+    assert.ok(teams[a].wins + teams[b].wins + games > 88);
+    return result;
+  }
+});
+
 const obsUrl = new URL('./observations.json', trialDir);
 const resUrl = new URL('./result.json', trialDir);
 if (existsSync(obsUrl) || existsSync(resUrl)) {

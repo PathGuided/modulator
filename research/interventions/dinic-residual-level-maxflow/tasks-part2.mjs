@@ -176,6 +176,23 @@ Must evaluate 120-team tournament brackets with 500+ remaining head-to-head seri
           if (res.flow === totalGames) {
             return { eliminated: false, maxPossibleWins: maxW, eliminatingRivals: [] };
           }
+          // The cut maximizes excess wins. A smaller set can still prove elimination.
+          // After ruling out singletons above, check pairs across all rival series.
+          // Keep the maximal-cut negative control on its original extraction path.
+          if (!res.brokenDuality) {
+            const gamesByPair = new Map();
+            for (const { teamA, teamB, games } of rivalSeries) {
+              const a = Math.min(teamA, teamB);
+              const b = Math.max(teamA, teamB);
+              const key = a * N + b;
+              const scheduled = (gamesByPair.get(key) ?? 0) + games;
+              if (teams[a].wins + teams[b].wins + scheduled > 2 * maxW) {
+                return { eliminated: true, maxPossibleWins: maxW, eliminatingRivals: [a, b] };
+              }
+              gamesByPair.set(key, scheduled);
+            }
+          }
+          // Sufficient for the remaining fixtures, which have at most three rivals.
           const rivals = [];
           for (let r = 0; r < N; r++) {
             if (r === queryTeam) continue;
