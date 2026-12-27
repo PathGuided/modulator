@@ -1,0 +1,1716 @@
+{
+  "planHash": "359e592e09a7dc8cda51df018e8e26addf865015872115c58348d325ce15df6c",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 8124,
+      "usd": 0.000285227,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000285227,
+        "input": 466,
+        "output": 1914,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5281,
+      "usd": 0.0002232045,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002232045,
+        "input": 400,
+        "output": 1489,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 5805,
+      "usd": 0.000196139,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000196139,
+        "input": 273,
+        "output": 1328,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 6513,
+      "usd": 0.000241147,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000241147,
+        "input": 1013,
+        "output": 1464,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5890,
+      "usd": 0.000232894,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000232894,
+        "input": 440,
+        "output": 1548,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 7194,
+      "usd": 0.0002341875,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002341875,
+        "input": 1051,
+        "output": 1405,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 13422,
+      "usd": 0.000307501,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000307501,
+        "input": 428,
+        "output": 2082,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 9785,
+      "usd": 0.0003263285,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003263285,
+        "input": 424,
+        "output": 2217,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 5638,
+      "usd": 0.000204764,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000204764,
+        "input": 961,
+        "output": 1218,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6551,
+      "usd": 0.0002368265,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002368265,
+        "input": 1014,
+        "output": 1433,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 7623,
+      "usd": 0.0003111785,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003111785,
+        "input": 513,
+        "output": 2087,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5683,
+      "usd": 0.000164554,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000164554,
+        "input": 334,
+        "output": 1088,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 7311,
+      "usd": 0.000243122,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000243122,
+        "input": 387,
+        "output": 1634,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "state_jumping_traceback_mismatch",
+      "elapsedMs": 6055,
+      "usd": 0.0002214335,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002214335,
+        "input": 1025,
+        "output": 1397,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6678,
+      "usd": 0.0002452945,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002452945,
+        "input": 429,
+        "output": 1639,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5683,
+      "usd": 0.0001917355,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001917355,
+        "input": 376,
+        "output": 1271,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5282,
+      "usd": 0.0002187725,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002187725,
+        "input": 1012,
+        "output": 1305,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5429,
+      "usd": 0.0002161415,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002161415,
+        "input": 985,
+        "output": 1293,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 7365,
+      "usd": 0.00023269,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00023269,
+        "input": 386,
+        "output": 1560,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 12233,
+      "usd": 0.000442317,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000442317,
+        "input": 378,
+        "output": 3054,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 7816,
+      "usd": 0.0002678395,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002678395,
+        "input": 471,
+        "output": 1789,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6042,
+      "usd": 0.0002106375,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002106375,
+        "input": 900,
+        "output": 1275,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 7638,
+      "usd": 0.0002640515,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002640515,
+        "input": 427,
+        "output": 1773,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 11366,
+      "usd": 0.0003710185,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003710185,
+        "input": 336,
+        "output": 2557,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6746,
+      "usd": 0.0002096515,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002096515,
+        "input": 358,
+        "output": 1403,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 6540,
+      "usd": 0.000233498,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000233498,
+        "input": 385,
+        "output": 1566,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "state_jumping_traceback_mismatch",
+      "elapsedMs": 6673,
+      "usd": 0.000215126,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000215126,
+        "input": 398,
+        "output": 1432,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 12495,
+      "usd": 0.0004705195,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004705195,
+        "input": 963,
+        "output": 3109,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 5594,
+      "usd": 0.0002025265,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002025265,
+        "input": 315,
+        "output": 1363,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11502,
+      "usd": 0.000361299,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000361299,
+        "input": 1098,
+        "output": 2298,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8321,
+      "usd": 0.0003909978,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003909978,
+        "input": 1030,
+        "output": 1523,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9193,
+      "usd": 0.0003948957,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003948957,
+        "input": 429,
+        "output": 1691,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7470,
+      "usd": 0.0003177063,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003177063,
+        "input": 355,
+        "output": 1358,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 23691,
+      "usd": 0.0009464211,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009464211,
+        "input": 375,
+        "output": 4216,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 8647,
+      "usd": 0.0003453759,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003453759,
+        "input": 375,
+        "output": 1479,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13207,
+      "usd": 0.0006124644,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006124644,
+        "input": 976,
+        "output": 2545,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16698,
+      "usd": 0.0007070571,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007070571,
+        "input": 1123,
+        "output": 2939,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "state_jumping_traceback_mismatch",
+      "elapsedMs": 9182,
+      "usd": 0.0003738141,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003738141,
+        "input": 333,
+        "output": 1619,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9002,
+      "usd": 0.000376065,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000376065,
+        "input": 306,
+        "output": 1636,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 21345,
+      "usd": 0.000764757,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000764757,
+        "input": 1030,
+        "output": 3225,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 36435,
+      "usd": 0.0014230629,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0014230629,
+        "input": 457,
+        "output": 6366,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16991,
+      "usd": 0.0006142761,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006142761,
+        "input": 429,
+        "output": 2690,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8344,
+      "usd": 0.0004024719,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004024719,
+        "input": 387,
+        "output": 1736,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19874,
+      "usd": 0.0008511147,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008511147,
+        "input": 387,
+        "output": 3779,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 10801,
+      "usd": 0.000514413,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000514413,
+        "input": 1058,
+        "output": 2078,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 7908,
+      "usd": 0.000317322,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000317322,
+        "input": 264,
+        "output": 1379,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12432,
+      "usd": 0.0005179266,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005179266,
+        "input": 1030,
+        "output": 2101,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15151,
+      "usd": 0.0006130134,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006130134,
+        "input": 522,
+        "output": 2661,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7421,
+      "usd": 0.000359046,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000359046,
+        "input": 1024,
+        "output": 1379,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10126,
+      "usd": 0.0003509757,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003509757,
+        "input": 397,
+        "output": 1499,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6702,
+      "usd": 0.0003255021,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003255021,
+        "input": 381,
+        "output": 1387,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6994,
+      "usd": 0.0003724416,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003724416,
+        "input": 976,
+        "output": 1452,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14752,
+      "usd": 0.0006065901,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006065901,
+        "input": 333,
+        "output": 2679,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7589,
+      "usd": 0.0003236355,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003236355,
+        "input": 423,
+        "output": 1368,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 16890,
+      "usd": 0.0006095547,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006095547,
+        "input": 387,
+        "output": 2679,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7550,
+      "usd": 0.000326936088,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000326936088,
+        "input": 998,
+        "output": 1302,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15005,
+      "usd": 0.0005858379,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005858379,
+        "input": 415,
+        "output": 2564,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13221,
+      "usd": 0.000492459588,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000492459588,
+        "input": 429,
+        "output": 2198,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18986,
+      "usd": 0.0007767252,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007767252,
+        "input": 480,
+        "output": 3417,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8484,
+      "usd": 0.0003368115,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003368115,
+        "input": 907,
+        "output": 1307,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "F",
+      "failureKind": "sequence_reconstruction_or_band_violation",
+      "elapsedMs": 40786,
+      "usd": 0.001596276,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001596276,
+        "input": 498,
+        "output": 13128,
+        "reasoningTokens": 11702
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "state_jumping_traceback_mismatch",
+      "elapsedMs": 8981,
+      "usd": 0.000375654,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000375654,
+        "input": 267,
+        "output": 3037,
+        "reasoningTokens": 1965
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10798,
+      "usd": 0.000449826,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000449826,
+        "input": 373,
+        "output": 3618,
+        "reasoningTokens": 2561
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8955,
+      "usd": 0.000411372,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000411372,
+        "input": 386,
+        "output": 3293,
+        "reasoningTokens": 2108
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10835,
+      "usd": 0.000501342,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000501342,
+        "input": 971,
+        "output": 3838,
+        "reasoningTokens": 2834
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 25776,
+      "usd": 0.001126362,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001126362,
+        "input": 1001,
+        "output": 9036,
+        "reasoningTokens": 7670
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8293,
+      "usd": 0.000360528,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000360528,
+        "input": 324,
+        "output": 2891,
+        "reasoningTokens": 1943
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12749,
+      "usd": 0.000582708,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000582708,
+        "input": 374,
+        "output": 4725,
+        "reasoningTokens": 3515
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19306,
+      "usd": 0.000841176,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000841176,
+        "input": 1008,
+        "output": 6657,
+        "reasoningTokens": 5403
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 15838,
+      "usd": 0.000683082,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000683082,
+        "input": 321,
+        "output": 5580,
+        "reasoningTokens": 4392
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 10793,
+      "usd": 0.000481662,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000481662,
+        "input": 951,
+        "output": 3681,
+        "reasoningTokens": 2656
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "asymmetric-indel-telemetry-log-reconciler",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6835,
+      "usd": 0.000298452,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000298452,
+        "input": 366,
+        "output": 2359,
+        "reasoningTokens": 1327
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dna-global-affine-needleman-gotoh",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10655,
+      "usd": 0.000385488,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000385488,
+        "input": 344,
+        "output": 3092,
+        "reasoningTokens": 2038
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19185,
+      "usd": 0.000781668,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000781668,
+        "input": 434,
+        "output": 6362,
+        "reasoningTokens": 5239
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "banded-affine-high-similarity-drift-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18697,
+      "usd": 0.000753792,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000753792,
+        "input": 416,
+        "output": 6136,
+        "reasoningTokens": 4842
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 25642,
+      "usd": 0.001066536,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001066536,
+        "input": 948,
+        "output": 8556,
+        "reasoningTokens": 6677
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "bellman_crossover_or_suboptimal_score",
+      "elapsedMs": 25725,
+      "usd": 0.001043742,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001043742,
+        "input": 411,
+        "output": 8554,
+        "reasoningTokens": 7335
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 69324,
+      "usd": 0.002685366,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002685366,
+        "input": 1083,
+        "output": 21999,
+        "reasoningTokens": 20280
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14296,
+      "usd": 0.000662436,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000662436,
+        "input": 1038,
+        "output": 5157,
+        "reasoningTokens": 3978
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7624,
+      "usd": 0.000350268,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000350268,
+        "input": 894,
+        "output": 2606,
+        "reasoningTokens": 1611
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15432,
+      "usd": 0.000633438,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000633438,
+        "input": 1019,
+        "output": 4922,
+        "reasoningTokens": 3666
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "gotoh-three-matrix-state-machine",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11822,
+      "usd": 0.00054744,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00054744,
+        "input": 1000,
+        "output": 4212,
+        "reasoningTokens": 3140
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "smith-waterman-local-affine-motif-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15943,
+      "usd": 0.000695424,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000695424,
+        "input": 392,
+        "output": 5658,
+        "reasoningTokens": 4551
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dove-tail-overlap-read-assembler",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 23669,
+      "usd": 0.000972426,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000972426,
+        "input": 453,
+        "output": 7945,
+        "reasoningTokens": 6560
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 42551,
+      "usd": 0.001784766,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001784766,
+        "input": 423,
+        "output": 14725,
+        "reasoningTokens": 13415
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "glocal-adapter-amplicon-fitting-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 27716,
+      "usd": 0.001048602,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001048602,
+        "input": 381,
+        "output": 8605,
+        "reasoningTokens": 7156
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "weighted-substitution-matrix-protein-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9550,
+      "usd": 0.000420378,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000420378,
+        "input": 309,
+        "output": 3395,
+        "reasoningTokens": 2460
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "piecewise-double-affine-long-indel-aligner",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 23787,
+      "usd": 0.000890286,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000890286,
+        "input": 363,
+        "output": 7292,
+        "reasoningTokens": 5821
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mrna-cdna-intron-exon-splice-aligner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 37368,
+      "usd": 0.001644312,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001644312,
+        "input": 456,
+        "output": 13543,
+        "reasoningTokens": 11852
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "position-weighted-confidence-profile-gotoh",
+      "arm": "affine-gap-dp-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7439,
+      "usd": 0.00035079,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00035079,
+        "input": 415,
+        "output": 2778,
+        "reasoningTokens": 1491
+      }
+    }
+  ]
+}
