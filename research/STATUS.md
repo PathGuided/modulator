@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **307** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **308** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 137 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 129 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 130 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **474** | 88 offline · 193 decision · 162 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$54.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **475** | 88 offline · 193 decision · 163 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$54.15** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (137)
 
@@ -172,7 +172,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (129)
+## Held / Mixed / Needs Follow-Up (130)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -185,6 +185,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [cutoff-continuation-surgery](interventions/cutoff-continuation-surgery/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Evaluated $0-LLM Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery for continueCutOffReply in src/adapters/pi/pi-hooks.mjs against stock… |
 | [env-config-referential-guard](interventions/env-config-referential-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale keys. |
 | [go-diagnostic-repair](interventions/go-diagnostic-repair/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Neither route qualified. |
+| [grep-calibration](interventions/grep-calibration/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The initial result exposed more targets but every builder started with reads. |
 | [line-scoped-edit](interventions/line-scoped-edit/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes completed every task through native edits with no failed operations. |
 | [native-edit-diff](interventions/native-edit-diff/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes repaired the label even with ordinary native text. |
 | [parnas-posthoc-clause-coverage-gate](interventions/parnas-posthoc-clause-coverage-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Stock passed 29/30 builds. |
