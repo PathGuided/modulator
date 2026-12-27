@@ -42,6 +42,12 @@ function startWeb(t, config = {}) {
   const cordis = createCordisMock({ cwd: outer });
   const { get } = cordis.ctx;
   cordis.ctx.get = (name) => name === 'profileContext' ? { name: 'web' } : get(name);
+  const commands = new Map();
+  cordis.ctx.inject = (services, start) => {
+    if (services.includes('commands')) {
+      start({ commands: { register: (command) => commands.set(command.name, command) } });
+    }
+  };
   const shown = [];
   t.mock.method(process.stderr, 'write', (text) => { shown.push(text); return true; });
   const settings = { stateDir: join(outer, 'state'), disabled_rules: 'fresh-self-review', ...config };
@@ -80,7 +86,7 @@ function startWeb(t, config = {}) {
       },
     };
   }
-  return { typescript, plain, shown, session, settings };
+  return { typescript, plain, shown, session, settings, commands };
 }
 
 test('a build command turns on the finish checks of its session only, and no line reaches the model', async (t) => {
@@ -108,10 +114,14 @@ test('an edit from before the build command opens no check', async (t) => {
   assert.equal(await finish(), false);
 });
 
-test('silent mode shows no line and holds nothing after a build command', async (t) => {
-  const { typescript, shown, session } = startWeb(t, { mode: 'silent' });
-  const { say, edit, finish } = session('main', typescript);
+test('silent mode leaves model input and finish unchanged after a build command', async (t) => {
+  const { typescript, shown, session, commands } = startWeb(t, { mode: 'silent' });
+  const { agent, say, edit, finish, model } = session('main', typescript);
+  const result = commands.get('modulator-build').handler({ agent, rawInput: '' });
+  assert.equal(result.kind, 'error');
+  assert.deepEqual(agent.steered, []);
   await say('/modulator-build');
+  assert.deepEqual(model, []);
   await edit('a.ts');
   assert.equal(await finish(), false);
   assert.deepEqual(shown, []);

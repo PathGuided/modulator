@@ -716,6 +716,7 @@ export function attachDshModulator(ctx, options = {}) {
    * and gives the spec to its reviewers. A session that is already in `build` stays there.
    */
   function takeCommand(st, message) {
+    if (effectiveMode !== 'active') return;
     const isUser = message?.source?.kind === 'user' && !st.parentId;
     const command = isUser ? parseWorkflowCommand(extractTextFromContent(message.content)) : null;
     if (!command || st.commands.has(message.id)) return;
@@ -1702,7 +1703,10 @@ export function apply(ctx, config = {}) {
   try {
     registerCommands(ctx, (agent, command) => {
       const { result } = sessions.runOf(agent?.session);
-      if (result.active) return null;
+      if (result.active && result.mode === 'active') return null;
+      if (result.active && result.mode === 'silent') {
+        return `${dshCommand(command)} is unavailable while Modulator is in record-only mode.`;
+      }
       const reason = `${dshCommand(command)} did not start, because Modulator ${result.ok ? 'is off' : 'could not start'} in this session.`;
       notices.warn(reason, agent?.session?.id); // The page does not show the error of a command in an empty session.
       return reason;
