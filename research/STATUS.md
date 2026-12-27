@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **370** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 172 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **371** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 173 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 155 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **550** | 114 offline · 195 decision · 210 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$56.24** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **552** | 114 offline · 195 decision · 212 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$56.27** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (172)
+## Advancing / Showing Promise (173)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -59,6 +59,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [missing-path-alias-and-stem-resolver](interventions/missing-path-alias-and-stem-resolver/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: hold | 2026-12-27 | In multifile-triggered-enoent-alias-stem-recovery across 30 paired 18-file monorepo repairs per arm (90 episodes, $0.0161 total), the simulated dirna… |
 | [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
 | [read-revalidation](interventions/read-revalidation/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both models passed all eight tagged builds. |
+| [repair-history](interventions/repair-history/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: hold | 2026-12-27 | Inline evidence gained three repairs on DeepSeek and none on Mistral. |
 | [resume-boundary](interventions/resume-boundary/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-27 | The file list recovered two of four first-turn field losses across two schemas. |
 | [resume-read](interventions/resume-read/README.md) | build | 4 (1/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; pi-1.10.0: advance | 2026-12-27 | The nested comparison blocked 11/13 destructive writes with 2/13 unnecessary refusals. |
 | [review-at-read](interventions/review-at-read/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both routes approved all four requested resets with quotes and gained at least three loss detections versus stock. |
