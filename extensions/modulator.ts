@@ -867,7 +867,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				restoreRoleThinking = applyV2WorkloadThinking(ctx, v2Role);
 			}
 			planThinkingRestore = null;
-			const planLevel = process.env.PI_MODULATOR_TRIAL_PLAN_THINKING;
+			const planLevel = process.env.TRIAL_PLAN_THINKING;
 			if (planLevel && v2Controller && v2Role === "build" && v2ReviewDepth === 0 && typeof pi.setThinkingLevel === "function") {
 				const target = pi.getThinkingLevel();
 				pi.setThinkingLevel(planLevel as ThinkingLevelName);
