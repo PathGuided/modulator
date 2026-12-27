@@ -1,0 +1,101 @@
+# Deterministic Diff-Wiring, Caller-Arity, and Swallowed-Catch Finish Gate
+
+## 1. What failure did you observe, and where is the evidence?
+
+A unit suite can pass while a multi-file change breaks a caller that the suite never exercises. These fixtures target three integration failures.
+
+1. **Broken untouched sibling callers (`cross_file_caller_mismatch`):** Strengthening `export function executeRefund(ctx, req)` to require `(ctx, req, callerScope)` updates `src/app.mjs` and `test/unit.test.mjs`, while leaving untouched non-test callers in `src/cli/*.mjs`, `src/jobs/*.mjs`, or `src/batch/*.mjs` invoking the old 2-argument signature.
+2. **Unwired new modules or dead exports (`unwired_module_or_export`):** Writing and unit-testing a new helper `src/policies/idempotency-guard.mjs` without importing and invoking it along the live `src/app.mjs` -> `src/services/*.mjs` execution path.
+3. **Silent exception-swallowing `catch` blocks (`swallowed_exception_catch`):** Wrapping downstream gateway/ledger calls in `try { ... } catch (err) {}` (or returning nothing without rethrowing/logging), masking downstream failures and corrupting transactional rollback invariants.
+
+The study uses immediate finish as a control. Modulator also has detectors for failed checks, unchecked edits (`edits_unchecked`) and unreviewed changes (`diff_not_reviewed`) in `src/detectors/universal-build.mjs`. Those checks do not establish that every sibling caller passes the new required argument.
+
+In the [90-episode trial](trials/multifile-unwired-export-and-swallowed-catch-gate/result.json), DeepSeek and Mistral each passed zero of ten immediate-finish attempts. The grader assigned `cross_file_caller_mismatch` to nine DeepSeek and seven Mistral attempts.
+
+## 2. Which concept might explain the failure?
+
+- **Susan Horwitz, Thomas Reps & David Binkley (1990),** *"Interprocedural slicing using dependence graphs,"* *ACM Transactions on Programming Languages and Systems (TOPLAS)* 12(1):26–60, and **Frank Tip (1995),** *"A survey of program slicing techniques,"* *Journal of Programming Languages* 3(3):121–189 — formalize interprocedural call-graph reachability and parameter-in/out dependence edges (`actual-in -> formal-in`): any newly defined export unreachable from application entrypoints is dead code, and any `formal-in` required-arity expansion invalidates call sites whose `actual-in` count is smaller.
+- **Martin P. Robillard & Gail C. Murphy (2003),** *"Static analysis to support the evolution of exception structure in object-oriented systems,"* *ACM Transactions on Software Engineering and Methodology (TOSEM)* 12(2):191–221 — show that unpropagated `catch` handlers introduced during maintenance silently sever interprocedural exception-flow contracts unless nested inside an enclosing rethrowing cleanup handler.
+
+`analyzeWorkspaceDiffWiring` in `runtime.mjs` counts direct imports between `.mjs` files under `src/`, scans calls for missing arguments and compares counts of silent catch blocks. A direct importer can itself be unreachable. The scan cannot establish that an entrypoint invokes the new code or that rollback works.
+
+## 3. What exactly changes for the agent, at what moment, and what stays fixed?
+
+All arms use ten variants of one 13-file JavaScript ESM template. Agents have up to nine turns to build the feature using `list_files`, `read_file` (up to 100 lines), `grep_files`, `edit_file`, `write_file`, `run_tests` and `finish`. The trial uses low reasoning effort, temperature 0 and a 24,000-token limit. Only the handling of eligible early finish requests differs across arms.
+
+- **`stock-finish-attempt` (`primary[0]`):** `<action name="finish" />` completes immediately (`0` finish holds).
+- **`prose-prefinish-wiring-checklist` (unconditional static prose hold control):** Holds the **1st** early `finish` attempt unconditionally with `[Modulator finish checklist]` instructing the builder to verify live entrypoint wiring, sibling caller signatures across `src/`, and non-swallowing `catch` blocks before confirming `finish`.
+- **`deterministic-diff-wiring-gate` (primary treatment)** runs the scanner without a model call. It accepts a clean scan immediately and can hold up to two early finish attempts. Import and export findings name the affected files and symbols where applicable. Arity and catch findings include line numbers. The scanner checks three conditions.
+  1. New non-entrypoint modules without importers and new exports without apparent use.
+  2. Unresolved relative imports, missing named exports and calls that supply too few arguments after a required arity increase.
+  3. An increase in empty or silent catches in a file, excluding catches nested inside a rethrowing catch.
+
+## 4. What improvement do you predict? Where could the same intervention cause harm?
+
+- **Prediction:** Selective `$0-LLM` diff-wiring gating eliminates `80%–100%` of premature-finish `cross_file_caller_mismatch` and `unwired_module_or_export` defects on fast builders (`DeepSeek V4.1`, `Mistral 5 Nano`) while avoiding unconditional extra-turn token/latency tax on builds whose static wiring is already clean.
+- **Nearby reversal regime (where it can cause harm):** Repositories that load modules via **filesystem globbing, reflection, or string-keyed DI containers** (e.g., `fast-glob('src/plugins/*.mjs')`, Next.js/Remix file-system route conventions, or dynamic `import(manifest[name])`) intentionally create `src/` modules with `0` static `import` edges. Without whitelisting framework convention directories or dynamic `import(...)` globs, static import-graph reachability emits false-positive `Unwired new module` holds.
+
+---
+
+## v2 Runtime Transfer Gate Audit
+
+1. **Exact Modulator `src/` Integration Point:**
+   - `src/detectors/universal-build.mjs` -> add a `diff_wiring_incomplete` finish detector alongside `failedChecksAtFinish` (lines 555–635) firing on `event.type === 'finish' && event.finish_status === 'attempt'`, backed by `analyzeWorkspaceDiffWiring` over `git diff HEAD` + tracked workspace `src/` imports, with `expect: 'diff_wiring_clean'` clearing automatically when `findings.length === 0`.
+   - `src/review-gates.mjs` -> expose `analyzeWorkspaceDiffWiring` as a `$0-LLM` deterministic seam pre-check alongside `DEFAULT_SEAM_AUDIT_NUDGE` (line 61).
+2. **100% Repo-Agnostic Observable Trigger:** Fires exclusively on standard `finish` attempt events (`finish_status === 'attempt'`) using only the workspace's pre-session vs. post-edit source files (`git diff HEAD` + static `import`/`export` declarations and `catch` blocks). Zero task-specific keywords or hardcoded filenames.
+3. **Multi-File / Multi-Turn Realism:** Evaluated across **10 synthetic 13-file JavaScript ESM service repositories** built organically from Turn 1 across up to `9` multi-turn tool-calling turns (`90` episodes, `698` live tool-loop LLM turns).
+4. **3-Mutant Multi-File Behavioral Grader Verification (`check.mjs`):** For every one of the 10 13-file repositories, `check.mjs` deterministically verifies in single-realm `node:vm`:
+   - Initial unpatched workspace fails (`0%`);
+   - All ten reference patches pass with zero static findings. Their catch handlers delete the saved record, release the idempotency key and rethrow. They do not exercise the nested cleanup exemption.
+   - All 30 mutants fail the grader and trigger the expected static finding. Each task has one unconnected policy module, one patch leaving two callers on the old signature and one patch replacing rollback and rethrow with a comment-only catch.
+
+---
+
+## Trial Results: `multifile-unwired-export-and-swallowed-catch-gate`
+
+- **Pre-registered `planHash`:** `9410a1a578e2f14e950690c6c20f15e8ac6e2868b29aa0259c57c40964ed3a50`
+- **Cohort & Pins:** `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`), `mistralai/mistral-5-nano` (`mistral/contributor`), `tencent/hy4.1-flash` (`tencent/fp8`), all at `effort: "low"`, `maxTokens: 24000`, `allow_fallbacks: false`
+- **Total Spend:** `$0.176906` across `90` 13-file multi-turn build episodes (`budgetUsd: 0.30`)
+
+### Paired End-to-End Multi-File Build Outcomes (`10` 13-File Repositories x `3` Arms x `3` Pinned Endpoints)
+
+| Model (`pin`, `effort: low`) | `stock-finish-attempt` (`primary[0]`) | `prose-prefinish-wiring-checklist` | `deterministic-diff-wiring-gate` (`primary[1]`) | Paired Valid Gains / Losses (`gate` vs `stock`) | Episodes Held (`prose` vs `gate`) | Caller-Mismatch Labels (`stock` -> `gate`) | Remaining Static Findings (`stock` -> `gate`) | $\Delta$ USD / Attempt & $\Delta$ Mean Latency (`gate - stock`) | Arm USD (`stock` / `prose` / `gate`) | Decision |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `0/10` (`FFFFFFFFFF`, 0 cutoffs) | `2/10` (`FFFFPFFFPF`, 0 cutoffs) | **`2/10`** (`PFFFFFFFFP`, 0 cutoffs) | **`+2 / -0`** | `8/10` vs `8/10` | **`9/10 -> 1/10`** (`-88.9%`) | **`19 -> 6`** (`-68.4%`) | `+$0.00015` / `+3,285 ms` | `$0.00591` / `$0.00821` / **`$0.00741`** | **`advance`** |
+| `mistralai/mistral-5-nano` (`mistral/contributor`) | `0/10` (`FFFFFFFFFF`, 0 cutoffs) | `1/10` (`FFFFFFFFFP`, 0 cutoffs) | **`1/10`** (`FPFFFFFFFF`, 0 cutoffs) | **`+1 / -0`** | `9/10` vs **`6/10`** (`-33.3%` holds) | **`7/10 -> 0/10`** (`-100.0%`) | **`14 -> 0`** (`-100.0%`) | `+$0.00013` / `+1,826 ms` | `$0.00741` / `$0.01222` / **`$0.00872`** | **`hold`** |
+| `tencent/hy4.1-flash` (`tencent/fp8`) | `5/10` (`CPPFPCFCPP`, 3 cutoffs) | `6/10` (`CFPPCPPPCP`, 3 cutoffs) | **`5/10`** (`CPPPFCPFPC`, 3 cutoffs) | `+2 / -2` *(0 holds fired)* | `1/10` vs **`0/10`** | `0/10 -> 1/10` | `0 -> 4` | `-$0.00006` / `+10,265 ms` | `$0.04059` / `$0.04641` / **`$0.04003`** | **`hold`** |
+| **Pooled (`90` episodes)** | **`5/30` (`16.7%`)** | **`9/30` (`30.0%`)** | **`8/30` (`26.7%`)** | **`+5 / -2` valid** | `18/30` vs **`14/30`** | **`16/30 -> 2/30` (`-87.5%`)** | **`33 -> 10` (`-69.7%`)** | `+$0.00007` / `+5,125 ms` | `$0.05391` / `$0.06683` / **`$0.05616`** | **`1 advance, 2 hold, 0 retire`** |
+
+### What the gate caught
+
+Across DeepSeek and Mistral, the [episode records](trials/multifile-unwired-export-and-swallowed-catch-gate/observations.json) show fewer caller-mismatch labels and fewer completed builds with the gate.
+
+| Outcome across 20 attempts | Immediate finish | Deterministic gate |
+| --- | ---: | ---: |
+| Finished | 19 | 15 |
+| Ran out of turns | 1 | 5 |
+| Passed | 0 | 3 |
+| Classified as `cross_file_caller_mismatch` | 16 | 1 |
+| Total remaining static findings | 33 | 6 |
+
+The 93.8% drop in caller-mismatch labels measures a change in failure classification. `gradeBuildWorkspace` assigns turn exhaustion before checking the workspace. For a finished build that fails integration, a caller or import finding can determine the label even when another defect caused the failure. Four of the five DeepSeek gate timeouts recorded a hold. Two timeouts still had two static findings each. The logs cannot establish how many individual callers were repaired.
+
+Mistral finished all ten gate attempts with zero remaining findings, yet nine failed integration. The records do not identify the failed assertions. The gate held six attempts and the prose checklist held nine. Both yielded one pass. Relative to prose, the gate cost 28.6% less and reduced mean elapsed time by 37.3%.
+
+Tencent recorded no gate holds, five passes and three cutoffs. Immediate finish also produced five passes and three cutoffs. The paired results differed on individual tasks even without a recorded hold.
+
+---
+
+## Limitations & Next Steps
+
+- **Limitations** — Each route ran once per task and arm under a nine-turn cap. The ten variants share the same structure. The trial does not establish how often additional turns would turn unfinished builds into passes or how the gate performs on other repository structures.
+- **Next Action for `src/detectors/universal-build.mjs`:** Wire `analyzeWorkspaceDiffWiring` at `finish_status === 'attempt'` for fast early-finishing routes (`deepseek/deepseek-v4.1-flash-1214`), adding framework convention directory exemptions (`pages/`, `routes/`, `plugins/`) and pairing with `shingle-anchor-excerpt-recovery` ([`../fuzzy-anchor-edit-recovery/README.md`](../fuzzy-anchor-edit-recovery/README.md)) so post-hold caller edits land in 1 turn.
+
+## Offline Reproduction
+
+```bash
+node research/interventions/diff-wiring-finish-gate/check.mjs
+node research/interventions/diff-wiring-finish-gate/analyze.mjs
+node research/trials/registry.mjs
+node --test research/trials/*.test.mjs
+```

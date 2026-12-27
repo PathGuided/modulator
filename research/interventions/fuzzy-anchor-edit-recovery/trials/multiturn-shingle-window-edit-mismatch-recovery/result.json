@@ -1,0 +1,280 @@
+{
+  "planHash": "6c5edb0b831bdebe1b6789dc8e5378a2c6bf6d55632b6e6bbeab46e25e92327e",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bare-mismatch-error",
+      "marks": "FFFFCFFFFF",
+      "usd": 0.009269796924,
+      "elapsedMs": 182730
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prose-reread-recovery-reminder",
+      "marks": "CFFFFCFFCF",
+      "usd": 0.018427136687999997,
+      "elapsedMs": 323133
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shingle-anchor-excerpt-recovery",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.002508664284,
+      "elapsedMs": 40960
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bare-mismatch-error",
+      "marks": "FFPFPFPFFF",
+      "usd": 0.005306616,
+      "elapsedMs": 90343
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "prose-reread-recovery-reminder",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.00781316,
+      "elapsedMs": 149592
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shingle-anchor-excerpt-recovery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0030841,
+      "elapsedMs": 37889
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bare-mismatch-error",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.010570018,
+      "elapsedMs": 434200
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose-reread-recovery-reminder",
+      "marks": "PPPFPPPPFF",
+      "usd": 0.016564898499999998,
+      "elapsedMs": 656621
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shingle-anchor-excerpt-recovery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00533813,
+      "elapsedMs": 200921
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "bare-mismatch-error": {
+        "passes": 0,
+        "finishedEpisodes": 0,
+        "turnExhaustedFails": 9,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "meanTurns": 3,
+        "meanReadCalls": 4.2,
+        "meanFollowupEditFailures": 0.3,
+        "meanElapsedMs": 18273,
+        "usd": 0.009269796924,
+        "perPass": null
+      },
+      "prose-reread-recovery-reminder": {
+        "passes": 0,
+        "finishedEpisodes": 0,
+        "turnExhaustedFails": 7,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "meanTurns": 3,
+        "meanReadCalls": 4,
+        "meanFollowupEditFailures": 0,
+        "meanElapsedMs": 32313.3,
+        "usd": 0.018427136687999997,
+        "perPass": null,
+        "gainsVsBare": 0,
+        "validGainsVsBare": 0,
+        "lossesVsBare": 0
+      },
+      "shingle-anchor-excerpt-recovery": {
+        "passes": 9,
+        "finishedEpisodes": 9,
+        "turnExhaustedFails": 1,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 2.6,
+        "meanReadCalls": 0.6,
+        "meanFollowupEditFailures": 0,
+        "meanElapsedMs": 4096,
+        "usd": 0.002508664284,
+        "perPass": 0.000278740476,
+        "gainsVsBare": 9,
+        "validGainsVsBare": 8,
+        "lossesVsBare": 0,
+        "gainsVsProse": 9,
+        "validGainsVsProse": 7,
+        "lossesVsProse": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 8,
+        "losses": 0,
+        "improvedTasks": 8,
+        "extraUsdPerAttempt": -0.000676113264,
+        "extraMeanMs": -14177,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 0 (bare-mismatch-error: meanReads 4.2, meanTurns 3), 0 (prose-reread-recovery-reminder: meanReads 4, meanTurns 3), and 9 (shingle-anchor-excerpt-recovery: meanReads 0.6, meanTurns 2.6; +8 valid / -0 vs bare, +9/-0 vs prose, $-0.00068/attempt, -14177ms).",
+      "next": "Advance 1st-error Ukkonen/Broder shingle-anchored verbatim excerpt recovery into src/edit-ergonomics.mjs and src/detectors/universal-build.mjs on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "bare-mismatch-error": {
+        "passes": 3,
+        "finishedEpisodes": 3,
+        "turnExhaustedFails": 7,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 3,
+        "meanReadCalls": 3.4,
+        "meanFollowupEditFailures": 0.2,
+        "meanElapsedMs": 9034.3,
+        "usd": 0.005306616,
+        "perPass": 0.0017688720000000001
+      },
+      "prose-reread-recovery-reminder": {
+        "passes": 0,
+        "finishedEpisodes": 2,
+        "turnExhaustedFails": 8,
+        "clobberedExportFails": 0,
+        "integrationFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 3,
+        "meanReadCalls": 2.8,
+        "meanFollowupEditFailures": 0.5,
+        "meanElapsedMs": 14959.2,
+        "usd": 0.00781316,
+        "perPass": null,
+        "gainsVsBare": 0,
+        "validGainsVsBare": 0,
+        "lossesVsBare": 3
+      },
+      "shingle-anchor-excerpt-recovery": {
+        "passes": 10,
+        "finishedEpisodes": 10,
+        "turnExhaustedFails": 0,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 2.9,
+        "meanReadCalls": 0,
+        "meanFollowupEditFailures": 0.2,
+        "meanElapsedMs": 3788.9,
+        "usd": 0.0030841,
+        "perPass": 0.00030841,
+        "gainsVsBare": 7,
+        "validGainsVsBare": 7,
+        "lossesVsBare": 0,
+        "gainsVsProse": 10,
+        "validGainsVsProse": 10,
+        "lossesVsProse": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 7,
+        "losses": 0,
+        "improvedTasks": 7,
+        "extraUsdPerAttempt": -0.00022225159999999998,
+        "extraMeanMs": -5245.4,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 3 (bare-mismatch-error: meanReads 3.4, meanTurns 3), 0 (prose-reread-recovery-reminder: meanReads 2.8, meanTurns 3), and 10 (shingle-anchor-excerpt-recovery: meanReads 0, meanTurns 2.9; +7 valid / -0 vs bare, +10/-0 vs prose, $-0.00022/attempt, -5245ms).",
+      "next": "Advance 1st-error Ukkonen/Broder shingle-anchored verbatim excerpt recovery into src/edit-ergonomics.mjs and src/detectors/universal-build.mjs on this route."
+    },
+    "tencent/hy4.1-flash": {
+      "bare-mismatch-error": {
+        "passes": 9,
+        "finishedEpisodes": 9,
+        "turnExhaustedFails": 1,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 3,
+        "meanReadCalls": 3.5,
+        "meanFollowupEditFailures": 0,
+        "meanElapsedMs": 43420,
+        "usd": 0.010570018,
+        "perPass": 0.0011744464444444446
+      },
+      "prose-reread-recovery-reminder": {
+        "passes": 7,
+        "finishedEpisodes": 8,
+        "turnExhaustedFails": 2,
+        "clobberedExportFails": 0,
+        "integrationFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 3,
+        "meanReadCalls": 3.1,
+        "meanFollowupEditFailures": 0.5,
+        "meanElapsedMs": 65662.1,
+        "usd": 0.016564898499999998,
+        "perPass": 0.0023664140714285712,
+        "gainsVsBare": 1,
+        "validGainsVsBare": 1,
+        "lossesVsBare": 3
+      },
+      "shingle-anchor-excerpt-recovery": {
+        "passes": 10,
+        "finishedEpisodes": 10,
+        "turnExhaustedFails": 0,
+        "clobberedExportFails": 0,
+        "integrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 2.9,
+        "meanReadCalls": 1.1,
+        "meanFollowupEditFailures": 0,
+        "meanElapsedMs": 20092.1,
+        "usd": 0.00533813,
+        "perPass": 0.000533813,
+        "gainsVsBare": 1,
+        "validGainsVsBare": 1,
+        "lossesVsBare": 0,
+        "gainsVsProse": 3,
+        "validGainsVsProse": 3,
+        "lossesVsProse": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "extraUsdPerAttempt": -0.0005231888,
+        "extraMeanMs": -23327.9,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 9 (bare-mismatch-error: meanReads 3.5, meanTurns 3), 7 (prose-reread-recovery-reminder: meanReads 3.1, meanTurns 3), and 10 (shingle-anchor-excerpt-recovery: meanReads 1.1, meanTurns 2.9; +1 valid / -0 vs bare, +3/-0 vs prose, $-0.00052/attempt, -23328ms).",
+      "next": "Hold shingle-anchored edit-mismatch excerpt recovery on this route; evaluate symbol-AST disambiguation on repetitive files."
+    }
+  },
+  "finding": "Pooled 9-file multi-turn recovery passes across 30 episodes/arm: 12/30 bare-mismatch-error, 7/30 prose-reread-recovery-reminder, and 29/30 shingle-anchor-excerpt-recovery. Route decisions: deepseek/deepseek-v4.1-flash-1214: advance; mistralai/mistral-5-nano: advance; tencent/hy4.1-flash: hold.",
+  "next": "Wire 1st-error Ukkonen 4-gram + Broder token-shingle window recovery into src/edit-ergonomics.mjs (suppressing top-1 injection when two disjoint windows tie within <0.03 similarity on repetitive generated stubs)."
+}
