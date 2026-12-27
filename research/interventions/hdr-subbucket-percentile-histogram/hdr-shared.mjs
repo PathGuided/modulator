@@ -1,6 +1,11 @@
 // Shared reference HdrHistogram kernel & single-realm memory-slot inspector for Study AV-1.
 
-export const COUNT_SLOTS_SRC = `
+export const HDR_PROBE_HELPERS = `
+function __finite(value) {
+  if (!Number.isFinite(value)) throw new Error('expected a finite number');
+  return value;
+}
+
 function __countSlots(root) {
   const seen = new Set();
   let slots = 0;
@@ -170,7 +175,7 @@ export function buildHdrTaskVariants(def) {
   const noCoSource = `${makeHdrKernelSrc({ coarse: false, doBackfill: false, leakRaw: false })}\n${def.bodySource}`;
   const leakSource = `${makeHdrKernelSrc({ coarse: false, doBackfill: true, leakRaw: true })}\n${def.bodySource}`;
 
-  const compileProbe = (probeFnSrc) => new Function(`${COUNT_SLOTS_SRC}\nreturn (${probeFnSrc});`)();
+  const compileProbe = (probeFnSrc) => new Function(`${HDR_PROBE_HELPERS}\nreturn (${probeFnSrc});`)();
 
   return {
     id: def.id,

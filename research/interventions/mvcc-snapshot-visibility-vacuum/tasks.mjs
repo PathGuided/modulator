@@ -1,5 +1,6 @@
 // Task registry & single-realm node:vm grader for Study AV-2 (mvcc-snapshot-visibility-vacuum).
 import vm from 'node:vm';
+import { SCAN_HELPERS } from './mvcc-shared.mjs';
 import { TASKS_MVCC_PART1 } from './tasks-part1.mjs';
 import { TASKS_MVCC_PART2 } from './tasks-part2.mjs';
 
@@ -53,6 +54,7 @@ export function gradeMvccSubmission(task, { text, cutoff }) {
   let compiled = false;
   try {
     compiled = new vm.Script(`
+      ${SCAN_HELPERS}
       (() => {
         const __C = (function() {
           ${code}

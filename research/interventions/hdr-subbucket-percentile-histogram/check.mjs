@@ -74,6 +74,24 @@ for (const task of TASKS) {
   assert.equal(g.mark, 'P', `VM grader failed OracleClass on ${task.id}: ${g.failureKind}`);
 }
 
+// Nonempty quantiles must be finite even in one-sided and throughput checks.
+const endpoint = TASKS.find(task => task.id === 'rpc-endpoint-tail-aggregator');
+const invalid = gradeHdrSubmission(endpoint, {
+  text: endpoint.oracleSource + `
+    EndpointLatencyAggregator.prototype.routePercentile = function(route) {
+      return this.routeCount(route) ? NaN : 0;
+    };
+    EndpointLatencyAggregator.prototype.globalPercentile = function() {
+      return this.totalCount() ? NaN : 0;
+    };`,
+  cutoff: false,
+});
+assert.equal(invalid.mark, 'F');
+assert.equal(invalid.quantilesOk, false);
+assert.equal(invalid.coordOmissionOk, false);
+assert.equal(invalid.mergeSubtractMemOk, false);
+assert.equal(invalid.speedOk, false);
+
 const obsUrl = new URL('./observations.json', trialDir);
 const resUrl = new URL('./result.json', trialDir);
 if (existsSync(obsUrl) || existsSync(resUrl)) {

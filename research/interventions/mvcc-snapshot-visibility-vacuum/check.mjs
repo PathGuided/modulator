@@ -86,6 +86,20 @@ for (const task of TASKS) {
   assert.equal(g.mark, 'P', `VM grader failed OracleClass on ${task.id}: ${g.failureKind}`);
 }
 
+// Scans allow reordered fields, but still require ascending timestamps.
+const annotations = TASKS.find(task => task.id === 'mvcc-timeseries-annotation-table');
+class ReorderedFields extends annotations.OracleClass {
+  scanWindow(...args) {
+    return super.scanWindow(...args).map(({ ts, label }) => ({ label, ts }));
+  }
+}
+annotations.runSnapshotVisProbe(ReorderedFields);
+assert.throws(() => annotations.runSnapshotVisProbe(class extends ReorderedFields {
+  scanWindow(...args) {
+    return super.scanWindow(...args).reverse();
+  }
+}), /aborted del/);
+
 const obsUrl = new URL('./observations.json', trialDir);
 const resUrl = new URL('./result.json', trialDir);
 if (existsSync(obsUrl) || existsSync(resUrl)) {

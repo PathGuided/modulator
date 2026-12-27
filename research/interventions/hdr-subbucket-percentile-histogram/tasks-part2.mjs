@@ -51,7 +51,11 @@ class GatewaySlaPercentileMeter {
     this._t1.subtract(other._t1);
     this._t2.subtract(other._t2);
     this._t3.subtract(other._t3);
-    this._all.subtract(other._all);
+    // A deficit in one distribution cannot cancel another in the same bucket.
+    this._all.clear();
+    this._all.merge(this._t1);
+    this._all.merge(this._t2);
+    this._all.merge(this._t3);
   }
   tierCount(tier) {
     const v = this._vec(tier);
@@ -91,7 +95,7 @@ class GatewaySlaPercentileMeter {
         raw.sort((a, b) => a - b);
         for (const q of [0.5, 0.9, 0.99, 0.999, 0.9999]) {
           const ex = raw[Math.max(1, Math.ceil(q * raw.length)) - 1];
-          const got = m.tierQuantile(1, q);
+          const got = __finite(m.tierQuantile(1, q));
           if (Math.abs(got - ex) > Math.max(1, 0.008 * ex)) throw new Error('q=' + q);
         }
         return true;
@@ -111,9 +115,15 @@ class GatewaySlaPercentileMeter {
         for (let i = 0; i < 20; i++) b.recordRequest(3, 3150000000, 0);
         a.mergeMeter(b);
         if (__countSlots(a) > 55000) throw new Error('mem exceeded');
-        if (a.allTiersCount() !== 200000 || a.globalQuantile(0.99995) < 2600000000) throw new Error('merge');
+        if (a.allTiersCount() !== 200000 || __finite(a.globalQuantile(0.99995)) < 2600000000) throw new Error('merge');
         a.subtractMeter(b);
-        if (a.allTiersCount() !== 199980 || a.tierCount(3) !== 0 || a.globalQuantile(0.9999) > 500) throw new Error('subtract');
+        if (a.allTiersCount() !== 199980 || a.tierCount(3) !== 0 || __finite(a.globalQuantile(0.9999)) > 500) throw new Error('subtract');
+        const first = new Cls(), third = new Cls();
+        first.recordRequest(1, 4, 0);
+        third.recordRequest(3, 4, 0);
+        first.subtractMeter(third);
+        if (first.tierCount(1) !== 1 || first.tierCount(3) !== 0 || first.allTiersCount() !== 1 ||
+            Math.abs(__finite(first.globalQuantile(0.5)) - 4) > 1) throw new Error('cross-tier subtraction');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -122,7 +132,7 @@ class GatewaySlaPercentileMeter {
         for (let i = 1; i <= 150000; i++) {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           m.recordRequest(1 + (i % 3), v, 0);
-          if (i % 750 === 0) acc += m.globalQuantile(0.99);
+          if (i % 750 === 0) acc += __finite(m.globalQuantile(0.99));
         }
         if (acc <= 0 || m.allTiersCount() !== 150000) throw new Error('speed');
         return true;
@@ -201,8 +211,8 @@ class InferenceLatencyCollector {
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const ea = aRaw[Math.max(1, Math.ceil((p / 100) * aRaw.length)) - 1];
           const eb = bRaw[Math.max(1, Math.ceil((p / 100) * bRaw.length)) - 1];
-          if (Math.abs(c.ttftPercentile(p) - ea) > Math.max(1, 0.008 * ea)) throw new Error('ttft p=' + p);
-          if (Math.abs(c.tbtPercentile(p) - eb) > Math.max(1, 0.008 * eb)) throw new Error('tbt p=' + p);
+          if (Math.abs(__finite(c.ttftPercentile(p)) - ea) > Math.max(1, 0.008 * ea)) throw new Error('ttft p=' + p);
+          if (Math.abs(__finite(c.tbtPercentile(p)) - eb) > Math.max(1, 0.008 * eb)) throw new Error('tbt p=' + p);
         }
         return true;
       }`,
@@ -211,7 +221,7 @@ class InferenceLatencyCollector {
         for (let i = 0; i < 4000; i++) c.recordTbt(15, 15);
         c.recordTbt(1500, 15); // 1 + 99 = 100
         if (c.tbtCount() !== 4100) throw new Error('co count');
-        const p98 = c.tbtPercentile(98); // rank 4018 => 18 * 15 = 270
+        const p98 = __finite(c.tbtPercentile(98)); // rank 4018 => 18 * 15 = 270
         if (Math.abs(p98 - 270) > 35) throw new Error('co p98=' + p98);
         return true;
       }`,
@@ -222,9 +232,9 @@ class InferenceLatencyCollector {
         for (let i = 0; i < 20; i++) w2.recordTtft(3500000000, 0);
         w1.mergeWorker(w2);
         if (__countSlots(w1) > 40000) throw new Error('mem exceeded');
-        if (w1.ttftCount() !== 200000 || w1.ttftPercentile(99.995) < 3000000000) throw new Error('merge');
+        if (w1.ttftCount() !== 200000 || __finite(w1.ttftPercentile(99.995)) < 3000000000) throw new Error('merge');
         w1.subtractWorker(w2);
-        if (w1.ttftCount() !== 199980 || w1.ttftPercentile(99.99) > 500) throw new Error('subtract');
+        if (w1.ttftCount() !== 199980 || __finite(w1.ttftPercentile(99.99)) > 500) throw new Error('subtract');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -234,7 +244,7 @@ class InferenceLatencyCollector {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           if (i & 1) c.recordTtft(v, 0);
           else c.recordTbt(v, 0);
-          if (i % 750 === 0) acc += c.ttftPercentile(99) + c.tbtPercentile(95);
+          if (i % 750 === 0) acc += __finite(c.ttftPercentile(99)) + __finite(c.tbtPercentile(95));
         }
         if (acc <= 0) throw new Error('speed');
         return true;
@@ -305,7 +315,7 @@ class EdgePopLatencyRollup {
         raw.sort((a, b) => a - b);
         for (const q of [0.5, 0.9, 0.99, 0.999, 0.9999]) {
           const ex = raw[Math.max(1, Math.ceil(q * raw.length)) - 1];
-          const got = r.quantile(q);
+          const got = __finite(r.quantile(q));
           if (Math.abs(got - ex) > Math.max(1, 0.008 * ex)) throw new Error('q=' + q);
         }
         return true;
@@ -315,9 +325,9 @@ class EdgePopLatencyRollup {
         for (let i = 0; i < 5000; i++) r.recordEdgeSample(30, 30);
         r.recordEdgeSample(6000, 30); // 1 + 199 = 200
         if (r.totalSamples() !== 5200) throw new Error('co count');
-        if (r.iqr99To50() < 4000) throw new Error('co iqr99To50');
+        if (__finite(r.iqr99To50()) < 4000) throw new Error('co iqr99To50');
         r.reset();
-        if (r.totalSamples() !== 0 || r.quantile(0.99) !== 0) throw new Error('reset');
+        if (r.totalSamples() !== 0 || __finite(r.quantile(0.99)) !== 0) throw new Error('reset');
         return true;
       }`,
       mergeSubtractMem: `function memProbe(Cls) {
@@ -327,9 +337,9 @@ class EdgePopLatencyRollup {
         for (let i = 0; i < 20; i++) popBad.recordEdgeSample(2750000000, 0);
         reg.foldPop(popBad);
         if (__countSlots(reg) > 24576) throw new Error('mem exceeded');
-        if (reg.totalSamples() !== 200000 || reg.quantile(0.99995) < 2300000000) throw new Error('foldPop');
+        if (reg.totalSamples() !== 200000 || __finite(reg.quantile(0.99995)) < 2300000000) throw new Error('foldPop');
         reg.unfoldPop(popBad);
-        if (reg.totalSamples() !== 199980 || reg.quantile(0.9999) > 500) throw new Error('unfoldPop');
+        if (reg.totalSamples() !== 199980 || __finite(reg.quantile(0.9999)) > 500) throw new Error('unfoldPop');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -338,7 +348,7 @@ class EdgePopLatencyRollup {
         for (let i = 1; i <= 160000; i++) {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           r.recordEdgeSample(v, 0);
-          if (i % 800 === 0) acc += r.quantile(0.99);
+          if (i % 800 === 0) acc += __finite(r.quantile(0.99));
         }
         if (acc <= 0 || r.totalSamples() !== 160000) throw new Error('speed');
         return true;
@@ -418,7 +428,7 @@ class LockWaitPercentileMonitor {
         raw.sort((a, b) => a - b);
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const ex = raw[Math.max(1, Math.ceil((p / 100) * raw.length)) - 1];
-          const got = mon.cumulativePercentile(p);
+          const got = __finite(mon.cumulativePercentile(p));
           if (Math.abs(got - ex) > Math.max(1, 0.008 * ex)) throw new Error('p=' + p);
         }
         return true;
@@ -429,7 +439,7 @@ class LockWaitPercentileMonitor {
         const cp = mon.takeCheckpoint();
         mon.recordWait(2000, 20); // 1 + 99 = 100 delta samples (20..2000)
         if (mon.deltaCountSince(cp) !== 100 || mon.cumulativeCount() !== 3100) throw new Error('co count');
-        const dp50 = mon.deltaPercentileSince(cp, 50); // 50th of 100 => 1000
+        const dp50 = __finite(mon.deltaPercentileSince(cp, 50)); // 50th of 100 => 1000
         if (Math.abs(dp50 - 1000) > 85) throw new Error('co dp50=' + dp50);
         return true;
       }`,
@@ -443,8 +453,8 @@ class LockWaitPercentileMonitor {
         if (__countSlots(mon) > 24576 || __countSlots(cp) > 24576) throw new Error('mem exceeded');
         if (mon.cumulativeCount() !== 200000) throw new Error('cum count');
         // Cumulative still sees the 50 pre-checkpoint 3.4e9 spikes, while delta since cp sees ONLY 90..119!
-        if (mon.cumulativePercentile(99.99) < 2900000000) throw new Error('cum spike');
-        if (mon.deltaCountSince(cp) !== 199950 || mon.deltaPercentileSince(cp, 99.99) > 500) throw new Error('delta spike leaked');
+        if (__finite(mon.cumulativePercentile(99.99)) < 2900000000) throw new Error('cum spike');
+        if (mon.deltaCountSince(cp) !== 199950 || __finite(mon.deltaPercentileSince(cp, 99.99)) > 500) throw new Error('delta spike leaked');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -455,7 +465,7 @@ class LockWaitPercentileMonitor {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           mon.recordWait(v, 0);
           if (i % 750 === 0) {
-            acc += mon.deltaPercentileSince(cp, 95);
+            acc += __finite(mon.deltaPercentileSince(cp, 95));
             if (i % 15000 === 0) cp = mon.takeCheckpoint();
           }
         }
@@ -537,8 +547,8 @@ class LoadGeneratorHdrRecorder {
         raw.sort((a, b) => a - b);
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const ex = raw[Math.max(1, Math.ceil((p / 100) * raw.length)) - 1];
-          if (Math.abs(rec.rawPercentile(p) - ex) > Math.max(1, 0.008 * ex)) throw new Error('raw p=' + p);
-          if (Math.abs(rec.correctedPercentile(p) - ex) > Math.max(1, 0.008 * ex)) throw new Error('cor p=' + p);
+          if (Math.abs(__finite(rec.rawPercentile(p)) - ex) > Math.max(1, 0.008 * ex)) throw new Error('raw p=' + p);
+          if (Math.abs(__finite(rec.correctedPercentile(p)) - ex) > Math.max(1, 0.008 * ex)) throw new Error('cor p=' + p);
         }
         return true;
       }`,
@@ -548,8 +558,8 @@ class LoadGeneratorHdrRecorder {
         rec.recordResponse(1000, 10); // raw gets 1 sample (total 1000); corrected gets 100 samples (total 1099)!
         if (rec.rawCount() !== 1000 || rec.correctedCount() !== 1099) throw new Error('co counts');
         // Raw p95 is 10ns! Corrected p95 (rank 1045 of 1099 => 46th stalled = 460ns) -> penalty ~ 450ns!
-        if (rec.rawPercentile(95) > 15) throw new Error('raw p95');
-        const pen = rec.omissionPenaltyNs(95);
+        if (__finite(rec.rawPercentile(95)) > 15) throw new Error('raw p95');
+        const pen = __finite(rec.omissionPenaltyNs(95));
         if (Math.abs(pen - 450) > 55) throw new Error('penalty=' + pen);
         return true;
       }`,
@@ -560,9 +570,9 @@ class LoadGeneratorHdrRecorder {
         for (let i = 0; i < 20; i++) r2.recordResponse(3100000000, 0);
         r1.mergeRecorder(r2);
         if (__countSlots(r1) > 40000) throw new Error('mem exceeded');
-        if (r1.rawCount() !== 200000 || r1.rawPercentile(99.995) < 2600000000) throw new Error('merge');
+        if (r1.rawCount() !== 200000 || __finite(r1.rawPercentile(99.995)) < 2600000000) throw new Error('merge');
         r1.subtractRecorder(r2);
-        if (r1.rawCount() !== 199980 || r1.rawPercentile(99.99) > 500) throw new Error('subtract');
+        if (r1.rawCount() !== 199980 || __finite(r1.rawPercentile(99.99)) > 500) throw new Error('subtract');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -571,7 +581,7 @@ class LoadGeneratorHdrRecorder {
         for (let i = 1; i <= 150000; i++) {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           rec.recordResponse(v, 0);
-          if (i % 750 === 0) acc += rec.correctedPercentile(99) + rec.omissionPenaltyNs(99);
+          if (i % 750 === 0) acc += __finite(rec.correctedPercentile(99)) + __finite(rec.omissionPenaltyNs(99));
         }
         if (acc <= 0) throw new Error('speed');
         return true;

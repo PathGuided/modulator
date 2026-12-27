@@ -74,7 +74,7 @@ class MvccJobPriorityTable {
         const t2 = q.beginTx(); q.upsertJob(t2, 2, 8, 'pending'); q.commitTx(t2);
         const tR = q.beginTx();
         q.commitTx(t1);
-        if (JSON.stringify(q.listByState(tR, 'pending')) !== '[{"jobId":2,"priority":8}]') throw new Error('vis');
+        if (!__sameRows(q.listByState(tR, 'pending'), [{ jobId: 2, priority: 8 }])) throw new Error('vis');
         q.commitTx(tR);
         return true;
       }`,
@@ -97,9 +97,9 @@ class MvccJobPriorityTable {
         q.upsertJob(t, 2, 9, 'pending');
         q.upsertJob(t, 3, 2, 'running');
         const n = q.escalatePendingBelow(t, 10, 4); // 2->6 (<=10!), 9->13
-        const rows = JSON.stringify(q.listByState(t, 'pending'));
+        const rows = q.listByState(t, 'pending');
         q.commitTx(t);
-        if (n !== 2 || rows !== '[{"jobId":1,"priority":6},{"jobId":2,"priority":13}]') throw new Error('hal');
+        if (n !== 2 || !__sameRows(rows, [{ jobId: 1, priority: 6 }, { jobId: 2, priority: 13 }])) throw new Error('hal');
         return true;
       }`,
       vacuumHorizon: `function pVac(Cls) {
@@ -108,7 +108,7 @@ class MvccJobPriorityTable {
         const dash = q.openDashboardSnapshot();
         const t2 = q.beginTx(); q.upsertJob(t2, 1, 10, 'done'); q.commitTx(t2);
         q.vacuumDead();
-        if (JSON.stringify(q.listByStateAtSnapshot(dash, 'pending')) !== '[{"jobId":1,"priority":10}]') throw new Error('dash');
+        if (!__sameRows(q.listByStateAtSnapshot(dash, 'pending'), [{ jobId: 1, priority: 10 }])) throw new Error('dash');
         q.closeDashboardSnapshot(dash);
         q.vacuumDead();
         if (q.storedVersions() !== 1) throw new Error('vac');
@@ -297,7 +297,7 @@ MvccEdgePropertyStore.prototype.getEdge = function(txId, u, v) {
         const t2 = g.begin(); g.setEdge(t2, 1, 3, 20); g.commit(t2);
         const tR = g.begin();
         g.commit(t1);
-        if (JSON.stringify(g.outgoingNeighbors(tR, 1)) !== '[{"v":3,"weight":20}]') throw new Error('vis');
+        if (!__sameRows(g.outgoingNeighbors(tR, 1), [{ v: 3, weight: 20 }])) throw new Error('vis');
         g.commit(tR);
         return true;
       }`,
@@ -330,7 +330,7 @@ MvccEdgePropertyStore.prototype.getEdge = function(txId, u, v) {
         const sn = g.pinGraphSnapshot();
         const t2 = g.begin(); g.setEdge(t2, 1, 2, 50); g.commit(t2);
         g.vacuum();
-        if (JSON.stringify(g.outgoingAtSnapshot(sn, 1)) !== '[{"v":2,"weight":10}]') throw new Error('sn');
+        if (!__sameRows(g.outgoingAtSnapshot(sn, 1), [{ v: 2, weight: 10 }])) throw new Error('sn');
         g.unpinGraphSnapshot(sn);
         g.vacuum();
         if (g.edgeVersionCount() !== 1) throw new Error('vac');
@@ -507,7 +507,7 @@ class MvccPriceCatalog {
         const t2 = c.begin(); c.setPrice(t2, 'B', 200); c.commit(t2);
         const tR = c.begin();
         c.commit(t1);
-        if (JSON.stringify(c.scanAll(tR)) !== '[{"code":"B","priceCents":200}]') throw new Error('vis');
+        if (!__sameRows(c.scanAll(tR), [{ code: 'B', priceCents: 200 }])) throw new Error('vis');
         c.commit(tR);
         return true;
       }`,
@@ -527,12 +527,22 @@ class MvccPriceCatalog {
         const c = new Cls();
         const t = c.begin();
         c.setPrice(t, 'PRO', 100);
-        // PRO (100 in [70,120]) creates PRO-SALE at 80 (still in [70,120]!)
+        if (c.createDiscountVariantsWhere(t, 70, 120, '-SALE', 20) !== 1 ||
+            !__sameRows(c.scanAll(t), [{ code: 'PRO', priceCents: 100 }, { code: 'PRO-SALE', priceCents: 80 }])) {
+          throw new Error('recursive discount');
+        }
+        // PRO-SALE is both a destination and an original source. Only its
+        // original price (90) can contribute to PRO-SALE-SALE.
+        c.setPrice(t, 'PRO-SALE', 90);
         const n = c.createDiscountVariantsWhere(t, 70, 120, '-SALE', 20);
-        const rows = JSON.stringify(c.scanAll(t));
+        const rows = c.scanAll(t);
         c.commit(t);
-        if (n !== 1 || rows !== '[{"code":"PRO","priceCents":100},{"code":"PRO-SALE","priceCents":80}]') {
-          throw new Error('hal: n=' + n + ' rows=' + rows);
+        if (n !== 2 || !__sameRows(rows, [
+          { code: 'PRO', priceCents: 100 },
+          { code: 'PRO-SALE', priceCents: 80 },
+          { code: 'PRO-SALE-SALE', priceCents: 70 },
+        ])) {
+          throw new Error('hal: n=' + n + ' rows=' + JSON.stringify(rows));
         }
         return true;
       }`,
@@ -542,7 +552,7 @@ class MvccPriceCatalog {
         const sn = c.openCatalogSnapshot();
         const t2 = c.begin(); c.setPrice(t2, 'A', 200); c.commit(t2);
         c.vacuum();
-        if (JSON.stringify(c.scanAllAtSnapshot(sn)) !== '[{"code":"A","priceCents":100}]') throw new Error('sn');
+        if (!__sameRows(c.scanAllAtSnapshot(sn), [{ code: 'A', priceCents: 100 }])) throw new Error('sn');
         c.closeCatalogSnapshot(sn);
         c.vacuum();
         if (c.versionCount() !== 1) throw new Error('vac');

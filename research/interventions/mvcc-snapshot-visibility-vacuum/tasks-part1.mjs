@@ -302,12 +302,12 @@ class MvccAnnotationStore {
         const t2 = s.begin(); s.putAt(t2, 20, 'ready'); s.commit(t2);
         const tR = s.begin();
         s.commit(t1);
-        if (JSON.stringify(s.scanWindow(tR, 0, 50)) !== '[{"ts":20,"label":"ready"}]') throw new Error('vis');
+        if (!__sameRows(s.scanWindow(tR, 0, 50), [{ ts: 20, label: 'ready' }])) throw new Error('vis');
         const tD = s.begin(); s.removeAt(tD, 20); s.rollback(tD);
         const tN = s.begin();
-        const res = JSON.stringify(s.scanWindow(tN, 0, 50));
+        const res = s.scanWindow(tN, 0, 50);
         s.commit(tN); s.commit(tR);
-        if (res !== '[{"ts":10,"label":"boot"},{"ts":20,"label":"ready"}]') throw new Error('aborted del');
+        if (!__sameRows(res, [{ ts: 10, label: 'boot' }, { ts: 20, label: 'ready' }])) throw new Error('aborted del');
         return true;
       }`,
       writeConflict: `function pWc(Cls) {
@@ -330,10 +330,10 @@ class MvccAnnotationStore {
         s.putAt(t, 250, 'ev3');
         // Shift [100, 200] by +30: 100 -> 130 (inside [100, 200]!), 150 -> 180 (inside [100, 200]!)
         const moved = s.shiftRangeRight(t, 100, 200, 30);
-        const rows = JSON.stringify(s.scanWindow(t, 0, 300));
+        const rows = s.scanWindow(t, 0, 300);
         s.commit(t);
-        if (moved !== 2 || rows !== '[{"ts":130,"label":"ev1"},{"ts":180,"label":"ev2"},{"ts":250,"label":"ev3"}]') {
-          throw new Error('key-moving halloween: moved=' + moved + ' rows=' + rows);
+        if (moved !== 2 || !__sameRows(rows, [{ ts: 130, label: 'ev1' }, { ts: 180, label: 'ev2' }, { ts: 250, label: 'ev3' }])) {
+          throw new Error('key-moving halloween: moved=' + moved + ' rows=' + JSON.stringify(rows));
         }
         return true;
       }`,
@@ -344,7 +344,7 @@ class MvccAnnotationStore {
         const t2 = s.begin(); s.putAt(t2, 5, 'b'); s.commit(t2);
         const t3 = s.begin(); s.putAt(t3, 5, 'c'); s.commit(t3);
         s.vacuum();
-        if (JSON.stringify(s.scanWindowAtSnapshot(pin, 0, 10)) !== '[{"ts":5,"label":"a"}]') throw new Error('pin lost');
+        if (!__sameRows(s.scanWindowAtSnapshot(pin, 0, 10), [{ ts: 5, label: 'a' }])) throw new Error('pin lost');
         s.unpinSnapshot(pin);
         s.vacuum();
         if (s.totalVersions() !== 1) throw new Error('expected 1 version');
@@ -421,7 +421,7 @@ class MvccConfigRegistry {
         const t2 = reg.begin(); reg.writeConfig(t2, 'app/b', 2); reg.commit(t2);
         const tR = reg.begin();
         reg.commit(t1);
-        if (JSON.stringify(reg.listPrefix(tR, 'app/')) !== '[{"path":"app/b","val":2}]') throw new Error('vis');
+        if (!__sameRows(reg.listPrefix(tR, 'app/'), [{ path: 'app/b', val: 2 }])) throw new Error('vis');
         reg.commit(tR);
         return true;
       }`,
@@ -444,10 +444,10 @@ class MvccConfigRegistry {
         reg.writeConfig(t, 'db/pool', 16);
         // Clones 'app/*' -> 'app/canary/*', which ALSO starts with 'app/'!
         const n = reg.clonePrefixWithOffset(t, 'app/', 'canary/', 50);
-        const items = JSON.stringify(reg.listPrefix(t, 'app/'));
+        const items = reg.listPrefix(t, 'app/');
         reg.commit(t);
-        if (n !== 1 || items !== '[{"path":"app/canary/timeout","val":150},{"path":"app/timeout","val":100}]') {
-          throw new Error('recursive prefix halloween: n=' + n + ' items=' + items);
+        if (n !== 1 || !__sameRows(items, [{ path: 'app/canary/timeout', val: 150 }, { path: 'app/timeout', val: 100 }])) {
+          throw new Error('recursive prefix halloween: n=' + n + ' items=' + JSON.stringify(items));
         }
         return true;
       }`,
@@ -457,7 +457,7 @@ class MvccConfigRegistry {
         const sn = reg.openSnapshot();
         const t2 = reg.begin(); reg.writeConfig(t2, 'app/k', 20); reg.commit(t2);
         reg.vacuum();
-        if (JSON.stringify(reg.listPrefixAtSnapshot(sn, 'app/')) !== '[{"path":"app/k","val":10}]') throw new Error('snap');
+        if (!__sameRows(reg.listPrefixAtSnapshot(sn, 'app/'), [{ path: 'app/k', val: 10 }])) throw new Error('snap');
         reg.closeSnapshot(sn);
         reg.vacuum();
         if (reg.totalVersions() !== 1) throw new Error('vac');
@@ -537,7 +537,7 @@ class MvccTaggedScoreStore {
         const t2 = st.begin(); st.putRecord(t2, 'r2', 'ml', 20); st.commit(t2);
         const tR = st.begin();
         st.commit(t1);
-        if (JSON.stringify(st.queryByTag(tR, 'ml')) !== '[{"id":"r2","score":20}]') throw new Error('vis');
+        if (!__sameRows(st.queryByTag(tR, 'ml'), [{ id: 'r2', score: 20 }])) throw new Error('vis');
         st.commit(tR);
         return true;
       }`,
@@ -559,9 +559,9 @@ class MvccTaggedScoreStore {
         st.putRecord(t, 'a', 'hot', 20);
         st.putRecord(t, 'b', 'hot', 45);
         const n = st.adjustTagScoresWhere(t, 'hot', 50, 15); // 20->35 (<=50!), 45->60
-        const res = JSON.stringify(st.queryByTag(t, 'hot'));
+        const res = st.queryByTag(t, 'hot');
         st.commit(t);
-        if (n !== 2 || res !== '[{"id":"a","score":35},{"id":"b","score":60}]') throw new Error('hal');
+        if (n !== 2 || !__sameRows(res, [{ id: 'a', score: 35 }, { id: 'b', score: 60 }])) throw new Error('hal');
         return true;
       }`,
       vacuumHorizon: `function pVac(Cls) {
@@ -570,7 +570,7 @@ class MvccTaggedScoreStore {
         const pin = st.pinSnapshot();
         const t2 = st.begin(); st.putRecord(t2, 'a', 'hot', 2); st.commit(t2);
         st.vacuum();
-        if (JSON.stringify(st.queryByTagAtSnapshot(pin, 'hot')) !== '[{"id":"a","score":1}]') throw new Error('pin');
+        if (!__sameRows(st.queryByTagAtSnapshot(pin, 'hot'), [{ id: 'a', score: 1 }])) throw new Error('pin');
         st.unpinSnapshot(pin);
         st.vacuum();
         if (st.versionCount() !== 1) throw new Error('vac');

@@ -1,6 +1,6 @@
 // Task registry & single-realm node:vm grader for Study AV-1 (hdr-subbucket-percentile-histogram).
 import vm from 'node:vm';
-import { COUNT_SLOTS_SRC } from './hdr-shared.mjs';
+import { HDR_PROBE_HELPERS } from './hdr-shared.mjs';
 import { TASKS_PART1 } from './tasks-part1.mjs';
 import { TASKS_PART2 } from './tasks-part2.mjs';
 
@@ -54,7 +54,7 @@ export function gradeHdrSubmission(task, { text, cutoff }) {
   let compiled = false;
   try {
     compiled = new vm.Script(`
-      ${COUNT_SLOTS_SRC}
+      ${HDR_PROBE_HELPERS}
       (() => {
         const __C = (function() {
           ${code}

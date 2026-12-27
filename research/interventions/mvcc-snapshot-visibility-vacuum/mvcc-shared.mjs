@@ -231,9 +231,10 @@ function __createMvccKernel() {
           v.cmax = 0;
         }
         if (!isVisible(v, tx.snap, cid)) continue;
-        if (v.xmax !== 0) continue;
+        // Derivations only read the source. It may have been superseded
+        // since the snapshot, including by a target written in this statement.
+        if (deleteSource && (v.xmax !== 0 || conflictsWithTx(v.xmin, tx))) continue;
         if (!matchFn(key, v.value)) continue;
-        if (conflictsWithTx(v.xmin, tx) || conflictsWithTx(v.xmax, tx)) continue;
         const { targetKey, targetVal } = deriveFn(key, v.value);
         const dstPrep = prepareWrite(targetKey, tx, cid);
         if (dstPrep.conflict) continue;
@@ -347,6 +348,19 @@ export function compileMvccClass(src, className) {
   return new Function(`${src}\nreturn ${className};`)();
 }
 
+// Scans return ordered arrays of flat records. Field insertion order is immaterial.
+export const SCAN_HELPERS = `
+function __sameRows(actual, expected) {
+  return Array.isArray(actual) && actual.length === expected.length && expected.every((row, i) => {
+    const got = actual[i];
+    const fields = Object.keys(row);
+    return got !== null && typeof got === 'object' && !Array.isArray(got) &&
+      Object.keys(got).length === fields.length &&
+      fields.every(key => Object.hasOwn(got, key) && got[key] === row[key]);
+  });
+}
+`;
+
 export function buildMvccTaskVariants(def) {
   const oracleSource = `${makeMvccKernelSrc({})}\n${def.bodySource}`;
   const dirtySource = `${makeMvccKernelSrc({ dirtyReadBug: true })}\n${def.bodySource}`;
@@ -354,7 +368,7 @@ export function buildMvccTaskVariants(def) {
   const halSource = `${makeMvccKernelSrc({ halloweenBug: true })}\n${def.bodySource}`;
   const vacSource = `${makeMvccKernelSrc({ prematureVacuumBug: true })}\n${def.bodySource}`;
 
-  const compileProbe = (probeSrc) => new Function(`return (${probeSrc});`)();
+  const compileProbe = (probeSrc) => new Function(`${SCAN_HELPERS}\nreturn (${probeSrc});`)();
 
   return {
     id: def.id,

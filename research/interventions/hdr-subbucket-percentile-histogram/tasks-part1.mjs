@@ -98,8 +98,8 @@ class EndpointLatencyAggregator {
         raw.sort((a, b) => a - b);
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const exact = raw[Math.max(1, Math.ceil((p / 100) * raw.length)) - 1];
-          const gotR = agg.routePercentile('pay', p);
-          const gotG = agg.globalPercentile(p);
+          const gotR = __finite(agg.routePercentile('pay', p));
+          const gotG = __finite(agg.globalPercentile(p));
           if (Math.abs(gotR - exact) > Math.max(1, 0.008 * exact)) throw new Error('route p=' + p);
           if (Math.abs(gotG - exact) > Math.max(1, 0.008 * exact)) throw new Error('global p=' + p);
         }
@@ -110,7 +110,7 @@ class EndpointLatencyAggregator {
         for (let i = 0; i < 4000; i++) agg.recordRoutePeriodic('auth', 25, 25);
         agg.recordRoutePeriodic('auth', 2500, 25); // 1 + 99 backfilled = 100 samples
         if (agg.routeCount('auth') !== 4100 || agg.totalCount() !== 4100) throw new Error('count');
-        const p98 = agg.routePercentile('auth', 98); // rank 4018 => 18th stalled = 450
+        const p98 = __finite(agg.routePercentile('auth', 98)); // rank 4018 => 18th stalled = 450
         if (Math.abs(p98 - 450) > 60) throw new Error('co p98=' + p98);
         return true;
       }`,
@@ -122,9 +122,9 @@ class EndpointLatencyAggregator {
         b.mergeFrom(a);
         if (b.totalCount() !== 200000) throw new Error('merged count');
         if (__countSlots(b) > 65536) throw new Error('mem exceeded');
-        if (b.globalPercentile(99.995) < 2200000000) throw new Error('missing merged spike');
+        if (__finite(b.globalPercentile(99.995)) < 2200000000) throw new Error('missing merged spike');
         if (b.removeRoute('slow') !== true || b.removeRoute('slow') !== false) throw new Error('removeRoute bool');
-        if (b.totalCount() !== 199980 || b.globalPercentile(99.99) > 500) throw new Error('spike not subtracted');
+        if (b.totalCount() !== 199980 || __finite(b.globalPercentile(99.99)) > 500) throw new Error('spike not subtracted');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -134,7 +134,7 @@ class EndpointLatencyAggregator {
         for (let i = 1; i <= 140000; i++) {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           agg.recordRoute(routes[i % 3], v);
-          if (i % 700 === 0) acc += agg.globalPercentile(99);
+          if (i % 700 === 0) acc += __finite(agg.globalPercentile(99));
         }
         if (acc <= 0 || agg.totalCount() !== 140000) throw new Error('speed');
         return true;
@@ -224,7 +224,7 @@ class SlidingEpochLatencyRing {
         raw.sort((a, b) => a - b);
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const exact = raw[Math.max(1, Math.ceil((p / 100) * raw.length)) - 1];
-          const got = ring.percentile(p);
+          const got = __finite(ring.percentile(p));
           if (Math.abs(got - exact) > Math.max(1, 0.008 * exact)) throw new Error('p=' + p);
         }
         return true;
@@ -234,10 +234,10 @@ class SlidingEpochLatencyRing {
         for (let i = 0; i < 2000; i++) ring.record(1, 50, 50);
         ring.record(2, 5000, 50); // 1 + 99 = 100 samples
         if (ring.activeSamples() !== 2100) throw new Error('co count');
-        const p98 = ring.percentile(98); // rank 2058 => 58th stalled = 2900
+        const p98 = __finite(ring.percentile(98)); // rank 2058 => 58th stalled = 2900
         if (Math.abs(p98 - 2900) > 250) throw new Error('co p98=' + p98);
         ring.advanceEpoch(10); // epochs 1 and 2 (< 3) evicted
-        if (ring.activeSamples() !== 0 || ring.percentile(99) !== 0) throw new Error('evict all');
+        if (ring.activeSamples() !== 0 || __finite(ring.percentile(99)) !== 0) throw new Error('evict all');
         return true;
       }`,
       mergeSubtractMem: `function memProbe(Cls) {
@@ -247,7 +247,7 @@ class SlidingEpochLatencyRing {
         // currentEpoch is 9; active window is [2..9], so epoch 1 spikes MUST be evicted!
         if (__countSlots(ring) > 90000) throw new Error('mem exceeded');
         if (ring.activeSamples() !== 200000) throw new Error('active count');
-        if (ring.percentile(99.99) > 500) throw new Error('stale spike survived');
+        if (__finite(ring.percentile(99.99)) > 500) throw new Error('stale spike survived');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -256,7 +256,7 @@ class SlidingEpochLatencyRing {
         for (let i = 1; i <= 140000; i++) {
           const v = ((i * 2246822519) >>> 0) % 3600000001;
           ring.record(Math.floor(i / 3000), v, 0);
-          if (i % 700 === 0) acc += ring.percentile(95);
+          if (i % 700 === 0) acc += __finite(ring.percentile(95));
         }
         if (acc <= 0) throw new Error('speed');
         return true;
@@ -301,7 +301,10 @@ class BlockIoLatencyProfiler {
   subtractProfiler(other) {
     this._rd.subtract(other._rd);
     this._wr.subtract(other._wr);
-    this._all.subtract(other._all);
+    // A deficit in one distribution cannot cancel another in the same bucket.
+    this._all.clear();
+    this._all.merge(this._rd);
+    this._all.merge(this._wr);
   }
   ioCount(isWrite) {
     return isWrite ? this._wr.n : this._rd.n;
@@ -341,8 +344,8 @@ class BlockIoLatencyProfiler {
         for (const q of [0.5, 0.9, 0.99, 0.999, 0.9999]) {
           const exAll = all[Math.max(1, Math.ceil(q * all.length)) - 1];
           const exWr = wr[Math.max(1, Math.ceil(q * wr.length)) - 1];
-          if (Math.abs(prof.combinedPercentile(q) - exAll) > Math.max(1, 0.008 * exAll)) throw new Error('all q=' + q);
-          if (Math.abs(prof.classPercentile(true, q) - exWr) > Math.max(1, 0.008 * exWr)) throw new Error('wr q=' + q);
+          if (Math.abs(__finite(prof.combinedPercentile(q)) - exAll) > Math.max(1, 0.008 * exAll)) throw new Error('all q=' + q);
+          if (Math.abs(__finite(prof.classPercentile(true, q)) - exWr) > Math.max(1, 0.008 * exWr)) throw new Error('wr q=' + q);
         }
         return true;
       }`,
@@ -351,7 +354,7 @@ class BlockIoLatencyProfiler {
         for (let i = 0; i < 3000; i++) prof.recordIo(true, 100, 100);
         prof.recordIo(true, 10000, 100); // 1 + 99 = 100
         if (prof.ioCount(true) !== 3100 || prof.totalIoCount() !== 3100) throw new Error('co count');
-        const p98 = prof.classPercentile(true, 0.98); // rank 3038 => 38th stalled = 3800
+        const p98 = __finite(prof.classPercentile(true, 0.98)); // rank 3038 => 38th stalled = 3800
         if (Math.abs(p98 - 3800) > 320) throw new Error('co p98=' + p98);
         return true;
       }`,
@@ -362,9 +365,15 @@ class BlockIoLatencyProfiler {
         for (let i = 0; i < 20; i++) burst.recordIo(true, 3300000000, 0);
         base.mergeProfiler(burst);
         if (__countSlots(base) > 40000) throw new Error('mem exceeded');
-        if (base.totalIoCount() !== 200000 || base.combinedPercentile(0.99995) < 2800000000) throw new Error('merge');
+        if (base.totalIoCount() !== 200000 || __finite(base.combinedPercentile(0.99995)) < 2800000000) throw new Error('merge');
         base.subtractProfiler(burst);
-        if (base.totalIoCount() !== 199980 || base.ioCount(true) !== 0 || base.combinedPercentile(0.9999) > 500) throw new Error('subtract');
+        if (base.totalIoCount() !== 199980 || base.ioCount(true) !== 0 || __finite(base.combinedPercentile(0.9999)) > 500) throw new Error('subtract');
+        const reads = new Cls(), writes = new Cls();
+        reads.recordIo(false, 4, 0);
+        writes.recordIo(true, 4, 0);
+        reads.subtractProfiler(writes);
+        if (reads.ioCount(false) !== 1 || reads.ioCount(true) !== 0 || reads.totalIoCount() !== 1 ||
+            Math.abs(__finite(reads.combinedPercentile(0.5)) - 4) > 1) throw new Error('cross-class subtraction');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -373,7 +382,7 @@ class BlockIoLatencyProfiler {
         for (let i = 1; i <= 150000; i++) {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           prof.recordIo((i & 1) === 1, v, 0);
-          if (i % 750 === 0) acc += prof.combinedPercentile(0.99);
+          if (i % 750 === 0) acc += __finite(prof.combinedPercentile(0.99));
         }
         if (acc <= 0 || prof.totalIoCount() !== 150000) throw new Error('speed');
         return true;
@@ -451,9 +460,9 @@ class CanaryLatencyComparator {
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const eb = bRaw[Math.max(1, Math.ceil((p / 100) * bRaw.length)) - 1];
           const ec = cRaw[Math.max(1, Math.ceil((p / 100) * cRaw.length)) - 1];
-          if (Math.abs(cmp.percentile('baseline', p) - eb) > Math.max(1, 0.008 * eb)) throw new Error('base p=' + p);
-          if (Math.abs(cmp.percentile('canary', p) - ec) > Math.max(1, 0.008 * ec)) throw new Error('can p=' + p);
-          if (Math.abs(cmp.tailRatio(p) - 2) > 0.025) throw new Error('ratio p=' + p);
+          if (Math.abs(__finite(cmp.percentile('baseline', p)) - eb) > Math.max(1, 0.008 * eb)) throw new Error('base p=' + p);
+          if (Math.abs(__finite(cmp.percentile('canary', p)) - ec) > Math.max(1, 0.008 * ec)) throw new Error('can p=' + p);
+          if (Math.abs(__finite(cmp.tailRatio(p)) - 2) > 0.025) throw new Error('ratio p=' + p);
         }
         return true;
       }`,
@@ -465,7 +474,7 @@ class CanaryLatencyComparator {
         }
         cmp.recordCanary(4000, 20); // 1 + 199 = 200 stalled samples on canary!
         if (cmp.sampleCount('canary') !== 4200 || cmp.sampleCount('baseline') !== 4000) throw new Error('co count');
-        if (cmp.tailRatio(98) < 40) throw new Error('expected huge canary stall ratio');
+        if (__finite(cmp.tailRatio(98)) < 40) throw new Error('expected huge canary stall ratio');
         return true;
       }`,
       mergeSubtractMem: `function memProbe(Cls) {
@@ -475,9 +484,9 @@ class CanaryLatencyComparator {
         for (let i = 0; i < 20; i++) badPod.recordCanary(3000000000, 0);
         main.addShard('canary', badPod);
         if (__countSlots(main) > 40000) throw new Error('mem exceeded');
-        if (main.sampleCount('canary') !== 200000 || main.percentile('canary', 99.995) < 2500000000) throw new Error('addShard');
+        if (main.sampleCount('canary') !== 200000 || __finite(main.percentile('canary', 99.995)) < 2500000000) throw new Error('addShard');
         main.removeShard('canary', badPod);
-        if (main.sampleCount('canary') !== 199980 || main.percentile('canary', 99.99) > 500) throw new Error('removeShard');
+        if (main.sampleCount('canary') !== 199980 || __finite(main.percentile('canary', 99.99)) > 500) throw new Error('removeShard');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -487,7 +496,7 @@ class CanaryLatencyComparator {
           const v = 1 + (((i * 2654435761) >>> 0) % 3600000000);
           if (i & 1) cmp.recordBaseline(v, 0);
           else cmp.recordCanary(v, 0);
-          if (i % 750 === 0) acc += cmp.tailRatio(95);
+          if (i % 750 === 0) acc += __finite(cmp.tailRatio(95));
         }
         if (acc <= 0) throw new Error('speed');
         return true;
@@ -579,7 +588,7 @@ class PartitionDwellHistogram {
         raw.sort((a, b) => a - b);
         for (const p of [50, 90, 99, 99.9, 99.99]) {
           const ex = raw[Math.max(1, Math.ceil((p / 100) * raw.length)) - 1];
-          const got = h.groupPercentile(p);
+          const got = __finite(h.groupPercentile(p));
           if (Math.abs(got - ex) > Math.max(1, 0.008 * ex)) throw new Error('p=' + p);
         }
         return true;
@@ -589,7 +598,7 @@ class PartitionDwellHistogram {
         for (let i = 0; i < 5000; i++) h.recordDwell(3, 10, 10);
         h.recordDwell(3, 3000, 10); // 1 + 299 = 300
         if (h.partitionCount(3) !== 5300 || h.groupCount() !== 5300) throw new Error('co count');
-        const p97 = h.partitionPercentile(3, 97); // rank 5141 => 141st stalled = 1410
+        const p97 = __finite(h.partitionPercentile(3, 97)); // rank 5141 => 141st stalled = 1410
         if (Math.abs(p97 - 1410) > 120) throw new Error('co p97=' + p97);
         return true;
       }`,
@@ -600,9 +609,9 @@ class PartitionDwellHistogram {
         for (let i = 0; i < 20; i++) c2.recordDwell(7, 2950000000, 0);
         c1.mergePartitionFrom(7, c2);
         if (__countSlots(c1) > 65536) throw new Error('mem exceeded');
-        if (c1.groupCount() !== 200000 || c1.groupPercentile(99.995) < 2500000000) throw new Error('mergePartitionFrom');
+        if (c1.groupCount() !== 200000 || __finite(c1.groupPercentile(99.995)) < 2500000000) throw new Error('mergePartitionFrom');
         if (c1.evictPartition(7) !== true || c1.evictPartition(7) !== false) throw new Error('evict bool');
-        if (c1.groupCount() !== 199980 || c1.groupPercentile(99.99) > 500) throw new Error('evict subtract');
+        if (c1.groupCount() !== 199980 || __finite(c1.groupPercentile(99.99)) > 500) throw new Error('evict subtract');
         return true;
       }`,
       speed: `function spdProbe(Cls) {
@@ -611,7 +620,7 @@ class PartitionDwellHistogram {
         for (let i = 1; i <= 140000; i++) {
           const v = ((i * 2654435761) >>> 0) % 3600000001;
           h.recordDwell(i & 3, v, 0);
-          if (i % 700 === 0) acc += h.groupPercentile(99);
+          if (i % 700 === 0) acc += __finite(h.groupPercentile(99));
         }
         if (acc <= 0 || h.groupCount() !== 140000) throw new Error('speed');
         return true;
