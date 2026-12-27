@@ -15,17 +15,17 @@ for (const tier of [primaryDiagnostics, appStackFrames, internalStackFrames]) {
 }
 ```
 
-Inspecting lines `306–335` exposes **two coupled runtime starvation defects**:
-1. **Middle-of-Log Distinct-Syndrome Starvation (`0/60` Recall):** Because `lo++, hi--` slices `primaryDiagnostics` purely from the first and last lines inward without equivalence clustering, whenever outer-edge parameterized or table-driven suites (`tests/01-*` and `tests/06-*`) fail across `>= 20–23` inputs from one root bug (`~4` diagnostic lines per subtest: `✖ header`, `AssertionError`, `actual`, `expected`), duplicate copies of that single outer syndrome consume `100%` of `linesLeft = 119`, completely erasing distinct bug syndromes sitting in middle suites (`tests/03-*`, `tests/04-*`).
-2. **Tier-2 `appStackFrames` Starvation:** Because `primaryDiagnostics` runs to exhaustion before `appStackFrames` (Tier 2) begins, `>= 30` failing subtests leave `linesLeft === 0` before **even a single `at fn (src/...:line:col)` stack frame** is retained.
+The order of these tiers matters when repeated failures dominate a test log.
+1. **Middle-suite visibility.** In these fixtures the two outer suites each report 23 failures with four diagnostic lines apiece. Selecting lines from both ends uses the available budget before reaching the failures in suites 03 and 04.
+2. **Stack frames.** The stock loop considers stack frames after the primary diagnostics. If those diagnostics fill the budget, the loop cannot retain a frame from the next tier. The initial fixture logs contain assertion frames in `tests/` and no frames in `src/`.
 
-In our 90-episode prospective trial across 10 13-file Node.js ESM repositories (`trials/multifile-distinct-syndrome-runtime-output-compaction/`), `stock-outer-edge-compact-output` (`max_lines: 120`) exposed **`0/60` (`0.0%`)** of middle-suite failure syndromes on Turn 1 and scored `17/30` (`56.7%`). Even widening `max_lines` by `+42%` (`120 -> 170` in `wider-170line-unclustered-compact`) still exposed **`0/60` (`0.0%`)** middle syndromes and degraded pooled accuracy to `14/30` (`46.7%`) due to duplicate-line crowding on `tencent/hy4.1-flash` (`8/10 -> 3/10`).
+The [90 recorded episodes](trials/multifile-distinct-syndrome-runtime-output-compaction/observations.json) measure first-turn visibility by counting two middle-suite markers per task across ten tasks and three models. Both stock and the wider control exposed 0 of 60 markers. They passed 17 and 14 of 30 episodes, respectively. The largest decrease was on HY4.1 Flash (8 to 3 passes). The observations do not establish why the wider window scored lower.
 
 ## 2. Which concept might explain the failure?
 
 - **Claude E. Shannon (1948), ["A Mathematical Theory of Communication"](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x), *Bell System Technical Journal* 27(3):379–423** — Repeating $K$ identical symbol realizations from a high-frequency source class carries $\approx 0$ incremental mutual information about unobserved fault states while consuming channel capacity $C = \text{max\_lines}$; run-length / equivalence coding (`1` exemplar + multiplicity count $+K$) maximizes distinct-syndrome entropy transmitted across a fixed-capacity channel.
 - **Andy Podgurski, David Leon, Patrick Francis, Wes Masri, Melinda Minch, Jiayang Sun, & Bin Wang (2003), ["Automated Support for Classifying Software Failure Reports"](https://doi.org/10.1109/ICSE.2003.1201224), *ICSE 2003*, pp. 465–475** — Execution failures caused by the same underlying defect cluster tightly under normalized `(exceptionClass, topApplicationLocation, messageTemplate)` signatures; sampling one representative per equivalence cluster uncovers rare/interior faults hidden behind high-multiplicity failure floods.
-- *Analogy vs. evidence:* Source-coding theory and automated failure clustering motivate replacing `lo++, hi--` with a two-pass distinct-syndrome quota; whether that `< 1ms` `$0-LLM` transform improves bounded-turn multi-file debugging over both stock `120`-line compaction and a `+42%` wider `170`-line unclustered window is tested empirically across 90 paired episodes below.
+- *Analogy vs. evidence.* The trial compares one representative per cluster against stock compaction and a wider window. It measures episode latency, so it cannot verify the plan’s estimate of less than 1 ms for the transform alone.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -33,8 +33,8 @@ In our 90-episode prospective trial across 10 13-file Node.js ESM repositories (
   Whenever `run_tests` produces `> 120` lines on a 13-file repository, the `tool_result` passes through the arm's deterministic output compactor:
   1. `stock-outer-edge-compact-output` (`primary[0]`): Exact production `compactOutput(payload, { max_lines: 120, max_bytes: 8192 })` from `src/transforms/compact-output.mjs`.
   2. `wider-170line-unclustered-compact` (`$0-LLM` token-budget active control): Exact production `compactOutput(payload, { max_lines: 170, max_bytes: 11600 })` (`+42%` line and byte budget without syndrome clustering).
-  3. `shannon-distinct-syndrome-compact-output` (`primary[1]`): `$0-LLM` (`< 1ms` in Node.js) `compactOutputShannonSyndrome(payload, { max_lines: 120, max_bytes: 8192 })` partitions contiguous runtime failure blocks (`✖ / not ok / FAIL` header + `ErrorClass: message` + up to `2` `actual/expected` lines + top `src/` stack frame + top `tests/` stack frame, reset on passing `✔ / ok / PASS` lines) by normalized Syndrome Key `${errClass}::${topAppOrTestLoc}::${normalizedMessageTemplate}`:
-     - **Pass 1 (Distinct-Syndrome Quota):** Retains `1` complete representative block (including its `src/...:line` stack frame!) for **every distinct syndrome** across `[0 .. originalLines - 1]`, appending `  [syndrome-collapsed: +K identical <ErrorClass> failures at <loc>]` whenever a cluster has `>= 3` duplicate failures.
+  3. `shannon-distinct-syndrome-compact-output` (`primary[1]`) uses `compactOutputShannonSyndrome(payload, { max_lines: 120, max_bytes: 8192 })`. It groups failures by error class, stack location and normalized message. It prefers an application frame when present and falls back to a test frame.
+     - **Pass 1.** For the first failure in each cluster, the compactor tries to keep the header, error, up to two value lines and available stack frames. For clusters of three or more failures it also tries to add a count. Each line must fit the remaining budget.
      - **Pass 2 (Head/Tail Context):** Fills remaining budget (`<= 120` lines, `<= 8,192` bytes) with tail summary counts and head suite banners, falling back cleanly to stock `compactOutput` when `< 2` structured failure blocks exist.
 - **What stays fixed:** Identical 13-file Node.js ESM workspaces (`package.json`, `6` `src/` modules, `6` immutable `tests/01..06` suites emitting `> 250` raw lines initially), identical `BUILDER_SYSTEM` and `<task>` prompts, identical `maxTurns = 4` multi-turn debugging loop (`run_tests`, `list_files`, `read_file`, `grep_files`, `edit_file`, `write_file`, `finish`), `reasoning.effort = "low"`, `temperature = 0.2`, `maxTokens = 32768`, and pinned OpenRouter endpoints (`allow_fallbacks: false`).
 
@@ -104,15 +104,17 @@ In our 90-episode prospective trial across 10 13-file Node.js ESM repositories (
    - `mistralai/mistral-5-nano`: **`3/10 -> 8/10`** (`+5 / -0`, `2.67x` pass rate) at **`0.32x` (`-67.7%`) cost/pass** (`$0.00164 -> $0.00053`) and `-15.7%` faster mean latency (`7.97s -> 6.72s`).
    - `deepseek/deepseek-v4.1-flash-1214`: **`6/10 -> 8/10`** (`+3 / -1`) at **`0.72x` (`-27.9%`) cost/pass** (`$0.00068 -> $0.00049`) and lower total spend (`$0.00406 -> $0.00390`).
    - `tencent/hy4.1-flash`: **`8/10 -> 10/10`** (`+2 / -0`, `100%` ceiling) at **`0.90x` (`-9.1%`) cost/pass** vs stock and **`0.28x` (`-71.8%`) cost/pass** vs `wider-170line-unclustered-compact`.
-2. **Active-Control Proof — Why Token Inflation Fails (`14/30` at `170` Lines vs `26/30` at `37` Lines):**
-   Widening `max_lines` by `+42%` (`120 -> 170`) without syndrome clustering spent `+15.7%` more USD, still achieved **`0/60` (`0.0%`)** Turn-1 middle-syndrome recall (`46` outer subtest failures $\times 4$ lines = `184` `primaryDiagnostics` lines `> 170`), and severely degraded `tencent/hy4.1-flash` (`8/10 -> 3/10`) by flooding Turn-1 context with `170` repetitive assertion lines lacking `src/` stack frames. By contrast, `shannon-distinct-syndrome-compact-output` achieved **`60/60` (`100%`)** Turn-1 middle recall AND preserved `src/...:line` stack frames in an average of just **`37` lines (`-69.2%` line footprint vs stock)**—eliminating the cascade of Turn-2/Turn-3 discovery test reruns needed to peel back outer bugs before discovering interior bugs.
+2. **Middle-suite visibility and test runs**
+   The wider control used 170 lines per initial report and exposed 0/60 middle-suite markers. The clustered output averaged 37.3 lines and exposed 60/60. The initial logs show test assertion locations, so these results do not establish whether the transform preserves application frames. Stock and clustered sessions each recorded 48 test runs. DeepSeek stayed at 11, Mistral went from 19 to 17 and HY4.1 Flash went from 18 to 20. The observations do not identify why a test was rerun.
 
 ## Limitations & Next Steps
 
 - **Multi-Language Stack Frame Normalization (`Pytest` / `Cargo Test` / `Go Test`):** `extractLocationKey` currently targets V8 `at fn (file:line:col)` frames and TAP/Node/Vitest/Jest failure headers (`not ok`, `✖`, `✗`, `FAIL`); adding Python `File "...", line N` and Rust/Go `--> src/...:line:col` / `foo_test.go:line:` patterns extends Pass-1 syndrome clustering across polyglot test suites inside `src/transforms/compact-output.mjs`.
-- **Single-Loss Inspection (`aquaculture-recirculating-biofilter` on `DeepSeek V4.1`):** On `aquaculture-recirculating-biofilter`, `DeepSeek V4.1` saw all `3` syndromes on Turn 1 and edited all `3` `src/` files in one batch, but left `orpMv <= MAX_SAFE_ORP_MV` instead of strict `< MAX_SAFE_ORP_MV` on `350 mV` boundary without running a final post-edit `run_tests` check before `finish`.
+- **One paired loss.** DeepSeek passed `aquaculture-recirculating-biofilter` with stock compaction and failed with clustering. The clustered session exposed both middle-suite markers, used four turns, ran the tests once and recorded zero edited files. Grading stopped at the public suites. The record cannot attribute the loss to a particular edit.
 
 ## Offline Reproduction & Verification
+
+Run the fixtures with a temporary directory outside `node_modules`. The stack filter treats frames under `node_modules` as dependency code, which can merge failures from distinct test files.
 
 ```bash
 node research/interventions/shannon-runtime-syndrome-compact-output/check.mjs

@@ -1,0 +1,46 @@
+{
+  "id": "partitions",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Metamorphic testing",
+  "mechanism": "Offer one partition probe in the optional second look when a changed loop and repeated migration of limit examples coincide with the same documented per-unit cap.",
+  "trigger": "One stable short limit option in localized help on both revisions. Look for two distinct argument lists moving to a common leading opt-in switch and an added loop with a call on a part.",
+  "hypothesis": "Requiring both observations will reduce unnecessary questions enough to beat either alone. Legitimate carried limits and indirect loops can reverse that advantage.",
+  "arms": {
+    "stock": "Use the shipped second-look prompt with no new question.",
+    "examples": "Ask after repeated example migration.",
+    "loop": "Ask after a new loop over parts.",
+    "joint": "Require both signals."
+  },
+  "primary": [
+    "stock",
+    "joint"
+  ],
+  "tasks": [
+    "output",
+    "export",
+    "audit",
+    "digest",
+    "queue",
+    "invoice",
+    "outline",
+    "gallery",
+    "index",
+    "archive",
+    "logs",
+    "catalog",
+    "trace",
+    "stream"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 1,
+  "seed": 62849,
+  "settings": "One Git checkout per scripted migration. Use the real changeSnapshot and buildSecondLookPrompt. Existing prompt and change stay fixed. Every enabled arm adds the same probe. Run only first-party operations. No model sessions, external programs under review or study time limit. Git snapshot retains its built-in command limit.",
+  "source": "Modulator 4ff7a226. Fourteen synthetic histories across eight operations, paired in shadow. Separate discovery from public sd history and two pilot operations with 1/2 stock. No previously scored work reused. SHA-256 of fixtures.mjs, policy.mjs, replay.mjs in order ba2287c7c176f1fc0dcacb12179bf434092896d9dfb2cbb6f09387eba3bc3c7c",
+  "outcome": "P for adding one question when three matches split 1+2 exceed the documented total at cap 1 or 2, or silence otherwise. Compute expected counts independently for the declared scope. Report additional mismatches on split and unsplit inputs, unlimited and sparse controls separately. An unrelated defect earns no credit.",
+  "decision": "Advance to independent incidence collection only with at least three net gains over stock, strictly more correct than examples and loop, and at most one unnecessary probe. Retire joint if it fails to beat stock. Hold otherwise.",
+  "budgetUsd": 0,
+  "limits": "Selected migrations share functions and a CLI shape. No estimate of model performance or prevalence. Score targeting only. The real Rust case was discovery and is excluded."
+}

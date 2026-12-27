@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **303** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **304** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 135 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 128 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 25 | All current verdicts are `retire` |
+| Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **468** | 82 offline · 193 decision · 162 build · 0 holdout · 31 notes |
+| **Total logged trials** | **469** | 83 offline · 193 decision · 162 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (135)
@@ -305,7 +305,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (25)
+## Retired / Negative Results (26)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -336,6 +336,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [retained-test](interventions/retained-test/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Keeping the first import and adding history found 12 edited second files in 72 fixes versus 14 for two imports. |
 | [semver-panel](interventions/semver-panel/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Preferring another location tied first distinct tests at 8/10. |
 | [shell-range-map](interventions/shell-range-map/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Recurrence added no exact anchors. |
+| [unit-scope](interventions/unit-scope/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | On 14 selected migrations across eight operations, the joint rule correctly targeted 7 histories, tying stock and moved examples. |
 
 ## Proposed & Baseline Notes (14)
 

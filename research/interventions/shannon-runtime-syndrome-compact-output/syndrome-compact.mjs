@@ -1,15 +1,8 @@
 /**
- * Zero-LLM (< 1ms) Claude E. Shannon (1948) Maximum-Entropy Distinct-Syndrome Runtime Output Compactor
- * for `src/transforms/compact-output.mjs` (lines 306-335), invoked by `shell-output-compact` in
- * `packs/universal/pack.json` (lines 197-227: `max_lines: 120, max_bytes: 8192`).
- *
- * Fixes two coupled runtime starvation bugs in `src/transforms/compact-output.mjs` (`lo++, hi--` loop):
- *   1. Middle-of-Log Distinct-Syndrome Starvation: outer-edge parameterized table failures (`01-*` & `09-*`)
- *      exhaust `linesLeft = 119` on duplicate copies of Syndrome A, completely hiding distinct Syndrome B/C
- *      sitting in middle test suites (`03-*` / `04-*`).
- *   2. Tier-2 `appStackFrames` Starvation: because `primaryDiagnostics` runs as Tier 1 ahead of
- *      `appStackFrames` (Tier 2), `>= 30` failing subtests consume 100% of `max_lines = 120` before
- *      even a single `at fn (src/...:line:col)` stack frame is kept.
+ * Trial alternative to the runtime diagnostic loop in `src/transforms/compact-output.mjs`.
+ * Repeated failures in suites 01 and 06 crowd out the markers for suites 03 and 04.
+ * Grouping by failure signature lets the compactor show the middle suites within
+ * the same budget. The initial fixtures exercise test frames only.
  */
 
 import { compactOutput } from '../../../src/transforms/compact-output.mjs';
@@ -136,7 +129,7 @@ export function compactOutputShannonSyndrome(payload = {}, params = {}) {
     return true;
   };
 
-  // Pass 1 (Distinct-Syndrome Quota): Guarantee 1 complete representative + stack frame per distinct syndrome!
+  // Pass 1 tries one representative per cluster while lines and bytes remain.
   for (const cluster of clusters.values()) {
     const rep = cluster.members[0];
     const indices = [

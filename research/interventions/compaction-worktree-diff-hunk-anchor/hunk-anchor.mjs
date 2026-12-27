@@ -1,12 +1,12 @@
 /**
- * Zero-LLM (< 3ms) Chandy-Lamport Consistent Worktree Diff-Hunk & Untracked-Export Anchor
- * upgrading `changedFiles(cwd, base = 'HEAD')` in `src/harness/compaction.mjs` (lines 96-107 & 375).
+ * Chandy-Lamport worktree diff and untracked export study. No extra model calls.
+ * Extends the output of `changedFiles` from `src/harness/compaction.mjs` in the trial arm.
  *
  * When context compaction evicts `oldText`/`newText` from `edit` calls and `content` from `write`
  * calls (`src/harness/compaction.mjs:40, 118-123`), bare `git diff --stat=120` shows only line-count
  * histograms (`src/services/foo.mjs | 18 ++++++----`) and ` src/lib/bar.mjs (new)`, hiding:
  *   1. Which methods in a partially migrated multi-method module were updated vs left untouched;
- *   2. Exact exported function signatures and returned object keys inside `(new)` untracked modules
+ *   2. Export declarations and return excerpts from untracked modules
  *      (which were created via `write` rather than `read`, and therefore never enter `#523`'s read ledger).
  */
 
@@ -53,6 +53,7 @@ function summarizeUntrackedModule(rawContent, maxLines = 14) {
       if (!t.includes('}')) inReturnObj = true;
     } else if (inReturnObj) {
       kept.push(`      ${t.slice(0, 120)}`);
+      // The scored extractor also stops at template interpolations, so later keys can be absent.
       if (t.includes('}')) inReturnObj = false;
     }
     if (kept.length >= maxLines) break;

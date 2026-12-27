@@ -1,0 +1,234 @@
+{
+  "planHash": "75f08233e9b45f460b4f8146fd0c7e5c98569f1babf573692577f3b5f37b67a6",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FPPFFPFPPFPPFF",
+      "usd": 0,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "examples",
+      "marks": "PFFPPFPPPFFPFF",
+      "usd": 0,
+      "bytes": [
+        129,
+        132,
+        128,
+        130,
+        132,
+        132,
+        129,
+        0,
+        0,
+        0,
+        132,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "loop",
+      "marks": "PFPFPFPPPPFFFP",
+      "usd": 0,
+      "bytes": [
+        129,
+        132,
+        0,
+        0,
+        132,
+        132,
+        129,
+        0,
+        0,
+        128,
+        132,
+        130,
+        0,
+        132
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "joint",
+      "marks": "PFPFPFPPPFFPFF",
+      "usd": 0,
+      "bytes": [
+        129,
+        132,
+        0,
+        0,
+        132,
+        132,
+        129,
+        0,
+        0,
+        0,
+        132,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "excess": [
+    [
+      1,
+      2
+    ],
+    [],
+    [],
+    [
+      1,
+      2
+    ],
+    [
+      2
+    ],
+    [],
+    [
+      1
+    ],
+    [],
+    [],
+    [
+      1,
+      2
+    ],
+    [],
+    [],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      2
+    ]
+  ],
+  "mismatches": [
+    5,
+    0,
+    0,
+    5,
+    1,
+    0,
+    4,
+    0,
+    0,
+    5,
+    4,
+    0,
+    5,
+    5
+  ],
+  "additionalMismatches": {
+    "output": {
+      "split": 3,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 1
+    },
+    "export": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "audit": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "digest": {
+      "split": 3,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 1
+    },
+    "queue": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "invoice": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "outline": {
+      "split": 3,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 1
+    },
+    "gallery": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "index": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "archive": {
+      "split": 3,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 1
+    },
+    "logs": {
+      "split": 4,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 4
+    },
+    "catalog": {
+      "split": 0,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 0
+    },
+    "trace": {
+      "split": 3,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 1
+    },
+    "stream": {
+      "split": 3,
+      "unsplit": 0,
+      "unlimited": 0,
+      "sparse": 1
+    }
+  },
+  "decision": "retire",
+  "finding": "On 14 selected migrations across eight operations, the joint rule correctly targeted 7 histories, tying stock and moved examples. The loop alone scored 8. Three of six joint questions identified an excess. Two healthy implementations and one different defect consumed the other three.",
+  "next": "Retire the combined trigger. Before another trial, look for independent examples with evidence of how the remaining allowance flows across parts. No model trial follows from this screen."
+}
