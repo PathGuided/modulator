@@ -1,0 +1,26 @@
+{
+  "id": "triage",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Event-triggered recording and information retrieval",
+  "mechanism": "On a truncated, failed Go JSON command retain earlier source diagnostics from explicit test failures. Show one observed test and location inside the existing preview budget. Separate availability in the artifact from visibility in the preview.",
+  "hypothesis": "More correct triage without rerunning a suite. With the same stored text a visible source lead could also reduce search turns. Repeated or misleading records could induce incorrect answers.",
+  "trigger": "A multi-file Go check fails and exceeds the shipped shell capture. A developer asks for a test and source location before rerunning.",
+  "arms": {
+    "stock": "Shipped ends and indexed preview. Required for operational cost, eventual accuracy and two evidence-present controls. Eight targets unavailable before rerun.",
+    "inline": "Supplemented artifact plus a test and source excerpt inside the original 4096-byte preview limit.",
+    "stored": "Same supplemented artifact, standard preview. Controls for access separate from explicit visibility."
+  },
+  "primary": ["stock", "inline"],
+  "tasks": ["maximum","exact","help","display","shorthand","suggestion","insensitive","deprecated","sorting","visibility"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 917203,
+  "settings": "OpenRouter only, DeepSeek pareto-inference/fp8 (Pareto Inference) and Mistral mistral/contributor (Mistral), fallbacks disabled. Both low reasoning, temperature 0, max_tokens 4096 per call, JSON actions, no session time or turn cap. Two concurrent sessions maximum with shared budget reserves. Abort on route, billing, auth or infrastructure errors. Repeated identical invalid action three times, malformed answer or native tool call is invalid. No arbitrary tool execution. Capture elapsed provider time per assignment.",
+  "budgetUsd": 0.60,
+  "source": "Reusable go-failure-history fixtures at 24caf887, public Go development revision 7e347144. The ten source changes were used for offline performance only. No prior model sessions on these reports. Clean reference, three rejected code mutants and grader mutations passed. Stock calibration 1/2 per model. Drop the parent traversal discovery, both calibration tasks, alias audit and double ends which cannot isolate visibility. Keep stock because reruns unlock accurate final answers.",
+  "outcome": "P for any correctly identified failing test, test file and exact diagnostic line without requesting a filtered replay, with that pair shown together on a line visible to the model. F for a wrong answer, unobserved guess or requesting replay. I for invalid reply. C for cutoff. Separately report eventual correctness with reruns permitted, provider costs, time, actions, and answer availability. The rerun action returns filtered full-run evidence, not a newly executed command.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1.5},
+  "decision": "Independently advance inline to a real builder study if it meets criteria, loses no eventually correct stock answer, has no cutoff, and matches or exceeds stored passes using strictly fewer total turns than stored. Hold otherwise. Retire on net quality loss versus stock. No production recommendation.",
+  "limits": "Answer availability differs deliberately. The visibility contrast holds the artifact fixed. Reused single development project, role-play JSON actions over an in-memory artifact. No actual rerun cost, native tool calling, build acceptance or natural incidence estimate."
+}

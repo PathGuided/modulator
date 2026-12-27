@@ -1,0 +1,123 @@
+{
+  "planHash": "ceb82adef9c899d9918cd1063e3b6bc430eff666fdf0dc8bf81362597f4805ff",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0024060957119999993,
+      "elapsedMs": 55075,
+      "eventual": "PP",
+      "rerun": "01",
+      "turns": [
+        1,
+        32
+      ],
+      "tokens": [
+        285028,
+        3925
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stored",
+      "marks": "PP",
+      "usd": 0.00035237016,
+      "elapsedMs": 5376,
+      "eventual": "PP",
+      "rerun": "00",
+      "turns": [
+        1,
+        4
+      ],
+      "tokens": [
+        10100,
+        334
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inline",
+      "marks": "PP",
+      "usd": 0.000237150432,
+      "elapsedMs": 5201,
+      "eventual": "PP",
+      "rerun": "00",
+      "turns": [
+        1,
+        4
+      ],
+      "tokens": [
+        9844,
+        281
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0012478520000000002,
+      "elapsedMs": 7381,
+      "eventual": "PP",
+      "rerun": "01",
+      "turns": [
+        1,
+        10
+      ],
+      "tokens": [
+        57926,
+        978
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stored",
+      "marks": "PI",
+      "usd": 0.000332646,
+      "elapsedMs": 3163,
+      "eventual": "PF",
+      "rerun": "0?",
+      "turns": [
+        1,
+        3
+      ],
+      "tokens": [
+        6763,
+        405
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inline",
+      "marks": "PP",
+      "usd": 0.000165534,
+      "elapsedMs": 1162,
+      "eventual": "PP",
+      "rerun": "00",
+      "turns": [
+        1,
+        1
+      ],
+      "tokens": [
+        3367,
+        201
+      ]
+    }
+  ],
+  "totalUsd": 0.004741648304,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock 1/2, stored 2/2, inline 2/2. The second stock assignment took 32 turns and used the filtered replay.",
+      "next": "Eligible for a separate paired decision screen."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock 1/2, stored 1/2 with one invalid native tool call, inline 2/2. No cutoffs.",
+      "next": "Eligible for a separate paired decision screen. Count native tool calls as invalid under the JSON protocol."
+    }
+  },
+  "finding": "Both routes achieved 1/2 without replay under stock and 2/2 with an inline reference. These two tasks serve only as calibration.",
+  "next": "Use disjoint mutations and score evidence shown to the model separately from eventual correctness."
+}
