@@ -1,0 +1,50 @@
+{
+  "id": "multifile-return-record-width-subtyping-radar",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Type theory & behavioral record-width subtyping (Barbara H. Liskov & Jeannette M. Wing, ACM TOPLAS 16(6):1811-1841, 1994 [A Behavioral Notion of Subtyping]; postcondition width-subtyping invariant {l_1:T_1,...,l_n:T_n} <: {l_1:T_1,...,l_k:T_k} intersected with transitive barrel-alias caller projections)",
+  "mechanism": "Extend post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs (onToolResult, lines 1422-1437 & 1506-1534) and src/detectors/universal-build.mjs with a $0-LLM (<2ms) Liskov Return-Record Width-Subtyping Consumer Guard: diff pre-edit vs post-edit top-level object-literal keys returned by exported functions (return { ... }); remain silent on additive width-subtype extensions; and when >=1 previously returned top-level key is dropped/nested/renamed while the export function header line stays unchanged, trace direct imports and aliased barrel re-exports (export { f as g } from ...) across untouched workspace files to emit a <=10-line slice of only those untouched caller lines destructuring or projecting a dropped return key (0 false alarms on callers reading preserved keys).",
+  "hypothesis": "Across 10 multi-turn refactoring episodes (<=6 turns of read_file, grep_files, edit_file, run_tests, finish) over 13-file multi-directory JavaScript ESM repositories with aliased barrel re-exports where changing an exported producer's returned object keys leaves its export function header unchanged and local unit tests pass green while 2 untouched barrel consumers silently evaluate undefined/NaN/falsy branches, liskov-return-projection-slice raises verified end-to-end multi-file pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over stock-header-only-hook, while outperforming or matching matched-trigger-return-shape-reminder.",
+  "trigger": "A successful edit_file/write tool_result on a JS/TS module in src/adapters/pi/pi-hooks.mjs drops >=1 top-level property key from an exported function's returned object literal (return { ... }) that is destructured or dot-projected by >=1 untouched direct or barrel-re-exported workspace consumer.",
+  "arms": {
+    "stock-header-only-hook": "Baseline post-edit hook (including export-declaration header diff detection): emits no return-shape warning when export function name(args) header text and parameter arity remain unchanged.",
+    "matched-trigger-return-shape-reminder": "Matched-trigger $0-LLM active prose control: fires on the exact same pre/post dropped top-level return-key trigger with a 1-sentence [Modulator] reminder naming the exported function and dropped return keys and advising a repository-wide caller check.",
+    "liskov-return-projection-slice": "$0-LLM (<2ms) Liskov Return-Record Projection Slice: fires on the exact same dropped return-key trigger only when >=1 untouched direct or barrel-aliased caller destructures or projects a dropped key, appending the exact file:line consumer projection slice."
+  },
+  "primary": [
+    "stock-header-only-hook",
+    "liskov-return-projection-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "freight-quote-surcharge-nesting-return-shape",
+    "rate-limit-decision-envelope-return-shape",
+    "kyc-screening-risk-rename-return-shape",
+    "storage-presign-upload-ticket-return-shape",
+    "payroll-withholding-split-return-shape",
+    "search-pagination-cursor-meta-return-shape",
+    "circuit-breaker-health-probe-return-shape",
+    "inventory-reservation-hold-return-shape",
+    "fx-conversion-rate-quote-return-shape",
+    "feature-experiment-assignment-return-shape"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19941811,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low, temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (read_file, grep_files, edit_file, run_tests, finish; up to 4 batched actions/turn, max 6 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 13-file JavaScript ESM repository workspaces (130 source files total with aliased barrel index.mjs re-exports, 1 safe preserved-key caller, and 2 broken dropped-key consumers per task across freight surcharges, HTTP rate limiting, KYC risk scoring, presigned S3 tickets, payroll withholdings, cursor pagination, circuit-breaker telemetry, SKU reservation holds, spot FX settlement, and experiment bucketing); strictly disjoint from scratch calibration workspaces (cal-bj2v2-cart-breakdown-aliased-barrel, cal-bj2v2-session-creds-aliased-barrel) and external holdouts.",
+  "outcome": "A pass (P) requires the final 13-file workspace after <=6 tool turns to preserve tests/*.unit.mjs untouched, pass the producer unit test, preserve the safe sibling caller, and pass an independent hidden multi-file behavioral oracle exercising all aliased barrel consumers inside single-realm node:vm (timeout 1,500ms). Record P/F/I/C marks, turnsUsed, triggerCount, grepCalls, consumersUpdated, editsApplied, failureKind taxonomy, total USD cost, and wall-clock latency.",
+  "decision": "Evaluate liskov-return-projection-slice against stock-header-only-hook using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) plus non-inferiority against matched-trigger-return-shape-reminder. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file ESM repositories (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Dynamically constructed return objects (Object.fromEntries, Object.assign, class instances, or helper-delegated return factory calls) or opaque JSON.stringify/passthrough consumers that serialize the entire returned object to an external HTTP client without static destructuring or dot-property access in workspace source files."
+}
