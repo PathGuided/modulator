@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **217** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **218** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 88 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 101 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 12 | 2 with no trials yet, 10 retrospective notes |
-| **Total logged trials** | **357** | 29 offline · 176 decision · 123 build · 0 holdout · 29 notes |
+| Proposed / baseline notes only | 13 | 2 with no trials yet, 11 retrospective notes |
+| **Total logged trials** | **358** | 29 offline · 176 decision · 123 build · 0 holdout · 30 notes |
 | **Recorded trial spend** | **$50.31** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (88)
@@ -253,7 +253,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
 | [fenwick-order-statistic-lifting](interventions/fenwick-order-statistic-lifting/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Across 30 dynamic order-statistic and prefix-inversion evaluations (M = 65,536, Q = 20,000), 1-based Fenwick BIT + O(log M) bit-lifting scored 14/30… |
 
-## Proposed & Baseline Notes (12)
+## Proposed & Baseline Notes (13)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
@@ -267,6 +267,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [repeated-and-crossover-panels](interventions/repeated-and-crossover-panels/README.md) | 1 | — | Panels for results that must stay the same and for what a failed step leaves behind — Do repeated-measures and crossover panels flag the builds a hidden grader rejects? |
 | [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
 | [session-case-control](interventions/session-case-control/README.md) | 1 | — | Predict a rejected build from how its session ran — Do features of a build session separate rejected from accepted builds? |
+| [verification-order](interventions/verification-order/README.md) | 1 | — | Can running a failing check first give the builder feedback sooner? — A faster first failure stays inside the batch |
 | [verifier-abstention](interventions/verifier-abstention/README.md) | 2 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
 | [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
 

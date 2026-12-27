@@ -3,7 +3,10 @@
 // parts of the spec or task most likely to hide a remaining defect. The builder
 // gets them as a targeted check, not as findings, and the build never waits on it.
 import { spawnSync } from 'node:child_process';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { extname, join, posix, relative, resolve, sep } from 'node:path';
 import { clipText } from '../adapters/pi/isolated-review.mjs';
+import { isTestFilePath } from '../habit-guards.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 
 // Larger specs and changes skip the second look cleanly.
@@ -12,6 +15,179 @@ export const SECOND_LOOK_TIMEOUT_MS = 180_000;
 // Marks the message in a saved session, so `continue` does not ask twice.
 export const SECOND_LOOK_MARK = '[modulator second-look]';
 const MAX_PICKS = 3;
+const CONE_MAX_LINES = 55;
+const CONE_MAX_FILES = 400;
+const CONE_MAX_FILE_BYTES = 256 * 1024;
+const CONE_SKIP_DIRS = new Set([
+  '.git', '.hg', '.svn', '.next', '.nuxt', '.cache', '.turbo', '.venv', 'venv',
+  'node_modules', '_build', 'deps', 'dist', 'build', 'target', 'coverage', 'vendor', '__pycache__',
+]);
+const RE_CONE_SOURCE = /\.(?:[cm]?[jt]sx?|exs?|py|go|rs)$/i;
+const CONE_KEYWORDS = new Set([
+  'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'throw', 'try', 'catch',
+  'const', 'let', 'var', 'function', 'class', 'new', 'typeof', 'instanceof', 'require', 'module', 'exports',
+]);
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function collectConeFiles(cwd) {
+  const root = resolve(cwd);
+  const files = [];
+  const queue = [root];
+  while (queue.length > 0 && files.length < CONE_MAX_FILES) {
+    const dir = queue.shift();
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    const subdirs = [];
+    for (const entry of entries) {
+      if (files.length >= CONE_MAX_FILES) break;
+      if (entry.name.startsWith('.')) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!CONE_SKIP_DIRS.has(entry.name)) subdirs.push(full);
+      } else if (entry.isFile() && RE_CONE_SOURCE.test(entry.name)) {
+        const rel = relative(root, full).split(sep).join('/');
+        if (isTestFilePath(rel)) continue;
+        try {
+          if (lstatSync(full).size <= CONE_MAX_FILE_BYTES) files.push({ rel, full });
+        } catch {
+          // skip unreadable
+        }
+      }
+    }
+    queue.push(...subdirs);
+  }
+  return files;
+}
+
+function changedSourcePathsFromDiff(diff) {
+  const paths = new Set();
+  for (const m of String(diff ?? '').matchAll(/^diff --git a\/(.+?) b\/(.+?)$/gm)) {
+    const candidate = m[2].replace(/^"|"$/g, '');
+    if (RE_CONE_SOURCE.test(candidate) && !isTestFilePath(candidate)) {
+      paths.add(candidate);
+    }
+  }
+  return [...paths].sort();
+}
+
+/**
+ * Extract a bounded, deterministic 1-hop interface slice (`<= maxLines`) for a
+ * tool-less second look: untouched workspace callers of modified exports and
+ * signatures/returns of untouched local dependencies imported by modified files.
+ */
+export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = {}) {
+  if (!cwd || typeof diff !== 'string' || !diff.trim() || maxLines <= 0) return '';
+  const changedPaths = changedSourcePathsFromDiff(diff);
+  if (!changedPaths.length) return '';
+
+  const allFiles = collectConeFiles(cwd);
+  const fileMap = new Map();
+  for (const { rel, full } of allFiles) {
+    try {
+      fileMap.set(rel, readFileSync(full, 'utf8'));
+    } catch {
+      // skip unreadable
+    }
+  }
+
+  const changedSet = new Set(changedPaths);
+  const exportedSymbols = new Set();
+  const importedFiles = new Set();
+
+  for (const rel of changedPaths) {
+    const src = fileMap.get(rel);
+    if (!src) continue;
+    const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+    const ext = extname(rel).toLowerCase();
+
+    if (/\.[cm]?[jt]sx?$/.test(ext)) {
+      for (const m of src.matchAll(/module\.exports\s*=\s*\{([^}]+)\}/g)) {
+        for (const tok of m[1].split(',')) {
+          const sym = tok.split(':')[0].trim();
+          if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym) && !CONE_KEYWORDS.has(sym)) exportedSymbols.add(sym);
+        }
+      }
+      for (const m of src.matchAll(/exports\.([A-Za-z_$][A-Za-z0-9_$]*)\s*=/g)) {
+        if (!CONE_KEYWORDS.has(m[1])) exportedSymbols.add(m[1]);
+      }
+      for (const m of src.matchAll(/^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\b/gm)) {
+        if (!CONE_KEYWORDS.has(m[1])) exportedSymbols.add(m[1]);
+      }
+      for (const m of src.matchAll(/(?:require\(\s*|from\s+)['"](\.[^'"]+)['"]/g)) {
+        const cand = posix.normalize(dir ? `${dir}/${m[1]}` : m[1]);
+        const probes = [cand, `${cand}.js`, `${cand}.mjs`, `${cand}.cjs`, `${cand}.ts`, `${cand}.tsx`, `${cand}/index.js`, `${cand}/index.mjs`, `${cand}/index.ts`];
+        const hit = probes.find((p) => fileMap.has(p));
+        if (hit) importedFiles.add(hit);
+      }
+    } else if (ext === '.ex') {
+      for (const m of src.matchAll(/^\s*def\s+([a-z_][A-Za-z0-9_?!]*)\s*(?:\(|do\b|,)/gm)) {
+        if (m[1].length >= 3) exportedSymbols.add(m[1]);
+      }
+    } else if (ext === '.py') {
+      for (const m of src.matchAll(/^(?:async\s+)?(?:def|class)\s+([A-Za-z][A-Za-z0-9_]*)\b/gm)) {
+        if (m[1].length >= 3) exportedSymbols.add(m[1]);
+      }
+    } else if (ext === '.go') {
+      for (const m of src.matchAll(/^func\s+(?:\([^)]*\)\s*)?([A-Z][A-Za-z0-9_]*)\s*\(/gm)) {
+        exportedSymbols.add(m[1]);
+      }
+    } else if (ext === '.rs') {
+      for (const m of src.matchAll(/^\s*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\b/gm)) {
+        if (m[1].length >= 3) exportedSymbols.add(m[1]);
+      }
+    }
+  }
+
+  const outLines = [];
+  const symPatterns = [...exportedSymbols].slice(0, 30).map((sym) => new RegExp(`\\b${escapeRegExp(sym)}\\b`));
+
+  // 1. Untouched sibling callers/consumers referencing modified exports
+  if (symPatterns.length > 0) {
+    for (const [rel, src] of fileMap.entries()) {
+      if (changedSet.has(rel) || outLines.length >= maxLines) continue;
+      const lines = src.split(/\r?\n/);
+      const hitIndices = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        if (symPatterns.some((rx) => rx.test(lines[i]))) hitIndices.push(i);
+      }
+      if (!hitIndices.length) continue;
+      const snippetSet = new Set();
+      for (const idx of hitIndices) {
+        for (let k = Math.max(0, idx - 1); k <= Math.min(lines.length - 1, idx + 4); k += 1) snippetSet.add(k);
+      }
+      const ordered = [...snippetSet].sort((a, b) => a - b).slice(0, 14);
+      outLines.push(`// Untouched workspace caller/consumer: ${rel}`);
+      for (const k of ordered) outLines.push(`  L${k + 1}: ${lines[k].slice(0, 140)}`);
+    }
+  }
+
+  // 2. Untouched imported dependency headers & returns
+  for (const depPath of [...importedFiles].sort()) {
+    if (changedSet.has(depPath) || outLines.length >= maxLines) continue;
+    const depLines = (fileMap.get(depPath) || '').split(/\r?\n/);
+    const sigLines = [];
+    for (let i = 0; i < depLines.length; i += 1) {
+      const t = depLines[i].trim();
+      if (/^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+|^(?:export\s+)?class\s+|^return\s+|^module\.exports\s*=/.test(t)) {
+        sigLines.push(`  L${i + 1}: ${t.slice(0, 140)}`);
+      }
+    }
+    if (sigLines.length) {
+      outLines.push(`// Untouched imported dependency: ${depPath}`);
+      outLines.push(...sigLines.slice(0, 6));
+    }
+  }
+
+  return outLines.slice(0, maxLines).join('\n');
+}
 
 /** Headings a second look may choose from: numbered ones when the spec has at least three. */
 export function specSections(markdown) {
@@ -36,22 +212,27 @@ export function specSections(markdown) {
  * headings is a spec, and the model names sections. Any other task is checked by
  * its requirements. Returns null for an empty change or one over the size limit.
  */
-export function buildSecondLookPrompt({ task, diff }) {
+export function buildSecondLookPrompt({ task, diff, interfaceCone = '' }) {
   if (typeof diff !== 'string' || !diff.trim()) return null;
   task = typeof task === 'string' ? task : '';
-  if (task.length + diff.length > SECOND_LOOK_MAX_CHARS) return null;
+  const cone = typeof interfaceCone === 'string' ? interfaceCone.trim() : '';
+  if (task.length + diff.length + cone.length > SECOND_LOOK_MAX_CHARS) return null;
+  const coneNote = cone
+    ? ' A deterministic 1-hop `<interface_cone>` slice of untouched callers and imported helpers is included after `<change>`; audit `<change>` against both the rules and those caller/dependency contracts.'
+    : '';
   const sections = specSections(task);
   if (sections.length >= 3) {
     return {
       mode: 'sections',
       prompt: [
-        "Below are a specification and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.",
+        `Below are a specification and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.${coneNote}`,
         'You have no tools and cannot open files. Everything you need is below, so answer in this one reply.',
-        'Choose the 3 sections of the specification whose rules this change most likely still breaks. Read the code carefully against the rules, including exact values, error paths, and how rules combine. Do not choose a section only because it is long or important. Copy each title exactly from this list:',
+        'Choose 0 to 3 sections of the specification whose rules this change clearly still breaks. Read the code carefully against the rules, including exact values, error paths, caller/dependency contracts, and how rules combine. Do not choose a section only because it is long or important. If no rule violation is evidenced by the code below, abstain with {"sections":[]} rather than guessing. Copy each title exactly from this list:',
         sections.map(section => `- ${section}`).join('\n'),
-        'Reply with JSON only, most likely first: {"sections":[{"title":"...","rule":"the rule most likely broken","why":"what in the code may break it"}]}',
+        'Reply with JSON only, most likely first: {"sections":[{"title":"...","rule":"the rule most likely broken","why":"what in the code may break it"}]} or {"sections":[]}',
         task,
         `<change>\n${diff}\n</change>`,
+        cone ? `<interface_cone>\n${cone}\n</interface_cone>` : '',
         'Now reply once with the JSON described at the top, and nothing after it.',
       ].filter(Boolean).join('\n\n'),
     };
@@ -59,14 +240,15 @@ export function buildSecondLookPrompt({ task, diff }) {
   return {
     mode: 'requirements',
     prompt: [
-      "Below are a task and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.",
+      `Below are a task and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.${coneNote}`,
       'You have no tools and cannot open files. Everything you need is below, so answer in this one reply.',
-      'Choose the 1 to 3 requirements or behaviors in the task that this change most likely still breaks. Read the code carefully against the task, including exact values, error paths, and how requirements combine. Do not choose a requirement only because it is long or important. Quote each requirement from the task as closely as you can.',
-      'Reply with JSON only, most likely first: {"requirements":[{"requirement":"...","why":"what in the code may break it"}]}',
+      'Choose 0 to 3 requirements or behaviors in the task that this change clearly still breaks. Read the code carefully against the task, including exact values, error paths, caller/dependency contracts, and how requirements combine. Do not choose a requirement only because it is long or important. If no requirement violation is evidenced by the code below, abstain with {"requirements":[]} rather than guessing. Quote each requirement from the task as closely as you can.',
+      'Reply with JSON only, most likely first: {"requirements":[{"requirement":"...","why":"what in the code may break it"}]} or {"requirements":[]}',
       `<task>\n${task}\n</task>`,
       `<change>\n${diff}\n</change>`,
+      cone ? `<interface_cone>\n${cone}\n</interface_cone>` : '',
       'Now reply once with the JSON described at the top, and nothing after it.',
-    ].join('\n\n'),
+    ].filter(Boolean).join('\n\n'),
   };
 }
 
@@ -92,7 +274,7 @@ const FIELDS = {
   requirements: { key: 'requirements', fields: { requirement: 600, why: 1200 } },
 };
 
-/** Return up to three valid picks from a tool-less assistant reply, or null. */
+/** Return 0 to 3 valid picks from a tool-less assistant reply (`[]` for explicit abstention), or null. */
 export function parseSecondLookPicks(message, mode) {
   const shape = FIELDS[mode];
   if (!shape || message?.role !== 'assistant' || message.stopReason !== 'stop' || !Array.isArray(message.content)) return null;
@@ -104,6 +286,7 @@ export function parseSecondLookPicks(message, mode) {
     return null;
   }
   if (!Array.isArray(picks)) return null;
+  if (picks.length === 0) return [];
   const names = Object.keys(shape.fields);
   const valid = picks
     .filter(pick => names.every(name => typeof pick?.[name] === 'string' && pick[name].trim()))
@@ -181,7 +364,9 @@ export async function runSecondLook({ secondLook, task, cwd, spend, signal, rema
   let request;
   try {
     const maxChars = SECOND_LOOK_MAX_CHARS - (typeof task === 'string' ? task.length : 0);
-    request = buildSecondLookPrompt({ task, diff: changeSnapshot(cwd, { maxChars, deadline }) });
+    const diff = changeSnapshot(cwd, { maxChars, deadline });
+    const interfaceCone = extractInterfaceCone(cwd, diff);
+    request = buildSecondLookPrompt({ task, diff, interfaceCone });
   } catch (error) {
     return done('skipped', { reason: `The change could not be read: ${error.message}` });
   }
@@ -221,7 +406,8 @@ export async function runSecondLook({ secondLook, task, cwd, spend, signal, rema
     return done('skipped', { reason: `The second look reached the spending limit of $${spend.limit.toFixed(2)}.` });
   }
   const picks = parseSecondLookPicks(reply, request.mode);
-  if (!picks) return done('failed', { error: `The second look named no ${request.mode}.` });
+  if (picks === null) return done('failed', { error: `The second look named no ${request.mode}.` });
+  if (picks.length === 0) return done('abstained', { picks: [] });
   const message = formatSecondLookMessage({ model: secondLook.model, mode: request.mode, picks });
   return { ...done('delivered', { picks }), message };
 }

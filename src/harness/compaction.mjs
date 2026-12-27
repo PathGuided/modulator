@@ -18,6 +18,15 @@ const SHORT_OUTPUT = 500;
 const THOUGHT_END = 300; // Long thoughts end with what the agent decided.
 const COMMAND = 400;
 const MAX_FILES = 60;
+const LEDGER_MAX_CHARS = 6000;
+const LEDGER_LINES_PER_FILE = 8;
+const LEDGER_MAX_ATTEMPTS = 6;
+
+const RE_SYMBOL_SLICE =
+  /^(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function|class)\s+|^(?:export\s+)?const\s+[A-Za-z0-9_$]+\s*=|^if\s*\(|^return\s+|^throw\s+|^module\.exports\s*=|^(?:defmodule|defp?|defmacro)\s+|^(?:async\s+)?def\s+|^func\s+|^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:fn|struct|enum|trait)\s+/;
+const RE_DOC_SLICE = /^#{2,3}\s+|^\s*(?:[-*]|\d+\.)\s+.*`[^`]+`/;
+const RE_FAIL_ASSERTION =
+  /^(?:FAIL\b|✗\b|×\b|✖\b|not ok\s+\d+|---\s+FAIL:|\s*(?:AssertionError|Error|RuntimeError|TypeError|ReferenceError|SyntaxError|CompileError|MatchError|UndefinedFunctionError):)/;
 
 const MARK = '[harness] Older steps of this conversation were shortened';
 const LEFT_OUT = /The oldest (\d+) steps were left out/;
@@ -165,6 +174,99 @@ function cutResults(messages, max) {
     : { ...message, content: message.content.map(cut) });
 }
 
+function clipWellFormed(text, max) {
+  return text.length <= max ? text : text.slice(0, max).toWellFormed();
+}
+
+function firstEditPreview(input = {}) {
+  const pair = Array.isArray(input.edits) && input.edits[0] && typeof input.edits[0] === 'object'
+    ? input.edits[0]
+    : input;
+  const oldLine = String(pair.oldText ?? pair.target ?? '').trim().split(/\r?\n/)[0] ?? '';
+  const newLine = String(pair.newText ?? pair.replacement ?? '').trim().split(/\r?\n/)[0] ?? '';
+  if (!oldLine && !newLine) return '';
+  return ` (- \`${clipWellFormed(oldLine, 60)}\` -> + \`${clipWellFormed(newLine, 60)}\`)`;
+}
+
+/**
+ * Deterministic $0-LLM ledger distilled purely from evicted messages:
+ *  1. Comment-stripped symbol/guard/return slices from evicted long `read` results (`> SHORT_OUTPUT`).
+ *  2. Failed repair attempts pairing evicted `edit`/`write` calls with subsequent failing shell checks.
+ * Returns empty string when neither signal is present so short sessions pay zero overhead.
+ */
+export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CHARS } = {}) {
+  if (!Array.isArray(evictedMessages) || evictedMessages.length === 0 || maxChars <= 0) return '';
+  const resultsById = new Map();
+  for (const m of evictedMessages) {
+    if (m?.role === 'toolResult') resultsById.set(m.toolCallId, m);
+  }
+
+  const latestSliceByPath = new Map();
+  const pendingEdits = [];
+  const tabuLines = [];
+  let attemptNum = 0;
+
+  for (const m of evictedMessages) {
+    if (m?.role !== 'assistant' || isRecord(m)) continue;
+    for (const block of blocksOf(m)) {
+      if (block?.type !== 'toolCall') continue;
+      const res = resultsById.get(block.id);
+      const outText = (res && blocksOf(res)[0]?.text) ?? '';
+      const name = block.name;
+      const input = block.arguments ?? {};
+
+      if ((name === 'read' || name === 'read_file') && !res?.isError && typeof input.path === 'string' && outText.length > SHORT_OUTPUT) {
+        const path = clipWellFormed(input.path, 200);
+        const isMd = /\.md$/i.test(path);
+        const matcher = isMd ? RE_DOC_SLICE : RE_SYMBOL_SLICE;
+        const kept = [];
+        for (const rawLine of outText.split(/\r?\n/)) {
+          const t = rawLine.trim();
+          if (!t || t.startsWith('//') || t.startsWith('/*') || t === '}' || t === '};') continue;
+          if (!isMd && t.startsWith('*')) continue;
+          if (matcher.test(t)) {
+            kept.push(`  ${clipWellFormed(t, 120)}`);
+            if (kept.length >= LEDGER_LINES_PER_FILE) break;
+          }
+        }
+        if (kept.length) latestSliceByPath.set(path, `${path}:\n${kept.join('\n')}`);
+      } else if ((name === 'edit' || name === 'edit_file' || name === 'write') && !res?.isError && typeof input.path === 'string') {
+        pendingEdits.push(`${clipWellFormed(input.path, 120)}${name === 'write' ? ' (write)' : firstEditPreview(input)}`);
+      } else if (name === 'bash' || name === 'run_tests') {
+        const exitCode = res?.details?.exitCode;
+        const failed = (Number.isInteger(exitCode) && exitCode !== 0) || Boolean(res?.isError);
+        if (failed && pendingEdits.length > 0) {
+          attemptNum += 1;
+          const fails = outText
+            .split(/\r?\n/)
+            .filter((line) => RE_FAIL_ASSERTION.test(line))
+            .slice(0, 4)
+            .map((line) => clipWellFormed(line.trim(), 120))
+            .join(' | ');
+          const editsSummary = pendingEdits.slice(0, 4).join('; ');
+          tabuLines.push(`- Attempt #${attemptNum}: edited ${editsSummary} => FAILED: ${fails || `exit code ${exitCode ?? 1}`}`);
+          pendingEdits.length = 0;
+        } else if (exitCode === 0 && !res?.isError) {
+          pendingEdits.length = 0;
+        }
+      }
+    }
+  }
+
+  const symbolBlocks = [...latestSliceByPath.values()];
+  const recentTabu = tabuLines.slice(-LEDGER_MAX_ATTEMPTS);
+  if (symbolBlocks.length === 0 && recentTabu.length === 0) return '';
+
+  const sections = ['[harness] Deterministic symbol & failed-attempt ledger from shortened steps:'];
+  if (symbolBlocks.length) {
+    sections.push(`Evicted read symbol/guard slices:\n${symbolBlocks.join('\n')}`);
+  }
+  if (recentTabu.length) {
+    sections.push(`Falsified prior repair attempts (avoid repeating these edits without addressing the failing assertions):\n${recentTabu.join('\n')}`);
+  }
+  return clipWellFormed(sections.join('\n\n'), maxChars);
+}
+
 /**
  * Shorten `messages`, or return null when nothing can go.
  *
@@ -185,6 +287,8 @@ export function compact(messages, { window, role = 'build', note = '', changed =
   if (old.every(isRecord) && !shortened) return null;
 
   const all = stepsOf(old, reminders);
+  const ledger = extractEvictedLedger(old, { maxChars: Math.min(LEDGER_MAX_CHARS, Math.floor(chars * RECORD_MAX * 0.35)) });
+  if (ledger) all.push(ledger);
   if (note.trim()) all.push(`[you] Note before the steps above were shortened:\n${note.trim()}`);
   const steps = leaveOutOldest(all, chars * RECORD_MAX);
   const earlier = Number(old.filter(isRecord).map(message => blocksOf(message)[0].text.match(LEFT_OUT)?.[1])[0] ?? 0);
