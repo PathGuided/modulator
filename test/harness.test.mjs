@@ -381,9 +381,13 @@ test('a committed change must be uncommitted so it can be reviewed', async t => 
 });
 
 test('self-reviews count toward the spending limit', async t => {
+  const repo = setup(t);
   const { complete } = scripted([fix('+'), text('Done.'), bash('git diff HEAD')], 0.4);
-  const result = await build(setup(t), complete);
+  const result = await build(repo, complete);
   assert.equal(result.outcome, 'out-of-budget');
+  const saved = readSession(sessionFile(repo), PI_TOOLS);
+  assert.equal(saved.messages.at(-1).role, 'toolResult', 'an unfinished review has no repair prompt');
+  assert.ok(!saved.events.some(event => event.review_result));
 });
 
 test('the time limit stops a running command', async t => {
@@ -931,6 +935,31 @@ test('a continued session keeps its review count and open findings', async t => 
   assert.equal(result.findings[0].summary, 'multiplies');
   assert.equal(steps.length, 1, 'no second review was paid for');
 });
+
+for (const [limit, passes] of [[0.75, 2], [0.60, 1]]) {
+  test(`a completed rejection survives a spending stop at $${limit}`, async t => {
+    const repo = setup(t);
+    configure(repo, { budgets: { retries: { max_review_passes_per_session: passes } } });
+    const first = scripted([fix('*'), text('Done.'), text(REJECT)], 0.25);
+    const stopped = await build(repo, first.complete, { spend: { usd: 0, limit } });
+    assert.equal(stopped.outcome, 'out-of-budget');
+    assert.equal(first.contexts.length, 3, 'no repair request after reaching the limit');
+
+    const repair = scripted([fix('+'), text('Fixed.')]);
+    const reviewer = scripted([text(PASS)]);
+    const result = await resume(repo, reviewer.complete, { repairComplete: repair.complete });
+    assert.equal(repair.contexts.length, 2, 'continue uses the repair policy');
+    assert.match(repair.contexts[0].messages.at(-1).content, /multiplies/);
+    assert.equal(reviewer.contexts.length, passes - 1, 'the completed review consumed one pass');
+    if (passes === 1) {
+      assert.equal(result.outcome, 'blocked');
+      assert.match(result.reason, /limit on automatic reviews/);
+    } else {
+      assert.equal(result.outcome, 'finished', result.reason);
+      assert.equal(result.reviewed, true);
+    }
+  });
+}
 
 test('a follow-up without changes does not need another review', async t => {
   const repo = setup(t);

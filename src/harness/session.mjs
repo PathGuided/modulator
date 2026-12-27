@@ -410,12 +410,18 @@ export async function runSession({
     }
     if (signal.aborted) return null;
     if (attempt.refused) {
-      if (spend.usd >= spend.limit) return null;
+      const reason = attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason;
+      if (spend.usd >= spend.limit) {
+        // A completed review answered this report. Without its repair prompt,
+        // saveSession drops the report and continue loses the verdict with it.
+        if (attempt.reviewResult?.verdict === 'needs-fix') say(reason);
+        return null;
+      }
       if (attempt.reviewBlocked || (attempt.reviewResult && !['pass', 'needs-fix'].includes(attempt.reviewResult.verdict))) {
         return end('blocked', { reason: `Self-review did not complete: ${attempt.reviewResult?.error ?? attempt.reason}` });
       }
       if (attempt.stopped) return end('blocked', { reason: attempt.reason, findings: lastReview.findings });
-      return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
+      return refuse(reason);
     }
     const skipped = attempt.reviewSkipReason ? ` Self-review skipped: ${attempt.reviewSkipReason}.` : '';
     const gates = openGates();
