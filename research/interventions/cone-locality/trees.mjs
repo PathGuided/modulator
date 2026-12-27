@@ -18,6 +18,18 @@ const order = (a, b) => hash(JSON.stringify(a)).localeCompare(hash(JSON.stringif
 export function sample(project, run) {
   const [revision, scope] = trees[project];
   const cwd = project === 'modulator' ? import.meta.dirname : join(process.env.REPOS, project);
+  return snapshot(cwd, revision, (root, files) => {
+    const all = callers(root, files.map(f => f.path), scope);
+    const chosen = new Map();
+    for (const row of all.sort(order)) if (!chosen.has(row.producer)) chosen.set(row.producer, row);
+    const targets = [...chosen.keys()].filter(p => p !== 'src/adapters/pi/observations.mjs').sort(order).slice(0, 60).map(p => chosen.get(p));
+    const meta = { files: files.length, calls: all.length, producers: chosen.size,
+      sample: targets.length, digest: hash(JSON.stringify(targets)) };
+    return run(root, targets, meta);
+  });
+}
+
+export function snapshot(cwd, revision, run) {
   const git = (args, input) => execFileSync('git', args, { cwd, input, maxBuffer: 128 * 1024 * 1024 });
   const files = [];
   for (const item of git(['ls-tree', '-rlz', '--full-tree', revision]).toString().split('\0')) {
@@ -41,13 +53,7 @@ export function sample(project, run) {
       at = end + 2 + length;
     }
     assert.equal(data.length, at);
-    const all = callers(root, files.map(f => f.path), scope);
-    const chosen = new Map();
-    for (const row of all.sort(order)) if (!chosen.has(row.producer)) chosen.set(row.producer, row);
-    const targets = [...chosen.keys()].filter(p => p !== 'src/adapters/pi/observations.mjs').sort(order).slice(0, 60).map(p => chosen.get(p));
-    const meta = { files: files.length, calls: all.length, producers: chosen.size,
-      sample: targets.length, digest: hash(JSON.stringify(targets)) };
-    return run(root, targets, meta);
+    return run(root, files);
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
