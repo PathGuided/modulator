@@ -1,0 +1,122 @@
+{
+  "planHash": "fb356b84828cd4cef72038094db5702e3508d4a43aaf0fd6cb244d617dda9eaa",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPFFFFFPFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "invalidated",
+      "marks": "PPPPFFPPPPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "version",
+      "marks": "PPPPPPPPPPFP",
+      "usd": 0
+    }
+  ],
+  "excerpts": {
+    "unrelated": {
+      "stock": "quota20 units",
+      "invalidated": "quota20 units",
+      "version": "quota20 units"
+    },
+    "failed": {
+      "stock": "quota20 units",
+      "invalidated": "quota20 units",
+      "version": "quota20 units"
+    },
+    "edit": {
+      "stock": "quota20 units",
+      "invalidated": "units",
+      "version": "units"
+    },
+    "rewrite": {
+      "stock": "quota20 units",
+      "invalidated": "units",
+      "version": "units"
+    },
+    "move": {
+      "stock": "quota20 units",
+      "invalidated": "quota20 units",
+      "version": "units"
+    },
+    "regenerate": {
+      "stock": "quota20 units",
+      "invalidated": "quota20 units",
+      "version": "units"
+    },
+    "short": {
+      "stock": "quota20 units",
+      "invalidated": "units",
+      "version": "units"
+    },
+    "long": {
+      "stock": "quota25 units",
+      "invalidated": "quota25 units",
+      "version": "quota25 units"
+    },
+    "twice-edit": {
+      "stock": "quota20 units",
+      "invalidated": "units",
+      "version": "units"
+    },
+    "twice-long": {
+      "stock": "quota20 units quota25",
+      "invalidated": "units quota25",
+      "version": "units quota25"
+    },
+    "comment": {
+      "stock": "quota20 units",
+      "invalidated": "units",
+      "version": "units"
+    },
+    "restore": {
+      "stock": "quota20 units",
+      "invalidated": "units",
+      "version": "quota20 units"
+    }
+  },
+  "comparisons": [
+    {
+      "arm": "invalidated",
+      "gains": [
+        "edit",
+        "rewrite",
+        "short",
+        "twice-edit",
+        "twice-long"
+      ],
+      "losses": [
+        "comment",
+        "restore"
+      ],
+      "decision": "hold"
+    },
+    {
+      "arm": "version",
+      "gains": [
+        "edit",
+        "rewrite",
+        "move",
+        "regenerate",
+        "short",
+        "twice-edit",
+        "twice-long"
+      ],
+      "losses": [
+        "comment"
+      ],
+      "decision": "hold"
+    }
+  ],
+  "decision": "hold",
+  "finding": "Stock retained obsolete guard excerpts in 7 of 12 stress traces, including two limits after a second compaction and full reread. Event invalidation fixed five and lost two. Version validation fixed seven but discarded an unchanged guard after a comment edit. Hold both.",
+  "next": "Compare per-excerpt revalidation with whole-file validation on shifted, repeated and partially read functions. Preserve provenance across compactions and measure extra reads before considering a builder trial."
+}

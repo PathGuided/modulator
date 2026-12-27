@@ -305,3 +305,30 @@ test('compaction retains evicted read symbol slices and failed repair attempts w
   assert.match(record, /Attempt #1: edited src\/pricing\.mjs/);
   assert.doesNotMatch(record, /padding comment line/);
 });
+
+test('compaction ledger ignores grep/cat inspections and preserves pending edits until a real check runs', () => {
+  const editCall = { type: 'toolCall', id: 'e1', name: 'edit', arguments: { path: 'src/policy.mjs', oldText: 'x < cap', newText: 'x <= cap' } };
+  const grepMiss = { type: 'toolCall', id: 'g1', name: 'bash', arguments: { command: 'grep unused src/policy.mjs' } };
+  const catCheck = { type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'cat src/policy.mjs' } };
+  const testFail = { type: 'toolCall', id: 't1', name: 'bash', arguments: { command: 'node --test check.test.mjs' } };
+
+  // 1. A grep exit-1 miss after an edit must not fabricate a failed repair attempt.
+  const searchOnly = [
+    { role: 'assistant', content: [editCall] },
+    { role: 'toolResult', toolCallId: 'e1', toolName: 'edit', content: [text('ok')], isError: false },
+    { role: 'assistant', content: [grepMiss] },
+    { role: 'toolResult', toolCallId: 'g1', toolName: 'bash', content: [text('(no output)')], isError: true, details: { exitCode: 1 } },
+  ];
+  assert.equal(extractEvictedLedger(searchOnly), '');
+
+  // 2. Harmless cat/grep between edit and failing node --test still pairs the edit with the failing test.
+  const bridged = [
+    ...searchOnly,
+    { role: 'assistant', content: [catCheck] },
+    { role: 'toolResult', toolCallId: 'c1', toolName: 'bash', content: [text('export const allow = (x, cap) => x <= cap;')], isError: false, details: { exitCode: 0 } },
+    { role: 'assistant', content: [testFail] },
+    { role: 'toolResult', toolCallId: 't1', toolName: 'bash', content: [text('not ok 1 - admits exact capacity\nAssertionError: expected true')], isError: true, details: { exitCode: 1 } },
+  ];
+  const ledger = extractEvictedLedger(bridged);
+  assert.match(ledger, /Attempt #1: edited src\/policy\.mjs.*admits exact capacity/);
+});

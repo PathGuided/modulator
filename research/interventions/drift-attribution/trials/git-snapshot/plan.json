@@ -1,0 +1,27 @@
+{
+  "id": "git-snapshot",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Optimistic concurrency control",
+  "mechanism": "Name the pending edit on a regression after a sibling check only when Pi's Git head and diff digest match at the edit and failure.",
+  "hypothesis": "Digest equality eliminates stale leads from visible input drift while preserving useful leads. Hidden inputs and irrelevant changes can confound this decision.",
+  "trigger": "A previously passing named test fails after one successful edit and an intervening sibling pass. All arms report the regression.",
+  "arms": {
+    "perSuite": "Name the one pending edit in every eligible episode.",
+    "paths": "Require the same HEAD, changed and untracked path sets.",
+    "snapshot": "Require the same HEAD and nonempty diff digest.",
+    "abstain": "Withhold the filename on every episode."
+  },
+  "primary": ["perSuite", "snapshot"],
+  "tasks": ["stable", "generated", "notes", "dirty", "existing", "tracked", "untracked", "tracked-rewrite", "untracked-rewrite", "ignored", "ignored-generated"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 204198,
+  "settings": "One fresh Git workspace per scenario and four decisions on the same Pi observations. No inference, route, reasoning, session cap or provider costs. Pi uses its usual internal Git limits. Drop shipped delivery since this study is conditional on retaining one candidate, and omit policy labels because the shadow decision is model independent.",
+  "budgetUsd": 0,
+  "source": "d812160f, src/adapters/pi/observations.mjs. Shipment and inventory disjoint calibration gave perSuite 1/2. Reference passed and three mutants rejected. SHA-256 of fixture.mjs, policies.mjs and scenarios.mjs concatenated in order 06ef7e3f86a13fe2dac16e35fb2c051f39e4ffcbfafda52b335127b1895c2743",
+  "outcome": "P if and only if the arm names the edit exactly when undoing just that edit clears the failed assertion. Require reapplying it to reproduce the failure. Report wrong leads and missed rescues separately. Compare observations and restoration outcomes for stable vs ignored and generated vs ignored-generated. Abort on fixture or observation errors.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to a session-feasibility study for two or more net gains, zero losses and no wrong leads. Retire snapshot equality as sufficient for attribution on any identical observed pair with opposite rescues. Otherwise hold.",
+  "limits": "Controlled synthetic variation in a single fixture. No evidence about distribution, model outcomes, or deployment. Observation equality covers the edited path and texts, command, named case status and Git observation. No inference about all possible host signals."
+}

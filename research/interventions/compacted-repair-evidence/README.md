@@ -2,7 +2,7 @@
 
 ## Failure and evidence
 
-The [original compaction study](../compaction-symbol-tabu-ledger/README.md) exercised two failing tests after edits. In `src/harness/compaction.mjs`, `extractEvictedLedger` consumes pending edits on **every** shell success and labels them falsified on **every** nonzero exit. A successful file inspection can erase the link to the next failing test. A grep that correctly finds nothing can instead discredit a good edit. The [interleaved Pi checks](../interleaved-checks/README.md) expose a related problem at a different point. Here the recipient is a harness builder resuming from an overflow.
+The [original compaction study](../compaction-symbol-tabu-ledger/README.md) exercised two failing tests after edits. At `e8166656`, `extractEvictedLedger` in `src/harness/compaction.mjs` consumed pending edits on **every** shell success and labeled them falsified on **every** nonzero exit. A successful file inspection could erase the link to the next failing test. A grep that correctly found nothing could instead discredit a good edit. The [interleaved Pi checks](../interleaved-checks/README.md) expose a related problem at a different point. Here the recipient is a harness builder resuming from an overflow.
 
 ## Mechanism and transfer gate
 
@@ -36,7 +36,7 @@ These are 12 scripted command histories on one project. The score concerns only 
 
 ## Reproduce
 
-Use Node 24.9.0, Bash and the repository dependencies. From the repository root run
+Use Node 24.9.0, Bash, the repository dependencies and a Git checkout containing `e8166656`. The replay reads that revision’s compactor for all four policies because the current harness already skips read-only inspections. From the repository root run
 
 ```sh
 node research/interventions/compacted-repair-evidence/check.mjs
