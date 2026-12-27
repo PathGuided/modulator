@@ -1,0 +1,24 @@
+{
+  "id": "paired-commands",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Database composite keys and test identification",
+  "mechanism": "Scope the failed-attempt ledger's passed cases and repeated failure signatures by testCheckKey(command) in addition to case name.",
+  "hypothesis": "Command scope prevents false alerts across sibling packages but can miss genuine warnings after a change in invocation.",
+  "trigger": "In an active Pi build, an edited implementation fails a named test after an earlier passing run or edited failure.",
+  "arms": {
+    "stock": "Record the delivered Pi ledger reminder for the two check events.",
+    "scoped": "Apply the command and case pair to the identical parsed events, predicting only the reminder classification."
+  },
+  "primary": ["stock", "scoped"],
+  "tasks": ["file-pass", "file-repeat", "directory-pass", "directory-repeat", "same-pass", "same-repeat", "flags-pass", "flags-repeat", "relative-pass", "relative-repeat"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 471135,
+  "settings": "Each task generates one trace shape with two real Node runs in a fresh workspace. Replay under both Mistral 5 Nano and DeepSeek V4.1 Flash policy labels, requiring agreement and scoring each shape only once. No inference, time limit, network or configured packs. No third-attempt alert or cooldown can affect a two-check trace.",
+  "budgetUsd": 0,
+  "source": "Pi hooks at 46d8f519fd4fb89e82e76df1294e0ff2f8aef70e. Node 24. Two calibration projects, web/mail and keys, excluded from scoring. One of two stock decisions correct. Calibration also exercised cd and concurrency options. There were no execution errors.",
+  "outcome": "P requires silence for a different package, a regression alert for the same case that passed earlier, or a repeated-failure reminder for two edited failures of the same case. Record the alert from each arm and all transitions. Abort on parser disagreement, infrastructure failure or divergent policy labels.",
+  "decision": "Advance to a broader replay only with at least two net corrections and no lost decisions. Hold if at least one collision clears but the rule fails. Retire if no collision clears.",
+  "limits": "Deliberately paired synthetic cases. Measure detector behavior, not incidence, model decisions, repair success or time saved. Two shell spellings of one test can have different command keys."
+}
