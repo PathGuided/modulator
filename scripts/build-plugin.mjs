@@ -39,6 +39,7 @@ const MARKETPLACE = 'pathguided';
  * puts the name of the plugin before them. `note` is what the README says about the limits of the host.
  * `copy` names what else the plugin takes from the repository, and where it goes. Such a host needs no
  * skills from here: Hermes has its own in the repository, and the dsh plugin reads those of Pi.
+ * `install` has the commands for the README, which take the folder that the user builds into as `~/modulator-plugins`.
  * `runs` replaces what the README says about the program, for a host where it is no hook.
  */
 const TARGETS = {
@@ -48,6 +49,7 @@ const TARGETS = {
       '.claude-plugin/plugin.json': { ...MANIFEST, displayName: 'Modulator' },
       'hooks/hooks.json': { hooks: buildClaudeHooks(`\${CLAUDE_PLUGIN_ROOT}/${entry}`) },
     }),
+    install: ['claude plugin marketplace add ~/modulator-plugins', 'claude plugin install modulator@pathguided'],
     skill: {
       hostName: 'Claude Code', skillName: (name) => name, command: (name) => `/modulator:${name}`,
       tools: { read: 'Read', edit: 'Edit', write: 'Write', bash: 'Bash', grep: 'Grep', find: 'Glob', oldText: 'old_string' },
@@ -68,6 +70,7 @@ const TARGETS = {
         }]])),
       },
     }),
+    install: ['codex plugin marketplace add ~/modulator-plugins', 'codex plugin add modulator@pathguided'],
     skill: {
       hostName: 'Codex', skillName: (name) => name, command: (name) => `$modulator:${name}`,
       tools: { read: 'cat', edit: 'apply_patch', write: 'apply_patch', bash: 'shell', grep: 'rg', find: 'rg --files' },
@@ -83,6 +86,7 @@ const TARGETS = {
       // Cursor runs `stop` in the folder of the project, so the path must not be relative.
       'hooks/cursor-hooks.json': { version: 1, hooks: mapValues(buildCursorHooks(`"\${CURSOR_PLUGIN_ROOT}/${entry}"`), (hook) => [hook]) },
     }),
+    install: ['mkdir -p ~/.cursor/plugins/local', 'cp -R ~/modulator-plugins/cursor ~/.cursor/plugins/local/modulator'],
     skill: {
       hostName: 'Cursor', command: (name) => `/modulator-${name}`,
       tools: { read: 'Read', edit: 'Write', write: 'Write', bash: 'Shell', grep: 'Grep' },
@@ -97,6 +101,7 @@ const TARGETS = {
       // `agy` runs hooks in the folder of the plugin and has no variable for it.
       'hooks.json': buildAgyHooks(`node ./${entry}`),
     }),
+    install: ['agy plugin install ~/modulator-plugins/agy'],
     skill: {
       hostName: 'Antigravity CLI', skillName: (name) => name, command: (name) => `/modulator:${name}`,
       tools: { read: 'read_file', edit: 'edit_file', write: 'write_file', bash: 'run_command', grep: 'grep_search', find: 'find_by_name', oldText: 'Target' },
@@ -111,6 +116,7 @@ const TARGETS = {
       'plugin.yaml': readFileSync(join(ROOT, 'src/adapters/hermes/plugin.yaml'), 'utf8')
         .replace(/^version: .+$/m, `version: ${pkg.version}`),
     }),
+    install: ['mkdir -p ~/.hermes/plugins', 'cp -R ~/modulator-plugins/hermes ~/.hermes/plugins/modulator', 'hermes plugins enable modulator'],
     skill: { hostName: 'Hermes', command: (name) => `/modulator:${name}` },
     runs: 'The plugin starts a local Node.js program in the project of a session. It can refuse a tool call or hold a finish. At the end of a build, a read-only reviewer checks the change with your Hermes model, and your provider bills it.',
   },
@@ -140,6 +146,7 @@ const TARGETS = {
       'locale/en.json': { meta: { title: 'Modulator', description: 'Checks that a build is finished before the agent stops' } },
       'locale/zh.json': { meta: { title: 'Modulator', description: '在 Agent 结束之前检查构建是否完成' } },
     }),
+    install: ['dsh plugin --profile web add ~/modulator-plugins/dsh', 'dsh plugin --profile headless add ~/modulator-plugins/dsh'],
     skill: { hostName: 'dsh', command: (name) => `/modulator-${name}` },
     note: 'The installer can say that the `skills` of this package wait for approval. The commands work without it.',
     runs: 'The plugin runs inside `dsh`. It can refuse a tool call or hold a finish. At the end of a build, it starts a second `dsh` that reviews the change with your model, and your provider bills it.',
@@ -177,11 +184,15 @@ const findData = () => [
 
 const HOOKS_RUN = 'The plugin starts a local Node.js program when a session starts, before and after tool calls, and when the agent finishes. The program reads the project and runs with your permissions. It can refuse a tool call or hold a finish. It sends nothing over the network, unless you configure a review by another model.';
 
-const readme = ({ skill: { hostName, command }, note, runs = HOOKS_RUN }) => `# Modulator for ${hostName}
+const readme = ({ skill: { hostName, command }, install, note, runs = HOOKS_RUN }) => `# Modulator for ${hostName}
 
 Modulator helps ${hostName} implement a spec. During a build, it reminds the agent of open checks and holds the finish until the checks of your project pass.
 
-It needs Node.js ${pkg.engines.node.replace('>=', '')} or later on your \`PATH\`.
+It needs Node.js ${pkg.engines.node.replace('>=', '')} or later on your \`PATH\`. If you built the plugins in \`~/modulator-plugins\`, install this one with:
+
+\`\`\`sh
+${install.join('\n')}
+\`\`\`
 
 | Command | Purpose |
 | --- | --- |
