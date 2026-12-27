@@ -19,7 +19,7 @@
 | Retired (negative results) | 19 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **402** | 54 offline · 182 decision · 135 build · 0 holdout · 31 notes |
+| **Total logged trials** | **403** | 54 offline · 183 decision · 135 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.61** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (109)
@@ -76,6 +76,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [myers-ses-edit-graph](interventions/myers-ses-edit-graph/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete script and cost checks) scored 28/30 for Myers, 19/30 direct and 16/30 with advice. |
 | [page-cusum-sequential-changepoint](interventions/page-cusum-sequential-changepoint/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete alarm and onset checks) scored 30/30 with CUSUM, 7/30 direct and 12/30 with advice. |
 | [pratt-tdop-binding-power](interventions/pratt-tdop-binding-power/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Evaluated Vaughan Pratt (1973) single-loop asymmetric (lBp, rBp) Top-Down Operator Precedence (TDOP) against direct synthesis and matched precedence… |
+| [shell-report-window](interventions/shell-report-window/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deterministic: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Bash requests sized to avoid another transformation delivered 8/12 findings versus 3/12 for a complete indexed section and 5/12 for a fixed forward w… |
 | [weighted-potential-rollback-dsu](interventions/weighted-potential-rollback-dsu/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete rollback checks) scored 28/30 for DSU guidance, 17/30 direct and 23/30 with advice. |
 | [zeller-green-checkpoint-delta](interventions/zeller-green-checkpoint-delta/README.md) | decision | 2 (1/0/1) | DeepSeek V4.1: retire; deterministic: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 12-file post-regression multi-turn passes across 30 episodes/arm: 7/30 stock-delayed-diffstat-tracker, 13/30 immediate-diffstat-prose-warning,… |
 | [aho-corasick-failure-automaton](interventions/aho-corasick-failure-automaton/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Evaluated explicit Aho-Corasick (1975) prefix trie, BFS failure-link, dictionary-suffix output-closure (dictLink), and persistent stream-cursor archi… |
@@ -126,7 +127,6 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [failure-panel](interventions/failure-panel/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. |
 | [go-failure-history](interventions/go-failure-history/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retaining output before Go failure events recovered eight reports beyond stock. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
-| [shell-report-window](interventions/shell-report-window/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Bash requests sized to avoid another transformation delivered 8/12 findings versus 3/12 for a complete indexed section and 5/12 for a fixed forward w… |
 | [stream-buffer](interventions/stream-buffer/README.md) | offline | 3 (3/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
 | [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
