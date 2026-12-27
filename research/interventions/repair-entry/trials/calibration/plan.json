@@ -1,0 +1,34 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Value of information during repair",
+  "mechanism": "Vary Mistral repair effort on the first response to a rejected review independently of later repair responses.",
+  "trigger": "The active harness routes a need for repair through repairComplete. Count calls from the first dispatch. No changes to the initial build or the isolated review.",
+  "hypothesis": "A first probing turn may need only minimal effort. Later steps may need low reasoning to reconcile evidence or resist misleading feedback. Immediate edits may reverse the effect.",
+  "arms": {
+    "low-low": "Inherited low throughout.",
+    "minimal-low": "First response minimal, later low.",
+    "low-minimal": "First response low, later minimal.",
+    "minimal-minimal": "Minimal throughout."
+  },
+  "primary": [
+    "low-low",
+    "minimal-low"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "dev-js-1",
+    "dev-js-2"
+  ],
+  "repeats": 1,
+  "seed": 319812,
+  "budgetUsd": 0.25,
+  "settings": "OpenRouter mistral/contributor only, allow_fallbacks false, verify Mistral and exact model every call. Temperature 0, max_tokens 16384 per response. Serial active harness, no session or turn limit. Keep built-in 120s shell guard for literal trusted commands only. Reserve $0.055 per request for entire uncached context and max completion. Abort on routing, exposure, billing, reserve, authentication or infrastructure error. No retries.",
+  "source": "90703f06 Pi 1.10.0. Reuse both five-file review-repair-effort services, independent of any future panel. One accurate partial finding and one mixed report. No Mistral active repair on these services in the prior trial. Fresh Git, identical initial model exposure per service, scripted early edits and reviewer, native file tools restricted to data edits. Smoke commands use immutable project functions. Reasoning effort only experimental change.",
+  "outcome": "P for reviewed completion and every supported input correct. F for behavior error or blocked completion. I unusable output or malformed arguments. C length. Record unrelated regressions, missed target inputs, calls, tool count, first tool categories, input, output, cache and available reasoning, billed USD and wall time through final review.",
+  "decision": "Hold at calibration. Nominate a schedule for fresh tasks only when baseline passes one of two, candidate both with no invalid or cutoff across the screen, no unrelated regressions, and cost per pass <= 1.25 times baseline. Break ties with cost. Report each schedule separately. No recommendation on ceiling or floor.",
+  "limits": "Two synthetic calibration services. Reviewer driven by script and same outcomes under alternative patches. The second review can accept incorrect work, so independent grading is required. No total build price or other family claim."
+}
