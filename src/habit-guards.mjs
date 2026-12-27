@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
+import { gitEnv } from './adapters/env.mjs';
 import { rankMissingPathCandidates } from './adapters/missing-path-resolver.mjs';
 
 export const SHELL_PATCH_GUARD_TEXT =
@@ -478,7 +479,7 @@ function listViaGit(checkoutDir) {
       encoding: 'utf8',
       timeout: 2000,
       maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, LC_ALL: 'C' },
+      env: { ...gitEnv(checkoutDir), LC_ALL: 'C' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const files = new Set();

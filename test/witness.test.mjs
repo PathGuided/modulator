@@ -1,4 +1,5 @@
-// The witness check in Pi, with a stand-in for `pi` as the other models. No request leaves this machine.
+// The witness check in Pi, with a stand-in for `pi` as the witness models. Reviews and second looks run
+// in the session's process, so its scripted provider answers them. No request leaves this machine.
 // One case: node --test --test-name-pattern='<name>' test/witness.test.mjs
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
@@ -59,40 +60,33 @@ function makeProject(t) {
 
 /**
  * Put a stand-in for `pi` on a PATH. Each witness search takes the next of `searches`: it saves the
- * probes and names them, or gives `reply`, `exit` or `hang`. A review passes unless `reviews` says otherwise.
+ * probes and names them, or gives `reply`, `exit` or `hang`.
  */
-function installPi(ws, searches = [], reviews = [{ verdict: 'pass', findings: [] }]) {
+function installPi(ws, searches = []) {
   const log = join(ws.outer, 'launches.jsonl');
   writeFileSync(join(ws.outer, 'pi'), `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
-const kind = args.includes('--no-tools') ? 'look' : args.includes('read,bash,write,grep,find,ls') ? 'witness' : 'review';
 const prompt = fs.readFileSync(0, 'utf8');
-const earlier = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').map(JSON.parse).filter(l => l.kind === kind) : [];
+const earlier = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n') : [];
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({
-  kind, args, prompt, cwd: process.cwd(), env: process.env, model: args[args.indexOf('--model') + 1],
-  thinking: args[args.indexOf('--thinking') + 1], source: kind === 'witness' && fs.readFileSync('src/total.mjs', 'utf8'),
+  args, prompt, cwd: process.cwd(), env: process.env, model: args[args.indexOf('--model') + 1],
+  thinking: args[args.indexOf('--thinking') + 1], source: fs.readFileSync('src/total.mjs', 'utf8'),
   files: fs.readdirSync('.'),
 }) + '\\n');
-const pick = list => list[Math.min(earlier.length, list.length - 1)] ?? {};
-let reply;
-let result = {};
-if (kind === 'review') reply = pick(${JSON.stringify(reviews)});
-else if (kind === 'look') reply = { requirements: [{ requirement: '0 for an empty list', why: 'No start value' }] };
-else {
-  result = pick(${JSON.stringify(searches)});
-  const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
-  const fill = text => text.replaceAll('{repo}', process.cwd()).replaceAll('{witness}', dir);
-  reply = result.reply ?? { witnesses: (result.probes ?? []).map(({ code, saveIn = '{witness}', ...probe }) => {
-    if (code !== undefined) {
-      const file = path.join(fill(saveIn), probe.file);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, fill(code));
-    }
-    return { ...probe, file: fill(probe.file), run_cmd: fill(probe.run_cmd) };
-  }) };
-}
+const searches = ${JSON.stringify(searches)};
+const result = searches[Math.min(earlier.length, searches.length - 1)] ?? {};
+const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
+const fill = text => text.replaceAll('{repo}', process.cwd()).replaceAll('{witness}', dir);
+const reply = result.reply ?? { witnesses: (result.probes ?? []).map(({ code, saveIn = '{witness}', ...probe }) => {
+  if (code !== undefined) {
+    const file = path.join(fill(saveIn), probe.file);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, fill(code));
+  }
+  return { ...probe, file: fill(probe.file), run_cmd: fill(probe.run_cmd) };
+}) };
 const text = typeof reply === 'string' ? reply : JSON.stringify(reply);
 console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
   usage: { input: 10, output: 5, cost: { total: result.spend ?? 0.01 } }, content: [{ type: 'text', text }] } }));
@@ -100,8 +94,7 @@ process.exitCode = result.exit ?? 0;
 if (result.hang) setTimeout(() => {}, 30_000);
 `, { mode: 0o755 });
   const launches = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
-  const of = kind => launches().filter(launch => launch.kind === kind);
-  return { PATH: ws.outer + delimiter + process.env.PATH, searches: () => of('witness'), reviews: () => of('review'), looks: () => of('look') };
+  return { PATH: ws.outer + delimiter + process.env.PATH, searches: launches };
 }
 
 /** Run `run` with these variables. `undefined` removes one. */
@@ -363,10 +356,10 @@ const complete = (args = {}) => () => piAi.fauxAssistantMessage([
 const say = text => () => piAi.fauxAssistantMessage(text);
 
 /** Run a Pi session with the real extension. */
-async function build(t, { searches, reviews, responses, prompts = [TASK], env = {}, files = {}, argv = [], switchTo } = {}) {
+async function build(t, { searches, reviews = [{ verdict: 'pass', findings: [] }], responses, prompts = [TASK], env = {}, files = {}, argv = [], switchTo } = {}) {
   const ws = makeProject(t);
   for (const [path, text] of Object.entries(files)) ws.write(path, text);
-  const pi = installPi(ws, searches, reviews);
+  const pi = installPi(ws, searches);
   const agentDir = join(ws.outer, 'agent');
   mkdirSync(agentDir);
   const processArgv = process.argv;
@@ -379,12 +372,28 @@ async function build(t, { searches, reviews, responses, prompts = [TASK], env = 
       const ids = ['deepseek/deepseek-v3.2', switchTo].filter(Boolean);
       const faux = piAi.fauxProvider({ provider: 'openrouter', models: ids.map(id => ({ id, reasoning: true })) });
       const contexts = [];
-      faux.setResponses(responses.map(respond => context => {
-        contexts.push(structuredClone(context));
-        return respond(context);
-      }));
+      const checks = { reviews: [], looks: [] };
+      let builder = null;
+      // Requests of another session are a review, or a second look, which has no tools.
+      const answer = (context, options) => {
+        if (options.sessionId === builder.sessionId) {
+          const respond = responses[contexts.push(structuredClone(context)) - 1];
+          if (!respond) throw new Error('No more faux responses queued');
+          return respond(context);
+        }
+        const kind = context.messages.some(message => message.toolsAdded?.length) ? 'reviews' : 'looks';
+        checks[kind].push(context);
+        const reply = kind === 'looks' ? { requirements: [{ requirement: '0 for an empty list', why: 'No start value' }] }
+          : reviews[Math.min(checks.reviews.length, reviews.length) - 1];
+        return piAi.fauxAssistantMessage(JSON.stringify(reply));
+      };
+      const others = [['own', 'review'], ['other', 'look']]
+        .map(([provider, id]) => piAi.fauxProvider({ provider, models: [{ id, reasoning: true }] }));
       const modelRuntime = await piAgent.ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: null, allowModelNetwork: false });
-      modelRuntime.registerNativeProvider(faux.provider);
+      for (const each of [faux, ...others]) {
+        each.setResponses(Array(30).fill(answer));
+        modelRuntime.registerNativeProvider(each.provider);
+      }
       const resourceLoader = new piAgent.DefaultResourceLoader({
         cwd: ws.dir, agentDir, noExtensions: true, noSkills: true, additionalExtensionPaths: [EXTENSION],
       });
@@ -394,6 +403,7 @@ async function build(t, { searches, reviews, responses, prompts = [TASK], env = 
         cwd: ws.dir, agentDir, modelRuntime, resourceLoader, model: modelRuntime.getModel('openrouter', 'deepseek/deepseek-v3.2'),
         sessionManager: piAgent.SessionManager.inMemory(),
       });
+      builder = session;
       const notices = [];
       const uiContext = { notify: message => notices.push(message), setStatus() {}, setWidget() {}, setWorkingMessage() {}, setTitle() {} };
       await session.bindExtensions({ uiContext });
@@ -408,7 +418,7 @@ async function build(t, { searches, reviews, responses, prompts = [TASK], env = 
       });
       for (const prompt of prompts) await session.prompt(prompt);
       const left = () => filesIn(join(agentDir, 'modulator-v2-scratch')).filter(name => name.endsWith('.mjs'));
-      return { ws, contexts, finishes, reads, notices, left, searches: pi.searches(), reviews: pi.reviews(), looks: pi.looks(), status: ws.git('status', '--porcelain') };
+      return { ws, contexts, finishes, reads, notices, left, searches: pi.searches(), ...checks, status: ws.git('status', '--porcelain') };
     });
   } finally {
     process.argv = processArgv;

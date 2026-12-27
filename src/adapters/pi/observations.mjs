@@ -34,6 +34,7 @@ import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
 import { applyFlutterResult, flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
+import { gitEnv } from '../env.mjs';
 import { buildHubTopologySummary } from '../hub-topology.mjs';
 import { findNearestExistingAncestor, rankMissingPathCandidates } from '../missing-path-resolver.mjs';
 
@@ -406,20 +407,24 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
   }
 }
 
-export function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, env = {}) {
+function gitOutput(cwd, args, timeoutMs, env) {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env },
+    env,
     maxBuffer: DEFAULT_GIT_MAX_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
-export function checkoutRoot(cwd) {
+export function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, env = {}) {
+  return gitOutput(cwd, args, timeoutMs, { ...gitEnv(cwd), GIT_OPTIONAL_LOCKS: '0', ...env });
+}
+
+export function checkoutRoot(cwd, env = gitEnv(cwd)) {
   try {
-    return runGit(cwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '');
+    return gitOutput(cwd, ['rev-parse', '--show-toplevel'], DEFAULT_GIT_TIMEOUT_MS, { ...env, GIT_OPTIONAL_LOCKS: '0' }).replace(/\n$/, '');
   } catch {
     return resolve(cwd);
   }
@@ -711,11 +716,11 @@ export function projectNodeVersion(cwd, { execPath = process.execPath, version =
 }
 
 /** The `facts` of a start event: the runtime, the Git state, the project's checks, and hub topology. */
-export function startFacts(cwd, git, disabledRules = []) {
+export function startFacts(cwd, git, disabledRules = [], env = process.env) {
   const node = projectNodeVersion(cwd);
   const state = [...(node ? [`node ${node}`] : []), ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
   const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
-  const topology = isGuardEnabled('hub-topology', { disabledRules })
+  const topology = isGuardEnabled('hub-topology', { disabledRules, env })
     ? buildHubTopologySummary(cwd, { maxBytes: 420 })
     : '';
   return [state, checks, topology].filter(Boolean).join('\n');
@@ -3077,6 +3082,7 @@ export function isGitDiffCommand(command) {
 export function captureObservationsForEvent({
   cwd,
   disabledRules = [], // Read at the start, for the built-in guard of the start facts.
+  env = process.env, // Read at the start, for the same guard.
   eventType,
   role,
   tool = null,
@@ -3174,7 +3180,7 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'start' && cwd) {
-    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs, disabledRules);
+    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs, disabledRules, env);
   }
 
   if (eventType === 'tool_result' && cwd) {

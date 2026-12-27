@@ -4,6 +4,7 @@
 // to distinguish intentional deletions (x in O, deleted on branch) from net-new additions.
 
 import { execFileSync } from 'node:child_process';
+import { gitEnv } from '../env.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 
 export const RE_CONFLICT_MARKER = /^(?:<{7}|>{7})(?:\s|$)/m;
@@ -13,6 +14,7 @@ const GIT_MAX_BUFFER = 256 * 1024;
 function runGitText(cwd, args) {
   return execFileSync('git', args, {
     cwd,
+    env: gitEnv(cwd),
     encoding: 'utf8',
     timeout: GIT_TIMEOUT_MS,
     maxBuffer: GIT_MAX_BUFFER,
