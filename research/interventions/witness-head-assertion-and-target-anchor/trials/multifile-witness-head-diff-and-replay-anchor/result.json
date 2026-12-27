@@ -1,0 +1,88 @@
+{
+  "planHash": "7714be9e4eae41075607bb2d2fdc0a912ee360114cb70ba454944c5f4fbcdb8c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-tail-slice-witness-delivery",
+      "marks": "FFFPPFPPPF",
+      "usd": 0.002951,
+      "elapsedMs": 71657
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "wider-2400char-tail-witness-delivery",
+      "marks": "FFFPPFFPPP",
+      "usd": 0.003443,
+      "elapsedMs": 80187
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "head-diff-and-callee-anchored-witness",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004693,
+      "elapsedMs": 129497
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-tail-slice-witness-delivery",
+      "marks": "PPPPFPFFPP",
+      "usd": 0.004387,
+      "elapsedMs": 57448
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "wider-2400char-tail-witness-delivery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004642,
+      "elapsedMs": 53153
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "head-diff-and-callee-anchored-witness",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005102,
+      "elapsedMs": 78415
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-tail-slice-witness-delivery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008021,
+      "elapsedMs": 411617
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "wider-2400char-tail-witness-delivery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008484,
+      "elapsedMs": 319914
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "head-diff-and-callee-anchored-witness",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010175,
+      "elapsedMs": 401554
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-tail-slice=5/10 (35 turns, 83 file reads, 0 blocked /tmp probe reads, $0.00059/pass), wider-2400-tail=5/10 (35 turns, 80 file reads, 0 blocked /tmp probe reads, $0.00069/pass), head-diff-and-callee-anchored=10/10 (+5/-0 vs stock; 35 turns, 52 file reads, 0 blocked /tmp probe reads, $0.00047/pass).",
+      "next": "Upgrade failureOutput, formatWitnessMessage, and formatReplayMessage in src/adapters/pi/witness.mjs (lines 531-570) with $0-LLM (< 1.5ms) node:internal pruning, head-assertion + diff preservation inside the 1000/1500-char budget, replay failing-assertion windowing, and 1-2-hop checkout callee anchoring."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-tail-slice=7/10 (35 turns, 81 file reads, 0 blocked /tmp probe reads, $0.00063/pass), wider-2400-tail=10/10 (35 turns, 76 file reads, 0 blocked /tmp probe reads, $0.00046/pass), head-diff-and-callee-anchored=10/10 (+3/-0 vs stock; 32 turns, 63 file reads, 0 blocked /tmp probe reads, $0.00051/pass).",
+      "next": "Upgrade failureOutput, formatWitnessMessage, and formatReplayMessage in src/adapters/pi/witness.mjs (lines 531-570) with $0-LLM (< 1.5ms) node:internal pruning, head-assertion + diff preservation inside the 1000/1500-char budget, replay failing-assertion windowing, and 1-2-hop checkout callee anchoring."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-tail-slice=10/10 (35 turns, 96 file reads, 0 blocked /tmp probe reads, $0.00080/pass), wider-2400-tail=10/10 (35 turns, 95 file reads, 0 blocked /tmp probe reads, $0.00085/pass), head-diff-and-callee-anchored=10/10 (+0/-0 vs stock; 35 turns, 101 file reads, 0 blocked /tmp probe reads, $0.00102/pass).",
+      "next": "Retain head-assertion preservation and checkout-safe replay snippets for DTO witness failures while keeping character budgets unchanged."
+    }
+  },
+  "finding": "Across 30 paired 14-file checkout-confined witness repair episodes per arm (90 total, $0.05190 total spend), stock-tail-slice-witness-delivery (slice(-1000/-1500)) scored 22/30 (73.3%), wider-2400char-tail-witness-delivery (slice(-2400)) scored 25/30 (83.3%), and $0-LLM head-diff-and-callee-anchored-witness (<=1000/1500 chars) scored 30/30 (100.0%).",
+  "next": "Replace blind tail-slicing in src/adapters/pi/witness.mjs:532-570 with node:internal frame pruning + head-assertion/diff preservation, include witness.quote + failing probe assertion window in formatReplayMessage, and append 1-2-hop checkout target cones."
+}

@@ -1,0 +1,173 @@
+{
+  "planHash": "d2ba00b8ec0754e0e547e2b429620084ee61f17c2cfcaf190b36e889d573cf79",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFPPPPFPPFFFFFFFP",
+      "usd": 0,
+      "requests": "00000000000000000000",
+      "redundant": 0,
+      "missed": 13,
+      "missedCompilerFailures": 12
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "always",
+      "marks": "PPPPPFFFFPFFPPPPPPPF",
+      "usd": 0,
+      "requests": "11111111111111111111",
+      "redundant": 7,
+      "missed": 0,
+      "missedCompilerFailures": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "present",
+      "marks": "PFPPPFFFFPFFPFFFFPPP",
+      "usd": 0,
+      "requests": "10111111111110000110",
+      "redundant": 6,
+      "missed": 5,
+      "missedCompilerFailures": 5
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "count",
+      "marks": "PPFFFPPPFFPFFFFFFFPP",
+      "usd": 0,
+      "requests": "11000000100100000010",
+      "redundant": 2,
+      "missed": 10,
+      "missedCompilerFailures": 9
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "paths",
+      "marks": "PPFFPPPPFFPFFFFFFFPP",
+      "usd": 0,
+      "requests": "11001000100100000010",
+      "redundant": 2,
+      "missed": 9,
+      "missedCompilerFailures": 8
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "metadata",
+      "marks": "PPFPPPFPFFPFPFFFFFPP",
+      "usd": 0,
+      "requests": "11011010100110000010",
+      "redundant": 3,
+      "missed": 7,
+      "missedCompilerFailures": 7
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "text",
+      "marks": "PPPPPPPFFPFFPFFFFPPP",
+      "usd": 0,
+      "requests": "11111001111110000110",
+      "redundant": 4,
+      "missed": 4,
+      "missedCompilerFailures": 4
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "exclude",
+      "marks": "PPPPPPPPPFFFPFFFFPPP",
+      "usd": 0,
+      "requests": "11111000001110000110",
+      "redundant": 2,
+      "missed": 5,
+      "missedCompilerFailures": 5
+    }
+  ],
+  "changedMembers": "11111000010011111110",
+  "compilerFailed": "11101000010011111110",
+  "inventoryCounts": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "decision": "hold",
+  "finding": "Comparing the topology scan's extra TypeScript text chose 12 of 20 rechecks correctly against 7 for stock and 10 for size and time. Four compiler failures stayed invisible and four changes prompted unnecessary checks. Skipping literal exclusions missed a fifth failure.",
+  "next": "Hold. Do not use topology to validate compiler coverage or grant finish credit. A follow-up needs a way to observe changed inputs outside the scan without reading unrelated ignored files."
+}

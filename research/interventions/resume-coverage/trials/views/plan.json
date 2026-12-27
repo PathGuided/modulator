@@ -1,0 +1,37 @@
+{
+  "id":"views",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Representation validators in HTTP caching",
+  "mechanism":"Before presenting a saved request, validate the most recent whole read per simple relative path against an existing native tool event or a content fingerprint captured at read time. Only label a payload which no longer matches the current file.",
+  "trigger":"Active build continuation with a retained successful whole read under 8192 bytes. Keep the last eight eligible calls, including the final tool result with harness status. Compare identical saved requests in the same private checkout. No Bash rewrite or pending tool batch.",
+  "hypothesis":"A validated output excerpt may recognize the same working-copy changes as new read-time fingerprints without requiring committed old bytes or retaining new metadata. A simple mismatch could mislabel an operator-redacted message. Discarding older views may avoid redundant tags after rereads but miss literally stale messages.",
+  "arms":{
+    "original":"Exact published single-component HEAD detector at 6a90bff7, including multiple historical reads.",
+    "nested":"Permit simple nested and dot-relative paths for the HEAD comparison.",
+    "latest":"As nested but consider the latest eligible call per path.",
+    "plain":"Label a differing latest first text block without requiring provenance.",
+    "event":"Require the latest differing payload to equal a complete saved native result on its call ID and path.",
+    "receipt":"Require that payload and path to match a native read-time fingerprint, computed only after observing identical file bytes."
+  },
+  "primary":["original","event"],
+  "tasks":["h01","h02","h03","h04","h05","h06","h07","h08","h09","h10","h11","h12","h13","h14","h15","h16","h17","h18","h19","h20"],
+  "cases":[
+    ["args.go","first"],["cobra.go","last"],["doc/md_docs.go","last"],["doc/rest_docs.go","dot"],
+    ["shell_completions.go","dot"],["command_win.go","dirty"],["doc/man_examples_test.go","untracked"],
+    ["powershell_completions_test.go","crlf"],["doc/yaml_docs.go","crlf-only"],
+    ["command_notwin.go","reread"],["fish_completions_test.go","alias"],["bash_completionsV2_test.go","twice"],
+    ["doc/cmd_test.go","same"],["doc/rest_docs_test.go","dirty-same"],["zsh_completions_test.go","crlf-same"],
+    ["doc/md_docs_test.go","redacted"],["doc/yaml_docs_test.go","range"],["doc/man_docs.go","legacy"],
+    ["doc/man_docs_test.go","first"],["cobra_test.go","last"]
+  ],
+  "models":["offline/deterministic"],
+  "seed":804180,
+  "repeats":1,
+  "budgetUsd":0,
+  "settings":"Local Node 24.9, Pi 1.10.0 and Git. No live calls, no external project execution. Fresh temp projects, one or two initial scripted turns and one continued turn capped to isolate the request. No elapsed limit. The original label is applied to request copies. Compare actual output IDs and preserve every other content block.",
+  "source":"Twenty different Go source blobs from spf13/cobra development checkout 7e347144575b042e329f09a3d14110197f6d293a. Controlled comment changes, one EOL-only change, alias paths, ordinary reads, redacted transcript, range and message-only controls. Disjoint calibration on active_help.go and doc/util.go (1/2 original, 2/2 event and receipt). Five wrong label assignments rejected.",
+  "outcome":"P if the precise latest eligible changed view is labeled, or no label on unchanged, redacted, partial or superseded views. F otherwise. Separately count missed active IDs, extra labels on non-stale views, and redundant labels on older stale views. Also report literal coverage including those historical IDs. A line-ending-only change counts as a byte difference. A legacy message-only session with a truly changed read tests abstention cost. Require valid saved calls and no modification to original requests or saved session.",
+  "decision":"Advance event to broader delivery checks only if it gains three net histories over original, beats latest HEAD, has zero non-stale and zero redundant labels, matches or beats receipt, and has no new miss of a latest view that original detects. Hold if some gain without clearing those bars. Retire if no gain or any false label on unchanged bytes. Prefer existing evidence on a tie with the read-time receipt.",
+  "limits":"Synthetic transitions on real files from one development checkout. History labels may still be useful, and a genuine byte change can have no semantic consequence. Trusted small files with no semantic grade. No evidence on model repairs, prevalence, hostile transcripts or directory races."
+}

@@ -1,0 +1,124 @@
+{
+  "id": "pages",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Cursor pagination",
+  "mechanism": "Expose the Pi review extension's existing fixed status and diff query with continuation offsets in the headless harness reviewer. Follow offsets returned by the tool.",
+  "trigger": "A reviewer requests changes against HEAD in a stable staged workspace. Requires only the role, tool selection and returned continuation offsets.",
+  "hypothesis": "Cursor pages should recover more complete patches with fewer total reviewer tool calls than increasing the Bash capture fourfold and paging its saved text.",
+  "arms": {
+    "stock": "Bash git diff HEAD then Pi read following the pointer and offsets. Retain 32 Ki characters per end.",
+    "double": "As stock with 64 Ki characters per end.",
+    "quad": "As stock with 128 Ki characters per end.",
+    "paged": "Request modulator_review_diff offset 0 then follow continuation offsets, up to 60000 characters per page plus notice."
+  },
+  "primary": [
+    "quad",
+    "paged"
+  ],
+  "tasks": [
+    "p01",
+    "p02",
+    "p03",
+    "p04",
+    "p05",
+    "p06",
+    "p07",
+    "p08",
+    "p09",
+    "p10",
+    "p11",
+    "p12",
+    "p13",
+    "p14",
+    "p15",
+    "p16",
+    "p17",
+    "p18"
+  ],
+  "cases": [
+    [
+      "450cfe31",
+      "73703ee4"
+    ],
+    [
+      "324ba776",
+      "450cfe31"
+    ],
+    [
+      "7b921403",
+      "324ba776"
+    ],
+    [
+      "8fe3e694",
+      "7b921403"
+    ],
+    [
+      "fca6b4ac",
+      "8fe3e694"
+    ],
+    [
+      "659af750",
+      "fca6b4ac"
+    ],
+    [
+      "ddca95c4",
+      "659af750"
+    ],
+    [
+      "1c3a4970",
+      "ddca95c4"
+    ],
+    [
+      "9365962f",
+      "1c3a4970"
+    ],
+    [
+      "45d248b4",
+      "9365962f"
+    ],
+    [
+      "3fc33704",
+      "45d248b4"
+    ],
+    [
+      "c412ac66",
+      "3fc33704"
+    ],
+    [
+      "28bdb8dd",
+      "c412ac66"
+    ],
+    [
+      "cf43e5ae",
+      "28bdb8dd"
+    ],
+    [
+      "e3829ac6",
+      "cf43e5ae"
+    ],
+    [
+      "f8e22802",
+      "e3829ac6"
+    ],
+    [
+      "e56ed77a",
+      "f8e22802"
+    ],
+    [
+      "fc3f0f0f",
+      "e56ed77a"
+    ]
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 924051,
+  "budgetUsd": 0,
+  "repeats": 1,
+  "settings": "Node 24.9, Pi native file tools, active runSession at 504650f8. Fresh session per arm and separate staged repo per range. Group assignments by task in first-seen order. Same stationary checkout for all arms in declaration order. Stop on a scripted verdict after retrieval. Guard against runaway paging at 30 turns. Retain native shell and review helper deadlines. Fail on infrastructure errors.",
+  "source": "Consecutive six-commit first-parent ranges ending 422 to 524 commits before 504650f8. Stage text from added, deleted and modified src and test .mjs files only. Approximate broader src/test sizes inspected for range selection. Exclude discovery and calibration changes.",
+  "outcome": "P only when concatenated text delivered across requests equals an independent unbounded git diff HEAD of the staged checkout. Strip status prefix for pages and remove continuation notices, retaining original line breaks. Count tool calls including pointer retrieval, excluding the stop. Record file headers and offload behavior as secondary diagnostics.",
+  "decision": "Advance only to a revision-safe prototype if paged beats stock by at least four exact returns and quad by at least two with fewer total tool calls than quad and no stock losses. Retire for any stock loss or no gain over stock, otherwise hold.",
+  "limits": "Selected long diffs within one project. This tests exact text recovery across requests with a scripted caller. It does not measure natural use, active context retention, review accuracy, tokens or speed. The separate pre-registration reversal shows silent version mixing on changing workspaces."
+}

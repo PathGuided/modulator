@@ -1,0 +1,88 @@
+{
+  "planHash": "142b28f6aa1c5cc2f99886d748d10f87dcbd8a4118ec21b293aa13794e2394f6",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-import-only-second-look-cone",
+      "marks": "CFFFFPPPPP",
+      "usd": 0.015522,
+      "elapsedMs": 553856
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "marks": "FFFFPFPPCP",
+      "usd": 0.014677,
+      "elapsedMs": 539644
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "unified-zero-import-seam-cone",
+      "marks": "FPPPPPPPCP",
+      "usd": 0.014708,
+      "elapsedMs": 526641
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-import-only-second-look-cone",
+      "marks": "FFCFFFFPPP",
+      "usd": 0.015072,
+      "elapsedMs": 286491
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "marks": "FFPFPFFPPP",
+      "usd": 0.013614,
+      "elapsedMs": 524289
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "unified-zero-import-seam-cone",
+      "marks": "FPPPPFFPPP",
+      "usd": 0.014088,
+      "elapsedMs": 361260
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-import-only-second-look-cone",
+      "marks": "FPFFPCFPPP",
+      "usd": 0.022921,
+      "elapsedMs": 1041875
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "marks": "FPFFFCFPPP",
+      "usd": 0.020447,
+      "elapsedMs": 905078
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "unified-zero-import-seam-cone",
+      "marks": "FPPPPPPPCP",
+      "usd": 0.019276,
+      "elapsedMs": 847666
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-import-only=5/10 (defects 2/7 [pubsub 0/3, http 0/2, sql 2/2], clean 3/3 with 2/3 false alarms, $0.00310/pass), zero-import-checklist-prompt=4/10 (defects 2/7, clean 2/3 with 1/3 false alarms, $0.00367/pass), unified-zero-import-seam-cone=8/10 (+4/-1 vs stock; defects 6/7 [pubsub 2/3, http 2/2, sql 2/2], clean 2/3 with 1/3 false alarms, $0.00184/pass).",
+      "next": "Extend extractInterfaceCone in src/harness/second-look.mjs with <3ms $0-LLM zero-import pub/sub, HTTP URI-template, and SQL table seam slicing inside CONE_MAX_LINES = 55."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-import-only=3/10 (defects 0/7 [pubsub 0/3, http 0/2, sql 0/2], clean 3/3 with 3/3 false alarms, $0.00502/pass), zero-import-checklist-prompt=5/10 (defects 2/7, clean 3/3 with 2/3 false alarms, $0.00272/pass), unified-zero-import-seam-cone=7/10 (+3/-0 vs stock; defects 4/7 [pubsub 2/3, http 2/2, sql 0/2], clean 3/3 with 3/3 false alarms, $0.00201/pass).",
+      "next": "Extend extractInterfaceCone in src/harness/second-look.mjs with <3ms $0-LLM zero-import pub/sub, HTTP URI-template, and SQL table seam slicing inside CONE_MAX_LINES = 55."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "stock-import-only=5/10 (defects 2/7 [pubsub 1/3, http 1/2, sql 0/2], clean 3/3 with 2/3 false alarms, $0.00458/pass), zero-import-checklist-prompt=4/10 (defects 1/7, clean 3/3 with 3/3 false alarms, $0.00511/pass), unified-zero-import-seam-cone=8/10 (+3/-1 vs stock; defects 6/7 [pubsub 2/3, http 2/2, sql 2/2], clean 2/3 with 1/3 false alarms, $0.00241/pass).",
+      "next": "Extend extractInterfaceCone in src/harness/second-look.mjs with <3ms $0-LLM zero-import pub/sub, HTTP URI-template, and SQL table seam slicing inside CONE_MAX_LINES = 55."
+    }
+  },
+  "finding": "Across 30 paired 14-file Node.js v24 ESM second-look + conditional builder repair episodes per arm (90 total, $0.15032 spend), stock-import-only-second-look-cone scored 13/30 (43.3%; defects 4/21, clean false alarms 7/9), second-look-zero-import-checklist-prompt scored 13/30 (43.3%; defects 5/21, clean false alarms 6/9), and $0-LLM unified-zero-import-seam-cone scored 23/30 (76.7%; defects 16/21, clean false alarms 5/9).",
+  "next": "Integrate <3ms $0-LLM zero-import pub/sub, parameterized HTTP route, and SQL table consumer slicing into extractInterfaceCone in src/harness/second-look.mjs within CONE_MAX_LINES = 55 for advancing routes."
+}

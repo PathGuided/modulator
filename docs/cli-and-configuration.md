@@ -343,7 +343,7 @@ pi --modulator-role build --modulator-spec spec.md --modulator-witness provider/
 pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
 ```
 
-The agent gets the failing probes with their output as observations, and is told to check them against the specification and to leave code that already follows it as it is. When it finishes again after a change, Modulator runs the same probes on the new code. Those that still fail hold the build once more, and only once. If the agent finishes with a failing probe, you get a notice that names it. With two models, the second one then checks the repaired change without seeing the probes of the first.
+The agent gets the failing probes with their output as observations, and is told to check them against the specification and to leave code that already follows it as it is. When it finishes again after a change, Modulator runs the same probes on the new code. Those that still fail hold the build once more, and only once. When that check ends, a notice names any probes that still fail. With two models, the second one then checks the repaired change without seeing the probes of the first.
 
 - **When it runs:** only in `active` mode and the `build` role, for a change in a Git repository, after all finish checks pass. Each model runs once per session. `--modulator-no-review` and `/modulator review-off` turn it off too.
 - **Self-review:** the witness check replaces the self-review by the build's own model. If you set a [review model](#pi-specific-and-storage-overrides), that review still runs first. A [second look](#second-look-in-pi) runs before the witness check.

@@ -1,0 +1,53 @@
+{
+  "id": "limits",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Information retrieval at a fixed cutoff",
+  "mechanism": "After binary matches fill a successful head-limited literal grep, assess an optional bounded text scan over tracked regular files in the requested roots. Preserve original delivery, expose only new path and line coordinates.",
+  "hypothesis": "A bounded scan can recover hidden source hits without disclosing ignored data. Tracking restrictions, low file budgets and interest in compiled artifacts can reverse the benefit.",
+  "trigger": "Closed grammar in signal.mjs. Direct successful BSD grep -R with a quoted literal identifier, -n and explicit plain relative roots piped to head -N. Exactly N rows, at least half binary notices. Skip cancellation, stderr, other row shapes and compound searches. Score all optional calls as taken.",
+  "arms": {
+    "stock": "Unmodified active Pi delivery.",
+    "wider": "Fixed comparison with head -24 instead of -6, appending only new text coordinates.",
+    "text": "Fixed comparison with -I added to BSD grep at the same head -6. Same coordinate display.",
+    "git": "Separate git grep -n -I -F on tracked files in the same roots. Same display.",
+    "bounded": "List tracked paths in the roots, read no more than 64 regular files and 32768 total file bytes, skip links and NUL files, stop at six locations. Same coordinate display."
+  },
+  "primary": [
+    "stock",
+    "bounded"
+  ],
+  "tasks": [
+    "header",
+    "split",
+    "partial",
+    "generated",
+    "ignored",
+    "symlink",
+    "large",
+    "crowded",
+    "sparse",
+    "visible",
+    "absent",
+    "artifact",
+    "clean"
+  ],
+  "models": [
+    "offline/bsd-grep"
+  ],
+  "repeats": 1,
+  "seed": 8851,
+  "budgetUsd": 0,
+  "source": "Modulator b5bf9495. Each condition gets a fresh synthetic Git checkout with the same package query. Shared object library built once with cc -c, never linked or executed. Distinct calibration names read_count and read_floor, stock 1/2 and each alternative 2/2. Historical PG17 discovery only. Score real BSD grep pipelines before Pi delivery with identical scope and query in each comparison.",
+  "settings": "Offline macOS, BSD grep 2.6.0-FreeBSD, Git 2.49, Apple clang 21, Node 24. No model, session cutoff or paid route. One fixture at a time. Fresh temporary checkout per case. Original active universal Pi delivery via compiler-source/adapter.mjs. Arms share the initial call. Abort on execution errors or unexpected Pi output. Report counters and estimated extra tokens separately.",
+  "outcome": "P if all requested source coordinates are displayed, original text and exit preserved and no unrelated coordinate or body added. Artifact case asks only for original binary evidence, absent has no requested locations. Same scope, up to six new coordinates, at most 256 added bytes per packet. F on missing locations, unrelated additions, binary-only distraction or disclosure of private.env or shortcut.h coordinates. Count misses, regressions and disclosures.",
+  "decision": "Advance the bounded lookup only for an opt-in feasibility trial if at least four more correct packets than stock, zero disclosures and regressions, better than tracked Git and at most 30 estimated tokens per trigger. Retire the custom scan if tracked Git obtains at least as many correct packets with no more regressions or disclosures. Otherwise hold.",
+  "limits": "One local platform with BSD grep printing binary notices to stdout. Repeated configurations of a single query, not independent projects. Offered lookups are counterfactual. No production search, model adoption, natural frequency or saved-turn claim.",
+  "sha256": {
+    "grade.mjs": "ecbd5a5af4c7a23d883bfe5ef376b0fc690775548a45711194af40bc0399d4f7",
+    "probe.mjs": "96e70391c79bc8789b30ef80bf71813c2c146929d13fbfd20ae44f80dcc7d942",
+    "signal.mjs": "6f72aab7c05091fbca9d0fa58d8e6a9a76fef6f79c3a4c5c5e4a510c4b87e6d4",
+    "cases.mjs": "57aa5d42dd139551ad17a0d9427af8de566bb1e29d3986acced1332b230b4271",
+    "fixture.mjs": "6991ab876154bf141fdb6909baad68c3348879395001fb7c787de432cb20ac41"
+  }
+}

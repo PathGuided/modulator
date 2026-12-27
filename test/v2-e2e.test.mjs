@@ -2145,6 +2145,7 @@ if (isLook) process.exitCode = ${exit};
     looks: () => launches().filter(l => l.isLook), reviews: () => launches().filter(l => !l.isLook),
   };
 }
+
 const LOOK_REPLY = { requirements: [{ requirement: 'Add a /metrics route', why: 'The handler is missing' }] };
 const SECTION_REPLY = { sections: [{ title: '1.2 Errors', rule: 'Unknown routes give 404', why: 'Nothing checks it' }] };
 const complete = (args = {}) => () => piAi.fauxAssistantMessage([
@@ -2168,6 +2169,47 @@ async function buildWithLook(t, { files, reviewers = {}, responses = [addRoute, 
   });
   return { ws, run, looks: pi.looks(), reviews: pi.reviews(), finishes: run.toolResults.filter(r => r.toolName === 'modulator_complete_build') };
 }
+
+// node --test --test-name-pattern='reserves review' test/v2-e2e.test.mjs
+test('v2 build reserves review until the affected test has run', async t => {
+  const ws = makeTempGitRepo({
+    'test/routes.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { routes } from '../src/routes.mjs';
+test('registers metrics', () => assert(routes.includes('/metrics')));
+`,
+    'test/other.test.mjs': "import test from 'node:test';\ntest('unrelated', () => {});\n",
+  });
+  t.after(ws.cleanup);
+  const pi = installReviewers(ws, { reviews: [
+    { verdict: 'needs-fix', findings: [{ severity: 'blocking', summary: 'The route has no handler' }] },
+  ] });
+  let reviewsBeforeRetry;
+  const run = await runV2PiSession({
+    workspace: ws, prompts: ['Add a /metrics route and handler'],
+    env: { PI_MODULATOR_ROLE: 'build', PATH: pi.PATH },
+    responses: [
+      addRoute,
+      callTools(['bash', { command: 'node --test test/other.test.mjs' }]),
+      complete(),
+      () => {
+        reviewsBeforeRetry = pi.reviews().length;
+        return callTools(['bash', { command: 'node --test test/routes.test.mjs' }])();
+      },
+      complete(),
+      finishReply,
+    ],
+  });
+  const [first, retry] = run.toolResults.filter(r => r.toolName === 'modulator_complete_build');
+  assert.deepEqual(run.toolResults.filter(r => r.toolName === 'bash').map(r => r.isError), [false, false]);
+  assert.equal(first.isError, true);
+  assert.match(first.firstText, /test\/routes\.test\.mjs/);
+  assert.equal(reviewsBeforeRetry, 0, 'a scope refusal must leave the review available');
+  assert.equal(pi.reviews().length, 1);
+  assert.equal(retry.isError, true, retry.firstText);
+  assert.equal(retry.details.reviewResult?.verdict, 'needs-fix');
+  assert.match(retry.firstText, /The route has no handler/);
+});
 
 // node --test --test-name-pattern='second look' test/v2-e2e.test.mjs
 test('second look: runs once after the review passed, as a check and not as findings, and the build can then end unchanged', async t => {

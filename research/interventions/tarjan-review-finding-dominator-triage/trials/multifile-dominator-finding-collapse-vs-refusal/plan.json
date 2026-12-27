@@ -1,0 +1,50 @@
+{
+  "id": "multifile-dominator-finding-collapse-vs-refusal",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Graph Dominator Theory & Multi-Module Fault Localization (Thomas Lengauer & Robert Endre Tarjan, 1979, ACM Trans. Program. Lang. Syst. 1(1):121-141)",
+  "source": "Lengauer & Tarjan (1979) 'A fast algorithm for finding dominators in a flowgraph'; shipped rule 'triage-findings' in packs/universal/pack.json lines 538-571 & blocking_findings_over(max: 3) in src/detectors/universal-review.mjs lines 155-196; describeFindingsInFull / findingsToAnswer / formatReviewFindingsForBuilder in src/adapters/pi/isolated-review.mjs lines 390-443, 580-600",
+  "mechanism": "Replaces shipped 'triage-findings' (blocking_findings_over(max: 3) LLM review finish refusal turn) with $0-LLM (< 0.5ms) Lengauer-Tarjan workspace import-DAG dominator folding before formatReviewFindingsForBuilder: builds the 1-4-hop ESM import graph across workspace files (including uncited intermediate barrel/context bridges), folds every blocking finding whose module transitively imports another cited blocking module into its upstream root dominator finding (stripping downstream caller double-compensation Suggested corrections), and preserves 100% of disconnected-component independent blocking findings without an arbitrary max: 3 cap or extra LLM review call.",
+  "hypothesis": "Across 14-file Node.js ESM workspaces evaluated from shared Common-Random-Number multi-finding isolated review packets R0 (6-7 blocking findings spanning 1 upstream 2-hop cascade across 3 downstream callers plus 2-3 independent disconnected-module defects), $0-LLM Lengauer-Tarjan import-dominator finding collapse will match or improve end-to-end multi-root repair accuracy over shipped 'triage-findings' LLM refusal reassessment while eliminating 100% of reviewer triage LLM spend/latency and preventing both max: 3 independent-root over-pruning and raw un-triaged downstream double-compensation shims.",
+  "trigger": "Deterministic pre-delivery transform in formatReviewFindingsForBuilder (src/adapters/pi/isolated-review.mjs:580) whenever reviewResult.verdict === 'needs-fix' and blocking findings >= 2, replacing the role='review' blocking_findings_over(max: 3) finish refusal rule ('triage-findings').",
+  "outcome": "Binary pass ('P') on the 14-file workspace requiring finish within 7 builder repair turns, passing public tests, passing immutable HEAD regression tests, passing the Root 1 upstream+downstream cascade oracle without double-compensation, and passing 100% of disconnected independent root oracles ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['shipped-triage-findings-refusal', 'tarjan-dominator-finding-collapse'], audited alongside raw un-triaged delivery baseline 'raw-unclustered-finding-delivery'.",
+  "limits": "Static ESM import-graph dominator folding collapses cascades along explicit import/re-export edges (1-4 hops) when the upstream producer module is also cited in reviewResult; purely dynamic event-bus/RPC cascades without static module imports or reviews that omit the upstream producer altogether are left unfolded rather than suppressed.",
+  "primary": [
+    "shipped-triage-findings-refusal",
+    "tarjan-dominator-finding-collapse"
+  ],
+  "arms": {
+    "shipped-triage-findings-refusal": "Shipped 'triage-findings' rule (packs/universal/pack.json:538-571, blocking_findings_over max: 3): refuses the reviewer's R0 finish with '[triage-findings] Deduplicate your findings and separate true blocking defects from minor points while keeping every distinct blocking defect.', runs a live billed reviewer reassessment LLM turn, and delivers the reassessed reviewResult via stock formatReviewFindingsForBuilder.",
+    "raw-unclustered-finding-delivery": "Zero reviewer refusal ($0 triage LLM spend): delivers all 6-7 R0 blocking findings (including downstream caller symptom Suggested corrections) directly to the builder via stock formatReviewFindingsForBuilder.",
+    "tarjan-dominator-finding-collapse": "Zero reviewer refusal ($0 triage LLM spend): < 0.5ms $0-LLM workspace import-DAG dominator folding collapsing 1-4-hop downstream caller symptom findings (and stripping their local double-compensation Suggested corrections) into their upstream root dominator while preserving 100% of disconnected-component independent blocking findings, delivered via formatReviewFindingsForBuilder."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bz1-01-token-metering-keyset-and-redaction",
+    "bz1-02-payroll-progressive-brackets-split-and-aba",
+    "bz1-03-maritime-demurrage-edifact-and-hs-tariff",
+    "bz1-04-solar-microgrid-wattseconds-window-and-mac",
+    "bz1-05-clinical-mosteller-bsa-ndc11-and-canonical-json",
+    "bz1-06-marketplace-take-proration-skew-and-slug",
+    "bz1-07-observability-slo-burn-p99-traceparent-and-prom",
+    "bz1-08-aviation-fuel-mass-callsign-notam-and-ballast",
+    "bz1-09-rtb-second-price-tcf-csv-and-ipv4-cidr",
+    "bz1-10-saas-quota-rollover-jwt-aud-page-and-env-interp"
+  ],
+  "repeats": 1,
+  "seed": 2026122731,
+  "budgetUsd": 0.25,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), reasoning effortOverride='low' across all 3 models, temperature=0.2, maxTokens=32768, maxBuilderRepairTurns=7, maxReadsPerTurn=5, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}
