@@ -1,0 +1,53 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Optimistic transaction validation",
+  "mechanism": "Validate each successful private probe against the final file version. On mismatch replay just that probe once and require matching copies and end state. No inference from paths or fix history.",
+  "trigger": "An all-pass sequence on three isolated copies. Observe names, executable bits and file bytes before injection and after the sequence. Ignore .git. Bound at 1000 entries and 1 MiB. Missing values and repeat drift are inconclusive.",
+  "hypothesis": "Selective replay recovers the same failing regions as a complete replay on drift with at least one third fewer additional probes and no new errors.",
+  "arms": {
+    "stock": "Keep all original passes.",
+    "selective": "Recheck just the probes with a different version.",
+    "full": "Repeat all three when any version differs."
+  },
+  "primary": [
+    "stock",
+    "selective"
+  ],
+  "tasks": [
+    "unchanged",
+    "tracked",
+    "trackedReturn",
+    "newFile",
+    "newFileReturn",
+    "dependency",
+    "dependencyReturn",
+    "afterLast",
+    "note",
+    "equivalent",
+    "sameRate",
+    "committed",
+    "second",
+    "two",
+    "latePair",
+    "secondNote"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 7192,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9, POSIX. No model or reasoning. Actual replayWitnesses once per trusted probe. Stock 90 s sandbox guard per probe. No session or grading deadline. Abort on skipped, invalid or timed-out check. Share measurements of all repeats across shadow schedules in first scheduled task order. Record versions as equality classes only.",
+  "source": "31b4e84d plus the delivery histories in PR 731 and four fresh cases. Direct calls to replayWitnesses with frozen probe objects, no model search. Deliberately inject mutations after probes. Separate staging and replacement calibrations. No inference of frequency.",
+  "outcome": "P if the entire reported vector of pass flags agrees with an independent fresh service process. Unknown or wrong is F. Report stale passes and number of repeats separately.",
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Advance for further testing only with paired criteria, both replay policies perfect, and selective extra executions at most two thirds of full. Retire if no gain over stock. Otherwise hold.",
+  "limits": "Deterministic file-only fixtures. Does not establish natural frequency, general trust, validity on moving inputs, authority for new executions, or a latency benefit."
+}
