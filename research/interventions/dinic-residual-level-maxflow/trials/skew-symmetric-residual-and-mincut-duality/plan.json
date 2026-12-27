@@ -1,0 +1,49 @@
+{
+  "id": "skew-symmetric-residual-and-mincut-duality",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Combinatorial optimization and network flow duality (L. R. Ford & D. R. Fulkerson, Canadian J. Math. 1956: Maximal Flow Through a Network; Yefim A. Dinic, Soviet Math. Dokl. 1970: BFS Level Graph & Current-Arc Blocking Flow; Jean-Claude Picard, Management Science 1976: Maximal Closure of a Graph)",
+  "mechanism": "Replace unguided greedy/heuristic resource-allocation synthesis and generic conservation prose advice with an explicit Ford-Fulkerson / Dinic Paired id ^ 1 Residual Graph & Min-Cut Duality Architecture: (1) consecutive even/odd edge storage updating cap[id] -= tr and cap[id ^ 1] += tr inside Dinic BFS-level + ptr[u] current-arc blocking flow, (2) inclusion-minimal S-side cut extraction (level[u] >= 0) for minimum-cardinality synergy/MRF closures and Hall/elimination witness subsets, and (3) node-splitting plus two-phase (S*, T*) + zeroed-feedback [lo, hi] bounded circulation reductions.",
+  "hypothesis": "Enforcing the Dinic paired id ^ 1 residual graph and canonical min-cut / two-phase bounded-circulation duality reductions increases four-gate constrained flow and allocation pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming matched-attention conservation prose advice.",
+  "trigger": "Synthesizing bounded [lo, hi] fluid/traffic circulation solvers, vertex-cut quarantine planners, prerequisite + synergy portfolio optimizers, binary MRF energy minimizers, Hall shortfall / tournament elimination certificate auditors, DAG fleet chain-cover planners, and time-expanded evacuation engines.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the operational solver directly from the domain specification.",
+    "flow-conservation-mincut-advice": "Matched-attention conservation control: adds prose guidance warning against greedy local assignments and reminding the model to enforce strict conservation, lower/upper bounds, synergies, tie-breaking, bottleneck certificates, and multi-hundred-node scalability.",
+    "dinic-xor-residual-mincut": "Ford-Fulkerson / Dinic residual & duality architecture (primary[1]): enforces paired id ^ 1 residual storage, BFS level + ptr[u] blocking flow, inclusion-minimal level[u] >= 0 cut/closure/witness extraction, vertex splitting, and two-phase zeroed-feedback [lo, hi] bounded circulation."
+  },
+  "primary": [
+    "direct",
+    "dinic-xor-residual-mincut"
+  ],
+  "tasks": [
+    "datacenter-cooling-bounded-circulation",
+    "minimum-feasible-sla-transit-drain",
+    "compromised-subnet-node-quarantine",
+    "feature-bundle-synergy-selector",
+    "grid-mrf-foreground-segmenter",
+    "hall-deficient-demand-auditor",
+    "league-mathematical-elimination-judge",
+    "dag-minimum-fleet-chain-cover",
+    "multi-skill-matrix-staffing-planner",
+    "time-expanded-evacuation-corridor"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 941825,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective multi-constraint network-flow, bounded-circulation, and min-cut-duality tasks strictly disjoint from the scratch calibration tasks (OpticalTrunkFlowPlanner, MilestoneClosureOptimizer, DistrictHeatingCirculation, MicroserviceWavePlanner). Verified deterministically in check.mjs against an OracleClass and 30 orthogonal negative-control mutants (10 NoReverseResidualBugClass, 10 BrokenDualityBugClass, 10 SlowScanBugClass).",
+  "outcome": "Grade extracted solver class in single-realm IIFE-isolated node:vm across four isolated gates: BasicFlow (core feasibility/optimality), ResidualZBridge (BFS-defeating Z-bridges and bipartite shared bottlenecks requiring reverse residual undo), DualityCertificate (inclusion-minimal S-side min-cut / tie-breaking, non-cut saturated decoy exclusion, Phase-2 [lo, hi] conservation/cancellation, and time-expanded holdover), and ScaleSpeed (200-to-350-node dense instances). Mark P iff all four gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against flow-conservation-mincut-advice to advance; retire if losses > validGains against direct or dinic.passes < Math.min(direct.passes, flow-conservation-mincut-advice.passes); otherwise hold.",
+  "limits": "Ten single-class JavaScript combinatorial flow and duality engines (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on Minimum-Cost Maximum Flow (MCMF) with arbitrary per-unit edge prices, where unweighted BFS hop-level Dinic blocking flows ignore edge unit costs and push along expensive short paths instead of potential-reduced Dijkstra successive shortest augmenting paths."
+}

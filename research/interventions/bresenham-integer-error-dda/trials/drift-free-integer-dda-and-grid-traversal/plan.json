@@ -1,0 +1,49 @@
+{
+  "id": "drift-free-integer-dda-and-grid-traversal",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Computer graphics, digital differential analyzers, and discrete rational pacing (Jack E. Bresenham, IBM Systems Journal 1965: Algorithm for Computer Control of a Digital Plotter; John Amanatides & Andrew Woo, Eurographics 1987: A Fast Voxel Traversal Algorithm for Ray Tracing)",
+  "mechanism": "Replace unguided IEEE-754 floating-point step accumulation (phase += P / Q, t += dt, Math.sqrt(R*R - y*y)) and generic drift-caution prose with Bresenham & Amanatides-Woo's Exact BigInt Error-Accumulator & Cross-Multiplied Integer DDA Architecture: (1) BigInt remainder accumulators (acc += P; while (acc >= Q) acc -= Q) and O(1) Euclidean quotient/remainder bulk stepping, (2) cross-multiplied integer tMax boundary stepping and grazing elevation inequalities without division or float epsilons, and (3) integer isqrt + monotonic error-slack lattice stepping.",
+  "hypothesis": "Enforcing the Bresenham / Amanatides-Woo exact BigInt error-accumulator and cross-multiplied integer DDA architecture increases four-gate discrete pacing, rasterization, and grid-traversal pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming matched-attention drift-free prose advice.",
+  "trigger": "Synthesizing 3D sub-voxel raymarchers, multi-axis CNC stepper interpolators, broadcast rational frame-cadence engines, smooth weighted TDM slot schedulers, 1-bit Sigma-Delta modulators, multi-year penny accrual engines, terrain heightmap LoS scanners, rational token-bucket packet pacers, large-radius lattice rasterizers, and compound gear-train phase synchronizers.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the discrete stepper or grid-traversal engine directly from the specification.",
+    "drift-free-stepping-advice": "Matched-attention numerical control: adds prose guidance warning against cumulative floating-point drift, large-integer precision loss, grazing off-by-one errors, and missed/falsely-merged corner crossings across long step horizons.",
+    "bresenham-integer-accumulator-dda": "Bresenham & Amanatides-Woo exact BigInt DDA architecture (primary[1]): forbids IEEE-754 float step increments and prescribes BigInt remainder accumulators, O(1) Euclidean bulk quotients, cross-multiplied integer ray/elevation inequalities, and integer slack lattice stepping."
+  },
+  "primary": [
+    "direct",
+    "bresenham-integer-accumulator-dda"
+  ],
+  "tasks": [
+    "subvoxel-3d-dda-raymarcher",
+    "cnc-three-axis-pulse-interpolator",
+    "telecine-rational-frame-cadence",
+    "weighted-smooth-tdm-slot-allocator",
+    "first-order-sigma-delta-dac",
+    "fiscal-daily-penny-accrual-engine",
+    "heightmap-horizon-los-occlusion",
+    "token-bucket-rational-leaky-pacer",
+    "midpoint-integer-circle-arc-rasterizer",
+    "bipartite-gear-train-phase-synchronizer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 941826,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective discrete integer pacing, multi-axis stepper, rasterization, and voxel/heightmap DDA modules strictly disjoint from the scratch calibration tasks (RationalPulseDivider, SupercoverGridRaycaster, SubtileCollisionRaymarcher, PhaseContinuousClockMapper). Verified deterministically in check.mjs against an OracleClass and 30 orthogonal negative-control mutants (10 FloatDriftBugClass, 10 BoundaryPrecisionBugClass, 10 SlowSteppingBugClass).",
+  "outcome": "Grade extracted engine class in single-realm IIFE-isolated node:vm across four isolated gates: BasicExact (canonical small steps, pulldown ratios, and corners), ZeroDriftHorizon (adversarial non-terminating binary64 ratios like 19/97, 1/49, and 215/97 across tens of thousands of steps), BoundaryPrecision (near-miss coprime 3D corners, exact grazing ridges, and >2^53 BigInt coordinates/denominators), and LinearThroughput (70,000-to-150,000-step incremental throughput). Mark P iff all four gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against drift-free-stepping-advice to advance; retire if losses > validGains against direct or bresenham.passes < Math.min(direct.passes, drift-free-stepping-advice.passes); otherwise hold.",
+  "limits": "Ten single-class JavaScript discrete integer DDA and rational pacing engines (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on nonlinear projective or curved trajectories (such as perspective-correct 3D texture coordinates u/z, v/z across varying depth z or cubic Bezier arc-length stepping) where step derivatives vary nonlinearly every pixel and cannot be expressed by a constant rational ratio P / Q."
+}
