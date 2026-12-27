@@ -2039,6 +2039,7 @@ function buildIsolatedPiEnv(baseEnv = process.env) {
       delete clean[key];
     }
   }
+  clean.MODULATOR_USER_CONFIG = ''; // The saved role and rules of the person who runs a trial must not change it.
   return clean;
 }
 

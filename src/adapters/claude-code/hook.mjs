@@ -181,6 +181,7 @@ function withReviewRules(loaded, cfg) {
 
 // The CLI and the hooks must agree on which reviews the adapter can run.
 export function prepareClaudeReviews(cfg, env, repoRoot, settings, packs = [], host = CLAUDE_CODE_HOST) {
+  if (settings.role === 'build') cfg.role = 'build'; // Also from the user config, which `resolveHookConfig` does not read.
   if (settings.mode === 'active') {
     if (host.modelChecks) addSharedReviews(cfg, env, settings, host);
     if (host.witnessCheck) addWitnessCheck(cfg, env, repoRoot);

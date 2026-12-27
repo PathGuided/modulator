@@ -74,8 +74,8 @@ export function resolveSessionConfig({
   sources.notices = notices.source;
 
   const explicitRole = chosen('role', 'ROLE');
-  const role = text(explicitRole) || 'chat';
-  sources.role = text(explicitRole) ? explicitRole.source : 'default';
+  const role = text(explicitRole) || user.config.role || 'chat';
+  sources.role = text(explicitRole) ? explicitRole.source : user.config.role ? user.path : 'default';
 
   // `discoverPacks` adds the stacks of the project's config itself. Null lets it detect them.
   const explicitStacks = chosen('stacks', 'STACK');

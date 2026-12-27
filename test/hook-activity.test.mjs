@@ -160,6 +160,18 @@ describe('the activity line in the hooks', () => {
     }
   });
 
+  it('holds a finish with the role of the user config, unless a variable chooses chat', async (t) => {
+    for (const role of [undefined, 'chat']) {
+      const session = createSession(t, role ? { env: { MODULATOR_ROLE: role } } : {});
+      session.settings.MODULATOR_USER_CONFIG = join(session.outer, 'own.json');
+      writeFileSync(session.settings.MODULATOR_USER_CONFIG, '{"role":"build"}');
+      await session.start();
+      await session.prompt('Change x');
+      await session.edit('app.py', 'x = 2\n');
+      assert.equal((await session.stop()).decision, role ? undefined : 'block');
+    }
+  });
+
   it('uses the checkout boundary for the activity line preference', async (t) => {
     const session = createSession(t, { env: { MODULATOR_ROLE: 'build' } });
     session.settings.MODULATOR_USER_CONFIG = join(session.repo, 'own.json');

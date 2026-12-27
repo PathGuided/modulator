@@ -219,6 +219,7 @@ All settings are optional:
 | Setting | Meaning | Read by |
 | --- | --- | --- |
 | `mode` | `active`, `silent` or `off` | Every harness |
+| `role` | `build` runs the finish checks in every new session, `chat` only after a build command. The default is `chat`. | Every harness except `modulator-harness`, which names the role in its command |
 | `notices` | `off` hides the lines in the chat about what Modulator does. The default is `on`. | Every harness that shows them |
 | `opinions` | [Style preferences](../packs/opinion/README.md) for builds | Every harness |
 | `disabled_rules` | IDs of rules and [built-in guards](#built-in-guards) to turn off. They add to the project's list. | Every harness |

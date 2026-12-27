@@ -304,6 +304,17 @@ describe('dsh isolated review', () => {
     assert.deepEqual([...new Set(review.handle.getEmittedEvents().map(event => event.phase))], ['isolated-review']);
   });
 
+  it('reviews a session with the role of the user config, unless a variable chooses chat', async t => {
+    for (const env of [{}, { DSH_MODULATOR_ROLE: 'chat' }]) {
+      const run = start(t, { replies: [PASS], options: { role: undefined }, userConfig: { role: 'build' }, env });
+      const main = run.session();
+      await main.step();
+      run.edit('limit 10\n');
+      await main.stop();
+      assert.equal(run.calls().length, env.DSH_MODULATOR_ROLE ? 0 : 1);
+    }
+  });
+
   it('uses another model for the review when one is set', async t => {
     for (const [value, config] of [
       ['openrouter/vendor/model', { provider: 'openrouter', model: 'vendor/model' }],
