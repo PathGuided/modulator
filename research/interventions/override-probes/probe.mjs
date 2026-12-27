@@ -71,7 +71,7 @@ async function evaluate(cases, controls) {
       const good = probe(await import(url), spec);
       assert.deepEqual(good.conflict, good.host);
       assert.deepEqual(good.mask, good.empty);
-      writeFileSync(path, source.replace(spec.from, () => spec.to));
+      writeFileSync(path, source.replace(spec.from, () => '(' + spec.to + ')'));
       const candidate = probe(await import(url + '?' + id), spec);
       writeFileSync(path, source);
       const changes = panels.grid.filter(key => !equal(candidate[key], good[key]));
