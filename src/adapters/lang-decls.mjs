@@ -159,7 +159,7 @@ function tokenize(code, lang) {
   return tokens;
 }
 
-function closingIndex(tokens, from, open, close) {
+export function closingIndex(tokens, from, open, close) {
   let depth = 0;
   for (let i = from; i < tokens.length; i += 1) {
     if (tokens[i].t === open) depth += 1;
@@ -333,11 +333,16 @@ function followsBareMacroCall(head, token) {
   return /^[A-Z][A-Z0-9_]+$/.test(head[open - 1]?.t ?? '');
 }
 
+/** The code as [{ t, line }] with comments and literals gone, or null for other extensions. */
+export function langTokens(ext, lines) {
+  const lang = LANGS[ext];
+  return lang ? tokenize(blankNonCode(lines, lang), lang) : null;
+}
+
 /** Returns [{ name, startLine, endLine, sig }] (1-based, inclusive), or null for other extensions. */
-export function indexLangDecls(ext, lines) {
+export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
   const lang = LANGS[ext];
   if (!lang) return null;
-  const tokens = tokenize(blankNonCode(lines, lang), lang);
   const decls = [];
   const stack = [{ container: true, members: 0 }];
   let head = []; // tokens of the statement being read at container level

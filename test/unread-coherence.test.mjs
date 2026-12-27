@@ -136,3 +136,51 @@ test('Elixir one-line helpers do not inherit calls from a following declaration'
   assert.match(note.text, /refund\(n\)/);
   assert.doesNotMatch(note.text, /band\(n\)/);
 });
+
+// Go: the agent has read only the lines around its edit.
+const OWNED_PAD = Array.from({ length: 80 }, () => '// pad');
+function ownedPeers(path, lines, from, to) {
+  const prev = lines.join('\n');
+  assert.ok(lines.includes(from), from);
+  const next = prev.replace(from, to);
+  const at = lines.indexOf(from) + 1;
+  const note = buildUnreadCoherenceNote(path, prev, next, new Map([[path, [[at, at]]]]));
+  return note ? note.text.split('\n').slice(1, -1).map((l) => l.replace(/^  - L\d+: /, '')) : [];
+}
+
+test('Go peers share a receiver field that the edit or the peer writes', () => {
+  const lines = [
+    'package jobs',
+    'type Queue struct {',
+    '\tbyID  map[string]int',
+    '\tlimit int',
+    '}',
+    'type Cache struct {',
+    '\tbyID map[string]int',
+    '}',
+    'func (q *Queue) Find(id string) int {',
+    '\treturn q.byID[id]',
+    '}',
+    ...OWNED_PAD,
+    'func (q *Queue) Len() int { return len(q.byID) }',
+    'func (q *Queue) Cap() int { return q.limit }',
+    'func (c *Cache) Reset() { c.byID = nil }',
+    'func Reset(q *Queue) { q.byID = nil }',
+    'func (s *Queue) Drop(id string) { delete(s.byID, id) }',
+    'func (q *Queue) Bind(flags *Flags) { flags.IntVar(&q.limit, "limit") }',
+    'func (q *Queue) Same(n *int) bool { return &q.limit == n }',
+  ];
+  assert.deepEqual(ownedPeers('jobs/queue.go', lines, '\treturn q.byID[id]', '\treturn q.byID[id] + q.limit'),
+    [
+      'func (s *Queue) Drop(id string) { delete(s.byID, id) } — mutates: s.byID',
+      // Handing out a field's address is a write; comparing it is not.
+      'func (q *Queue) Bind(flags *Flags) { flags.IntVar(&q.limit, "limit") } — mutates: q.limit',
+    ]);
+  // A changed field declaration counts, and still needs a writer.
+  assert.deepEqual(ownedPeers('jobs/queue.go', lines, '\tbyID  map[string]int', '\tbyID  map[string]int64'),
+    ['func (s *Queue) Drop(id string) { delete(s.byID, id) } — mutates: s.byID']);
+  // Other languages are not taken for JavaScript.
+  const java = ['class Queue {', '  Queue() { this.limit = 0; }', '  void grow() {', '    limit++;', '  }', ...OWNED_PAD,
+    '  Queue(int n) { this.limit = n; }', '}'];
+  assert.deepEqual(ownedPeers('Queue.java', java, '    limit++;', '    this.limit++;'), []);
+});
