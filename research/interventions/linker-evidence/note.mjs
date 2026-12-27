@@ -2,8 +2,8 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveInsideCheckout } from '../../../src/adapters/pi/observations.mjs';
-import { buildEsmLinkerFactsNote as stock, parseEsmImports, usesBundlerModuleResolution }
-  from '../../../src/adapters/pi/esm-linker-facts.mjs';
+import { baseline, updated } from './resolvers.mjs';
+const { buildEsmLinkerFactsNote: stock, parseEsmImports, usesBundlerModuleResolution } = baseline;
 
 let arm;
 export function selectArm(value) { arm = value; }
@@ -58,6 +58,7 @@ function speculative(cwd, fact) {
 }
 
 export function buildEsmLinkerFactsNote(cwd, text) {
+  if (arm === 'posthoc') return updated.buildEsmLinkerFactsNote(cwd, text);
   if (arm === 'stock') return stock(cwd, text);
   if (usesBundlerModuleResolution(cwd)) return null;
   const direct = frame(cwd, text);
