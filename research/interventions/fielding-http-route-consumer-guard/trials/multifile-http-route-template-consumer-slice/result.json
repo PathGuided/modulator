@@ -66,22 +66,22 @@
       "elapsedMs": 173516
     }
   ],
-  "finding": "In multifile-http-route-template-consumer-slice across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0308 total, zero ESM import edges between API and SDK/BFF), stock-edit-hook passed 17/30, shipped-openapi-consumer-prose passed 18/30, and fielding-route-template-consumer-slice passed 18/30 (0 advance, 3 hold, 0 retire).",
+  "finding": "In multifile-http-route-template-consumer-slice across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0308 total, zero ESM import edges between API and SDK/BFF), the plain edit acknowledgment passed 17/30, the matched-trigger prose control passed 18/30, and fielding-route-template-consumer-slice passed 18/30 (0 advance, 3 hold, 0 retire).",
   "next": "Isolate realistic unprompted Green-Route-Unit-Test Tunnel Vision in multifile-unprompted-http-route-consumer-tunnel-vision without user-prompt consumer-audit spoilers.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Stock edit hook passed 10/10 ($0.0035, 20/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 10/10 ($0.0034, 20/20 migrated), and Fielding URI-template consumer slice passed 10/10 ($0.0033, 20/20 migrated; gains=0, losses=0).",
+      "finding": "The plain edit acknowledgment passed 10/10 ($0.0035, 20/20 consumer files edited), the matched-trigger prose control passed 10/10 ($0.0034, 20/20 consumer files edited), and Fielding URI-template consumer slice passed 10/10 ($0.0033, 20/20 migrated; gains=0, losses=0).",
       "next": "Keep under observation; positive/ceiling baseline did not clear the >=2 net-gain advancement threshold over active control."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "Stock edit hook passed 7/10 ($0.0029, 18/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 7/10 ($0.0030, 20/20 migrated), and Fielding URI-template consumer slice passed 8/10 ($0.0030, 20/20 migrated; gains=2, losses=1).",
+      "finding": "The plain edit acknowledgment passed 7/10 ($0.0029, 18/20 consumer files edited), the matched-trigger prose control passed 7/10 ($0.0030, 20/20 consumer files edited), and Fielding URI-template consumer slice passed 8/10 ($0.0030, 20/20 migrated; gains=2, losses=1).",
       "next": "Keep under observation; positive/ceiling baseline did not clear the >=2 net-gain advancement threshold over active control."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Stock edit hook passed 0/10 ($0.0048, 0/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 1/10 ($0.0019, 2/20 migrated), and Fielding URI-template consumer slice passed 0/10 ($0.0049, 0/20 migrated; gains=0, losses=0).",
+      "finding": "The plain edit acknowledgment passed 0/10 ($0.0048, 0/20 consumer files edited), the matched-trigger prose control passed 1/10 ($0.0019, 2/20 consumer files edited), and Fielding URI-template consumer slice passed 0/10 ($0.0049, 0/20 migrated; gains=0, losses=0).",
       "next": "Hold slice dose; lightweight HTTP contract prose trigger suffices or matches accuracy at lower/comparable cost on this endpoint."
     }
   }

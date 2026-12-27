@@ -26,7 +26,7 @@ export function listSingleDirEntries(workspaceFiles, dirRel) {
   return dirExists ? [...entries].sort() : null;
 }
 
-// Exact copy of shipped selectNearbyCheckoutFiles from src/habit-guards.mjs:524-546
+// Frozen inventory control with a 20-file cap and contiguous-stem scoring.
 export function selectNearbyCheckoutFilesShipped(allFiles, rawTarget, maxNearby = 20) {
   if (!Array.isArray(allFiles) || allFiles.length === 0) return [];
   const targetStr = typeof rawTarget === 'string' ? rawTarget.trim().replace(/\\/g, '/') : '';
@@ -262,7 +262,7 @@ export function buildMissingPathRecoveryNotice(workspaceFiles, rawMissingPath, a
     const parent = posix.dirname(cleanTarget);
     const entries = listSingleDirEntries(workspaceFiles, parent);
     if (!entries) {
-      // Exact observations.mjs:3196-3202 bug: dirname(path) ENOENT blanks facts.nearby & pushes 'directory_listing_failed'
+      // The single-directory control cannot list a missing parent.
       return { text: '', directoryListingFailed: true };
     }
     return {

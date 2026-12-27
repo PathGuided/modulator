@@ -66,23 +66,23 @@
       "elapsedMs": 221286
     }
   ],
-  "finding": "In multifile-unprompted-http-route-consumer-tunnel-vision across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0239 total, zero ESM import edges between API and SDK/BFF), stock-edit-hook passed 4/30, shipped-openapi-consumer-prose passed 19/30, and fielding-route-template-consumer-slice passed 27/30 (3 advance, 0 hold, 0 retire).",
-  "next": "Integrate canonical (METHOD, /seg/*) URI-template route-to-consumer contract matching into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs with endpoint-appropriate dose.",
+  "finding": "In multifile-unprompted-http-route-consumer-tunnel-vision across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0239 total, zero ESM import edges between API and SDK/BFF), the plain edit acknowledgment passed 4/30, the matched-trigger prose control passed 19/30, and fielding-route-template-consumer-slice passed 27/30 (3 advance, 0 hold, 0 retire).",
+  "next": "Compare the prototype with the shipped Pi HTTP route consumer guard to measure any remaining effect on consumer migration and cost.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
-      "finding": "Stock edit hook passed 3/10 ($0.0022, 6/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 8/10 ($0.0034, 18/20 migrated), and Fielding URI-template consumer slice passed 10/10 ($0.0031, 20/20 migrated; gains=7, losses=0).",
-      "next": "Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint."
+      "finding": "The plain edit acknowledgment passed 3/10 ($0.0022, 6/20 consumer files edited), the matched-trigger prose control passed 8/10 ($0.0034, 18/20 consumer files edited), and Fielding URI-template consumer slice passed 10/10 ($0.0031, 20/20 migrated; gains=7, losses=0).",
+      "next": "Compare the prototype with the shipped Pi HTTP route consumer guard on this model before proposing runtime changes."
     },
     "mistralai/mistral-5-nano": {
       "decision": "advance",
-      "finding": "Stock edit hook passed 0/10 ($0.0014, 0/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 7/10 ($0.0033, 18/20 migrated), and Fielding URI-template consumer slice passed 9/10 ($0.0030, 18/20 migrated; gains=9, losses=0).",
-      "next": "Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint."
+      "finding": "The plain edit acknowledgment passed 0/10 ($0.0014, 0/20 consumer files edited), the matched-trigger prose control passed 7/10 ($0.0033, 18/20 consumer files edited), and Fielding URI-template consumer slice passed 9/10 ($0.0030, 18/20 migrated; gains=9, losses=0).",
+      "next": "Compare the prototype with the shipped Pi HTTP route consumer guard on this model before proposing runtime changes."
     },
     "tencent/hy4.1-flash": {
       "decision": "advance",
-      "finding": "Stock edit hook passed 1/10 ($0.0019, 2/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 4/10 ($0.0025, 8/20 migrated), and Fielding URI-template consumer slice passed 8/10 ($0.0031, 16/20 migrated; gains=7, losses=0).",
-      "next": "Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint."
+      "finding": "The plain edit acknowledgment passed 1/10 ($0.0019, 2/20 consumer files edited), the matched-trigger prose control passed 4/10 ($0.0025, 8/20 consumer files edited), and Fielding URI-template consumer slice passed 8/10 ($0.0031, 16/20 migrated; gains=7, losses=0).",
+      "next": "Compare the prototype with the shipped Pi HTTP route consumer guard on this model before proposing runtime changes."
     }
   }
 }

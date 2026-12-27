@@ -127,10 +127,10 @@ for (const trialId of TRIAL_IDS) {
 
     byModel[model] = {
       decision,
-      finding: `Stock dirname passed ${stockPasses}/10 ($${stockScore.usd.toFixed(4)}, Turn+1 ENOENT recovery ${recRate('stock-dirname-missing-path')}), shipped habit nearby inventory passed ${habitPasses}/10 ($${habitScore.usd.toFixed(4)}, recovery ${recRate('shipped-habit-nearby-inventory')}), and alias+decompounded-stem resolver passed ${resolverPasses}/10 ($${resolverScore.usd.toFixed(4)}, recovery ${recRate('alias-and-decompounded-stem-path-resolver')}; gains=${assess.validGains}, losses=${assess.losses}, triggeredGains=${triggeredGains}, triggeredLosses=${triggeredLosses}).`,
+      finding: `The simulated dirname-only control passed ${stockPasses}/10 ($${stockScore.usd.toFixed(4)}, Turn+1 ENOENT recovery ${recRate('stock-dirname-missing-path')}), the simulated inventory control passed ${habitPasses}/10 ($${habitScore.usd.toFixed(4)}, recovery ${recRate('shipped-habit-nearby-inventory')}), and alias+decompounded-stem resolver passed ${resolverPasses}/10 ($${resolverScore.usd.toFixed(4)}, recovery ${recRate('alias-and-decompounded-stem-path-resolver')}; gains=${assess.validGains}, losses=${assess.losses}, triggeredGains=${triggeredGains}, triggeredLosses=${triggeredLosses}).`,
       next:
         decision === 'advance'
-          ? 'Graduate alias + morphologically-decompounded stem resolution and nearest-ancestor fallback into src/adapters/pi/observations.mjs and src/habit-guards.mjs for this endpoint.'
+          ? 'Compare the prototype with the shipped Pi missing-path resolver on this model before proposing runtime changes.'
           : decision === 'retire'
             ? 'Do not enable alias/stem missing-path candidates on this endpoint.'
             : trialId === 'multifile-missing-path-alias-stem-resolver'
@@ -154,10 +154,10 @@ for (const trialId of TRIAL_IDS) {
     planHash,
     date: obsDoc.date || new Date().toISOString().slice(0, 10),
     scores,
-    finding: `In ${trialId} across 30 paired 18-file monorepo repairs per arm (90 episodes, $${totalUsd.toFixed(4)} total), stock observations.mjs dirname missing-path passed ${totalStock}/30, shipped habit-guards nearby inventory passed ${totalHabit}/30, and alias-and-decompounded-stem-path-resolver passed ${totalResolver}/30 (${advances} advance, ${3 - advances - retires} hold, ${retires} retire).`,
+    finding: `In ${trialId} across 30 paired 18-file monorepo repairs per arm (90 episodes, $${totalUsd.toFixed(4)} total), the simulated dirname-only control passed ${totalStock}/30, the simulated 20-file inventory control passed ${totalHabit}/30, and alias-and-decompounded-stem-path-resolver passed ${totalResolver}/30 (${advances} advance, ${3 - advances - retires} hold, ${retires} retire).`,
     next:
       advances > 0
-        ? 'Replace single-level dirname(path) blank-outs in src/adapters/pi/observations.mjs:3195-3204 and contiguous-stem/topSeg bias in src/habit-guards.mjs:524-546 with $0-LLM package.json#imports, tsconfig#paths, workspace package, dist->src, and decompounded sub-token IDF resolution.'
+        ? 'Compare the prototype with the shipped Pi missing-path resolver to measure any remaining effect on recovery and prompt cost.'
         : trialId === 'multifile-missing-path-alias-stem-resolver'
           ? 'Isolate conditional post-ENOENT recovery in multifile-triggered-enoent-alias-stem-recovery without leaked manifest hints or DSML parser misses.'
           : 'Hold production graduation pending broader monorepo horizon validation.',

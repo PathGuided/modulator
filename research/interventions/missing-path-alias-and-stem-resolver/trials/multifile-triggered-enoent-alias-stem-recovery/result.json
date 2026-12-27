@@ -66,23 +66,23 @@
       "elapsedMs": 94928
     }
   ],
-  "finding": "In multifile-triggered-enoent-alias-stem-recovery across 30 paired 18-file monorepo repairs per arm (90 episodes, $0.0161 total), stock observations.mjs dirname missing-path passed 8/30, shipped habit-guards nearby inventory passed 30/30, and alias-and-decompounded-stem-path-resolver passed 29/30 (2 advance, 1 hold, 0 retire).",
-  "next": "Replace single-level dirname(path) blank-outs in src/adapters/pi/observations.mjs:3195-3204 and contiguous-stem/topSeg bias in src/habit-guards.mjs:524-546 with $0-LLM package.json#imports, tsconfig#paths, workspace package, dist->src, and decompounded sub-token IDF resolution.",
+  "finding": "In multifile-triggered-enoent-alias-stem-recovery across 30 paired 18-file monorepo repairs per arm (90 episodes, $0.0161 total), the simulated dirname-only control passed 8/30, the simulated 20-file inventory control passed 30/30, and alias-and-decompounded-stem-path-resolver passed 29/30 (2 advance, 1 hold, 0 retire).",
+  "next": "Compare the prototype with the shipped Pi missing-path resolver to measure any remaining effect on recovery and prompt cost.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
-      "finding": "Stock dirname passed 5/10 ($0.0020, Turn+1 ENOENT recovery 0/21), shipped habit nearby inventory passed 10/10 ($0.0024, recovery 20/20), and alias+decompounded-stem resolver passed 10/10 ($0.0022, recovery 20/20; gains=5, losses=0, triggeredGains=5, triggeredLosses=0).",
-      "next": "Graduate alias + morphologically-decompounded stem resolution and nearest-ancestor fallback into src/adapters/pi/observations.mjs and src/habit-guards.mjs for this endpoint."
+      "finding": "The simulated dirname-only control passed 5/10 ($0.0020, Turn+1 ENOENT recovery 0/21), the simulated inventory control passed 10/10 ($0.0024, recovery 20/20), and alias+decompounded-stem resolver passed 10/10 ($0.0022, recovery 20/20; gains=5, losses=0, triggeredGains=5, triggeredLosses=0).",
+      "next": "Compare the prototype with the shipped Pi missing-path resolver on this model before proposing runtime changes."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "Stock dirname passed 1/10 ($0.0013, Turn+1 ENOENT recovery 0/20), shipped habit nearby inventory passed 10/10 ($0.0023, recovery 20/20), and alias+decompounded-stem resolver passed 9/10 ($0.0019, recovery 18/20; gains=8, losses=0, triggeredGains=8, triggeredLosses=0).",
+      "finding": "The simulated dirname-only control passed 1/10 ($0.0013, Turn+1 ENOENT recovery 0/20), the simulated inventory control passed 10/10 ($0.0023, recovery 20/20), and alias+decompounded-stem resolver passed 9/10 ($0.0019, recovery 18/20; gains=8, losses=0, triggeredGains=8, triggeredLosses=0).",
       "next": "Keep under observation; positive/neutral navigation efficiency or ceiling baseline did not clear the >=2 net-gain advancement gate over active control."
     },
     "tencent/hy4.1-flash": {
       "decision": "advance",
-      "finding": "Stock dirname passed 2/10 ($0.0010, Turn+1 ENOENT recovery 0/22), shipped habit nearby inventory passed 10/10 ($0.0017, recovery 20/20), and alias+decompounded-stem resolver passed 10/10 ($0.0014, recovery 20/20; gains=8, losses=0, triggeredGains=8, triggeredLosses=0).",
-      "next": "Graduate alias + morphologically-decompounded stem resolution and nearest-ancestor fallback into src/adapters/pi/observations.mjs and src/habit-guards.mjs for this endpoint."
+      "finding": "The simulated dirname-only control passed 2/10 ($0.0010, Turn+1 ENOENT recovery 0/22), the simulated inventory control passed 10/10 ($0.0017, recovery 20/20), and alias+decompounded-stem resolver passed 10/10 ($0.0014, recovery 20/20; gains=8, losses=0, triggeredGains=8, triggeredLosses=0).",
+      "next": "Compare the prototype with the shipped Pi missing-path resolver on this model before proposing runtime changes."
     }
   }
 }

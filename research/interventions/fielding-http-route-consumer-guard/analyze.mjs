@@ -106,17 +106,17 @@ for (const trialId of TRIAL_IDS) {
       retires++;
     }
 
-    const migratedConsumers = (arm) =>
+    const editedConsumers = (arm) =>
       rows
         .filter((r) => r.model === model && r.arm === arm)
         .reduce((s, r) => s + (r.editedConsumersCount ?? 0), 0);
 
     byModel[model] = {
       decision,
-      finding: `Stock edit hook passed ${stockPasses}/10 ($${stockScore.usd.toFixed(4)}, ${migratedConsumers('stock-edit-hook')}/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed ${prosePasses}/10 ($${proseScore.usd.toFixed(4)}, ${migratedConsumers('shipped-openapi-consumer-prose')}/20 migrated), and Fielding URI-template consumer slice passed ${slicePasses}/10 ($${sliceScore.usd.toFixed(4)}, ${migratedConsumers('fielding-route-template-consumer-slice')}/20 migrated; gains=${assess.validGains}, losses=${assess.losses}).`,
+      finding: `The plain edit acknowledgment passed ${stockPasses}/10 ($${stockScore.usd.toFixed(4)}, ${editedConsumers('stock-edit-hook')}/20 consumer files edited), the matched-trigger prose control passed ${prosePasses}/10 ($${proseScore.usd.toFixed(4)}, ${editedConsumers('shipped-openapi-consumer-prose')}/20 consumer files edited), and Fielding URI-template consumer slice passed ${slicePasses}/10 ($${sliceScore.usd.toFixed(4)}, ${editedConsumers('fielding-route-template-consumer-slice')}/20 migrated; gains=${assess.validGains}, losses=${assess.losses}).`,
       next:
         decision === 'advance'
-          ? 'Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint.'
+          ? 'Compare the prototype with the shipped Pi HTTP route consumer guard on this model before proposing runtime changes.'
           : decision === 'retire'
             ? 'Do not attach URI-template consumer slices on this endpoint.'
             : prosePasses >= slicePasses && prosePasses > stockPasses
@@ -140,10 +140,10 @@ for (const trialId of TRIAL_IDS) {
     planHash,
     date: obsDoc.date || new Date().toISOString().slice(0, 10),
     scores,
-    finding: `In ${trialId} across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $${totalUsd.toFixed(4)} total, zero ESM import edges between API and SDK/BFF), stock-edit-hook passed ${totalStock}/30, shipped-openapi-consumer-prose passed ${totalProse}/30, and fielding-route-template-consumer-slice passed ${totalSlice}/30 (${advances} advance, ${3 - advances - retires} hold, ${retires} retire).`,
+    finding: `In ${trialId} across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $${totalUsd.toFixed(4)} total, zero ESM import edges between API and SDK/BFF), the plain edit acknowledgment passed ${totalStock}/30, the matched-trigger prose control passed ${totalProse}/30, and fielding-route-template-consumer-slice passed ${totalSlice}/30 (${advances} advance, ${3 - advances - retires} hold, ${retires} retire).`,
     next:
       advances > 0
-        ? 'Integrate canonical (METHOD, /seg/*) URI-template route-to-consumer contract matching into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs with endpoint-appropriate dose.'
+        ? 'Compare the prototype with the shipped Pi HTTP route consumer guard to measure any remaining effect on consumer migration and cost.'
         : retires === plan.models.length
           ? 'Retire URI-template consumer slice injection across the tested low-cost cohort.'
           : trialId === 'multifile-http-route-template-consumer-slice'
