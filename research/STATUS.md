@@ -20,7 +20,7 @@
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
 | **Total logged trials** | **311** | 28 offline · 152 decision · 103 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$44.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Recorded trial spend** | **$46.91** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (60)
 
@@ -32,7 +32,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [cahill-ssi-rw-antidependency](interventions/cahill-ssi-rw-antidependency/README.md) | build | 2 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance | 2026-12-26 | The validator prompt passed the four recorded gates on 20/20 assignments. |
 | [charnov-context-reset](interventions/charnov-context-reset/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Across 40 paired Turn-3 repairs per arm (4 models x 10 tasks), charnov-fact-reset solved 39/40 tasks versus 35/40 for continue-polluted and 38/40 for… |
 | [constraint-loss](interventions/constraint-loss/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | The field disappearance check qualified on 1 of four routes. |
-| [factorial-grids](interventions/factorial-grids/README.md) | build | 9 (3/1/3) | Ember 1.1: advance + hold/retire | 2026-12-26 | Six of six builds were accepted after a second session that turns the acceptance tables into tests against two of six after a plain review, so by the… |
+| [factorial-grids](interventions/factorial-grids/README.md) | build | 9 (4/1/3) | DeepSeek V4.1: advance; Ember 1.1: advance + hold/retire; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-26 | On each of three cheaper routes, a second session that works from the tables repaired all eight rejected builds on which a table row fails. |
 | [gale-shapley-deferred-acceptance](interventions/gale-shapley-deferred-acceptance/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 30 model-task pairs, Gale-Shapley-Roth many-to-one deferred acceptance scored 25/30 vs 19/30 on direct and 21/30 on matching-stability-advice. |
 | [maxmin-waterfilling-allocation](interventions/maxmin-waterfilling-allocation/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 30 model-task pairs, iterative progressive water-filling (Bertsekas & Gallager 1987; Moulin 2003) scored 24/30 vs 16/30 on direct and 18/30 on… |
 | [reasoning-exit](interventions/reasoning-exit/README.md) | build | 6 (4/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Reduced effort qualified for replication on 2 of 4 routes. |

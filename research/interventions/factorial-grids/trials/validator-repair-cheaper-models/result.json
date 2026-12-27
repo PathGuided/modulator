@@ -1,0 +1,61 @@
+{
+  "planHash": "ae63026314137844d99687f8d01470211c9900985db3a9d8592f9a1ef3a79960",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "review",
+      "marks": "FFFFFFFFPP",
+      "usd": 0.3075
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "grid",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.155
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "review",
+      "marks": "PFFPFFFFPP",
+      "usd": 0.5077
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "grid",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.2164
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "review",
+      "marks": "PFFFFFFPPP",
+      "usd": 1.0164
+    },
+    {
+      "model": "openrouter-mistral-contributor/mistralai/mistral-5-nano",
+      "arm": "grid",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.2574
+    }
+  ],
+  "byModel": {
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "The table session turned all eight rejected builds into accepted builds and the review session none. Both accepted builds stayed accepted in both arms. Advanced by the rule in the plan: eight net gains on eight builds, no loss, and $0.016 per accepted build against $0.154. A table session took 4.2 to 7.7 minutes and cost $0.013 to $0.020; a review session took 8.6 to 12.5 minutes and cost $0.026 to $0.035. No session of this model reached the 15-minute limit that the plan first set, so all twenty marks come from first runs.",
+      "next": "Use the rows as the gate and a cheap route for the second session: when a row fails on a build, a table session by any of the four pinned models repaired it, and the cheapest did so for $0.013 to $0.020 a build. This is still one task, with tables and builds from one model. The test that would widen it is a second task whose rejected builds fail a table row; on the four other tasks tried earlier the tables did not cover the cause of rejection."
+    },
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "The table session turned all eight rejected builds into accepted builds and the review session two (`dev-js-1-fresh-1` and `dev-js-1-fresh-5`). Both accepted builds stayed accepted in both arms. Advanced by the rule in the plan: six net gains on six builds, no loss, and $0.022 per accepted build against $0.127. A table session took 4.5 to 13.8 minutes and cost $0.015 to $0.030; a review session took 18.8 to 30.5 minutes and cost $0.043 to $0.064. Eight sessions of this model first ran under the 15-minute limit and reached it: seven reviews and one table session. In those first runs the review repaired none of five rejected builds, four of them without changing the build, and kept both accepted builds; the table session repaired its build. Run again without a limit, the review repaired two of the five. The marks use the runs without a limit.",
+      "next": "Use the rows as the gate and a cheap route for the second session: when a row fails on a build, a table session by any of the four pinned models repaired it, and the cheapest did so for $0.013 to $0.020 a build. This is still one task, with tables and builds from one model. The test that would widen it is a second task whose rejected builds fail a table row; on the four other tasks tried earlier the tables did not cover the cause of rejection."
+    },
+    "openrouter-mistral-contributor/mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "The table session turned all eight rejected builds into accepted builds and the review session two (`dev-js-1-fresh-1` and `dev-js-1-new-4`). Both accepted builds stayed accepted in both arms. Advanced by the rule in the plan: six net gains on six builds, no loss, and $0.026 per accepted build against $0.254. A table session took 2.7 to 6.2 minutes and cost $0.018 to $0.051; a review session took 8.6 to 14.6 minutes and cost $0.062 to $0.156. Four runs of this model ended on a failed credential lookup while the machine was short of memory: three of the review of `dev-js-1-new-2` and one of the table session of `dev-js-1-new-4`. They are excluded, and the run of each that ended on its own gives the mark.",
+      "next": "Use the rows as the gate and a cheap route for the second session: when a row fails on a build, a table session by any of the four pinned models repaired it, and the cheapest did so for $0.013 to $0.020 a build. This is still one task, with tables and builds from one model. The test that would widen it is a second task whose rejected builds fail a table row; on the four other tasks tried earlier the tables did not cover the cause of rejection."
+    }
+  },
+  "finding": "On each of three cheaper routes, a second session that works from the tables repaired all eight rejected builds on which a table row fails. A review session repaired none, two and two of them. Both accepted builds stayed accepted in every arm, and a table session cost a tenth to a sixth of a review session per accepted build. All three models advance by the rule in the plan. These are the eight rejected builds of the earlier repair trials on `openrouter-meta/meta/muse-ember-1.1`, where a table session also repaired all eight and a review session at most one of the first five in a trial and none of the last three. The 60 marks cost $2.46; eight first runs under the removed time limit and four runs that ended on a credential failure cost $0.27 more, and six sessions stopped mid-run left no cost record.",
+  "next": "Use the rows as the gate and a cheap route for the second session: when a row fails on a build, a table session by any of the four pinned models repaired it, and the cheapest did so for $0.013 to $0.020 a build. This is still one task, with tables and builds from one model. The test that would widen it is a second task whose rejected builds fail a table row; on the four other tasks tried earlier the tables did not cover the cause of rejection."
+}
