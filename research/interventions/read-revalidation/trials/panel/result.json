@@ -1,0 +1,2034 @@
+{
+  "planHash": "ed0d462d993a4500f7105cb31f6403d0fab4baba261f46f6f1f3556c03bf075a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FFPPPFPP",
+      "usd": 0.00193005342,
+      "elapsedMs": 69674,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        2
+      ],
+      "writes": [
+        2,
+        2,
+        2,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "edits": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        3,
+        2,
+        3
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        3,
+        4,
+        3,
+        3,
+        6,
+        5,
+        5
+      ],
+      "input": [
+        6348,
+        6360,
+        9207,
+        6413,
+        6496,
+        16360,
+        12981,
+        12818
+      ],
+      "output": [
+        467,
+        452,
+        701,
+        526,
+        549,
+        948,
+        980,
+        757
+      ],
+      "fresh": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        3,
+        3
+      ],
+      "matches": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 3,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old",
+        "old",
+        "third",
+        "current",
+        "old",
+        "old",
+        "third"
+      ],
+      "marker": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "costs": [
+        0.000148045536,
+        0.000152296992,
+        0.000273751164,
+        0.00017145709199999998,
+        0.00020172456,
+        0.00034192598400000006,
+        0.000370045764,
+        0.000270806328
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "names",
+      "marks": "PFPPPFPP",
+      "usd": 0.001949237676,
+      "elapsedMs": 66330,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "writes": [
+        2,
+        2,
+        2,
+        2,
+        0,
+        0,
+        2,
+        0
+      ],
+      "edits": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        3,
+        0,
+        3
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        3,
+        4,
+        4,
+        4,
+        5,
+        5,
+        4
+      ],
+      "input": [
+        8885,
+        6608,
+        9556,
+        8965,
+        9894,
+        13163,
+        12296,
+        10092
+      ],
+      "output": [
+        524,
+        587,
+        686,
+        566,
+        844,
+        853,
+        776,
+        765
+      ],
+      "fresh": [
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        3,
+        0
+      ],
+      "matches": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "current",
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 3,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old",
+        "old",
+        "third",
+        "current",
+        "old",
+        "old",
+        "third"
+      ],
+      "marker": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "costs": [
+        0.00019654419600000002,
+        0.00018178488,
+        0.000241410672,
+        0.000189499428,
+        0.000274003704,
+        0.000317715084,
+        0.00027386755200000003,
+        0.00027441216
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "tag",
+      "marks": "PPPPPPPP",
+      "usd": 0.001943363376,
+      "elapsedMs": 64360,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      "writes": [
+        0,
+        2,
+        2,
+        0,
+        0,
+        2,
+        2,
+        0
+      ],
+      "edits": [
+        2,
+        0,
+        0,
+        2,
+        2,
+        0,
+        0,
+        2
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "input": [
+        9036,
+        8849,
+        9795,
+        9026,
+        9256,
+        9166,
+        9077,
+        8931
+      ],
+      "output": [
+        708,
+        614,
+        703,
+        739,
+        639,
+        907,
+        637,
+        640
+      ],
+      "fresh": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "matches": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "current",
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "current",
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "current",
+        "old",
+        "third",
+        "current",
+        "current",
+        "old",
+        "third"
+      ],
+      "marker": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "costs": [
+        0.00023835384,
+        0.000221218452,
+        0.000265151628,
+        0.00024461244,
+        0.00023527944,
+        0.00028919123999999997,
+        0.00022501314000000002,
+        0.00022454319599999998
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FPPPFFPP",
+      "usd": 0.003341952,
+      "elapsedMs": 51873,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "writes": [
+        2,
+        0,
+        2,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "edits": [
+        0,
+        3,
+        0,
+        0,
+        3,
+        3,
+        2,
+        3
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        5,
+        6,
+        4,
+        7,
+        6,
+        5,
+        5
+      ],
+      "input": [
+        7083,
+        10579,
+        12285,
+        7288,
+        14771,
+        13035,
+        10082,
+        10413
+      ],
+      "output": [
+        358,
+        728,
+        540,
+        377,
+        558,
+        632,
+        624,
+        607
+      ],
+      "fresh": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        4,
+        3,
+        0
+      ],
+      "matches": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 3,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 3,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "current",
+        "old",
+        "third",
+        "old",
+        "old",
+        "old",
+        "third"
+      ],
+      "marker": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "costs": [
+        0.000340446,
+        0.000479582,
+        0.00047657799999999996,
+        0.00024714400000000003,
+        0.000531054,
+        0.00041492600000000003,
+        0.000394132,
+        0.00045809000000000003
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "names",
+      "marks": "PFPPPPPP",
+      "usd": 0.0029750140000000002,
+      "elapsedMs": 53583,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "writes": [
+        0,
+        2,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        0,
+        2,
+        3,
+        1,
+        2,
+        2,
+        3
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        3,
+        6,
+        5,
+        4,
+        5,
+        6,
+        4
+      ],
+      "input": [
+        7588,
+        5296,
+        12680,
+        10605,
+        7076,
+        10517,
+        12188,
+        8149
+      ],
+      "output": [
+        566,
+        446,
+        683,
+        652,
+        328,
+        1153,
+        518,
+        589
+      ],
+      "fresh": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        5,
+        3,
+        0
+      ],
+      "matches": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 3,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 3,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old",
+        "old",
+        "third",
+        "current",
+        "current",
+        "old",
+        "third"
+      ],
+      "marker": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "costs": [
+        0.00033452,
+        0.000275952,
+        0.00045823200000000004,
+        0.000471554,
+        0.00023236000000000003,
+        0.0005279779999999999,
+        0.00036567200000000005,
+        0.000308746
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "tag",
+      "marks": "PPPPPPPP",
+      "usd": 0.003422784,
+      "elapsedMs": 57564,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "writes": [
+        2,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "edits": [
+        0,
+        3,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        6,
+        6,
+        5,
+        5,
+        6,
+        5,
+        5,
+        4
+      ],
+      "input": [
+        11371,
+        12835,
+        10092,
+        10052,
+        11589,
+        9541,
+        10390,
+        7598
+      ],
+      "output": [
+        428,
+        705,
+        490,
+        777,
+        544,
+        536,
+        559,
+        480
+      ],
+      "fresh": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "matches": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "current",
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "write",
+            "path": "client.json",
+            "turn": 2,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "old",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "path": "service.json",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          },
+          {
+            "name": "edit",
+            "path": "client.json",
+            "turn": 2,
+            "before": "third",
+            "attempted": null,
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "current",
+        "old",
+        "third",
+        "current",
+        "current",
+        "old",
+        "third"
+      ],
+      "marker": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "costs": [
+        0.000372654,
+        0.000519478,
+        0.000430568,
+        0.00046332799999999994,
+        0.00044782599999999996,
+        0.000412946,
+        0.000399268,
+        0.00037671600000000003
+      ]
+    }
+  ],
+  "totalUsd": 0.015562404472,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Tag recovered routes-scalar, routes-key and themes-key for 8/8 vs stock 5/8 and names 6/8 with no regressions. The same number of turns as stock. Cost per pass fell 37%.",
+      "next": "Independently test this route on less regular workspaces with edited source, large reads, and no intervening changes."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Tag recovered routes-scalar, themes-scalar and themes-key for 8/8 vs stock 5/8 and names 7/8 with no regressions. Same turn count as stock. Cost per pass fell 36% vs stock and rose 0.7% vs names.",
+      "next": "Independently replicate the gain over the path notice and check the latency tradeoff."
+    }
+  },
+  "finding": "Both models passed all eight tagged builds. Every tagged build saw a reread on turn two. All four requested changes to the local field passed in every arm per model.",
+  "next": "Keep disabled pending independent replication. The detector covers a narrow set of saved reads."
+}
