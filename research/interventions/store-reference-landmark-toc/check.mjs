@@ -63,6 +63,11 @@ for (const task of TASKS) {
       Buffer.byteLength(out.text, 'utf8'),
       `Byte count mismatch on ${armName} ${task.id}`,
     );
+    assert.equal(
+      out.preserved_error_lines,
+      (out.text.match(/^\[L\d+\] /gm) ?? []).length,
+      `Retained diagnostic count differs from the final preview for ${armName} on ${task.id}`,
+    );
     assert.equal(out.storage_instruction.outside_repo_checkout, true);
     assert.equal(out.storage_instruction.content, initEval.report.text);
     for (const spoiler of task.spoilerSnippets) {

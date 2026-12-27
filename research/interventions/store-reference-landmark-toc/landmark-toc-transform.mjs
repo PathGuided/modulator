@@ -179,6 +179,7 @@ export function applyStoreReferenceArm(payload, arm, context = {}) {
       text: pointerText,
       output_bytes: Buffer.byteLength(pointerText, 'utf8'),
       output_lines: splitLines(pointerText).length,
+      preserved_error_lines: compactPreview.preserved_error_lines,
       toc_entries: tocLines.length,
     };
   }

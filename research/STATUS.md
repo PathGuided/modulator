@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **220** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 90 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 101 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **222** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 91 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 102 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 13 | 2 with no trials yet, 11 retrospective notes |
-| **Total logged trials** | **360** | 29 offline · 176 decision · 125 build · 0 holdout · 30 notes |
+| **Total logged trials** | **362** | 31 offline · 176 decision · 125 build · 0 holdout · 30 notes |
 | **Recorded trial spend** | **$50.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (90)
+## Advancing / Showing Promise (91)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -110,6 +110,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
 | [stopping-criteria](interventions/stopping-criteria/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-25 | Ember passed every proposal under both messages. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
+| [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
 | [cyclic-compaction](interventions/cyclic-compaction/README.md) | offline | 3 (1/2/0) | deterministic: advance + hold | 2026-12-26 | At equal call counts the mixed schedule consistently detected seven of ten injected faults versus three with fresh prefixes. |
 | [diagnostic-planning](interventions/diagnostic-planning/README.md) | offline | 4 (1/2/0) | deterministic: advance + hold | 2026-12-26 | Adding probes covering each modeled cause prevented 23 false approvals across 45 incomplete repairs without blocking any of 18 complete repairs. |
@@ -125,7 +126,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (101)
+## Held / Mixed / Needs Follow-Up (102)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -224,6 +225,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [verdict-controls](interventions/verdict-controls/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Irrelevant edits brought 3 of 8 original errors to audit in expectation versus 2.5 for identical repeats. |
 | [weakest-precondition-backward](interventions/weakest-precondition-backward/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Backward weakest-precondition tracing outperformed forward branch tracing on non-thinking HY4.1 Flash (11/12 vs 8/12 passes, 4/12 direct; -66.8% cost… |
 | [verification-readback](interventions/verification-readback/README.md) | decision | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-25 | Ember passed all 21 assignments. |
+| [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
 | [adaptive-sampling](interventions/adaptive-sampling/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Only Mistral 5 Nano improved on confidence ranking. |
 | [behavioral-battery](interventions/behavioral-battery/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Mean gain per route was 4 for higher risk and 5 for lower risk. |
 | [blind-coverage](interventions/blind-coverage/README.md) | offline | 1 (0/1/0) | paired-routes: hold | 2026-12-26 | Requiring both nominations, different routes caught 1.42 versus 2.75 faults for the same route at 1,024 tokens and 2.50 versus 3.50 at 2,560. |
