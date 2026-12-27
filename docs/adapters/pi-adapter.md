@@ -51,8 +51,10 @@ Which checks run depends on your project. In a TypeScript project, for example, 
 **4. Review it.** You can ask for a review against the spec at any time, also in a new session or with another model.
 
 ```text
-/skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md main..HEAD
+/skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md
 ```
+
+The command reviews uncommitted changes. If you already committed the build, add the Git range that contains those commits, such as `main..HEAD` for a feature branch based on `main`.
 
 ## What you see
 

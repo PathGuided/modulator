@@ -101,7 +101,7 @@ Then start `pi` in your repository. Write a spec, read and correct it, build it,
 ```text
 /skill:modulator-spec Add rate-limit headers to /api/search
 /skill:modulator-build .modulator/specs/add-rate-limit-headers/spec.md
-/skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md main..HEAD
+/skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md
 ```
 
 The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and one self-review on for the session. Before that, Modulator is in the `chat` role: it only helps after failed tool calls and shortens long output. For work without a spec, use `/modulator build`, or start Pi with `pi --modulator-role build`. To make `build` the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile.
