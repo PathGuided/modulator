@@ -1,0 +1,164 @@
+{
+  "planHash": "13ea01f1a6f972c12ac75e259cb2b43d8b2f5f4a5d4b09f9dfb817aad3a4afd5",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PFPFPFPP",
+      "usd": 0.003712629576,
+      "elapsedMs": 132627,
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        3,
+        5
+      ],
+      "input": [
+        486,
+        486,
+        484,
+        484,
+        493,
+        493,
+        2428,
+        5645
+      ],
+      "output": [
+        5182,
+        1709,
+        1457,
+        3454,
+        1147,
+        400,
+        636,
+        1182
+      ],
+      "costs": [
+        0.0011646486,
+        0.000388204488,
+        0.000332755488,
+        0.00078507,
+        0.0002789469,
+        0.0001149057,
+        0.00021740760000000002,
+        0.0004306908
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "rescue",
+      "marks": "PPPPPPPP",
+      "usd": 0.002184304788,
+      "elapsedMs": 56955,
+      "delivered": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "edits": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        1,
+        4,
+        1,
+        5,
+        1,
+        5,
+        1,
+        5
+      ],
+      "input": [
+        631,
+        3955,
+        634,
+        5202,
+        636,
+        5539,
+        633,
+        5056
+      ],
+      "output": [
+        322,
+        1135,
+        149,
+        1066,
+        1672,
+        812,
+        205,
+        785
+      ],
+      "costs": [
+        0.0001053531,
+        0.0003875403,
+        0.000067527,
+        0.0004220598,
+        0.000388314288,
+        0.0003706044,
+        0.0000797697,
+        0.0003631362
+      ]
+    }
+  ],
+  "totalUsd": 0.005896934364,
+  "decision": "advance",
+  "finding": "DeepSeek review with Mistral follow-up went from 5/8 to 8/8. The fallback reopened just the broken variant in 4/4 families vs 0/4. Cost per pass fell 63%.",
+  "next": "Replicate on naturally occurring scan misses. Limit the claim to this pairing and the sampled final correction phase."
+}
