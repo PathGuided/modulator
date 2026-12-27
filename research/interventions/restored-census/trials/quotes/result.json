@@ -1,0 +1,16 @@
+{
+  "planHash":"a864247ae30c6591f31ad860d53e68dc7cb2effdbe7091ef4bbd0b46e51d9dd6",
+  "date":"2026-12-27",
+  "scores":[
+    {"model":"offline/deterministic","arm":"published","marks":"FPFFFFPPFPFFFPPP","usd":0,"exact":"0100001101000111","wrong":"1011110010010000"},
+    {"model":"offline/deterministic","arm":"silent","marks":"PFFPPFFFPFFFFFFF","usd":0,"exact":"0000000000000000","wrong":"0000000000000000"},
+    {"model":"offline/deterministic","arm":"marker","marks":"PPFPPFPPPPFFFPPP","usd":0,"exact":"0100001101000111","wrong":"0000000000000000"},
+    {"model":"offline/deterministic","arm":"head","marks":"PPFPPFPPPPFFFPPP","usd":0,"exact":"0100001101000111","wrong":"0000000000000000"}
+  ],
+  "raw":"0100001101101111",
+  "stored":"1011110010010000",
+  "available":"0110011101111111",
+  "decision":"advance",
+  "finding":"Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. No receipt fired in 100 separate public commit proxies.",
+  "next":"Use a stored-preview veto in further delivery tests. Verify observability on actual dirty entries before paying for more reviews. Do not infer intent or natural incidence."
+}

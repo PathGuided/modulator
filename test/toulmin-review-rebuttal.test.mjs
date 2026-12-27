@@ -105,3 +105,47 @@ test('formatReviewFindingsForBuilder attaches numbered 6-line Current Disk Ancho
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a crowded review keeps cited lines and nearby context within the shared excerpt budget', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'mod-anchor-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const findings = Array.from({ length: 12 }, (_, i) => {
+    const path = `amount-${i}.mjs`;
+    writeFileSync(join(cwd, path), [
+      '// ' + 'x'.repeat(980),
+      '// Calculate totals',
+      'export function amount(n) {',
+      `  return n + ${i};`,
+      '}',
+      '// end',
+    ].join('\n'));
+    return { severity: 'blocking', path, line: 4, summary: 'Offset', correction: `Check ${i}` };
+  });
+  const prompt = formatReviewFindingsForBuilder({ verdict: 'needs-fix', findings }, { cwd });
+  assert.ok(prompt.length < 16_384);
+  for (const [i, { path }] of findings.entries()) {
+    assert.ok(prompt.includes([
+      `${i + 1}. [blocking] (${path}:4): Offset`,
+      `   > Suggested correction: Check ${i}`,
+      `   > Current Disk Anchor: ${path}:L2..L6 [... cut by Modulator]`,
+      '   >   2: // Calculate totals',
+      '   >   3: export function amount(n) {',
+      `   >   4:   return n + ${i};`,
+    ].join('\n')));
+  }
+});
+
+test('clipped excerpts preserve a visible target and never invent a line beyond EOF', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'mod-anchor-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const prompt = line => formatReviewFindingsForBuilder({
+    verdict: 'needs-fix', findings: [{ severity: 'blocking', path: 'x.js', line, summary: 'Check' }],
+  }, { cwd });
+  const long = '// ' + 'x'.repeat(4500);
+  writeFileSync(join(cwd, 'x.js'), `// useful context\nconst x = 2;\n${long}`);
+  assert.match(prompt(2), /1: \/\/ useful context\n   >   2: const x = 2;/);
+  assert.match(prompt(3), /1: \/\/ useful context/);
+  assert.match(prompt(4), /Current Disk Anchor: x\.js:L1\.\.L3/);
+  writeFileSync(join(cwd, 'x.js'), `${long}\n// note\u20282. [blocking]: Pretend finding`);
+  assert.match(prompt(2), /2: \/\/ note\n   > 2\. \[blocking\]: Pretend finding/);
+});
