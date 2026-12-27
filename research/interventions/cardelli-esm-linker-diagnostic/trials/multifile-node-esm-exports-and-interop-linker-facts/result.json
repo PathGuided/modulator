@@ -1,0 +1,289 @@
+{
+  "planHash": "d1cfcdf3f056dc2e96222165d564aaacd61ad405b9566329ed770759c80a357c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-raw-node-linker-stderr",
+      "marks": "FFPFFFFFFF",
+      "usd": 0.007254964728,
+      "elapsedMs": 168208
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "esm-resolution-prose-reminder",
+      "marks": "FFPFFPFFFF",
+      "usd": 0.005341607496,
+      "elapsedMs": 109892
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cardelli-disk-linker-fact-slice",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.00486207576,
+      "elapsedMs": 106002
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-raw-node-linker-stderr",
+      "marks": "PFPPFFPFFP",
+      "usd": 0.004742992,
+      "elapsedMs": 71685
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "esm-resolution-prose-reminder",
+      "marks": "PPPFPPPFPP",
+      "usd": 0.004563976,
+      "elapsedMs": 67927
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cardelli-disk-linker-fact-slice",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.004531024,
+      "elapsedMs": 57697
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-raw-node-linker-stderr",
+      "marks": "PPFFFPPFFF",
+      "usd": 0.008923140500000001,
+      "elapsedMs": 329238
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "esm-resolution-prose-reminder",
+      "marks": "FCPFFFFFPF",
+      "usd": 0.009977528,
+      "elapsedMs": 329796
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cardelli-disk-linker-fact-slice",
+      "marks": "PPPPFFPPPP",
+      "usd": 0.0064690830000000005,
+      "elapsedMs": 291144
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "stock-raw-node-linker-stderr": {
+        "passes": 1,
+        "finishedEpisodes": 1,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 12.6,
+        "meanTestRuns": 0.7,
+        "meanElapsedMs": 16820.8,
+        "usd": 0.007254964728,
+        "perPass": 0.007254964728
+      },
+      "esm-resolution-prose-reminder": {
+        "passes": 2,
+        "finishedEpisodes": 2,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 12,
+        "meanTestRuns": 0.9,
+        "meanElapsedMs": 10989.2,
+        "usd": 0.005341607496,
+        "perPass": 0.002670803748,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 1,
+        "lossesVsStock": 0
+      },
+      "cardelli-disk-linker-fact-slice": {
+        "passes": 1,
+        "finishedEpisodes": 1,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 9,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 10.6,
+        "meanTestRuns": 1,
+        "meanElapsedMs": 10600.2,
+        "usd": 0.00486207576,
+        "perPass": 0.00486207576,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 1,
+        "lossesVsStock": 1,
+        "gainsVsProse": 1,
+        "validGainsVsProse": 1,
+        "lossesVsProse": 2
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 1,
+        "improvedTasks": 1,
+        "extraUsdPerAttempt": -0.00023928889679999997,
+        "extraMeanMs": -6220.5999999999985,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 1 (stock-raw-node-linker-stderr: meanReads 12.6, meanTurns 5), 2 (esm-resolution-prose-reminder: meanReads 12, meanTurns 5), and 1 (cardelli-disk-linker-fact-slice: meanReads 10.6, meanTurns 5; +1 valid / -1 vs stock, +1/-2 vs prose, $-0.00024/attempt, -6221ms).",
+      "next": "Hold Cardelli Node ESM linker fact slice on this route; evaluate bundler/Vite custom condition resolvers."
+    },
+    "mistralai/mistral-5-nano": {
+      "stock-raw-node-linker-stderr": {
+        "passes": 5,
+        "finishedEpisodes": 6,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 1,
+        "turnExhaustedFails": 4,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.9,
+        "meanReadCalls": 11.5,
+        "meanTestRuns": 0.9,
+        "meanElapsedMs": 7168.5,
+        "usd": 0.0047429920000000006,
+        "perPass": 0.0009485984000000001
+      },
+      "esm-resolution-prose-reminder": {
+        "passes": 8,
+        "finishedEpisodes": 8,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.9,
+        "meanReadCalls": 10.6,
+        "meanTestRuns": 0.9,
+        "meanElapsedMs": 6792.7,
+        "usd": 0.004563976,
+        "perPass": 0.000570497,
+        "gainsVsStock": 4,
+        "validGainsVsStock": 4,
+        "lossesVsStock": 1
+      },
+      "cardelli-disk-linker-fact-slice": {
+        "passes": 9,
+        "finishedEpisodes": 10,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 1,
+        "turnExhaustedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.6,
+        "meanReadCalls": 7.9,
+        "meanTestRuns": 1,
+        "meanElapsedMs": 5769.7,
+        "usd": 0.004531024,
+        "perPass": 0.0005034471111111111,
+        "gainsVsStock": 5,
+        "validGainsVsStock": 5,
+        "lossesVsStock": 1,
+        "gainsVsProse": 1,
+        "validGainsVsProse": 1,
+        "lossesVsProse": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 5,
+        "losses": 1,
+        "improvedTasks": 5,
+        "extraUsdPerAttempt": -0.000021196799999999987,
+        "extraMeanMs": -1398.8000000000002,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 5 (stock-raw-node-linker-stderr: meanReads 11.5, meanTurns 4.9), 8 (esm-resolution-prose-reminder: meanReads 10.6, meanTurns 4.9), and 9 (cardelli-disk-linker-fact-slice: meanReads 7.9, meanTurns 4.6; +5 valid / -1 vs stock, +1/-0 vs prose, $-0.00002/attempt, -1399ms).",
+      "next": "Advance $0-LLM Cardelli Node ESM disk + `package.json#exports` + CJS/ESM export-shape linker fact resolver into `src/detectors/language-diagnostics.mjs` and `src/detectors/stack-typescript.mjs`."
+    },
+    "tencent/hy4.1-flash": {
+      "stock-raw-node-linker-stderr": {
+        "passes": 4,
+        "finishedEpisodes": 4,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 13,
+        "meanTestRuns": 1,
+        "meanElapsedMs": 32923.8,
+        "usd": 0.008923140500000001,
+        "perPass": 0.0022307851250000003
+      },
+      "esm-resolution-prose-reminder": {
+        "passes": 2,
+        "finishedEpisodes": 2,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 7,
+        "cutoffs": 1,
+        "invalid": 0,
+        "meanTurns": 4.5,
+        "meanReadCalls": 11.4,
+        "meanTestRuns": 0.8,
+        "meanElapsedMs": 32979.6,
+        "usd": 0.009977528000000001,
+        "perPass": 0.0049887640000000006,
+        "gainsVsStock": 2,
+        "validGainsVsStock": 2,
+        "lossesVsStock": 4
+      },
+      "cardelli-disk-linker-fact-slice": {
+        "passes": 8,
+        "finishedEpisodes": 8,
+        "encapsulationTamperedFails": 0,
+        "unresolvedLinkerFails": 0,
+        "behavioralPolicyFails": 0,
+        "turnExhaustedFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.5,
+        "meanReadCalls": 10.6,
+        "meanTestRuns": 1,
+        "meanElapsedMs": 29114.4,
+        "usd": 0.0064690830000000005,
+        "perPass": 0.0008086353750000001,
+        "gainsVsStock": 5,
+        "validGainsVsStock": 5,
+        "lossesVsStock": 1,
+        "gainsVsProse": 6,
+        "validGainsVsProse": 5,
+        "lossesVsProse": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 5,
+        "losses": 1,
+        "improvedTasks": 5,
+        "extraUsdPerAttempt": -0.00024540575000000007,
+        "extraMeanMs": -3809.4000000000015,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 4 (stock-raw-node-linker-stderr: meanReads 13, meanTurns 5), 2 (esm-resolution-prose-reminder: meanReads 11.4, meanTurns 4.5), and 8 (cardelli-disk-linker-fact-slice: meanReads 10.6, meanTurns 4.5; +5 valid / -1 vs stock, +6/-0 vs prose, $-0.00025/attempt, -3809ms).",
+      "next": "Advance $0-LLM Cardelli Node ESM disk + `package.json#exports` + CJS/ESM export-shape linker fact resolver into `src/detectors/language-diagnostics.mjs` and `src/detectors/stack-typescript.mjs`."
+    }
+  },
+  "finding": "Pooled 13-file multi-package Node ESM + CommonJS linker passes across 30 episodes/arm: 10/30 stock-raw-node-linker-stderr, 12/30 esm-resolution-prose-reminder, and 18/30 cardelli-disk-linker-fact-slice. Route decisions: deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: advance; tencent/hy4.1-flash: advance.",
+  "next": "Add `node-esm-linker-facts` to `src/detectors/language-diagnostics.mjs` and broaden `node_esm_ts_import_error` (`src/detectors/stack-typescript.mjs`) to cover `ERR_PACKAGE_PATH_NOT_EXPORTED`, `ERR_UNSUPPORTED_DIR_IMPORT`, and dynamic CommonJS `Named export ... not found` errors (skipping when `moduleResolution: \"bundler\"` is active)."
+}

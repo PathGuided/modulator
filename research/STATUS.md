@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **244** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 102 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **246** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 104 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 110 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **387** | 46 offline · 180 decision · 130 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$51.16** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **389** | 46 offline · 182 decision · 130 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$51.31** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (102)
+## Advancing / Showing Promise (104)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -58,8 +58,10 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
 | [aspvall-plass-tarjan-2sat](interventions/aspvall-plass-tarjan-2sat/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 coupled 2-SAT configuration, dual-slot scheduling, bottleneck min-max threshold, and large k-way atMostOne evaluations, Aspvall-Plass-Tarja… |
+| [bazel-rdeps-workspace-check-cone](interventions/bazel-rdeps-workspace-check-cone/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 16-file 4-package monorepo passes across 30 episodes/arm: 19/30 stock-upward-only-checks, 14/30 flat-subpackage-checks-and-prose, and 25/30 ba… |
 | [bounded-load-consistent-hashing](interventions/bounded-load-consistent-hashing/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Evaluated Thaler-Ravishankar / Schindelhauer Exponential-Race Weighted Rendezvous (-weight / Math.log(u)) and Mirrokni ranked bounded-load spillover… |
 | [caller-impact-radar-transform](interventions/caller-impact-radar-transform/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM deterministic post-edit Caller-Impact Radar transform against stock edit_file acknowledgments and generic caller-search prose remi… |
+| [cardelli-esm-linker-diagnostic](interventions/cardelli-esm-linker-diagnostic/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file multi-package Node ESM + CommonJS linker passes across 30 episodes/arm: 10/30 stock-raw-node-linker-stderr, 12/30 esm-resolution-prose… |
 | [compiler-error-dominator-collapse](interventions/compiler-error-dominator-collapse/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM Fault-Propagation Dominator & Cascade-Collapse output transform against shipped src/transforms/compact-output.mjs (raw-middle-cut-… |
 | [diff-wiring-finish-gate](interventions/diff-wiring-finish-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 13-file multi-turn build passes across 30 episodes/arm: 5/30 stock-finish-attempt, 9/30 prose-prefinish-wiring-checklist, and 8/30 determinist… |
 | [fuzzy-anchor-edit-recovery](interventions/fuzzy-anchor-edit-recovery/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 9-file multi-turn recovery passes across 30 episodes/arm: 12/30 bare-mismatch-error, 7/30 prose-reread-recovery-reminder, and 29/30 shingle-an… |
