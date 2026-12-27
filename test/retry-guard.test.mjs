@@ -67,6 +67,42 @@ export async function settle(gateway, account, amount) {
 `;
       const clean = buildRetrySideEffectNote(dir, 'src/workflows/settle.mjs', wfBefore, pureAfter);
       assert.equal(clean, null, 'should stay silent when no stateful collaborator is called in retry scope');
+
+      // Pure helper mutating only its own freshly constructed local Set/Array/counter triggers no alert
+      writeFileSync(
+        join(dir, 'src/domain/canonical.mjs'),
+        `export function canonicalJson(value) {
+  const active = new Set();
+  let count = 0;
+  active.add(value);
+  count += 1;
+  active.delete(value);
+  return JSON.stringify({ value, count });
+}
+`,
+      );
+      const localOnlyBefore = `import { canonicalJson } from '../domain/canonical.mjs';
+export async function send(gateway, payload) {
+  return gateway.send(canonicalJson(payload));
+}
+`;
+      const localOnlyAfter = `import { canonicalJson } from '../domain/canonical.mjs';
+export async function send(gateway, payload) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await gateway.send(canonicalJson(payload));
+    } catch (err) {
+      if (attempt === 2) throw err;
+    }
+  }
+}
+`;
+      writeFileSync(join(dir, 'src/workflows/send.mjs'), localOnlyAfter);
+      assert.equal(
+        buildRetrySideEffectNote(dir, 'src/workflows/send.mjs', localOnlyBefore, localOnlyAfter),
+        null,
+        'must not flag pure helpers that only mutate locally constructed Set/Array/counter variables',
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
