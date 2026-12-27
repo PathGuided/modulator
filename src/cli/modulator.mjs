@@ -2681,6 +2681,8 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
 // Some Node 23 and early 24 releases predate import.meta.main.
 if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) &&
     realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))) {
+  // A reader such as `head` can close the pipe early. That ends the output, not the command.
+  for (const stream of [process.stdout, process.stderr]) stream.on('error', (error) => { if (error.code !== 'EPIPE') throw error; });
   const code = await runCli(process.argv.slice(2));
   process.exitCode = code;
 }
