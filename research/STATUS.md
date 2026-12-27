@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **351** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **352** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 161 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 147 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 148 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **529** | 105 offline · 193 decision · 200 build · 0 holdout · 31 notes |
+| **Total logged trials** | **530** | 105 offline · 193 decision · 201 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$55.86** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (161)
@@ -196,7 +196,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (147)
+## Held / Mixed / Needs Follow-Up (148)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -225,6 +225,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [poincare-edit-churn-breaker](interventions/poincare-edit-churn-breaker/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 90 multi-turn debugging sessions on 16–19-file ESM workspaces ($0.0560 total spend), triggering the $0-LLM edit/lookup subspace-stall detector… |
 | [popper-review-verdict-execution-gate](interventions/popper-review-verdict-execution-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Builds passed the grader in 30/30 stock, 30/30 upfront and 30/30 gated episodes. |
 | [regression-effort](interventions/regression-effort/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | Hold on DeepSeek. Reversal scored PP against PF for static low and broad escalation. All six final configurations were correct. The only extra pass o… |
+| [repair-entry](interventions/repair-entry/README.md) | build | 1 (0/1/0) | Mistral 5 Nano: hold | 2026-12-27 | Mistral 5 Nano passed both active repairs on all four effort schedules. |
 | [review-baseline](interventions/review-baseline/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Only one matched pair received both correct decisions with the record. |
 | [review-repair-effort](interventions/review-repair-effort/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | DeepSeek passed both active harness repairs at max and low without regressions. |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
