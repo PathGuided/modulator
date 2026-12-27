@@ -13,8 +13,8 @@ try {
   for await (const chunk of process.stdin) chunks.push(chunk);
   const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const event = readCursorPayload(payload);
-  const env = { MODULATOR_ROLE: process.argv[2], ...process.env };
-  if (event) output = toCursorOutput(payload.hook_event_name, await handleHook(event, env, CURSOR_HOST));
+  const defaultRole = process.argv[2]?.trim().toLowerCase();
+  if (event) output = toCursorOutput(payload.hook_event_name, await handleHook(event, process.env, CURSOR_HOST, defaultRole || undefined));
 } catch (error) {
   process.stderr.write(`modulator: the hook failed and changed nothing (${error?.stack ?? error})\n`);
 }

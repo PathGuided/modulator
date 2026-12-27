@@ -99,12 +99,12 @@ function parseMode(raw, name) {
 }
 
 /** Read the settings. A variable of the host, such as `CLAUDE_MODULATOR_ROLE`, replaces the shared `MODULATOR_*` one. */
-export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST) {
+export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST, defaultRole = 'chat') {
   const own = (name) => `${host.envPrefix}_${name}`;
   const pick = (name) => pickEnv(env, own(name), `MODULATOR_${name}`);
-  const role = String(pick('ROLE') ?? '').trim().toLowerCase() || 'chat';
+  const role = String(pick('ROLE') ?? '').trim().toLowerCase() || defaultRole;
   if (!['chat', 'build', 'ambient'].includes(role)) {
-    throw new ActivationError(`Invalid ${own('ROLE')} "${pick('ROLE')}". Use chat or build.${host.modelChecks ? ' Reviews start from the build role.' : ''}`);
+    throw new ActivationError(`Invalid ${own('ROLE')} "${pick('ROLE') || defaultRole}". Use chat or build.${host.modelChecks ? ' Reviews start from the build role.' : ''}`);
   }
   const rawMax = env[own('MAX_FINISH_REFUSALS')]?.trim();
   const maxFinishRefusals = rawMax ? Number(rawMax) : DEFAULT_MAX_FINISH_REFUSALS;
@@ -212,12 +212,10 @@ function currentEdit(payload, root) {
 }
 
 /** Load the packs and create the engine, as the other adapters do at the start of a session. */
-function activate(cfg, root, env, { host, payload, events }) {
-  const repoRoot = checkoutRoot(root);
+function activate(cfg, root, env, { host, payload, events, repoRoot, settings }) {
   if (!isPathOutsideCheckout(cfg.stateDir, repoRoot)) {
     throw new ActivationError(`MODULATOR_STATE_DIR must be outside the repository checkout (${repoRoot}): ${cfg.stateDir}`);
   }
-  const settings = resolveSessionConfig({ adapterId: host.id, cwd: repoRoot, env });
   const { mode } = settings;
   if (mode === 'off') return { mode };
   const registry = createDefaultRegistry();
@@ -1101,7 +1099,7 @@ function withActivity(output, activity, host, notices) {
 }
 
 /** Answer one hook event. Returns the JSON for the host. */
-export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_HOST) {
+export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_HOST, defaultRole) {
   const eventName = payload?.hook_event_name;
   if (isInsideReview(env) || !HOOK_EVENTS.includes(eventName)) return {};
   if (typeof payload.session_id !== 'string' || !payload.session_id) return {};
@@ -1118,7 +1116,9 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     const candidate = host.projectDir(env)?.trim() || payload.cwd;
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
     root = realpathSync.native(candidate);
-    const cfg = resolveHookConfig(env, host);
+    const repoRoot = checkoutRoot(root);
+    const settings = resolveSessionConfig({ adapterId: host.id, cwd: repoRoot, env });
+    const cfg = resolveHookConfig(env, host, settings.sources.role === 'default' ? defaultRole : settings.role);
     const sessionId = normalizeSessionId(payload.session_id);
     const build = readBuildCommand(payload);
     const running = build ?? readSessionState({ stateDir: cfg.stateDir, host, sessionId })?.build;
@@ -1127,7 +1127,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
       cfg.build = running; // A session that starts again in another project is still a build.
       if (running.spec) env = { ...env, [`${host.envPrefix}_SPEC`]: running.spec };
     }
-    const active = activate(cfg, root, env, { host, payload, events });
+    const active = activate(cfg, root, env, { host, payload, events, repoRoot, settings });
     if (active.mode === 'off') return {};
 
     const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot, host });

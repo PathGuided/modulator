@@ -153,6 +153,19 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
     assert.deepEqual(await session.stop(), {});
   });
 
+  it('uses saved chat before the installed build fallback unless a variable chooses build', async (t) => {
+    for (const role of [undefined, 'build']) {
+      const outer = realpathSync(mkdtempSync(join(tmpdir(), 'cursor-config-')));
+      t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
+      const userConfig = join(outer, 'config.json');
+      writeFileSync(userConfig, '{"role":"chat"}');
+      const env = { MODULATOR_USER_CONFIG: userConfig, ...(role && { MODULATOR_ROLE: role }) };
+      const session = createSession(t, { env });
+      await session.edit('src/app.ts', BAD);
+      assert.equal(Boolean((await session.stop()).followup_message), role === 'build');
+    }
+  });
+
   it('refuses calls while a setting is wrong, and says why', async (t) => {
     const session = createSession(t, { args: ['nurse'] });
     assert.match((await session.hook('sessionStart')).additional_context, /nurse/);
