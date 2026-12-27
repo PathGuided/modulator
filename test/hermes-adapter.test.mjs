@@ -4,7 +4,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { delimiter, join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -61,10 +61,26 @@ def fire(name, **event):
     return [reply for hook in hooks.get(name, []) if (reply := hook(context(), Event(**event)))]
 `;
 
-/** Run Python code against the plugin. Returns false when Python is not installed. */
+// The plugin needs Python 3.10. The first `python3` can be older: macOS comes with 3.9.
+function findPython() {
+  const candidates = ['python3', ...(process.env.PATH ?? '').split(delimiter).filter(Boolean).map(dir => join(dir, 'python3'))];
+  for (const candidate of candidates) {
+    const probe = spawnSync(candidate, [
+      '-I', '-S', '-B', '-c',
+      'import sys; print(sys.executable if sys.version_info >= (3, 10) else "")',
+    ], { encoding: 'utf8' });
+    const executable = probe.stdout?.trim();
+    if (probe.status === 0 && executable) return executable;
+  }
+}
+
+const PYTHON = findPython();
+const NO_PYTHON = 'Python 3.10 or newer is unavailable';
+
+/** Run Python code against the plugin. */
 function runPlugin(t, code, { cwd, env = {}, args = [] }) {
-  const run = spawnSync('python3', ['-I', '-B', '-c', HERMES + code, adapter, ...args], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
-  if (run.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
+  if (!PYTHON) return t.skip(NO_PYTHON);
+  const run = spawnSync(PYTHON, ['-I', '-B', '-c', HERMES + code, adapter, ...args], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
 }
 
@@ -181,8 +197,7 @@ for session in ("one", "two"):
     assert fire("turn.before_verify", session_id=session, attempt=0) == []
 assert len(posts) == 2 and all(sys.argv[2] in post for post in posts), posts
 `;
-  const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout?.trim();
-  if (!python) return t.skip('python3 is unavailable');
+  if (!PYTHON) return t.skip(NO_PYTHON);
   // No Node.js, one that is too old, and one that stops at once.
   for (const [exit, told] of [[null, 'Node.js 22.19'], [3, 'Node.js 22.19'], [1, 'its process stopped']]) {
     const bin = join(state, `bin-${exit}`);
@@ -191,7 +206,7 @@ assert len(posts) == 2 and all(sys.argv[2] in post for post in posts), posts
       writeFileSync(join(bin, 'node'), `#!/bin/sh\nexit ${exit}\n`);
       chmodSync(join(bin, 'node'), 0o755);
     }
-    const run = spawnSync(python, ['-I', '-B', '-c', HERMES + code, adapter, told], { cwd, env: { ...env, PATH: bin, HOME: state }, encoding: 'utf8' });
+    const run = spawnSync(PYTHON, ['-I', '-B', '-c', HERMES + code, adapter, told], { cwd, env: { ...env, PATH: bin, HOME: state }, encoding: 'utf8' });
     assert.equal(run.status, 0, `${exit}: ${run.stderr}`);
   }
 });

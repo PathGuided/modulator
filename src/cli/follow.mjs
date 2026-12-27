@@ -164,12 +164,14 @@ export function createFollower({ recordsDir, stateDir, root, describeRule = proj
 export function followActivity(source, io, { interval = 1000 } = {}) {
   const poll = createFollower(source);
   poll();
-  io.stderr(`Following Modulator in ${source.root}. Press Ctrl+C to stop.\n`);
-  return new Promise((done) => {
-    const stop = () => {
+  return new Promise((done, reject) => {
+    const cleanup = () => {
       clearInterval(timer);
       for (const signal of ['SIGINT', 'SIGTERM']) process.off(signal, stop);
       process.stdout.off('error', stop);
+    };
+    const stop = () => {
+      cleanup();
       done(0);
     };
     const timer = setInterval(() => {
@@ -177,5 +179,11 @@ export function followActivity(source, io, { interval = 1000 } = {}) {
     }, interval);
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, stop);
     process.stdout.once('error', stop);
+    try {
+      io.stderr(`Following Modulator in ${source.root}. Press Ctrl+C to stop.\n`);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
