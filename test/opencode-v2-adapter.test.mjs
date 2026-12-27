@@ -54,13 +54,13 @@ function readRecords(stateDir) {
 }
 
 /** Start the plugin the way OpenCode 2.x does, and run its hooks the way 2.6.7 runs them. */
-async function startPlugin(t, { repo, stateDir }, options = {}, host = {}) {
+async function startPlugin(t, { repo, stateDir, userConfig = '' }, options = {}, host = {}) {
   for (const name of Object.keys(process.env).filter((key) => /MODULATOR_/i.test(key))) {
     const value = process.env[name];
     delete process.env[name];
     t.after(() => { process.env[name] = value; });
   }
-  process.env.MODULATOR_USER_CONFIG = ''; // Not the developer's own.
+  process.env.MODULATOR_USER_CONFIG = userConfig; // Not the developer's own.
   t.mock.method(process.stderr, 'write', () => true);
   return createOpenCode2Host({ directory: repo, options: { stateDir, role: 'build', ...options }, ...host });
 }
@@ -282,6 +282,17 @@ test('OpenCode 2.x: lines go to the terminal UI part only, and not in silent mod
   await silent.step();
   await silent.call('glob', { pattern: '*', path: '/' });
   assert.deepEqual(silent.lines, []);
+});
+
+test('OpenCode 2.x: the role of the user config holds a finish', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const userConfig = join(files.repo, '..', 'own.json');
+  writeFileSync(userConfig, '{"role":"build"}');
+  const host = await startPlugin(t, { ...files, userConfig }, { role: undefined });
+  await host.step();
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('write', { path: 'a.ts', content: '' });
+  assert.match(await host.idle(), TYPES_OPEN);
 });
 
 test('OpenCode 2.x: a build whose check cannot run is told that nothing checked it', async (t) => {

@@ -210,8 +210,7 @@ export function cmdDoctor(flags, io, { root, cwd, stateDir, env = process.env })
 /** The settings as `modulator config show` works them out, and the role of the session. */
 function readSettings(adapterId, cwd, env) {
   const { settings, warnings, notes } = effectiveSettings(cwd, adapterId, env);
-  const { role, sources } = resolveSessionConfig({ adapterId, cwd, env });
-  return { role: { value: role, source: sources.role }, ...settings, warnings, notes };
+  return { ...settings, warnings, notes };
 }
 
 /** One line of what happened in a session. */

@@ -26,7 +26,7 @@ For coding work, start in `build`:
 pi --modulator-role build
 ```
 
-To start in `build` every time, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and open a new shell.
+To start in `build` every time, run `modulator config set role build`. It applies to every harness, also when an app starts without the variables of your shell. `MODULATOR_ROLE=chat` turns it off for one session.
 
 When a session starts with `--modulator-role build` or `MODULATOR_ROLE=build`, `start` rules run on Turn 0. If you switch an already-open Pi session with `/modulator build`, `start` rules arrive [with your next prompt](cli-and-configuration.md#start-rules-after-a-role-switch) so the existing system prompt cache stays valid. A new session returns to the startup role.
 

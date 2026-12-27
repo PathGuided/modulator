@@ -96,6 +96,7 @@ test('show names the source of each setting, and validate reports problems of bo
   const project = '.modulator/config.json';
   assert.deepEqual(settings, {
     mode: { value: 'active', source: project },
+    role: { value: 'chat', source: 'default' },
     notices: { value: 'on', source: 'default' },
     opinions: { value: ['test-first'], source: path },
     review_model: { value: 'acme/two', source: 'MODULATOR_REVIEW_MODEL' },

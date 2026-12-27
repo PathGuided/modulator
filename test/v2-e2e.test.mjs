@@ -3105,6 +3105,12 @@ test('the user is told once per session that Modulator is on and that a build ca
     });
     assert.deepEqual(told(startup), ['on', 'review']);
 
+    const config = join(workspace.outer, 'modulator.json');
+    writeFileSync(config, JSON.stringify({ role: 'build' }));
+    const saved = (env) => runV2PiSession({ workspace, mode: 'tui', env: { MODULATOR_USER_CONFIG: config, ...env } });
+    assert.deepEqual(told(await saved()), ['on', 'review']);
+    assert.deepEqual(told(await saved({ MODULATOR_ROLE: 'chat' })), ['on']);
+
     for (const options of [
       { prompts: ['/modulator review-off', '/modulator build'] },
       { modelId: 'anthropic/claude-opus-4.8', prompts: ['/modulator build'] },

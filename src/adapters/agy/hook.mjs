@@ -19,7 +19,7 @@ function startsBuild({ lastUserInput, conversationId }, env) {
     !readSessionState({ stateDir: stateFolder(env), host: { id: 'agy' }, sessionId: conversationId })?.build;
 }
 
-async function answer(payload, env) {
+async function answer(payload, env, defaultRole) {
   if (typeof payload?.conversationId !== 'string' || !payload.conversationId) return {};
   const notes = noteQueue(payload.conversationId, env);
   const beforeModel = payload.hookEventName === 'PreInvocation';
@@ -28,7 +28,7 @@ async function answer(payload, env) {
   const event = beforeModel && !startsBuild(payload, env) ? null : readAgyPayload(payload);
   if (!event) return injectText(texts);
   const [{ handleHook }, { AGY_HOST }] = await Promise.all([import('../claude-code/hook.mjs'), import('./index.mjs')]);
-  const { decision, reason, systemMessage, activity, hookSpecificOutput: said } = await handleHook(event, env, AGY_HOST);
+  const { decision, reason, systemMessage, activity, hookSpecificOutput: said } = await handleHook(event, env, AGY_HOST, defaultRole);
   // `agy` shows hook messages only to the model, so it also gets the ones that are for the user.
   texts.push(...[said?.additionalContext, systemMessage].filter(Boolean));
   if (activity) saveLine(event.session_id, activity, env);
@@ -42,8 +42,7 @@ let output = {};
 try {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
-  const env = { MODULATOR_ROLE: process.argv[2], ...process.env };
-  output = await answer(JSON.parse(Buffer.concat(chunks).toString('utf8')), env);
+  output = await answer(JSON.parse(Buffer.concat(chunks).toString('utf8')), process.env, process.argv[2]);
 } catch (error) {
   process.stderr.write(`modulator: the hook failed and changed nothing (${error?.stack ?? error})\n`);
 }

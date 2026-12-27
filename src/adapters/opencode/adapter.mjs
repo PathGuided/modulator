@@ -1634,8 +1634,9 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   const repoPath = checkoutRoot(config.cwd);
   const settings = resolveSessionConfig({
     adapterId: host.adapter_id, cwd: repoPath, env,
-    cliFlags: { mode: options.mode, disabledRules: options.disabledRules }, flagSource: 'plugin options',
+    cliFlags: { mode: options.mode, role: options.role, disabledRules: options.disabledRules }, flagSource: 'plugin options',
   });
+  config.role = settings.role;
   const effectiveMode = settings.mode;
   if (effectiveMode === 'off') {
     return {

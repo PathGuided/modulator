@@ -329,13 +329,14 @@ export function attachDshModulator(ctx, options = {}) {
     cliFlags: {
       mode: cfg.explicitMode, disabledRules: parseCsvList(options.disabledRules ?? options.disabled_rules),
       review: options.reviewModel ?? options.review_model, secondLook: options.secondLook ?? options.second_look,
-      witness: options.witness,
+      witness: options.witness, role: options.role,
     },
     flagSource: 'plugin options',
   });
   cfg.reviewModel = settings.models.review;
   cfg.secondLook = settings.models.secondLook;
   cfg.witness = settings.models.witness;
+  if (cfg.reviewDepth === 0 && settings.role === 'build') cfg.role = 'build'; // Also from the user config.
 
   const effectiveMode = settings.mode;
   if (effectiveMode === 'off') return inactive();

@@ -64,7 +64,7 @@ The model does not get these lines. This replaces the built-in status line. To s
 
 ### Role in an app
 
-The Antigravity app may not get the variables of your shell. The build command needs none. To set the role for every session, add `build` after `hook.mjs` in each command of the plugin's `hooks.json`. A variable replaces it. A new installation of the plugin removes the change.
+The Antigravity app may not get the variables of your shell. The build command needs none. To set the role for every session, run `modulator config set role build`. Role variables take precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
 
 ## Capabilities
 

@@ -119,7 +119,7 @@ const show = (value) => value === null || value === undefined || value.length ==
 export function effectiveSettings(root, adapterId, env) {
   const checkout = checkoutRoot(root);
   const cwd = adapterId === 'pi' ? root : checkout;
-  const { mode, notices, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =
+  const { mode, role, notices, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =
     resolveSessionConfig({ adapterId, cwd, checkout, env });
   const project = loadRepoConfig(cwd).config ?? {};
   const namedStacks = [...(project.stacks ?? []), ...(stacks ?? []), ...(project.extra_stacks ?? [])];
@@ -130,6 +130,7 @@ export function effectiveSettings(root, adapterId, env) {
     path, warnings, notes,
     settings: {
       mode: entry(mode, sources.mode),
+      role: entry(role, sources.role),
       notices: entry(notices, sources.notices),
       opinions: entry(opinions, sources.opinions),
       review_model: entry(models.review, sources.models.review),
@@ -206,6 +207,8 @@ export function cmdConfig([sub, key, raw], flags, io, env = process.env) {
       plan.backupPath ? `The previous version is in ${plan.backupPath}` : null,
       sub === 'set' && (USER_MODEL_KEYS.includes(key) || key === 'witness_models')
         ? 'Each build in a harness that has this check now uses the model, and its provider bills it. See: modulator config show' : null,
+      sub === 'set' && value === 'build'
+        ? 'Every new session now runs the finish checks, and may start a review that your provider bills. MODULATOR_ROLE=chat turns this off for one session.' : null,
     ]);
     return 0;
   }

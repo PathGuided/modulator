@@ -57,6 +57,16 @@ test('the mode of the project comes before the one of the user, and a mode that 
   assert.throws(() => resolve({ env: { MODULATOR_MODE: 'loud' } }), /"loud" from MODULATOR_MODE/);
 });
 
+test('the saved role applies unless a flag or variable chooses one, and a project cannot set it', t => {
+  const { path, resolve } = workspace(t, { user: { role: 'build' } });
+  assert.deepEqual([resolve().role, resolve().sources.role], ['build', path]);
+  assert.equal(resolve({ env: { MODULATOR_ROLE: '' } }).role, 'build');
+  for (const options of [{ env: { MODULATOR_ROLE: 'chat' } }, { cliFlags: { role: 'chat' } }, { useUserConfig: false }]) {
+    assert.equal(resolve(options).role, 'chat', JSON.stringify(options));
+  }
+  assert.equal(workspace(t, { repo: { role: 'build' } }).resolve().role, 'chat');
+});
+
 test('disabled rules of every source add up, and each names the first source that has it', t => {
   const { path, resolve } = workspace(t, { repo: { disabled_rules: ['a-rule', 'constructor'] }, user: { disabled_rules: ['a-rule', 'b-rule'] } });
   const config = resolve({

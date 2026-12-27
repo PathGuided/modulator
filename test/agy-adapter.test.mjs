@@ -140,6 +140,16 @@ describe('agy hook process', { concurrency: 4 }, () => {
     assert.deepEqual(await session.stop({ continuationActive: true }), {});
   });
 
+  it('uses saved chat before the plugin build fallback', async (t) => {
+    const env = { AGY_MODULATOR_ROLE: undefined };
+    const session = createSession(t, { args: ['build'], env });
+    env.MODULATOR_USER_CONFIG = join(dirname(session.repo), 'config.json');
+    writeFileSync(env.MODULATOR_USER_CONFIG, '{"role":"chat"}');
+    await session.start();
+    await session.edit('src/app.ts', BAD);
+    assert.deepEqual(await session.stop(), {});
+  });
+
   it('waits for a check in the background, and does not hold a cancelled turn', async (t) => {
     const session = createSession(t);
     await session.start();

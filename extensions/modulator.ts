@@ -56,7 +56,7 @@ import { cmdSummary } from "../src/cli/session-summary.mjs";
 import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
-import { isSelfReference, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
+import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
@@ -1945,9 +1945,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2ReviewDepth = Number.isSafeInteger(parsedDepth) && parsedDepth >= 0 ? parsedDepth : 0;
 
 				const roleLower = rawRole.trim().toLowerCase();
-				v2Role = parseV2Role(rawRole, "chat");
+				const chosenRole = rawRole.trim() || loadUserConfig({ checkout: checkoutRoot(ctx.cwd) }).config.role;
+				v2Role = parseV2Role(chosenRole, "chat");
 				explicitModelRole = modelHasThinkingSuffix(ctx.model) ? v2Role : null;
-				v2ChatChosen = parseV2Role(rawRole, "build") === "chat";
+				v2ChatChosen = parseV2Role(chosenRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
 				if (offByEnv || roleLower === "off" || rawProfile.toLowerCase() === "off") {

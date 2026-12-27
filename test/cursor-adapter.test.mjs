@@ -154,6 +154,17 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
     assert.deepEqual(await session.stop(), {});
   });
 
+  it('uses saved chat before the installed build fallback unless a variable chooses build', async (t) => {
+    for (const role of [undefined, 'build']) {
+      const env = role ? { MODULATOR_ROLE: role } : {};
+      const session = createSession(t, { env });
+      env.MODULATOR_USER_CONFIG = join(dirname(session.cwd), 'config.json');
+      writeFileSync(env.MODULATOR_USER_CONFIG, '{"role":"chat"}');
+      await session.edit('src/app.ts', BAD);
+      assert.equal(Boolean((await session.stop()).followup_message), role === 'build');
+    }
+  });
+
   it('turns the checks on with the build command, for the edits after it', async (t) => {
     const session = createSession(t, { args: ['chat'] });
     await session.hook('sessionStart');
