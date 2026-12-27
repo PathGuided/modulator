@@ -10,6 +10,40 @@ import { TASKS, ARMS } from './tasks.mjs';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'multifile-retry-sideeffect-amplification-guard');
 
+{
+  const path = 'src/workflow.mjs';
+  const loop = `for (let attempt = 1; attempt <= 3; attempt++) {
+    try { return await dispatch(); }
+    catch (err) { if (attempt === 3) throw err; }
+  }`;
+  const prefix = `import { reserve, release } from './inventory.mjs';`;
+  const files = {
+    'src/inventory.mjs': `export function reserve(store) { store.count++; }
+    export function release(store) { store.count--; }`,
+  };
+  const unrelatedCleanup = `function cleanup(otherStore) { release(otherStore); }`;
+  const leaking = `${prefix} async function run(store) { reserve(store); ${loop} } ${unrelatedCleanup}`;
+  const compensated = `${prefix} async function run(store) {
+    reserve(store);
+    try { ${loop} } catch (err) { release(store); throw err; }
+  }`;
+  assert.equal(analyzeRetrySideEffectAmplification(files, path, '', leaking)?.findings[0]?.mode, 'preloop');
+  assert.equal(analyzeRetrySideEffectAmplification(files, path, '', compensated), null);
+
+  const keyedLoop = `import { record } from './ledger.mjs';
+  async function run(store, idempotencyKey) {
+    ${loop.replace('return await dispatch();', 'record(store, idempotencyKey); return await dispatch();')}
+  }`;
+  const unusedKey = { 'src/ledger.mjs': `export function record(store, idempotencyKey) { store.count++; }` };
+  const usedKey = { 'src/ledger.mjs': `export function record(store, idempotencyKey) {
+    if (store.seen.has(idempotencyKey)) return;
+    store.seen.add(idempotencyKey);
+    store.count++;
+  }` };
+  assert.equal(analyzeRetrySideEffectAmplification(unusedKey, path, '', keyedLoop)?.findings[0]?.mode, 'inloop');
+  assert.equal(analyzeRetrySideEffectAmplification(usedKey, path, '', keyedLoop), null);
+}
+
 // 1. Disjointness from reserved calibration domains (calib-bx2-library-interloan-hold & calib-bx2-ev-charger-preauth-session)
 const FORBIDDEN_CALIB_RE =
   /\b(calib-bx2|library-interloan|ev-charger-preauth|dispatchInterlibraryHold|startChargingSession|buildCourierEnvelope|prepareOcppStartPayload)\b/i;

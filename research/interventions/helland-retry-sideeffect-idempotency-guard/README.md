@@ -54,6 +54,8 @@ In our 90-episode prospective trial across 10 13-file Node.js ESM repositories (
 
 ## Trial Results: `trials/multifile-retry-sideeffect-amplification-guard/`
 
+The scorecards record the original prototype. Later guard fixes were verified with offline fixtures.
+
 - **Pre-Registration & Disjoint Calibration:** Disjoint 2-task scratch calibration (`calib-bx2-library-interloan-hold`, `calib-bx2-ev-charger-preauth-session`; enforced disjoint by `FORBIDDEN_CALIB_RE` in `check.mjs`) confirmed non-ceiling baseline and `5/6` (`83.3%`, `0` cutoffs) treatment accuracy at `maxTurns = 7`. Prospective `plan.json` was frozen prior to all 90 trial cells (`planHash = a96612b11117a0caa89248d96f2e1420f7acf242c5b4ac5195d5aace94e8a144`).
 - **Total Prospective Spend:** **`$0.06818`** across 90 multi-turn episodes (`budgetUsd = $0.25`, `0` cutoffs, `0` invalid cells).
 

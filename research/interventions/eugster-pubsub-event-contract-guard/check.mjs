@@ -10,6 +10,18 @@ import { TASKS, ARMS } from './tasks.mjs';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const trialDir = join(here, 'trials', 'multifile-pubsub-subscriber-contract-slice');
 
+{
+  const path = 'src/services/publisher.mjs';
+  const before = `bus.emit('fees.changed', { 'fee[USD': 1 });`;
+  const after = `bus.emit('fees.changed', { domesticFee: 1 });`;
+  const files = {
+    'src/domain/reader.mjs': `bus.on('fees.changed', payload => { consume(payload['fee[USD']); });`,
+    'src/domain/other.mjs': `bus.on('fees.changed', payload => { consume(payload['fee[USDX']); });`,
+  };
+  const hit = analyzePubSubContractDelta(files, path, before, after);
+  assert.deepEqual(hit?.findings.map(({ subscriberPath }) => subscriberPath), ['src/domain/reader.mjs']);
+}
+
 // 1. Disjointness from reserved calibration domains (calib-bx1-museum-ticketing-turnstile & calib-bx1-podcast-ad-impression-beacon)
 const FORBIDDEN_CALIB_RE =
   /\b(calib-bx1|museum-ticketing|podcast-ad-impression|issueExhibitTicket|recordAdBeacon|wingHeadcount|sponsorSpendMicros)\b/i;

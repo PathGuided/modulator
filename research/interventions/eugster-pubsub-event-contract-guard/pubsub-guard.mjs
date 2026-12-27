@@ -430,7 +430,10 @@ export function analyzePubSubContractDelta(filesOrCwd, relPath, prevContent, nex
       continue;
     }
 
-    const referencedDropped = d.droppedKeys.filter((k) => new RegExp(`\\b${k}\\b`).test(sub.handlerBody));
+    const referencedDropped = d.droppedKeys.filter((key) => {
+      const literal = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?<![\\w$])${literal}(?![\\w$])`).test(sub.handlerBody);
+    });
     const asyncMismatch = sub.isAsyncHandler && d.postHasSyncEmit;
 
     if (referencedDropped.length > 0 || asyncMismatch) {

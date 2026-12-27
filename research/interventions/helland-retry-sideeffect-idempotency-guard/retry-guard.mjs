@@ -218,14 +218,14 @@ export function extractRetryScopes(sourceText) {
       (/\b(?:attempt|attempts|retry|retries|maxAttempts|maxRetries|tries|backoff)\b/i.test(cond) ||
         /\b(?:attempt|attempts|retry|retries|retryable)\b/i.test(body));
     if (looksLikeRetry) {
-      scopes.push({ line: indexToLine(src, m.index), startOffset: m.index, body });
+      scopes.push({ line: indexToLine(src, m.index), startOffset: m.index, endOffset: openBrace + body.length, body });
     }
   }
 
   for (const wm of src.matchAll(/\b(?:withRetry|retryAsync|executeWithRetry|runWithRetry|retry)\s*\(/g)) {
     const openParen = wm.index + wm[0].lastIndexOf('(');
     const callBlock = extractBalancedDelimited(src, openParen, '(', ')');
-    scopes.push({ line: indexToLine(src, wm.index), startOffset: wm.index, body: callBlock });
+    scopes.push({ line: indexToLine(src, wm.index), startOffset: wm.index, endOffset: openParen + callBlock.length, body: callBlock });
   }
 
   return scopes;
@@ -249,6 +249,9 @@ function inspectCollaboratorSideEffects(def, filesMap = null, depth = 0) {
   let idempotencyMatch = /\b(idempotencyKey|dedupeKey|operationId|idempotentKey)\b/.exec(
     `${def.params} ${def.body}`
   );
+  const bodyWithoutComments = def.body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  const usesIdempotencyKey = idempotencyMatch !== null &&
+    new RegExp(`\\b${idempotencyMatch[1]}\\b`).test(bodyWithoutComments);
   const siblingCompensators = [];
   const compRx =
     /export\s+(?:async\s+)?function\s+((?:release|rollback|refund|revert|cancel|compensate|undo|abort|restore|cleanup|free)[A-Za-z0-9_$]*)\s*\(([^)]*)\)/g;
@@ -276,8 +279,24 @@ function inspectCollaboratorSideEffects(def, filesMap = null, depth = 0) {
   return {
     mutations,
     idempotencyParam: idempotencyMatch ? idempotencyMatch[1] : null,
+    usesIdempotencyKey,
     siblingCompensators,
   };
+}
+
+// A catch for an enclosing try can handle failure from this retry scope.
+function enclosingRetryCatchBodies(source, scope) {
+  const bodies = [];
+  for (const match of source.matchAll(/\btry\s*\{/g)) {
+    if (match.index >= scope.startOffset) break;
+    const open = match.index + match[0].length - 1;
+    const tryBody = extractBalancedDelimited(source, open, '{', '}');
+    const end = open + tryBody.length;
+    if (end <= scope.endOffset) continue;
+    const clause = /^\s*catch(?:\s*\([^)]*\))?\s*\{/.exec(source.slice(end));
+    if (clause) bodies.push(extractBalancedDelimited(source, end + clause[0].length - 1, '{', '}'));
+  }
+  return bodies;
 }
 
 export function analyzeRetrySideEffectAmplification(filesOrCwd, relPath, prevContent, nextContent) {
@@ -305,6 +324,7 @@ export function analyzeRetrySideEffectAmplification(filesOrCwd, relPath, prevCon
   const seenCollabs = new Set();
 
   for (const scope of changedScopes) {
+    const enclosingCatches = enclosingRetryCatchBodies(nextContent, scope);
     for (const [callToken, def] of bindings.entries()) {
       const escaped = callToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const callRx = new RegExp(`\\b${escaped}\\s*\\(`, 'g');
@@ -314,10 +334,9 @@ export function analyzeRetrySideEffectAmplification(filesOrCwd, relPath, prevCon
         const profile = inspectCollaboratorSideEffects(def, filesMap);
         if (profile.mutations.length === 0) continue;
 
-        // If the call inside the retry loop already passes the collaborator's idempotency parameter AND no uncompensated mutation remains, skip only if no compensator is needed or key is passed
-        if (profile.idempotencyParam && new RegExp(`\\b${profile.idempotencyParam}\\b`).test(callArgsText) && profile.siblingCompensators.length === 0) {
-          continue;
-        }
+        const passesKey = profile.idempotencyParam !== null &&
+          new RegExp(`\\b${profile.idempotencyParam}\\b`).test(callArgsText);
+        if (passesKey && profile.usesIdempotencyKey && profile.siblingCompensators.length === 0) continue;
 
         const collabKey = `${def.defPath}::${def.origName}`;
         if (seenCollabs.has(collabKey)) continue;
@@ -332,8 +351,10 @@ export function analyzeRetrySideEffectAmplification(filesOrCwd, relPath, prevCon
         });
 
         const hints = [];
-        if (profile.idempotencyParam && !new RegExp(`\\b${profile.idempotencyParam}\\b`).test(callArgsText)) {
+        if (profile.idempotencyParam && !passesKey) {
           hints.push(`accepts \`${profile.idempotencyParam}\` not passed at call site`);
+        } else if (passesKey && !profile.usesIdempotencyKey) {
+          hints.push(`inspect whether the collaborator uses the supplied \`${profile.idempotencyParam}\` to deduplicate`);
         }
         if (profile.siblingCompensators.length > 0) {
           hints.push(`compensator(s): \`${profile.siblingCompensators.slice(0, 2).join('`, `')}\``);
@@ -360,7 +381,9 @@ export function analyzeRetrySideEffectAmplification(filesOrCwd, relPath, prevCon
         if (profile.mutations.length > 0 && profile.siblingCompensators.length > 0) {
           const anyCompCalled = profile.siblingCompensators.some((sig) => {
             const compName = sig.split('(')[0].trim();
-            return new RegExp(`\\b${compName}\\s*\\(`).test(nextContent);
+            const literal = compName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const compCall = new RegExp(`\\b${literal}\\s*\\(`);
+            return enclosingCatches.some((body) => compCall.test(body));
           });
           const collabKey = `preloop::${def.defPath}::${def.origName}`;
           if (!anyCompCalled && !seenCollabs.has(collabKey)) {

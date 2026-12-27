@@ -54,6 +54,8 @@ In our 90-episode prospective trial across 10 14-file zero-import-edge Node.js E
 
 ## Trial Results: `trials/multifile-pubsub-subscriber-contract-slice/`
 
+The scorecards record the original prototype. Later guard fixes were verified with offline fixtures.
+
 - **Pre-Registration & Disjoint Calibration:** Disjoint 2-task scratch calibration (`calib-bx1-museum-ticketing-turnstile`, `calib-bx1-podcast-ad-impression-beacon`; enforced disjoint by `FORBIDDEN_CALIB_RE` in `check.mjs`) scored `3/6` (`50.0%`, `0` cutoffs) on `stock-edit-hook` vs `5/6` (`83.3%`) on `eugster-pubsub-subscriber-slice`. Prospective `plan.json` was frozen prior to all 90 trial cells (`planHash = ff256ff038d0287165ce872c05b062ccf455c48fdccf22be0edef6e16b9458de`).
 - **Total Prospective Spend:** **`$0.06278`** across 90 multi-turn episodes (`budgetUsd = $0.25`, `0` cutoffs, `0` invalid cells).
 
