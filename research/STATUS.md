@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **405** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **406** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 187 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 173 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 174 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **587** | 143 offline · 195 decision · 218 build · 0 holdout · 31 notes |
+| **Total logged trials** | **588** | 143 offline · 195 decision · 219 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.49** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (187)
@@ -222,7 +222,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (173)
+## Held / Mixed / Needs Follow-Up (174)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -240,6 +240,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [cutoff-continuation-surgery](interventions/cutoff-continuation-surgery/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Evaluated $0-LLM Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery for continueCutOffReply in src/adapters/pi/pi-hooks.mjs against stock… |
 | [edit-encoding](interventions/edit-encoding/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Every arm passed both builds on each model. |
 | [env-config-referential-guard](interventions/env-config-referential-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale keys. |
+| [generator-entry](interventions/generator-entry/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | All 12 builds survived independent regeneration. |
 | [go-diagnostic-repair](interventions/go-diagnostic-repair/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Neither route qualified. |
 | [grep-calibration](interventions/grep-calibration/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The initial result exposed more targets but every builder started with reads. |
 | [kahneman-repair-workload-escalation](interventions/kahneman-repair-workload-escalation/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Across ten scripted repair tasks, higher effort scored 10/10 vs 9/10 on DeepSeek, 7/10 vs 7/10 on Mistral and 7/10 vs 9/10 on HY4.1. |
