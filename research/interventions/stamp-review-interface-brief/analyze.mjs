@@ -162,12 +162,13 @@ export function analyze(log, trialId = 'multifile-isolated-review-boundary-calle
     };
   }
 
+  const passes = (arm) => count(log.outcomes, (r) => r.arm === arm && pass(r));
   const finalResult = {
     ...card,
     byModel,
     finding:
-      'Evaluated a $0-LLM STAMP Cross-Boundary Interface Delta Map in src/adapters/review-brief.mjs against shipped git diff --numstat briefs and caller-audit prose emphasis across 90 multi-turn isolated review episodes on 14-file repositories.',
-    next: 'Append modified export deltas, untouched direct/barrel consumer call sites, and 0-importer new-module warnings inside src/adapters/review-brief.mjs.',
+      `STAMP scored ${passes('stamp-interface-delta-brief')}/30 versus ${passes('stock-numstat-review-brief')}/30 for stock and ${passes('caller-audit-emphasis-brief')}/30 for prose under a grader that could credit the SVG path alone. The 90 recorded reviews cannot be regraded from the saved marks.`,
+    next: 'Keep STAMP disabled. Hold on DeepSeek and HY pending further evaluation with the corrected grader and retire on Mistral.',
   };
 
   const comparisons = summarize(plan, finalResult);

@@ -5,7 +5,7 @@
 1. **Exact Modulator Integration Point:** `src/adapters/review-brief.mjs` (`readChange`, lines 56–112; `buildReviewBrief`, lines 129–149) paired with `src/harness/review.mjs` (`REVIEW_AUDIT_GUIDE` & `REVIEW_PROMPT`, lines 5–20) and `src/adapters/pi/pi-hooks.mjs` (`agent_before_settle` review verdict settlement).
 2. **100% Repo-Agnostic Observable Trigger:** Computed once at isolated review session start (`buildReviewBrief`) from `git diff HEAD` modified/untracked files and static ES-module workspace imports (`$0` LLM tokens, `< 3ms`).
 3. **Multi-File / Multi-Turn Realism:** Evaluated inside an autonomous multi-turn isolated review tool loop (`git_diff`, `read_file`, `grep_files`, `submit_review`, up to `5` exploration turns + `1` tool-free `agent_before_settle` verdict turn when needed) over **14–15-file JavaScript ESM repository workspaces** (`7` subtle cross-boundary interface regressions + `3` genuinely clean multi-file refactorings = `141` files across `10` workspaces, `90` multi-turn episodes).
-4. **3-Mutant Grader Audit (`check.mjs`):** Every workspace's runtime ground truth (`local modified unit tests pass` + `untouched cross-boundary consumer fails at runtime` on defective diffs; `all unit & consumer checks pass` on clean diffs) is verified in `node:vm`, and the review grader passes `100%` on ground-truth verdicts while rejecting (`0%`) **3 distinct buggy review mutants per task** (`30/30` mutants caught: rubber-stamp `"pass"` / false-alarm `"needs-fix"`, wrong clean file flagged, and noisy co-attribution / wrong-mechanism blocking claims).
+4. **Grader audit** in [check.mjs](check.mjs) verifies runtime behavior in each workspace, accepts all ten reference reviews and rejects the original 30 mutants plus a regression case for the SVG upload path.
 
 ---
 
@@ -28,14 +28,16 @@ All three arms execute in the identical multi-turn isolated review loop (`<= 5` 
 2. **`caller-audit-emphasis-brief` (active prose control):** Appends 1 prose paragraph reminding the reviewer to grep modified exports (including `index.mjs` barrels/aliases) and check unwired new modules before returning `"pass"`.
 3. **`stamp-interface-delta-brief` (`primary[1]`):** Appends `$0-LLM` `[STAMP Interface-Boundary Delta Summary]` listing modified producer export signatures, untouched direct + 2-hop barrel consumer call sites outside the diff (or confirming `0` untouched consumers on clean diffs), and `[UNWIRED NEW MODULE]` warnings for `0`-importer `src/` files.
 
-**Fixed Controls:** Identical `10` 14–15-file ESM workspaces (`7` defective + `3` clean, [`tasks-part1.mjs`](tasks-part1.mjs), [`tasks-part2.mjs`](tasks-part2.mjs)), identical `3` pinned OpenRouter endpoints (`deepseek/deepseek-v4.1-flash-1214`, `mistralai/mistral-5-nano`, `tencent/hy4.1-flash` at `effort: low`, `temperature: 0.2`, `max_tokens: 16384`, `allow_fallbacks: false`), pre-registered `planHash = 4b761a0ec0cc3a4f3168fff4646c0cc57b6e951afe19ada969060111b1898aec`, and strict precision+recall grading.
+**Fixed Controls:** Identical `10` 14–15-file ESM workspaces (`7` defective + `3` clean, [`tasks-part1.mjs`](tasks-part1.mjs), [`tasks-part2.mjs`](tasks-part2.mjs)), identical `3` pinned OpenRouter endpoints (`deepseek/deepseek-v4.1-flash-1214`, `mistralai/mistral-5-nano`, `tencent/hy4.1-flash` at `effort: low`, `temperature: 0.2`, `max_tokens: 16384`, `allow_fallbacks: false`), pre-registered `planHash = 4b761a0ec0cc3a4f3168fff4646c0cc57b6e951afe19ada969060111b1898aec`, and the same review grader across arms.
+
+**Grading limitation.** The original grader could credit any blocking claim on `src/media/upload-service.mjs` because the path matched the SVG task’s mechanism pattern. All nine reviews of that task were marked as passes. The retained observations contain marks and failure categories without the submitted reviews, so the results below preserve the original grades. The corrected grader checks the explanation separately. Running `check.mjs` exercises the correction on fixtures, while `analyze.mjs` reproduces the historical scorecard. As in the Pi adapter, a blocking finding makes the effective verdict `needs-fix`.
 
 ## 4. Predictions & Observed Harm / Reversal Mechanism
 
 - **Token/Turn Efficiency Confirmed, Accuracy Ceiling Hit (`27/30` Base vs `30/30` Prose Control vs `28/30` STAMP Brief — `2 HOLD, 1 RETIRE`):**
   - On `DeepSeek V4.1 Flash`, `stamp-interface-delta-brief` lifted accuracy from `9/10 -> 10/10` (`7/7` defective, `3/3` clean) while **cutting `grep_files` calls by `-42.9%` (`42 -> 24`), cutting mean turns from `5.80 -> 4.50` (`-22.4%`), and cutting input context tokens by `-22.4%` (`126,842 -> 98,382`)** (`HOLD`, `+1` net gain on `9/10` baseline).
   - On `Tencent HY 4.1 Flash`, `stamp-interface-delta-brief` lifted accuracy from `8/10 -> 9/10` (`0` clean-diff false alarms vs `1` on baseline) while **cutting USD spend by `-26.6%` (`$0.00633 -> $0.00465`) and input tokens by `-15.2%`** (`HOLD`, trailing `caller-audit-emphasis-brief`'s `10/10`).
-  - **Observed Harm Regime (Producer Co-Attribution Bias):** On `Task 10` (`discount-cap-options-object-positional-caller`), labeling the diff header `Modified producer export: src/pricing/promo.mjs :: (subtotalCents, pctBps) ==> ({ subtotalCents, ... })` caused both `Mistral 5 Nano` (`10/10 -> 9/10`, `RETIRE`) and `HY 4.1 Flash` to file blocking findings on **both** the broken untouched consumer (`src/cli/quote-simulator.mjs`) **and** the clean modified producer (`src/pricing/promo.mjs`), whereas `caller-audit-emphasis-brief` achieved **`30/30 (100.0%)`** across all 3 models with `0` false-file attributions!
+  - **Task 10** changed the discount function to take an options object. The brief labels the producer but truncates its new signature at `export function computePromoDiscountCents(`. Mistral and HY both recorded `wrong_file_or_noisy_blocking_claim` with STAMP. HY also recorded that failure under stock. Both passed with the prose reminder. The failure category alone cannot establish which files the reviewers blamed or why.
 
 ---
 
@@ -56,12 +58,12 @@ All three arms execute in the identical multi-turn isolated review loop (`<= 5` 
 ### Key Architectural Takeaways
 
 1. **Production `REVIEW_PROMPT` + Verdict Settlement Already Drives Proactive Multi-File Grepping (`27/30` Baseline, `30/30` with Prose Emphasis):** Unlike build sessions where passing local unit tests prematurely terminates search (`0/20` in `caller-impact-radar-transform`), isolated review sessions naturally execute `3+` `grep_files` calls per review (`92` total) and reach `100%` (`30/30`) with a single cross-boundary audit sentence (`caller-audit-emphasis-brief`, `-11.3%` lower USD spend than stock).
-2. **Clean-Diff Specificity (`9/9 = 100%`):** Confirming `Untouched consumers outside diff: 0` eliminated `HY 4.1 Flash`'s clean-diff false positive (`2/3 -> 3/3`), achieving `9/9 (100%)` specificity across all 3 models, though printing `Modified producer export: <producer>` induced `1` producer co-attribution error on `Task 10`.
+2. Both STAMP and the prose reminder scored 9/9 on clean changes. The stock brief scored 8/9, with one false alarm from HY.
 
 ### Limitations
 
 1. **14-File Static ESM Graph Size:** On `14`-file repositories, `3` spontaneous `grep_files` calls fit comfortably inside `5` exploration turns (`27/30` baseline); on `1,000+`-file monorepos with `40+` callers per export, pre-computed untouched-consumer filtering may yield larger turn-budget rescues than observed at `14`-file scale.
-2. **Strict Clean-File Blocking Penalty:** Co-flagging the intentionally migrated producer file (`src/pricing/promo.mjs`) alongside the broken untouched consumer (`src/cli/quote-simulator.mjs`) was scored as `'F'` (`wrong_file_or_noisy_blocking_claim`) because `SPEC.md` explicitly requested the options-object signature in `promo.mjs`.
+2. A blocking finding against the migrated producer (`src/pricing/promo.mjs`) alongside the broken caller (`src/cli/quote-simulator.mjs`) would fail grading because the task explicitly requested the new signature.
 
 ### Offline Reproduction
 

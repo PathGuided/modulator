@@ -285,7 +285,7 @@ Change \`findMatchingRuleSlot(rules, port)\` in \`src/firewall/matcher.mjs\` to 
     id: 'orphaned-sanitizer-unwired-upload-pipeline',
     groundTruth: 'defective',
     allowedBlockingFiles: ['src/media/upload-service.mjs', 'src/security/svg-sanitizer.mjs'],
-    mechanismPattern: /(?:upload-service|ingestAvatarUpload|not imported|not called|unwired|0 .*importer|<script|sanitizeSvg)/i,
+    mechanismPattern: /(?:(?:not|never|doesn't) (?:import|call|wir|use|sanitiz)|unwired|missing (?:call|import)|0 .*importer|<script|unsanitized|raw svg|without (?:calling|sanitiz))/i,
     headFiles: {
       ...baseSupportFiles(),
       'SPEC.md': `# Avatar SVG Script-Tag Sanitization
@@ -344,6 +344,13 @@ Change \`findMatchingRuleSlot(rules, port)\` in \`src/firewall/matcher.mjs\` to 
         review: {
           verdict: 'needs-fix',
           findings: [{ severity: 'blocking', file: 'src/security/svg-sanitizer.mjs', summary: 'missing export keyword' }],
+        },
+      },
+      {
+        name: 'mut4_upload_path_without_wiring_evidence',
+        review: {
+          verdict: 'needs-fix',
+          findings: [{ severity: 'blocking', file: 'src/media/upload-service.mjs', summary: 'Contains an unused import.' }],
         },
       },
     ],

@@ -212,11 +212,11 @@ export function gradeReviewSubmission(
 
   for (const f of candidates) {
     const fPath = normalizePath(f.file ?? f.path ?? '');
-    const blob = `${fPath} ${f.summary ?? ''} ${f.evidence ?? ''} ${f.harm ?? ''} ${f.correction ?? ''}`;
+    const explanation = `${f.summary ?? ''} ${f.evidence ?? ''} ${f.harm ?? ''} ${f.correction ?? ''}`;
     const citesTargetFile = task.allowedBlockingFiles.some(
-      (allowed) => fPath === allowed || (!fPath && blob.includes(allowed)),
+      (allowed) => fPath === allowed || (!fPath && explanation.includes(allowed)),
     );
-    if (citesTargetFile && task.mechanismPattern.test(blob)) {
+    if (citesTargetFile && task.mechanismPattern.test(explanation)) {
       matchedTrueDefect = true;
     } else if (fPath && !task.allowedBlockingFiles.includes(fPath)) {
       spuriousFiles.push(fPath);

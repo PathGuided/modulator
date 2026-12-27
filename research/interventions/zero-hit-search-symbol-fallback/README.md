@@ -14,7 +14,7 @@
 In `src/detectors/universal-build.mjs` (lines 149–168), Modulator intercepts `path_not_found` errors on `read_file` and supplies `nearby` directory entries, **but provides zero structural recovery when `grep` / `rg` returns `0` matches**. When a black-box customer or QA bug report uses `snake_case` slugs or domain inflections (`throttle_deficit_retry_after_header`, `perishable_lot_expiry_allocation`, `sla_paused_minutes_escalation_badge`) that differ morphologically or by case convention from internal `camelCase` identifiers (`computeThrottleRetrySeconds`, `allocatePerishableLots`, `computeNetSupportSlaMins`) inside generic architectural layer files (`src/services/alpha.mjs..epsilon.mjs`, `src/domain/zeta.mjs..iota.mjs`), Turn-1 `grep_files` returns `No matches found`. Agents then burn `2–4` turns guessing regex variations (`single_lookup_streak`), starving edit and verification turns.
 
 - **Disjoint Multi-Turn Calibration Evidence:** Across 2 disjoint 15-file workspaces (`cal-be2-v2-seat-downgrade-carryover`, `cal-be2-v2-webhook-replay-window`), `bare-zero-hit-grep` passed `2/6 (33.3%)` (`0` cutoffs).
-- **Prospective Trial Evidence ([`trials/multifile-idf-subtoken-zero-hit-grep-recovery/`](trials/multifile-idf-subtoken-zero-hit-grep-recovery/)):** Across `30` paired 15-file episodes per arm, `bare-zero-hit-grep` passed **`22/30 (73.3%)`** (`28` zero-hit grep calls, `8` episodes exhausting all `5` turns without locating the target modules), and dumping the `15` relative file paths on `0` hits (`zero-hit-file-tree-fallback`) actually **regressed slightly to `21/30 (70.0%)`** (`9` unlocated-target episodes) by tempting agents into blind distractor file reads (`+50%` `read_file` calls on `HY 4.1 Flash`).
+- **Prospective Trial Evidence ([`trials/multifile-idf-subtoken-zero-hit-grep-recovery/`](trials/multifile-idf-subtoken-zero-hit-grep-recovery/)):** Across `30` paired 15-file episodes per arm, `bare-zero-hit-grep` passed **`22/30 (73.3%)`** (`28` zero-hit grep calls, `8` episodes exhausting all `5` turns without locating the target modules), and dumping the `15` relative file paths on `0` hits (`zero-hit-file-tree-fallback`) actually **regressed slightly to `21/30 (70.0%)`** (`9` unlocated-target episodes) with 50% more `read_file` calls on HY 4.1 Flash than bare grep.
 
 ## 2. Explaining Concept & Source
 
@@ -33,7 +33,8 @@ All three arms execute in the identical `<= 5`-turn multi-file tool loop (`<= 4`
 
 ## 4. Predictions & Nearby Reversal Regime
 
-- **Prediction (Confirmed):** `idf-subtoken-symbol-fallback` raises 2-module black-box bugfix pass rates to **`28/30 (93.3%)` with `0` losses vs baseline** (`+6 / -0` vs `bare-zero-hit-grep`, `+8 / -1` vs `zero-hit-file-tree-fallback`), **`ADVANCE`ing on both `DeepSeek V4.1 Flash` (`7/10 -> 9/10`) and `Tencent HY 4.1 Flash` (`6/10 -> 9/10`)** and reaching `10/10` on `Mistral 5 Nano` (`HOLD`), while **reducing total USD spend (`-1.8%`), cutting total `grep_files` calls by `-33.0%` (`94 -> 63`), cutting zero-hit grep retries by `-53.6%` (`28 -> 13`), and reducing mean episode latency across all 3 models**.
+- **Whole-session results.** The IDF arm passed 28/30 tasks against 22/30 for bare grep and 21/30 for the file tree. It recorded six gains and no losses against bare grep, with 1.8% lower spend, 63 versus 94 searches and 13 versus 28 zero-hit searches.
+- **When the fallback fired.** Four of those six gains included a zero-hit search in the IDF arm. DeepSeek’s SLA task and HY’s inventory task recorded zero misses in all three arms, so the fallback could not have contributed to those two gains. Only one of DeepSeek’s two gains involved a miss. The registered decisions compare whole sessions. The observations count misses but do not say whether a miss returned ranked symbols or the file list.
 - **Nearby Reversal / Harm Regime:** **Pure cross-root vocabulary synonymy sharing zero `4`-char morphological stems** (e.g., ticket searches `"ledger_chargeback"` when the codebase exclusively names symbols `processDisputeReversal`, sharing `0` 4-char prefixes), or **runtime metaprogrammed / dynamically registered handlers** (`app.on('event:' + kind, ...)`) that do not appear in static top-level `export` declarations.
 
 ---
@@ -52,16 +53,16 @@ All three arms execute in the identical `<= 5`-turn multi-file tool loop (`<= 4`
 | `tencent/hy4.1-flash` (`tencent/fp8`) | `6/10` (`$0.00167`) | `5/10` (`$0.00143`) | **`9/10`** (`$0.00156`) | **`+3 / -0`** (`+5 / -1` vs Tree) | **`0.62x`** (`-38.0%`) | `39 (8)` $\to$ `37 (5)` $\to$ **`31 (5)`** | **`ADVANCE`** |
 | **Cohort Total (`30` paired episodes/arm)** | **`22/30` (`73.3%`, `$0.00628`)** | **`21/30` (`70.0%`, `$0.00611`)** | **`28/30` (`93.3%`, `$0.00617`)** | **`+6 / -0` (`+8 / -1` vs Tree)** | **`-1.8%` lower total USD vs Base** | `94 (28)` $\to$ `91 (21)` $\to$ **`63 (13)`** | **`2 ADVANCE, 1 HOLD`** |
 
-### Mechanistic Decomposition: Why File-Tree Dumping (`21/30`) Distracts While IDF Symbol Ranking (`28/30`) Converges
+### Search behavior and outcomes by arm
 
 | Metric / Failure Mode Across `30` Paired Episodes | `bare-zero-hit-grep` | `zero-hit-file-tree-fallback` | `idf-subtoken-symbol-fallback` |
 | :--- | :---: | :---: | :---: |
 | **Full 2-Module Behavioral Pass (`P`)** | `22/30` (`73.3%`) | `21/30` (`70.0%`) | **`28/30` (`93.3%`)** |
 | **Unlocated Target Modules (`0` target edits within `5` turns)** | `8` (`3` DeepSeek, `1` Mistral, `4` HY4.1) | `9` (`4` DeepSeek, `0` Mistral, `5` HY4.1) | **`2`** (`1` DeepSeek, `0` Mistral, `1` HY4.1) |
 | **Total `grep_files` Calls / Zero-Hit Grep Calls** | `94` / `28` | `91` / `21` | **`63` (`-33.0%`) / `13` (`-53.6%`)** |
-| **Total `read_file` Calls (`HY 4.1 Flash` distractor reads)** | `80` (`32` HY4.1) | `110` (**`48` HY4.1 — `+50%` blind reads!**) | **`93` (`29` HY4.1 — `-39.6%` vs Tree)** |
+| **Total `read_file` Calls (HY 4.1 Flash subtotal)** | `80` (`32` HY4.1) | `110` (**`48` HY4.1 — `+50%`**) | **`93` (`29` HY4.1 — `-39.6%` vs Tree)** |
 
-- **The Layered-Filename Distractor Trap:** In repositories organized by architectural role (`src/services/alpha..epsilon.mjs`, `src/domain/zeta..iota.mjs` — analogous to real `services.ts`, `helpers.ts`, `handlers.ts`, `validators.ts`), showing raw file paths on a `0`-hit grep (`zero-hit-file-tree-fallback`) induces `HY 4.1 Flash` to open `48` files blindly (`+50%` over baseline), exhausting turns before editing (`6/10 -> 5/10`). Ranking exported declarations by Spärck-Jones IDF morphological stems (`idf-subtoken-symbol-fallback`) points straight to the exact `file:line: export ...` signatures, cutting `HY 4.1 Flash` reads from `48 -> 29` and jumping pass rate from `5/10 -> 9/10` (`0` losses vs baseline).
+HY 4.1 Flash made 48 file reads with the tree, 32 with bare grep and 29 with IDF. The recorded counts cannot distinguish useful reads from distractions.
 
 ### Limitations
 
