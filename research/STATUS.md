@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **357** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 165 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **358** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 166 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 149 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **537** | 108 offline · 195 decision · 203 build · 0 holdout · 31 notes |
+| **Total logged trials** | **538** | 109 offline · 195 decision · 203 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$55.87** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (165)
+## Advancing / Showing Promise (166)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -159,6 +159,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [assertion-values](interventions/assertion-values/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All three arms kept 71 failed names. |
 | [build-freshness](interventions/build-freshness/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Changed headers with retained dependent objects identified five of six full recoveries and made eight exact decisions in eleven challenges. |
 | [capture-status](interventions/capture-status/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The 62-byte notice corrected 6/11 delivery decisions and lost none. |
+| [check-boundary](interventions/check-boundary/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | After a saved continuation and a second compaction, stock preserved required check evidence on 3/11 histories. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
 | [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
 | [compiler-options](interventions/compiler-options/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact first previews rose from 1/16 to 11/16. |
