@@ -1,0 +1,27 @@
+{
+  "id": "replay",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Database snapshot isolation",
+  "mechanism": "Qualify an aggregate verifier pass as unknown if bounded content fingerprints of the materialized probe inputs and final checkout disagree. Never change finish, rerun probes or touch the builder.",
+  "trigger": "One delivered search, successful replay of three valid probes. Compare equality of existing per-copy Git observations, endpoint observations, or regular file fingerprints before probe injection and at completion. No task or command selector.",
+  "hypothesis": "Content identity catches false passes on transient changes hidden from endpoint Git comparisons, including ignored installed inputs. Harmless drift can sacrifice sound passes.",
+  "arms": {
+    "stock": "Keep the actual harness pass.",
+    "endpoints": "Qualify if initial and final checkout Git observations differ or are unavailable.",
+    "perCopy": "Also require every Git observation from private copy creation to match the boundaries.",
+    "content": "Require matching fingerprints over private inputs and final checkout excluding .git. Include name, executable bits and bytes. Qualify on links, read failure, over 1000 entries or over 1 MiB."
+  },
+  "primary": ["stock", "content"],
+  "tasks": ["unchanged", "tracked", "trackedReturn", "newFile", "newFileReturn", "dependency", "dependencyReturn", "afterLast", "note", "equivalent", "sameRate", "committed"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 5523,
+  "budgetUsd": 0,
+  "source": "06907d6d, harness witness path and moving-copy prior PR 715. One fresh delivery service and twelve controlled histories. Separate staging and table replacement calibration gave stock 1/2, no invalids or cutoffs. Clean reference accepted and three regional defects rejected.",
+  "settings": "POSIX Node 24.9.0. Real runSession with a four-turn scripted builder and one local Pi stand-in. No provider, reasoning or calls. Unlimited session and grader. Retain host safety guards on Git, witness search and individual probes. Abort on any timeout, auth failure or invalid probe. Run each history at first scheduled appearance and compare all shadow flags on its exact trace. Do not measure latency.",
+  "outcome": "P iff qualify matches at least one wrong final service output, graded in an independent Node process. Count missed broken checkouts and unnecessary qualifications separately. Report which input classes change with matching Git endpoints.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance content to engineering validation only with the paired criteria, no missed failures and more correct decisions than both Git controls. Retire if no gains over stock. Otherwise hold.",
+  "limits": "One small service under deliberate changes after private copy cleanup. No measurement of natural incidence, concurrent writes during enumeration, large workspaces, unknown code safety, or developer response."
+}

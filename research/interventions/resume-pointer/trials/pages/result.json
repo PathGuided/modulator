@@ -1,0 +1,99 @@
+{
+  "planHash": "922cded3050c78245c2b5ae495c1e9933e1568cf1f2d3ae2fe5ac36670a70975",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPFFFFFFFFFFFFFFF",
+      "usd": 0,
+      "attempts": "11111111111111111",
+      "resumedPages": 0,
+      "missed": 9,
+      "stale": 6
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "warn",
+      "marks": "PPFFFFFFFFFPPPPPP",
+      "usd": 0,
+      "attempts": "11000000000000000",
+      "resumedPages": 0,
+      "missed": 9,
+      "stale": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "literal",
+      "marks": "PPPFFFFFPFFFFFFFF",
+      "usd": 0,
+      "attempts": "11111111111111111",
+      "resumedPages": 2,
+      "missed": 7,
+      "stale": 6
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "offset",
+      "marks": "PPPPPPPPPPPFFFFFF",
+      "usd": 0,
+      "attempts": "11111111111111111",
+      "resumedPages": 9,
+      "missed": 0,
+      "stale": 6
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "heading",
+      "marks": "PPPPPPPPPPPFFPPFF",
+      "usd": 0,
+      "attempts": "11111111111110011",
+      "resumedPages": 9,
+      "missed": 0,
+      "stale": 4
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "whole",
+      "marks": "PPPPPPFFFFPPPPPPP",
+      "usd": 0,
+      "attempts": "11111100001000000",
+      "resumedPages": 5,
+      "missed": 4,
+      "stale": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "page",
+      "marks": "PPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "attempts": "11111111111000000",
+      "resumedPages": 9,
+      "missed": 0,
+      "stale": 0
+    }
+  ],
+  "available": "11111111111000000",
+  "sideBytes": [
+    851,
+    851,
+    1004,
+    851,
+    699,
+    851,
+    851,
+    851,
+    1004,
+    851,
+    851,
+    850,
+    1004,
+    850,
+    851,
+    851,
+    697
+  ],
+  "decision": "advance",
+  "finding": "All 15 resumed native requests for previous stored paths were denied. Page fingerprints recovered all nine still-equivalent source ranges and declined all six changed ranges. Whole-result matching recovered five and declined the other four usable ranges.",
+  "next": "Advance only to behavior measurement after validating source-access boundaries. Compare the whole-result and page approaches before adding up to 1,004 bytes of side metadata per pointer."
+}
