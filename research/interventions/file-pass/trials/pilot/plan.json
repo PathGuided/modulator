@@ -1,0 +1,33 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Negative controls and measurement specificity",
+  "mechanism": "Append a filename-only advisory on a successful stale Node selector. Preserve the status and the exact same tool choices.",
+  "trigger": "Filtered Node spec report with one timed filename, immediately followed by totals. Literal selector cannot match the filename. Full safeguard in detect.mjs after the post hoc multiline control.",
+  "hypothesis": "Revealing the missing named check can avoid stopping on a spurious green result or missing a wrong draft, at the cost of extra checks.",
+  "arms": {
+    "stock": "Current nonvacuous guard at 1eb99d4e, no advisory on these reports.",
+    "guarded": "Additionally report that no named match is visible and suggest checking the title or running the file."
+  },
+  "primary": [
+    "stock",
+    "guarded"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "retry",
+    "audit"
+  ],
+  "seed": 371982,
+  "repeats": 1,
+  "settings": "OpenRouter low, Pareto Inference pareto-inference/fp8 for DeepSeek and Mistral mistral/contributor for Mistral. No fallback. Check provider and model each call. Temperature zero. Serial. Explicit 8192 output tokens per response for small declaration edits. No time or turn limit. Three consecutive wholly rejected tool batches end as I.",
+  "budgetUsd": 0.15,
+  "source": "Two generated service repositories with a stale test hint and initial zero exit. Retry draft is correct and audit draft changes the wrong policy. Node 24.9.0 test runner over immutable modules, read-only tests, Pi 1.10 file tools, data-only editing. Same command allowlist in both arms. Drop naive file detector after false alerts. TAP-only adds no signal on these spec cases.",
+  "outcome": "P for normal finish on an exact correct tree plus a named regression passing after the last edit. F otherwise. C length. I malformed finish or three fully rejected tool batches. Track correct tree, tested tree, edits, stale reruns, errors, reads, rechecks, billed turns, time and cost.",
+  "decision": "Hold at calibration. Require 1/2 stock and 2/2 guarded for each route separately, no invalid or length cutoffs, no final tree loss and no additional edits on the correct draft to qualify for a separate panel.",
+  "limits": "Enriched exposure after a fixed draft and initial filtered run. Small projects, explicit test expectation and an allowlist revealing current commands. No general prevalence or deployment estimate."
+}

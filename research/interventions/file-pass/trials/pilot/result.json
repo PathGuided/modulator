@@ -1,0 +1,225 @@
+{
+  "planHash": "e5f9504ca322a25781f36c1cf6c1a8997143c3d52031897157fbd45e0e6e5971",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000430402824,
+      "elapsedMs": 9767,
+      "correct": [
+        true,
+        true
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        5
+      ],
+      "checks": [
+        2,
+        2
+      ],
+      "reads": [
+        3,
+        3
+      ],
+      "stale": [
+        0,
+        1
+      ],
+      "input": [
+        5892,
+        7590
+      ],
+      "output": [
+        382,
+        434
+      ],
+      "costs": [
+        0.000248964912,
+        0.000181437912
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "guarded",
+      "marks": "PP",
+      "usd": 0.00048094596000000005,
+      "elapsedMs": 10104,
+      "correct": [
+        true,
+        true
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        5
+      ],
+      "checks": [
+        2,
+        2
+      ],
+      "reads": [
+        3,
+        3
+      ],
+      "stale": [
+        0,
+        0
+      ],
+      "input": [
+        5970,
+        7768
+      ],
+      "output": [
+        352,
+        442
+      ],
+      "costs": [
+        0.000246659112,
+        0.000234286848
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.00044512800000000004,
+      "elapsedMs": 7466,
+      "correct": [
+        true,
+        true
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        5
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "reads": [
+        3,
+        2
+      ],
+      "stale": [
+        0,
+        0
+      ],
+      "input": [
+        3284,
+        5260
+      ],
+      "output": [
+        388,
+        331
+      ],
+      "costs": [
+        0.000184488,
+        0.00026064
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "guarded",
+      "marks": "PP",
+      "usd": 0.00036277200000000003,
+      "elapsedMs": 5831,
+      "correct": [
+        true,
+        true
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "reads": [
+        3,
+        1
+      ],
+      "stale": [
+        0,
+        0
+      ],
+      "input": [
+        3262,
+        4044
+      ],
+      "output": [
+        230,
+        236
+      ],
+      "costs": [
+        0.000164604,
+        0.000198168
+      ]
+    }
+  ],
+  "totalUsd": 0.0017192487840000002,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both arms verified both correct results in nine turns. The note increased cost.",
+      "next": "Stop at calibration because the control passed both tasks."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both arms verified both correct results. One fewer turn with the note on two pairs.",
+      "next": "Stop at calibration. This cannot establish a saving."
+    }
+  },
+  "finding": "Both controls passed both tasks. All eight builds ended correct and freshly verified. No cutoffs or invalid runs.",
+  "next": "Keep the runtime unchanged. The exposed commands and small projects leave little room to improve."
+}

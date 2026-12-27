@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **300** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 132 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **301** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 133 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 128 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 25 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **464** | 81 offline · 193 decision · 159 build · 0 holdout · 31 notes |
+| **Total logged trials** | **466** | 82 offline · 193 decision · 160 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.05** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (132)
+## Advancing / Showing Promise (133)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -35,6 +35,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [dijkstra-tricolor-gc-write-barrier](interventions/dijkstra-tricolor-gc-write-barrier/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremen… |
 | [fagan-grounded-review-delivery](interventions/fagan-grounded-review-delivery/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Grounded delivery kept all 10 true findings and filtered 20 phantom findings in the fixtures. |
 | [failing-test-hunk-attribution](interventions/failing-test-hunk-attribution/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM Ochiai Diff-Hunk Failing-Test Attribution transform against shipped src/transforms/compact-output.mjs and failures-only log stripp… |
+| [file-pass](interventions/file-pass/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; node-24.9.0: advance | 2026-12-27 | 18/20 decisions with ten recovered misses and no false alerts. |
 | [goodenough-exception-catch-guard](interventions/goodenough-exception-catch-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Goodenough Exception-Contract & Nullable->Throw Post-Edit Boundary Guard (src/adapters/pi/pi-hooks.mjs:1560-1615) against s… |
 | [jackson-zave-codebase-spec-check](interventions/jackson-zave-codebase-spec-check/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 24 paired end-to-end check-spec + 12-file ESM build pipelines per arm (72 total, $0.15275 spend), vacuum-spec-only-check scored 7/24 (29.2%),… |
 | [kalman-joseph-innovation-gate](interventions/kalman-joseph-innovation-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | All three models advanced under the original checks. |
@@ -374,8 +375,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [env-config-referential-guard/multifile-codd-env-key-referential-integrity](interventions/env-config-referential-guard/trials/multifile-codd-env-key-referential-integrity/result.json) | build | DeepSeek V4.1: hold (0→0/10); Mistral 5 Nano: retire (10→9/10); HY4.1 Flash: hold (1→1/10) | $0.03 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale… |
 | 2026-12-27 | [fagan-grounded-review-delivery/multifile-fagan-correction-strip-and-source-grounding](interventions/fagan-grounded-review-delivery/trials/multifile-fagan-correction-strip-and-source-grounding/result.json) | build | DeepSeek V4.1: retire (10→7/10); Mistral 5 Nano: advance (4→6/10); HY4.1 Flash: hold (0→0/10) | $0.08 | Grounded delivery kept all 10 true findings and filtered 20 phantom findings in the fixtures. |
 | 2026-12-27 | [failing-test-hunk-attribution/multifile-ochiai-diff-hunk-test-triage](interventions/failing-test-hunk-attribution/trials/multifile-ochiai-diff-hunk-test-triage/result.json) | build | DeepSeek V4.1: advance (2→8/10); Mistral 5 Nano: hold (9→10/10); HY4.1 Flash: advance (6→8/10) | $0.03 | Evaluated a $0-LLM Ochiai Diff-Hunk Failing-Test Attribution transform against shipped src/transforms/compact-output.mj… |
+| 2026-12-27 | [file-pass/pilot](interventions/file-pass/trials/pilot/result.json) | build | DeepSeek V4.1: hold (2→2/2); Mistral 5 Nano: hold (2→2/2) | $0.0017 | Both controls passed both tasks. |
 | 2026-12-27 | [go-diagnostic-repair/calibration](interventions/go-diagnostic-repair/trials/calibration/result.json) | build | DeepSeek V4.1: hold (2→1/2); Mistral 5 Nano: hold (0→1/2) | $0.01 | Neither route qualified. |
 | 2026-12-27 | [go-diagnostic-repair/native-read](interventions/go-diagnostic-repair/trials/native-read/result.json) | build | DeepSeek V4.1: hold (1→0/2); Mistral 5 Nano: hold (2→2/2) | $0.04 | Both routes remain on hold. |
 | 2026-12-27 | [goodenough-exception-catch-guard/multifile-goodenough-exception-contract-radar](interventions/goodenough-exception-catch-guard/trials/multifile-goodenough-exception-contract-radar/result.json) | build | DeepSeek V4.1: advance (0→2/10); Mistral 5 Nano: advance (6→10/10); HY4.1 Flash: retire (1→1/10) | $0.03 | Evaluated a $0-LLM (<2ms) Goodenough Exception-Contract & Nullable->Throw Post-Edit Boundary Guard (src/adapters/pi/pi-… |
 | 2026-12-27 | [jackson-zave-codebase-spec-check/multifile-world-grounded-spec-ambiguity-settling](interventions/jackson-zave-codebase-spec-check/trials/multifile-world-grounded-spec-ambiguity-settling/result.json) | build | DeepSeek V4.1: advance (1→5/8); Mistral 5 Nano: advance (3→7/8); HY4.1 Flash: advance (3→6/8) | $0.15 | Across 24 paired end-to-end check-spec + 12-file ESM build pipelines per arm (72 total, $0.15275 spend), vacuum-spec-on… |
-| 2026-12-27 | [kalman-joseph-innovation-gate/joseph-covariance-and-mahalanobis-outlier-fusion](interventions/kalman-joseph-innovation-gate/trials/joseph-covariance-and-mahalanobis-outlier-fusion/result.json) | build | HY4.1 Flash: advance (3→7/10); DeepSeek V4.1: advance (1→6/10); Mistral 5 Nano: advance (4→9/10) | $0.04 | All three models advanced under the original checks. |

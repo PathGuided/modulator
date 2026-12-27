@@ -877,7 +877,7 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.ok(result.issues.some((issue) => issue.code === CONTRACT_ERROR_CODES.UNSUPPORTED_CAPABILITY));
   });
 
-  // node --test --test-name-pattern='only the shipped universal pack' test/packs.test.mjs
+  // node --test --test-name-pattern='only for the shipped universal pack' test/packs.test.mjs
   it('leaves out unsupported rules only for the shipped universal pack', () => {
     const real = createDefaultRegistry();
     const capabilities = createStubAdapterCapabilities({ capabilities: { isolated_review: false } });
