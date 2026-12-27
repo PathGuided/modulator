@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **367** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 171 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **368** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 172 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 153 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **547** | 112 offline · 195 decision · 209 build · 0 holdout · 31 notes |
+| **Total logged trials** | **548** | 113 offline · 195 decision · 209 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.24** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (171)
+## Advancing / Showing Promise (172)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -175,6 +175,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [loader-path](interventions/loader-path/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | An install argument matched to a loader report gave 11/14 correct candidate decisions versus 8/14 for sibling inference alone. |
 | [loop-sample](interventions/loop-sample/README.md) | offline | 3 (3/0/0) | node-24.9.0: advance | 2026-12-27 | 9/12 with two frames, 7/12 with one and 6/12 with changed hunks. |
 | [module-batch](interventions/module-batch/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | All eligible modules were checked in one process per finish on the panel. |
+| [module-diagnosis](interventions/module-diagnosis/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | Confirmation raised exact Pi finish diagnoses from 8 to 14 of 18 with zero losses and all independent findings intact. |
 | [pnpm-owners](interventions/pnpm-owners/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
