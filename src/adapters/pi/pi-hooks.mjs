@@ -76,6 +76,7 @@ import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from '.
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
+import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -613,6 +614,10 @@ export function createPiHookController({
   const sinkTaintKeysSeen = new Set();
   let sinkTaintDeliveries = 0;
 
+  // $0-LLM Gray async TOCTOU / lost-update guard state (family-policy gated).
+  const grayToctouKeysSeen = new Set();
+  let grayToctouDeliveries = 0;
+
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
   const rothermelAllEditedSources = new Set();
@@ -949,6 +954,8 @@ export function createPiHookController({
     hoareSharedDeliveries = 0;
     sinkTaintKeysSeen.clear();
     sinkTaintDeliveries = 0;
+    grayToctouKeysSeen.clear();
+    grayToctouDeliveries = 0;
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
@@ -1802,6 +1809,14 @@ export function createPiHookController({
               allNotes.push(taintHit.text);
             }
           }
+          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
+            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
+              grayToctouKeysSeen.add(toctouHit.key);
+              grayToctouDeliveries += 1;
+              allNotes.push(toctouHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1868,6 +1883,14 @@ export function createPiHookController({
               sinkTaintKeysSeen.add(taintHit.key);
               sinkTaintDeliveries += 1;
               allNotes.push(taintHit.text);
+            }
+          }
+          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
+            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
+              grayToctouKeysSeen.add(toctouHit.key);
+              grayToctouDeliveries += 1;
+              allNotes.push(toctouHit.text);
             }
           }
         }
