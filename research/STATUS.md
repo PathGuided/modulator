@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **385** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 182 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **386** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 183 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 160 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **567** | 126 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **568** | 127 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (182)
+## Advancing / Showing Promise (183)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -174,6 +174,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [edit-integrity](interventions/edit-integrity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 18 scripted histories enriched for Unicode folding, native Pi passed 8, strict literal matching 6, byte veto 9 and one verified exact retry 18. |
 | [failure-panel](interventions/failure-panel/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. |
 | [go-failure-history](interventions/go-failure-history/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retaining output before Go failure events recovered eight reports beyond stock. |
+| [handled-caller](interventions/handled-caller/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retained 30/30 reported live paths and removed 26/29 stale paths on synchronous changes. |
 | [inspection-scope](interventions/inspection-scope/README.md) | offline | 2 (1/1/0) | scripted: advance + hold | 2026-12-27 | Matching delivered text from native reads and direct cat commands identified all ten current or incomplete inspections. |
 | [interrupted-batch](interventions/interrupted-batch/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Only one of twelve affected path names appeared in the stock continued request, next to obsolete bytes. |
 | [linker-evidence](interventions/linker-evidence/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact Pi linker notes rose from 6 to 18 of 20. |
