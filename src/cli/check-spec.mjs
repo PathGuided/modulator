@@ -3,9 +3,10 @@
 // Implements the interactive pre-build check supported by `research/interventions/settled-readings`:
 // never auto-votes silently; presents concrete A/B situations and the model's default assumption
 // for the author to settle before running a build.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { isTestFilePath } from '../habit-guards.mjs';
 import { isolatedEnv } from '../adapters/pi/witness.mjs';
 import { THINKING_PREFIX, extraCheckModel, parseModelJson, runPiOnce } from '../adapters/pi/spawn-review.mjs';
 import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
@@ -19,6 +20,187 @@ const DEFAULT_TIMEOUT_MS = 3 * 60_000;
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 const SETTLED_START = '<!-- modulator:settled-readings:start -->';
 const SETTLED_END = '<!-- modulator:settled-readings:end -->';
+const CONTRACTS_MAX_LINES = 55;
+const CONTRACTS_MAX_FILES = 400;
+const CONTRACTS_MAX_FILE_BYTES = 128 * 1024;
+const CONTRACTS_SKIP_DIRS = new Set([
+  '.git', '.hg', '.svn', '.next', '.nuxt', '.cache', '.turbo', '.venv', 'venv',
+  'node_modules', '_build', 'deps', 'dist', 'build', 'target', 'coverage', 'vendor', '__pycache__',
+  'tmp', '.modulator', 'research',
+]);
+const RE_CONTRACT_SOURCE = /\.(?:[cm]?[jt]sx?|exs?|py|go|rs)$/i;
+const CONTRACT_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'when', 'where', 'must', 'should',
+  'will', 'each', 'only', 'using', 'used', 'return', 'returns', 'value', 'values', 'data', 'given',
+  'any', 'all', 'not', 'are', 'was', 'were', 'can', 'has', 'have', 'than', 'then', 'else', 'more',
+  'implement', 'ensure', 'feature', 'specification', 'service', 'module',
+]);
+
+function tokenizeSpecStems(text) {
+  const words = String(text ?? '').toLowerCase().match(/[a-z][a-z0-9_]{2,}/g) || [];
+  const stems = new Set();
+  for (const w of words) {
+    if (CONTRACT_STOPWORDS.has(w)) continue;
+    stems.add(w);
+    if (w.endsWith('s') && w.length > 4) stems.add(w.slice(0, -1));
+    if (w.endsWith('ed') && w.length > 5) stems.add(w.slice(0, -2));
+    if (w.endsWith('ing') && w.length > 5) stems.add(w.slice(0, -3));
+  }
+  return stems;
+}
+
+function collectContractFiles(rootDir) {
+  const root = resolve(rootDir);
+  const files = [];
+  const queue = [root];
+  while (queue.length > 0 && files.length < CONTRACTS_MAX_FILES) {
+    const current = queue.shift();
+    let entries;
+    try {
+      entries = readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    const subdirs = [];
+    for (const entry of entries) {
+      if (files.length >= CONTRACTS_MAX_FILES) break;
+      if (entry.name.startsWith('.')) continue;
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) {
+        if (!CONTRACTS_SKIP_DIRS.has(entry.name)) subdirs.push(full);
+      } else if (entry.isFile() && RE_CONTRACT_SOURCE.test(entry.name)) {
+        const rel = relative(root, full).split(sep).join('/');
+        if (isTestFilePath(rel)) continue;
+        try {
+          if (lstatSync(full).size <= CONTRACTS_MAX_FILE_BYTES) files.push({ rel, full });
+        } catch {
+          // skip unreadable
+        }
+      }
+    }
+    subdirs.sort((a, b) => {
+      const pa = /(?:^|\/)(?:src|lib|app|packages|pkg|internal)$/.test(a) ? 0 : 1;
+      const pb = /(?:^|\/)(?:src|lib|app|packages|pkg|internal)$/.test(b) ? 0 : 1;
+      return pa - pb || a.localeCompare(b);
+    });
+    queue.push(...subdirs);
+  }
+  return files;
+}
+
+/**
+ * Extract a bounded (`<= maxLines`), $0-LLM `<repository_contracts>` slice of exported constants,
+ * error classes, public function signatures, return shapes, and `@settled-convention:` headers
+ * ranked by lexical overlap with `specText` (Jackson & Zave W ∩ S grounding, PR #545).
+ */
+export function extractRepositoryContracts(repoRoot, specText, { maxLines = CONTRACTS_MAX_LINES } = {}) {
+  if (!repoRoot || typeof specText !== 'string' || !specText.trim() || maxLines <= 0) return '';
+  const files = collectContractFiles(repoRoot);
+  if (files.length === 0) return '';
+
+  const specTerms = tokenizeSpecStems(specText);
+  const candidates = [];
+
+  for (const { rel, full } of files) {
+    let rawContent;
+    try {
+      rawContent = readFileSync(full, 'utf8');
+    } catch {
+      continue;
+    }
+    const content = rawContent.replace(/\r\n/g, '\n');
+    const fileTerms = tokenizeSpecStems(`${rel}\n${content}`);
+    let score = 0;
+    for (const term of specTerms) {
+      if (fileTerms.has(term)) score += 1;
+    }
+    if (/(?:^|\/)(?:contracts|errors|types|schema)\//.test(rel)) score += 6;
+    else if (/(?:^|\/)(?:middleware|lib|core)\//.test(rel)) score += 4;
+
+    const ext = extname(rel).toLowerCase();
+    const isJs = /\.[cm]?[jt]sx?$/.test(ext);
+    const isEx = ext === '.ex';
+    const isPy = ext === '.py';
+    const isGo = ext === '.go';
+    const isRs = ext === '.rs';
+    const lines = content.split('\n');
+    const extracted = [];
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const ln = lines[i].trim();
+      if (/^(?:\/\/|#)\s*@settled-convention:/.test(ln)) {
+        extracted.push(`  ${ln.slice(0, 140)}`);
+        continue;
+      }
+      if (isJs) {
+        if (/^export\s+(?:const|let)\s+[A-Za-z_$][\w$]*/.test(ln)) {
+          if (ln.includes('{') && !ln.includes('}')) {
+            const props = [];
+            for (let j = i + 1; j < Math.min(lines.length, i + 9); j += 1) {
+              const sub = lines[j].trim();
+              if (sub.startsWith('}')) break;
+              if (sub && !sub.startsWith('//')) props.push(sub.replace(/,\s*$/, ''));
+            }
+            extracted.push(`  ${ln} ${props.join('; ')} }`.slice(0, 160));
+          } else {
+            extracted.push(`  ${ln.slice(0, 130)}`);
+          }
+        } else if (/^export\s+class\s+[A-Za-z_$][\w$]*/.test(ln)) {
+          let ctor = '';
+          for (let j = i + 1; j < Math.min(lines.length, i + 8); j += 1) {
+            const cm = /^\s*constructor\s*\(([^)]*)\)/.exec(lines[j]);
+            if (cm) {
+              ctor = ` [constructor(${cm[1].trim().slice(0, 60)})]`;
+              break;
+            }
+          }
+          extracted.push(`  ${ln.replace(/\s*\{\s*$/, '')}${ctor}`.slice(0, 150));
+        } else if (/^export\s+(?:default\s+)?(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\(/.test(ln)) {
+          const bodySlice = lines.slice(i, Math.min(lines.length, i + 30)).join('\n');
+          const caught = [...bodySlice.matchAll(/instanceof\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
+          const thrown = [...bodySlice.matchAll(/throw\s+new\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
+          const retMatch = /return\s*\{([^}]{1,110})\}/.exec(bodySlice);
+          const notes = [];
+          if (caught.length) notes.push(`catches ${[...new Set(caught)].join('|')}`);
+          if (thrown.length) notes.push(`throws ${[...new Set(thrown)].join('|')}`);
+          if (retMatch) {
+            const keys = retMatch[1]
+              .split(',')
+              .map((k) => k.split(':')[0].trim())
+              .filter((k) => /^[A-Za-z_$][\w$]*$/.test(k));
+            if (keys.length) notes.push(`returns {${keys.join(', ')}}`);
+          }
+          extracted.push(`  ${ln.replace(/\s*\{\s*$/, '')}${notes.length ? ` -> ${notes.join('; ')}` : ''}`.slice(0, 160));
+        }
+      } else if (isEx && /^(?:defmodule\s+[A-Z]|def\s+[a-z_])/.test(ln)) {
+        extracted.push(`  ${ln.slice(0, 130)}`);
+      } else if (isPy && /^(?:async\s+)?(?:def|class)\s+[A-Za-z]/.test(ln)) {
+        extracted.push(`  ${ln.slice(0, 130)}`);
+      } else if (isGo && /^(?:func\s+(?:\([^)]*\)\s*)?[A-Z]|type\s+[A-Z])/.test(ln)) {
+        extracted.push(`  ${ln.replace(/\s*\{\s*$/, '').slice(0, 130)}`);
+      } else if (isRs && /^pub(?:\([^)]*\))?\s+(?:async\s+)?(?:fn|struct|enum|trait)\s+/.test(ln)) {
+        extracted.push(`  ${ln.replace(/\s*\{\s*$/, '').slice(0, 130)}`);
+      }
+    }
+
+    if (extracted.length > 0 && score > 0) {
+      candidates.push({ path: rel, score, extracted });
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
+  const out = [];
+  for (const item of candidates) {
+    if (out.length + 1 >= maxLines) break;
+    out.push(`[${item.path}]`);
+    for (const ln of item.extracted) {
+      if (out.length >= maxLines) break;
+      out.push(ln);
+    }
+  }
+  return out.join('\n');
+}
 
 function readUtf8File(filePath, label) {
   const full = resolve(filePath);
@@ -72,10 +254,13 @@ function readTimeout(value) {
 }
 
 /** Build the pre-build ambiguity inspection prompt for a specification. */
-export function buildAmbiguityPrompt(specText, { maxItems = DEFAULT_MAX_ITEMS } = {}) {
+export function buildAmbiguityPrompt(specText, { maxItems = DEFAULT_MAX_ITEMS, repositoryContracts = '' } = {}) {
+  const contracts = typeof repositoryContracts === 'string' ? repositoryContracts.trim() : '';
   return [
-    `Read the specification below and list at most ${maxItems} sentences or clauses that two careful developers would implement differently.`,
-    'Focus only on genuine two-way behavioral ambiguities that change observable outputs, data shapes, error handling, scoping, or edge-case behavior. Do not list stylistic preferences or sentences whose behavior is already settled elsewhere in the specification.',
+    `Read the specification below${contracts ? ' together with the existing repository contracts' : ''} and list at most ${maxItems} sentences or clauses that two careful developers would implement differently.`,
+    contracts
+      ? 'Focus on genuine two-way behavioral ambiguities — especially collisions between the specification and existing repository constants, error classes, return shapes, or conventions in `<repository_contracts>` — that change observable outputs, data shapes, error handling, scoping, or edge-case behavior. Do not list stylistic preferences or behaviors already unambiguously settled by the specification or an explicit `@settled-convention:` in `<repository_contracts>`.'
+      : 'Focus only on genuine two-way behavioral ambiguities that change observable outputs, data shapes, error handling, scoping, or edge-case behavior. Do not list stylistic preferences or sentences whose behavior is already settled elsewhere in the specification.',
     'Rank the most consequential ambiguities first. For each item, give:',
     '- "quote": the exact sentence or short clause from the specification',
     '- "situation": one concrete input or runtime scenario where the two readings diverge',
@@ -85,8 +270,9 @@ export function buildAmbiguityPrompt(specText, { maxItems = DEFAULT_MAX_ITEMS } 
     'Reply with ONLY a single JSON object of the form:',
     '{"items":[{"quote":"...","situation":"...","reading_a":"...","reading_b":"...","model_default":"A"}]}',
     'If no genuine two-way ambiguity exists, reply with {"items":[]}.',
+    contracts ? `<repository_contracts>\n${contracts}\n</repository_contracts>` : '',
     `<specification>\n${specText}\n</specification>`,
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 
 function normalizeString(value, maxLen = 1200) {
@@ -204,9 +390,9 @@ export function prependSettledReadings(specText, settled) {
   return `${section}\n\n${body}`;
 }
 
-async function queryModelForAmbiguities({ specText, modelReference, maxItems, timeoutMs, signal, env }) {
+async function queryModelForAmbiguities({ specText, repositoryContracts = '', modelReference, maxItems, timeoutMs, signal, env }) {
   const { model, thinking } = extraCheckModel(modelReference);
-  const prompt = buildAmbiguityPrompt(specText, { maxItems });
+  const prompt = buildAmbiguityPrompt(specText, { maxItems, repositoryContracts });
   const scratchDir = mkdtempSync(join(tmpdir(), 'modulator-check-spec-'));
   const childEnv = isolatedEnv(env, scratchDir, model);
   const controller = new AbortController();
@@ -337,9 +523,12 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
     process.once('SIGTERM', onSignal);
     process.on('SIGHUP', onHangup);
     try {
+      const repoRoot = flags.cwd ? resolve(String(flags.cwd)) : process.cwd();
+      const repositoryContracts = extractRepositoryContracts(repoRoot, spec.text);
       const query = runModel ?? queryModelForAmbiguities;
       const res = await query({
         specText: spec.text,
+        repositoryContracts,
         modelReference: chosen,
         maxItems,
         timeoutMs,
