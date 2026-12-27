@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **367** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 170 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 154 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **370** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 172 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 155 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **547** | 111 offline · 195 decision · 210 build · 0 holdout · 31 notes |
+| **Total logged trials** | **550** | 114 offline · 195 decision · 210 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.24** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (170)
+## Advancing / Showing Promise (172)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -175,9 +175,11 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [loader-path](interventions/loader-path/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | An install argument matched to a loader report gave 11/14 correct candidate decisions versus 8/14 for sibling inference alone. |
 | [loop-sample](interventions/loop-sample/README.md) | offline | 3 (3/0/0) | node-24.9.0: advance | 2026-12-27 | 9/12 with two frames, 7/12 with one and 6/12 with changed hunks. |
 | [module-batch](interventions/module-batch/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | All eligible modules were checked in one process per finish on the panel. |
+| [module-diagnosis](interventions/module-diagnosis/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | Confirmation raised exact Pi finish diagnoses from 8 to 14 of 18 with zero losses and all independent findings intact. |
 | [pnpm-owners](interventions/pnpm-owners/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
+| [reporter-scope](interventions/reporter-scope/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 24 active scripted builds, typed reporter options scored 18 versus 8 for abstaining on flags and 9 for the TAP/spec exception. |
 | [restored-census](interventions/restored-census/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. |
 | [resume-coverage](interventions/resume-coverage/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching existing native events tied new fingerprints at 18/20 and avoided a false label on a redacted transcript. |
 | [resume-pointer](interventions/resume-pointer/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All 15 resumed native requests for previous stored paths were denied. |
@@ -205,7 +207,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (154)
+## Held / Mixed / Needs Follow-Up (155)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -349,6 +351,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [grep-hits](interventions/grep-hits/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | First packets contained every match on 5/23 searches with stock or plain fill, 11/23 with grouped context and 16/23 with hits first. |
 | [interleaved-checks](interventions/interleaved-checks/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Interleaving a successful sibling command can hide a regression from the Pi repair ledger. |
 | [override-probes](interventions/override-probes/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and los… |
+| [rejection-freshness](interventions/rejection-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Four of eleven factual rejections no longer passed source validation at acceptance. |
 | [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
 | [resumed-pass](interventions/resumed-pass/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A resumed test failure on an ignored input still reached review and finished. |
 | [review-arrival](interventions/review-arrival/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A delivery checkpoint and the conditional variant tied at 11/14, with different errors. |
