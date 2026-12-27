@@ -1,0 +1,282 @@
+{
+  "planHash": "e7e6be1962ca38e07e48f2ee39ac37bc0b4765fc703ccc667189b44e450231a0",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0006935099759999999,
+      "elapsedMs": 8962,
+      "estimatedContinuationInputUsd": 0.0002084553
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "local",
+      "marks": "PP",
+      "usd": 0.000496432152,
+      "elapsedMs": 9354,
+      "estimatedContinuationInputUsd": 0.0000086948
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FF",
+      "usd": 0.000565224,
+      "elapsedMs": 4543,
+      "estimatedContinuationInputUsd": 0.00013070400000000001
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "local",
+      "marks": "FF",
+      "usd": 0.0005930639999999999,
+      "elapsedMs": 4477,
+      "estimatedContinuationInputUsd": 0.00013070400000000001
+    }
+  ],
+  "rows": [
+    [
+      {
+        "i": 0,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002183373,
+        "ms": 4635,
+        "input": 3713,
+        "cached": 0,
+        "output": 66,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 0,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000030427776,
+        "ms": 1322,
+        "input": 3796,
+        "cached": 3712,
+        "output": 99,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 1,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002218509,
+        "ms": 1666,
+        "input": 3713,
+        "cached": 0,
+        "output": 82,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 1,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000025816176,
+        "ms": 1731,
+        "input": 3796,
+        "cached": 3712,
+        "output": 78,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 2,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002172942,
+        "ms": 4409,
+        "input": 3714,
+        "cached": 0,
+        "output": 61,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 2,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000030482676,
+        "ms": 1714,
+        "input": 3797,
+        "cached": 3712,
+        "output": 99,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 3,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002210274,
+        "ms": 1302,
+        "input": 3714,
+        "cached": 0,
+        "output": 78,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 3,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002247057,
+        "ms": 1537,
+        "input": 3797,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 4,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000151488,
+        "ms": 1592,
+        "input": 3264,
+        "cached": 0,
+        "output": 120,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 4,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000146256,
+        "ms": 590,
+        "input": 3308,
+        "cached": 0,
+        "output": 61,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 5,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000155568,
+        "ms": 920,
+        "input": 3264,
+        "cached": 0,
+        "output": 154,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 5,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000140256,
+        "ms": 499,
+        "input": 3308,
+        "cached": 0,
+        "output": 11,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 6,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000137376,
+        "ms": 2535,
+        "input": 3068,
+        "cached": 0,
+        "output": 71,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 6,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000132024,
+        "ms": 589,
+        "input": 3112,
+        "cached": 0,
+        "output": 11,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 7,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000163296,
+        "ms": 1556,
+        "input": 3068,
+        "cached": 0,
+        "output": 287,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 7,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Mistral",
+        "model": "mistralai/mistral-5-nano",
+        "usd": 0.000132024,
+        "ms": 739,
+        "input": 3112,
+        "cached": 0,
+        "output": 11,
+        "stop": "tool_calls"
+      }
+    ]
+  ],
+  "totalUsd": 0.002348230128,
+  "eligible": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "The resumed request reported 3712 cached tokens versus zero and cost 88.5% less. Both uninterrupted controls reported hits.",
+      "next": "Replicate on fresh histories with unchanged and changed state before any default."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "No hits, including on uninterrupted control requests. Resumed charges were identical.",
+      "next": "Require clear cache reuse on an uninterrupted control before repeating."
+    }
+  },
+  "finding": "A local shell binding recovered input reuse on one clean DeepSeek continuation. Neither Mistral control showed reuse.",
+  "next": "Replicate DeepSeek independently. No builder quality claim."
+}

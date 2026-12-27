@@ -1,0 +1,88 @@
+{
+  "planHash": "55d868861c14d3023d997d91b5bec7bdb6fcd2137da405b8760b9da5618aecff",
+  "date": "2026-12-27",
+  "finding": "Across 90 paired multi-turn 14-file builds ($0.1226 total spend), $0-LLM Milner-Maranget sibling-cooccurrence exhaustiveness slicing scored 24/30 vs 23/30 on stock-edit-hook and 17/30 on matched-trigger-exhaustiveness-prose.",
+  "next": "Wire $0-LLM (< 2ms) post-edit/write sibling-cooccurrence exhaustiveness slicing into src/adapters/pi/pi-hooks.mjs onToolResult (<= 4 deduplicated deliveries/session) for models meeting advancement criteria.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Milner sibling-cooccurrence exhaustiveness slicing scored 10/10 ($0.0068, 0 missed sibling sites) vs 10/10 on stock-edit-hook ($0.0064, 0 missed sibling sites) and 9/10 on matched-trigger-exhaustiveness-prose ($0.0065) [status=inconclusive: net gains, distinct improved tasks].",
+      "next": "Hold on deepseek/deepseek-v4.1-flash-1214; retain gated behind >= 2 sibling literal co-occurrence with <= 4 deduplicated session deliveries."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Milner sibling-cooccurrence exhaustiveness slicing scored 7/10 ($0.0092, 0 missed sibling sites) vs 8/10 on stock-edit-hook ($0.0090, 0 missed sibling sites) and 7/10 on matched-trigger-exhaustiveness-prose ($0.0089) [status=harmful: net gains, distinct improved tasks].",
+      "next": "Retire mid-build post-edit exhaustiveness slicing on mistralai/mistral-5-nano where peer-literal grep already reaches 8/10 natively."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Milner sibling-cooccurrence exhaustiveness slicing scored 7/10 ($0.0247, 10 missed sibling sites, 0 cutoffs) vs 5/10 on stock-edit-hook ($0.0362, 15 missed sibling sites, 3 cutoffs) and 1/10 on matched-trigger-exhaustiveness-prose ($0.0150) [status=harmful: net gains, regressions].",
+      "next": "Retire mid-build post-edit exhaustiveness slicing on tencent/hy4.1-flash (2 losses > maxLosses=1 vs stock despite +7/-1 over prose and -31.8% spend)."
+    }
+  },
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-edit-hook",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0063750000000000005,
+      "elapsedMs": 148144
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "matched-trigger-exhaustiveness-prose",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.006459,
+      "elapsedMs": 150252
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "milner-sibling-cooccurrence-exhaustiveness-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006789,
+      "elapsedMs": 138772
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-edit-hook",
+      "marks": "PPPPFPPPPF",
+      "usd": 0.008983,
+      "elapsedMs": 133617
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "matched-trigger-exhaustiveness-prose",
+      "marks": "PPPFPPPPFF",
+      "usd": 0.008861,
+      "elapsedMs": 144573
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "milner-sibling-cooccurrence-exhaustiveness-slice",
+      "marks": "PFPPFPPPPF",
+      "usd": 0.009211,
+      "elapsedMs": 130385
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-edit-hook",
+      "marks": "PPCCFPPFCP",
+      "usd": 0.036236,
+      "elapsedMs": 756299
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "matched-trigger-exhaustiveness-prose",
+      "marks": "PFCFFFFFFF",
+      "usd": 0.014954,
+      "elapsedMs": 357098
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "milner-sibling-cooccurrence-exhaustiveness-slice",
+      "marks": "FPPFPPFPPP",
+      "usd": 0.024698,
+      "elapsedMs": 552999
+    }
+  ]
+}

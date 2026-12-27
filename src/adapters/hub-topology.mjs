@@ -1,7 +1,7 @@
-// Deterministic $0-LLM (<20ms) Turn-1 Lynch directory-district & Freeman static
+// Deterministic $0-LLM Turn-1 Lynch directory-district & Freeman static
 // in-degree hub-centrality topology summary for multi-file repositories.
 
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { isTestFilePath } from '../habit-guards.mjs';
 
@@ -13,20 +13,49 @@ const SKIP_DIRS = new Set([
 const SOURCE_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.ex', '.py']);
 const MAX_SCAN_FILES = 360;
 const MAX_SCAN_BYTES = 160 * 1024;
+const MAX_SCAN_DIRS = 400;
+const MAX_NAMES_CHARS = 48; // Long names must not push other hubs past the byte limit.
 
+// The match starts at the quote, which is rare, and looks behind for the statement that owns it.
+// Line prefixes use [^\S\n]: \s would cross newlines and rescan every run of blank lines.
 const RE_JS_REL_IMPORT =
-  /(?:^\s*import\s+(?:[^'"]+?\s+from\s+)?|^\s*export\s+(?:\*|\{[^}]*\})\s+from\s+|\brequire\s*\(\s*)['"](\.[^'"]+)['"]/gm;
+  /['"](?=\.)(?<=(?:^[^\S\n]*import\s+(?:[^'"]+\sfrom\s+)?|^[^\S\n]*export\s+(?:\*|\{[^}]*\})\s+from\s+|\brequire\s*\(\s*)['"])(\.[^'"]+)['"]/gm;
 const RE_JS_EXPORT_NAME =
-  /^\s*export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm;
-const RE_EX_DEFMODULE = /^\s*defmodule\s+([A-Z][A-Za-z0-9_.]*)\s+do\b/m;
-const RE_EX_ALIAS = /^\s*(?:alias|import|use)\s+([A-Z][A-Za-z0-9_.]*)(?:\.\{([^}]+)\})?/gm;
-const RE_EX_PUBLIC_DEF = /^\s*def\s+([a-z_][a-z0-9_?!]*)\s*(?:\(|do)/gm;
+  /^[^\S\n]*export\s+(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm;
+const RE_EX_DEFMODULE = /^[^\S\n]*defmodule\s+([A-Z][A-Za-z0-9_.]*)\s+do\b/m;
+const RE_EX_ALIAS = /^[^\S\n]*(?:alias|import|use)\s+([A-Z][A-Za-z0-9_.]*)(?:\.\{([^}]+)\})?/gm;
+const RE_EX_PUBLIC_DEF = /^[^\S\n]*def\s+([a-z_][a-z0-9_?!]*)\s*(?:\(|do)/gm;
 
-function collectWorkspaceFiles(cwd) {
-  const files = new Map();
-  const stack = [''];
-  while (stack.length > 0 && files.size < MAX_SCAN_FILES) {
-    const relDir = stack.pop();
+function readSource(abs) {
+  try {
+    if (lstatSync(abs).size > MAX_SCAN_BYTES) return null;
+    const text = readFileSync(abs, 'utf8');
+    return text.includes('\u0000') ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+function readModuleLine(abs) {
+  let fd;
+  try {
+    fd = openSync(abs, 'r');
+    const head = Buffer.alloc(4096);
+    const text = head.toString('utf8', 0, readSync(fd, head, 0, head.length, 0));
+    return RE_EX_DEFMODULE.exec(text)?.[0] ?? '';
+  } catch {
+    return '';
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+// Breadth-first, so the directory limit drops the deepest directories.
+function listSources(cwd) {
+  const paths = [];
+  const dirs = [''];
+  for (let next = 0; next < dirs.length && next < MAX_SCAN_DIRS; next++) {
+    const relDir = dirs[next];
     const absDir = relDir ? join(cwd, relDir) : cwd;
     let entries;
     try {
@@ -39,23 +68,50 @@ function collectWorkspaceFiles(cwd) {
       if (ent.isSymbolicLink()) continue;
       const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
       if (ent.isDirectory()) {
-        if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) stack.push(rel);
-        continue;
+        if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) dirs.push(rel);
+      } else if (ent.isFile() && SOURCE_EXTS.has(extname(ent.name).toLowerCase())) {
+        paths.push(rel);
       }
-      if (!ent.isFile() || !SOURCE_EXTS.has(extname(ent.name).toLowerCase())) continue;
-      const abs = join(cwd, rel);
-      try {
-        const st = lstatSync(abs);
-        if (st.size > MAX_SCAN_BYTES) continue;
-        const text = readFileSync(abs, 'utf8');
-        if (!text.includes('\u0000')) files.set(rel, text);
-      } catch {
-        continue;
-      }
-      if (files.size >= MAX_SCAN_FILES) break;
     }
   }
-  return files;
+  return paths;
+}
+
+// Above the file cap, reads an even stride of the list, so each directory is sampled in proportion.
+// Unread files stay import targets: '' for them, or the defmodule line that names an Elixir module.
+function collectWorkspaceFiles(cwd) {
+  const paths = listSources(cwd);
+  const stride = Math.max(1, paths.length / MAX_SCAN_FILES);
+  const files = new Map();
+  let picked = 0;
+  for (let i = 0; i < paths.length; i++) {
+    const rel = paths[i];
+    const abs = join(cwd, rel);
+    let text = null;
+    if (i === Math.floor(picked * stride)) {
+      picked += 1;
+      text = readSource(abs);
+    }
+    // Below the cap, a path with no text is unreadable, binary or oversized and stays out.
+    if (text !== null) files.set(rel, text);
+    else if (stride > 1) files.set(rel, rel.endsWith('.ex') ? readModuleLine(abs) : '');
+  }
+  return { files, sampled: stride > 1 };
+}
+
+function exportedNames(path, src) {
+  let re = null;
+  if (path.endsWith('.ex')) re = RE_EX_PUBLIC_DEF;
+  else if (/\.(?:mjs|js|cjs|ts|tsx|jsx)$/.test(path)) re = RE_JS_EXPORT_NAME;
+  const names = new Set();
+  if (re) {
+    for (const match of src.matchAll(re)) {
+      if ([...names, match[1]].join(', ').length > MAX_NAMES_CHARS) break;
+      names.add(match[1]);
+      if (names.size >= 3) break;
+    }
+  }
+  return [...names];
 }
 
 function resolveRelativeJs(fromFile, spec, fileSet) {
@@ -79,7 +135,7 @@ function resolveRelativeJs(fromFile, spec, fileSet) {
 
 export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   if (!cwd || maxBytes < 64) return '';
-  const files = collectWorkspaceFiles(cwd);
+  const { files, sampled } = collectWorkspaceFiles(cwd);
   if (files.size < 4) return '';
 
   const allPaths = [...files.keys()].sort();
@@ -100,28 +156,12 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
 
   const fileSet = new Set(allPaths);
   const inDegree = new Map(nonTestPaths.map((p) => [p, 0]));
-  const exportsByFile = new Map();
   const elixirModToPath = new Map();
 
   for (const p of nonTestPaths) {
-    const src = files.get(p) ?? '';
-    if (p.endsWith('.ex')) {
-      const m = RE_EX_DEFMODULE.exec(src);
-      if (m) elixirModToPath.set(m[1], p);
-      const defs = [];
-      for (const dm of src.matchAll(RE_EX_PUBLIC_DEF)) {
-        if (!defs.includes(dm[1])) defs.push(dm[1]);
-        if (defs.length >= 4) break;
-      }
-      exportsByFile.set(p, defs);
-    } else if (/\.(?:mjs|js|cjs|ts|tsx|jsx)$/.test(p)) {
-      const syms = [];
-      for (const em of src.matchAll(RE_JS_EXPORT_NAME)) {
-        if (!syms.includes(em[1])) syms.push(em[1]);
-        if (syms.length >= 4) break;
-      }
-      exportsByFile.set(p, syms);
-    }
+    if (!p.endsWith('.ex')) continue;
+    const m = RE_EX_DEFMODULE.exec(files.get(p) ?? '');
+    if (m) elixirModToPath.set(m[1], p);
   }
 
   for (const p of allPaths) {
@@ -153,7 +193,7 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   }
 
   const hubs = nonTestPaths
-    .map((p) => ({ path: p, deg: inDegree.get(p) ?? 0, syms: exportsByFile.get(p) ?? [] }))
+    .map((p) => ({ path: p, deg: inDegree.get(p) ?? 0 }))
     .filter((h) => h.deg >= 2)
     .sort((a, b) => b.deg - a.deg || (a.path < b.path ? -1 : 1))
     .slice(0, 4);
@@ -165,8 +205,11 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   if (hubs.length > 0) {
     lines.push('hubs:');
     for (const h of hubs) {
-      const symText = h.syms.length ? ` [${h.syms.slice(0, 3).join(', ')}]` : '';
-      lines.push(`- ${h.path} (in=${h.deg})${symText}`);
+      // Read again: the hub may be one the sample left unread.
+      const names = exportedNames(h.path, readSource(join(cwd, h.path)) ?? '');
+      const symText = names.length ? ` [${names.join(', ')}]` : '';
+      // A sample misses importers, so its count is only a lower bound.
+      lines.push(`- ${h.path} (in${sampled ? '>=' : '='}${h.deg})${symText}`);
     }
   }
 
