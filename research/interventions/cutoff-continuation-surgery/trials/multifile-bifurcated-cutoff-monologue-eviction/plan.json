@@ -1,0 +1,50 @@
+{
+  "id": "multifile-bifurcated-cutoff-monologue-eviction",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Optimal foraging patch-reset & network packet fragmentation MTU control (Eric L. Charnov, Theor. Popul. Biol. 9(2):129-136, 1976 [Optimal Foraging, the Marginal Value Theorem]; RFC 791 / Mogul & Deering RFC 1191 Path MTU Discovery [dropping unfragmented oversized datagrams and fragmenting below MTU]) applied to output-limit cutoff continuation",
+  "mechanism": "Replace uniform non-evicting cutoff continuation in src/adapters/pi/pi-hooks.mjs (continueCutOffReply, lines 76-78 & 2104-2126) with $0-LLM (<1ms) Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery: (1) evict the truncated stopReason === 'length' assistant message from conversation history, replacing it with a compact <=3-line factual tomb-marker recording modified disk files so half-emitted 200-line write_file buffers and false-hypothesis circular monologues neither poison subsequent attention nor re-bill input tokens; and (2) bifurcate recovery by deterministic cutoff cause — issuing an MTU hunk-fragmentation directive (<=25-line edit_file hunks targeting the named disk file) on oversized write_file/edit_file payload cutoffs, or stepping reasoning effort down 1 gear (low -> minimal/none for the immediate recovery turn) on pure deliberation-spin cutoffs.",
+  "hypothesis": "Across 10 multi-turn mid-build cutoff-recovery episodes (5 oversized 215-line monolithic write_file payload cutoffs + 5 multi-file misleading deliberation-spin cutoffs over 12-file JavaScript ESM repositories under MAX_CUT_OFF_CONTINUATIONS = 2 and <=4 continuation turns at turnMaxTokens = 800), bifurcated-evict-and-mtu-surgery raises verified multi-file recovery pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over shipped continueCutOffReply (stock-keep-cutoff-reply), while outperforming or matching keep-cutoff-with-chunk-prose and reducing repeated cutoffs and cumulative input tokens.",
+  "trigger": "onAgentBeforeSettle in src/adapters/pi/pi-hooks.mjs (line 2142) observes finalMessage.stopReason === 'length' on a non-chat session with used < MAX_CUT_OFF_CONTINUATIONS (2).",
+  "arms": {
+    "stock-keep-cutoff-reply": "Shipped src/adapters/pi/pi-hooks.mjs:2117-2125 baseline: retains the full truncated assistant turn in conversation history, keeps effort at low, and appends the stock generic continuation message.",
+    "keep-cutoff-with-chunk-prose": "Active prose-only control: retains the full truncated assistant turn in conversation history at effort low, upgrading only the continuation message prose to warn against monolithic write_file calls and verbose reasoning.",
+    "bifurcated-evict-and-mtu-surgery": "$0-LLM (<1ms) Bifurcated Eviction & MTU/Effort Surgery: evicts the aborted assistant turn into a compact factual tomb-marker and bifurcates between MTU edit_file hunk fragmentation (on truncated write_file/edit_file payloads) and 1-gear immediate effort step-down (low -> minimal/none on pure deliberation-spin cutoffs)."
+  },
+  "primary": [
+    "stock-keep-cutoff-reply",
+    "bifurcated-evict-and-mtu-surgery"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "ach-return-noc-batch-write-cutoff",
+    "customs-tariff-harmonized-write-cutoff",
+    "clinical-dosage-renal-write-cutoff",
+    "maritime-laytime-charter-write-cutoff",
+    "grid-demand-curtailment-write-cutoff",
+    "subscription-upgrade-proration-spin-cutoff",
+    "warehouse-fefo-allocation-spin-cutoff",
+    "sla-business-hours-deadline-spin-cutoff",
+    "loyalty-points-redemption-spin-cutoff",
+    "payroll-overtime-blended-rate-spin-cutoff"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19760791,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints (base effort low; 1-turn step-down to minimal on mistral-5-nano and none on deepseek-v4.1-flash-1214 / hy4.1-flash solely on Mode-A spin recovery in bifurcated-evict-and-mtu-surgery), temperature 0.2, per-turn max_tokens 800 matching tight continuation MTU, MAX_CUT_OFF_CONTINUATIONS 2 (1 already consumed by initial checkpoint cutoff, max 1 additional continuation cutoff before session stop), up to 4 continuation turns/episode, bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 12-file JavaScript ESM repository workspaces (120 source files total: 5 Mode-B 215-line multi-export module write_file cutoffs across ACH returns, HS customs tariffs, renal dosing, maritime laytime despatch, and grid demand curtailment + 5 Mode-A multi-file false-hypothesis deliberation-spin cutoffs across SaaS upgrade proration, FEFO lot quarantine, SLA weekday escalation, loyalty checkout, and FLSA blended overtime); strictly disjoint from scratch calibration workspaces (cal-bj1v2-modeB-210line-write-cutoff, cal-bj1v2-modeA-misleading-spin-cutoff) and external holdouts.",
+  "outcome": "A pass (P) requires recovering from the mid-build stopReason === 'length' checkpoint within <=4 continuation turns without exceeding MAX_CUT_OFF_CONTINUATIONS = 2, preserving read-only tests/* untouched, passing run_tests, and passing an independent hidden multi-file behavioral oracle inside single-realm node:vm (timeout 1,500ms). Record P/F/I/C marks, turnsUsed, extraCutoffs, writeFileAttempts, editsApplied, failureKind taxonomy, input/output/reasoning tokens, total USD cost, and wall-clock latency.",
+  "decision": "Evaluate bifurcated-evict-and-mtu-surgery against stock-keep-cutoff-reply using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) plus non-inferiority against keep-cutoff-with-chunk-prose. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 12-file ESM cutoff-continuation checkpoints under a per-turn 800-token continuation ceiling (repeats: 1, 90 episodes across 3 lower-cost build models). Nearby reversal regime: Single-shot prose report generation or brand-new greenfield binary/data file emission where edit_file cannot incrementally patch an existing file and the partial text prefix of the aborted reply contains unique non-recoverable derivations that would need to be recomputed if evicted."
+}
