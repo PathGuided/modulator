@@ -190,7 +190,7 @@ Commands:
   witness (--spec <path> | --prompt <text>) [options]
       Check a finished change against its task, in any Git checkout and with any coding agent. Another
       model writes probes in a disposable copy, and Modulator reports only those that fail again in a
-      fresh copy. Needs Pi on PATH to run the model, which its provider bills. The checkout and its
+      fresh copy. Needs Pi installed to run the model, which its provider bills. The checkout and its
       index stay as they are. Exit code 0: no violation found, or no change. 1: a probe failed.
       2: wrong options, or a model did not finish its check.
       Options:

@@ -85,7 +85,7 @@ A build with changes can start one billed self-review on a workhorse model. `/mo
 ### 4. Run in other coding agents, CI, or headless scripts
 
 - **Other coding agents:** the workflow is the same: write a spec, correct it, and start the build with one command. Pick your agent in **[Supported Coding Agents](#supported-coding-agents)** below. Its guide has the install, the commands and the cost.
-- **Standalone witness check (`modulator witness`):** Check uncommitted changes or a branch after any coding agent or in CI. You need `pi` on `PATH`. Replace `provider/model` with your model or use `--model auto` (see [options and exit codes](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness)).
+- **Standalone witness check (`modulator witness`):** Check uncommitted changes or a branch after any coding agent or in CI. You need Pi installed. Replace `provider/model` with your model or use `--model auto` (see [options and exit codes](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness)).
   ```sh
   modulator witness --spec spec.md --model provider/model --base "$(git merge-base origin/main HEAD)"
   ```
