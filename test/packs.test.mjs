@@ -788,6 +788,31 @@ describe('Layer resolution, collision rejection, safety ceilings, model matching
     assert.equal(filterRulesForModel(resolvedAll.activeRules, 'openrouter/deepseek/deepseek-r1-0528').matched.length, 0);
   });
 
+  it('excludes Hy family models from bundled universal batch-calls while keeping it active for Ember, DeepSeek, and Mistral', () => {
+    const universal = JSON.parse(readFileSync(join(process.cwd(), 'packs/universal/pack.json'), 'utf8'));
+    const fullRegistry = createDefaultRegistry();
+
+    for (const hyModel of [
+      'openrouter-tencent/tencent/hy4.1-flash',
+      'opencode-go/hy4-flash',
+      'tencent/hunyuan-turbo',
+    ]) {
+      const res = resolvePacks([universal], { registry: fullRegistry, capabilities: fullCaps, model: hyModel });
+      assert.equal(res.ok, true);
+      assert.equal(res.activeRules.some((r) => r.rule.id === 'batch-calls'), false, `expected batch-calls excluded for ${hyModel}`);
+    }
+
+    for (const activeModel of [
+      'openrouter-meta/meta/muse-ember-1.1',
+      'openrouter-pareto/deepseek/deepseek-v4.1-flash-1214',
+      'openrouter-mistral-contributor/mistralai/mistral-5-nano',
+    ]) {
+      const res = resolvePacks([universal], { registry: fullRegistry, capabilities: fullCaps, model: activeModel });
+      assert.equal(res.ok, true);
+      assert.equal(res.activeRules.some((r) => r.rule.id === 'batch-calls'), true, `expected batch-calls active for ${activeModel}`);
+    }
+  });
+
   // node --test --test-name-pattern="adapter budgets" test/packs.test.mjs
   it('intersects adapter budgets with user and repository limits before activation', () => {
     const res = resolvePacks([], {
