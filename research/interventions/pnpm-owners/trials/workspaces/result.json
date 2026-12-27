@@ -1,0 +1,59 @@
+{
+  "planHash": "b190e598ff0189a0baba71c2d142fa280e1a77d8eb55a316b002d27c59e6f130",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFPPPPFFPFFPPFF",
+      "usd": 0,
+      "missed": [1, 1, 1, 2, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1],
+      "extra": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "declarations",
+      "marks": "FFFFFFFFFFFPPPFFPPFF",
+      "usd": 0,
+      "missed": [1, 1, 1, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1],
+      "extra": [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "imports",
+      "marks": "PPFFPFFFFFFPPPFFFPFP",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0],
+      "extra": [0, 0, 1, 1, 0, 1, 1, 1, 1, 2, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "quotedGap",
+      "marks": "PPPPFPPFPPPFFPFPFPFF",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0],
+      "extra": [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "joined",
+      "marks": "PPPPPPPPPPPFFPFFFPFP",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0],
+      "extra": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "productionGap",
+      "marks": "PPPPPFFPFFFPFPFFFPFP",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0],
+      "extra": [0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+    }
+  ],
+  "reminders": "11111111111111111001",
+  "eligible": "11111111111111011001",
+  "decision": "advance",
+  "finding": "The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. One shadowed require generated a false lead. Five required paths went missing. The host delivered the root reminder on 18 cases and the selector accepted 17.",
+  "next": "Test factual importer and scope evidence on disjoint multi-file edits. Compare against the shipped reminder and the quoted-string control. Measure final correctness and preservation of sibling pins separately by model before any runtime change."
+}
