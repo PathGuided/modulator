@@ -1,0 +1,29 @@
+{
+  "planHash": "cbd37c08a3c8f4719c4344a32e73b4e3328069cb99c1430368055194053252f4",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PFFFFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "first", "marks": "PPPPFPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "keyed", "marks": "PPFPFPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "global", "marks": "PPFPFPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "double", "marks": "PPFFFFFFPP", "usd": 0 }
+  ],
+  "counts": {
+    "maximum": [2,2], "exact": [6,7], "help": [3,3], "display": [1,1], "shorthand": [4,4],
+    "suggestion": [1,1], "insensitive": [1,1], "deprecated": [1,1], "sorting": [1,1], "visibility": [1,1]
+  },
+  "over": [],
+  "complete": {
+    "stock": "PFFFFFFFFF", "first": "PPFPFPFPPP", "keyed": "PPFPFFFPPP",
+    "global": "PPFPFFFPPP", "double": "PPFFFFFFPP"
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Preserving the first source diagnostic gave 9/10 recoverable reports, compared with 1/10 stock, 4/10 at twice the capacity and 8/10 for both recent-history controls. No stock losses.",
+      "next": "Check whether the evidence actually explains each error. Keep supplementary records separate from anything that counts tests."
+    }
+  },
+  "finding": "Retaining output before Go failure events recovered eight reports beyond stock. Usage text crowded out one help diagnostic under recent-history selection. Four related failures exceeded the supplement.",
+  "next": "Verify semantic usefulness and preview displacement before exposing this to builders."
+}

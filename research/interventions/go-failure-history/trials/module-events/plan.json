@@ -1,0 +1,28 @@
+{
+  "id": "module-events",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Event-triggered recording with per-test lookback",
+  "mechanism": "After an explicit Go test failure, add selected earlier output for that test to the shell omission gap, retaining both original ends.",
+  "hypothesis": "Holding the first source diagnostic will recover more named source evidence than the latest records or doubling the edge allowance. An early logging line could displace the actual problem.",
+  "trigger": "Failed, truncated Go JSON output containing package and test identifiers. The collector sees decoded lines only.",
+  "arms": {
+    "stock": "The 90b774b4 harness Bash collector.",
+    "first": "Retain the first source-tagged output and following whole events up to 2048 characters per test, eight active tests. Emit up to 8192 characters of groups on explicit failures.",
+    "keyed": "Use the same limits and failure gate, retaining recent output per test instead.",
+    "global": "Use one 2048-character lookback for active tests, selecting only records matching the failing test.",
+    "double": "Double both end buffers to 65536 characters each."
+  },
+  "primary": ["stock","first"],
+  "tasks": ["maximum","exact","help","display","shorthand","suggestion","insensitive","deprecated","sorting","visibility"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 194003,
+  "settings": "Dev Go checkout 7e347144, Go 1.26.1, offline module cache, 183 original top-level tests selected from two test files. Run once clean then once per isolated source mutation. Identical full JSON replay per arm. No model, token, turn or Go timeout. 120 s runaway guard only for the fixed cat command. Measure collector character counts before storage, preview limit 4096 bytes.",
+  "source": "Exclude the parent traversal discovery and the minimum, prefix and alias audit faults. Baseline 1/2 and first 2/2 on minimum and prefix. The prefix miss motivated first. Preflight verified each scoring mutant causes a real source-located test failure before registration. No candidate ran on these ten reports. Exclude forward-only windows which cannot retrieve earlier output.",
+  "budgetUsd": 0,
+  "outcome": "P if the storage descriptor retains each source-bearing failed test's exact terminal event and at least one original source-located output, plus its next output if that diagnostic ends with a colon. Ignore failures without their own qualifying diagnostic. F otherwise. Stop on fixture mismatch, timeout, edge loss, invalid status or oversize preview.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance to a separate diagnostic quality screen only if first achieves two net gains over stock, zero stock losses, more passes than each recent-output control, at least as many as double, and no row adds more than 8300 characters. Retire on a stock loss. Otherwise hold.",
+  "limits": "Single public development snapshot, ten deliberate faults. A source location can be logging. Evidence availability is not completeness, causal identification, agent benefit or proof that the full preview stays useful."
+}
