@@ -1,12 +1,13 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CLAUDE_CODE_HOST, handleHook } from '../src/adapters/claude-code/hook.mjs';
 import { AGY_HOST } from '../src/adapters/agy/index.mjs';
+import { describeSkippedChecks } from '../src/adapters/activity-line.mjs';
 import { CODEX_HOST } from '../src/adapters/codex/index.mjs';
 import { createIsolatedWorkspace } from '../src/adapters/pi/isolated-review.mjs';
 import { captureBuildBaseline } from '../src/adapters/pi/session-commits.mjs';
@@ -30,8 +31,11 @@ function createSession(t, { host = CLAUDE_CODE_HOST, env = {}, pytest = true } =
   mkdirSync(bin);
   if (pytest) writeFileSync(join(bin, 'pytest'), '#!/bin/sh\n', { mode: 0o755 });
   const path = process.env.PATH;
-  const others = path.split(delimiter).filter((folder) => !existsSync(join(folder, 'pytest')));
-  process.env.PATH = [bin, ...(pytest ? [path] : others)].join(delimiter);
+  const launchers = ['pytest', 'pytest.exe', 'pytest.cmd', 'pytest.bat'];
+  const searchPath = pytest ? path : path.split(delimiter)
+    .filter((folder) => !launchers.some((launcher) => existsSync(join(folder, launcher))))
+    .join(delimiter);
+  process.env.PATH = [bin, searchPath].join(delimiter);
   t.after(() => { process.env.PATH = path; });
   let calls = 0;
   const settings = {
@@ -46,7 +50,7 @@ function createSession(t, { host = CLAUDE_CODE_HOST, env = {}, pytest = true } =
     return hook('PostToolUse', { ...fields, tool_response: response });
   };
   return {
-    repo, outer, hook, settings,
+    repo, outer, git, hook, settings,
     start: (source = 'startup') => hook('SessionStart', { source }),
     prompt: (prompt) => hook('UserPromptSubmit', { prompt }),
     stop: (stop_hook_active = false) => hook('Stop', { stop_hook_active }),
@@ -176,6 +180,37 @@ describe('the activity line in the hooks', () => {
     assert.match(line(finish), /pytest/);
     assert.equal(line(await session.stop()), null);
   });
+
+  it('reports only new reasons as the set of skipped checks changes', () => {
+    const seen = new Set();
+    const isNew = (reason) => {
+      if (seen.has(reason)) return false;
+      seen.add(reason);
+      return true;
+    };
+    const facts = { python_checker_missing: 'a'.repeat(150), ts_checker_missing: 'no TypeScript compiler' };
+    assert.ok(describeSkippedChecks(facts, ['python'], { isNew }));
+    const next = describeSkippedChecks(facts, ['python', 'ts'], { isNew });
+    assert.match(next, /no TypeScript compiler/);
+    assert.doesNotMatch(next, /a{20}/);
+    assert.equal(describeSkippedChecks(facts, ['python', 'ts'], { isNew }), null);
+  });
+
+  for (const committed of [false, true]) {
+    it(`reports a skipped check when an ${committed ? 'already committed' : 'uncommitted'} edit exceeds the input limit`, async (t) => {
+      const session = createSession(t);
+      await session.prompt('/modulator:build spec.md');
+      await session.prompt('Make the edit');
+      truncateSync(join(session.repo, 'app.py'), 17 * 1024 * 1024);
+      if (committed) {
+        session.git('add', '--', 'app.py');
+        session.git('commit', '-qm', 'Enlarge the fixture');
+      }
+      const finish = await session.stop();
+      assert.equal(finish.decision, undefined);
+      assert.match(finish.systemMessage, /more than 16 MiB/);
+    });
+  }
 
   it('stays out of hosts that would pass it to the model', async (t) => {
     const env = { MODULATOR_ROLE: 'build' };

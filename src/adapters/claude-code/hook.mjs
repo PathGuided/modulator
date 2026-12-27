@@ -446,6 +446,8 @@ function openSession(st, { cfg, active, payload, build, store }) {
 
   function markBuildStart({ git }) {
     st.start_diff = git?.diff_sha256 ?? null;
+    st.start_head = git ? git.head_sha ?? null : undefined;
+    st.start_dirty = git?.dirty;
     if (!hasExtraChecks(cfg)) return;
     st.head_mark = markHead(st.root);
     if (mode !== 'active' || !st.build || !git?.dirty || !st.head_mark.head) return;
@@ -899,10 +901,19 @@ function attemptFinish(session, context, notices) {
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
   const released = st.blocks > 0 && !unresolved && !unread;
   const answer = accept(session, context, observations, notices);
+  const { git } = observations;
+  // A clean commit or a newly dirty checkout can lack a diff digest.
+  const changed = git && (
+    (git.diff_sha256 ?? null) !== st.start_diff ||
+    (st.start_head !== undefined && (git.head_sha ?? null) !== st.start_head) ||
+    (st.start_dirty === false && git.dirty)
+  );
   const skipped = st.role === 'build' && describeSkippedChecks(observations.facts,
-    ['ts', 'elixir', ...session.stack.session.fileChecks.map(({ prefix }) => prefix)],
-    { changed: (observations.git?.diff_sha256 ?? null) !== st.start_diff });
-  if (skipped && isFirst(st, skipped)) return { ...answer, activity: skipped };
+    ['ts', 'elixir', ...session.stack.session.fileChecks.map(({ prefix }) => prefix)], {
+      changed: Boolean(changed),
+      isNew: (reason) => isFirst(st, `skipped-check:${reason}`),
+    });
+  if (skipped) return { ...answer, activity: skipped };
   return { ...answer, activity: released ? activityLine(answer.notice ? 'finish allowed' : 'checks passed, finish allowed') : null };
 }
 
