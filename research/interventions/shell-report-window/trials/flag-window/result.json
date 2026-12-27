@@ -1,0 +1,158 @@
+{
+  "planHash": "9484c97daa2f50f08f24373fcdf0a8dc87caf29d44e389bf90a6ffbfb7c1be5f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "page",
+      "marks": "PPFFFFFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "sized",
+      "marks": "PPPPPPPFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "fixed",
+      "marks": "PFPFFFFFFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "forward",
+      "marks": "PFPFFPPFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "full",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "native",
+      "marks": "PPPPPPPFPPPP",
+      "usd": 0
+    }
+  ],
+  "metrics": {
+    "page": {
+      "pointers": "001111101010",
+      "bytes": [
+        3835,
+        6949,
+        4096,
+        2341,
+        2005,
+        4094,
+        4096,
+        3471,
+        2254,
+        5670,
+        2256,
+        4861
+      ]
+    },
+    "sized": {
+      "pointers": "000000000010",
+      "bytes": [
+        3835,
+        6949,
+        8183,
+        7240,
+        5128,
+        7819,
+        7566,
+        3471,
+        2263,
+        8147,
+        4096,
+        4861
+      ]
+    },
+    "fixed": {
+      "pointers": "000001101010",
+      "bytes": [
+        2041,
+        2269,
+        5759,
+        1838,
+        1312,
+        4094,
+        4096,
+        1760,
+        4096,
+        8192,
+        4096,
+        2896
+      ]
+    },
+    "forward": {
+      "pointers": "000000101010",
+      "bytes": [
+        2071,
+        2193,
+        5557,
+        1777,
+        1269,
+        8191,
+        4096,
+        1748,
+        4096,
+        8192,
+        4096,
+        2027
+      ]
+    },
+    "full": {
+      "pointers": "111111111111",
+      "bytes": [
+        1635,
+        1635,
+        1635,
+        1635,
+        1635,
+        1635,
+        1635,
+        1656,
+        1635,
+        1635,
+        1635,
+        1635
+      ],
+      "nested": "000000000000"
+    },
+    "native": {
+      "pointers": "000000000000",
+      "bytes": [
+        3889,
+        7003,
+        17541,
+        17615,
+        15471,
+        50692,
+        34488,
+        3525,
+        22627,
+        15629,
+        25299,
+        4915
+      ]
+    }
+  },
+  "gains": [
+    "sessions",
+    "shipping",
+    "access",
+    "labels",
+    "addresses"
+  ],
+  "losses": [],
+  "decision": "advance",
+  "finding": "Bash requests sized to avoid another transformation delivered 8/12 findings versus 3/12 for a complete indexed section and 5/12 for a fixed forward window. The suggested ranges returned more bytes. Native Pi read delivered 11/12. Full shell reads returned another pointer twice in every case.",
+  "next": "Test whether Bash-only builders follow a concrete range, measuring total cost through diagnosis. Keep the fixed-window and neutral captions as controls. Check decoys and oversized lines separately."
+}
