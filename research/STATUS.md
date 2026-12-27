@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **305** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 136 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **306** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 137 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 128 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **472** | 86 offline · 193 decision · 162 build · 0 holdout · 31 notes |
+| **Total logged trials** | **474** | 88 offline · 193 decision · 162 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (136)
+## Advancing / Showing Promise (137)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -156,6 +156,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [stem-ranking](interventions/stem-ranking/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. |
 | [stream-buffer](interventions/stream-buffer/README.md) | offline | 3 (3/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
 | [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
+| [unseen-writes](interventions/unseen-writes/README.md) | offline | 2 (1/1/0) | deterministic: advance + hold | 2026-12-27 | Recognizing a full read beside harness status corrected two false refusals but allowed one destructive overwrite. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
 | [cyclic-compaction](interventions/cyclic-compaction/README.md) | offline | 3 (1/2/0) | deterministic: advance + hold | 2026-12-26 | At equal call counts the mixed schedule consistently detected seven of ten injected faults versus three with fresh prefixes. |
 | [diagnostic-planning](interventions/diagnostic-planning/README.md) | offline | 4 (1/2/0) | deterministic: advance + hold | 2026-12-26 | Adding probes covering each modeled cause prevented 23 false approvals across 45 incomplete repairs without blocking any of 18 complete repairs. |
