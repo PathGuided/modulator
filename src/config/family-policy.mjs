@@ -47,6 +47,15 @@ export const DEFAULT_FAMILY_POLICIES = Object.freeze([
     summary: 'Use explicit --locked / --frozen / refresh exception wording for the bundled uv python-env reminder.',
     evidence: 'stack-replications.md (Ember 14/24 -> 24/24, +41.7 pp, -51% cost/pass) & uv-environment/host/README.md (Pi 23/32 -> 32/32, -31% cost/pass; Flash held at shipped)',
   },
+  {
+    id: 'stuck-repair-tabu-ledger',
+    families: ['Mistral', 'DeepSeek'],
+    setting: 'stuck_repair_tabu_ledger',
+    value: true,
+    envOverride: ['PI_MODULATOR_TABU_LEDGER', 'MODULATOR_TABU_LEDGER'],
+    summary: 'Inject a compact $0-LLM Tabu attempt ledger via user_steer on test-regression oscillation or >=3 failed edit-verify cycles.',
+    evidence: 'M45v2 28-job live Pi build sweep (Mistral 4/5 vs 2/5, -66.1% $/pass, -32.1% spend, 0 TO; DeepSeek 3/5 vs 2/5, -33.5% $/pass; 5/6 vs 2/6 on triggered pairs)',
+  },
 ]);
 
 /**
