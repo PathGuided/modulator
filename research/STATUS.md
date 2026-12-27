@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **366** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 170 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **367** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 171 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 153 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **546** | 111 offline · 195 decision · 209 build · 0 holdout · 31 notes |
+| **Total logged trials** | **547** | 112 offline · 195 decision · 209 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.24** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (170)
+## Advancing / Showing Promise (171)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -178,6 +178,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [pnpm-owners](interventions/pnpm-owners/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
+| [reporter-scope](interventions/reporter-scope/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 24 active scripted builds, typed reporter options scored 18 versus 8 for abstaining on flags and 9 for the TAP/spec exception. |
 | [restored-census](interventions/restored-census/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. |
 | [resume-coverage](interventions/resume-coverage/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching existing native events tied new fingerprints at 18/20 and avoided a false label on a redacted transcript. |
 | [resume-pointer](interventions/resume-pointer/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All 15 resumed native requests for previous stored paths were denied. |
