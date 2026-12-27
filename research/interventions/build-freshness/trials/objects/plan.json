@@ -1,0 +1,37 @@
+{
+  "id":"objects",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Incremental compilation",
+  "mechanism":"Follow local includes from a source to a changed header. A matching object with its earlier identity after a build is evidence of a possibly missing dependency.",
+  "trigger":"At least four distinct numbered TAP failures after an incremental build. Compare the current headers and object metadata with a previous observation. No diagnostic depends on target names, the check oracle or the fresh tree.",
+  "hypothesis":"Following changed inputs to retained object files can prioritize which failures merit investigating stale outputs with fewer unnecessary fresh builds than broad failure or timestamp rules.",
+  "arms":{
+    "stock":"No dedicated freshness signal.",
+    "spread":"Alert for four or more distinct visible failures.",
+    "age":"Spread plus a header newer than any object.",
+    "linked":"Spread plus a header newer than a dependent object.",
+    "changed":"Spread plus a changed header digest and any retained object.",
+    "observed":"Spread plus a changed header digest and a dependent object with unchanged inode, length and mtime."
+  },
+  "primary":["stock","observed"],
+  "tasks":["b01","b02","b03","b04","b05","b06","b07","b08","b09","b10","b11"],
+  "cases":[
+    ["direct",2,"newer",2,2], ["indirect",0,"newer",2,2],
+    ["direct",6,"restored",2,2], ["indirect",6,"equal",2,2],
+    ["indirect",1,"newer",2,2], ["direct",0,"unrelated",2,2],
+    ["indirect",0,"touch",1,2], ["direct",6,"newer",3,2],
+    ["indirect",0,"comment",1,2], ["direct",0,"newer",2,"mixed"],
+    ["indirect",5,"newer",2,2]
+  ],
+  "sentinels":[["direct",0,"newer",2,1],["indirect",6,"newer",2,2]],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":559765,
+  "budgetUsd":0,
+  "settings":"Node 24, GNU Make, cc -c, nm -u. Disposable fixtures with six C consumers. No linking or execution of compiled output. Thirty second safety timeout per trusted subprocess. Run all arms on one observation per case. Record fresh compile count and elapsed milliseconds independently of marks.",
+  "source":"Selected challenge matrix. Layout, number of tracked consumers, header mutation, exported version and required version. Exclude archive, disjoint calibration (direct untracked rescue, indirect fully rebuilt fault, 1/2 silence and 2/2 observed) and two initially green sentinels.",
+  "outcome":"P for alerting exactly when a failing check fully passes on separate fresh output from identical source. Any remaining failure counts as a false recommendation, including partial improvement. F otherwise. Record partial resolutions, unhelpful alerts, missed rescues and extra compilation cost. Halt on any fixture or tool error.",
+  "decision":"Advance to independent incidence review only for at least four full rescues, strictly more exact decisions than every control, at most one alert with no improvement, no more than two total false recommendations and at least two fewer rebuilds than spread. Retire if no gain over silence or more than two unhelpful alerts. Hold otherwise.",
+  "limits":"One constructed flat build layout with multiple header and timestamp variants. No population rates or builder effect. Four-failure threshold deliberately misses narrow incidents. Initially green stale and genuinely clean checks are diagnostic sentinels only. No automatic rebuild or pass credit."
+}
