@@ -1,0 +1,129 @@
+{
+  "planHash": "4f36af1eed26d3f0d995f6024be2f31e98397cf20f1cd7171ee725c9115ad4ec",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPPPPPPPFPFPPPFP",
+      "usd": 0,
+      "natural": {
+        "marks": "PPPPPPPPFPPPPPPP",
+        "offered": 0,
+        "sites": 37,
+        "source": 5984,
+        "bytes": 14077
+      },
+      "stress": {
+        "marks": "PPPPPPPPFPFPPPFP",
+        "offered": 0,
+        "sites": 35,
+        "source": 5984,
+        "bytes": 14077
+      }
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "symmetric",
+      "marks": "PPPPPPPPFPFPPPFP",
+      "usd": 0,
+      "natural": {
+        "marks": "PPPPPPPPPPPPPPPP",
+        "offered": 16,
+        "sites": 38,
+        "source": 3995,
+        "bytes": 7718
+      },
+      "stress": {
+        "marks": "PPPPPPPPFPFPPPFP",
+        "offered": 5,
+        "sites": 35,
+        "source": 5398,
+        "bytes": 12633
+      }
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "shortest",
+      "marks": "PPPPPPPPPPFPPPPP",
+      "usd": 0,
+      "natural": {
+        "marks": "PPPPPPPPPPPPPPPP",
+        "offered": 16,
+        "sites": 38,
+        "source": 1521,
+        "bytes": 5206
+      },
+      "stress": {
+        "marks": "PPPPPPPPPPFPPPPP",
+        "offered": 15,
+        "sites": 37,
+        "source": 2061,
+        "bytes": 6165
+      }
+    }
+  ],
+  "sides": [
+    "after",
+    "before",
+    "after",
+    "before",
+    "after",
+    "after",
+    "after",
+    "before",
+    "after",
+    "before",
+    "before",
+    "before",
+    "before",
+    "after",
+    "before",
+    "before"
+  ],
+  "natural": {
+    "sites": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      4,
+      4,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      3,
+      2
+    ],
+    "stockOverlaps": 0
+  },
+  "stress": {
+    "sites": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      4,
+      4,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      3,
+      2
+    ],
+    "stockOverlaps": 14
+  },
+  "decision": "hold",
+  "finding": "Shortest exact hints covered 15 of 16 paired multi-edit jobs versus 13 for both stock and symmetric growth. They retained all stock passes while reducing surrounding source from 11,968 to 3,582 bytes. The two-pair gain missed the four-pair bar, and a separate example lost the enclosing names needed to choose a site.",
+  "next": "Keep the current default. Before any behavioral study, preserve reliable ownership cues and verify that shortening a retry helps the caller choose the requested occurrence."
+}

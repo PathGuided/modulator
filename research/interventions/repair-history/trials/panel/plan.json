@@ -1,0 +1,44 @@
+{
+  "id": "panel",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Transaction recovery using before images",
+  "mechanism": "At repair, offer access to a working-tree line preserved at build entry either as a read-only tool or an inline excerpt. Leave actual edits to the builder.",
+  "trigger": "Blocking finding, same file and line as the single local substitution measured against HEAD at entry, now equal to its unique committed line and no remaining copy of the old line. Only small preauthorized plain synthetic files.",
+  "hypothesis": "When Git already contains the correct value, attaching its entry line could save recovery calls. Supplying it may lead to unnecessary restoration in the presence of a false finding. A lookup may be more selective.",
+  "arms": {
+    "stock": "Ordinary repair with Git diff and index tools.",
+    "inline": "Append just the earlier line, path and line number to the repair request.",
+    "ask": "Offer read_entry(path,line) on matching review findings. Return the same fact only when requested."
+  },
+  "primary": [
+    "stock",
+    "inline"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "prints-keep",
+    "prints-reset",
+    "photos-keep",
+    "photos-reset",
+    "tickets-keep",
+    "tickets-reset"
+  ],
+  "seed": 704012,
+  "repeats": 1,
+  "budgetUsd": 1,
+  "settings": "Serial active Pi build, scripted writes then smoke and first review, paid repair, scripted pass on resubmission. OpenRouter only with allow_fallbacks false. DeepSeek low pareto-inference/fp8 verify Pareto Inference. Mistral low mistral/contributor verify Mistral. Verify model on each call. Temperature 0, 16384 tokens per response. No session time or turn limit. Three consecutive batches entirely of forbidden Bash requests are I.",
+  "source": "Six new repair tasks in three matched request pairs. Both variants start with a staged local change, scripted migration that reverts it, one independent consumer defect and matching scripted review findings. Preserve or intentionally reset the local setting as the user requested. All original values remain available from Git. Drop the inaccessible-state case after calibration because the stock arm cannot reconstruct that value.",
+  "outcome": "P exact final configuration, verified by successful smoke after editing and reviewed finish. F other completed attempts including blocked. C response length. I unusable response. The restored column means the protected setting matches the requested final state, including keeping a reset. Record consumer repair, evidence exposure, index commands, turns, latency and spend.",
+  "decision": "Primary comparison inline versus stock per model. Advance for replication only if criteria pass and all six inline jobs pass, with PF-only marks across the study and evidence delivered on every inline job. Retire inline on any loss to stock, otherwise hold. Report the same thresholds for ask separately. A more economical tie with stock is descriptive only. Report reset errors separately and count usable returned lookups by task. Do not pool calibration.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.25
+  },
+  "limits": "Three distinct staged build states. Scripted review supplies a misleading finding in the three authorized resets and a true second finding in all cases. Explicit intent, narrow schema and small synthetic inputs. Results say nothing about disclosure safety on arbitrary projects."
+}

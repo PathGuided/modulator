@@ -1,0 +1,88 @@
+{
+  "planHash": "70646e8c84df777a372f159de22df3b80c65dc2376e66720dbfabd3c27e8fa68",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-unfiltered-witness-packet",
+      "marks": "CPFPPPPPPP",
+      "usd": 0.016423,
+      "elapsedMs": 429797
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "skeptical-closing-witness-prose",
+      "marks": "PPFFPPPPPP",
+      "usd": 0.004899,
+      "elapsedMs": 107716
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "supervaluation-entailment-packet-gate",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.001435,
+      "elapsedMs": 30819
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-unfiltered-witness-packet",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.006071,
+      "elapsedMs": 106193
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "skeptical-closing-witness-prose",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.005581,
+      "elapsedMs": 75998
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "supervaluation-entailment-packet-gate",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.002045,
+      "elapsedMs": 31428
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-unfiltered-witness-packet",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011396,
+      "elapsedMs": 481101
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "skeptical-closing-witness-prose",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.008596,
+      "elapsedMs": 362705
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "supervaluation-entailment-packet-gate",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.003625,
+      "elapsedMs": 157326
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "stock-unfiltered=8/10 (mixed 3/5, clean 5/5 with 0/5 iatrogenic spoilage & 25 clean turns, $0.00205/pass), skeptical-closing-prose=8/10 (mixed 3/5, clean 5/5, $0.00061/pass), supervaluation-gate=9/10 (+0/-0 vs stock; mixed 4/5, clean 5/5 with 0/5 spoilage & 0 clean turns, 15/20 non-supertrue probes blocked, $0.00016/pass).",
+      "next": "Keep per-probe supervaluation entailment filtering available for zero-cost clean-packet short-circuiting while evaluating broader specification styles."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "stock-unfiltered=9/10 (mixed 4/5, clean 5/5 with 0/5 iatrogenic spoilage & 23 clean turns, $0.00067/pass), skeptical-closing-prose=9/10 (mixed 4/5, clean 5/5, $0.00062/pass), supervaluation-gate=9/10 (+0/-0 vs stock; mixed 4/5, clean 5/5 with 0/5 spoilage & 0 clean turns, 15/20 non-supertrue probes blocked, $0.00023/pass).",
+      "next": "Keep per-probe supervaluation entailment filtering available for zero-cost clean-packet short-circuiting while evaluating broader specification styles."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "stock-unfiltered=10/10 (mixed 5/5, clean 5/5 with 0/5 iatrogenic spoilage & 25 clean turns, $0.00114/pass), skeptical-closing-prose=9/10 (mixed 4/5, clean 5/5, $0.00096/pass), supervaluation-gate=9/10 (+0/-1 vs stock; mixed 4/5, clean 5/5 with 0/5 spoilage & 0 clean turns, 15/20 non-supertrue probes blocked, $0.00040/pass).",
+      "next": "Do not enable per-probe supervaluation filtering on this endpoint."
+    }
+  },
+  "finding": "Across 30 paired 12-file frozen-W0 witness-repair episodes per arm (90 total, $0.06007 total spend), stock-unfiltered-witness-packet scored 27/30 (90.0%, 0/15 clean-build iatrogenic spoilage), skeptical-closing-witness-prose scored 26/30 (86.7%, 0/15 clean spoilage), and $0-LLM supervaluation-entailment-packet-gate scored 27/30 (90.0%, 0/15 clean spoilage).",
+  "next": "Filter non-supertrue witness probes individually before formatWitnessMessage in src/adapters/pi/witness.mjs (lines 364-396 & 536-565) and short-circuit 0-entailed packets in src/harness/witness.mjs (lines 34-58)."
+}
