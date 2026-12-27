@@ -496,7 +496,7 @@ const KT_MODIFIERS = new Set(('public private protected internal open final abst
   'infix tailrec external actual expect data sealed inner enum annotation value companion').split(' '));
 const KT_DECLARES = /^(?:fun|val|var|class|interface|object|typealias|init)$/;
 // A line that ends, or that begins, with one of these is not the end of an expression.
-const KT_OPEN = /^(?:=|\+|-|\*|\/|%|&&|\|\||\.|:|,|->|==|!=|<=|<|else|in|is|as|throw|try|by|if|when)$/;
+const KT_OPEN = /^(?:=|\+|-|\*|\/|%|&&|\|\||\.|:|,|->|==|!=|<=|>=|<|else|in|is|as|throw|try|by|if|when)$/;
 const KT_LEADS = /^(?:\.|&&|\|\||::|else|as|catch|finally)$/;
 // A name or a value. Two or more in a row on one line are operands and infix functions in turn.
 const KT_WORD = /^(?!(?:as|is|in|return|throw|else|object)$)[\p{L}\p{N}_`~]/u;
@@ -561,7 +561,10 @@ function kotlinDecls(tokens, lines) {
         const word = t(next);
         const at = (last === ')' ? openOf[i] : i) - 2; // of the `@`, when the line ends in an annotation
         const infix = infixAt(i);
+        // The shared lexer splits `as?` and keeps `1..` in a single numeric token.
+        const continuesOperator = (last === '?' && t(i - 1) === 'as') || /^\d.*\.\.$/.test(last);
         const continues = KT_LEADS.test(word) || (word === '?' && /^[.:]$/.test(t(next + 1))) || infix === 1 ||
+          continuesOperator ||
           (t(at) === '@' && (newLine(at) || KT_OPEN.test(t(at - 1)))) ||
           (KT_OPEN.test(last) && !(/^[+-]$/.test(last) && t(i - 1) === last)) ||
           closesCondition(i);

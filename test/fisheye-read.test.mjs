@@ -471,6 +471,25 @@ for (const { file, source, expected } of DECL_CASES) {
   });
 }
 
+test('indexTopLevelDecls keeps Kotlin operands after operators at the end of a line', () => {
+  const lines = [
+    'fun enough(n: Int) = n >=',
+    '    10',
+    'fun caption(x: Any) = x as?',
+    '    String',
+    'fun indexes(n: Int) = 1..',
+    '    n',
+    'fun next() = 1',
+  ];
+  const decls = indexTopLevelDecls('sample.kt', lines);
+  assert.deepEqual(decls.map((d) => [d.name, d.startLine, d.endLine]), [
+    ['enough', 1, 2],
+    ['caption', 3, 4],
+    ['indexes', 5, 6],
+    ['next', 7, 7],
+  ]);
+});
+
 test('indexTopLevelDecls gives no entries when a block is unterminated or over-closed', () => {
   assert.deepEqual(indexTopLevelDecls('a.rs', ['fn closed() {}', 'fn open() {', '    let x = 1;']), []);
   assert.deepEqual(indexTopLevelDecls('a.go', ['func f() {', '}', '}']), []);
