@@ -184,3 +184,167 @@ test('Go peers share a receiver field that the edit or the peer writes', () => {
     '  Queue(int n) { this.limit = n; }', '}'];
   assert.deepEqual(ownedPeers('Queue.java', java, '    limit++;', '    this.limit++;'), []);
 });
+
+// Each case: a read by the edit, one writer to list, and the look-alikes to leave out.
+test('PHP peers share a property with the edit', () => {
+  const lines = [
+    '<?php',
+    'class Queue {',
+    '    private $byId = [];',
+    '    private static $count = 0;',
+    '    public function __construct() { $this->byId = []; }',
+    '    public function find($id) {',
+    '        return $this->byId[$id];',
+    '    }',
+    ...OWNED_PAD,
+    '    public function drop($id) { unset($this->byId[$id]); }',
+    '    public static function bump() { static::$count++; }',
+    '    public function len() { return count($this->byId); }',
+    '    public function copy($o) { $o->byId = 1; }',
+    '}',
+    'class Other { public function reset() { $this->byId = []; } }',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.php', lines, '        return $this->byId[$id];',
+    '        return $this->byId[$id] ?? self::$count;'), [
+    'public function drop($id) { unset($this->byId[$id]); } — mutates: $this->byId',
+    'public static function bump() { static::$count++; } — mutates: static::$count',
+  ]);
+});
+
+test('C# peers may name a field alone unless a local or initializer takes the name', () => {
+  const lines = [
+    'public class Queue',
+    '{',
+    '    private readonly Dictionary<string, int> _byId = new();',
+    '    public int Limit { get; set; }',
+    '    public Queue() { Limit = 0; }',
+    '    public int Find(string id)',
+    '    {',
+    '        return _byId[id];',
+    '    }',
+    ...OWNED_PAD,
+    '    public void Drop(string id) => _byId.Remove(id);',
+    '    public void Grow() { this.Limit++; }',
+    '    public int Peek() => _byId.Count + Limit;',
+    '    public void Shadow(int Limit) { Limit = 2; }',
+    '    public Dto Make() => new Dto { Limit = 3 };',
+    '    public void Named() { Call(Limit: 2); }',
+    '}',
+    'public class Other { void Reset() { _byId.Clear(); } }',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.cs', lines, '        return _byId[id];', '        return _byId[id] + Limit;'), [
+    'public void Drop(string id) => _byId.Remove(id); — mutates: _byId',
+    'public void Grow() { this.Limit++; } — mutates: this.Limit',
+  ]);
+});
+
+test('C++ peers cover declared and conventionally named members of one type', () => {
+  const lines = [
+    'class Queue {',
+    '  int Find(int id) {',
+    '    return by_id_[id];',
+    '  }',
+    '  int limit;',
+    '};',
+    ...OWNED_PAD,
+    'void Queue::Drop(int id) { by_id_.erase(id); }',
+    'void Queue::Grow() { Check(&limit); }',
+    'void Queue::Add(int n) { this->m_total += *m_total + n; }',
+    'int Queue::Len() const { return by_id_.size(); }',
+    'void Queue::Param(int by_id_) { by_id_ = 1; }',
+    'void Other::Clear() { by_id_.clear(); }',
+  ];
+  assert.deepEqual(ownedPeers('src/queue.cpp', lines, '    return by_id_[id];', '    return by_id_[id] + limit + *m_total;'), [
+    'void Queue::Drop(int id) { by_id_.erase(id); } — mutates: by_id_',
+    'void Queue::Grow() { Check(&limit); } — mutates: limit',
+    'void Queue::Add(int n) { this->m_total += *m_total + n; } — mutates: m_total',
+  ]);
+});
+
+test('unread peers belong to the same qualified type as the edit', () => {
+  const cases = [
+    ['src/Queue.php', [
+      '<?php', 'namespace A;', 'class Queue {',
+      '  function read() {', '    return $this->head;', '  }',
+      ...OWNED_PAD, '  function reset() { $this->head = 0; }', '}',
+      'namespace B;', 'class Queue {',
+      '  function unrelated() { $this->head = 0; }', '}',
+    ], '    return $this->head;', '    return $this->head + 1;', 'function reset() { $this->head = 0; } — mutates: $this->head'],
+    ['src/Queue.cs', [
+      'namespace A {', 'class Queue {', '  int head;',
+      '  int Read() {', '    return head;', '  }',
+      ...OWNED_PAD, '  void Reset() { head = 0; }', '}', '}',
+      'namespace B {', 'class Queue {', '  int head;',
+      '  void Unrelated() { head = 0; }', '}', '}',
+    ], '    return head;', '    return head + 1;', 'void Reset() { head = 0; } — mutates: head'],
+    ['src/queue.cpp', [
+      'namespace A {', 'class Queue {', '  int head;',
+      '  int Read() {', '    return head;', '  }',
+      '  void Reset();', '};', '}', ...OWNED_PAD,
+      'void A::Queue::Reset() { head = 0; }',
+      'namespace B {', 'void Queue::Unrelated() { this->head = 0; }', '}',
+    ], '    return head;', '    return head + 1;', 'void A::Queue::Reset() { head = 0; } — mutates: head'],
+    ['src/Queue.cs', [
+      'class Queue {', '  int head;', '  int Read() {', '    return head;', '  }',
+      ...OWNED_PAD, '  void Reset() { head = 0; }', '}',
+      'class Queue<T> {', '  int head;', '  Queue() { head = 1; }', '  void Unrelated() { head = 0; }', '}',
+      'class Queue<K, V> {', '  int head;', '  void Unrelated() { head = 0; }', '}',
+    ], '    return head;', '    return head + 1;', 'void Reset() { head = 0; } — mutates: head'],
+    ['src/queue.cpp', [
+      'namespace A {', 'class Queue {', '  int head;',
+      '  int Read() {', '    return head;', '  }',
+      '  void Reset();', '};', '}', ...OWNED_PAD,
+      'void ::A::Queue::Reset() { head = 0; }',
+    ], '    return head;', '    return head + 1;', 'void ::A::Queue::Reset() { head = 0; } — mutates: head'],
+  ];
+  for (const [path, lines, from, to, writer] of cases) {
+    assert.deepEqual(ownedPeers(path, lines, from, to), [writer], path);
+  }
+});
+
+test('PHP property names can match methods and only __construct names the constructor', () => {
+  const lines = [
+    '<?php', 'class Queue {', '  private $state;',
+    '  function read() {', '    return $this->state;', '  }',
+    ...OWNED_PAD,
+    '  function __Construct() { $this->state = 0; }',
+    '  function Queue() { $this->state = 1; }',
+    '  function state() { $this->state = 2; }',
+    '}',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.php', lines, '    return $this->state;', '    return $this->state + 1;'), [
+    'function Queue() { $this->state = 1; } — mutates: $this->state',
+    'function state() { $this->state = 2; } — mutates: $this->state',
+  ]);
+});
+
+test('C# generic parameter attributes do not count toward type arity', () => {
+  const lines = [
+    'class Queue<[Marker(1, 2)] T> {',
+    '  int head;',
+    '  int Read() {',
+    '    return head;',
+    '  }',
+    ...OWNED_PAD,
+    '  void Reset() { head = 0; }',
+    '}',
+    'class Queue<K, V> {',
+    '  int head;',
+    '  void Unrelated() { head = 0; }',
+    '}',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.cs', lines, '    return head;', '    return head + 1;'), [
+    'void Reset() { head = 0; } — mutates: head',
+  ]);
+});
+
+test('C# finds fields before the final declarator and lists ordinary __construct methods', () => {
+  const lines = [
+    'class Queue {', '  int head, tail;',
+    '  int Read() {', '    return head;', '  }',
+    ...OWNED_PAD, '  void __construct() { head = 0; }', '}',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.cs', lines, '    return head;', '    return head + 1;'), [
+    'void __construct() { head = 0; } — mutates: head',
+  ]);
+});
