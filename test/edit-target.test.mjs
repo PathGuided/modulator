@@ -103,6 +103,17 @@ describe('failed edit target', () => {
     assert.match(result.current, /\n1803:   if \(!entry\) return null;\n/);
   });
 
+  it('keeps repeated long edits ambiguous across overlapping refinement windows', () => {
+    const block = Array.from({ length: 100 }, (_, i) =>
+      `  await registerSetting("setting_${i}", defaultValues, config);`);
+    const file = Array(60).fill(block.join('\n')).join('\n');
+    const drifted = block.join('\n').replaceAll('config', 'options');
+
+    const result = describeOne(file, drifted);
+    assert.match(result.current, /could mean several places/);
+    assert.equal(result.content, '');
+  });
+
   it('refuses to guess between two equally close shingle matches in repetitive boilerplate', () => {
     const file = [
       ...filler(300),
