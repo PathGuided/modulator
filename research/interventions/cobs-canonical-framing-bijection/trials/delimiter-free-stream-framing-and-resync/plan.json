@@ -1,0 +1,49 @@
+{
+  "id": "delimiter-free-stream-framing-and-resync",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Data communications and wire framing theory (Stuart Cheshire & Mary Baker, IEEE/ACM Trans. Networking 1999: Consistent Overhead Byte Stuffing [COBS] zero-elimination block pointer framing and stateless 1-byte stream resynchronization)",
+  "mechanism": "Replace unguided binary stream framer synthesis and generic framing-and-resync prose reminders with Cheshire & Baker's Dual-Zero-Bounded COBS Zero-Elimination Architecture: (1) serialize each typed record with a 32-bit integrity checksum, (2) apply 254-byte COBS block-pointer encoding wrapped between leading and trailing 0x00 wire delimiters so 0x00 never appears inside any encoded frame body, worst-case overhead is strictly bounded by ceil(L / 254) + 2 bytes across all 256 byte values, and leading 0x00 flushes unterminated prior crash tails, and (3) decode via a stateless O(1)-reset growable Uint8Array accumulator synchronized exclusively on 0x00 boundaries.",
+  "hypothesis": "Enforcing the Cheshire-Baker COBS zero-elimination framing bijection and stateless 0x00-boundary stream decoder increases four-gate binary streaming codec pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming matched-attention framing and resynchronization prose advice.",
+  "trigger": "Synthesizing stateful binary packet framers, WAL crash-recovery journal scanners, multiplexed IPC/UART transport codecs, AEAD ciphertext stream demultiplexers, and CDC replication stream readers over fragmented or corruption-prone byte streams.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the stateful binary stream framer directly from the specification.",
+    "stream-framing-resync-advice": "Matched-attention framing control: adds prose guidance instructing the model to round-trip arbitrary binary payloads across 1-byte chunk splits and coalesced bursts, stay within the worst-case wire overhead cap, avoid quadratic backlog copying, and resynchronize cleanly on the next intact frame after bit flips or truncated frames.",
+    "cobs-zero-free-state-framer": "Cheshire & Baker COBS zero-elimination architecture (primary[1]): enforces 32-bit frame integrity, dual-0x00-delimited 254-byte COBS block-pointer zero elimination, and stateless O(1)-reset 0x00-boundary stream accumulation."
+  },
+  "primary": [
+    "direct",
+    "cobs-zero-free-state-framer"
+  ],
+  "tasks": [
+    "ipc-multiplex-channel-framer",
+    "wal-crash-recovery-journal",
+    "sensor-telemetry-ring-framer",
+    "aead-ciphertext-envelope-framer",
+    "canbus-isotp-diagnostic-framer",
+    "binary-rpc-envelope-framer",
+    "media-access-unit-demuxer",
+    "metrics-histogram-batch-framer",
+    "cdc-replication-tuple-framer",
+    "framed-control-data-interleaver"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914273,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective binary streaming wire-framing and corrupt-frame resynchronization codecs strictly disjoint from the two scratch calibration framers (SerialBusPacketFramer, KvSegmentStreamCodec). Verified deterministically in check.mjs against an OracleClass and 30 orthogonal negative-control mutants (10 ChunkSplitBugClass, 10 ResyncCascadeBugClass, 10 OverheadStuffingBugClass).",
+  "outcome": "Grade extracted framer class in single-realm IIFE-isolated node:vm across four isolated streaming gates: Bijection (adversarial all-0x00, all-0xFF, 253..510B boundaries, nullable/array payloads), ChunkSplit (1-byte drips + empty chunks vs coalesced bursts), Resync (immediate next-frame recovery after unterminated crash half-frames, interior bit-flips, byte deletions, and dangling escape decoys), and OverheadAndSpeed (worst-case wire overhead across all 256 constant byte values 0x00..0xFF plus 1,400-frame streaming throughput). Mark P iff all four gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against stream-framing-resync-advice to advance; retire if losses > validGains against direct or cobs.passes < Math.min(direct.passes, stream-framing-resync-advice.passes); otherwise hold.",
+  "limits": "Ten single-class stateful JavaScript binary stream codecs (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on fixed-MTU hardware DMA ring buffers over guaranteed error-free PCIe or shared-memory links where 64-bit aligned length headers permit zero-copy subarray payload views without byte-scanning payload bodies via COBS."
+}

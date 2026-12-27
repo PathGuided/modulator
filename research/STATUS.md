@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **172** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 60 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **174** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 62 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 86 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 14 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **310** | 28 offline · 152 decision · 102 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$44.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **312** | 28 offline · 154 decision · 102 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$44.62** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (60)
+## Advancing / Showing Promise (62)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -47,6 +47,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [aliasing-xor-mutability](interventions/aliasing-xor-mutability/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | All 30 unguided builds passed the benign probe, but 16 failed the egress probe. |
 | [allen-half-open-sweep](interventions/allen-half-open-sweep/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 90 builds ($0.0297, no cutoffs or invalids), Tencent passed 3/10 tasks directly, 6/10 with caution and 8/10 with the sweep. |
 | [antiwindup-backpressure-control](interventions/antiwindup-backpressure-control/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-26 | Pooled four-probe controller passes across 30 cells/arm: 14/30 direct (windup 24/30, schmitt 29/30, deadline 21/30), 12/30 resilience-prose-advice (w… |
+| [cobs-canonical-framing-bijection](interventions/cobs-canonical-framing-bijection/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Pooled four-gate streaming codec passes across 30 cells/arm: 9/30 direct (resync 12/30, overhead/speed 19/30), 9/30 stream-framing-resync-advice (res… |
 | [conservation-checks](interventions/conservation-checks/README.md) | decision | 5 (2/3/0) | Ember 1.1: advance + hold; HY4.1 Flash: hold | 2026-12-26 | A bounded interpreter applies the proposed moves without seeing the grading table. |
 | [crdt-semilattice-merge](interventions/crdt-semilattice-merge/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | State-based CvRDT product join-semilattice decomposition (Shapiro et al. |
 | [daubert-witness-gate](interventions/daubert-witness-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; Ember 1.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Across 12 candidate builds (6 defective, 6 valid) and four models, the Daubert gate forwarded 51/51 true counterexamples and removed 15/49 false alar… |
@@ -72,6 +73,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [refinement-model-fuzzing](interventions/refinement-model-fuzzing/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; Ember 1.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Fuzzing triggered repairs on 12/12 first-turn failures and 0/19 passes under the recorded grader, which missed order matching and subtree headroom. |
 | [retrieval-exemplars](interventions/retrieval-exemplars/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-26 | Exact entry retrieval on explicit references. |
 | [reusable-expectations](interventions/reusable-expectations/README.md) | decision | 3 (3/0/0) | DeepSeek V4.1: advance; Ember 1.1: advance; HY4.1 Flash: advance + hold; Mistral 5 Nano: hold | 2026-12-26 | Reusable judgments qualified on 2 of 4 routes. |
+| [scan-resistant-s3fifo-2q](interventions/scan-resistant-s3fifo-2q/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Pooled four-gate bounded-cache passes across 30 cells/arm: 3/30 direct (scan 13/30, shift 15/30), 3/30 scan-shift-cache-advice (scan 9/30, shift 13/3… |
 | [schedule-boundaries](interventions/schedule-boundaries/README.md) | decision | 6 (2/4/0) | deterministic: advance; Ember 1.1: hold; HY4.1 Flash: hold; local: hold | 2026-12-26 | The 2k guard with fallback matched every verdict. |
 | [source-twins](interventions/source-twins/README.md) | decision | 10 (8/2/0) | DeepSeek V4.1: advance + hold; Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-26 | Exact source and action passed on 6 plain, 12 reminder labels and 12 file markers. |
 | [test-recognition](interventions/test-recognition/README.md) | decision | 5 (2/3/0) | DeepSeek V4.1: advance + hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Filtering qualified on 1 of 4 routes. |

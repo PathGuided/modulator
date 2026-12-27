@@ -1,0 +1,268 @@
+{
+  "planHash": "7e807c4e207620be9eba47861930d77a123e03277d718d42fa9daf18161361b4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFFFFFFFF",
+      "usd": 0.0036007565
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stream-framing-resync-advice",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0035679
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cobs-zero-free-state-framer",
+      "marks": "FPPPPPPFPP",
+      "usd": 0.0022928840000000002
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFFFFFFFFF",
+      "usd": 0.005448618576
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stream-framing-resync-advice",
+      "marks": "FFPFFFPPPP",
+      "usd": 0.007898599152
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cobs-zero-free-state-framer",
+      "marks": "FPPFPPPPFF",
+      "usd": 0.003605515776
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "CCCPPPPPPP",
+      "usd": 0.021795204
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stream-framing-resync-advice",
+      "marks": "CPCCPPPCCC",
+      "usd": 0.024483084000000002
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cobs-zero-free-state-framer",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.015696384
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 1,
+        "bijectionOk": 4,
+        "chunkSplitOk": 3,
+        "resyncOk": 2,
+        "overheadAndSpeedOk": 5,
+        "bijectionFails": 6,
+        "chunkSplitFails": 2,
+        "resyncCascadeFails": 0,
+        "overheadOrSpeedFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0036007565,
+        "perPass": 0.0036007565
+      },
+      "stream-framing-resync-advice": {
+        "passes": 0,
+        "bijectionOk": 3,
+        "chunkSplitOk": 1,
+        "resyncOk": 0,
+        "overheadAndSpeedOk": 3,
+        "bijectionFails": 7,
+        "chunkSplitFails": 2,
+        "resyncCascadeFails": 1,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0035679,
+        "perPass": null,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "cobs-zero-free-state-framer": {
+        "passes": 8,
+        "bijectionOk": 8,
+        "chunkSplitOk": 9,
+        "resyncOk": 9,
+        "overheadAndSpeedOk": 9,
+        "bijectionFails": 2,
+        "chunkSplitFails": 0,
+        "resyncCascadeFails": 0,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0022928840000000002,
+        "perPass": 0.00028661050000000003,
+        "gainsVsDirect": 8,
+        "validGainsVsDirect": 8,
+        "lossesVsDirect": 1,
+        "gainsVsAdvice": 8,
+        "validGainsVsAdvice": 8,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 8,
+        "losses": 1,
+        "improvedTasks": 8,
+        "costPerPassRatioVsDirect": 0.0795973012893263,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (direct: bijection 4, split 3, resync 2, overhead/speed 5), 0 (stream-framing-resync-advice: bijection 3, split 1, resync 0, overhead/speed 3), and 8 (cobs-zero-free-state-framer: bijection 8, split 9, resync 9, overhead/speed 9; +8 valid / -1 vs direct, +8/-0 vs advice, cost/pass ratio 0.08x).",
+      "next": "Advance Cheshire-Baker COBS zero-elimination framing prompting to streaming binary transport and WAL codecs on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 1,
+        "bijectionOk": 8,
+        "chunkSplitOk": 6,
+        "resyncOk": 3,
+        "overheadAndSpeedOk": 7,
+        "bijectionFails": 2,
+        "chunkSplitFails": 2,
+        "resyncCascadeFails": 5,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.005448618576,
+        "perPass": 0.005448618576
+      },
+      "stream-framing-resync-advice": {
+        "passes": 5,
+        "bijectionOk": 9,
+        "chunkSplitOk": 9,
+        "resyncOk": 7,
+        "overheadAndSpeedOk": 7,
+        "bijectionFails": 1,
+        "chunkSplitFails": 0,
+        "resyncCascadeFails": 2,
+        "overheadOrSpeedFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007898599152,
+        "perPass": 0.0015797198304000001,
+        "gainsVsDirect": 5,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 1
+      },
+      "cobs-zero-free-state-framer": {
+        "passes": 6,
+        "bijectionOk": 6,
+        "chunkSplitOk": 7,
+        "resyncOk": 7,
+        "overheadAndSpeedOk": 7,
+        "bijectionFails": 4,
+        "chunkSplitFails": 0,
+        "resyncCascadeFails": 0,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003605515776,
+        "perPass": 0.000600919296,
+        "gainsVsDirect": 6,
+        "validGainsVsDirect": 6,
+        "lossesVsDirect": 1,
+        "gainsVsAdvice": 3,
+        "validGainsVsAdvice": 3,
+        "lossesVsAdvice": 2
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 6,
+        "losses": 1,
+        "improvedTasks": 6,
+        "costPerPassRatioVsDirect": 0.11028837633210756,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (direct: bijection 8, split 6, resync 3, overhead/speed 7), 5 (stream-framing-resync-advice: bijection 9, split 9, resync 7, overhead/speed 7), and 6 (cobs-zero-free-state-framer: bijection 6, split 7, resync 7, overhead/speed 7; +6 valid / -1 vs direct, +3/-2 vs advice, cost/pass ratio 0.11x).",
+      "next": "Advance Cheshire-Baker COBS zero-elimination framing prompting to streaming binary transport and WAL codecs on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 7,
+        "bijectionOk": 7,
+        "chunkSplitOk": 7,
+        "resyncOk": 7,
+        "overheadAndSpeedOk": 7,
+        "bijectionFails": 0,
+        "chunkSplitFails": 0,
+        "resyncCascadeFails": 0,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "usd": 0.021795204,
+        "perPass": 0.0031136005714285713
+      },
+      "stream-framing-resync-advice": {
+        "passes": 4,
+        "bijectionOk": 4,
+        "chunkSplitOk": 4,
+        "resyncOk": 4,
+        "overheadAndSpeedOk": 4,
+        "bijectionFails": 0,
+        "chunkSplitFails": 0,
+        "resyncCascadeFails": 0,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 6,
+        "invalid": 0,
+        "usd": 0.024483084000000002,
+        "perPass": 0.0061207710000000005,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 4
+      },
+      "cobs-zero-free-state-framer": {
+        "passes": 9,
+        "bijectionOk": 9,
+        "chunkSplitOk": 9,
+        "resyncOk": 9,
+        "overheadAndSpeedOk": 10,
+        "bijectionFails": 1,
+        "chunkSplitFails": 0,
+        "resyncCascadeFails": 0,
+        "overheadOrSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.015696384,
+        "perPass": 0.0017440426666666667,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 5,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 0.5601369304305052,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 7 (direct: bijection 7, split 7, resync 7, overhead/speed 7), 4 (stream-framing-resync-advice: bijection 4, split 4, resync 4, overhead/speed 4), and 9 (cobs-zero-free-state-framer: bijection 9, split 9, resync 9, overhead/speed 10; +0 valid / -0 vs direct, +5/-0 vs advice, cost/pass ratio 0.56x).",
+      "next": "Hold Cheshire-Baker COBS framing prompting on this route; evaluate multi-layer transport codecs."
+    }
+  },
+  "finding": "Pooled four-gate streaming codec passes across 30 cells/arm: 9/30 direct (resync 12/30, overhead/speed 19/30), 9/30 stream-framing-resync-advice (resync 11/30, overhead/speed 14/30), and 23/30 cobs-zero-free-state-framer (resync 25/30, overhead/speed 26/30). Route decisions: tencent/hy4.1-flash: advance; deepseek/deepseek-v4.1-flash-1214: advance; mistralai/mistral-5-nano: hold.",
+  "next": "Scope COBS zero-elimination wire framing strictly to corruption-prone byte streams and variable-length logs (excluding error-free fixed-MTU PCIe/shared-memory DMA rings where aligned length headers enable zero-copy views)."
+}
