@@ -60,3 +60,83 @@ objects returned its header immediately. Stock recovered 1/2 and all four
 alternatives 2/2. The grader accepted a complete two-location reference
 and rejected six mutations to status, original evidence, completeness,
 line identity, privacy or added content.
+
+## Results
+
+**Retire the custom reader.** A standard tracked Git search recovered
+more complete answers, returned fewer estimated tokens and had the same
+regression. No evidence here justifies an automatic retry or a new tool.
+
+| Incremental lookup | Correct / 13 | Missing a target | Disclosures | Lost stock passes | Added tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stock | 5 | 8 | 0 | 0 | 0 |
+| Widen shell limit | 11 | 0 | 1 | 1 | 189 |
+| Exclude binaries with `-I` | 11 | 0 | 1 | 1 | 185 |
+| Tracked `git grep -I -F` | 11 | 1 | 0 | 1 | 178 |
+| Bounded reader | 9 | 3 | 0 | 1 | 198 |
+
+All arms share the [same 13 workspaces](cases.mjs) with one query and
+different layouts. Eleven triggered a lookup. A correct result requires
+all requested text locations while preserving the original output and
+status. It may add only requested coordinates and a bounded scope label.
+Each lookup returned an unwanted source location in `artifact`, where
+the object matches were the goal. That task accounts for the one lost
+pass in every treatment.
+
+Each [trace](trials/limits/result.json) records the initial text hits,
+binary count, target locations, extra hits and scores. The comparisons
+illustrate three separate limits.
+
+- **Coverage.** Tracked Git missed a new header. The bounded reader
+  also stopped at its file or byte limits on `crowded` and `large`.
+  Widening the original window from 6 to 24 cleared this fixture's
+  twelve binary objects. A larger build could fill that window too.
+- **Disclosure.** Wider and text-only searches each revealed an ignored
+  `private.env` coordinate in one synthetic checkout. No file contents
+  were appended. None returned the sibling link's target. That observation
+  cannot certify what a recursive process read. A production search
+  would need explicit read authorization and resource limits. Git
+  tracking alone does not grant that permission.
+- **Status.** In `absent` the text-only grep exited 1, yet `head`
+  returned 0. The tracked Git lookup exited 1 too. An empty supplement
+  says only that no additional locations are shown. It cannot certify
+  absence or change the original exit code.
+
+Added tokens are estimates across all eleven lookups using the harness
+estimator, including empty notices. Each wider or text-only comparison
+used an extra shell pipeline with grep and head. The tracked search
+used one extra Git invocation. The bounded reader used one Git listing
+plus local reads, 126 file reads and 7,371 bytes total across the trial.
+Its 32 KiB budget covers file data, excluding the inventory. Native
+searches have no equivalent read budget here. This screen cannot
+establish latency, adoption, accuracy on edits or saved model turns.
+All assignments were offline, with no charges, invalids or cutoffs.
+
+## Reproduce
+
+From the repository root with Node 24, Bash, BSD grep 2.6.0-FreeBSD,
+Git 2.49 and Apple clang 21 on macOS, run
+
+```sh
+D=research/interventions/binary-search
+node "$D/check.mjs"
+node research/trials/paired.mjs schedule "$D/trials/limits/plan.json"
+node "$D/analyze.mjs"
+node "$D/analyze.mjs" --run
+```
+
+The first command checks calibration, eligibility and the grader. Analysis
+verifies the frozen [plan](trials/limits/plan.json), source digests, marks
+and decision. The final command rebuilds the fixtures and prints fresh
+measurements. A second run reproduced all rows. With both release ZIPs
+in a directory named by `PG17_ARCHIVES`, run
+`node "$D/archive.mjs" "$PG17_ARCHIVES"` to verify discovery separately.
+
+[The fixture](fixture.mjs) compiles twelve small C clients with shared
+declarations outside the requested roots. Nothing is linked or executed.
+[The probe](probe.mjs) uses only fixed, trusted arguments. The existing
+[active Pi adapter helper](../compiler-source/adapter.mjs) replays the
+original successful output using universal rules in a separate checkout.
+Each window reached the caller unchanged. Supplemental packets are scored
+offline. On systems where binary notices go to stderr, or where grep
+expects flags before the pattern, these results may not apply.
