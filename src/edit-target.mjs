@@ -367,7 +367,7 @@ function buildUniqueDisambiguationWindow(lines, normFile, place, maxWindowLines)
 }
 
 function formatDisambiguatedPlaces(lines, normFile, places, targetName, at, more, path) {
-  const decls = indexLangDecls(extname(path).toLowerCase(), lines);
+  const decls = indexLangDecls(extname(path).toLowerCase(), lines, undefined, { includeNested: true });
   const shown = places.slice(0, MAX_PLACES);
   const intro =
     `${targetName} could mean several places: lines ${at}${more}. ` +

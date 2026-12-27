@@ -204,4 +204,45 @@ describe('failed edit target', () => {
     assert.match(python, /1\/\d+ — inside `def first\(`/);
     assert.match(python, /inside `top-level module scope`/);
   });
+
+  it('names ambiguous matches in distinct methods of a short TypeScript class', () => {
+    const text = [
+      'class RequestHandlers {',
+      '  create(input: Input) {',
+      '    reportCreate(input);',
+      '    return normalize(input);',
+      '  }',
+      '  update(input: Input) {',
+      '    reportUpdate(input);',
+      '    return normalize(input);',
+      '  }',
+      '}',
+      ...filler(120).map((line) => `// ${line}`),
+    ].join('\n');
+    const input = { oldText: '    return normalize(input);', newText: '' };
+    const { current } = describeEditTarget(text, input, '', 'handlers.ts');
+    assert.match(current, /1\/2 — inside `create\(input: Input\)`/);
+    assert.match(current, /2\/2 — inside `update\(input: Input\)`/);
+  });
+
+  it('names ambiguous matches in distinct functions nested in a JavaScript function', () => {
+    const text = [
+      'function register() {',
+      '  function create(input) {',
+      '    reportCreate(input);',
+      '    return normalize(input);',
+      '  }',
+      '  function update(input) {',
+      '    reportUpdate(input);',
+      '    return normalize(input);',
+      '  }',
+      '  return { create, update };',
+      '}',
+      ...filler(120).map((line) => `// ${line}`),
+    ].join('\n');
+    const input = { oldText: '    return normalize(input);', newText: '' };
+    const { current } = describeEditTarget(text, input, '', 'handlers.js');
+    assert.match(current, /1\/2 — inside `function create\(input\)`/);
+    assert.match(current, /2\/2 — inside `function update\(input\)`/);
+  });
 });
