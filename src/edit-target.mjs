@@ -9,6 +9,9 @@ const MAX_PLACES = 5;
 // Letters and digits. `}`, `end` or `else {` do not identify a place.
 const MIN_LINE_WEIGHT = 6;
 const MAX_LINE_WEIGHT = 40;
+const SHINGLE_MIN_SCORE = 0.35;
+const SHINGLE_MIN_TOKEN_CONTAINMENT = 0.45;
+const SHINGLE_AMBIGUITY_MARGIN = 0.05;
 
 const FIND_IT = 'Search the file for a short part of that text, or read the lines you want to change. ' +
   'Then retry with the exact text.';
@@ -104,6 +107,124 @@ function findPlaces(lines, wanted) {
   return [{ first, start, end: Math.min(lines.length, Math.max(last + 1, start + wanted.length)) - 1 }];
 }
 
+const SHINGLE_TOKEN = /[A-Za-z_$][\w$]{1,}|[0-9]+|[=!<>]=?=?|&&|\|\|/g;
+const shingleText = (text) => text.replace(/\s+/g, ' ').trim();
+
+function extractShingles(text) {
+  const norm = shingleText(text);
+  const tokens = new Set(norm.match(SHINGLE_TOKEN));
+  const grams = new Set();
+  for (let i = 0; i + 4 <= norm.length; i += 2) grams.add(norm.slice(i, i + 4));
+  return { tokens, grams };
+}
+
+// A repeated shingle contributes once, until its last occurrence leaves the window.
+function windowCounts(target) {
+  const counts = new Map();
+  return {
+    hits: 0,
+    get size() { return counts.size; },
+    adjust(key, delta) {
+      const previous = counts.get(key) ?? 0;
+      const count = previous + delta;
+      if (count === 0) counts.delete(key);
+      else counts.set(key, count);
+      if ((previous === 0 || count === 0) && target.has(key)) this.hits += delta;
+    },
+  };
+}
+
+function shingleScores(lines, winSize, target) {
+  // A nonblank line owns the following space. Exclude that space at the right edge.
+  const offsets = [0];
+  const text = lines.map((line) => {
+    const part = shingleText(line);
+    offsets.push(offsets.at(-1) + (part ? part.length + 1 : 0));
+    return part ? part + ' ' : '';
+  }).join('');
+  const tokens = windowCounts(target.tokens);
+  const adjustLine = (i, delta) => {
+    const line = text.slice(offsets[i], offsets[i + 1]);
+    for (const token of line.match(SHINGLE_TOKEN) ?? []) tokens.adjust(token, delta);
+  };
+
+  // Stride two starts at the first character of each window. Keep both parities so
+  // dropping an odd number of characters never requires rescanning the overlap.
+  const grams = [windowCounts(target.grams), windowCounts(target.grams)];
+  const scores = new Float64Array(lines.length - winSize + 1);
+  const totalTarget = target.tokens.size + target.grams.size;
+  let nextLine = 0;
+  let left = 0;
+  let right = 0;
+  for (let start = 0; start < scores.length; start++) {
+    if (start > 0) adjustLine(start - 1, -1);
+    while (nextLine < start + winSize) adjustLine(nextLine++, 1);
+
+    const from = offsets[start];
+    const until = offsets[start + winSize] - 4;
+    for (; left < from && left < right; left++) grams[left % 2].adjust(text.slice(left, left + 4), -1);
+    left = from;
+    right = Math.max(right, from);
+    for (; right < until; right++) grams[right % 2].adjust(text.slice(right, right + 4), 1);
+
+    if (tokens.hits / target.tokens.size < SHINGLE_MIN_TOKEN_CONTAINMENT) continue;
+    const active = grams[from % 2];
+    const hits = tokens.hits + active.hits;
+    const union = totalTarget + tokens.size + active.size - hits;
+    scores[start] = 0.72 * (hits / totalTarget) + 0.28 * (hits / union);
+  }
+  return scores;
+}
+
+/**
+ * Ukkonen 4-gram + Broder token-shingle window fallback (#512) for when exact normalized line
+ * matching returns no match (e.g. slightly drifted identifier names, extra/missing arguments,
+ * or re-wrapped lines). Guarded by minimum token containment, combined similarity threshold,
+ * and a top-1 vs top-2 non-overlapping margin to avoid matching repetitive boilerplate.
+ */
+function findShinglePlaces(lines, targetText) {
+  const targetLines = splitLines(targetText).filter((l) => l.trim().length > 0);
+  if (targetLines.length === 0) return [];
+  const target = extractShingles(targetText);
+  if (target.tokens.size < 3 || target.grams.size < 8) return [];
+  // Require at least 2 target lines or >= 4 distinct tokens so short single-line fragments never false-match.
+  if (targetLines.length < 2 && target.tokens.size < 4) return [];
+
+  const winSize = Math.min(lines.length, Math.max(targetLines.length, Math.min(16, targetLines.length + 2)));
+  if (winSize <= 0) return [];
+
+  const scores = shingleScores(lines, winSize, target);
+  // Preserve the coarse search on large files. Refinement only looks up cached scores.
+  const stride = lines.length > 2500 ? Math.max(1, Math.floor(winSize / 4)) : 1;
+  const lastStart = scores.length - 1;
+  const candidates = [];
+  for (let start = 0; ; start = Math.min(lastStart, start + stride)) {
+    let best = start;
+    if (stride > 1 && scores[start] >= SHINGLE_MIN_SCORE - 0.1) {
+      const hi = Math.min(lastStart, start + stride);
+      for (let i = Math.max(0, start - stride); i <= hi; i++) {
+        if (scores[i] > scores[best]) best = i;
+      }
+    }
+    if (scores[best] >= SHINGLE_MIN_SCORE) candidates.push(best);
+    if (start === lastStart) break;
+  }
+  if (candidates.length === 0) return [];
+
+  const better = (a, b) => {
+    if (scores[a] === scores[b]) return Math.min(a, b);
+    return scores[a] > scores[b] ? a : b;
+  };
+  const top = candidates.reduce(better);
+  const others = candidates.filter((start) => Math.abs(start - top) >= winSize);
+  const place = (start) => ({ first: start, start, end: start + winSize - 1 });
+  if (others.length) {
+    const second = others.reduce(better);
+    if (scores[top] - scores[second] < SHINGLE_AMBIGUITY_MARGIN) return [place(top), place(second)];
+  }
+  return [place(top)];
+}
+
 function failedTarget(input, error) {
   const edits = Array.isArray(input?.edits) ? input.edits : [input];
   // Only Pi takes several edits in one call. Its error names the one that failed.
@@ -162,7 +283,8 @@ export function describeEditTarget(text, input, error) {
 
   const normalized = lines.map(normalizeLine);
   const wanted = splitLines(target.text).map(normalizeLine);
-  const places = findPlaces(normalized, wanted);
+  let places = findPlaces(normalized, wanted);
+  if (places.length === 0) places = findShinglePlaces(lines, target.text);
   if (places.length === 0) return none(`the file has no clear match for ${target.name}`);
   if (places.length > 1) {
     const more = places.length > MAX_PLACES ? ` and ${places.length - MAX_PLACES} more places` : '';

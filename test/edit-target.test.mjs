@@ -89,4 +89,48 @@ describe('failed edit target', () => {
     assert.match(cut.current, /\n701: const table = '€+… \(line cut\)$/);
     for (const { current } of [middle, cut]) assert.ok(Buffer.byteLength(current) <= 2048);
   });
+
+  it('recovers a multi-line target with drifted identifiers/arguments via shingle window fallback', () => {
+    const drifted = [
+      'export function refreshCache(store, opts) {',
+      '  const item = store.entries.get(store.key);',
+      '  if (!item) return undefined;',
+      '  return item.value;',
+      '}',
+    ].join('\n');
+    const result = describeOne(FILE, drifted);
+    assert.match(result.current, /\n1801: export function refreshCache\(state\) \{\n/);
+    assert.match(result.current, /\n1803:   if \(!entry\) return null;\n/);
+  });
+
+  it('keeps repeated long edits ambiguous across overlapping refinement windows', () => {
+    const block = Array.from({ length: 100 }, (_, i) =>
+      `  await registerSetting("setting_${i}", defaultValues, config);`);
+    const file = Array(60).fill(block.join('\n')).join('\n');
+    const drifted = block.join('\n').replaceAll('config', 'options');
+
+    const result = describeOne(file, drifted);
+    assert.match(result.current, /could mean several places/);
+    assert.equal(result.content, '');
+  });
+
+  it('refuses to guess between two equally close shingle matches in repetitive boilerplate', () => {
+    const file = [
+      ...filler(300),
+      ...BLOCK,
+      ...filler(300, 300),
+      ...BLOCK,
+      ...filler(100, 600),
+    ].join('\n');
+    const drifted = [
+      'export function refreshCache(store) {',
+      '  const item = store.entries.get(store.key);',
+      '  if (!item) return undefined;',
+      '  return item.value;',
+      '}',
+    ].join('\n');
+    const result = describeOne(file, drifted);
+    assert.match(result.current, /could mean several places: lines /);
+    assert.equal(result.content, '');
+  });
 });
