@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **341** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 156 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **343** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 158 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 142 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **518** | 100 offline · 193 decision · 194 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$55.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **520** | 100 offline · 193 decision · 196 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$55.71** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (156)
+## Advancing / Showing Promise (158)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -42,6 +42,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [fielding-http-route-consumer-guard](interventions/fielding-http-route-consumer-guard/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | In multifile-unprompted-http-route-consumer-tunnel-vision across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0239… |
 | [file-pass](interventions/file-pass/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; node-24.9.0: advance | 2026-12-27 | 18/20 decisions with ten recovered misses and no false alerts. |
 | [goodenough-exception-catch-guard](interventions/goodenough-exception-catch-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Goodenough Exception-Contract & Nullable->Throw Post-Edit Boundary Guard (src/adapters/pi/pi-hooks.mjs:1560-1615) against s… |
+| [gray-async-toctou-lost-update-guard](interventions/gray-async-toctou-lost-update-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file Node.js v24 ESM multi-turn build episodes per arm (90 total, $0.10695 spend), stock-edit-hook scored 23/30 (76.7%; sequentia… |
 | [helland-retry-sideeffect-idempotency-guard](interventions/helland-retry-sideeffect-idempotency-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 13-file 1-2-hop retry resilience ESM repository builds per arm (90 total, $0.06818 total spend), stock-edit-hook scored 4/30 (13.3%)… |
 | [herlihy-json-wire-boundary-guard](interventions/herlihy-json-wire-boundary-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Herlihy-Liskov JSON Wire-Boundary Representation Guard (src/adapters/pi/pi-hooks.mjs:1590-1645) against stock post-edit hoo… |
 | [hoare-shared-mutable-export-guard](interventions/hoare-shared-mutable-export-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file Node.js ESM shared-export aliasing passes across 30 episodes/arm: 16/30 stock-edit-hook, 24/30 matched-trigger-shared-immutability-pro… |
@@ -59,6 +60,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [resume-read](interventions/resume-read/README.md) | build | 4 (1/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; pi-1.10.0: advance | 2026-12-27 | The nested comparison blocked 11/13 destructive writes with 2/13 unnecessary refusals. |
 | [review-at-read](interventions/review-at-read/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both routes approved all four requested resets with quotes and gained at least three loss detections versus stock. |
 | [second-look-interface-cone](interventions/second-look-interface-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored… |
+| [second-look-zero-import-seam-cone](interventions/second-look-zero-import-seam-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file Node.js v24 ESM second-look + conditional builder repair episodes per arm (90 total, $0.15032 spend), stock-import-only-seco… |
 | [shamir-modular-field-lagrange](interventions/shamir-modular-field-lagrange/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
 | [shannon-runtime-syndrome-compact-output](interventions/shannon-runtime-syndrome-compact-output/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 13-file multi-turn debugging episodes per arm (90 total, $0.04581 total spend), stock-outer-edge-compact-output (max_lines=120) scor… |
 | [stale-read-mental-model-sync](interventions/stale-read-mental-model-sync/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM MESI Partial-Read State-Field Coherence Radar against stock edit_file acknowledgments and a matched-trigger 1-sentence unread-rang… |
