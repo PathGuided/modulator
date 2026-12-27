@@ -1,0 +1,533 @@
+{
+  "planHash": "6dfd17b331198c7988abb815bb2216a7416f53e4bb8e03bddc17ee4d8cc83304",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0015442820999999997,
+      "elapsedMs": 126299
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "local",
+      "marks": "PP",
+      "usd": 0.001473610428,
+      "elapsedMs": 104410
+    }
+  ],
+  "totalUsd": 0.003017892528,
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "outbound",
+      "arm": "stock",
+      "turns": 16,
+      "mark": "F",
+      "calls": 16,
+      "gap": 65010,
+      "prefix": false,
+      "actionTypes": [
+        [
+          "read",
+          "read",
+          "read"
+        ],
+        [
+          "write",
+          "write"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        []
+      ],
+      "waitMs": 60008,
+      "elapsedMs": 110838,
+      "valid": true,
+      "missed": 0,
+      "regressions": 0,
+      "accepted": true,
+      "cachePass": false,
+      "receipts": [
+        {
+          "input": 3784,
+          "cached": 0,
+          "usd": 0.0002307996
+        },
+        {
+          "input": 4020,
+          "cached": 0,
+          "usd": 0.0002971188
+        },
+        {
+          "input": 4434,
+          "cached": 3968,
+          "usd": 0.000041139864
+        },
+        {
+          "input": 4529,
+          "cached": 4352,
+          "usd": 0.000025695396
+        },
+        {
+          "input": 4624,
+          "cached": 4480,
+          "usd": 0.00002622024
+        },
+        {
+          "input": 4729,
+          "cached": 4608,
+          "usd": 0.000024000084
+        },
+        {
+          "input": 4840,
+          "cached": 4608,
+          "usd": 0.000028776384
+        },
+        {
+          "input": 4935,
+          "cached": 4736,
+          "usd": 0.000031497228
+        },
+        {
+          "input": 5050,
+          "cached": 4864,
+          "usd": 0.000027190872
+        },
+        {
+          "input": 5357,
+          "cached": 4992,
+          "usd": 0.000035621316
+        },
+        {
+          "input": 5452,
+          "cached": 5248,
+          "usd": 0.000031235904
+        },
+        {
+          "input": 5566,
+          "cached": 5376,
+          "usd": 0.000026435448
+        },
+        {
+          "input": 5661,
+          "cached": 5504,
+          "usd": 0.000032450292
+        },
+        {
+          "input": 5791,
+          "cached": 5632,
+          "usd": 0.000028967436
+        },
+        {
+          "input": 5913,
+          "cached": 5760,
+          "usd": 0.00002372778
+        },
+        {
+          "input": 6060,
+          "cached": 5888,
+          "usd": 0.000072345024
+        }
+      ],
+      "usd": 0.0009832216679999998,
+      "input": 80745,
+      "output": 1445
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "outbound",
+      "arm": "local",
+      "turns": 14,
+      "mark": "P",
+      "calls": 14,
+      "gap": 60627,
+      "prefix": true,
+      "actionTypes": [
+        [
+          "read",
+          "read",
+          "read"
+        ],
+        [
+          "write",
+          "write"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        []
+      ],
+      "waitMs": 60011,
+      "elapsedMs": 82318,
+      "valid": true,
+      "missed": 0,
+      "regressions": 0,
+      "accepted": true,
+      "cachePass": true,
+      "receipts": [
+        {
+          "input": 3783,
+          "cached": 0,
+          "usd": 0.0002292075
+        },
+        {
+          "input": 4012,
+          "cached": 3712,
+          "usd": 0.000102236976
+        },
+        {
+          "input": 4450,
+          "cached": 3968,
+          "usd": 0.000042896664
+        },
+        {
+          "input": 4545,
+          "cached": 4352,
+          "usd": 0.000027452196
+        },
+        {
+          "input": 4640,
+          "cached": 4480,
+          "usd": 0.00002687904
+        },
+        {
+          "input": 4740,
+          "cached": 4608,
+          "usd": 0.000026799984
+        },
+        {
+          "input": 4846,
+          "cached": 4736,
+          "usd": 0.000025073928
+        },
+        {
+          "input": 4964,
+          "cached": 4736,
+          "usd": 0.000028697328
+        },
+        {
+          "input": 5059,
+          "cached": 4864,
+          "usd": 0.000033394572
+        },
+        {
+          "input": 5183,
+          "cached": 4992,
+          "usd": 0.000030021516
+        },
+        {
+          "input": 5292,
+          "cached": 5120,
+          "usd": 0.00002670336
+        },
+        {
+          "input": 5403,
+          "cached": 5248,
+          "usd": 0.000023055804
+        },
+        {
+          "input": 5697,
+          "cached": 5376,
+          "usd": 0.000032529348
+        },
+        {
+          "input": 5844,
+          "cached": 5632,
+          "usd": 0.000083263536
+        }
+      ],
+      "usd": 0.000738211752,
+      "input": 68458,
+      "output": 1394
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "returns",
+      "arm": "local",
+      "turns": 13,
+      "mark": "P",
+      "calls": 13,
+      "gap": 16,
+      "prefix": true,
+      "actionTypes": [
+        [
+          "read",
+          "read",
+          "read"
+        ],
+        [
+          "write",
+          "write"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        []
+      ],
+      "waitMs": 0,
+      "elapsedMs": 22092,
+      "valid": true,
+      "missed": 0,
+      "regressions": 0,
+      "accepted": true,
+      "cachePass": true,
+      "receipts": [
+        {
+          "input": 3782,
+          "cached": 128,
+          "usd": 0.000223803144
+        },
+        {
+          "input": 4018,
+          "cached": 3712,
+          "usd": 0.000130235976
+        },
+        {
+          "input": 4582,
+          "cached": 3968,
+          "usd": 0.000049265064
+        },
+        {
+          "input": 4677,
+          "cached": 4480,
+          "usd": 0.00002693394
+        },
+        {
+          "input": 4772,
+          "cached": 4608,
+          "usd": 0.000027239184
+        },
+        {
+          "input": 4876,
+          "cached": 4736,
+          "usd": 0.000024524928
+        },
+        {
+          "input": 4984,
+          "cached": 4864,
+          "usd": 0.000022908672
+        },
+        {
+          "input": 5079,
+          "cached": 4864,
+          "usd": 0.000032735772
+        },
+        {
+          "input": 5195,
+          "cached": 4992,
+          "usd": 0.000029582316
+        },
+        {
+          "input": 5518,
+          "cached": 5120,
+          "usd": 0.00003757356
+        },
+        {
+          "input": 5613,
+          "cached": 5504,
+          "usd": 0.000024764292
+        },
+        {
+          "input": 5729,
+          "cached": 5504,
+          "usd": 0.000027399492
+        },
+        {
+          "input": 5876,
+          "cached": 5632,
+          "usd": 0.000078432336
+        }
+      ],
+      "usd": 0.000735398676,
+      "input": 64701,
+      "output": 1411
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "returns",
+      "arm": "stock",
+      "turns": 7,
+      "mark": "P",
+      "calls": 7,
+      "gap": 9,
+      "prefix": true,
+      "actionTypes": [
+        [
+          "read",
+          "read",
+          "read"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "write",
+          "write"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash",
+          "bash",
+          "bash"
+        ],
+        []
+      ],
+      "waitMs": 0,
+      "elapsedMs": 15461,
+      "valid": true,
+      "missed": 0,
+      "regressions": 0,
+      "accepted": true,
+      "cachePass": true,
+      "receipts": [
+        {
+          "input": 3783,
+          "cached": 0,
+          "usd": 0.0002292075
+        },
+        {
+          "input": 4012,
+          "cached": 3712,
+          "usd": 0.000073469376
+        },
+        {
+          "input": 4249,
+          "cached": 3968,
+          "usd": 0.000092690964
+        },
+        {
+          "input": 4647,
+          "cached": 4224,
+          "usd": 0.000039060252
+        },
+        {
+          "input": 4742,
+          "cached": 4608,
+          "usd": 0.000021419784
+        },
+        {
+          "input": 4838,
+          "cached": 4736,
+          "usd": 0.000032759928
+        },
+        {
+          "input": 5237,
+          "cached": 4736,
+          "usd": 0.000072452628
+        }
+      ],
+      "usd": 0.000561060432,
+      "input": 31508,
+      "output": 1044
+    }
+  ],
+  "eligible": true,
+  "decision": "advance",
+  "finding": "DeepSeek passed all services. Stable binding restored 3712 cached tokens after a minute. Outbound cost 24.9% less, while the uninterrupted control cost 31.1% more.",
+  "next": "Test a shell-safe alternative. Do not ship the unconditional environment binding or project aggregate savings from one pair."
+}

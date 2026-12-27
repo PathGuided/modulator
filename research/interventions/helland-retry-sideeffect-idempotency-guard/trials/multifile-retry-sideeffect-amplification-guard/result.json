@@ -1,0 +1,88 @@
+{
+  "planHash": "a96612b11117a0caa89248d96f2e1420f7acf242c5b4ac5195d5aace94e8a144",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-edit-hook",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.002536,
+      "elapsedMs": 69040
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "matched-trigger-retry-idempotency-prose",
+      "marks": "FFFPFPFPFF",
+      "usd": 0.0051,
+      "elapsedMs": 146255
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "helland-retry-collaborator-mutation-slice",
+      "marks": "FPPPFPPPPP",
+      "usd": 0.006616,
+      "elapsedMs": 156072
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-edit-hook",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.002573,
+      "elapsedMs": 47020
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "matched-trigger-retry-idempotency-prose",
+      "marks": "FFFFFFFFFP",
+      "usd": 0.003563,
+      "elapsedMs": 69221
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "helland-retry-collaborator-mutation-slice",
+      "marks": "PPFPFPPPPP",
+      "usd": 0.006155,
+      "elapsedMs": 105807
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-edit-hook",
+      "marks": "FPFPFPFPFF",
+      "usd": 0.010583,
+      "elapsedMs": 467857
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "matched-trigger-retry-idempotency-prose",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.015645,
+      "elapsedMs": 673439
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "helland-retry-collaborator-mutation-slice",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.015408,
+      "elapsedMs": 623491
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-edit-hook=0/10 (10 silent side-effect amplification/leak failures, n/a/pass), matched-retry-prose=3/10 (7 leaks, $0.00170/pass), helland-collaborator-slice=8/10 (+8/-0 vs stock; 2 leaks, 15 deliveries, $0.00083/pass).",
+      "next": "Integrate $0-LLM (< 2ms) 1-2-hop retry side-effect & compensator slicing into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1675)."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-edit-hook=0/10 (10 silent side-effect amplification/leak failures, n/a/pass), matched-retry-prose=1/10 (9 leaks, $0.00356/pass), helland-collaborator-slice=8/10 (+8/-0 vs stock; 2 leaks, 16 deliveries, $0.00077/pass).",
+      "next": "Integrate $0-LLM (< 2ms) 1-2-hop retry side-effect & compensator slicing into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1675)."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-edit-hook=4/10 (6 silent side-effect amplification/leak failures, $0.00265/pass), matched-retry-prose=10/10 (0 leaks, $0.00156/pass), helland-collaborator-slice=9/10 (+6/-1 vs stock; 1 leaks, 12 deliveries, $0.00171/pass).",
+      "next": "Retain retry side-effect collaborator slicing behind build-role post-edit gating while evaluating third-party retry wrapper libraries."
+    }
+  },
+  "finding": "Across 30 paired 13-file 1-2-hop retry resilience ESM repository builds per arm (90 total, $0.06818 total spend), stock-edit-hook scored 4/30 (13.3%), matched-trigger-retry-idempotency-prose scored 14/30 (46.7%), and $0-LLM helland-retry-collaborator-mutation-slice scored 25/30 (83.3%).",
+  "next": "Wire buildRetrySideEffectNote into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1675, <= 4 deliveries/session deduplicated by (editedPath, mode:collaboratorSymbol))."
+}

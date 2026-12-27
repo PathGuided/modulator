@@ -24,6 +24,9 @@ export const RE_PATH_NOT_FOUND =
 export const RE_EDIT_MISMATCH =
   /old\s?_?text|exact text|did not match|does not match|could not find oldstring\b|could not find\b[\s\S]{0,80}\b(?:replace|match|text)|not found in file|no match found/i;
 
+// Pi names oldText in a batch, but a single ambiguous edit uses this wording.
+export const RE_PI_DUPLICATE_EDIT = /^Found \d+ occurrences of the text in .+\. The text must be unique\./;
+
 export const RE_TEST_FILE =
   /(?:^|\/)(?:tests?|__tests__|spec|specs)\/|(?:^|\/)[^/]+(?:\.test|\.spec|_test|_spec)\.[^./]+$/i;
 

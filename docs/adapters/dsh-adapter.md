@@ -125,7 +125,7 @@ DSH_MODULATOR_SPEC=docs/spec.md \
 dsh --profile headless --patch ./modulator-patch.yml "Implement docs/spec.md"
 ```
 
-The agent gets the failing probes with their output as observations, and is told to leave code that already follows the specification as it is. After a change, the plugin runs the same probes again. Those that still fail hold the build once more, and only once. If the agent finishes with a failing probe, the plugin names it on `stderr`. A second model then checks the repaired change without seeing the first model's probes.
+The agent gets the failing probes with their output as observations, and is told to leave code that already follows the specification as it is. After a change, the plugin runs the same probes again. Those that still fail hold the build once more, and only once. When that check ends, a warning on `stderr` names any probes that still fail. A second model then checks the repaired change without seeing the first model's probes.
 
 - **When it runs:** in the `build` role and `active` mode, for a change in a Git repository, unless finish checks are still open. Each model searches once per session. Subagents get no check of their own.
 - **Self-review:** the witness check replaces the self-review by the build's own model. If you set `DSH_MODULATOR_REVIEW_MODEL`, that review runs first. A second look also runs before the witness check.

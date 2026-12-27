@@ -1,0 +1,302 @@
+{
+  "planHash": "c43db74d569ded815de9d35c06e5c618513aa09f0869a2ff1c6aacd98aa68fa5",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "stock",
+      "marks": "FFFFFFFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "status",
+      "marks": "FFFFFFFPPPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "digest",
+      "marks": "PPPPPFFPPPPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "final",
+      "marks": "PPPPPFFPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "during",
+      "marks": "PPPPPPFPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "flags",
+      "marks": "PPPPFPPPPPFPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "totals": {
+    "stock": {
+      "misses": 7,
+      "alarms": 0
+    },
+    "status": {
+      "misses": 7,
+      "alarms": 1
+    },
+    "digest": {
+      "misses": 2,
+      "alarms": 3
+    },
+    "final": {
+      "misses": 2,
+      "alarms": 1
+    },
+    "during": {
+      "misses": 1,
+      "alarms": 1
+    },
+    "flags": {
+      "misses": 1,
+      "alarms": 1
+    }
+  },
+  "traces": {
+    "tracked": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        []
+      ],
+      "changedAtRead": true,
+      "flags": true,
+      "status": false,
+      "digest": true,
+      "final": true,
+      "during": true,
+      "verdict": "pass"
+    },
+    "added": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        []
+      ],
+      "changedAtRead": true,
+      "flags": true,
+      "status": false,
+      "digest": true,
+      "final": true,
+      "during": true,
+      "verdict": "pass"
+    },
+    "staged": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        []
+      ],
+      "changedAtRead": true,
+      "flags": true,
+      "status": false,
+      "digest": true,
+      "final": true,
+      "during": true,
+      "verdict": "pass"
+    },
+    "nested": {
+      "original": [
+        "F401",
+        "F821"
+      ],
+      "checks": [
+        []
+      ],
+      "changedAtRead": true,
+      "flags": true,
+      "status": false,
+      "digest": true,
+      "final": true,
+      "during": true,
+      "verdict": "pass"
+    },
+    "retry": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        [
+          "F401"
+        ],
+        [],
+        []
+      ],
+      "changedAtRead": true,
+      "flags": false,
+      "status": false,
+      "digest": true,
+      "final": true,
+      "during": true,
+      "verdict": "pass"
+    },
+    "restore": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": true,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": true,
+      "verdict": "pass"
+    },
+    "suppressed": {
+      "original": [
+        "F821"
+      ],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": true,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": false,
+      "verdict": "pass"
+    },
+    "findings": {
+      "original": [
+        "F401",
+        "F821"
+      ],
+      "checks": [
+        [
+          "F401",
+          "F821"
+        ]
+      ],
+      "changedAtRead": false,
+      "flags": false,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": false,
+      "verdict": "needs-fix"
+    },
+    "rechecked": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        [],
+        [
+          "F401"
+        ]
+      ],
+      "changedAtRead": false,
+      "flags": false,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": true,
+      "verdict": "needs-fix"
+    },
+    "disabled": {
+      "original": [
+        "F401"
+      ],
+      "checks": [
+        [
+          "F401"
+        ]
+      ],
+      "changedAtRead": false,
+      "flags": true,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": false,
+      "verdict": "needs-fix"
+    },
+    "healthy": {
+      "original": [],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": true,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": false,
+      "verdict": "pass"
+    },
+    "cache": {
+      "original": [],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": false,
+      "status": false,
+      "digest": false,
+      "final": false,
+      "during": false,
+      "verdict": "pass"
+    },
+    "lock": {
+      "original": [],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": false,
+      "status": true,
+      "digest": true,
+      "final": false,
+      "during": false,
+      "verdict": "pass"
+    },
+    "metadata": {
+      "original": [],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": false,
+      "status": false,
+      "digest": true,
+      "final": false,
+      "during": false,
+      "verdict": "pass"
+    },
+    "comment": {
+      "original": [],
+      "checks": [
+        []
+      ],
+      "changedAtRead": false,
+      "flags": false,
+      "status": false,
+      "digest": true,
+      "final": true,
+      "during": true,
+      "verdict": "pass"
+    }
+  },
+  "finding": "A scripted reviewer passed seven submissions with lint findings. Checking submitted bytes at command boundaries flagged six and raised one false alarm. Checking at return flagged five with one false alarm. The final command flag rule tied 13/15 with disjoint errors.",
+  "next": "Hold. Measure natural invocation and false-pass rates before considering another check. A later nonwriting command can inspect altered source, and a suppressed diagnostic can leave all source bytes intact."
+}

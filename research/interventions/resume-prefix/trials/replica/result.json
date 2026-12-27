@@ -1,0 +1,503 @@
+{
+  "planHash": "a4e2d73666083eec3cae3ee038b83b6ae24b1e63e9f6ab044af278cd351d1d28",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FFFFFFPF",
+      "usd": 0.002970553356,
+      "elapsedMs": 24891
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "local",
+      "marks": "PPPPPPPF",
+      "usd": 0.001905317676,
+      "elapsedMs": 21248
+    }
+  ],
+  "rows": [
+    [
+      {
+        "i": 0,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001480104,
+        "ms": 2265,
+        "input": 2428,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 0,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001464183,
+        "ms": 3021,
+        "input": 2511,
+        "cached": 0,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 1,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001479555,
+        "ms": 3042,
+        "input": 2427,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 1,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000022403592,
+        "ms": 1578,
+        "input": 2510,
+        "cached": 2304,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 2,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002630259,
+        "ms": 1425,
+        "input": 4495,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 2,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.00001886364,
+        "ms": 1066,
+        "input": 4578,
+        "cached": 4480,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 3,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002615436,
+        "ms": 2621,
+        "input": 4496,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 3,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002599515,
+        "ms": 1644,
+        "input": 4579,
+        "cached": 0,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 4,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002503989,
+        "ms": 1247,
+        "input": 4265,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 4,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002472696,
+        "ms": 1875,
+        "input": 4348,
+        "cached": 0,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 5,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002488068,
+        "ms": 1027,
+        "input": 4264,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 5,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000019955052,
+        "ms": 1074,
+        "input": 4347,
+        "cached": 4224,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 6,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001905579,
+        "ms": 1590,
+        "input": 3175,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 6,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000022148856,
+        "ms": 979,
+        "input": 3258,
+        "cached": 3072,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 7,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001890756,
+        "ms": 1272,
+        "input": 3176,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 7,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000022203756,
+        "ms": 1051,
+        "input": 3259,
+        "cached": 3072,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 8,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000201483,
+        "ms": 1061,
+        "input": 3374,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 8,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001983537,
+        "ms": 1877,
+        "input": 3457,
+        "cached": 0,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 9,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002014281,
+        "ms": 2046,
+        "input": 3373,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 9,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000019245744,
+        "ms": 1015,
+        "input": 3456,
+        "cached": 3328,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 10,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001374696,
+        "ms": 924,
+        "input": 2236,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 10,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000018804348,
+        "ms": 871,
+        "input": 2319,
+        "cached": 2176,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 11,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001390617,
+        "ms": 1071,
+        "input": 2237,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 11,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001359324,
+        "ms": 1034,
+        "input": 2320,
+        "cached": 0,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 12,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002049417,
+        "ms": 1085,
+        "input": 3437,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 12,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002018124,
+        "ms": 950,
+        "input": 3520,
+        "cached": 0,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 13,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0002048868,
+        "ms": 1057,
+        "input": 3436,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 13,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.000022704444,
+        "ms": 1418,
+        "input": 3519,
+        "cached": 3328,
+        "output": 39,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 14,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001763388,
+        "ms": 768,
+        "input": 2944,
+        "cached": 0,
+        "output": 67,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 14,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001907226,
+        "ms": 1368,
+        "input": 3066,
+        "cached": 0,
+        "output": 102,
+        "stop": "tool_calls"
+      }
+    ],
+    [
+      {
+        "i": 15,
+        "turn": 0,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001779309,
+        "ms": 1171,
+        "input": 2945,
+        "cached": 0,
+        "output": 74,
+        "stop": "tool_calls"
+      },
+      {
+        "i": 15,
+        "turn": 1,
+        "stage": "billed",
+        "provider": "Pareto Inference",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "usd": 0.0001861659,
+        "ms": 1646,
+        "input": 3067,
+        "cached": 0,
+        "output": 81,
+        "stop": "tool_calls"
+      }
+    ]
+  ],
+  "totalUsd": 0.004875871032,
+  "stable": [
+    {
+      "arm": "stock",
+      "marks": "FFFFFF",
+      "cached": 0,
+      "input": 20735,
+      "output": 234,
+      "inputUsd": 0.0011383514999999999,
+      "secondUsd": 0.0011897379,
+      "bothUsd": 0.0023951772,
+      "secondMs": 10401
+    },
+    {
+      "arm": "local",
+      "marks": "PPPPPP",
+      "cached": 19840,
+      "input": 20729,
+      "output": 234,
+      "inputUsd": 0.00007063009999999999,
+      "secondUsd": 0.00012197682,
+      "bothUsd": 0.00132554952,
+      "secondMs": 7022
+    }
+  ],
+  "counts": {
+    "gains": 6,
+    "losses": 0,
+    "cheaper": 6
+  },
+  "decision": "advance",
+  "finding": "DeepSeek recovered cache hits on six of six stable continuations with zero losses. Billed second requests cost 89.7% less with identical aggregate output token counts. Both arms missed on a real change in Git state.",
+  "next": "Test longer delays, autonomous repairs and Bash compatibility before adoption. No full-build savings claim."
+}
