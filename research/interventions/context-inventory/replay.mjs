@@ -28,24 +28,30 @@ export function schedule(arm, price, { size, base, growth, note }) {
 const text = m => typeof m.content === 'string' ? [m.content] :
   m.content.flatMap(b => b.type === 'text' ? [b.text] : []);
 const prompt = u => u.input + u.cacheRead;
-export function replay({ role, task, turns }, arm, price, { note = 600, factor = 1 } = {}) {
+export function replay({ role, task, turns }, arm, price, { note = 600, factor = 1, clock = false, admit = null } = {}) {
   const [input, cache, output] = price;
   const question = estimateTokens([{ content: noteRequest(role) }]);
   const growth = [], history = [], resets = [], eligible = [], lost = [];
   let messages = [task], base = 0, offset = 0, cost = 0, before = 0;
   const selective = ['whole', 'numbered'].includes(arm);
-  let intervalStart = 0;
+  let intervalStart = 0, removed = 0;
   const trims = [];
   let calls = 0, lostCalls = 0, strict = 0, lostStrict = 0, notes = 0;
   for (const [i, { reply, results }] of turns.entries()) {
     const u = reply.usage;
     assert(!u.cacheWrite && u.input >= 0 && u.cacheRead >= 0 && u.output >= 0);
     // Decide using the last billed turn and the pending tool output only.
-    const reset = before >= schedule(selective ? 'stock' : arm, price, { size: before, base, growth, note });
+    const effective = before + (clock ? removed : 0);
+    const ceiling = schedule(selective ? 'stock' : arm, price, { size: before, base, growth, note });
+    const reset = effective >= ceiling;
     let trim;
     if (selective && !reset && before >= schedule('inventory', price, {
       size: before, base: intervalStart, growth, note,
     })) trim = trimSearch(messages, arm);
+    if (trim && admit && !admit({
+      size: before, remaining: ceiling - effective, growth, price,
+      removed: Math.floor(trim.removed * factor),
+    })) trim = null;
     const now = prompt(u) - offset;
     assert(now >= 0);
     const uncached = Math.min(u.input, now);
@@ -57,6 +63,7 @@ export function replay({ role, task, turns }, arm, price, { note = 600, factor =
       assert(saved < now);
       intervalStart = now - saved;
       offset += saved;
+      removed += saved;
       // Replace the ordinary cached request with one full fresh prompt.
       const extra = intervalStart * input - promptCost;
       cost += extra;
@@ -73,6 +80,7 @@ export function replay({ role, task, turns }, arm, price, { note = 600, factor =
       const overhead = (question + rebuilt) * input + note * output;
       notes += overhead;
       cost += overhead;
+      removed = 0;
       base = rebuilt;
       intervalStart = rebuilt;
       offset = prompt(u) - rebuilt;
