@@ -113,6 +113,14 @@ function coneFor(files, changed) {
 }
 
 describe('second-look Python and Go dependency cone', () => {
+  it('keeps Python dependency lookup for a changed uppercase extension', () => {
+    const cone = coneFor({
+      'helper.py': 'def work():\n    return 1\n',
+      'Use.PY': 'from helper import work\nwork()\n',
+    }, { 'Use.PY': 2 });
+    assert.match(cone, /def work\(\):/);
+  });
+
   it('shows the Python definitions that added lines use', () => {
     const cone = coneFor({
       'pkg/__init__.py': 'from .impl import Widget\n',
@@ -234,6 +242,118 @@ describe('second-look Python and Go dependency cone', () => {
       '  L3: type Row struct {',
       '  L4: ID     int',
       '  L6: Name   string',
+    ].join('\n'));
+  });
+});
+
+const java = (pkg, ...lines) => [`package ${pkg};`, ...lines, ''].join('\n');
+
+describe('second-look Java, Kotlin and Rust dependency cone', () => {
+  it('shows the Java members that added lines reach through a type, with or without an import', () => {
+    const cone = coneFor({
+      'src/a/b/Foo.java': java('a.b', 'public class Foo {', '  private int n;', '  public Foo(int n) {', '  }',
+        '  public static Foo of(String name) {', '    return null;', '  }', '  public int count() {', '    return n;', '  }',
+        '  private void hidden() {', '  }', '}'),
+      'src/a/Point.java': java('a', 'public record Point(int x, int y) {}'),
+      'src/a/List.java': java('a', 'public class List {}'),
+      'src/a/Use.java': java('a', 'import a.b.Foo;', 'import java.util.List;', 'class Use {',
+        '  void run(Foo other, List rows) {', '    Foo made = new Foo(1);', '    other.count();', '    other.hidden();',
+        '    Foo.of("y");', '    Point point = null;', '  }', '}'),
+    }, { 'src/a/Use.java': 6 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: src/a/b/Foo.java',
+      '  L2: public class Foo {',
+      '  L4: public Foo(int n) {',
+      '  L6: public static Foo of(String name) {',
+      '  L9: public int count() {',
+      '// Untouched imported dependency: src/a/Point.java',
+      '  L2: public record Point(int x, int y) {}',
+    ].join('\n'));
+  });
+
+  it('omits a Java name that two imports, the changed file or a changed target could define', () => {
+    const files = {
+      'a/x/One.java': java('a.x', 'public class One {', '  public static int size() {', '    return 1;', '  }', '}'),
+      'a/y/Two.java': java('a.y', 'public class Two {', '  public static int size() {', '    return 2;', '  }', '}'),
+      'a/Row.java': java('a', 'public record Row(int id) {}'),
+      'a/Use.java': java('a', 'import static a.x.One.size;', 'import static a.y.Two.size;', 'class Use {',
+        '  record Row() {}', '  void run() {', '    size();', '    new Row();', '  }', '}'),
+    };
+    assert.equal(coneFor(files, { 'a/Use.java': 7 }), '');
+    const changedTarget = { 'a/Row.java': files['a/Row.java'], 'a/Use.java': java('a', 'class Use {', '  Row row;', '}') };
+    assert.equal(coneFor(changedTarget, { 'a/Use.java': 3, 'a/Row.java': 2 }), '');
+    assert.equal(coneFor({
+      'Cargo.toml': '[package]\nname = "demo"\n',
+      'src/size.rs': 'pub fn size() -> u8 {\n    1\n}\n',
+      'src/lib.rs': 'mod size;\nuse size::size;\nfn f(size: u8) -> u8 {\n    size + 1\n}\n',
+    }, { 'src/lib.rs': 3 }), '');
+  });
+
+  it('omits imported constructors and methods when a same-file Java type shadows the import', () => {
+    const cone = coneFor({
+      'x/Row.java': java('x', 'public class Row {', '  public Row() {}', '  public static int size() { return 10; }', '}'),
+      'a/Use.java': java('a', 'import x.Row;', 'class Use {', '  static class Row {',
+        '    static int size() { return 2; }', '  }', '  int run() {', '    new Row();', '    return Row.size();', '  }', '}'),
+    }, { 'a/Use.java': 8 });
+    assert.equal(cone, '');
+  });
+
+  it('shows the Kotlin constructors and companion members that added lines use', () => {
+    const cone = coneFor({
+      'x/Entity.kt': 'package x\n\nclass Entity(val name: String) {\n    companion object {\n        fun from(value: Int): Entity = Entity("$value")\n    }\n}\n',
+      'x/Finding.kt': 'package x\n\ndata class Finding(\n    val entity: Entity,\n)\n',
+      'y/Rule.kt': 'package y\n\nimport x.Entity\nimport x.Finding\n\nfun visit() = Finding(Entity.from(1))\n',
+    }, { 'y/Rule.kt': 6 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: x/Entity.kt',
+      '  L3: class Entity(val name: String) {',
+      '  L5: fun from(value: Int): Entity = Entity("$value")',
+      '// Untouched imported dependency: x/Finding.kt',
+      '  L3: data class Finding(',
+      '  L4: val entity: Entity,',
+    ].join('\n'));
+  });
+
+  it('resolves each grouped Rust import by its own path and original name', () => {
+    const cone = coneFor({
+      'Cargo.toml': '[package]\nname = "demo"\n',
+      'src/worker.rs': 'pub struct Error;\npub fn run() {}\npub fn read() {}\npub fn load() {}\n',
+      'src/lib.rs': [
+        'mod worker;', 'use {std::fmt::Error, crate::worker::{run, read as load}};',
+        'fn do_work() -> Result<(), Error> {', '    run();', '    load();', '    Ok(())', '}', '',
+      ].join('\n'),
+    }, { 'src/lib.rs': 3 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: src/worker.rs',
+      '  L2: pub fn run() {}',
+      '  L3: pub fn read() {}',
+    ].join('\n'));
+  });
+
+  it('shows the Rust items that added lines reach through modules, types and a re-export', () => {
+    const cone = coneFor({
+      'Cargo.toml': '[package]\nname = "demo"\n',
+      'src/matcher.rs': 'pub struct Match {\n    pub end: usize,\n}\n\nimpl Match {\n    pub fn len(&self) -> usize {\n        self.end\n    }\n    fn check(&self) {}\n}\n',
+      'src/kind.rs': 'pub struct Kind;\npub fn kind_of(x: u8) -> u8 {\n    x\n}\n',
+      'src/error.rs': 'pub struct Error;\n',
+      'src/inner/mod.rs': 'mod limit;\npub use limit::Limit;\n',
+      'src/inner/limit.rs': 'pub struct Limit;\n',
+      'src/lib.rs': [
+        'mod error;', 'mod inner;', 'mod kind;', 'mod matcher;', '',
+        'use std::fmt::Error;', 'use crate::{inner::Limit, matcher::Match};', 'use crate::kind::{self, Kind};',
+        'pub fn run(m: &Match, limit: Limit) -> Result<usize, Error> {',
+        '    m.check();', '    Ok(m.len() + kind::kind_of(1) as usize)', '}', '',
+      ].join('\n'),
+    }, { 'src/lib.rs': 9 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: src/inner/limit.rs',
+      '  L1: pub struct Limit;',
+      '// Untouched imported dependency: src/kind.rs',
+      '  L2: pub fn kind_of(x: u8) -> u8 {',
+      '// Untouched imported dependency: src/matcher.rs',
+      '  L1: pub struct Match {',
+      '  L2: pub end: usize,',
+      '  L6: pub fn len(&self) -> usize {',
     ].join('\n'));
   });
 });
