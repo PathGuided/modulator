@@ -60,6 +60,7 @@ import {
   recordReadWindow,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
+import { resolveCodegenProvenance } from './codegen-provenance.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -541,6 +542,10 @@ export function createPiHookController({
   const esmLinkerKeysSeen = new Set();
   let esmLinkerDeliveries = 0;
 
+  // $0-LLM Dolstra generated-artifact provenance guard state (universal in active build mode).
+  const codegenProvenanceKeysSeen = new Set();
+  let codegenProvenanceDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -842,6 +847,8 @@ export function createPiHookController({
     unreadCoherenceDeliveries = 0;
     esmLinkerKeysSeen.clear();
     esmLinkerDeliveries = 0;
+    codegenProvenanceKeysSeen.clear();
+    codegenProvenanceDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1244,11 +1251,12 @@ export function createPiHookController({
     const commandVal = readable ?? rawCommand;
 
     const unreadCoherenceEnabled = process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0';
+    const codegenProvenanceEnabled = process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0';
     const prevEditContent =
-      unreadCoherenceEnabled &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
-      toolName === 'edit' &&
+      (toolName === 'edit' || toolName === 'write') &&
       Boolean(pathVal)
         ? readBoundedCheckoutText(sessionCwd, pathVal)
         : null;
@@ -1581,6 +1589,25 @@ export function createPiHookController({
         esmLinkerKeysSeen.add(esmHit.key);
         esmLinkerDeliveries += 1;
         allNotes.push(esmHit.text);
+      }
+    }
+
+    if (
+      process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut &&
+      !isError &&
+      (toolName === 'edit' || toolName === 'write') &&
+      pathVal &&
+      codegenProvenanceDeliveries < 4
+    ) {
+      const provHit = resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null);
+      if (provHit && !codegenProvenanceKeysSeen.has(provHit.key)) {
+        codegenProvenanceKeysSeen.add(provHit.key);
+        codegenProvenanceDeliveries += 1;
+        allNotes.push(provHit.text);
       }
     }
 
