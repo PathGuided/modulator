@@ -1,0 +1,40 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Information retrieval and document passage selection",
+  "mechanism": "After a successful compacted Git search with line numbers and context, spend remaining bytes and lines on additional matches, then neighboring lines. Competing control keeps groups intact.",
+  "trigger": "Active Pi build on two fresh checkouts. Seed a real git grep -n -C 5 at the first turn. Apply grep-hits (afa58e75) to actual output only where stock compactOutput changed it. No target metadata.",
+  "hypothesis": "Broader exposure may prevent missed changes. Separating matches from exemption conditions can cause collateral edits.",
+  "arms": {
+    "stock": "Stock compacted result.",
+    "windows": "Extra rows grouped around hits.",
+    "layered": "First missing hits then context."
+  },
+  "primary": [
+    "stock",
+    "layered"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "alerts",
+    "records"
+  ],
+  "seed": 416743,
+  "repeats": 1,
+  "budgetUsd": 0.4,
+  "settings": "Serial. OpenRouter only, DeepSeek low pareto-inference/fp8 verify Pareto Inference, Mistral low mistral/contributor verify Mistral. allow_fallbacks false. Verify model and provider every call. Temperature 0, 16384 output per response. No turn or time limit. Three consecutive batches entirely of denied Bash requests count as infrastructure. Only prewritten smoke command allowed after search.",
+  "source": "Two calibration tasks outside any future panel. One predicate on the hit and one on an adjacent row. Existing JSON files editable via native edit. Same seeded command per task, scripted neutral reviewer and unrestricted native reads of project files.",
+  "outcome": "P requires harness finish with review, smoke success after last edit and exact acceptance ignoring JSON whitespace. F other completed outcomes. C response length, I unusable response. Record reads, edits, failed actions, smoke checks, coverage, cost, builder calls and time from first paid request.",
+  "decision": "Hold calibration for each route. Require PF marks only, stock 1/2 and policy 2/2 with increased target coverage on stock miss, no added collateral edits and at most 1.5x cost per pass to qualify for a disjoint panel. Prefer lower cost per pass on ties.",
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  },
+  "limits": "Scripted search, deterministic pass reviewer, constrained shell, two synthetic configuration migrations. Native reads can close the entire gap. Exposure alone is not acceptance."
+}
