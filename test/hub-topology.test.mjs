@@ -92,3 +92,61 @@ test('buildHubTopologySummary stops after its directory limit, shallowest first'
   assert.match(summary, /- near\/hub\.mjs \(in=2\)/);
   assert.doesNotMatch(summary, /far\.mjs/);
 });
+
+test('buildHubTopologySummary resolves Python absolute, relative and package imports', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'app/__init__.py': 'def boot():\n    pass\n',
+    'app/core/__init__.py': '',
+    'app/core/store.py': '"""\nclass Documented:\n"""\nclass Store:\n    pass\ndef _private():\n    pass\nasync def load():\n    pass\n',
+    'app/core/config.py': '',
+    'app/api/a.py': 'from ..core.store import Store\n',
+    'app/api/b.py': 'from app.core import store\nfrom app import boot\n',
+    'app/api/c.py': 'from app.core import (\n    config,  # settings (all)\n    store,\n)\nfrom .. import boot\n',
+    'app/api/d.py': 'def f():\n    """\n    import app.core.config\n    """\n    from app import boot\n',
+    'app/core/logging.py': '',
+    'app/core/m.py': 'import logging\n',
+    'app/core/n.py': 'import logging\n',
+    'src/lib/util.py': '',
+    'tools/x.py': 'import os, lib.util as u\n',
+    'tools/y.py': 'from lib import \\\n    util\n',
+  }));
+  assert.match(summary, /- app\/__init__\.py \(in=3\) \[boot\]/);
+  assert.match(summary, /- app\/core\/store\.py \(in=3\) \[Store, load\]/);
+  assert.match(summary, /- src\/lib\/util\.py \(in=2\)/);
+  assert.doesNotMatch(summary, /config\.py|logging\.py/);
+});
+
+test('buildHubTopologySummary ranks Go package directories across root and nested modules', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'go.mod': 'module example.com/app\n\ngo 1.22\n',
+    'internal/store/open.go': 'package store\nfunc Open() {}\nfunc private() {}\n',
+    'internal/store/row.go': 'package store\ntype Row struct{}\n',
+    'cmd/a.go': 'package main\nimport (\n\t"fmt"\n\ts "example.com/app/internal/store" // alias\n\t"example.com/app/internal/store"\n)\n',
+    'cmd/b.go': '// Package main.\npackage main\nimport . "example.com/app/internal/store"\n',
+    'cmd/c_test.go': 'package main\nimport _ "example.com/app/internal/store"\n',
+    'cmd/d.go': 'package main\n/*\nimport "example.com/kit/log"\n*/\nfunc f() { _ = "example.com/kit/log" }\n',
+    'tools/kit/go.mod': 'module example.com/kit\n',
+    'tools/kit/log/log.go': 'package log\nfunc New() {}\n',
+    'tools/kit/x.go': 'package kit\nimport "example.com/kit/log"\n',
+    'tools/kit/y.go': 'package kit\nimport "example.com/kit/log"\n',
+  }));
+  assert.match(summary, /- internal\/store \(in=3\) \[Open, Row\]/);
+  assert.match(summary, /- tools\/kit\/log \(in=2\) \[New\]/);
+});
+
+test('buildHubTopologySummary resolves C includes and skips ambiguous or system names', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'src/util/log.h': '',
+    'src/util/a.c': '#include "log.h"\n',
+    'src/main.c': '#include "util/log.h"\n#include "config.h"\n#include <stdio.h>\n',
+    'src/net/b.cpp': '#include <util/log.h>\n#include <config.h>\n#include <stdio.h>\n/*\n#include "only.h"\n*/\n',
+    'src/net/c.cc': '// see util/*\n#include "config.h"\n  # include "../util/log.h"\n/*\n#include "only.h"\n*/\n',
+    'src/big.c': `#include "util/log.h"\n${'// filler\n'.repeat(20000)}`,
+    'src/only.h': '',
+    'compat/stdio.h': '',
+    'x/config.h': '',
+    'y/config.h': '',
+  }));
+  assert.match(summary, /- src\/util\/log\.h \(in=5\)$/m);
+  assert.doesNotMatch(summary, /config\.h|stdio\.h|only\.h/);
+});
