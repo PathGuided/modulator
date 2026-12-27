@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **231** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **232** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 94 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 106 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 13 | 2 with no trials yet, 11 retrospective notes |
-| **Total logged trials** | **372** | 41 offline · 176 decision · 125 build · 0 holdout · 30 notes |
+| Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
+| **Total logged trials** | **373** | 41 offline · 176 decision · 125 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$50.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (94)
@@ -266,7 +266,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [drift-attribution](interventions/drift-attribution/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Diff identity detected visible input rewrites but an ignored input produced a stale lead. |
 | [edit-prefix-replay](interventions/edit-prefix-replay/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Reverting a correct consumer can mask an earlier faulty setting. |
 
-## Proposed & Baseline Notes (13)
+## Proposed & Baseline Notes (14)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
@@ -280,6 +280,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [repeated-and-crossover-panels](interventions/repeated-and-crossover-panels/README.md) | 1 | — | Panels for results that must stay the same and for what a failed step leaves behind — Do repeated-measures and crossover panels flag the builds a hidden grader rejects? |
 | [sequential-trial-stopping](interventions/sequential-trial-stopping/README.md) | 1 | — | Stop a paired trial as soon as the outcome is clear — Would a sequential test have shortened the recorded trials? |
 | [session-case-control](interventions/session-case-control/README.md) | 1 | — | Predict a rejected build from how its session ran — Do features of a build session separate rejected from accepted builds? |
+| [test-tampering-gate](interventions/test-tampering-gate/README.md) | 1 | — | Refusing a finish after test tampering — Do saved build patches tamper with tests? |
 | [verification-order](interventions/verification-order/README.md) | 1 | — | Can running a failing check first give the builder feedback sooner? — A faster first failure stays inside the batch |
 | [verifier-abstention](interventions/verifier-abstention/README.md) | 2 | — | Can confidence guide a limited audit? — Which errors reach a limited audit? |
 | [zero-token-runtime-traps](interventions/zero-token-runtime-traps/README.md) | 1 | — | Zero-token deterministic runtime traps (strict replay, red-on-old, escrow rollback) — Offline screen of zero-token deterministic traps |
