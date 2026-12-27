@@ -140,6 +140,7 @@ Commands:
       before starting a build. Never auto-votes silently.
       Options:
         --spec <path>          Specification file to inspect (or pass as positional argument)
+        --cwd <path>           Repository directory to extract existing contracts from (default: current dir)
         --model <provider/model[:thinking]|auto> Model to inspect the spec (recommended: the build model;
                                default: auto)
         --max-items <1..12>    Maximum ambiguities to list (default: 12)
@@ -408,7 +409,7 @@ const packFlags = ['stack', 'pack', 'no-universal', 'packs-dir', 'trust-store'];
 const recordFlags = ['records-dir', 'local-only', 'provider', 'model', 'mode'];
 const commands = {
   init: [1, 'cwd', 'mode', 'review-model', 'second-look', 'witness', 'write-user-config', 'dry-run', 'force'],
-  'check-spec': [2, 'spec', 'model', 'max-items', 'timeout-ms', 'items', 'answers', 'out', 'force'],
+  'check-spec': [2, 'spec', 'cwd', 'model', 'max-items', 'timeout-ms', 'items', 'answers', 'out', 'force'],
   witness: [1, 'spec', 'prompt', 'model', 'base', 'cwd', 'timeout-ms', 'save-probes'],
   summary: [1, 'session', 'file', 'records-dir'],
   detectors: [1],

@@ -1,0 +1,27 @@
+{
+  "planHash": "250d2406b082670fcfc26c0fb9503cd2b24bb2cfced3cd847f22fe42bf6b1986",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFPFPFPFPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "published",
+      "marks": "FPFPFPPFFFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "narrow",
+      "marks": "FPFPFPFPPPPF",
+      "usd": 0
+    }
+  ],
+  "decision": "retire",
+  "finding": "Stock delivered all seven required probes and five unsupported ones. The published gate retained two required probes and two unsupported ones. Narrow delivery retained three required probes and one unsupported probe. Both lose required checks.",
+  "next": "Keep delivery. Test annotation separately before ever suppressing a failing probe."
+}
