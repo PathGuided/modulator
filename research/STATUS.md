@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **375** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 177 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **376** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 178 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 155 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **556** | 116 offline · 195 decision · 214 build · 0 holdout · 31 notes |
+| **Total logged trials** | **557** | 117 offline · 195 decision · 214 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (177)
+## Advancing / Showing Promise (178)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -167,6 +167,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [check-boundary](interventions/check-boundary/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | After a saved continuation and a second compaction, stock preserved required check evidence on 3/11 histories. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
 | [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
+| [compiler-inclusion](interventions/compiler-inclusion/README.md) | offline | 1 (1/0/0) | typescript-5.9.3: advance; typescript-7.1.2: advance | 2026-12-27 | Per compiler the one-pass check classified 20/20 paired projects, Pi 10, assuming full membership 19 and the appended challenge 15. |
 | [compiler-options](interventions/compiler-options/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact first previews rose from 1/16 to 11/16. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
 | [edit-context-splice](interventions/edit-context-splice/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All five policies reproduced all 16 literal pairs. |
