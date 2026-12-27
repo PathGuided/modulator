@@ -122,3 +122,20 @@ test('init writes settings that load without a warning and leaves an existing fi
   assert.equal(run(['init']).status, 'unchanged');
   assert.equal(read().mode, 'silent');
 });
+
+test('show uses checkout config and includes extra stacks for checkout-root adapters', (t) => {
+  const { repo, run, write } = workspace(t, {
+    project: { mode: 'off', stacks: ['go'], extra_stacks: ['rust'], disabled_rules: ['batch-calls'] },
+  });
+  const nested = join(repo, 'nested');
+  write(join(nested, 'tsconfig.json'), {});
+  const project = '.modulator/config.json';
+  const { settings } = run(['show'], { flags: { repo: nested, adapter: 'codex' } });
+  assert.deepEqual(settings.mode, { value: 'off', source: project });
+  assert.deepEqual(settings.disabled_rules.value, ['batch-calls']);
+  assert.deepEqual(settings.stacks, { value: ['go', 'rust'], source: project });
+
+  const { settings: pi } = run(['show'], { flags: { repo: nested, adapter: 'pi' } });
+  assert.equal(pi.mode.value, 'active');
+  assert.deepEqual(pi.stacks, { value: ['typescript-node'], source: 'automatic detection' });
+});

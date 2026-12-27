@@ -141,7 +141,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
   }
   if (id === 'opencode' || id === 'kilo') {
     const kilo = id === 'kilo';
-    const off = rulesOpenCodeCannotRun(config.stacks ?? []);
+    const off = rulesOpenCodeCannotRun([...new Set([...(config.stacks ?? []), ...(config.extra_stacks ?? [])])]);
     const plugin = adapterUrl(`${id}/plugin.mjs`);
     const settings = { ...(off.length && { [`${id.toUpperCase()}_MODULATOR_DISABLE_RULES`]: off.join(',') }), MODULATOR_ROLE: 'build' };
     return {
@@ -270,8 +270,13 @@ export async function cmdInit(flags, io, env = process.env) {
   const own = loadRepoConfig(root);
   if (!writesProject && !own.ok) throw new Error(`${configPath} is invalid: ${own.errors.join('; ')}`);
   const project = writesProject ? generated : own.config ?? {};
+  const checkout = checkoutRoot(root);
+  const atCheckout = canonicalizeRepoPath(checkout) === canonicalizeRepoPath(root);
+  const checkoutProject = atCheckout ? project : loadRepoConfig(checkout).config ?? {};
   // Without a mode in the project, the user's own applies.
-  const config = { ...project, mode: project.mode ?? loadUserConfig({ checkout: checkoutRoot(root), env }).config.mode ?? 'active' };
+  const userMode = loadUserConfig({ checkout, env }).config.mode ?? 'active';
+  const config = { ...project, mode: project.mode ?? userMode };
+  const checkoutConfig = { ...checkoutProject, mode: checkoutProject.mode ?? userMode };
   if (writesProject && exists && !unchanged && !flags.force && !dryRun) {
     const error = `Refusing to overwrite ${configPath}. Use --dry-run to see the new config or --force to replace it.`;
     if (flags.json) io.stdout(`${JSON.stringify({ ok: false, status: 'refused', config_path: configPath, error }, null, 2)}\n`);
@@ -292,18 +297,24 @@ export async function cmdInit(flags, io, env = process.env) {
   const hasPi = found.some(({ id }) => id === 'pi');
   const reviewsWithoutPi = found.some(({ id }) => ['dsh', 'claude', 'codex'].includes(id));
   if (hasPi) found.push({ id: 'modulator-harness', name: 'modulator-harness', path: sourcePath('./harness.mjs') });
-  const harnesses = found.map((harness) => ({ ...harness, ...nextSteps(harness.id, { config, reviewModel, secondLook, witness, inline, savesModels: Boolean(userConfig), env, sh, shell }) }));
+  const harnesses = found.map((harness) => ({
+    ...harness,
+    ...nextSteps(harness.id, {
+      config: ['pi', 'modulator-harness'].includes(harness.id) ? config : checkoutConfig,
+      reviewModel, secondLook, witness, inline, savesModels: Boolean(userConfig), env, sh, shell,
+    }),
+  }));
   const providers = hasPi ? listPiProviders(env) : [];
 
   const notes = [];
   if (dropped.length) notes.push(`${dryRun ? 'Replacing the config would remove' : 'Removed'} these settings: ${dropped.join(', ')}.`);
-  const missed = stacks.map(({ stack }) => stack).filter((stack) => project.stacks && !project.stacks.includes(stack));
+  const missed = stacks.map(({ stack }) => stack)
+    .filter((stack) => project.stacks && !project.stacks.includes(stack) && !project.extra_stacks?.includes(stack));
   if (missed.length) {
     notes.push(`The project config lists its stacks, which turns automatic detection off, and leaves out ${missed.join(', ')}. Remove "stacks" from ${configPath} to detect them.`);
   }
   if (shell !== 'posix' && found.length) notes.push('Variables that a command sets stay set in that window. Close it to end them.');
-  const checkout = checkoutRoot(root);
-  if (canonicalizeRepoPath(checkout) !== canonicalizeRepoPath(root)) {
+  if (!atCheckout) {
     notes.push(`dsh, Hermes, OpenCode, Kilo Code, Claude Code, Codex, the Antigravity CLI, omp, Cursor, Cline and Strix read the config at the checkout root, ${checkout}.`);
   }
   if (witness) {

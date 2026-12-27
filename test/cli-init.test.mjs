@@ -41,7 +41,9 @@ function workspace(t, files = {}) {
     }
   };
   ws.run = (args, env = {}) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, ...args], {
+    // These fixtures parse or run POSIX commands. Shell selection is covered separately.
+    const shell = args[0] === 'init' && !args.includes('--shell') ? ['--shell', 'posix'] : [];
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, ...args, ...shell], {
       cwd: ws.repo, encoding: 'utf8',
       env: {
         ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),
@@ -173,6 +175,21 @@ test('the Kilo Code command from init starts with the config that init wrote', t
   assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
   assert.equal(ws.run(['explain', '--adapter', 'kilo'], { [name]: rules }).code, 0);
   assert.ok(existsSync(new URL(JSON.parse(/"plugin": \[(".*?")\]/.exec(note)[1]))));
+});
+
+test('init includes Kilo startup overrides for extra stacks at the checkout root', t => {
+  const ws = workspace(t, {
+    '.modulator/config.json': JSON.stringify({ extra_stacks: ['typescript-node'] }),
+    'nested/tsconfig.json': '{}',
+  });
+  execFileSync('git', ['init', '-q', ws.repo]);
+  ws.install('kilo');
+  const PATH = [ws.bin, process.env.PATH].join(delimiter);
+  const { harnesses } = ws.run(['init', '--cwd', join(ws.repo, 'nested'), '--json'], { PATH }).json();
+  const [command] = harnesses.find(({ id }) => id === 'kilo').commands;
+  const [, rules] = /^KILO_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
+  assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
+  assert.equal(ws.run(['explain', '--adapter', 'kilo'], { KILO_MODULATOR_DISABLE_RULES: rules }).code, 0);
 });
 
 test('the dsh command from init creates a patch that names the plugin', { skip: process.platform === 'win32' }, t => {

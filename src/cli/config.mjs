@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutRoot } from '../adapters/pi/observations.mjs';
 import { BUILTIN_GUARDS } from '../config/builtin-guards.mjs';
-import { resolveSessionConfig } from '../config/resolve-config.mjs';
+import { REPO_CONFIG_SOURCE, resolveSessionConfig } from '../config/resolve-config.mjs';
 import {
   listOpinions, loadUserConfig, MAX_USER_CONFIG_BYTES, passesThrough, readUserSetting, USER_CONFIG_SCHEMA_VERSION, USER_MODEL_KEYS, USER_SETTINGS, userConfigPath,
 } from '../config/user-config.mjs';
@@ -117,8 +117,14 @@ const show = (value) => value === null || value === undefined || value.length ==
 
 /** The settings of a session here, under their names in the user config. */
 function effectiveSettings(root, adapterId, env) {
+  const checkout = checkoutRoot(root);
+  const cwd = adapterId === 'pi' ? root : checkout;
   const { mode, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =
-    resolveSessionConfig({ adapterId, cwd: root, checkout: checkoutRoot(root), env });
+    resolveSessionConfig({ adapterId, cwd, checkout, env });
+  const project = loadRepoConfig(cwd).config ?? {};
+  const namedStacks = [...(project.stacks ?? []), ...(stacks ?? []), ...(project.extra_stacks ?? [])];
+  const detectedStacks = stacks || project.stacks ? [] : detectStacks(cwd).map(({ stack }) => stack);
+  const stackSources = [sources.stacks, ...(project.stacks || project.extra_stacks?.length ? [REPO_CONFIG_SOURCE] : [])];
   const entry = (value, source) => ({ value, source });
   return {
     path, warnings, notes,
@@ -129,7 +135,7 @@ function effectiveSettings(root, adapterId, env) {
       second_look_model: entry(models.secondLook, sources.models.secondLook),
       witness_models: entry(models.witness?.split(',') ?? [], sources.models.witness),
       disabled_rules: entry(disabledRules, sources.disabledRules),
-      stacks: entry(stacks ?? loadRepoConfig(checkoutRoot(root)).config?.stacks ?? detectStacks(root).map(({ stack }) => stack), sources.stacks),
+      stacks: entry([...new Set([...namedStacks, ...detectedStacks])], [...new Set(stackSources)].join(', ')),
     },
   };
 }
