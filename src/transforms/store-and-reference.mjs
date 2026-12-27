@@ -8,6 +8,100 @@ import { posix, win32 } from 'node:path';
 import { compactOutput } from './compact-output.mjs';
 
 const RE_SAFE_SEGMENT = /[^A-Za-z0-9._-]+/g;
+const MIN_TOC_LINES = 60;
+const MIN_TOC_REMAINING_BYTES = 1024;
+const DEFAULT_TOC_MAX_ENTRIES = 14;
+const DEFAULT_TOC_MIN_BLOCK_GAP = 25;
+
+const RE_STRUCTURAL_FENCE =
+  /^(?:#{1,4}\s+\S.*|={3,}\s+\S.*|diff --git\s+\S+\s+\S+|#\s*Subtest:\s+\S.*|▶\s+\S.*|\[SECTION\b.*|SUITE\s+\S.*)/;
+
+const RE_DISCREPANCY_LINE =
+  /(?:^\s*(?:not ok\b|✖|✗|FAIL\b|---\s+FAIL:)|^@@\s+-\d+|\b(?:AssertionError|TypeError|RangeError|ReferenceError|SyntaxError|CompileError|SPEC_MISMATCH|CONTRACT_MISMATCH|SNAPSHOT_DIVERGENCE|VIOLATION|MISMATCH|DIVERGENCE)\b|\berror\s+[A-Z]{2}\d{3,5}\b|\berror\[E\d+\])/i;
+
+function splitOutputLines(text) {
+  if (typeof text !== 'string' || text.length === 0) return [];
+  const raw = text.replace(/\r\n/g, '\n').split('\n');
+  if (raw.length > 1 && raw[raw.length - 1] === '') raw.pop();
+  return raw;
+}
+
+function cleanFenceLabel(line, maxChars = 46) {
+  const trimmed = String(line ?? '').trim().replace(/\s+/g, ' ');
+  return trimmed.length <= maxChars ? trimmed : `${trimmed.slice(0, maxChars - 1).toWellFormed()}…`;
+}
+
+/**
+ * Build a sparse B-tree fence-key block directory (`<= maxEntries` 1-indexed line ranges)
+ * for oversized stored output so readers can jump directly to middle sections/discrepancies
+ * with `read(path, offset, limit)` instead of scanning sequentially.
+ */
+export function buildSparseFenceToc(rawText, { maxEntries = DEFAULT_TOC_MAX_ENTRIES, minBlockGap = DEFAULT_TOC_MIN_BLOCK_GAP } = {}) {
+  const lines = splitOutputLines(rawText);
+  const totalLines = lines.length;
+  if (totalLines < MIN_TOC_LINES || maxEntries <= 0) return [];
+
+  const candidateStarts = [];
+  for (let i = 0; i < totalLines; i += 1) {
+    if ((i === 0 || i === totalLines - 1) && /^={3,}/.test(lines[i])) continue;
+    if (RE_STRUCTURAL_FENCE.test(lines[i])) {
+      if (candidateStarts.length === 0 || i - candidateStarts[candidateStarts.length - 1] >= minBlockGap) {
+        candidateStarts.push(i);
+      }
+    }
+  }
+
+  // Fixed-stride page fallback when the output has no explicit structural headings.
+  if (candidateStarts.length < 4) {
+    candidateStarts.length = 0;
+    const stride = Math.max(minBlockGap, Math.ceil(totalLines / Math.min(12, maxEntries)));
+    for (let i = 0; i < totalLines; i += stride) {
+      candidateStarts.push(i);
+    }
+  }
+
+  const rawBlocks = candidateStarts.map((startIdx, idx) => {
+    const endIdx = idx + 1 < candidateStarts.length ? candidateStarts[idx + 1] - 1 : totalLines - 1;
+    let flagCount = 0;
+    let firstFlagLine = null;
+    for (let j = startIdx + 1; j <= endIdx; j += 1) {
+      if (RE_DISCREPANCY_LINE.test(lines[j])) {
+        flagCount += 1;
+        if (firstFlagLine === null) firstFlagLine = j + 1;
+      }
+    }
+    return {
+      startLine: startIdx + 1,
+      endLine: endIdx + 1,
+      label: cleanFenceLabel(lines[startIdx]),
+      flagCount,
+      firstFlagLine,
+    };
+  });
+
+  let selected = rawBlocks;
+  if (rawBlocks.length > maxEntries) {
+    const flagged = rawBlocks.filter((b) => b.flagCount > 0);
+    const unflagged = rawBlocks.filter((b) => b.flagCount === 0);
+    const keepUnflagged = Math.max(0, maxEntries - flagged.length);
+    const picked = new Set(flagged);
+    if (keepUnflagged > 0 && unflagged.length > 0) {
+      for (let k = 0; k < keepUnflagged; k += 1) {
+        const idx = Math.min(unflagged.length - 1, Math.floor((k * unflagged.length) / keepUnflagged));
+        picked.add(unflagged[idx]);
+      }
+    }
+    selected = rawBlocks.filter((b) => picked.has(b)).slice(0, maxEntries);
+  }
+
+  const width = Math.max(4, String(totalLines).length);
+  return selected.map((b) => {
+    const startTag = `L${String(b.startLine).padStart(width, '0')}`;
+    const endTag = `L${String(b.endLine).padStart(width, '0')}`;
+    const flagSuffix = b.firstFlagLine !== null ? ` [flags=${b.flagCount}, first=L${b.firstFlagLine}]` : '';
+    return `  ${startTag}..${endTag} | ${b.label}${flagSuffix}`;
+  });
+}
 
 function sanitizeSegment(raw, fallback) {
   if (typeof raw !== 'string') return fallback;
@@ -146,16 +240,40 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
   }
   const remaining = maxPreviewBytes - Buffer.byteLength(pointerHeader + extractNote);
   if (remaining < 0) throw new Error('store_and_reference refused: artifact path exceeds max_preview_bytes');
+
+  let tocBlock = '';
+  let tocBytes = 0;
+  if (originalLines >= MIN_TOC_LINES && remaining >= MIN_TOC_REMAINING_BYTES) {
+    const maxTocBytes = Math.floor(remaining * 0.45);
+    const tocLines = buildSparseFenceToc(rawText);
+    if (tocLines.length > 0) {
+      let entries = tocLines;
+      while (entries.length >= 2) {
+        const candidate = `\n[Landmark TOC — jump directly with read(path, offset, limit)]\n${entries.join('\n')}`;
+        const bytes = Buffer.byteLength(candidate, 'utf8');
+        if (bytes <= maxTocBytes) {
+          tocBlock = candidate;
+          tocBytes = bytes;
+          break;
+        }
+        entries = entries.slice(0, Math.floor(entries.length * 0.75));
+      }
+    }
+  }
+
   const preview = compactOutput(
     { text: rawText, is_error: isError, exit_code: exitCode },
     {
       max_lines: Math.max(10, headLines + tailLines + 10),
-      max_bytes: Math.max(0, remaining - 1),
-      head_lines: headLines,
-      tail_lines: tailLines,
+      max_bytes: Math.max(0, remaining - tocBytes - 1),
+      head_lines: tocBlock ? Math.min(headLines, 8) : headLines,
+      tail_lines: tocBlock ? Math.min(tailLines, 10) : tailLines,
     },
   );
-  if (preview.changed) pointerHeader += extractNote;
+  if (preview.changed) {
+    pointerHeader += extractNote;
+    if (tocBlock) pointerHeader += tocBlock;
+  }
   const pointerText = preview.text ? `${pointerHeader}\n${preview.text}` : pointerHeader;
 
   return {
