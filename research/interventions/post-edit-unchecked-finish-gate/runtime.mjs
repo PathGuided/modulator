@@ -7,11 +7,9 @@
  * backed by `sourceEditedSinceCheck` in `src/detectors/helpers.mjs`, lines 534-555).
  */
 
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
 import vm from 'node:vm';
+import { isWorkspacePath, runStudyCommands } from '../dolstra-codegen-provenance-guard/workspace.mjs';
 import {
   extractBalancedJsonValues,
   normalizePosix,
@@ -30,22 +28,33 @@ const TEST_FILE_RE = /(?:^|\/)test\/.*\.test\.[cm]?js$/;
 export function normalizeExecutableJs(source) {
   const s = String(source ?? '').replace(/\r\n/g, '\n');
   let out = '';
+  let gap = '';
   let i = 0;
   while (i < s.length) {
     const c = s[i];
     const next = s[i + 1];
+    // A newline can terminate a statement (for example after return).
+    if (/\s/.test(c)) {
+      if (/[\r\n\u2028\u2029]/.test(c)) gap = '\n';
+      else gap ||= ' ';
+      i += 1;
+      continue;
+    }
     if (c === '/' && next === '/') {
       i += 2;
-      while (i < s.length && s[i] !== '\n') i += 1;
+      while (i < s.length && !/[\r\n\u2028\u2029]/.test(s[i])) i += 1;
       continue;
     }
     if (c === '/' && next === '*') {
-      i += 2;
-      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i += 1;
-      i += 2;
-      out += ' ';
+      const end = s.indexOf('*/', i + 2);
+      if (end < 0) return s;
+      if (/[\r\n\u2028\u2029]/.test(s.slice(i, end))) gap = '\n';
+      else gap ||= ' ';
+      i = end + 2;
       continue;
     }
+    if (out) out += gap;
+    gap = '';
     if (c === "'" || c === '"' || c === '`') {
       const quote = c;
       out += c;
@@ -66,7 +75,7 @@ export function normalizeExecutableJs(source) {
     out += c;
     i += 1;
   }
-  return out.replace(/\s+/g, ' ').trim();
+  return out;
 }
 
 export function extractEsmExports(source) {
@@ -283,45 +292,10 @@ export function runVerifyWorkspaceCommand(filesMap, rawCommand, { timeoutMs = 25
       };
     }
     const args = nodeM[1].trim().split(/\s+/).filter(Boolean);
-    if (args.some((a) => a.startsWith('-e') || a.startsWith('--eval') || a.includes('..'))) {
-      return { exitCode: 1, isCheck: false, output: 'Inline eval or parent-traversal flags are disallowed.' };
-    }
     invocations.push(args);
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'modulator-bp2-ws-'));
-  try {
-    for (const [rel, content] of filesMap.entries()) {
-      const full = join(dir, rel);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content, 'utf8');
-    }
-    const outs = [];
-    for (const args of invocations) {
-      const res = spawnSync(process.execPath, args, {
-        cwd: dir,
-        env: {},
-        timeout: timeoutMs,
-        encoding: 'utf8',
-      });
-      const text = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
-      if (text) outs.push(text);
-      if ((res.status ?? 1) !== 0) {
-        return {
-          exitCode: res.status ?? 1,
-          isCheck: true,
-          output: outs.join('\n').slice(0, 2400) || `Exit ${res.status ?? 1}`,
-        };
-      }
-    }
-    return {
-      exitCode: 0,
-      isCheck: true,
-      output: outs.join('\n').slice(0, 2400) || 'OK (exit 0)',
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  return runStudyCommands(filesMap, invocations, { timeoutMs });
 }
 
 export const VERIFY_EDIT_JSON_TOOL_SPEC = `You are working in a 13-file Node.js ESM repository.
@@ -431,8 +405,8 @@ export function stepVerifyEditJsonActions({
     } else if (kind === 'write_file') {
       const p = normalizePosix(tc.path || '');
       const content = typeof tc.content === 'string' ? tc.content : null;
-      if (!p || content === null) {
-        results.push({ action: 'write_file', path: p, ok: false, error: 'Provide "path" and string "content".' });
+      if (!isWorkspacePath(p) || content === null) {
+        results.push({ action: 'write_file', path: p, ok: false, error: 'Provide a relative workspace path and string "content".' });
       } else {
         filesMap.set(p, content);
         if (SOURCE_EXT_RE.test(p) && !TEST_FILE_RE.test(p)) {

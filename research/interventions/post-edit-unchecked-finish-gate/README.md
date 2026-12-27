@@ -4,12 +4,12 @@
 
 In `PathGuided/modulator`, universal rule `"verify-after-edit"` (`packs/universal/pack.json`, lines 417–440, backed by detector `edits_unchecked` in `src/detectors/universal-build.mjs`, lines 747–766, and `sourceEditedSinceCheck` in `src/detectors/helpers.mjs`, lines 534–555) is currently shipped **`"enabled": false`** (`packs/universal/pack.json:419`).
 
-Leaving `"verify-after-edit"` disabled exposes late-turn follow-up edits (applied after baseline tests already passed) to **unchecked post-edit regressions**: in [the 90-episode multi-turn trial](trials/multifile-rothermel-scoped-verify-after-edit/result.json) across ten 13-file Node.js ESM repositories, builders under stock disabled behavior passed only **12 of 30** attempts (`40.0%`), shipping **17 broken 1-hop cross-file imports** (`unchecked_syntax_or_import_break = 17/30`). Yet simply flipping `"enabled": true` on the shipped prose rule (`shipped-prose-verify-after-edit`, `packs/universal/pack.json:426`) solved almost none of those multi-file regressions (`12/30 -> 15/30`, leaving **14 of 17** cross-file import breaks unfixed and stuck at **`3/10 -> 3/10`** on `mistralai/mistral-5-nano`!) while **falsely refusing `9/9` (`100%`) benign JSDoc comment-only polish episodes** (`1.00 -> 2.67` mean turns, `+90.5%` wasted token spend on comment-only edits).
+In [the 90-episode trial](trials/multifile-rothermel-scoped-verify-after-edit/result.json), builders passed 12/30 attempts with the rule disabled, 15/30 with the shipped prose and 26/30 with scoped verification. The grader logged 17, 14 and 0 syntax or import failures respectively. The prose rule also refused all nine JSDoc polish attempts, increasing mean turns from 1.00 to 2.67 and spend by 90.5% over stock.
 
-Why does the shipped prose refusal (`"You changed source files and then ran nothing that checks them: {unchecked_files}. Run the most relevant check..."`) underperform so sharply?
-1. **Comment/doc false refusals:** `sourceEditedSinceCheck` checks only file-level `RE_SOURCE_FILE` modification, forcing an extra turn and shell run even when the post-test edit only added JSDoc/comments.
+Three features of the setup may help explain these results.
+1. `sourceEditedSinceCheck` tracks changes at the file level, so adding a comment can trigger another turn.
 2. **No in-process static pre-screen:** Syntax slips or broken 1-hop named imports across sibling consumers (`src/pipelines/*.mjs` importing a renamed symbol from `src/core/*.mjs`) are not surfaced at refusal time.
-3. **Unscoped check selection:** Builders respond to generic `"Run the most relevant check"` prose by running `npm test` (`test/smoke.test.mjs`), which passes on the primary handler without ever executing the reverse-import domain suite (`test/suites/<domain>.test.mjs`) covering downstream callers.
+3. The default `npm test` runs the smoke test without exercising the downstream pipeline. The observations record check counts but omit the individual commands.
 
 ## 2. Which concept might explain the failure?
 
@@ -24,8 +24,8 @@ Every episode runs in an isolated 13-file Node.js ESM repository (`package.json`
 
 - **`stock-disabled-verify-after-edit` (`primary[0]`):** Exact current `packs/universal/pack.json:419` default (`"enabled": false`); `finish` succeeds immediately even when `uncheckedFiles` is non-empty.
 - **`shipped-prose-verify-after-edit` (`$0-LLM` active control):** Exact `packs/universal/pack.json:426` rule with `"enabled": true` (`maxRefusals = 1`); refuses the first unchecked `finish` with `"You changed source files and then ran nothing that checks them: {unchecked_files}. Run the most relevant check: tests, a type check, lint, a build or the program itself. If none applies, say why when you finish."`
-- **`rothermel-scoped-verify-after-edit` (`primary[1]`, `$0-LLM` `< 3 ms` deterministic host upgrade):** When `finish` is attempted with non-empty `uncheckedFiles` (`maxRefusals = 1`, `analyzeUncheckedEdits` in `runtime.mjs` lines 155–242):
-  1. **Comment/Whitespace Equivalence Filter:** Compares `normalizeExecutableJs(current)` vs. `normalizeExecutableJs(lastCheckedSnapshot)` for every unchecked file; if executable tokens are identical, **approves `finish` in `0` extra turns** (`0` false refusals).
+- **`rothermel-scoped-verify-after-edit` (`primary[1]`, `$0-LLM` `< 3 ms` deterministic host upgrade):** When `finish` is attempted with non-empty `uncheckedFiles` (`maxRefusals = 1`, `analyzeUncheckedEdits` in `runtime.mjs`):
+  1. The gate compares each unchecked file with its last checked version after stripping comments and normalizing whitespace. In the recorded trial, this bypassed the gate for all nine JSDoc tasks.
   2. **In-Process ESM Syntax & 1-Hop Cross-File Named-Import Pre-Screen:** Compiles unchecked modules via `node:vm` and verifies every static relative `import { sym }` edge touching an unchecked module against `extractEsmExports(target)`, surfacing exact `SyntaxError` / `ImportError` lines inside the refusal.
   3. **Rothermel-Harrold Reverse-Import Test Targeting:** Walks reverse ESM `import` edges from semantically changed files to emit `Run affected regression checks before finishing: node --test <affected_tests>`.
 
@@ -59,7 +59,7 @@ Everything else — 13-file repository contents, JSON tool schemas, model pins, 
 
 ### Paired Multi-Turn Outcomes (`10` 13-File Repositories x `3` Arms x `3` Pinned Endpoints)
 
-| Model (`pin`, `effort: low`) | `stock-disabled-verify-after-edit` (`primary[0]`) | `shipped-prose-verify-after-edit` | `rothermel-scoped-verify-after-edit` (`primary[1]`) | Paired Valid Gains / Losses (`rothermel` vs `stock` \| vs `prose`) | Unchecked Cross-File Import Breaks (`stock` -> `prose` -> `rothermel`) | Comment-Polish Refusals (`prose` vs `rothermel`) | $\Delta$ USD / Attempt & $\Delta$ Mean Latency (`rothermel - stock`) | Arm USD (`stock` / `prose` / `rothermel`) | Decision |
+| Model (`pin`, `effort: low`) | `stock-disabled-verify-after-edit` (`primary[0]`) | `shipped-prose-verify-after-edit` | `rothermel-scoped-verify-after-edit` (`primary[1]`) | Paired Valid Gains / Losses (`rothermel` vs `stock` \| vs `prose`) | Syntax or Import Failures (`stock` -> `prose` -> `rothermel`) | Comment-Polish Refusals (`prose` vs `rothermel`) | $\Delta$ USD / Attempt & $\Delta$ Mean Latency (`rothermel - stock`) | Arm USD (`stock` / `prose` / `rothermel`) | Decision |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `6/10` (`FFFPFPPPPP`) | `8/10` (`FPPPPPFPPP`) | **`9/10`** (`PFPPPPPPPP`) | **`+3 / -0`** \| **`+2 / -1`** | **`3 -> 1 -> 0`** | `3/3` vs **`0/3`** | `+$0.00007` / `+1,225 ms` *(cost/pass **`-19.8%`**)* | `$0.00331` / `$0.00406` / **`$0.00398`** | **`advance`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `3/10` (`FFFFFFFPPP`) | `3/10` (`FFFFFFFPPP`) | **`9/10`** (`FPPPPPPPPP`) | **`+6 / -0`** \| **`+6 / -0`** | **`7 -> 7 -> 0`** | `3/3` vs **`0/3`** | `+$0.00020` / `+3,227 ms` *(cost/pass **`-12.9%` vs stock, `-53.1%` vs prose**)* | `$0.00121` / `$0.00225` / `$0.00317` | **`advance`** |
@@ -73,29 +73,37 @@ From [the recorded multi-turn observations](trials/multifile-rothermel-scoped-ve
 | Measurement (`30` episodes / arm) | `stock-disabled-verify-after-edit` | `shipped-prose-verify-after-edit` (`packs/universal/pack.json:426`) | `rothermel-scoped-verify-after-edit` |
 | :--- | ---: | ---: | ---: |
 | Full multi-suite passes (`P`) | `12` (`40.0%`) | `15` (`50.0%`) | **`26` (`86.7%`)** |
-| Shipped cross-file import/syntax breaks (`unchecked_syntax_or_import_break`) | **`17`** | **`14`** | **`0` (`100%` eliminated)** |
+| Recorded syntax or import failures (`unchecked_syntax_or_import_break`) | **`17`** | **`14`** | **`0`** |
 | Shipped behavioral regressions (`unchecked_behavioral_regression`) | `0` | `1` | `1` |
 | Finish refusals fired (`refusalsUsed > 0`) | `0` | `24` (`15` executable + **`9` false comment-only**) | **`13` (`13` executable + `0` false comment-only)** |
 | Benign JSDoc-polish episodes (`9` episodes): refusals / mean turns / spend | `0/9` / `1.00` turns / `$0.001297` | **`9/9` (`100%`) / `2.67` turns / `$0.002471` (`+90.5%`)** | **`0/9` (`0%`) / `1.00` turns / `$0.001633`** |
 | Static 1-hop pre-screen hits surfaced at refusal | `0` | `0` | **`13` (`100%` of refused episodes)** |
 | Total shell check executions (`checkRuns`) | `5` | `32` | **`19` (`-40.6%` vs. prose)** |
 
-Key mechanism findings:
-1. **Explains empirically why `packs/universal/pack.json:419` failed as generic prose — and fixes it across all 3 families (`3/3 ADVANCE`):** Enabling the shipped prose refusal (`shipped-prose-verify-after-edit`) fired `24/30` refusals and `32` shell runs, yet caught only `3` of `17` cross-file import breaks (`17 -> 14`, `3/10 -> 3/10` on `Mistral 5 Nano` and `3/10 -> 4/10` on `HY4.1 Flash`) because builders ran `npm test` (`test/smoke.test.mjs`), saw `PASS`, and finished without exercising downstream callers in `src/pipelines/*`. Upgrading the refusal with 1-hop `ImportError` pre-screening + Rothermel-Harrold reverse-import affected test commands (`node --test test/smoke.test.mjs test/suites/<domain>.test.mjs`) eradicated **`17/17` (`100%`)** of shipped cross-file import breaks (`17 -> 0`), jumping `12/30 -> 26/30` with **`0` paired losses vs. stock across all 90 episodes**.
-2. **Eliminating `100%` of comment-only false refusals (`9/9 -> 0/9`) lowers cost per pass below both stock and prose on `DeepSeek V4.1` and `Mistral 5 Nano`:** `normalizeExecutableJs` bypassed `9/9` JSDoc polish episodes in `1.00` turn (`0` extra turns vs. `2.67` turns under shipped prose), cutting total check invocations by **40.6%** vs. prose (`32 -> 19`) and lowering cost per pass on `Mistral 5 Nano` by **53.1%** vs. prose (`$0.000751 -> $0.000352/pass`, `-12.9%` vs. stock) and on `DeepSeek V4.1` by **19.8%** vs. stock (`$0.000551 -> $0.000442/pass`).
+**Paired outcomes.** Among the 17 model and task pairs with a stock syntax or import failure, scoped verification produced 13 passes, two cutoffs, one turn exhaustion and one behavioral failure. Its fourteenth gain came from a stock turn exhaustion.
+
+Prose retained 13 of the original 17 syntax or import failures. Three pairs passed and one failed behaviorally. A different pair introduced another syntax or import failure, bringing the prose total to 14.
+
+**Comment-only edits.** Scoped verification accepted all nine JSDoc edits in one turn. Across all tasks, the scoped arm recorded 19 checks and the prose arm recorded 32. Mistral 5 Nano’s cost per pass was 53.1% lower with scoped verification than with prose. DeepSeek’s was 19.8% lower than with stock.
 
 ---
 
 ## Limitations & Next Steps
 
 - **Limitations:** Single repeat (`repeats: 1`, `90` episodes) in Node.js ESM workspaces with static relative `import` graphs; `HY4.1 Flash` experienced two Turn-1 length cutoffs prior to `finish`. Extending static pre-screening and reverse-import test mapping to TypeScript path aliases (`tsconfig.json#paths`), Python, Rust, and Go requires per-language import extractors (falling back cleanly to directory-nearest test discovery when unavailable).
-- **Next Action for `PathGuided/modulator`:** Upgrade `edits_unchecked` (`src/detectors/universal-build.mjs:747-766`) and `sourceEditedSinceCheck` (`src/detectors/helpers.mjs:534-555`) with comment-stripped equivalence filtering, in-process syntax/1-hop export-import pre-screening, and reverse-import affected test targeting, then flip `"verify-after-edit"` to `"enabled": true` in `packs/universal/pack.json:419`.
+
+The current offline implementation preserves whitespace in literals and line breaks between tokens, including after `return`. This conservative change can require a check for some formatting edits. The original observations predate it and contain no source snapshots for rescoring. The polish grader checks for `@module` in both files and exercises behavior. It does not independently verify every requested JSDoc tag.
+
+Before changing defaults, compare the upgraded gate on fresh tasks as described in the [trial framework](../../trials/README.md).
+
+The offline checks run repository fixtures with restricted Node permissions. Run the entire harness in a disposable sandbox without credentials or network access before supplying any untrusted code. [Node permissions](https://nodejs.org/docs/latest-v22.x/api/permissions.html) alone cannot isolate hostile programs.
 
 ## Offline Reproduction
 
 ```bash
 node research/interventions/post-edit-unchecked-finish-gate/check.mjs
 node research/interventions/post-edit-unchecked-finish-gate/analyze.mjs
+node --test research/interventions/post-edit-unchecked-finish-gate/runtime.test.mjs
 node research/trials/registry.mjs
 node --test research/trials/*.test.mjs
 ```

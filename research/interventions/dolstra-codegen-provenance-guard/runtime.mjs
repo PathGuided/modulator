@@ -7,10 +7,8 @@
  * and `packs/universal/pack.json`.
  */
 
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
+import { isWorkspacePath, runStudyCommands } from './workspace.mjs';
 
 const IGNORED_PATH_RE =
   /(?:^|\/)(?:node_modules|vendor|dist|build|test|tests|fixtures|examples|samples|__tests__|__fixtures__)\//;
@@ -246,27 +244,7 @@ export function formatCodegenEditAdvisory(arm, provenance) {
   throw new Error(`Unknown arm: ${arm}`);
 }
 
-function collectFilesRecursive(rootDir, relDir = '', out = new Map()) {
-  const fullDir = relDir ? join(rootDir, relDir) : rootDir;
-  for (const entry of readdirSync(fullDir)) {
-    if (entry === 'node_modules' || entry === '.git') continue;
-    const relPath = relDir ? `${relDir}/${entry}` : entry;
-    const fullPath = join(rootDir, relPath);
-    const st = statSync(fullPath);
-    if (st.isDirectory()) {
-      collectFilesRecursive(rootDir, relPath, out);
-    } else if (st.isFile()) {
-      out.set(relPath, readFileSync(fullPath, 'utf8'));
-    }
-  }
-  return out;
-}
-
-/**
- * Execute a workspace node script or `npm run <script>` inside an isolated temporary checkout
- * (`env: {}`, deterministic `timeoutMs`) and optionally sync any generated/updated files back into
- * `filesMap`.
- */
+// Replay workspace scripts and optionally copy generated contracts back into the file map.
 export function runWorkspaceCommand(filesMap, rawCommand, { syncWrites = true, timeoutMs = 2500 } = {}) {
   const cmd = String(rawCommand ?? '').trim();
   const pkg = JSON.parse(filesMap.get('package.json') ?? '{}');
@@ -310,57 +288,12 @@ export function runWorkspaceCommand(filesMap, rawCommand, { syncWrites = true, t
         };
       }
       const args = nodeM[1].trim().split(/\s+/).filter(Boolean);
-      if (args.some((a) => a.startsWith('-e') || a.startsWith('--eval') || a.includes('..'))) {
-        return {
-          exitCode: 1,
-          output: 'Inline eval or parent-traversal flags are disallowed; run workspace scripts directly.',
-        };
-      }
       resolvedNodeInvocations.push(args);
     }
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'modulator-bp1-ws-'));
-  try {
-    for (const [rel, content] of filesMap.entries()) {
-      const full = join(dir, rel);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content, 'utf8');
-    }
-
-    const outputs = [];
-    for (const args of resolvedNodeInvocations) {
-      const res = spawnSync(process.execPath, args, {
-        cwd: dir,
-        env: {},
-        timeout: timeoutMs,
-        encoding: 'utf8',
-      });
-      const outText = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
-      if (outText) outputs.push(outText);
-      if ((res.status ?? 1) !== 0) {
-        if (syncWrites) {
-          const diskFiles = collectFilesRecursive(dir);
-          for (const [k, v] of diskFiles.entries()) filesMap.set(k, v);
-        }
-        return {
-          exitCode: res.status ?? 1,
-          output: outputs.join('\n').slice(0, 2400) || `Command exited with status ${res.status ?? 1}`,
-        };
-      }
-    }
-
-    if (syncWrites) {
-      const diskFiles = collectFilesRecursive(dir);
-      for (const [k, v] of diskFiles.entries()) filesMap.set(k, v);
-    }
-    return {
-      exitCode: 0,
-      output: outputs.join('\n').slice(0, 2400) || 'OK (exit 0)',
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { exitCode, output } = runStudyCommands(filesMap, resolvedNodeInvocations, { syncWrites, timeoutMs });
+  return { exitCode, output };
 }
 
 export const CODEGEN_JSON_TOOL_SPEC = `You are working in a 13-file Node.js ESM repository.
@@ -479,8 +412,8 @@ export function stepCodegenJsonActions({ arm, filesMap, actionCalls }) {
     } else if (kind === 'write_file') {
       const p = normalizePosix(tc.path || '');
       const content = typeof tc.content === 'string' ? tc.content : null;
-      if (!p || content === null) {
-        results.push({ action: 'write_file', path: p, ok: false, error: 'Provide "path" and string "content".' });
+      if (!isWorkspacePath(p) || content === null) {
+        results.push({ action: 'write_file', path: p, ok: false, error: 'Provide a relative workspace path and string "content".' });
       } else {
         const prev = filesMap.get(p) ?? '';
         filesMap.set(p, content);

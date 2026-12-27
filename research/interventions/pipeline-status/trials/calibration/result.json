@@ -1,0 +1,303 @@
+{
+  "planHash": "a9f0c1c4f9ddbfd9faabe7b66dabee4618b1e27b086356590850a7664f7fc475",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0004279323239999999,
+      "elapsedMs": 9116,
+      "clean": [
+        true,
+        false
+      ],
+      "passed": [
+        false,
+        false
+      ],
+      "checks": [
+        0,
+        0
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        2
+      ],
+      "reads": [
+        0,
+        1
+      ],
+      "turns": [
+        1,
+        5
+      ],
+      "input": [
+        2109,
+        12092
+      ],
+      "output": [
+        75,
+        550
+      ],
+      "costs": [
+        0.0001322541,
+        0.00029567822399999993
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "label",
+      "marks": "PP",
+      "usd": 0.000193583988,
+      "elapsedMs": 8578,
+      "clean": [
+        true,
+        false
+      ],
+      "passed": [
+        true,
+        true
+      ],
+      "checks": [
+        1,
+        2
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        1
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "turns": [
+        2,
+        4
+      ],
+      "input": [
+        4460,
+        9905
+      ],
+      "output": [
+        129,
+        360
+      ],
+      "costs": [
+        0.000052809408,
+        0.00014077458
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "measured",
+      "marks": "PP",
+      "usd": 0.00017003847599999998,
+      "elapsedMs": 7633,
+      "clean": [
+        true,
+        false
+      ],
+      "passed": [
+        false,
+        true
+      ],
+      "checks": [
+        0,
+        2
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        2
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "turns": [
+        1,
+        5
+      ],
+      "input": [
+        2120,
+        12295
+      ],
+      "output": [
+        56,
+        376
+      ],
+      "costs": [
+        0.000018499104,
+        0.000151539372
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000569794,
+      "elapsedMs": 7667,
+      "clean": [
+        true,
+        false
+      ],
+      "passed": [
+        true,
+        true
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        1
+      ],
+      "reads": [
+        0,
+        1
+      ],
+      "turns": [
+        2,
+        4
+      ],
+      "input": [
+        3599,
+        9134
+      ],
+      "output": [
+        154,
+        1006
+      ],
+      "costs": [
+        0.000169638,
+        0.00040015600000000004
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "label",
+      "marks": "PP",
+      "usd": 0.000338666,
+      "elapsedMs": 4266,
+      "clean": [
+        true,
+        false
+      ],
+      "passed": [
+        true,
+        true
+      ],
+      "checks": [
+        1,
+        2
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        1
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "turns": [
+        2,
+        4
+      ],
+      "input": [
+        3567,
+        8098
+      ],
+      "output": [
+        76,
+        400
+      ],
+      "costs": [
+        0.000106838,
+        0.000231828
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "measured",
+      "marks": "PP",
+      "usd": 0.00043858600000000003,
+      "elapsedMs": 4749,
+      "clean": [
+        true,
+        false
+      ],
+      "passed": [
+        true,
+        true
+      ],
+      "checks": [
+        1,
+        2
+      ],
+      "edits": [
+        0,
+        1
+      ],
+      "errors": [
+        0,
+        1
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "turns": [
+        2,
+        4
+      ],
+      "input": [
+        3605,
+        8084
+      ],
+      "output": [
+        100,
+        332
+      ],
+      "costs": [
+        0.00016341,
+        0.000275176
+      ]
+    }
+  ],
+  "totalUsd": 0.002138600788,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "All arms 2/2. Final unpiped check passes occurred in 0/2 stock, 2/2 label and 1/2 measured builds.",
+      "next": "No expansion. The simpler unknown label prompted more verification in this pair."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "All arms 2/2 with final unpiped checks passing on both tasks. The label used fewer dollars than measured.",
+      "next": "No expansion. Requiring extra process instrumentation has no demonstrated benefit."
+    }
+  },
+  "finding": "Both routes recovered the stale override even without producer status. No quality gains or losses.",
+  "next": "Stop at the stock ceiling. Keep existing verification credit rules."
+}
