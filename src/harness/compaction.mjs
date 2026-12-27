@@ -5,6 +5,8 @@
 // Summaries lose rules about how to work and turn open questions into conclusions, so the
 // only text the model writes is a short note, asked for while it still sees everything.
 import { execFileSync } from 'node:child_process';
+import { extractTestRunObservation } from '../adapters/pi/observations.mjs';
+import { testCaseName } from '../shell-command.mjs';
 
 // Code and command output have about 3.6 characters per token. A low number shortens early rather than late.
 const CHARS_PER_TOKEN = 3;
@@ -27,6 +29,11 @@ const RE_SYMBOL_SLICE =
 const RE_DOC_SLICE = /^#{2,3}\s+|^\s*(?:[-*]|\d+\.)\s+.*`[^`]+`/;
 const RE_FAIL_ASSERTION =
   /^(?:FAIL\b|✗\b|×\b|✖\b|not ok\s+\d+|---\s+FAIL:|\s*(?:AssertionError|Error|RuntimeError|TypeError|ReferenceError|SyntaxError|CompileError|MatchError|UndefinedFunctionError):)/;
+const RE_READONLY_INSPECTION =
+  /^\s*(?:cat|grep|rg|ls|pwd|head|tail|wc|find|git\s+(?:status|diff|log|show))\b/;
+const RE_SHELL_METACHARS = /[|;&><`$()]/;
+const RE_VERIFY_CMD =
+  /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make|rspec|phpunit|dotnet|gradle|mvn)\b/i;
 
 const MARK = '[harness] Older steps of this conversation were shortened';
 const LEFT_OUT = /The oldest (\d+) steps were left out/;
@@ -233,20 +240,34 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
       } else if ((name === 'edit' || name === 'edit_file' || name === 'write') && !res?.isError && typeof input.path === 'string') {
         pendingEdits.push(`${clipWellFormed(input.path, 120)}${name === 'write' ? ' (write)' : firstEditPreview(input)}`);
       } else if (name === 'bash' || name === 'run_tests') {
+        const command = String(input.command ?? '');
+        // Read-only inspections (grep/rg/cat/ls/git status) neither prove a repair failed nor clear pending edits.
+        if (name === 'bash' && RE_READONLY_INSPECTION.test(command) && !RE_SHELL_METACHARS.test(command)) {
+          continue;
+        }
         const exitCode = res?.details?.exitCode;
         const failed = (Number.isInteger(exitCode) && exitCode !== 0) || Boolean(res?.isError);
-        if (failed && pendingEdits.length > 0) {
-          attemptNum += 1;
-          const fails = outText
+        const run = name === 'bash'
+          ? extractTestRunObservation({ command, isError: Boolean(res?.isError), exitCode: Number.isInteger(exitCode) ? exitCode : null, outputText: outText })
+          : null;
+        const isVerify = name === 'run_tests' || Boolean(run) || RE_VERIFY_CMD.test(command);
+        if (isVerify && failed && pendingEdits.length > 0) {
+          const namedCases = (run?.failed_cases ?? []).map(testCaseName).filter(Boolean);
+          const assertionLines = outText
             .split(/\r?\n/)
             .filter((line) => RE_FAIL_ASSERTION.test(line))
             .slice(0, 4)
-            .map((line) => clipWellFormed(line.trim(), 120))
-            .join(' | ');
-          const editsSummary = pendingEdits.slice(0, 4).join('; ');
-          tabuLines.push(`- Attempt #${attemptNum}: edited ${editsSummary} => FAILED: ${fails || `exit code ${exitCode ?? 1}`}`);
+            .map((line) => clipWellFormed(line.trim(), 120));
+          const summary = namedCases.length
+            ? namedCases.slice(0, 4).map((c) => clipWellFormed(c, 120)).join(' | ')
+            : assertionLines.join(' | ');
+          if (summary || name === 'run_tests') {
+            attemptNum += 1;
+            const editsSummary = pendingEdits.slice(0, 4).join('; ');
+            tabuLines.push(`- Attempt #${attemptNum}: edited ${editsSummary} => FAILED: ${summary || `exit code ${exitCode ?? 1}`}`);
+          }
           pendingEdits.length = 0;
-        } else if (exitCode === 0 && !res?.isError) {
+        } else if ((isVerify && !failed) || (!isVerify && name === 'bash')) {
           pendingEdits.length = 0;
         }
       }
