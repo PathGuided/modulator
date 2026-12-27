@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Closed-loop control",
+  "mechanism": "Append the existing native Pi details.diff text to a successful edit result when at most 2048 bytes. No extra check, model call, action or inference about intent.",
+  "hypothesis": "An actual diff can expose an unexpected Unicode change after a successful edit. Builders can also miss the change, reread anyway or damage correct work.",
+  "trigger": "Native Pi edit success in a text-only tool history after a builder reads two modules and attempts a requested change in each.",
+  "arms": {
+    "stock": "Original Pi content only.",
+    "diff": "Same content plus the compact native details.diff on each eligible success."
+  },
+  "primary": ["stock","diff"],
+  "tasks": ["quota","carrier"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "seed": 735141,
+  "repeats": 1,
+  "settings": "Serial OpenRouter. DeepSeek low via pareto-inference/fp8 (Pareto Inference), Mistral low via mistral/contributor (Mistral). No fallbacks. Temperature 0 and 8192 tokens per response. Two scripted read calls then two scripted edits with Pi 1.10 operations in memory. Continue with native read and edit declarations until finish or final text. No time or turn limit. Three consecutive wholly rejected batches end as I. Abort on routing, infrastructure or budget error.",
+  "budgetUsd": 0.30,
+  "source": "Generated server policy and client workflows. Quota is correct after the script, carrier suffers a native label change outside both edits. No model observations. Same scripted tool inputs and source throughout. Native reference passes and four distinct mutants fail. Guard or alternative editor omitted to isolate feedback.",
+  "outcome": "P iff both files exactly match the required bytes at finish. F for unresolved or new damage. I for malformed termination or the rejection loop. C for length. Record billed turns, reads, edits, tool errors, usage and elapsed time. No candidate code execution.",
+  "decision": "Calibration only. Hold both routes. Require exactly one stock pass and one stock failure, both diff builds passing, no invalid or truncated run before considering a fresh scored screen independently by route.",
+  "limits": "Small generated workflows with one native anomaly deliberately induced and one clean task. Measures recovery from scripted edits, no estimate of behavior during unprompted coding or the natural error rate."
+}
