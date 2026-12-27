@@ -72,17 +72,17 @@
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
       "finding": "Stock edit hook passed 6/10 ($0.0043, local unit green 8/10), matched-trigger dimensional prose passed 9/10 ($0.0053, local unit green 10/10), and Bridgman dimensional seam slice passed 8/10 ($0.0046, local unit green 8/10; gains=2, losses=0).",
-      "next": "Hold slice dose; lightweight dimensional-unit conflict prose trigger matched or exceeded accuracy at lower cost on this endpoint."
+      "next": "Hold slicing because prose passed 9/10 and slicing passed 8/10. Prose cost $0.000584 per pass and slicing cost $0.000576 per pass."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
       "finding": "Stock edit hook passed 1/10 ($0.0012, local unit green 10/10), matched-trigger dimensional prose passed 8/10 ($0.0037, local unit green 9/10), and Bridgman dimensional seam slice passed 7/10 ($0.0027, local unit green 10/10; gains=6, losses=0).",
-      "next": "Hold slice dose; lightweight dimensional-unit conflict prose trigger matched or exceeded accuracy at lower cost on this endpoint."
+      "next": "Hold slicing because prose passed 8/10 and slicing passed 7/10. Prose cost $0.000466 per pass and slicing cost $0.000393 per pass."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
       "finding": "Stock edit hook passed 7/10 ($0.0084, local unit green 9/10), matched-trigger dimensional prose passed 6/10 ($0.0052, local unit green 9/10), and Bridgman dimensional seam slice passed 8/10 ($0.0059, local unit green 9/10; gains=1, losses=0).",
-      "next": "Keep under observation; positive/neutral signal did not clear the >=2 net-gain advancement threshold over active control."
+      "next": "Hold slicing because it missed the criteria against stock (net gains, distinct improved tasks). The valid gain count was 1, with 0 losses."
     }
   }
 }

@@ -385,13 +385,12 @@ function readBoundedCheckoutLines(root, targetPath) {
   }
 }
 
-/** Build a compact 6-line numbered disk excerpt around `centerLine` for review finding delivery. */
-export function formatDiskAnchor(root, filePath, centerLine, windowLines = DISK_ANCHOR_WINDOW_LINES) {
-  if (!root || typeof filePath !== 'string' || !Number.isSafeInteger(centerLine) || centerLine < 1) return '';
+function readDiskAnchor(root, filePath, centerLine, windowLines = DISK_ANCHOR_WINDOW_LINES) {
+  if (!root || typeof filePath !== 'string' || !Number.isSafeInteger(centerLine) || centerLine < 1) return null;
   const cleanPath = filePath.trim().replace(/^\.\//, '');
-  if (!cleanPath || isAbsolute(cleanPath)) return '';
+  if (!cleanPath || isAbsolute(cleanPath)) return null;
   const loaded = readBoundedCheckoutLines(root, cleanPath);
-  if (!loaded || loaded.lines.length === 0) return '';
+  if (!loaded || loaded.lines.length === 0) return null;
   const { relPath, lines } = loaded;
   const half = Math.floor(windowLines / 2);
   const start = Math.max(1, Math.min(lines.length, centerLine) - half);
@@ -400,32 +399,65 @@ export function formatDiskAnchor(root, filePath, centerLine, windowLines = DISK_
   for (let ln = start; ln <= end; ln += 1) {
     body.push(`${String(ln).padStart(3)}: ${lines[ln - 1]}`);
   }
+  return { relPath, start, end, centerLine, body };
+}
+
+function anchorText({ relPath, start, end, body }) {
   return `${relPath}:L${start}..L${end}\n${body.join('\n')}`;
+}
+
+/** Build a compact 6-line numbered disk excerpt around `centerLine` for review finding delivery. */
+export function formatDiskAnchor(root, filePath, centerLine, windowLines = DISK_ANCHOR_WINDOW_LINES) {
+  const anchor = readDiskAnchor(root, filePath, centerLine, windowLines);
+  return anchor ? anchorText(anchor) : '';
+}
+
+// A prefix cut can spend the entire share on neighbors before the cited line.
+// Narrow the excerpt only when that recovers the complete line within the same share.
+function clipDiskAnchor(text, room, { relPath, start, end, centerLine, body }) {
+  const clipped = clipText(text, room);
+  if (text.length <= room || centerLine <= start || centerLine > end) return clipped;
+  const lines = body.map(quoteLines);
+  const after = lines.slice(centerLine - start + 1);
+  const throughLine = text.length - total(after) - after.length;
+  if (throughLine <= room - CUT_MARK.length) return clipped;
+
+  // Keep the nearest neighbors first. Never infer line numbers from untrusted text.
+  for (let radius = Math.max(end - centerLine, centerLine - start) - 1; radius >= 0; radius--) {
+    const first = Math.max(start, centerLine - radius);
+    const last = Math.min(end, centerLine + radius);
+    const label = quoteLines(`Current Disk Anchor: ${relPath}:L${first}..L${last}${CUT_MARK}`);
+    const focused = [label, ...lines.slice(first - start, last - start + 1)].join('\n');
+    if (focused.length <= room) return focused;
+  }
+  return clipped;
 }
 
 /** Every finding with its number, and what the reviewer gave to reproduce and correct it. */
 function describeFindingsInFull(findings, cwd = null) {
   const texts = findings.map(f => {
-    const anchor = cwd && f.path && Number.isSafeInteger(f.line)
-      ? formatDiskAnchor(cwd, f.path, f.line)
-      : '';
-    return [
+    const anchor = readDiskAnchor(cwd, f.path, f.line);
+    const parts = [
       oneLine(f.summary),
       ...[
         ['Evidence', f.evidence],
         ['Harm', f.harm],
         ['Suggested correction', f.correction],
         ['Detail', f.detail],
-        ['Current Disk Anchor', anchor],
       ]
         .filter(([, text]) => text)
         .map(([label, text]) => quoteLines(`${label}: ${text}`)),
     ];
+    if (anchor) parts.push(quoteLines(`Current Disk Anchor: ${anchorText(anchor)}`));
+    return { parts, anchor };
   });
-  const rooms = shareRoom(texts.map(parts => Math.min(total(parts), MAX_FINDING_CHARS)), MAX_FINDINGS_CHARS);
-  return texts.map((parts, i) => {
+  const rooms = shareRoom(texts.map(({ parts }) => Math.min(total(parts), MAX_FINDING_CHARS)), MAX_FINDINGS_CHARS);
+  return texts.map(({ parts, anchor }, i) => {
     const shares = shareRoom(parts.map(part => part.length), rooms[i]);
-    return findingHeading(findings[i], i + 1) + parts.map((part, j) => clipText(part, shares[j])).join('\n');
+    const visible = parts.map((part, j) => anchor && j === parts.length - 1
+      ? clipDiskAnchor(part, shares[j], anchor)
+      : clipText(part, shares[j]));
+    return findingHeading(findings[i], i + 1) + visible.join('\n');
   });
 }
 

@@ -109,9 +109,11 @@ for (const model of plan.models) {
         ? 'Graduate $0-LLM Bridgman dimensional-unit seam slicer into post-edit/write onToolResult in src/adapters/pi/pi-hooks.mjs:1596-1680 for this endpoint.'
         : decision === 'retire'
           ? 'Do not enable dimensional-unit seam slicing on this endpoint.'
-          : prosePasses >= slicePasses && prosePasses > stockPasses
-            ? 'Hold slice dose; lightweight dimensional-unit conflict prose trigger matched or exceeded accuracy at lower cost on this endpoint.'
-            : 'Keep under observation; positive/neutral signal did not clear the >=2 net-gain advancement threshold over active control.',
+          : assess.status !== 'promising'
+            ? `Hold slicing because it missed the criteria against stock (${assess.reasons.join(', ')}). The valid gain count was ${assess.validGains}, with ${assess.losses} losses.`
+            : prosePasses > slicePasses
+              ? `Hold slicing because prose passed ${prosePasses}/${plan.tasks.length} and slicing passed ${slicePasses}/${plan.tasks.length}. Prose cost $${proseCpp.toFixed(6)} per pass and slicing cost $${sliceCpp.toFixed(6)} per pass.`
+              : 'Hold slicing because it tied prose on passes without the required cost-per-pass reduction.',
   };
 }
 

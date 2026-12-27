@@ -108,10 +108,10 @@ for (const model of plan.models) {
 
   byModel[model] = {
     decision,
-    finding: `Shipped regex escalate-advisory passed ${shippedPasses}/10 ($${shippedScore.usd.toFixed(4)}; ${subStats('shipped-regex-escalate-advisory-refusal')}), no-advisory-escalation passed ${noEscPasses}/10 ($${noEscScore.usd.toFixed(4)}; ${subStats('no-advisory-escalation')}), and entailed dual-anchor advisory promotion passed ${dualPasses}/10 ($${dualScore.usd.toFixed(4)}; ${subStats('entailed-dual-anchor-advisory-promotion')}; gains=${assess.validGains}, losses=${assess.losses}).`,
+    finding: `The synthetic regex reassessment control passed ${shippedPasses}/10 ($${shippedScore.usd.toFixed(4)}; ${subStats('shipped-regex-escalate-advisory-refusal')}), no-advisory-escalation passed ${noEscPasses}/10 ($${noEscScore.usd.toFixed(4)}; ${subStats('no-advisory-escalation')}), and entailed dual-anchor advisory promotion passed ${dualPasses}/10 ($${dualScore.usd.toFixed(4)}; ${subStats('entailed-dual-anchor-advisory-promotion')}; gains=${assess.validGains}, losses=${assess.losses}).`,
     next:
       decision === 'advance'
-        ? 'Replace regex-only defect_marked_advisory refusal turns in packs/universal/pack.json:599-625, src/detectors/universal-review.mjs:219-240, and src/review-gates.mjs:276-290 with $0-LLM dual-anchor source + specification entailment promotion.'
+        ? 'Advance to a comparison against the shipped one-refusal flow for this endpoint before changing the production gate.'
         : decision === 'retire'
           ? 'Do not enable dual-anchor advisory promotion on this endpoint.'
           : 'Keep under observation pending broader specification styles.',
@@ -133,10 +133,10 @@ const finalResult = {
   planHash,
   date: obsDoc.date || new Date().toISOString().slice(0, 10),
   scores,
-  finding: `Across 30 paired 14-file review-escalation + repair episodes per arm (90 episodes, $${totalUsd.toFixed(4)} total), shipped-regex-escalate-advisory-refusal passed ${totalShipped}/30, no-advisory-escalation passed ${totalNoEsc}/30, and entailed-dual-anchor-advisory-promotion passed ${totalDual}/30 (${advances} advance, ${3 - advances - retires} hold, ${retires} retire).`,
+  finding: `Across 30 paired 14-file review-escalation + repair episodes per arm (90 episodes, $${totalUsd.toFixed(4)} total), the synthetic regex reassessment control passed ${totalShipped}/30, no-advisory-escalation passed ${totalNoEsc}/30, and entailed-dual-anchor-advisory-promotion passed ${totalDual}/30 (${advances} advance, ${3 - advances - retires} hold, ${retires} retire).`,
   next:
     advances > 0
-      ? 'Graduate $0-LLM Neyman-Pearson dual-anchor (verified checkout source locus + <specification> clause entailment) advisory promotion into src/detectors/universal-review.mjs and src/review-gates.mjs.'
+      ? 'Compare dual-anchor advisory promotion with the shipped one-refusal flow and validate source-anchor provenance before production adoption.'
       : retires === plan.models.length
         ? 'Retire dual-anchor advisory promotion across the tested cohort.'
         : 'Hold production graduation pending additional validation.',
