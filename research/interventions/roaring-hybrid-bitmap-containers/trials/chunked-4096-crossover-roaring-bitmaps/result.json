@@ -1,0 +1,88 @@
+{
+  "planHash": "7fc118da3d6724b4ac05f7fad215b92b9c1c57f06a6bba4dc60d42c26aae91a3",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0073784555000000005,
+      "elapsedMs": 190578
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "compressed-chunk-bitmap-advice",
+      "marks": "FFPFFFFFFF",
+      "usd": 0.0063600415,
+      "elapsedMs": 162304
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "lemire-roaring-chunk-containers",
+      "marks": "PFPFFPFFPP",
+      "usd": 0.0062581655,
+      "elapsedMs": 158128
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFPFFFFF",
+      "usd": 0.008710800732,
+      "elapsedMs": 276517
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "compressed-chunk-bitmap-advice",
+      "marks": "PFPFPPPPFP",
+      "usd": 0.008263914732,
+      "elapsedMs": 238183
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lemire-roaring-chunk-containers",
+      "marks": "FPFFPFPPFF",
+      "usd": 0.009344346731999999,
+      "elapsedMs": 271891
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PCPPFCPPPP",
+      "usd": 0.029038434000000002,
+      "elapsedMs": 787978
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "compressed-chunk-bitmap-advice",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.024174834,
+      "elapsedMs": 638864
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "lemire-roaring-chunk-containers",
+      "marks": "PPPPPFPFPP",
+      "usd": 0.020597094,
+      "elapsedMs": 546858
+    }
+  ],
+  "finding": "Across 90 paired builds ($0.1201 total spend), both chunked-bitmap arms more than doubled unguided direct accuracy from 8/30 (26.7%, $0.04513, 2 cutoffs) to 17/30 (56.7%, 0 cutoffs) with a sharp model-capacity split between the 29-word 1-sentence micro-cue (compressed-chunk-bitmap-advice, $0.03880) and the 185-word 4-rule invariant (lemire-roaring-chunk-containers, $0.03620, -19.8% spend vs direct): on zero-CoT tencent/hy4.1-flash, full lemire-roaring-chunk-containers beat both direct (0/10 -> 5/10, +5/-0, 95% CI [+12.3%, +87.7%]) and 1-sentence advice (1/10 -> 5/10, +4/-0) while hitting 10/10 on Gate 1 and 10/10 on Gate 2, whereas on deepseek/deepseek-v4.1-flash-1214 (1/10 -> 7/10 advice vs 4/10 roaring) and mistralai/mistral-5-nano (7/10 -> 9/10 advice vs 8/10 roaring) the 29-word 16-bit partition micro-cue unlocked the entire Roaring container architecture without triggering binary-op bitset-to-array demotion omissions.",
+  "next": "Hold across all three endpoints: on tencent/hy4.1-flash (0/10 -> 5/10, controlCost=null on 0-pass baseline) add a 1-line binary-op peer-chunk accessor note to cure private-closure other.chunks undefined throws; on deepseek/deepseek-v4.1-flash-1214 and mistralai/mistral-5-nano prefer the 29-word 16-bit partition micro-cue (16/20 = 80%) or explicitly require routing bitset-op-bitset binary results through normalizeChunk.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Jumps from 0/10 on direct ($0.00738) and 1/10 on 1-sentence advice ($0.00636) to 5/10 (+5 valid gains, 0 losses vs direct, 95% CI [+12.3%, +87.7%]; +4 gains, 0 losses vs advice; 10/10 on Gate 1 and 10/10 on Gate 2) while cutting spend by 15.2% ($0.00626) and latency by 17.0%; held solely because 0/10 baseline leaves controlCost undefined and remaining 5 failures threw on private closure other.chunks access in binary ops.",
+      "next": "Hold pending a follow-up adding peer-instance chunk accessor guidance for closure factories on tencent/hy4.1-flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Improves over direct from 1/10 to 4/10 (+3 valid gains, 0 losses, 0.27x cost/pass, 10/10 on Gate 1 and 10/10 on Gate 2), but trails the 29-word 1-sentence compressed-chunk-bitmap-advice active control (7/10 at $0.00826) because 6/10 roaring builds returned raw makeBitsetChunk(bits, card) inside bitset-op-bitset binary operations without demoting card <= 4096 to Uint16Array.",
+      "next": "Hold lemire-roaring-chunk-containers on deepseek/deepseek-v4.1-flash-1214 in favor of testing the 29-word micro-cue plus explicit binary-op demotion."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Lifts direct from 7/10 (2 cutoffs, $0.02904, 78.8s mean) to 8/10 (0 cutoffs, $0.02060 [-29.1% spend, 0.62x cost/pass], 54.7s mean [-30.6% latency]), while the 29-word compressed-chunk-bitmap-advice control reached 9/10 (0 cutoffs, $0.02417).",
+      "next": "Hold on mistralai/mistral-5-nano; both 16-bit chunk cues eliminate 32,768-token cutoffs and cut reasoning spend by 17%-29%."
+    }
+  }
+}

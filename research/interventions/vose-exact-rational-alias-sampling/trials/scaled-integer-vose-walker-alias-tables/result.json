@@ -1,0 +1,88 @@
+{
+  "planHash": "0051e0e4f6b9b8b3e46c2d24f5a52802321afee6494296afe0e34eb9fa65b847",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFPPFPPFP",
+      "usd": 0.001470386,
+      "elapsedMs": 57245
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "constant-time-alias-sampling-advice",
+      "marks": "PFFPFFPFFF",
+      "usd": 0.0019470745,
+      "elapsedMs": 74086
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "vose-scaled-integer-conservation",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.0012260525,
+      "elapsedMs": 39834
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.001745119476,
+      "elapsedMs": 51305
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "constant-time-alias-sampling-advice",
+      "marks": "FFFFFPFPFF",
+      "usd": 0.0025073379,
+      "elapsedMs": 76900
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "vose-scaled-integer-conservation",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002243769588,
+      "elapsedMs": 54411
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPFFPFF",
+      "usd": 0.009624306,
+      "elapsedMs": 235161
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "constant-time-alias-sampling-advice",
+      "marks": "PPPPFFFPPF",
+      "usd": 0.015329142,
+      "elapsedMs": 394047
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "vose-scaled-integer-conservation",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005155362,
+      "elapsedMs": 122936
+    }
+  ],
+  "finding": "Unanimous 3-for-3 ADVANCE across all three pinned endpoints with ZERO regressions across all 30 pairs (13/30 = 43.3% direct vs 11/30 = 36.7% advice vs 29/30 = 96.7% vose-scaled-integer-conservation, +16 valid gains / 0 losses, 0/90 cutoffs, $0.0412 total spend): Scaled-Integer BigInt Vose (s_i = BigInt(w_i) * BigInt(K)) with explicit egress projection reduced Float64 1:10^12 skew drift from 17/30 (direct) and 17/30 (advice) to 1/30 while cutting total arm spend by 32.8% below direct ($0.01284 -> $0.00863) and 56.4% below advice ($0.01978 -> $0.00863).",
+  "next": "Advance vose-scaled-integer-conservation across tencent/hy4.1-flash (6/10 -> 9/10, 0.56x cost/pass), deepseek/deepseek-v4.1-flash-1214 (1/10 -> 10/10, 0.13x cost/pass), and mistralai/mistral-5-nano (6/10 -> 10/10, 0.32x cost/pass) for O(1) discrete categorical sampling and weighted load-balancing alias tables.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 6/10 (direct) and 3/10 (advice, where prose warning halved accuracy) to 9/10 (+3 valid gains, 0 losses vs direct; +6 gains, 0 losses vs advice) while cutting total spend by 16.6% ($0.00147 -> $0.00123, 0.56x cost/pass) and latency by 30.4% (5.72s -> 3.98s).",
+      "next": "Ship vose-scaled-integer-conservation for discrete weighted sampling and O(1) alias routers on tencent/hy4.1-flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Jumps from 1/10 on direct (9/10 float_skew_conservation_drift) and 2/10 on advice (8/10 float_skew_conservation_drift) to 10/10 (100%, +9 valid gains, 0 losses, 95% CI [+67.4%, +100%]) at 0.13x cost/pass ($0.001745 -> $0.000224).",
+      "next": "Ship vose-scaled-integer-conservation for discrete weighted sampling and O(1) alias routers on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 6/10 on direct ($0.00962) and 6/10 on advice ($0.01533) to 10/10 (100%, +4 valid gains, 0 losses) while slashing spend by 46.4% vs direct and 66.4% vs advice ($0.00516, 0.32x cost/pass) and cutting latency by 47.7% (23.52s -> 12.29s).",
+      "next": "Ship vose-scaled-integer-conservation for discrete weighted sampling and O(1) alias routers on mistralai/mistral-5-nano."
+    }
+  }
+}
