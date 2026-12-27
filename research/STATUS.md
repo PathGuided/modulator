@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **381** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 180 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **382** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 181 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 158 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **563** | 122 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **564** | 123 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (180)
+## Advancing / Showing Promise (181)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -198,6 +198,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
 | [transcript-binding](interventions/transcript-binding/README.md) | offline | 1 (1/0/0) | bash: advance | 2026-12-27 | On 15 scripted Bash histories, removing export early preserved shell behavior in 8. |
 | [unseen-writes](interventions/unseen-writes/README.md) | offline | 2 (1/1/0) | deterministic: advance + hold | 2026-12-27 | Recognizing a full read beside harness status corrected two false refusals but allowed one destructive overwrite. |
+| [witness-inputs](interventions/witness-inputs/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | The combination preserved all 24 batches and reduced the median paired time for three probes by 26.7% relative to stock and 16.7% relative to narrowe… |
 | [witness-replica](interventions/witness-replica/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | Three-check batches in a linked checkout retained all expected outcomes across 16/16 per arm. |
 | [witness-revalidate](interventions/witness-revalidate/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Selective replay matched every final failure set, improving from 6/16 to 16/16. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
