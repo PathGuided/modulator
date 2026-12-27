@@ -76,6 +76,13 @@ It fails four other comparisons but passes the exact probe, so the question
 counts as extra. Two iterator implementations evaded the loop grammar.
 Two further misses moved only one example or none.
 
+Across all 14 histories, 12 of the 34 mismatches were excesses on the
+scored probe. The other 22 all occurred on split inputs, including 10
+on sparse inputs with nonmatching records. No unsplit or unlimited
+comparison failed. The scorecard's `additionalMismatches` gives these
+counts by history. Sparse and unlimited counts overlap the split and
+unsplit categories.
+
 The [14 scripted histories](fixtures.mjs) share eight operations. Results
 depend on which migrations were included. Each history has a real Git
 change with four files. The runner snapshots the change and builds the

@@ -5,7 +5,7 @@ import { assignments, score } from '../../trials/paired.mjs';
 import { summarize } from '../../trials/registry.mjs';
 import { cases } from './fixtures.mjs';
 import { arms } from './policy.mjs';
-import { replay } from './replay.mjs';
+import { replay, violations } from './replay.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url));
 const plan = JSON.parse(read('trials/partitions/plan.json'));
@@ -18,6 +18,20 @@ assert.deepEqual(plan.tasks, Object.keys(cases));
 assert.deepEqual(arms, Object.keys(plan.arms));
 assert.equal(new Set(Object.values(cases).map(([op]) => op)).size, 8);
 
+function additionalMismatches([operation, , , , scope], { excess, mismatches }) {
+  // In the registered oracle, input 1 split into two parts is the scored
+  // probe. Inputs 2 and 3 contain nonmatches, and cap 0 means unlimited.
+  const other = violations(operation, scope === 'page').filter(([input, parts, cap]) =>
+    !(input === 1 && parts === 2 && excess.includes(cap)));
+  assert.equal(other.length + excess.length, mismatches);
+  return {
+    split: other.filter(([, parts]) => parts > 1).length,
+    unsplit: other.filter(([, parts]) => parts === 1).length,
+    unlimited: other.filter(([, , cap]) => cap === 0).length,
+    sparse: other.filter(([input]) => input === 2 || input === 3).length,
+  };
+}
+
 function collect() {
   const rows = {};
   for (const task of new Set(jobs.map(job => job.task))) rows[task] = replay(cases[task]);
@@ -29,6 +43,8 @@ function collect() {
   const report = score(plan, { planHash, outcomes, date: '2026-12-27' });
   report.excess = plan.tasks.map(task => rows[task].excess);
   report.mismatches = plan.tasks.map(task => rows[task].mismatches);
+  report.additionalMismatches = Object.fromEntries(plan.tasks.map(task =>
+    [task, additionalMismatches(cases[task], rows[task])]));
   for (const row of report.scores) row.bytes = plan.tasks.map(task => rows[task].bytes[row.arm]);
   return report;
 }
