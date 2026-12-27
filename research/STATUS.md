@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **404** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **405** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 187 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 172 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 173 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **586** | 142 offline · 195 decision · 218 build · 0 holdout · 31 notes |
+| **Total logged trials** | **587** | 143 offline · 195 decision · 218 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.49** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (187)
@@ -222,7 +222,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (172)
+## Held / Mixed / Needs Follow-Up (173)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -361,6 +361,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [buildinfo](interventions/buildinfo/README.md) | offline | 1 (0/1/0) | ts5: hold; ts7: hold | 2026-12-27 | On the same 24 transitions in both compiler versions, combining file metadata and direct sibling names scored 14 against 10 for stock. |
 | [caller-checkpoint](interventions/caller-checkpoint/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Immediate and deferred call filters each matched 10/14 decisions. |
 | [capacity-clock](interventions/capacity-clock/README.md) | offline | 2 (0/1/1) | prices-deepseek: retire; prices-ember: retire; prices-mistral: hold/retire; prices-tencent: retire | 2026-12-27 | Numbered hits can be the only copy of a later edit. |
+| [check-handover](interventions/check-handover/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | On 14 paired projects the TypeScript input cue matched 13, Git patch matching 10, trusting the prior pass 4 and always rechecking 0. |
 | [check-overlap](interventions/check-overlap/README.md) | offline | 1 (0/1/0) | pi: hold | 2026-12-27 | Six unforced batches all tested the final service. |
 | [compacted-repair-evidence](interventions/compacted-repair-evidence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | The same grep miss can discredit a correct edit or consume the slot needed for an actual failing assertion. |
 | [compaction-read-freshness](interventions/compaction-read-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Stock retained obsolete guard excerpts in 7 of 12 stress traces, including two limits after a second compaction and full reread. |

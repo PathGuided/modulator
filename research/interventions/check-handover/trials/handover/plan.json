@@ -1,0 +1,26 @@
+{
+  "id": "handover",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Shift handover and outstanding actions",
+  "mechanism": "Flag a mismatch between the input digest of a prior successful TypeScript check and the stack's new opening observation.",
+  "trigger": "First resumed build request with active typescript-node stack and a previous passing claim for ./node_modules/.bin/tsc --noEmit. Use no later events.",
+  "hypothesis": "Input matching catches outdated checks and avoids extra compiler runs for unrelated changes better than whole Git patch matching. Ignored inputs could invalidate both signals.",
+  "arms": {
+    "stock": "Honor the old successful claim, immediately attempt finish.",
+    "always": "Generic recheck on resume.",
+    "patch": "Request a check on missing saved proof or different Git diff digest.",
+    "stack": "Request a check on missing saved proof or different TypeScript input digest."
+  },
+  "primary": ["stock", "stack"],
+  "tasks": ["relay-delay", "preview-density", "queue-envelope", "cache-lifetime", "upload-timing", "regional-copy", "print-receipt", "audit-source", "shortcut-policy", "shard-range", "cold-storage", "catalog-tags", "warehouse-contact", "billing-result"],
+  "models": ["offline/deterministic"],
+  "seed": 270911,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9, trusted TypeScript 5.9.3, real Git and active runSession at 2a1baeaa. Fixed actions, no model, time or turn cap. Keep the native 120 second guard on individual fixed shell calls. Stop on setup error, missing initial pass, divergent message pair or unexpected refusal. Share both observed outcomes across arms in a project.",
+  "source": "All 14 projects after the two disjoint calibration projects in typecheck-repairs. Compare an unchanged resumption against a changed resumption per cases.mjs with identical visible history. One message-only recovery removes saved events. Exclude countdown interventions because ordinary builds have no turn limit.",
+  "outcome": "P for the project only when both first-action choices exactly match the need for a check. Require a check when the control finish is refused by the TypeScript rule or independent tsc fails. Otherwise it is redundant. Also count misses on compiler failures, premature finishes, redundant checks, cues and cue bytes.",
+  "decision": "Advance to behavior testing only if stack gains at least four pairs over stock and two over patch, misses no required check and has no stock losses. Retire if it gains nothing over stock or misses a compiler failure caught by patch. Otherwise hold.",
+  "limits": "Scripted followers, selected healthy and changed TypeScript projects, no natural incidence or behavior estimate. A verified host digest does not prove compiler coverage."
+}
