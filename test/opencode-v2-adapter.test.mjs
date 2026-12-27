@@ -284,6 +284,19 @@ test('OpenCode 2.x: lines go to the terminal UI part only, and not in silent mod
   assert.deepEqual(silent.lines, []);
 });
 
+test('OpenCode 2.x: a build whose check cannot run is told that nothing checked it', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  writeFileSync(join(files.repo, 'package.json'), '{}'); // Neither installs nor lists a compiler.
+  const host = await startPlugin(t, files, { role: 'chat' });
+  await host.command('modulator-build', 'x');
+  await host.step();
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('write', { path: 'a.ts', content: '' });
+  host.lines.length = 0;
+  assert.equal(await host.idle(), undefined);
+  assert.deepEqual(host.lines.map(({ text }) => /finish not checked/.test(text)), [true]);
+});
+
 test('OpenCode 2.x: a session without the build command is told once that the checks are off', async (t) => {
   const files = makeTypeScriptRepo(t);
   const host = await startPlugin(t, files, { role: 'chat' });

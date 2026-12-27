@@ -974,10 +974,11 @@ export function createOpenCodeHookController({
   async function evaluateAndDeliver(st, event, deliveryCtx) {
     const decision = engine.evaluate(event);
     const outcomes = await adapter.applyDecision(decision, event, deliveryCtx);
+    // Also without actions: a finish that nothing holds can still have a check that did not run.
+    if (event.finish_status !== 'accepted') st.activity.decide(event, decision);
     if (outcomes.length > 0) {
       engine.reportDelivery(outcomes);
       onDelivery?.(event, decision.actions, outcomes);
-      if (event.finish_status !== 'accepted') st.activity.decide(event, decision);
       st.activity.report(outcomes);
     }
     return { decision, outcomes };
