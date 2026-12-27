@@ -295,7 +295,7 @@ function sqlDecls(lines) {
     k += words[k + 1] === 'if' ? 4 : 1;
     let name = statement[k]?.t ?? '';
     for (; words[k + 1] === '.'; k += 2) name += `.${statement[k + 2]?.t ?? ''}`;
-    found.push({ kind, ...entry(lines, name, statement[0].line, line) });
+    found.push({ kind, ...entry(lines, name, statement[0].line, line, statement[k]?.line) });
   };
   while (i < text.length) {
     SQL.lastIndex = i;
