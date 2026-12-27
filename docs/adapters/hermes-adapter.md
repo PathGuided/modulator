@@ -55,7 +55,7 @@ Modulator · blocked a search outside the project
 Modulator · finish held: typecheck has not passed since the last edit
 ```
 
-The classic terminal interface prints the lines together at the end of the turn. The lines are notifications, and Hermes does not send them to the model. In a messaging chat the model can read earlier messages, so the plugin shows no lines there. `hermes chat -Q` shows none. Set `notices` to `false`, or `MODULATOR_NOTICES=off`, to hide them. Silent mode has none.
+The classic terminal interface prints the lines together at the end of the turn. `hermes --tui` shows only the last line of a turn, shortened, in its status bar. `/modulator summary` lists what Modulator did in both. The lines are notifications, and Hermes does not send them to the model. In a messaging chat the model can read earlier messages, so the plugin shows no lines there. `hermes chat -Q` shows none. Set `notices` to `false`, or `MODULATOR_NOTICES=off`, to hide them. Silent mode has none.
 
 ## Behavior
 
