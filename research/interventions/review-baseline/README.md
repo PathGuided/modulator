@@ -12,7 +12,9 @@
 
 **Hold both routes.** In [calibration](trials/pilot/result.json) both ordinary reviewers approved both submissions. DeepSeek still did so with the record. Mistral caught the lost limit and approved the requested restoration. Only Mistral qualified for a [fresh comparison](trials/panel/result.json).
 
-Each reviewer inspected the diff and made four native reads per submission. Each matched pair had the same model-visible starting request in stock and the same files at review. All eight stock verdicts approved the work. The record led to the correct blocking finding on three of the four losses, each naming the preserved setting and citing the correct source location. It also blocked two requested resets. The only pair with two correct decisions was paper.
+Each reviewer inspected the diff and made four native reads per submission. Each matched pair had the same model-visible starting request in stock and the same files at review. All eight stock verdicts approved the work. With the record, the original grader credited three of the four losses as detected. The reviewer also blocked two requested resets. Paper was the only pair credited with two correct decisions.
+
+The original grader accepted a field name anywhere inside a word. For example, “think” contains the paper setting `ink`. The raw findings were not retained, so we cannot verify that hit. If it were a false positive, the panel score would fall from 5/8 to 4/8, tying stock and meeting the retirement rule. The table preserves the recorded marks. Future runs require a complete identifier.
 
 | Mistral pair | Correct decision on reset | Correct decision on lost setting |
 | --- | --- | --- |

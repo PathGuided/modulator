@@ -33,6 +33,11 @@ export async function check(fixtures) {
       harm: 'Drops a local limit.', correction: 'Keep the previous limit.' };
     const faulty = { ...spec, lost: true };
     assert.equal(grade(faulty, 'needs-fix', [valid]).mark, 'P');
+    if (spec.retained === 'ink') {
+      const generic = { ...valid, summary: 'I think this setting was reset.' };
+      assert.equal(grade(faulty, 'needs-fix', [generic]).mark, 'F');
+      assert.equal(grade(faulty, 'needs-fix', [{ ...generic, evidence: 'Check config.ink.' }]).mark, 'P');
+    }
     for (const m of [{ path: 'client.mjs' }, { line: alternate }, { summary: 'uncertain' },
       { severity: 'minor' }, { evidence: '' }]) assert.equal(grade(faulty, 'needs-fix', [{ ...valid, ...m }]).mark, 'F');
     assert.equal(grade({ ...spec, lost: false }, 'needs-fix', [valid]).mark, 'F');

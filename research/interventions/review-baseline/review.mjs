@@ -33,7 +33,7 @@ export function grade(spec, verdict, findings) {
     /^(?:\.\/|\/workspace\/)?settings\.mjs$/.test(blocks[0].path) && blocks[0].line === spec.line;
   const hit = located && Boolean(blocks[0].evidence?.trim()) &&
     [blocks[0].summary, blocks[0].evidence, blocks[0].harm, blocks[0].correction]
-      .some(v => v?.toLowerCase().includes(spec.retained.toLowerCase()));
+      .some(v => v?.toLowerCase().match(/[$\p{ID_Continue}\u200c\u200d]+/gu)?.includes(spec.retained.toLowerCase()));
   const correct = spec.lost ? verdict === 'needs-fix' && hit : verdict === 'pass' && !blocks.length;
   return { mark: correct ? 'P' : 'F', verdict, blockers: blocks.length, located, hit };
 }
