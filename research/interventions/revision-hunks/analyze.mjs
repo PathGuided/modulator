@@ -75,3 +75,12 @@ const decision = hunks <= good.stock ? 'retire' :
 console.error('Decision', decision);
 if (fresh) console.log(JSON.stringify({ ...result, decision }, null, 2));
 else assert.equal(decision, result.decision);
+
+// Sensitivity analysis after scoring. Perfect knowledge of read completeness
+// is available only to the experiment. Leave all registered decisions intact.
+for (const { arm, asked } of result.scores) {
+  const corrected = [...asked].map((b, i) => result.exact[i] === '1' ? b : '0');
+  const invalid = tasks.filter((_, i) => asked[i] !== corrected[i]);
+  console.error(arm, 'exact reads only', corrected.filter((b, i) => b === result.lost[i]).length,
+    'correct, suppressed', invalid);
+}

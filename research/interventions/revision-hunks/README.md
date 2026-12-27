@@ -51,3 +51,82 @@ rules before considering a builder study.
 The [prospective screen](trials/changelogs/plan.json) evaluates whether
 the host should intervene on the first write. It measures neither patch
 acceptance after a refusal nor the probability of seeing a stale write.
+
+## Results
+
+**Hold.** Matching changes tied the simpler returning-line check. It
+protected two more updates and interrupted two more deliberate rollbacks.
+Neither the [plan](trials/changelogs/plan.json) nor the
+[recorded outcome](trials/changelogs/result.json) depends on model calls.
+
+| First-write policy | Correct of 28 | Useful stops | Unnecessary stops | Missed updates |
+| --- | ---: | ---: | ---: | ---: |
+| Stock | 16 | 0 | 0 | 12 |
+| Any change | 11 | 7 | 12 | 5 |
+| Returning line | 19 | 4 | 1 | 8 |
+| Restored multiplicity | 17 | 7 | 6 | 5 |
+| Matching changes | 19 | 6 | 3 | 6 |
+
+All six stale proposals with the full prior text in the conversation
+were caught by matching changes. Three requests explicitly authorized
+the same restoration. The detector stopped them too. It never interrupted
+an integrated update or an authorized annotation. Repeated lines can
+align in more than one way. A new edit adjacent to the restoration can
+also change the span enough to defeat exact matching.
+
+### A full read request does not guarantee full text
+
+Four cases requested a three-line excerpt. All active policies abstained.
+Another six requests specified no range yet did not return the full text.
+The two older cachetools files measured 21,021 and 20,093 bytes. Both
+cross the [offload threshold](../../../packs/universal/pack.json#L165-L183).
+A separate read trace showed 38-line storage references. The newer
+change also crossed our 1,024-line cap on current text.
+
+On `cache-2-stale`, three alternatives treated the preview as the old
+file and earned a hit. As an exploratory sensitivity check, suppress any
+decision where the read text differed from the actual original. Scores
+in table order become 16, 10, 18, 16 and 19. This is an oracle available
+to the study only. The registered result stands. Before any further
+trial, require evidence of complete delivery, preserve path checks and
+distinguish an approved restoration from a lost update. Never reopen a
+storage path supplied by a saved conversation.
+
+## Evidence and reproduction
+
+Use the last two changelog edits at the following development snapshots.
+The [sources](history.mjs) pin each commit and its first parent.
+The 28 scenarios share eight changes. They are dependent observations.
+
+- [cachetools](https://github.com/tkem/cachetools/commits/e1d6511a04d61a819c61691965b5bbdc7511418c/CHANGELOG.rst)
+- [walkdir](https://github.com/BurntSushi/walkdir/commits/b060d3a17dc1cae51281120a711aa24c55487899/CHANGELOG.md)
+- [semver](https://github.com/Masterminds/semver/commits/dd2b995c61c39ddd668b23ac919b04d607be35ab/CHANGELOG.md)
+- [dacite](https://github.com/konradhalas/dacite/commits/04e1b80901bfe63d20eb22096737ed412266675f/CHANGELOG.md)
+
+A scripted active session reads a companion checklist and changelog,
+then stops after one turn. Replace the changelog in the checkout with
+the next revision without moving HEAD. Resume for one native write.
+Single-turn limits isolate the interruption and the first action. Every
+policy sees the same inputs before the stock write. The grader compares
+actual output to the authorized bytes and checks that the companion
+file stayed unchanged. A partial read is paired with a scripted stale
+proposal even though the transcript alone could not supply its full
+text. The marked case intentionally annotates a new line. The rollback
+case has the same proposed bytes as the ordinary stale case.
+
+Two unrelated pilot texts gave 1/2 for stock. The pilot exercised both
+blocking and allowing a real Pi write. A separate clean reference passed
+and three mutations failed. No reviewed project code ran. All policies
+cost $0 and $0 per correct decision, with no provider latency or cutoffs.
+
+From the repository root, use Node 24, Git, the installed Pi file tools
+and disposable temporary storage. The first two commands need no network.
+The full replay uses `gh api` for 16 public texts and checks their digests
+and all decisions against the saved result.
+
+```sh
+study=research/interventions/revision-hunks
+node "$study/check.mjs"
+node "$study/analyze.mjs"
+node "$study/analyze.mjs" --replay
+```
