@@ -68,6 +68,7 @@ import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.
 import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
 import { buildHttpRouteContractNote } from './http-route-guard.mjs';
 import { buildPubSubContractNote } from './pubsub-guard.mjs';
+import { buildRetrySideEffectNote } from './retry-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -580,6 +581,10 @@ export function createPiHookController({
   const pubsubKeysSeen = new Set();
   let pubsubDeliveries = 0;
 
+  // $0-LLM Helland retry side-effect amplification guard state (universal in active build mode).
+  const retryGuardKeysSeen = new Set();
+  let retryGuardDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -896,6 +901,8 @@ export function createPiHookController({
     httpRouteDeliveries = 0;
     pubsubKeysSeen.clear();
     pubsubDeliveries = 0;
+    retryGuardKeysSeen.clear();
+    retryGuardDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1303,8 +1310,9 @@ export function createPiHookController({
     const jsonWireEnabled = process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0';
     const httpRouteEnabled = process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0';
     const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
+    const retryGuardEnabled = process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1690,6 +1698,14 @@ export function createPiHookController({
               allNotes.push(pubHit.text);
             }
           }
+          if (process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0' && retryGuardDeliveries < 4) {
+            const retryHit = buildRetrySideEffectNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (retryHit && !retryGuardKeysSeen.has(retryHit.key)) {
+              retryGuardKeysSeen.add(retryHit.key);
+              retryGuardDeliveries += 1;
+              allNotes.push(retryHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1708,6 +1724,14 @@ export function createPiHookController({
               pubsubKeysSeen.add(pubHit.key);
               pubsubDeliveries += 1;
               allNotes.push(pubHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0' && retryGuardDeliveries < 4) {
+            const retryHit = buildRetrySideEffectNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (retryHit && !retryGuardKeysSeen.has(retryHit.key)) {
+              retryGuardKeysSeen.add(retryHit.key);
+              retryGuardDeliveries += 1;
+              allNotes.push(retryHit.text);
             }
           }
         }
