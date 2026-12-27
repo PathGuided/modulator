@@ -301,36 +301,145 @@ export function compactOutput(payload = {}, params = {}) {
       if (keep(item.idx, true)) keepCascadeNote(item.idx, item.cascadeNote);
     }
   }
-  const parsed = rankedCompiler?.parsedIndices;
-  const primaryDiagnostics = [];
-  const appStackFrames = [];
-  const internalStackFrames = [];
-  let failureContextBudget = 0;
-  for (let i = 0; i < originalLines; i++) {
-    if (parsed?.has(i)) continue;
-    const line = lines[i];
-    if (RE_PASS_RESET.test(line)) {
-      failureContextBudget = 0;
+const RE_SYNDROME_FAIL_START = /^\s*(?:not ok\b|✖\s|✗\s|FAIL\s)/i;
+const RE_SYNDROME_PASS_LINE = /^\s*(?:ok\s+\d+\s+-|✔\s|✓\s|PASS\s)/;
+const RE_SYNDROME_ERR_CLASS = /^\s*([A-Za-z]*Error(?:\s*\[[^\]]+\])?)\s*:(.*)$/;
+const RE_SYNDROME_VAL_LINE = /^\s*(?:expected|actual|received|left|right|lhs|rhs|got|want)\s*:\s*\S/i;
+
+function normalizeSyndromeTemplate(str) {
+  return String(str || '')
+    .replace(/\b0x[0-9a-f]+\b/gi, '0xHEX')
+    .replace(/-?\b\d+(?:\.\d+)?\b/g, 'N')
+    .replace(/['"][^'"]{1,24}['"]/g, '"S"')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+function extractSyndromeLocation(frameLine) {
+  const m = /(?:file:\/\/\/[^\s)]*?\/|[( ])((?:src|tests|test|lib|packages|apps)\/[^\s):]+:\d+)(?::\d+)?/.exec(frameLine);
+  return m ? m[1] : frameLine.trim().slice(0, 70);
+}
+
+function clusterRuntimeFailureSyndromes(lines) {
+  const blocks = [];
+  let cur = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const ln = lines[i];
+    if (RE_SYNDROME_PASS_LINE.test(ln)) {
+      if (cur) {
+        blocks.push(cur);
+        cur = null;
+      }
       continue;
     }
-    if (RE_ERROR_LINE.test(line)) {
-      if (RE_STACK_FRAME.test(line)) {
-        (RE_INTERNAL_STACK.test(line) ? internalStackFrames : appStackFrames).push(i);
-      } else {
-        primaryDiagnostics.push(i);
-        failureContextBudget = 14;
-      }
-    } else if (failureContextBudget > 0) {
-      failureContextBudget--;
-      if (line.length <= 200 && RE_ASSERTION_VALUE.test(line)) {
-        primaryDiagnostics.push(i);
+    if (RE_SYNDROME_FAIL_START.test(ln)) {
+      if (cur) blocks.push(cur);
+      cur = {
+        headerIdx: i,
+        errIdx: -1,
+        valIndices: [],
+        topAppFrameIdx: -1,
+        topTestFrameIdx: -1,
+        errClass: 'FAIL',
+        errTpl: '',
+        appLoc: '',
+      };
+      continue;
+    }
+    if (!cur) continue;
+    const em = RE_SYNDROME_ERR_CLASS.exec(ln);
+    if (em && cur.errIdx === -1) {
+      cur.errIdx = i;
+      cur.errClass = em[1].trim();
+      cur.errTpl = normalizeSyndromeTemplate(em[2]);
+      continue;
+    }
+    if (RE_SYNDROME_VAL_LINE.test(ln) && cur.valIndices.length < 2) {
+      cur.valIndices.push(i);
+      continue;
+    }
+    if (RE_STACK_FRAME.test(ln) && !RE_INTERNAL_STACK.test(ln)) {
+      if (/(?:\/|\()(?:src|lib|packages|apps)\//.test(ln) && cur.topAppFrameIdx === -1) {
+        cur.topAppFrameIdx = i;
+        cur.appLoc = extractSyndromeLocation(ln);
+      } else if (cur.topTestFrameIdx === -1) {
+        cur.topTestFrameIdx = i;
       }
     }
   }
-  for (const tier of [primaryDiagnostics, appStackFrames, internalStackFrames]) {
-    for (let lo = 0, hi = tier.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
-      keep(tier[lo], true);
-      if (hi !== lo) keep(tier[hi], true);
+  if (cur) blocks.push(cur);
+  if (blocks.length < 3) return null;
+
+  const clusters = new Map();
+  for (const b of blocks) {
+    const testLoc = b.topTestFrameIdx >= 0 ? extractSyndromeLocation(lines[b.topTestFrameIdx]) : 'unknown';
+    const loc = b.appLoc || testLoc;
+    const key = `${b.errClass}::${loc}::${b.errTpl}`;
+    if (!clusters.has(key)) {
+      clusters.set(key, { key, loc, errClass: b.errClass, members: [] });
+    }
+    clusters.get(key).members.push(b);
+  }
+  // Only activate syndrome clustering when repeated failures would crowd out distinct syndromes.
+  const hasCollapsedCluster = [...clusters.values()].some((c) => c.members.length >= 3);
+  return hasCollapsedCluster ? { blocks, clusters } : null;
+}
+
+  const parsed = rankedCompiler?.parsedIndices;
+  const runtimeSyndromes = !rankedCompiler ? clusterRuntimeFailureSyndromes(lines) : null;
+  if (runtimeSyndromes) {
+    for (const cluster of runtimeSyndromes.clusters.values()) {
+      const rep = cluster.members[0];
+      const indices = [
+        rep.headerIdx,
+        rep.errIdx,
+        ...rep.valIndices,
+        rep.topAppFrameIdx,
+        rep.topTestFrameIdx,
+      ].filter((x) => x >= 0);
+      let lastKept = -1;
+      for (const idx of indices) {
+        if (keep(idx, true)) lastKept = idx;
+      }
+      if (lastKept >= 0 && cluster.members.length >= 3) {
+        keepCascadeNote(
+          lastKept,
+          `  [syndrome-collapsed: +${cluster.members.length - 1} identical ${cluster.errClass} failures at ${cluster.loc}]`,
+        );
+      }
+    }
+  } else {
+    const primaryDiagnostics = [];
+    const appStackFrames = [];
+    const internalStackFrames = [];
+    let failureContextBudget = 0;
+    for (let i = 0; i < originalLines; i++) {
+      if (parsed?.has(i)) continue;
+      const line = lines[i];
+      if (RE_PASS_RESET.test(line)) {
+        failureContextBudget = 0;
+        continue;
+      }
+      if (RE_ERROR_LINE.test(line)) {
+        if (RE_STACK_FRAME.test(line)) {
+          (RE_INTERNAL_STACK.test(line) ? internalStackFrames : appStackFrames).push(i);
+        } else {
+          primaryDiagnostics.push(i);
+          failureContextBudget = 14;
+        }
+      } else if (failureContextBudget > 0) {
+        failureContextBudget--;
+        if (line.length <= 200 && RE_ASSERTION_VALUE.test(line)) {
+          primaryDiagnostics.push(i);
+        }
+      }
+    }
+    for (const tier of [primaryDiagnostics, appStackFrames, internalStackFrames]) {
+      for (let lo = 0, hi = tier.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
+        keep(tier[lo], true);
+        if (hi !== lo) keep(tier[hi], true);
+      }
     }
   }
   const window = Math.min(originalLines, Math.max(headLines, tailLines));
