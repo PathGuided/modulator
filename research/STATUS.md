@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **258** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 112 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **259** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 113 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 111 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 20 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **411** | 58 offline · 185 decision · 137 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$51.66** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **412** | 58 offline · 185 decision · 138 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$53.15** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (112)
+## Advancing / Showing Promise (113)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -37,6 +37,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [kalman-joseph-innovation-gate](interventions/kalman-joseph-innovation-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | All three models advanced under the original checks. |
 | [kocher-constant-time-branchless](interventions/kocher-constant-time-branchless/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.7%, direct) and 16/30 (53.3%,… |
 | [liskov-return-shape-consumer-guard](interventions/liskov-return-shape-consumer-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Liskov Return-Record Width-Subtyping Consumer Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-heade… |
+| [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
 | [second-look-interface-cone](interventions/second-look-interface-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored… |
 | [shamir-modular-field-lagrange](interventions/shamir-modular-field-lagrange/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
 | [stale-read-mental-model-sync](interventions/stale-read-mental-model-sync/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM MESI Partial-Read State-Field Coherence Radar against stock edit_file acknowledgments and a matched-trigger 1-sentence unread-rang… |
