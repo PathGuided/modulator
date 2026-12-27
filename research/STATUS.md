@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **238** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 98 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **239** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 99 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 108 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **379** | 43 offline · 178 decision · 127 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$50.86** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **381** | 43 offline · 180 decision · 127 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$50.89** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (98)
+## Advancing / Showing Promise (99)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -62,6 +62,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [compiler-error-dominator-collapse](interventions/compiler-error-dominator-collapse/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM Fault-Propagation Dominator & Cascade-Collapse output transform against shipped src/transforms/compact-output.mjs (raw-middle-cut-… |
 | [diff-wiring-finish-gate](interventions/diff-wiring-finish-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 13-file multi-turn build passes across 30 episodes/arm: 5/30 stock-finish-attempt, 9/30 prose-prefinish-wiring-checklist, and 8/30 determinist… |
 | [fuzzy-anchor-edit-recovery](interventions/fuzzy-anchor-edit-recovery/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 9-file multi-turn recovery passes across 30 episodes/arm: 12/30 bare-mismatch-error, 7/30 prose-reread-recovery-reminder, and 29/30 shingle-an… |
+| [go-report-retrieval](interventions/go-report-retrieval/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | On ten development histories, restoring access accounted for all eight additional successes per route. |
 | [gotoh-affine-gap-alignment](interventions/gotoh-affine-gap-alignment/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 global, local, dovetail, glocal, banded, asymmetric, spliced-intron, quality-weighted, and piecewise-concave affine-gap alignment evaluatio… |
 | [hdr-subbucket-percentile-histogram](interventions/hdr-subbucket-percentile-histogram/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate streaming percentile passes across 30 cells/arm: 11/30 direct (quantiles 14/30, merge/mem 13/30), 13/30 streaming-quantile-telemetry… |
 | [iterative-binary-lifting-lca](interventions/iterative-binary-lifting-lca/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Across 30 deep-tree LCA, vertex/edge path-monoid, asymmetric corridor, and dynamic virtual-root/Steiner evaluations, stack-safe iterative BFS + binar… |

@@ -1,0 +1,219 @@
+{
+  "planHash": "54f660d8f58cf3aae2210c770dc9b2c124162f66d4173fa09618b7f117f390ae",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PPFFFFFFFF",
+      "usd": 0.012410215272000001,
+      "elapsedMs": 304311,
+      "eventual": "PPPPPPPPPP",
+      "rerun": "0011111111",
+      "turns": [
+        1,
+        1,
+        11,
+        30,
+        12,
+        27,
+        32,
+        27,
+        25,
+        21
+      ],
+      "tokens": [
+        1344838,
+        17063
+      ],
+      "seen": "1111111111",
+      "actions": {
+        "read": 48,
+        "search": 119,
+        "rerun": 8,
+        "answer": 10,
+        "invalid": 2
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inline",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00102334698,
+      "elapsedMs": 21377,
+      "eventual": "PPPPPPPPPP",
+      "rerun": "0000000000",
+      "turns": [
+        1,
+        1,
+        2,
+        1,
+        2,
+        2,
+        1,
+        2,
+        1,
+        1
+      ],
+      "tokens": [
+        26461,
+        1024
+      ],
+      "seen": "1111111111",
+      "actions": {
+        "read": 0,
+        "search": 4,
+        "rerun": 0,
+        "answer": 10,
+        "invalid": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stored",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001470470148,
+      "elapsedMs": 34365,
+      "eventual": "PPPPPPPPPP",
+      "rerun": "0000000000",
+      "turns": [
+        1,
+        1,
+        2,
+        2,
+        3,
+        5,
+        6,
+        2,
+        2,
+        2
+      ],
+      "tokens": [
+        53033,
+        1811
+      ],
+      "seen": "1111111111",
+      "actions": {
+        "read": 1,
+        "search": 15,
+        "rerun": 0,
+        "answer": 10,
+        "invalid": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PPFIIFIFIF",
+      "usd": 0.004117794,
+      "elapsedMs": 29254,
+      "eventual": "PPPFFPFPFP",
+      "rerun": "0010010101",
+      "turns": [
+        1,
+        1,
+        5,
+        4,
+        5,
+        14,
+        3,
+        7,
+        7,
+        3
+      ],
+      "tokens": [
+        175229,
+        2940
+      ],
+      "seen": "1110010101",
+      "actions": {
+        "read": 10,
+        "search": 26,
+        "rerun": 4,
+        "answer": 6,
+        "invalid": 4
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inline",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0012047779999999999,
+      "elapsedMs": 9872,
+      "eventual": "PPPPPPPPPP",
+      "rerun": "0000000000",
+      "turns": [
+        1,
+        1,
+        3,
+        1,
+        1,
+        3,
+        1,
+        1,
+        3,
+        1
+      ],
+      "tokens": [
+        30001,
+        1276
+      ],
+      "seen": "1111111111",
+      "actions": {
+        "read": 3,
+        "search": 3,
+        "rerun": 0,
+        "answer": 10,
+        "invalid": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stored",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001526362,
+      "elapsedMs": 12561,
+      "eventual": "PPPPPPPPPP",
+      "rerun": "0000000000",
+      "turns": [
+        1,
+        1,
+        3,
+        2,
+        1,
+        5,
+        2,
+        3,
+        2,
+        2
+      ],
+      "tokens": [
+        42265,
+        1400
+      ],
+      "seen": "1111111111",
+      "actions": {
+        "read": 5,
+        "search": 7,
+        "rerun": 0,
+        "answer": 10,
+        "invalid": 0
+      }
+    }
+  ],
+  "totalUsd": 0.0217529664,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Eight reruns avoided. Stock eventually answered all ten. On identical supplemented artifacts inline matched stored at 10/10 in 14 versus 26 turns.",
+      "next": "Measure accepted repairs, reruns and elapsed time with real tools. Include cases where a source log is unrelated to the failing assertion."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Four reruns avoided. Four more stock responses broke the action protocol and earn no valid gain. Inline matched stored at 10/10 in 16 versus 22 turns.",
+      "next": "Check whether this survives native tool calling, where a tool call can be valid. Watch for slower searches when the preview already suffices."
+    }
+  },
+  "finding": "On ten development histories, restoring access accounted for all eight additional successes per route. Previewing a source line reduced total turns further on both. This measures evidence retrieval.",
+  "next": "Test repair acceptance and regressions before considering a runtime change. Retain the same-artifact control."
+}
