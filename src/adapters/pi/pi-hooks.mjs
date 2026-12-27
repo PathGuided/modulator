@@ -65,6 +65,7 @@ import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
 import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.mjs';
+import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -565,6 +566,10 @@ export function createPiHookController({
   // $0-LLM Furnas fisheye outline deduplication state (once per file rev in active build mode).
   const fisheyeOutlinesSeen = new Set();
 
+  // $0-LLM Herlihy-Liskov JSON wire-boundary guard state (universal in active build mode).
+  const jsonWireKeysSeen = new Set();
+  let jsonWireDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -875,6 +880,8 @@ export function createPiHookController({
     exceptionGuardKeysSeen.clear();
     exceptionGuardDeliveries = 0;
     fisheyeOutlinesSeen.clear();
+    jsonWireKeysSeen.clear();
+    jsonWireDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1279,8 +1286,9 @@ export function createPiHookController({
     const unreadCoherenceEnabled = process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0';
     const codegenProvenanceEnabled = process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0';
     const exceptionGuardEnabled = process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0';
+    const jsonWireEnabled = process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1640,6 +1648,14 @@ export function createPiHookController({
               exceptionGuardKeysSeen.add(exHit.key);
               exceptionGuardDeliveries += 1;
               allNotes.push(exHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0' && jsonWireDeliveries < 4) {
+            const wireHit = buildJsonWireBoundaryNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (wireHit && !jsonWireKeysSeen.has(wireHit.key)) {
+              jsonWireKeysSeen.add(wireHit.key);
+              jsonWireDeliveries += 1;
+              allNotes.push(wireHit.text);
             }
           }
         }
