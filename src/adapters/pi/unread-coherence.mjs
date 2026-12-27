@@ -6,7 +6,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { countBraceDelta } from './fisheye-read.mjs';
-import { closingIndex, indexLangDecls, langTokens } from '../lang-decls.mjs';
+import { indexLangDecls, langTokens } from '../lang-decls.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
@@ -313,15 +313,173 @@ function scanUnreadPeers(relPath, nextContent, readMask, stateProps, sharedToken
   return peers.slice(0, 5);
 }
 
-// Go is held to a stricter rule than the text scan above: a peer is a method on the same
-// receiver type that shares a field which the edit or the peer writes.
+// Go, PHP, C# and C++ are held to a stricter rule than the text scan above: a peer is a method
+// of the same type which shares a field that the edit or the peer writes.
 const GO_RECEIVER = /^func\s*\(\s*(?:([\p{L}_][\p{L}\p{N}_]*)\s+)?\*?\s*([\p{L}_][\p{L}\p{N}_]*)/u;
 const GO_FIELD_LINE = /^\s*([\p{L}_][\p{L}\p{N}_]*(?:\s*,\s*[\p{L}_][\p{L}\p{N}_]*)*)[ \t]+(?!\/\/)[^\s=]/u;
-// Calls on a field that change it.
-const GO_MUTATORS = new Set(('push insert remove clear extend put add set pop drain take replace ' +
-  'Push Insert Remove Clear Put Add Set Pop Delete Store Swap CompareAndSwap LoadOrStore LoadAndDelete').split(' '));
+const words = (text) => new Set(text.split(' '));
+// Per language: what reaches a member, calls on a field that change it, and functions that
+// change their first argument.
+const STATE_LANGS = {
+  go: {
+    member: words('.'),
+    mutators: words('push insert remove clear extend put add set pop drain take replace ' +
+      'Push Insert Remove Clear Put Add Set Pop Delete Store Swap CompareAndSwap LoadOrStore LoadAndDelete'),
+    changers: words('delete clear'),
+  },
+  php: {
+    member: words('->'),
+    mutators: words('add set push put pop remove delete clear reset append insert offsetSet offsetUnset'),
+    changers: words('unset array_push array_pop array_shift array_unshift array_splice ' +
+      'sort rsort usort uasort uksort asort arsort ksort krsort shuffle'),
+  },
+  cs: {
+    member: words('.'),
+    mutators: words('Add AddRange Insert Remove RemoveAt RemoveAll RemoveRange Clear TryAdd TryRemove ' +
+      'Enqueue Dequeue TryDequeue Push Pop TryPop Set'),
+    changers: new Set(),
+  },
+  cpp: {
+    member: words('. ->'),
+    mutators: words('push_back emplace_back push_front emplace try_emplace insert insert_or_assign erase ' +
+      'clear resize assign swap push pop pop_back pop_front reset store fetch_add fetch_sub merge append'),
+    changers: words('swap move sort stable_sort shuffle reverse iota fill'),
+  },
+};
+const STATE_EXTS = new Map([['.go', 'go'], ['.php', 'php'], ['.cs', 'cs'],
+  ...['.cpp', '.cc', '.cxx', '.hpp', '.hh', '.hxx', '.h'].map((ext) => [ext, 'cpp'])]);
+const NAME = /^@?[\p{L}_]/u;
+const TYPE_WORD = /^(?:class|struct|trait|interface|record|enum)$/i;
+// Words that can stand before a name without declaring it.
+const NOT_A_TYPE = words('return await throw in is new case out ref yield else typeof and or not as when ' +
+  'do delete sizeof goto co_await co_return co_yield');
+// `m_name` and `name_` are members by convention in C++.
+const CPP_MEMBER = /^(?:m_\w+|[A-Za-z]\w*(?<!_)_)$/;
 
-function scanGoState(prevContent, nextContent, readMask) {
+// For each opening bracket, the index of the one closing it.
+function bracketMates(tokens) {
+  const mate = [];
+  const open = { '(': [], '[': [], '{': [] };
+  const opens = { ')': '(', ']': '[', '}': '{' };
+  tokens.forEach(({ t }, i) => {
+    if (t === '(' || t === '[' || t === '{') open[t].push(i);
+    else if (t === ')' || t === ']' || t === '}') {
+      const from = open[opens[t]].pop();
+      if (from !== undefined) mate[from] = i;
+    }
+  });
+  return mate;
+}
+
+// The class-like bodies of a file, in the order they open.
+function typeBodies(kind, tokens, mate) {
+  const at = (i) => tokens[i]?.t ?? '';
+  // Not `Foo::class`, `<class T>` or the constraint `where T : class`.
+  const opensType = (i) => TYPE_WORD.test(at(i)) && !/^(?:::|->|\.|<|,|:)$/.test(at(i - 1));
+  const types = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!opensType(i)) continue;
+    let name = at(i - 1) === 'new' ? at(i) : '';
+    let named = Boolean(name);
+    // The body is the first `{`; a `;` or `=` first means there is none.
+    for (let k = i + 1; k < tokens.length; k += 1) {
+      const t = at(k);
+      if (t === '{') {
+        if (name && types.at(-1)?.open !== k) types.push({ name, open: k, close: mate[k] ?? tokens.length });
+        break;
+      }
+      // Stopping at the next one keeps the whole pass linear.
+      if (t === ';' || t === '=' || t === '}' || t === ')' || opensType(k)) break;
+      if (t === '(' || t === '[') {
+        // In C++ a parameter list here makes it a function which returns the type.
+        if (kind === 'cpp' && t === '(' && named) break;
+        k = mate[k] ?? tokens.length;
+      } else if (/^(?::|<|where|extends|implements)$/.test(t)) named = true;
+      else if (!named && NAME.test(t) && t !== 'final' && !TYPE_WORD.test(t)) name = t;
+    }
+  }
+  return types;
+}
+
+// The methods of each type, and into `fieldDecls` the fields that types declare in this file.
+function typedMethods(kind, decls, tokens, mate, first, fieldDecls) {
+  const at = (i) => tokens[i]?.t ?? '';
+  const methods = [];
+  const types = typeBodies(kind, tokens, mate);
+  for (const type of types) declaredFields(kind, type.name, tokens, mate, type.open, fieldDecls);
+  const around = []; // the types around the declaration being read
+  let next = 0;
+  for (const decl of decls) {
+    // The name stands in the header, outside any brackets.
+    let i = first[decl.startLine] ?? tokens.length;
+    while (i < tokens.length && at(i) !== decl.name && at(i) !== '{' && at(i) !== ';') {
+      i = (at(i) === '(' || at(i) === '[' ? mate[i] ?? tokens.length : i) + 1;
+    }
+    if (at(i) !== decl.name) continue;
+    while (next < types.length && types[next].open < i) around.push(types[next++]);
+    while (around.length && around.at(-1).close < i) around.pop();
+    let type = around.at(-1)?.name;
+    if (kind === 'cpp' && at(i - 1) === '::') {
+      let q = i - 2;
+      if (at(q) === '>') {
+        for (let depth = 0; q > 0; q -= 1) {
+          depth += at(q) === '>' ? 1 : at(q) === '<' ? -1 : 0;
+          if (!depth) break;
+        }
+        q -= 1;
+      }
+      type = at(q);
+    }
+    if (type) methods.push({ ...decl, type, ctor: decl.name === type || decl.name === '__construct' });
+  }
+  return methods;
+}
+
+// Fields declared directly in the type body that opens at `open`.
+function declaredFields(kind, type, tokens, mate, open, fieldDecls) {
+  const at = (i) => tokens[i]?.t ?? '';
+  const end = mate[open] ?? tokens.length;
+  let no = false; // the statement cannot declare a field
+  let value = false; // past its `=`
+  let time = false; // its type answers changes with a new value
+  const add = (i) => {
+    const name = at(i).replace(/^\$/, '');
+    if (NAME.test(name)) fieldDecls.set(`${type}.${name}`, { line: tokens[i].line, time, typed: at(i - 1) === name });
+  };
+  for (let i = open + 1; i < end; i += 1) {
+    const t = at(i);
+    if (t === '(' || t === '[') {
+      no ||= t === '(';
+      i = mate[i] ?? end;
+    } else if (kind === 'php') {
+      if (t === '{') i = mate[i] ?? end;
+      else if (t[0] === '$' && /^[=;,]$/.test(at(i + 1))) add(i);
+    } else if (t === ';') {
+      if (!no && !value) add(i - 1);
+      no = value = time = false;
+    } else if (t === '{') {
+      const close = mate[i] ?? end;
+      if (value) i = close;
+      else {
+        // An auto-property in C#, a brace initializer in C++.
+        const holds = kind === 'cs' ? /^(?:get|set|init)$/.test(at(i + 1)) && at(i + 2) === ';' : at(close + 1) === ';';
+        if (!no && holds) add(i - 1);
+        i = close;
+        no = time = false;
+      }
+    } else if (t === '=') {
+      if (!no && !value) add(i - 1);
+      value = true;
+    } else if (/^(?:=>|const|using|delegate|event|typedef|operator|class|struct|enum|interface|record|namespace|friend)$/.test(t)) {
+      no = true;
+    } else if (/^(?:DateTime(?:Offset)?|TimeSpan|Immutable\w+)$/.test(t)) time = true;
+  }
+}
+
+function scanState(ext, prevContent, nextContent, readMask) {
+  const kind = STATE_EXTS.get(ext);
+  const lang = STATE_LANGS[kind];
+  const none = { touched: [], peers: [] };
   const prev = splitLines(prevContent);
   const lines = splitLines(nextContent);
   // Changed lines are those the edit added or rewrote, not ones that only moved within its span.
@@ -338,100 +496,175 @@ function scanGoState(prevContent, nextContent, readMask) {
     else changed.add(i + 1);
   }
 
-  const allTokens = langTokens('.go', lines);
-  const methods = [];
-  const fieldDecls = new Map(); // `Type.field` -> { line, time }
-  for (const decl of indexLangDecls('.go', lines, allTokens)) {
-    const receiver = GO_RECEIVER.exec(decl.sig);
-    if (receiver) {
-      methods.push({ ...decl, receiver: receiver[1], type: receiver[2], key: `${receiver[2]}.${decl.name}` });
-    } else if (/\bstruct\b/.test(decl.sig)) {
-      for (let line = decl.startLine + 1; line < decl.endLine; line += 1) {
-        const field = GO_FIELD_LINE.exec(lines[line - 1]);
-        const time = /\btime\.Time\b/.test(lines[line - 1]);
-        for (const name of field?.[1].split(',') ?? []) fieldDecls.set(`${decl.name}.${name.trim()}`, { line, time });
-      }
-    }
-  }
-  const methodKeys = new Set(methods.map((method) => method.key));
+  const allTokens = langTokens(ext, lines);
+  const decls = indexLangDecls(ext, lines, allTokens);
+  const mate = bracketMates(allTokens);
   const first = [];
   const past = [];
   allTokens.forEach(({ line }, i) => {
     first[line] ??= i;
     past[line] = i + 1;
   });
-  // Each `receiver.field` in one method, and whether the code around it writes it.
+
+  const fieldDecls = new Map(); // `Type.field` -> { line, time, typed }
+  let methods = [];
+  if (kind === 'go') {
+    for (const decl of decls) {
+      const receiver = GO_RECEIVER.exec(decl.sig);
+      if (receiver) {
+        methods.push({ ...decl, receiver: receiver[1], type: receiver[2] });
+      } else if (/\bstruct\b/.test(decl.sig)) {
+        for (let line = decl.startLine + 1; line < decl.endLine; line += 1) {
+          const field = GO_FIELD_LINE.exec(lines[line - 1]);
+          const time = /\btime\.Time\b/.test(lines[line - 1]);
+          for (const name of field?.[1].split(',') ?? []) fieldDecls.set(`${decl.name}.${name.trim()}`, { line, time });
+        }
+      }
+    }
+  } else {
+    methods = typedMethods(kind, decls, allTokens, mate, first, fieldDecls);
+  }
+  // Minified code puts many methods on one line, and each would be read in full.
+  const span = (method) => past[method.endLine] - first[method.startLine];
+  if (methods.reduce((sum, method) => sum + span(method), 0) > 2 * allTokens.length) return none;
+  const methodKeys = new Set(methods.map((method) => `${method.type}.${method.name}`));
+
+  // Each field access in one method, and whether the code around it writes it.
   const usesOf = (method) => {
     const { receiver, type } = method;
-    const tokens = allTokens.slice(first[method.startLine], past[method.endLine]);
+    const base = first[method.startLine];
+    const tokens = allTokens.slice(base, past[method.endLine]);
     const at = (i) => tokens[i]?.t ?? '';
+    const closing = (i) => Math.min((mate[base + i] ?? Infinity) - base, tokens.length - 1);
+    const declared = (name) => fieldDecls.get(`${type}.${name}`);
+    // A name alone is a field if the type declares it here, or C++ convention says so.
+    const bare = (name) => (kind === 'cs' || kind === 'cpp') && NAME.test(name) &&
+      (declared(name) ? !declared(name).typed : kind === 'cpp' && CPP_MEMBER.test(name));
+    // A parameter or local of the same name hides the field for the whole method.
+    const hidden = new Set();
+    if (kind === 'cs' || kind === 'cpp') {
+      tokens.forEach(({ t }, i) => {
+        if (!bare(t) || /^(?:\.|->|::)$/.test(at(i - 1))) return;
+        // `Type *name` declares; `return *name` and `(&name` do not.
+        let j = i - 1;
+        while (at(j) === '*' || at(j) === '&') j -= 1;
+        const before = at(j);
+        const after = at(i + 1);
+        const typed = /^[>\]?]$/.test(before)
+          ? /^[=;,){]$/.test(after) || (after === ':' && before !== '?')
+          : NAME.test(before) && !NOT_A_TYPE.has(before) && /^(?:[=;,){([:]|in)$/.test(after);
+        if (typed || after === '=>') hidden.add(t);
+      });
+    }
+    // The access that starts at `i`: the token holding the field, the field, and how it is written.
+    const accessAt = (i) => {
+      const t = at(i);
+      const before = at(i - 1);
+      const dot = at(i + 1);
+      if (kind === 'go') return t === receiver && before !== '.' && dot === '.' && [i + 2, at(i + 2), `${receiver}.${at(i + 2)}`];
+      if (kind === 'php') {
+        if (t === '$this') return dot === '->' && [i + 2, at(i + 2), `$this->${at(i + 2)}`];
+        const name = at(i + 2);
+        return /^(?:self|static)$/i.test(t) && dot === '::' && name[0] === '$' && [i + 2, name.slice(1), `${t}::${name}`];
+      }
+      const arrow = kind === 'cs' ? '.' : '->';
+      if (t === 'this') return dot === arrow && [i + 2, at(i + 2), `this${arrow}${at(i + 2)}`];
+      if (!bare(t) || hidden.has(t) || /^(?:\.|->|::)$/.test(before) || dot === '(' || dot === '::' || NAME.test(dot)) return null;
+      // A named argument.
+      if (dot === ':' && /^[(,]$/.test(before)) return null;
+      // A member named in an object initializer belongs to the object being made.
+      if (dot === '=' && /^[{,(]$/.test(before)) {
+        let k = i + 2;
+        while (k < tokens.length && !/^[,;})]$/.test(at(k))) k = (/^[([{]$/.test(at(k)) ? closing(k) : k) + 1;
+        if (at(k) !== ';') return null;
+      }
+      return [i, t, t];
+    };
     const uses = [];
     for (let i = 0; i < tokens.length; i += 1) {
-      if (at(i) !== receiver || at(i - 1) === '.' || at(i + 1) !== '.') continue;
-      const field = at(i + 2);
+      const access = accessAt(i);
+      if (!access) continue;
+      const [nameAt, field, label] = access;
       const key = `${type}.${field}`;
       // Not a field: a type assertion, a call or a method value such as `r.handle`.
-      if (!/^[\p{L}_]/u.test(field) || at(i + 3) === '(' || methodKeys.has(key)) continue;
+      if (!NAME.test(field) || at(nameAt + 1) === '(' || methodKeys.has(key)) continue;
       // Step over `[k]`, `.g` and further assignment targets (`r.a, err =`) to what acts on the field.
-      let k = i + 3;
+      let k = nameAt + 1;
       let listed = false;
-      for (;;) {
-        if (at(k) === '[') k = closingIndex(tokens, k, '[', ']') + 1;
-        else if (at(k) === '.' && at(k + 2) !== '(') k += 2;
-        else if (at(k) === ',') {
+      // Bounded, so a long list of targets is not walked once from each of them.
+      for (let steps = 0; steps < 32; steps += 1) {
+        if (at(k) === '[') k = closing(k) + 1;
+        else if (kind === 'cs' && /^[?!]$/.test(at(k)) && /^[.[]$/.test(at(k + 1))) k += 1;
+        else if (lang.member.has(at(k)) && at(k + 2) !== '(') k += 2;
+        else if (kind === 'go' && at(k) === ',') {
           k += at(k + 1) === '*' ? 3 : 2;
           listed = true;
         } else break;
       }
-      const called = !listed && at(k) === '.' ? at(k + 1) : '';
+      const called = !listed && lang.member.has(at(k)) ? at(k + 1) : '';
       const operator = at(k) + at(k + 1);
+      const before = at(i - 1);
       const write =
-        (at(i - 1) === '(' && /^(?:delete|clear)$/.test(at(i - 2))) ||
+        (before === '(' && lang.changers.has(at(i - 2))) ||
         // The address is handed out, unless only to be compared.
-        (at(i - 1) === '&' && /^(?:[(,=:{[]|return)$/.test(at(i - 2)) && !/^[!=]=$/.test(at(k))) ||
+        (before === '&' && /^(?:[(,=:{[]|return)$/.test(at(i - 2)) && !/^[!=]=$/.test(at(k))) ||
+        (kind === 'cs' && (before === 'ref' || before === 'out')) ||
+        // `++x`; Go has only the form after the name.
+        (kind !== 'go' && /^[+-]$/.test(before) && at(i - 2) === before) ||
         (called
-          // `time.Time.Add` returns a new value.
-          ? GO_MUTATORS.has(called) && !(called === 'Add' && fieldDecls.get(key)?.time)
-          : at(k) === '=' || /^(?:(?:[-+*/%&|^]|<<|>>)=|\+\+|--)$/.test(operator) || operator + at(k + 2) === '&^=');
-      uses.push({ field, key, line: tokens[i + 2].line, write });
-      i += 2;
+          // A `time.Time.Add` or an immutable collection returns a new value.
+          ? lang.mutators.has(called) && !(declared(field)?.time && (kind === 'cs' || called === 'Add'))
+          : at(k) === '=' || /^(?:(?:[-+*/%&|^]|<<|>>)=|\+\+|--|\.=)$/.test(operator) ||
+            /^(?:&\^=|\?\?=)$/.test(operator + at(k + 2)));
+      uses.push({ field, key, label, line: tokens[nameAt].line, write });
+      i = nameAt;
     }
     return uses;
   };
 
+  const changedThrough = [0]; // changed lines up to each line
+  for (let line = 1; line <= lines.length; line += 1) changedThrough[line] = changedThrough[line - 1] + changed.has(line);
   const edited = new Map(); // `Type.field` -> { write, name }
   const editedMethods = new Set();
   for (const method of methods) {
-    if (![...changed].some((line) => line >= method.startLine && line <= method.endLine)) continue;
+    if (changedThrough[method.endLine] === changedThrough[method.startLine - 1]) continue;
     editedMethods.add(method);
     for (const use of usesOf(method)) {
       if (!changed.has(use.line)) continue;
-      edited.set(use.key, { write: use.write || edited.get(use.key)?.write, name: `${method.receiver}.${use.field}` });
+      edited.set(use.key, { write: use.write || edited.get(use.key)?.write, name: use.label });
     }
   }
   // Outside methods only a changed field declaration counts.
   for (const [key, { line }] of fieldDecls) if (changed.has(line) && !edited.has(key)) edited.set(key, {});
+  if (!edited.size) return none;
+  const names = new Set([...edited.keys()].map((key) => key.slice(key.indexOf('.') + 1)));
+  const named = ({ t }) => names.has(t[0] === '$' && kind === 'php' ? t.slice(1) : t);
+  // Most methods name none of the fields, which is cheap to see.
+  const mentions = (method) => {
+    for (let i = first[method.startLine]; i < past[method.endLine]; i += 1) if (named(allTokens[i])) return true;
+    return false;
+  };
 
   const peers = [];
   for (const method of methods) {
-    if (editedMethods.has(method) || readMask[method.startLine]) continue;
+    if (method.ctor || editedMethods.has(method) || readMask[method.startLine] || !mentions(method)) continue;
     const uses = usesOf(method).filter((use) => edited.has(use.key));
     const written = new Set(uses.filter((use) => use.write).map((use) => use.field));
     // Two readers of a field that nothing here writes are not coupled.
     const coupled = uses.filter((use) => written.has(use.field) || edited.get(use.key).write);
     if (!coupled.some((use) => !readMask[use.line])) continue;
     const shared = [...new Set(coupled.map((use) => use.field))];
-    const label = (field) => `${method.receiver}.${field}`;
+    const labels = new Map(coupled.map((use) => [use.field, use.label]));
     peers.push({
       lineNo: method.startLine,
       sig: method.sig.replace(/\($/, '(…)'),
       detail: [['mutates', shared.filter((f) => written.has(f))], ['reads', shared.filter((f) => !written.has(f))]]
         .filter(([, fields]) => fields.length)
-        .map(([verb, fields]) => `${verb}: ${fields.slice(0, 4).map(label).join(', ')}`)
+        .map(([verb, fields]) => `${verb}: ${fields.slice(0, 4).map((f) => labels.get(f)).join(', ')}`)
         .join(' | '),
       writes: written.size > 0,
       count: shared.length,
-      touched: shared.map((field) => edited.get(`${method.type}.${field}`).name ?? label(field)),
+      touched: shared.map((field) => edited.get(`${method.type}.${field}`).name ?? labels.get(field)),
     });
   }
   peers.sort((a, b) => b.writes - a.writes || b.count - a.count || a.lineNo - b.lineNo);
@@ -444,8 +677,8 @@ export function buildUnreadCoherenceNote(relPath, prevContent, nextContent, read
     return null;
   }
   const ext = extname(relPath).toLowerCase();
-  // Only these have a scan: Go below, and a text scan that would take any other language for JavaScript.
-  if (!/^\.(?:go|ex|py|[cm]?[jt]s|[jt]sx|vue|svelte)$/.test(ext)) return null;
+  // Only these have a scan: the state scan, and a text scan that would take any other language for JavaScript.
+  if (!STATE_EXTS.has(ext) && !/^\.(?:ex|py|[cm]?[jt]s|[jt]sx|vue|svelte)$/.test(ext)) return null;
   const totalLines = splitLines(nextContent).length;
   if (totalLines < MIN_UNREAD_LINES) return null;
 
@@ -454,8 +687,8 @@ export function buildUnreadCoherenceNote(relPath, prevContent, nextContent, read
 
   let touched;
   let peers;
-  if (ext === '.go') {
-    ({ touched, peers } = scanGoState(prevContent, nextContent, cov.readMask));
+  if (STATE_EXTS.has(ext)) {
+    ({ touched, peers } = scanState(ext, prevContent, nextContent, cov.readMask));
   } else {
     const { stateProps, sharedTokens } = extractModifiedTokens(relPath, prevContent, nextContent);
     if (stateProps.length === 0 && sharedTokens.length === 0) return null;
