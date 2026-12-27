@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openPiFileTools } from '../../../src/harness/pi-model.mjs';
 import { runSession } from '../../../src/harness/session.mjs';
 import { changedFiles, isRecord, worktreeHunks } from '../../../src/harness/compaction.mjs';
-import { readSession } from '../../../src/harness/saved-session.mjs';
+import { readSession, reminderKey } from '../../../src/harness/saved-session.mjs';
 
 const tools = await openPiFileTools();
 const window = 8000;
@@ -107,6 +107,13 @@ test('${label(site)}',()=>assert.ok(allowed('${site}',6)));
     assert.deepEqual(saved.messages[1].content,after[1][1].content);
     const toolsIn = messages => messages.filter(m=>m.role==='toolResult');
     assert(before.every(ms=>toolsIn(ms).filter(m=>m.toolName!=='bash').every(m=>!m.isError)));
-    return {before,after,options:{window,changed:changedFiles(cwd),hunks:worktreeHunks(cwd)}};
+    // Match shorten() when the build generated a Modulator reminder.
+    const {reminderCalls} = JSON.parse(readFileSync(join(dir,'continued','session.json'),'utf8'));
+    const reminders = new WeakMap();
+    for (const [i,message] of before[1].entries()) {
+      const key = reminderKey(message,before[1][i-1]);
+      if (key && reminderCalls?.[key]) reminders.set(message,{call_ids:reminderCalls[key]});
+    }
+    return {before,after,options:{window,reminders,changed:changedFiles(cwd),hunks:worktreeHunks(cwd)}};
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }
