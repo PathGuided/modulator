@@ -1,0 +1,125 @@
+{
+  "planHash": "1c08d5bc5a6f1f0b021864537f3e15dada216fe701b4b86e84dd2010cd6bfff8",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "name",
+      "marks": "FFFFPPPPPPFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "command",
+      "marks": "PPPPFFFFFFPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "file",
+      "marks": "PPPPPPPPPPFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "directory",
+      "marks": "PPPPPPPPFFPPPP",
+      "usd": 0
+    }
+  ],
+  "decisions": {
+    "concurrency-repeat": {
+      "file": "repeated",
+      "name": "repeated",
+      "command": "quiet",
+      "directory": "repeated"
+    },
+    "move-pass": {
+      "command": "quiet",
+      "name": "regressed",
+      "directory": "quiet",
+      "file": "regressed"
+    },
+    "siblings-pass": {
+      "directory": "quiet",
+      "command": "quiet",
+      "file": "quiet",
+      "name": "regressed"
+    },
+    "move-repeat": {
+      "directory": "quiet",
+      "name": "repeated",
+      "file": "repeated",
+      "command": "quiet"
+    },
+    "quoted-pass": {
+      "file": "regressed",
+      "directory": "regressed",
+      "command": "quiet",
+      "name": "regressed"
+    },
+    "fixed-pass": {
+      "name": "regressed",
+      "file": "regressed",
+      "command": "regressed",
+      "directory": "regressed"
+    },
+    "config-pass": {
+      "directory": "quiet",
+      "name": "regressed",
+      "command": "quiet",
+      "file": "regressed"
+    },
+    "siblings-repeat": {
+      "name": "repeated",
+      "file": "quiet",
+      "command": "quiet",
+      "directory": "quiet"
+    },
+    "config-repeat": {
+      "name": "repeated",
+      "file": "repeated",
+      "directory": "quiet",
+      "command": "quiet"
+    },
+    "concurrency-pass": {
+      "file": "regressed",
+      "command": "quiet",
+      "name": "regressed",
+      "directory": "regressed"
+    },
+    "quoted-repeat": {
+      "command": "quiet",
+      "name": "repeated",
+      "file": "repeated",
+      "directory": "repeated"
+    },
+    "folders-repeat": {
+      "name": "repeated",
+      "command": "quiet",
+      "directory": "quiet",
+      "file": "quiet"
+    },
+    "folders-pass": {
+      "file": "quiet",
+      "name": "regressed",
+      "directory": "quiet",
+      "command": "quiet"
+    },
+    "fixed-repeat": {
+      "name": "repeated",
+      "command": "repeated",
+      "file": "repeated",
+      "directory": "repeated"
+    }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Retaining the working directory identified 12/14 test relationships against 8/14 for command and 8/14 for name. Four true alerts regained over command, no new false matches. Two same-file directory switches missed.",
+      "next": "Reproduce in Pi before use, especially ambiguous suites and test filters."
+    }
+  },
+  "finding": "Keeping the working directory produced 12/14 correct decisions with zero false matches. File alone tied on accuracy but issued two false alerts when configuration changed.",
+  "next": "Advance to Pi hook replay only. Keep ambiguous histories separate and measure true missed alerts."
+}
