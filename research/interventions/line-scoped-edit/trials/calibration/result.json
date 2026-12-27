@@ -1,0 +1,279 @@
+{
+  "planHash": "51a96cec50dd8374212bf34070fece974fe14f42b2350d01eb5b6c5242ed3684",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000469678284,
+      "elapsedMs": 9686,
+      "first": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "inserts": [
+        0,
+        0
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "reads": [
+        0,
+        2
+      ],
+      "turns": [
+        2,
+        3
+      ],
+      "input": [
+        2762,
+        6289
+      ],
+      "output": [
+        322,
+        683
+      ],
+      "costs": [
+        0.000160365096,
+        0.000309313188
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "numbered",
+      "marks": "PP",
+      "usd": 0.000570393432,
+      "elapsedMs": 9322,
+      "first": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "inserts": [
+        0,
+        0
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "reads": [
+        2,
+        2
+      ],
+      "turns": [
+        3,
+        3
+      ],
+      "input": [
+        5162,
+        7252
+      ],
+      "output": [
+        426,
+        730
+      ],
+      "costs": [
+        0.00022543696799999998,
+        0.000344956464
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "insert",
+      "marks": "PP",
+      "usd": 0.000595910952,
+      "elapsedMs": 12133,
+      "first": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "inserts": [
+        0,
+        0
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "reads": [
+        2,
+        2
+      ],
+      "turns": [
+        3,
+        3
+      ],
+      "input": [
+        5665,
+        7741
+      ],
+      "output": [
+        442,
+        739
+      ],
+      "costs": [
+        0.0002359053,
+        0.00036000565200000004
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000310788,
+      "elapsedMs": 4313,
+      "first": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "inserts": [
+        0,
+        0
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "turns": [
+        2,
+        2
+      ],
+      "input": [
+        2231,
+        2843
+      ],
+      "output": [
+        346,
+        468
+      ],
+      "costs": [
+        0.000135222,
+        0.000175566
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "numbered",
+      "marks": "PP",
+      "usd": 0.00046473,
+      "elapsedMs": 5529,
+      "first": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "inserts": [
+        0,
+        0
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "reads": [
+        0,
+        2
+      ],
+      "turns": [
+        2,
+        3
+      ],
+      "input": [
+        2353,
+        6232
+      ],
+      "output": [
+        216,
+        652
+      ],
+      "costs": [
+        0.00012474600000000001,
+        0.000339984
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "insert",
+      "marks": "PP",
+      "usd": 0.000371106,
+      "elapsedMs": 5039,
+      "first": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "inserts": [
+        0,
+        0
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "turns": [
+        2,
+        2
+      ],
+      "input": [
+        2705,
+        3708
+      ],
+      "output": [
+        258,
+        590
+      ],
+      "costs": [
+        0.00014457,
+        0.000226536
+      ]
+    }
+  ],
+  "totalUsd": 0.002782606668,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "All three arms passed both tasks on the first model batch. No insertions by address. Cost increased from $0.000470 to $0.000596.",
+      "next": "Stop on ceiling and zero use. No new tool declaration by default."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "All three arms passed both tasks on the first model batch. No insertions by address. Cost increased from $0.000311 to $0.000371.",
+      "next": "Stop on ceiling and zero use. Do not expand."
+    }
+  },
+  "finding": "Both routes completed every task through native edits with no failed operations. Neither called the additional operation.",
+  "next": "No expansion. Leave the native tool surface unchanged."
+}

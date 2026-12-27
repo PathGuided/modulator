@@ -1,0 +1,350 @@
+{
+  "planHash": "86f59959041f93c3d016b8e8b7f718d8b53fd5697320ca788fe8a12f5e102029",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0,
+      "extra": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "repeat",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0,
+      "extra": [
+        995,
+        1024,
+        1003,
+        1019,
+        999,
+        1020,
+        997,
+        1024,
+        1003,
+        1019,
+        1020,
+        997
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "novel",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0,
+      "extra": [
+        995,
+        1024,
+        979,
+        991,
+        999,
+        1020,
+        1018,
+        1024,
+        979,
+        991,
+        1020,
+        1018
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "center",
+      "marks": "FFFFFFFFFFFF",
+      "usd": 0,
+      "extra": [
+        995,
+        1024,
+        979,
+        991,
+        999,
+        1020,
+        1018,
+        1024,
+        979,
+        991,
+        1020,
+        1018
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "edge",
+      "marks": "FPFFFFFPFFFF",
+      "usd": 0,
+      "extra": [
+        1009,
+        1020,
+        1003,
+        1009,
+        1004,
+        1023,
+        1002,
+        1020,
+        1003,
+        1009,
+        1023,
+        1002
+      ]
+    }
+  ],
+  "stats": [
+    {
+      "title": "build",
+      "supportTable": [
+        [
+          200,
+          72,
+          0,
+          0,
+          0
+        ],
+        [
+          200,
+          198,
+          5,
+          1,
+          1
+        ],
+        [
+          200,
+          72,
+          11,
+          5,
+          4
+        ],
+        [
+          200,
+          198,
+          22,
+          10,
+          7
+        ],
+        [
+          200,
+          198,
+          15,
+          9,
+          7
+        ]
+      ],
+      "turns": 527,
+      "shells": 847,
+      "ranges": 240,
+      "stored": 37,
+      "edits": 82,
+      "matchedEdits": 9,
+      "anchors": 15,
+      "examples": 7
+    },
+    {
+      "title": "repair",
+      "supportTable": [
+        [
+          31,
+          18,
+          0,
+          0,
+          0
+        ],
+        [
+          31,
+          30,
+          0,
+          0,
+          0
+        ],
+        [
+          31,
+          18,
+          7,
+          3,
+          3
+        ],
+        [
+          31,
+          30,
+          12,
+          6,
+          5
+        ],
+        [
+          31,
+          30,
+          8,
+          5,
+          5
+        ]
+      ],
+      "turns": 106,
+      "shells": 196,
+      "ranges": 75,
+      "stored": 16,
+      "edits": 15,
+      "matchedEdits": 5,
+      "anchors": 8,
+      "examples": 5
+    }
+  ],
+  "audit": [
+    {
+      "first": "build01",
+      "bytes": 319,
+      "prior": false,
+      "centerEqualsRepeat": true,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build02",
+      "bytes": 95,
+      "prior": false,
+      "centerEqualsRepeat": true,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build03",
+      "bytes": 190,
+      "prior": false,
+      "centerEqualsRepeat": false,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build04",
+      "bytes": 139,
+      "prior": false,
+      "centerEqualsRepeat": false,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build05",
+      "bytes": 104,
+      "prior": false,
+      "centerEqualsRepeat": true,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build06",
+      "bytes": 1066,
+      "prior": false,
+      "centerEqualsRepeat": true,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build07",
+      "bytes": 195,
+      "prior": true,
+      "centerEqualsRepeat": false,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build02",
+      "bytes": 95,
+      "prior": false,
+      "centerEqualsRepeat": true,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build03",
+      "bytes": 190,
+      "prior": false,
+      "centerEqualsRepeat": false,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build04",
+      "bytes": 139,
+      "prior": false,
+      "centerEqualsRepeat": false,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build06",
+      "bytes": 1066,
+      "prior": false,
+      "centerEqualsRepeat": true,
+      "centerEqualsNovel": true
+    },
+    {
+      "first": "build07",
+      "bytes": 195,
+      "prior": true,
+      "centerEqualsRepeat": false,
+      "centerEqualsNovel": true
+    }
+  ],
+  "withinSession": {
+    "stats": {
+      "title": "build",
+      "supportTable": [
+        [
+          200,
+          72,
+          0,
+          0,
+          0
+        ],
+        [
+          200,
+          198,
+          5,
+          1,
+          1
+        ],
+        [
+          200,
+          72,
+          7,
+          3,
+          3
+        ],
+        [
+          200,
+          198,
+          18,
+          8,
+          6
+        ],
+        [
+          200,
+          198,
+          11,
+          7,
+          6
+        ]
+      ],
+      "turns": 527,
+      "shells": 847,
+      "ranges": 240,
+      "stored": 37,
+      "edits": 82,
+      "matchedEdits": 7,
+      "anchors": 11,
+      "examples": 6
+    },
+    "marks": {
+      "stock": "FFFFFF",
+      "repeat": "FFFFFF",
+      "novel": "FFFFFF",
+      "center": "FFFFFF",
+      "edge": "FPFFFF"
+    }
+  },
+  "decision": "retire",
+  "finding": "Recurrence added no exact anchors. All five repair pages duplicate build archive records. Deduplicating leaves seven cases and resetting at each session leaves six. Only extra edge context added one complete anchor in either analysis.",
+  "next": "Stop before model trials. The one-project archive has little support for predicting an edit from recent repeated source."
+}

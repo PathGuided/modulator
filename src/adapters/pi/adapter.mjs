@@ -1051,7 +1051,7 @@ export function createPiAdapter(options = {}) {
             !reviewRes.ok ||
             reviewRes.review_result?.verdict !== 'pass' ||
             hasBlockingFindings,
-          repairPrompt: formatReviewFindingsForBuilder(reviewRes.review_result),
+          repairPrompt: formatReviewFindingsForBuilder(reviewRes.review_result, { cwd }),
         };
 
         if (reviewRes.delivered) {
