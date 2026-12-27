@@ -1,0 +1,423 @@
+{
+  "planHash": "4b590176a9635a30de963e7bde1c42a612554be964dbd4180b6ec50f64de94d4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.001530146448,
+      "elapsedMs": 54660,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        9,
+        12
+      ],
+      "input": [
+        20287,
+        31853
+      ],
+      "output": [
+        2075,
+        2583
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "checks": [
+        3,
+        2
+      ],
+      "changed": [
+        true,
+        false
+      ],
+      "reported": [
+        false,
+        true
+      ],
+      "interventions": [
+        0,
+        0
+      ],
+      "declined": [
+        5,
+        8
+      ],
+      "durationsMs": [
+        24277,
+        30383
+      ],
+      "peakOutput": [
+        728,
+        551
+      ],
+      "costs": [
+        0.000625954428,
+        0.00090419202
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inspect",
+      "marks": "PP",
+      "usd": 0.001102047228,
+      "elapsedMs": 52691,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        8,
+        12
+      ],
+      "input": [
+        16116,
+        31727
+      ],
+      "output": [
+        1178,
+        2448
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "checks": [
+        1,
+        2
+      ],
+      "changed": [
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        2
+      ],
+      "declined": [
+        5,
+        8
+      ],
+      "durationsMs": [
+        14760,
+        37931
+      ],
+      "peakOutput": [
+        438,
+        731
+      ],
+      "costs": [
+        0.000344605104,
+        0.0007574421239999999
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "retry",
+      "marks": "PP",
+      "usd": 0.001222695468,
+      "elapsedMs": 49827,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        9,
+        13
+      ],
+      "input": [
+        19779,
+        32148
+      ],
+      "output": [
+        1462,
+        2006
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "checks": [
+        2,
+        2
+      ],
+      "changed": [
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        1
+      ],
+      "declined": [
+        4,
+        7
+      ],
+      "durationsMs": [
+        18345,
+        31482
+      ],
+      "peakOutput": [
+        295,
+        476
+      ],
+      "costs": [
+        0.000552976956,
+        0.0006697185119999999
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.0010430980000000001,
+      "elapsedMs": 23022,
+      "reads": [
+        5,
+        3
+      ],
+      "turns": [
+        7,
+        9
+      ],
+      "input": [
+        12206,
+        12663
+      ],
+      "output": [
+        1595,
+        564
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "checks": [
+        2,
+        1
+      ],
+      "changed": [
+        true,
+        false
+      ],
+      "reported": [
+        false,
+        true
+      ],
+      "interventions": [
+        0,
+        0
+      ],
+      "declined": [
+        6,
+        3
+      ],
+      "durationsMs": [
+        11528,
+        11494
+      ],
+      "peakOutput": [
+        564,
+        242
+      ],
+      "costs": [
+        0.0005477640000000001,
+        0.000495334
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inspect",
+      "marks": "PP",
+      "usd": 0.0015723920000000001,
+      "elapsedMs": 26512,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        12,
+        9
+      ],
+      "input": [
+        21907,
+        13161
+      ],
+      "output": [
+        2057,
+        509
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "changed": [
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        1
+      ],
+      "declined": [
+        8,
+        4
+      ],
+      "durationsMs": [
+        16735,
+        9777
+      ],
+      "peakOutput": [
+        944,
+        159
+      ],
+      "costs": [
+        0.0009585500000000001,
+        0.000613842
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "retry",
+      "marks": "PP",
+      "usd": 0.001269606,
+      "elapsedMs": 26559,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        7,
+        10
+      ],
+      "input": [
+        12938,
+        15489
+      ],
+      "output": [
+        1198,
+        735
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "checks": [
+        2,
+        1
+      ],
+      "changed": [
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        1
+      ],
+      "declined": [
+        10,
+        3
+      ],
+      "durationsMs": [
+        15745,
+        10814
+      ],
+      "peakOutput": [
+        367,
+        260
+      ],
+      "costs": [
+        0.000687156,
+        0.00058245
+      ]
+    }
+  ],
+  "totalUsd": 0.007739985144000001,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "FP with stock, PP with each protection. Both controls located the issue. Inspect required one fewer turn than stock.",
+      "next": "Eligible for a broader review panel measuring verdicts separately."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "FP with stock, PP with each protection. Verdicts agreed. Inspect required five extra turns over stock.",
+      "next": "Eligible. Check whether the simpler refusal saves turns."
+    }
+  },
+  "finding": "Each stock reviewer changed the defective file. All twelve verdicts were correct. Sandbox refusals complicate cost comparisons.",
+  "next": "Reduce unrelated shell refusals and separate changes in verdicts from correct inspection of unchanged files."
+}
