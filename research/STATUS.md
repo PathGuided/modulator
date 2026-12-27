@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **359** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **361** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 166 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 150 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 152 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **539** | 109 offline · 195 decision · 204 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$55.88** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **541** | 109 offline · 195 decision · 206 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$56.13** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (166)
 
@@ -201,7 +201,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (150)
+## Held / Mixed / Needs Follow-Up (152)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -222,6 +222,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [kahneman-repair-workload-escalation](interventions/kahneman-repair-workload-escalation/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Across ten scripted repair tasks, higher effort scored 10/10 vs 9/10 on DeepSeek, 7/10 vs 7/10 on Mistral and 7/10 vs 9/10 on HY4.1. |
 | [line-scoped-edit](interventions/line-scoped-edit/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes completed every task through native edits with no failed operations. |
 | [loop-repair](interventions/loop-repair/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Twelve accepted repairs on two projects, no cutoffs, no invalids and no repeat timeouts. |
+| [milner-variant-exhaustiveness-guard](interventions/milner-variant-exhaustiveness-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Across 90 paired multi-turn 14-file builds ($0.1226 total spend), $0-LLM Milner-Maranget sibling-cooccurrence exhaustiveness slicing scored 24/30 vs… |
 | [native-edit-diff](interventions/native-edit-diff/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes repaired the label even with ordinary native text. |
 | [parnas-posthoc-clause-coverage-gate](interventions/parnas-posthoc-clause-coverage-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Stock passed 29/30 builds. |
 | [peterson-gf2-crc-polynomials](interventions/peterson-gf2-crc-polynomials/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/10 on HY4.1 Flash, 6/10 -> 7/10… |
@@ -236,6 +237,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-repair-effort](interventions/review-repair-effort/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | DeepSeek passed both active harness repairs at max and low without regressions. |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | [stamp-review-interface-brief](interventions/stamp-review-interface-brief/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | STAMP scored 28/30 versus 27/30 for stock and 30/30 for prose under a grader that could credit the SVG path alone. |
+| [tarjan-review-finding-dominator-triage](interventions/tarjan-review-finding-dominator-triage/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Across 90 paired multi-turn 14-file review-repair episodes ($0.1238 total spend), $0-LLM Lengauer-Tarjan import-dominator collapse scored 22/30 vs 22… |
 | [transcript-opt-in](interventions/transcript-opt-in/README.md) | build | 2 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | Hold for DeepSeek. Both arms scored FF. The explicit reference preserved the resumed prefix, but only the uninterrupted stock build applied the edit.… |
 | [weiser-review-unread-seam-tracer](interventions/weiser-review-unread-seam-tracer/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 14-file two-stage (Isolated Review -> Builder Repair) passes across 30 episodes/arm: 19/30 stock-no-trace-callers, 22/30 shipped-prose-trace-c… |
 | [weiser-runtime-stack-callchain-slice](interventions/weiser-runtime-stack-callchain-slice/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<2ms) Weiser 3-Frame Runtime Call-Chain Thin Slicer (src/adapters/pi/pi-hooks.mjs:1577-1595) against stock raw TypeError stack tr… |
