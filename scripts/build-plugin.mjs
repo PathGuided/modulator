@@ -34,8 +34,8 @@ const MANIFEST = {
 const MARKETPLACE = 'pathguided';
 
 /**
- * One entry for each host. `entry` is the program whose imports the plugin needs, `files` gives the JSON
- * files of the host, and `skill` is the host for `renderSpecSkill`. Skill names have no prefix where the host
+ * One entry for each host. `entry` is the program whose imports the plugin needs, and `also` a second one.
+ * `files` gives the JSON files of the host, and `skill` is the host for `renderSpecSkill`. Skill names have no prefix where the host
  * puts the name of the plugin before them. `note` is what the README says about the limits of the host.
  */
 const TARGETS = {
@@ -84,20 +84,21 @@ const TARGETS = {
       hostName: 'Cursor', command: (name) => `/modulator-${name}`,
       tools: { read: 'Read', edit: 'Write', write: 'Write', bash: 'Shell', grep: 'Grep' },
     },
-    note: 'The Cursor CLI ignores the finish hook of a plugin, so nothing holds the finish there.',
+    note: 'The Cursor CLI ignores the finish hook of a plugin, so nothing holds the finish there. The [Cursor guide](https://github.com/PathGuided/modulator/blob/main/docs/adapters/cursor-adapter.md) has a setup that does.',
   },
   agy: {
     entry: 'src/adapters/agy/hook.mjs',
+    also: 'src/adapters/agy/status.mjs',
     files: (entry) => ({
       'plugin.json': { $schema: 'https://antigravity.google/schemas/v1/plugin.json', ...MANIFEST, displayName: 'Modulator' },
       // `agy` runs hooks in the folder of the plugin and has no variable for it.
       'hooks.json': buildAgyHooks(`node ./${entry}`),
     }),
     skill: {
-      hostName: 'Antigravity CLI', command: (name) => `/modulator-${name}`,
+      hostName: 'Antigravity CLI', skillName: (name) => name, command: (name) => `/modulator:${name}`,
       tools: { read: 'read_file', edit: 'edit_file', write: 'write_file', bash: 'run_command', grep: 'grep_search', find: 'find_by_name', oldText: 'Target' },
     },
-    note: 'Start `agy` with `AGY_MODULATOR_ROLE=build agy` to turn the checks on. `/modulator-build` does not do that by itself.',
+    note: '`/modulator:build` turns the checks on for the session. To see what Modulator did, type this once: `/statusline node ~/.gemini/config/plugins/modulator/src/adapters/agy/status.mjs`',
   },
 };
 
@@ -157,7 +158,8 @@ function write(file, content) {
 }
 
 for (const [id, target] of Object.entries(TARGETS)) {
-  for (const file of [...findProgram(target.entry), ...findData(), 'LICENSE', 'NOTICE']) cpSync(join(ROOT, file), join(out, id, file));
+  const programs = [target.entry, target.also].filter(Boolean).flatMap((entry) => [...findProgram(entry)]);
+  for (const file of [...programs, ...findData(), 'LICENSE', 'NOTICE']) cpSync(join(ROOT, file), join(out, id, file));
   for (const [file, content] of Object.entries(target.files(target.entry))) write(join(id, file), content);
   for (const name of WORKFLOW_COMMANDS) {
     const folder = join(id, 'skills', target.skill.skillName?.(name) ?? `modulator-${name}`);

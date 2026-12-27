@@ -1103,6 +1103,8 @@ function withActivity(output, activity, host, notices) {
 export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_HOST) {
   const eventName = payload?.hook_event_name;
   if (isInsideReview(env) || !HOOK_EVENTS.includes(eventName)) return {};
+  // Cursor also runs the hooks in `.claude/settings.json`. Its own adapter acts there, and does not pass this field.
+  if (payload.cursor_version) return {};
   if (typeof payload.session_id !== 'string' || !payload.session_id) return {};
   const events = host.readEvents(payload)
     .filter((event) => !eventName.includes('Tool') || normalizeClaudeToolName(event.tool_name));
