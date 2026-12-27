@@ -1,0 +1,49 @@
+{
+  "id": "suite-edits",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Cache invalidation",
+  "mechanism": "Keep each previously seen suite’s pending edits until that command runs again. A sibling pass should not consume the pending record.",
+  "hypothesis": "The active Pi hook will restore named regression evidence after an intervening check, without crediting stale edits to a later failure.",
+  "trigger": "An active build receives a real Node test result following edit and shell events. Grade the resulting repair reminders on every turn.",
+  "arms": {
+    "shipped": "The production Pi hook clears pending edits on every recognized test run.",
+    "failureOnly": "Clear only when a test fails or the inline verification fails.",
+    "perSuite": "Track up to six paths for each of the last 16 exact single-suite commands. Reuse the shipped buffer on first sight and clear each known command independently."
+  },
+  "primary": [
+    "shipped",
+    "perSuite"
+  ],
+  "tasks": [
+    "direct",
+    "one-sibling",
+    "two-siblings",
+    "seen-sibling",
+    "passing-repair",
+    "no-edit",
+    "already-verified",
+    "duplicate-check",
+    "repeat-direct",
+    "repeat-sibling",
+    "external-drift"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 194939,
+  "settings": "Scripted model labels select the active build policies. No inference, endpoint, effort, spending or session time limit. Each assignment uses a fresh workspace and session. New checks are real node --test --test-reporter=spec invocations. Drop other labels since their default policies omit this ledger. Other checks and assertion names are unchanged.",
+  "budgetUsd": 0,
+  "source": "46d8f519, src/adapters/pi/pi-hooks.mjs. The two disjoint calibration sequences in scenarios.mjs scored one of two for the shipped hook per family. Clean and three fault checks verified. SHA-256 of controllers.mjs, replay.mjs and scenarios.mjs concatenated in that order: 184e5d1ccce97deb086249dfcdfeecb0766930b37538470cb8e391c4625e856d",
+  "outcome": "P requires exactly the expected turns, edited paths, failures and regression labels, including silence on already verified, clean and external failures. Only an edit of the failing module counts in these independent fixtures. No invalid or aborted run may be scored.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Per policy, advance only to a real-session pilot with two or more net gains, zero losses and all negative controls silent. Hold on any new stale-credit failure even if sensitivity rises. Retire with no direct or interleaved corrections. Report failureOnly as an adverse control.",
+  "limits": "Paired scripted delivery checks share the same host path, fixture and tasks across model labels. No independent model responses or evidence about repair success. External drift is deliberately unobserved by the hook. Only single-suite commands with unique assertion names."
+}
