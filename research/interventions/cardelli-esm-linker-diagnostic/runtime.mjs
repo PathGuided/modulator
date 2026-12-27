@@ -1,4 +1,4 @@
-// Strict Node.js v24 ESM + `package.json#exports` + dynamic CommonJS (`cjs-module-lexer`)
+// Simulated Node.js v24 ESM + `package.json#exports` + dynamic CommonJS
 // workspace linker & $0-LLM Cardelli (1997) disk/manifest link-fact resolver for Study BK-2
 // (`cardelli-esm-linker-diagnostic`).
 // Maps directly onto PathGuided/modulator's `src/detectors/stack-typescript.mjs`
@@ -430,8 +430,7 @@ function computeRelativeImport(fromFile, toFile) {
 }
 
 /**
- * Links and executes `entryFile` inside single-realm `node:vm`, enforcing strict Node.js v24
- * ESM link-phase validation before module evaluation (just like Node's ESM module loader!).
+ * Simulates link checks for the fixture imports, then evaluates modules in a single VM context.
  */
 export function runStrictNodeEsmEntry(filesMap, entryFile, runnerSource = '', timeoutMs = 1500) {
   const pkgIndex = parseWorkspacePackages(filesMap);
@@ -440,7 +439,7 @@ export function runStrictNodeEsmEntry(filesMap, entryFile, runnerSource = '', ti
     throw new Error(`Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/workspace/${startFile}'`);
   }
 
-  // Phase 1: Static DFS ESM link-graph verification (fails on first broken link edge in DFS order, matching Node v24!)
+  // Phase 1: Report the first broken import in the simulator's depth-first traversal.
   const linkResolved = new Map(); // `${fromFile}\0${spec}` -> targetFile
   const visited = new Set();
 

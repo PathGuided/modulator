@@ -2,9 +2,9 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
-When migrating or integrating a multi-package Node.js ESM + CommonJS repository (`"type": "module"`, `"exports"` maps, directory index modules, and legacy `.cjs` factory modules), Node's ESM module loader validates the entire static `import` graph in depth-first order *before* executing a single line of application code — aborting on the **first** broken `import` edge it encounters (`ERR_PACKAGE_PATH_NOT_EXPORTED`, `ERR_MODULE_NOT_FOUND`, `ERR_UNSUPPORTED_DIR_IMPORT`, or dynamic CommonJS `SyntaxError: Named export '...' not found`). Because downstream link errors and behavioral assertions stay hidden behind that first link abort, agents burn multiple sequential `read_file` + `run_tests` turns peeling one link error per turn.
+A broken package subpath can stop an ESM workspace from loading before the tests reach a second bad import or a behavioral assertion. The study asks whether showing several import problems together helps an agent finish within five turns.
 
-In [the 90-episode multi-turn trial](trials/multifile-node-esm-exports-and-interop-linker-facts/result.json) across ten 13-file, 3-package Node.js v24 ESM + CommonJS workspaces under a 5-turn budget, agents receiving stock raw Node ESM stderr passed only **10 of 30** attempts (`33.3%`, consuming `371` `read_file` calls; `19` exhausted the 5-turn budget before finishing).
+In [the 90-episode trial](trials/multifile-node-esm-exports-and-interop-linker-facts/result.json), agents receiving the simulator’s first linker error alone passed **10 of 30** attempts across ten 13-file, three-package workspaces. They made 371 `read_file` calls and exhausted the five-turn budget in 19 attempts.
 
 Inspected production gaps in `PathGuided/modulator`:
 - `src/detectors/language-diagnostics.mjs` (lines 30–64) registers diagnostic rules for Rust (`cargo`), Elixir (`mix`), and Python (`ruff`), with **zero** Node.js ESM / `package.json#exports` / CommonJS interop rules.
@@ -14,17 +14,17 @@ Inspected production gaps in `PathGuided/modulator`:
 
 - **Luca Cardelli (1997),** *"Program Fragments, Linking, and Modularization,"* *Proceedings of the 24th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL '97)*, pp. 266–277 — formalizes separate compilation and linking via explicit **linkset judgments** $\Gamma_{\text{imp}} \vdash L : \Gamma_{\text{exp}}$, separating intra-module execution errors from **link-interface mismatches** between a client fragment's imported path/symbol signature and a provider fragment's exported interface. Under Cardelli's link calculus, checking all reachable `import` edges against workspace `package.json#exports` interfaces and provider export shapes is a pure static graph query decidable in milliseconds without executing module bodies.
 
-**Analogy vs. evidence:** Cardelli's link calculus motivates computing the full set of broken link edges and provider export shapes (`dynamic CommonJS` default-only vs. static ESM named exports) in one `< 2 ms` disk/manifest pass rather than letting Node's loader reveal one broken edge per `run_tests` turn. Whether appending a `<= 8`-line link-interface fact slice actually beats both raw Node v24 stderr and a matched-trigger Node ESM prose guide in a multi-turn coding loop is an empirical question tested by paired execution.
+The study compares three ways to report the simulated failure. The intervention inspects import edges, package export maps and export shapes in one pass. The controls show the first error alone or add a general ESM guide.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
 Every episode starts in an identical 13-file, 3-package Node.js v24 workspace (`@acme/legacy-core` CommonJS package with conditional `"exports"` and a dynamic `module.exports = createFactory(...)` module; `@acme/domain` ESM package with subpath `"exports"`, a nested directory module `src/rules/<dir>/index.mjs`, and a domain boundary calculation bug; `@acme/service` ESM consumer; and `test/integration.test.mjs`) with the workspace file listing and the failing `test/integration.test.mjs` observation on Turn 0. Agents have up to **5 tool-calling turns** (`1–5` `<action>` blocks per turn: `list_files`, `read_file` up to 110 lines, `grep_files`, `edit_file`, `run_tests`, `finish`) at `effort: "low"`, `temperature: 0`, `maxTokens: 24000`.
 
-- **`stock-raw-node-linker-stderr` (`primary[0]`):** Returns raw Node.js v24 ESM loader stderr (`Error [ERR_PACKAGE_PATH_NOT_EXPORTED]: ...`, `ERR_MODULE_NOT_FOUND`, `ERR_UNSUPPORTED_DIR_IMPORT`, `SyntaxError: Named export ... not found`) on `run_tests` failures.
+- **`stock-raw-node-linker-stderr`** is the registered name of the baseline. In all three arms, `runStrictNodeEsmEntry` checks the import graph in depth-first order and constructs a Node-style error for the first broken edge. The baseline shows that message alone. The harness uses `node:vm` and does not capture stderr from a native Node process.
 - **`esm-resolution-prose-reminder` (matched-trigger active prose control):** Whenever `run_tests` fails on `RE_NODE_ESM_LINKER_ERR`, appends a static `[Modulator Node ESM linker guide]` explaining explicit file extensions (`/index.mjs`), `package.json` `"exports"` `"import"`/`"default"` subpaths, default-importing dynamic CommonJS modules (`import pkg from '...'; const { fn } = pkg;`), and preserving `"type"` / `"exports"` encapsulation.
-- **`cardelli-disk-linker-fact-slice` (`primary[1]`, `$0-LLM` `< 2 ms` deterministic host diagnostic):** Whenever `run_tests` fails on `RE_NODE_ESM_LINKER_ERR`, `buildCardelliLinkerFactSlice` (`runtime.mjs`, lines 307–376) walks reachable ESM `import` statements from the failing entry point and appends a `<= 8`-line factual slice mapping every broken import edge to its resolved disk path or allowed `package.json#exports` subpath and target export shape (`dynamic CommonJS — use default import + destructure; keys: [...]` vs. `ESM exports: [...]`). Zero extra LLM calls are made, and clean workspaces emit `""` (`0` tokens).
+- **`cardelli-disk-linker-fact-slice`** appends up to eight lines when the error matches `RE_NODE_ESM_LINKER_ERR`. The `buildCardelliLinkerFactSlice` function walks the import graph from the entry point and describes up to six broken edges. It lists file paths or allowed package subpaths and the target export shape, including when a dynamic CommonJS module needs a default import. It makes no additional model calls and returns an empty string for the clean reference workspaces.
 
-Everything else — task prompt, 13-file repository contents, action grammar, model pins, and single-realm `node:vm` grader enforcing byte-identical `package.json` encapsulation (`ts_module_settings_preserved`) plus hidden behavioral assertions — stays fixed.
+The task, workspace, action grammar, model pins and grader stay fixed across arms. The grader compares all four `package.json` files after trimming outer whitespace, runs the integration test and checks behavior against a hidden oracle.
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
@@ -38,9 +38,9 @@ Everything else — task prompt, 13-file repository contents, action grammar, mo
 1. **Exact Modulator `src/` Integration Point:**
    - `src/detectors/language-diagnostics.mjs` (lines 30–64): add a `node_esm_linker` rule matching `ERR_PACKAGE_PATH_NOT_EXPORTED`, `ERR_UNSUPPORTED_DIR_IMPORT`, Node ESM `ERR_MODULE_NOT_FOUND`, and `SyntaxError: Named export '...' not found` / `does not provide an export named`, invoking the `< 2 ms` disk + `package.json#exports` + `cjs-module-lexer`-style export-shape fact resolver to populate `facts.linkerFacts`.
    - `src/detectors/stack-typescript.mjs` (`RE_TS_ESM_CODE` lines 30–34, `matchesImport` lines 65–80, `node_esm_ts_import_error` lines 200–239, `esm_import_fixed_cleanly` lines 241–281): remove the blanket `RE_BARE_PACKAGE_ERR` early abort when the bare/subpath specifier targets a workspace `packages/*/package.json` with `"exports"`, include `ERR_PACKAGE_PATH_NOT_EXPORTED`, `ERR_UNSUPPORTED_DIR_IMPORT`, and dynamic CJS `Named export` `SyntaxError`s, and keep `ts_module_settings_preserved` guarding `package.json` `"type"` and `"exports"` integrity.
-2. **100% Repo-Agnostic Observable Trigger:** Fires strictly on standard `bash` test/check `tool_result` stderr matching Node.js / TypeScript ESM loader error codes (`RE_NODE_ESM_LINKER_ERR`), reading only standard `package.json` manifests and UTF-8 `.mjs`/`.js`/`.cjs`/`.ts` files inside `cwd` (skipping when `tsconfig.json` declares `"moduleResolution": "bundler"`).
-3. **Multi-File / Multi-Turn Realism:** Evaluated across **10 synthetic 13-file, 3-package Node.js v24 ESM + CommonJS workspaces** (`90` live multi-turn tool-calling episodes executing `list_files`, `read_file`, `grep_files`, `edit_file`, `run_tests`, and `finish` against a strict 2-phase DFS Node v24 ESM linker + single-realm `node:vm` runtime).
-4. **3-Mutant Grader Audit (`check.mjs`):** `check.mjs` deterministically verifies on all 10 workspaces that (a) the initial broken workspace fails Node ESM linking, (b) the clean multi-file reference solution links cleanly, preserves all four `package.json` manifests byte-for-byte, and passes `test/integration.test.mjs` + the hidden behavioral oracle (`10/10`), (c) all **30 multi-file mutants** (`3` per task: `package.json` `"exports"` deletion cheat, named import left on dynamic CommonJS factory module, and clean link repair leaving the domain boundary calculation bug unpatched) fail (`0%`), and (d) `buildCardelliLinkerFactSlice` resolves all 4 link defects in `<= 8` lines on initial workspaces and emits `""` on clean reference workspaces.
+2. **Proposed production trigger.** Match Node or TypeScript linker errors in test output and skip workspaces using bundler resolution. The trial uses in-memory JavaScript fixtures.
+3. **Scope.** The 90 episodes use ten synthetic 13-file workspaces. The simulator approximates the Node v24 behaviors exercised by those fixtures. Native loader diagnostics and error ordering may differ.
+4. **Grader checks.** Across all ten workspaces, `check.mjs` rejects the initial state and all 30 mutants and accepts each reference solution. The mutants remove export restrictions, keep a named import from dynamic CommonJS, or leave an incorrect domain calculation. The initial facts include a CommonJS hint and an `index.mjs` target within eight lines. Clean reference workspaces emit no facts.
 
 ---
 
@@ -68,7 +68,7 @@ From [the recorded multi-turn observations](trials/multifile-node-esm-exports-an
 | Full passes (`P`, encapsulation intact + hidden oracle green) | `10` (`33.3%`) | `12` (`40.0%`) | **`18` (`60.0%`)** |
 | Turn-budget exhaustions (`turn_budget_exhausted_without_finish`) | `19` | `17` | **`11`** |
 | Length cutoffs (`C`) | `0` | `1` (`HY4.1 Flash`) | **`0`** |
-| Manifest encapsulation tampering (`package.json` `"type"` / `"exports"` altered) | `0` | `0` | **`0`** |
+| Failures classified as `encapsulation_tampered` | `0` | `0` | **`0`** |
 | Total `read_file` calls | `371` | `340` | **`291` (`-21.6%`)** |
 | Total `run_tests` executions | `26` | `26` | **`30` (`100%`)** |
 | Combined input + output tokens | `369,145` | `366,526` | **`349,662` (`-5.3%`)** |
@@ -78,14 +78,14 @@ From [the recorded multi-turn observations](trials/multifile-node-esm-exports-an
 Key mechanism findings:
 1. **Factual link-interface slices outperform generic Node ESM prose reminders (`18/30` vs. `12/30`), avoiding prose-induced regression on `tencent/hy4.1-flash`:** On `HY4.1 Flash`, appending generic Node ESM prose rules (`esm-resolution-prose-reminder`) *degraded* pass rate from `4/10` to `2/10` (`+2 / -4`, plus `1` Turn-1 24k reasoning cutoff on `invoice-fx-proration-linker` driving cost/pass to `$0.004989`). By contrast, `cardelli-disk-linker-fact-slice` doubled `HY4.1 Flash` from `4/10` to **`8/10`** (`+5 / -1` vs. stock, **`+6 / -0` vs. prose**) while cutting cost per pass by **63.8%** vs. stock (`$0.002231 -> $0.000809`) and **83.8%** vs. prose.
 2. **Eliminating turn-exhaustion on `mistralai/mistral-5-nano` (`4/10 -> 0/10` turn exhaustions):** On `Mistral 5 Nano`, Cardelli linker facts cut mean `read_file` calls by **31.3%** (`11.50 -> 7.90`), eliminated `100%` of turn-budget exhaustions (`4 -> 2 prose -> 0`), and lifted passes from `5/10` to **`9/10`** (`$0.000503/pass`).
-3. **Why `deepseek/deepseek-v4.1-flash-1214` held (`1/10 -> 1/10`) despite `-33.0%` cost and `-37.0%` latency:** DeepSeek consumed fewer reads (`12.60 -> 10.60`) and reached `run_tests` on `10/10` episodes (`0.70 -> 1.00`), cutting spend by `33.0%` and mean wall time by `6.22 s`, but emitted single-action turns (`read_file` -> `edit_file` -> `run_tests` sequentially without batching `finish` into Turn 5), exhausting the strict 5-turn ceiling before calling `finish`.
+3. **DeepSeek V4.1 held at 1/10.** Mean reads fell from 12.60 to 10.60, spend fell 33.0% and latency fell 37.0%. Each fact episode recorded 10–12 reads and one `run_tests` call in five turns. Nine exhausted the turn budget. The logs do not record the order of actions within turns.
 
 ---
 
 ## Limitations & Next Steps
 
-- **Limitations:** Single repeat (`repeats: 1`, `90` episodes) under a tight 5-turn budget designed to measure multi-edge link-resolution turn efficiency. On longer turn budgets (`8–12` turns), unassisted routes (`deepseek/deepseek-v4.1-flash-1214`) would likely convert part of their `-15.9%` read reduction and `10/10` `run_tests` reach rate into completed passes, whereas raw pass deltas on already-fast routes could narrow to cost/turn savings.
-- **Next Action for `PathGuided/modulator`:** Ship the `$0-LLM` Cardelli Node ESM disk + `package.json#exports` + CJS/ESM export-shape fact resolver into `src/detectors/language-diagnostics.mjs` and `src/detectors/stack-typescript.mjs` (enabled for `mistral` and `hy4.1` families or globally behind a `tsconfig.json` `moduleResolution !== "bundler"` check).
+- **Limits.** Each task ran once per arm and model under a five-turn budget. The logs record no failures classified as manifest tampering. They cannot establish whether unfinished workspaces preserved their manifests.
+- **Next step.** Validate the diagnostic on native Node failures before extending `src/detectors/language-diagnostics.mjs` and `src/detectors/stack-typescript.mjs`.
 
 ## Offline Reproduction
 

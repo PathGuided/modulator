@@ -7,6 +7,7 @@ import {
   buildWorkspacePackageDag,
   computeAffectedRdeps,
   detectEditedPackages,
+  stepMonorepoActions,
 } from './runtime.mjs';
 import { TASKS, TASK_IDS } from './tasks.mjs';
 
@@ -56,6 +57,39 @@ for (const task of TASKS) {
   assert.ok(cone.includes('@acme/api') && cone.includes('@acme/worker'), `${task.id}: rdeps cone missed downstream packages`);
   rdepsChecks += 1;
 }
+
+// A successful module load must not stand in for the last affected suite.
+function checkSourceLoadDoesNotVerifyPackage(task) {
+  const state = {
+    arm: 'bazel-rdeps-affected-check-gate',
+    initialFilesMap: task.createInitialFiles(),
+    filesMap: task.createReferenceFiles(),
+    verifiedAtTreeSha: new Map(),
+    allowFinishHold: true,
+    finishHoldCount: 0,
+  };
+  const check = command => ({ name: 'run_check', attrs: { command } });
+  const first = stepMonorepoActions({
+    ...state,
+    actionCalls: [
+      check('npm -w @acme/shared test'),
+      check('npm -w @acme/domain test'),
+      check('npm -w @acme/worker test'),
+      check('node packages/api/src/index.mjs'),
+      { name: 'finish' },
+    ],
+  });
+  assert.equal(first.finished, false);
+  assert.equal(first.finishHoldCount, 1);
+  assert.equal(state.verifiedAtTreeSha.has('@acme/api'), false);
+  const retry = stepMonorepoActions({
+    ...state,
+    finishHoldCount: first.finishHoldCount,
+    actionCalls: [check('node packages/api/test/api.test.mjs'), { name: 'finish' }],
+  });
+  assert.equal(retry.finished, true);
+}
+checkSourceLoadDoesNotVerifyPackage(TASKS[0]);
 
 const { jobs } = assignments(plan);
 assert.equal(jobs.length, 90);

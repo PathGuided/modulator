@@ -1,8 +1,6 @@
 // Multi-package ESM monorepo workspace sandbox & $0-LLM Bazel `rdeps(universe, editedPackages)`
 // affected-package check cone tracker for Study BK-1 (`bazel-rdeps-workspace-check-cone`).
-// Maps directly onto PathGuided/modulator's `src/adapters/check-commands.mjs`
-// (`foldersUp` & `describeChecks`, lines 82-139) and `src/adapters/stack-session.mjs`
-// (`createFileChecks` & `createStackSession`, lines 46-140).
+// Models the historical root-only check discovery and two workspace interventions.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
@@ -244,7 +242,7 @@ export function detectEditedPackages(initialFilesMap, currentFilesMap, dag) {
 export function formatWorkspaceStartupChecks(arm, filesMap) {
   const dag = buildWorkspacePackageDag(filesMap);
   if (arm === 'stock-upward-only-checks') {
-    // Exact `src/adapters/check-commands.mjs` root-only upward walk (`foldersUp(cwd)` breaks at root package.json)
+    // The baseline predates workspace check discovery in describeChecks.
     return `Checks from project files (tools may be missing):\npackage.json scripts (npm): check:smoke`;
   }
   if (arm === 'flat-subpackage-checks-and-prose') {
@@ -480,6 +478,9 @@ export function stepMonorepoActions({
   actionCalls,
 }) {
   const dag = buildWorkspacePackageDag(filesMap);
+  // Only the original fixture suites can verify a package. A successful run of
+  // a source module, even via an edited manifest, only tells us that it loaded.
+  const suites = buildWorkspacePackageDag(initialFilesMap).packages;
   let finished = false;
   let nextHoldCount = finishHoldCount;
   let checkRuns = 0;
@@ -563,12 +564,13 @@ export function stepMonorepoActions({
         const passLogs = [];
         let failedLog = null;
         for (const tgt of targets) {
+          const isSuite = suites.get(tgt.pkgName)?.testCommand === `node ${tgt.file}`;
           try {
             runMonorepoEntry(filesMap, tgt.file);
-            if (tgt.pkgName) verifiedAtTreeSha.set(tgt.pkgName, treeSha);
+            if (isSuite) verifiedAtTreeSha.set(tgt.pkgName, treeSha);
             passLogs.push(`PASS ${tgt.file}`);
           } catch (err) {
-            if (tgt.pkgName) verifiedAtTreeSha.delete(tgt.pkgName);
+            if (isSuite) verifiedAtTreeSha.delete(tgt.pkgName);
             failedLog = `FAIL ${tgt.file}: ${String(err?.stack || err?.message || err).slice(0, 750)}`;
             break;
           }
