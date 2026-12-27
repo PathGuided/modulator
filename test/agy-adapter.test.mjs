@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { buildAgyAdapterCapabilities, HOOK_PATH, readAgyPayload } from '../src/adapters/agy/index.mjs';
 import { readClaudeCall, readClaudeResult } from '../src/adapters/claude-code/observations.mjs';
@@ -23,7 +23,7 @@ const FILES = {
 };
 
 /** Send the hook events of one `agy` 1.6.4 conversation in a real Git checkout. */
-function createSession(t, { files = FILES, env = {} } = {}) {
+function createSession(t, { files = FILES, env = {}, args = [] } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'agy-adapter-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const repo = join(outer, 'repo');
@@ -39,13 +39,12 @@ function createSession(t, { files = FILES, env = {} } = {}) {
   git('commit', '-qm', 'base');
 
   let calls = 0;
+  // `agy` starts hooks in the plugin folder.
+  const options = () => ({ cwd: outer, env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', AGY_MODULATOR_ROLE: 'build', ...env } });
   const session = {
     repo, stateDir,
     async hook(hookEventName, fields = {}) {
-      const child = spawn(process.execPath, [HOOK_PATH], {
-        cwd: outer, // `agy` starts hooks in the plugin folder.
-        env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', AGY_MODULATOR_ROLE: 'build', ...env },
-      });
+      const child = spawn(process.execPath, [HOOK_PATH, ...args], options());
       let stdout = '';
       let stderr = '';
       child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
@@ -61,6 +60,9 @@ function createSession(t, { files = FILES, env = {} } = {}) {
     stop: (fields) => session.hook('Stop', { terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false, error: '', ...fields }),
     /** The texts that the model gets with its next request. */
     async notes(fields) { return textsOf(await session.hook('PreInvocation', { invocationNum: 1, initialNumSteps: 3, ...fields })); },
+    /** What the status line shows. */
+    status: () => execFileSync(process.execPath, [join(dirname(HOOK_PATH), 'status.mjs')],
+      { ...options(), input: JSON.stringify({ conversation_id: 'main-1', cwd: repo }), encoding: 'utf8' }).trim(),
     async call(name, args, { result = '', error = '', apply, ...fields } = {}) {
       const toolCall = { id: `call_${++calls}`, name, args };
       const before = await session.hook('PreToolUse', { toolCall, stepIdx: calls, ...fields });
@@ -138,6 +140,16 @@ describe('agy hook process', { concurrency: 4 }, () => {
     assert.deepEqual(await session.stop({ continuationActive: true }), {});
   });
 
+  it('uses saved chat before the plugin build fallback', async (t) => {
+    const env = { AGY_MODULATOR_ROLE: undefined };
+    const session = createSession(t, { args: ['build'], env });
+    env.MODULATOR_USER_CONFIG = join(dirname(session.repo), 'config.json');
+    writeFileSync(env.MODULATOR_USER_CONFIG, '{"role":"chat"}');
+    await session.start();
+    await session.edit('src/app.ts', BAD);
+    assert.deepEqual(await session.stop(), {});
+  });
+
   it('waits for a check in the background, and does not hold a cancelled turn', async (t) => {
     const session = createSession(t);
     await session.start();
@@ -188,6 +200,58 @@ describe('agy hook process', { concurrency: 4 }, () => {
     await session.edit('src/app.ts', BAD, { conversationId: 'sub-1' });
     assert.deepEqual(await session.stop({ conversationId: 'sub-1' }), {});
     assert.equal((await session.stop()).decision, 'continue');
+  });
+
+  it('turns the checks on with the build command, for the edits after it', async (t) => {
+    const session = createSession(t, { env: { AGY_MODULATOR_ROLE: '' } });
+    const command = { lastUserInput: '/modulator:build spec.md' };
+    await session.start();
+    await session.edit('src/app.ts', BAD);
+    await session.notes({ conversationId: 'sub-1', ...command });
+    await session.edit('src/app.ts', BAD);
+    assert.deepEqual(await session.stop(), {}, 'a prompt for a subagent is not a command of the user');
+    const started = await session.hook('PreInvocation', command);
+    assert.deepEqual(Object.keys(started).filter((key) => key !== 'injectSteps'), []);
+    assert.deepEqual(await session.stop(command), {}, 'an edit from before the command is not part of the build');
+    await session.edit('src/app.ts', GOOD.replace('1', '2'));
+    assert.equal((await session.stop({ lastUserInput: 'Go on.' })).decision, 'continue');
+  });
+
+  it('gives the start text of a build once when the build command is the first message', async (t) => {
+    const command = { lastUserInput: '/modulator:build spec.md' };
+    const [chat, build] = [createSession(t, { env: { AGY_MODULATOR_ROLE: '' } }), createSession(t)];
+    const expected = textsOf(await build.start()).join('\n').replaceAll(build.repo, chat.repo);
+    const texts = [...textsOf(await chat.hook('SessionStart', command)), ...await chat.notes(command)];
+    assert.ok(texts.includes(expected));
+    assert.deepEqual(await chat.notes(command), []);
+  });
+
+  it('takes the role from its argument when no variable sets one', async (t) => {
+    const env = { AGY_MODULATOR_ROLE: undefined };
+    const session = createSession(t, { env, args: ['build'] });
+    await session.edit('src/app.ts', BAD);
+    assert.equal((await session.stop()).decision, 'continue');
+    env.AGY_MODULATOR_ROLE = 'chat';
+    const chat = createSession(t, { env, args: ['build'] });
+    await chat.edit('src/app.ts', BAD);
+    assert.deepEqual(await chat.stop(), {});
+  });
+
+  it('shows what it did only in the status line, and only while it is active', async (t) => {
+    const env = {};
+    const session = createSession(t, { env });
+    assert.equal(session.status(), '');
+    const answers = [await session.start(), await session.edit('src/app.ts', BAD), await session.hook('PreInvocation'), await session.stop()];
+    assert.match(session.status(), /finish held/);
+    assert.doesNotMatch(JSON.stringify(answers), /Modulator ·/);
+    for (const hidden of [{ MODULATOR_NOTICES: 'off' }, { MODULATOR_MODE: 'silent' }]) {
+      Object.assign(env, hidden);
+      assert.equal(session.status(), '');
+      for (const name of Object.keys(hidden)) delete env[name];
+    }
+    await session.run('npm run typecheck', 0);
+    await session.stop({ continuationActive: true });
+    assert.match(session.status(), /allowed/);
   });
 
   it('refuses a call that a team rule forbids', async (t) => {

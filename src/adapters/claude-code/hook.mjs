@@ -102,9 +102,10 @@ function parseMode(raw, name) {
 export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST, defaultRole = 'chat') {
   const own = (name) => `${host.envPrefix}_${name}`;
   const pick = (name) => pickEnv(env, own(name), `MODULATOR_${name}`);
-  const role = String(pick('ROLE') ?? '').trim().toLowerCase() || defaultRole;
+  const rawRole = String(pick('ROLE') ?? '').trim() || defaultRole.trim() || 'chat';
+  const role = rawRole.toLowerCase();
   if (!['chat', 'build', 'ambient'].includes(role)) {
-    throw new ActivationError(`Invalid ${own('ROLE')} "${pick('ROLE') || defaultRole}". Use chat or build.${host.modelChecks ? ' Reviews start from the build role.' : ''}`);
+    throw new ActivationError(`Invalid ${own('ROLE')} "${rawRole}". Use chat or build.${host.modelChecks ? ' Reviews start from the build role.' : ''}`);
   }
   const rawMax = env[own('MAX_FINISH_REFUSALS')]?.trim();
   const maxFinishRefusals = rawMax ? Number(rawMax) : DEFAULT_MAX_FINISH_REFUSALS;
@@ -1102,6 +1103,8 @@ function withActivity(output, activity, host, notices) {
 export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_HOST, defaultRole) {
   const eventName = payload?.hook_event_name;
   if (isInsideReview(env) || !HOOK_EVENTS.includes(eventName)) return {};
+  // Cursor also runs the hooks in `.claude/settings.json`. Its own adapter acts there, and does not pass this field.
+  if (payload.cursor_version) return {};
   if (typeof payload.session_id !== 'string' || !payload.session_id) return {};
   const events = host.readEvents(payload)
     .filter((event) => !eventName.includes('Tool') || normalizeClaudeToolName(event.tool_name));

@@ -18,15 +18,21 @@ It adds the hooks to `.cursor/hooks.json` and keeps the hooks that are already t
 
 To use Modulator in every project, write to `"$HOME/.cursor/hooks.json"` instead. To remove it, delete the entries that name `adapters/cursor/hook.mjs`.
 
-Each entry ends with the role `build`, because the Cursor app often starts without the variables of your shell. Change it to `chat` for only the safety and recovery rules. `CURSOR_MODULATOR_ROLE` replaces it.
+Each entry ends with the fallback role `build`, because the Cursor app often starts without the variables of your shell. Run `modulator config set role chat` to use only the safety and recovery rules. A role variable takes precedence over the saved setting.
 
-Cursor can also run the hooks in `.claude/settings.json`. If you added Modulator there for Claude Code, both would run in Cursor and repeat each other.
+Cursor can also run the hooks in `.claude/settings.json`. If you added Modulator there for Claude Code, those hooks do nothing in Cursor. Only the Cursor hooks act.
 
 Modulator can deny a call, but never approves one, so Cursor's own permission prompts stay as they are.
 
 ### As a plugin
 
-`node scripts/build-plugin.mjs ~/modulator-plugins` also writes a Cursor plugin to `~/modulator-plugins/cursor`, with the skills `/modulator-spec`, `/modulator-build` and `/modulator-review`. It follows Cursor's documentation and has not run in Cursor. The Cursor CLI ignores the `stop` hook of a plugin, so nothing holds a finish there. Use the setup above for that.
+`node scripts/build-plugin.mjs ~/modulator-plugins` also writes a Cursor plugin to `~/modulator-plugins/cursor`, with the skills `/modulator-spec`, `/modulator-build` and `/modulator-review`. It follows Cursor's documentation and has not run in Cursor.
+
+Its hooks use the same `build` fallback.
+
+The Cursor CLI runs the `stop` hook and the prompt hook only from a `hooks.json` of the project or your home folder. With only the plugin, nothing holds a finish there. For the CLI, use the setup above together with the plugin. The plugin skips events already covered by the native Modulator hooks and handles the rest.
+
+If your session starts in `chat`, `/modulator-build <spec.md>` turns the checks on for that session.
 
 ## Capabilities
 
@@ -50,6 +56,7 @@ The adapter turns these bundled rules off itself:
 
 ## Limits
 
+- **No separate message for you:** Cursor gives the text of a refused call and of a held finish to you and to the model. A reminder goes to the model only. [`modulator summary --follow`](../troubleshooting.md) prints what Modulator did in a second terminal.
 - **No held finish in `-p`:** the Cursor CLI does not run `stop` hooks in its print mode. Reminders and refused calls do not depend on that hook.
 - **Cloud agents** need the hooks in the repository, with a path that exists there. This setup does not provide that.
 - **Tools:** the adapter observes `Shell`, `Read`, `Write`, `Grep` and `Delete`. Cursor reports every edit as a `Write` with the full new text. Stack rules that look at only the changed lines therefore do not run. File checks compare the files themselves, so they also notice what another tool or a script changed.
@@ -71,5 +78,6 @@ An unchanged state is refused once, and a second attempt without a change ends t
 
 - [`test/cursor-adapter.test.mjs`](../../test/cursor-adapter.test.mjs) starts the real `hook.mjs` in Git checkouts with payloads in the format of the Cursor CLI 2026.12.23.
 - The hook runner taken from that CLI, on Linux: it loaded the written `hooks.json` without errors and accepted the answers for project facts, a reminder after a failed read, a refused search and a held finish.
+- The code of that CLI was read for the names of the commands, the prompt text that a hook gets, and the hooks of Claude Code.
 
-Not verified: any session with a model, the Cursor app, the hooks in the home folder, subagents and Windows.
+Not verified: any session with a model, the plugin, the Cursor app, the hooks in the home folder, subagents and Windows.

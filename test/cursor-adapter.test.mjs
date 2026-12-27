@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { handleHook } from '../src/adapters/claude-code/hook.mjs';
 import { readClaudeCall, readClaudeResult } from '../src/adapters/claude-code/observations.mjs';
 import { HOOK_PATH, readCursorPayload, writeCursorHooks } from '../src/adapters/cursor/index.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
@@ -155,15 +156,61 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
 
   it('uses saved chat before the installed build fallback unless a variable chooses build', async (t) => {
     for (const role of [undefined, 'build']) {
-      const outer = realpathSync(mkdtempSync(join(tmpdir(), 'cursor-config-')));
-      t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
-      const userConfig = join(outer, 'config.json');
-      writeFileSync(userConfig, '{"role":"chat"}');
-      const env = { MODULATOR_USER_CONFIG: userConfig, ...(role && { MODULATOR_ROLE: role }) };
+      const env = role ? { MODULATOR_ROLE: role } : {};
       const session = createSession(t, { env });
+      env.MODULATOR_USER_CONFIG = join(dirname(session.cwd), 'config.json');
+      writeFileSync(env.MODULATOR_USER_CONFIG, '{"role":"chat"}');
       await session.edit('src/app.ts', BAD);
       assert.equal(Boolean((await session.stop()).followup_message), role === 'build');
     }
+  });
+
+  it('turns the checks on with the build command, for the edits after it', async (t) => {
+    const session = createSession(t, { args: ['chat'] });
+    await session.hook('sessionStart');
+    await session.edit('src/app.ts', BAD);
+    await session.hook('beforeSubmitPrompt', { prompt: '/modulator-build spec.md' });
+    assert.deepEqual(await session.stop(), {});
+    await session.edit('src/app.ts', GOOD.replace('1', '2'));
+    assert.match((await session.stop()).followup_message, /typecheck/);
+  });
+
+  it('acts once when the plugin and a hooks.json both run it', async (t) => {
+    const env = {};
+    const session = createSession(t, { env });
+    writeCursorHooks(join(session.cwd, '.cursor/hooks.json'));
+    assert.match((await session.hook('sessionStart')).additional_context, /typecheck/);
+    env.CURSOR_PLUGIN_ROOT = '/plugin';
+    assert.deepEqual(await session.hook('sessionStart', { conversation_id: 'conversation-2' }), {});
+    rmSync(join(session.cwd, '.cursor'), { recursive: true });
+    assert.match((await session.hook('sessionStart', { conversation_id: 'conversation-3' })).additional_context, /typecheck/);
+  });
+
+  it('keeps plugin tool observations when native Cursor hooks cover only some events and tools', async (t) => {
+    const env = { CURSOR_PLUGIN_ROOT: '/plugin', CURSOR_PROJECT_DIR: undefined };
+    const session = createSession(t, { env });
+    const config = join(session.cwd, '.cursor/hooks.json');
+    writeCursorHooks(config);
+    const { hooks } = JSON.parse(readFileSync(config, 'utf8'));
+    hooks.postToolUse[0].matcher = '^Shell$';
+    writeFileSync(config, JSON.stringify({ version: 1, hooks: { stop: hooks.stop, postToolUse: hooks.postToolUse } }));
+
+    await session.hook('sessionStart');
+    await session.edit('src/app.ts', BAD);
+    assert.deepEqual(await session.stop(), {}, 'the plugin leaves the stop hook to the native config');
+
+    delete env.CURSOR_PLUGIN_ROOT;
+    assert.match((await session.stop()).followup_message, /typecheck/, 'the native stop sees the plugin edit');
+    await session.run('npm run typecheck', 0);
+    assert.deepEqual(await session.stop(1), {}, 'the native stop sees the native check result');
+  });
+
+  it('leaves Cursor to its own adapter when Cursor runs the hooks for Claude Code', async (t) => {
+    const { cwd, stateDir } = createSession(t);
+    const env = { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CLAUDE_PROJECT_DIR: cwd };
+    const event = { hook_event_name: 'SessionStart', session_id: 's', cwd };
+    assert.deepEqual(await handleHook({ ...event, cursor_version: '2026.12.23' }, env), {});
+    assert.ok((await handleHook(event, env)).hookSpecificOutput);
   });
 
   it('refuses calls while a setting is wrong, and says why', async (t) => {

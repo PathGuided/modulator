@@ -2,7 +2,7 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkStoreFile, isPathInsideDir, writeFileAtomic } from '../../packs/local-files.mjs';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
@@ -40,6 +40,27 @@ export const buildCursorAdapterCapabilities = (options = {}) =>
 /** The hook program of this checkout. */
 export const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
 const isOwn = ({ command } = {}) => /[\\/]adapters[\\/]cursor[\\/]hook\.mjs['"]/.test(command ?? '');
+
+/**
+ * Whether a native `hooks.json` already runs this adapter for this event and matcher value.
+ * A partial configuration can add the Cursor CLI's stop hook while the plugin still observes tools.
+ */
+export function hasOwnHooks(folders, event, value) {
+  return folders.some((folder) => {
+    if (!folder || !isAbsolute(folder)) return false;
+    try {
+      const { hooks } = JSON.parse(readFileSync(join(folder, '.cursor', 'hooks.json'), 'utf8'));
+      return hooks?.[event]?.some((entry) => {
+        if (!entry || (entry.type && entry.type !== 'command') || !isOwn(entry)) return false;
+        const { matcher } = entry;
+        if (!matcher || matcher === '*') return true;
+        try { return new RegExp(matcher).test(value); } catch { return false; }
+      }) ?? false;
+    } catch {
+      return false;
+    }
+  });
+}
 
 /** The `hooks` of a Cursor `hooks.json` or plugin. `program` is the quoted path of the hook program. */
 export function buildCursorHooks(program) {

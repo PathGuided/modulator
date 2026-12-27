@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Antigravity CLI: the plugin has the commands `/modulator:spec`, `/modulator:build` and `/modulator:review`. The build command turns the finish checks on for that session, without a variable. The status line can show the last thing that Modulator did (`docs/adapters/agy-adapter.md`). In Cursor, the plugin skips events that a `hooks.json` already sends to Modulator, and the hooks for Claude Code leave Cursor to its own adapter.
 - The Cline plugin has the commands `/modulator-spec`, `/modulator-build` and `/modulator-review`. The build command turns the finish checks on for that session, in the terminal UI and as a prompt on the command line. The plugin no longer offers Cline the skills that are written for Pi (`docs/adapters/cline-adapter.md`).
 - dsh 0.4.0-rc.1, also in its web profile. `/modulator-spec`, `/modulator-build` and `/modulator-review` start the spec workflow, and the build command turns the finish checks on for that session. One short line tells you each time Modulator acts, above the message box or on `stderr`, and the model never receives it. The web page has a settings form. A problem in Modulator now gives a warning and the session continues; before, it stopped the session (`docs/adapters/dsh-adapter.md`).
 - `node scripts/build-plugin.mjs <new folder>` builds an installable plugin with the hooks and the `spec`, `build` and `review` skills for Claude Code, Codex, Cursor and the Antigravity CLI. No plugin is published yet.

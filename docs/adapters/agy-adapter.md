@@ -33,7 +33,38 @@ agy plugin install ~/modulator-plugins/agy
 
 This installs the plugin in your home directory and replaces any Modulator plugin already installed there. If you used the project-local setup above, remove that project's `.agents/plugins/modulator` folder when switching to the home-directory plugin.
 
-The bundled plugin adds `/modulator-spec`, `/modulator-build` and `/modulator-review`. The skills do not turn the finish checks on, so still start with `AGY_MODULATOR_ROLE=build agy`.
+The bundled plugin adds three commands. `agy` puts the name of the plugin before the name of each skill:
+
+| Command | Purpose |
+| --- | --- |
+| `/modulator:spec <goal>` | Write a spec |
+| `/modulator:build <spec.md>` | Turn the finish checks on for this session, and build the spec |
+| `/modulator:review <spec.md>` | Review the result |
+
+You need no variable. Edits from before the build command do not open a check. The command must be at the start of your message.
+
+### See what Modulator did
+
+The status line of `agy` can show the last thing that Modulator did. Type this once in `agy`:
+
+```text
+/statusline node ~/.gemini/config/plugins/modulator/src/adapters/agy/status.mjs
+```
+
+It then shows, for example:
+
+```text
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+The model does not get these lines. This replaces the built-in status line. To see both, add `"stack_with_default": true` to `statusLine` in `~/.gemini/antigravity-cli/settings.json`. `/statusline delete` removes it. Delete it before you uninstall the plugin. The `notices` setting also hides the lines.
+
+[`modulator summary --follow`](../troubleshooting.md) prints the lines in a second terminal and needs no status line.
+
+### Role in an app
+
+The Antigravity app may not get the variables of your shell. The build command needs none. To set the role for every session, run `modulator config set role build`. Role variables take precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
 
 ## Capabilities
 
@@ -63,7 +94,7 @@ The adapter observes `run_command`, `read_file`, `edit_file` and `write_file`. I
 - **Commands in the background** count when they end, with their exit code. While one runs, `agy` waits for it, and Modulator decides at the finish after that. A server that the model starts as a daemon does not delay the decision.
 - **Subagents** count toward the session that started them. A subagent's own finish is never held.
 - **A turn that you cancel** is not held.
-- **Messages from Modulator** go to the model only, because `agy` shows no text of a hook to you. If the turn ends with an open check, the model gets the message at your next request.
+- **Messages from Modulator** go to the model only, because `agy` shows no text of a hook to you. The [status line](#see-what-modulator-did) can show you what happened. If the turn ends with an open check, the model gets the message at your next request.
 
 `agy` does not tell hooks about a compaction, so the start text is not repeated after one.
 
@@ -90,7 +121,7 @@ An unchanged state is refused once. A second attempt without a change ends the t
 
 ## Storage
 
-Nothing is written inside the checkout. `agy-sessions/` in the state folder holds one private JSON file per session, and for a moment the messages that wait for the next request. `records/` holds the local records. [What they contain](./claude-code-adapter.md#storage) is the same as for Claude Code.
+Nothing is written inside the checkout. `agy-sessions/` in the state folder holds one private JSON file per session, the last line for the status line, and for a moment the messages that wait for the next request. `records/` holds the local records. [What they contain](./claude-code-adapter.md#storage) is the same as for Claude Code.
 
 ## What is verified
 
@@ -98,6 +129,7 @@ Nothing is written inside the checkout. `agy-sessions/` in the state folder hold
 - `agy plugin` lists, disables and enables the plugin in the folder that `init` uses.
 - One live `agy -p` build on macOS with a Gemini model and the plugin in the project: a finish was held, the type check then failed, and the build ended after it passed.
 - In the terminal UI of 1.6.4, with a test hook: the variables reach the hooks, and the model gets the text from `SessionStart` and `PreInvocation`.
+- In the terminal UI of 1.6.4 on macOS, with the built plugin in a new home folder and a local stand-in for the model: an edit in a chat opened no check. After `/modulator:build spec.md`, a finish was held until the type check passed. The status line showed each step, and no request to the model contained one of its lines.
 - `agy plugin` validates, installs, updates, lists and removes the built plugin.
 
-Not verified: a session with the built plugin or its skills, a session with the plugin in the home folder, a complete build in the terminal UI, live subagents, `agy --hub`, the Antigravity app and IDE, and Windows.
+Not verified: the built plugin with a real model, live subagents, `agy --hub`, the Antigravity app and IDE, and Windows.
