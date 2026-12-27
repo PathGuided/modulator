@@ -1,7 +1,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -15,7 +15,7 @@ import { captureBuildBaseline } from '../src/adapters/pi/session-commits.mjs';
 const FILES = { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'app.py': 'x = 1\n', 'spec.md': '# Spec\n' };
 
 /** One session of a host in a real Git checkout with a Python project. */
-function createSession(t, { host = CLAUDE_CODE_HOST, env = {} } = {}) {
+function createSession(t, { host = CLAUDE_CODE_HOST, env = {}, pytest = true } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'hook-activity-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const repo = join(outer, 'repo');
@@ -28,9 +28,10 @@ function createSession(t, { host = CLAUDE_CODE_HOST, env = {} } = {}) {
   // The rule holds a finish only where pytest is installed. The check reads the PATH of this process.
   const bin = join(outer, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'pytest'), '#!/bin/sh\n', { mode: 0o755 });
+  if (pytest) writeFileSync(join(bin, 'pytest'), '#!/bin/sh\n', { mode: 0o755 });
   const path = process.env.PATH;
-  process.env.PATH = bin + delimiter + path;
+  const others = path.split(delimiter).filter((folder) => !existsSync(join(folder, 'pytest')));
+  process.env.PATH = [bin, ...(pytest ? [path] : others)].join(delimiter);
   t.after(() => { process.env.PATH = path; });
   let calls = 0;
   const settings = {
@@ -162,6 +163,18 @@ describe('the activity line in the hooks', () => {
     assert.equal(line(await session.edit('app.py', 'x = 3\n')), null);
     const settings = createSession(t, { env: { CLAUDE_PLUGIN_ROOT: undefined } });
     assert.equal(line(await settings.edit('app.py', 'x = 2\n')), null);
+  });
+
+  it('says once that nothing checked a build whose tool is not installed', async (t) => {
+    const session = createSession(t, { pytest: false });
+    await session.prompt('/modulator:build spec.md');
+    assert.equal(line(await session.stop()), null); // Nothing changed yet.
+    await session.prompt('Continue');
+    await session.edit('app.py', 'x = 2\n');
+    const finish = await session.stop();
+    assert.equal(finish.decision, undefined);
+    assert.match(line(finish), /pytest/);
+    assert.equal(line(await session.stop()), null);
   });
 
   it('stays out of hosts that would pass it to the model', async (t) => {

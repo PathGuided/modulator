@@ -22,7 +22,7 @@ import { redactText } from '../../packs/record-store.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
 import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
-import { activityLine, describeActivity, ruleDescriptions, showsActivity } from '../activity-line.mjs';
+import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions, showsActivity } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
@@ -899,6 +899,10 @@ function attemptFinish(session, context, notices) {
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
   const released = st.blocks > 0 && !unresolved && !unread;
   const answer = accept(session, context, observations, notices);
+  const skipped = st.role === 'build' && describeSkippedChecks(observations.facts,
+    ['ts', 'elixir', ...session.stack.session.fileChecks.map(({ prefix }) => prefix)],
+    { changed: (observations.git?.diff_sha256 ?? null) !== st.start_diff });
+  if (skipped && isFirst(st, skipped)) return { ...answer, activity: skipped };
   return { ...answer, activity: released ? activityLine(answer.notice ? 'finish allowed' : 'checks passed, finish allowed') : null };
 }
 
