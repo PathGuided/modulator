@@ -1,0 +1,26 @@
+{
+  "id": "tap-matrix",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Triggered data acquisition with bounded pre-storage buffering",
+  "mechanism": "Keep up to eight 896-character diagnostic windows from a decoded shell stream, reserving 28 Ki characters at each end. Use them only after a nonzero exit and overflow, before the existing storage transform.",
+  "hypothesis": "Reserving space for middle failures makes more complete assertion examples retrievable than head and tail truncation even at twice the output size on long runs.",
+  "trigger": "Failed harness bash command with over 65536 decoded characters. The shipped store_and_reference receives the collected text.",
+  "arms": {
+    "stock": "Shipped runBash at bee4ac5b with two 32 Ki character ends.",
+    "windows": "Use first four and last four nonoverlapping diagnostic windows. On no middle hit use stock output. Keep omission markers and status, same maximum returned characters as stock.",
+    "double": "Only change KEEP_CHARS to 65536 per end."
+  },
+  "primary": ["stock", "windows"],
+  "tasks": ["80-2","80-40","80-77","100-20-80","125-42","125-63","125-88","150-41-109","150-50-75-100","200-5-94-195","200-45-95-155","200-30-70-125-170"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 538421,
+  "settings": "Node 24.9.0. Each task is zone count followed by changed zero-based zones. Ten parcel weights per zone. Capture native TAP once with clean and changed rates, then use a fresh Bash process per arm to emit the same report and failure status. No model or grading deadline. The 120 s production Bash guard applies only to local cat replay. No calls, effort or turns. Store with default 4096-byte preview.",
+  "source": "Separate 75-zone calibration with zones 3 and 35 gave 1/2 stock versus 2/2 windows. Three service mutants rejected. Earlier ten store-reference-landmark-toc report positions were inspected before this plan and are descriptive only.",
+  "budgetUsd": 0,
+  "outcome": "P if the storage descriptor contains at least one same-case TAP name, expected and actual value for every changed zone. F for any missing zone. Require all clean checks green and exactly ten failed assertions per changed zone. Abort on wrong exit, timeout, unchanged status mismatch, unavailable evidence in full output or oversized preview.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance to independent feasibility only for two or more net gains over stock, zero losses, no larger returned text than stock on any row and strictly more passes than double. Retire if no gain over stock. Otherwise hold.",
+  "limits": "One generated rate schedule with deliberate fault placements, repeated service and native reporter. Grading storage content before adapter persistence, not actual model access. No guarantee on timing, memory allocation, secrets or arbitrary diagnostics."
+}

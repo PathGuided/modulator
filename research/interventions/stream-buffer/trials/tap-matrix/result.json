@@ -1,0 +1,20 @@
+{
+  "planHash": "a6177dd4827fd1b7464f442c8de4fcc1dbd886b5110b10b79ed7a5f5affe5532",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PFPPFFFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "windows", "marks": "PPPPPPPPFPFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "double", "marks": "PPPPPFPPFFFF", "usd": 0 }
+  ],
+  "larger": [],
+  "prior": { "stock": "FFFFFFFPFF", "windows": "PPPPPPPPPP", "double": "PPPPPPPPPP" },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Stored text retained a complete assertion per affected zone in 9/12 matrices versus 3/12 stock and 7/12 at double capacity. No stock losses or larger returned results.",
+      "next": "Check diagnostic diversity under clustered failure bursts and edge losses before testing agents."
+    }
+  },
+  "finding": "Triggered windows recovered six matrices without losing a stock pass. Three sets of clustered failures still exceeded coverage.",
+  "next": "Test on distinct command streams and through the adapter. Do not infer repair rates from recoverable output."
+}
