@@ -3,9 +3,11 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { compact, compactAt, estimateTokens, extractEvictedLedger } from '../../../src/harness/compaction.mjs';
+import { studyCompactor } from '../../trials/compactor.mjs';
 import { helper } from './histories.mjs';
 import { eligibility } from './policy.mjs';
+
+const { compact, compactAt, estimateTokens, extractEvictedLedger } = await studyCompactor('declarations');
 
 const path = 'charges.mjs', sibling = 'units.mjs';
 const marker = 'Evicted read symbol/guard slices:\n';

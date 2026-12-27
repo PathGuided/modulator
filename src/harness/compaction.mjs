@@ -5,7 +5,7 @@
 // Summaries lose rules about how to work and turn open questions into conclusions, so the
 // only text the model writes is a short note, asked for while it still sees everything.
 import { execFileSync } from 'node:child_process';
-import { extractTestRunObservation } from '../adapters/pi/observations.mjs';
+import { extractTestRunObservation, sha256Prefixed } from '../adapters/pi/observations.mjs';
 import { testCaseName } from '../shell-command.mjs';
 
 // Code and command output have about 3.6 characters per token. A low number shortens early rather than late.
@@ -134,7 +134,8 @@ function stepsOf(messages, reminders) {
   const results = new Map(messages.filter(({ role }) => role === 'toolResult').map(message => [message.toolCallId, message]));
   return messages.flatMap(message => {
     if (message.role === 'toolResult' || reminders?.has(message)) return [];
-    if (isRecord(message)) return blocksOf(message).slice(1, -1).map(({ text }) => text);
+    if (isRecord(message)) return blocksOf(message).slice(1, -1)
+      .filter(block => !ledgerEntries.has(block)).map(({ text }) => text);
     return blocksOf(message).flatMap(block => {
       if (block.type === 'thinking') {
         const thought = block.thinking.trim();
@@ -195,14 +196,43 @@ function firstEditPreview(input = {}) {
   return ` (- \`${clipWellFormed(oldLine, 60)}\` -> + \`${clipWellFormed(newLine, 60)}\`)`;
 }
 
-/**
- * Deterministic $0-LLM ledger distilled purely from evicted messages:
- *  1. Comment-stripped symbol/guard/return slices from evicted long `read` results (`> SHORT_OUTPUT`).
- *  2. Failed repair attempts pairing evicted `edit`/`write` calls with subsequent failing shell checks.
- * Returns empty string when neither signal is present so short sessions pay zero overhead.
- */
-export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CHARS } = {}) {
-  if (!Array.isArray(evictedMessages) || evictedMessages.length === 0 || maxChars <= 0) return '';
+// Only replace blocks we created. A path, a failed assertion or an operator
+// message can contain any of the ledger delimiters.
+const ledgerEntries = new WeakMap();
+const TITLE = '[harness] Deterministic symbol & failed-attempt ledger from shortened steps:';
+const SLICES = '\n\nEvicted read symbol/guard slices:\n';
+const ATTEMPTS = '\n\nFalsified prior repair attempts (avoid repeating these edits without addressing the failing assertions):\n';
+const attemptLabel = i => `- Attempt #${i}: `;
+
+function renderLedger({ slices, attempts }) {
+  if (!slices.length && !attempts.length) return '';
+  return TITLE +
+    (slices.length ? SLICES + slices.map(([, text]) => text).join('\n') : '') +
+    (attempts.length ? ATTEMPTS + attempts.map((text, i) => attemptLabel(i + 1) + text).join('\n') : '');
+}
+
+export function savedLedger(record) {
+  if (isRecord(record)) return ledgerEntries.get(record.content.find(block => ledgerEntries.has(block)));
+}
+
+// Saved sessions are editable. An old or changed record without a matching
+// index remains ordinary history, with no reconstructed or hidden content.
+export function restoreLedger(record, saved) {
+  if (!isRecord(record) || !saved) return;
+  const { slices, attempts } = saved;
+  if (!Array.isArray(slices) || !Array.isArray(attempts) || attempts.length > LEDGER_MAX_ATTEMPTS) return;
+  let remaining = LEDGER_MAX_CHARS;
+  const fits = text => typeof text === 'string' && text.length > 0 && (remaining -= text.length) >= 0;
+  if (!attempts.every(fits) || !slices.every(row => Array.isArray(row) && row.length === 2 &&
+    typeof row[0] === 'string' && /^sha256:[a-f0-9]{64}$/.test(row[0]) && fits(row[1]))) return;
+  const text = renderLedger(saved);
+  if (!text || text.length > LEDGER_MAX_CHARS) return;
+  const block = record.content.find(b => b.text === text);
+  if (block) ledgerEntries.set(block, { slices, attempts });
+}
+
+function collectLedger(evictedMessages, maxChars) {
+  const previous = savedLedger(evictedMessages.find(isRecord));
   const resultsById = new Map();
   for (const m of evictedMessages) {
     if (m?.role === 'toolResult') resultsById.set(m.toolCallId, m);
@@ -211,7 +241,6 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
   const latestSliceByPath = new Map();
   const pendingEdits = [];
   const tabuLines = [];
-  let attemptNum = 0;
 
   for (const m of evictedMessages) {
     if (m?.role !== 'assistant' || isRecord(m)) continue;
@@ -236,7 +265,15 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
             if (kept.length >= LEDGER_LINES_PER_FILE) break;
           }
         }
-        if (kept.length) latestSliceByPath.set(path, `${path}:\n${kept.join('\n')}`);
+        if (kept.length) {
+          // Use the full path before display clipping. Another page of a
+          // long file can contain entirely different declarations.
+          // Pi coerces numeric strings on a copy of the call arguments.
+          const offset = typeof input.offset === 'string' ? Number(input.offset) : input.offset;
+          const startLine = Number.isFinite(offset) ? Math.max(1, Math.trunc(offset)) : 1;
+          const key = sha256Prefixed(JSON.stringify([input.path, startLine]));
+          latestSliceByPath.set(key, `${path}:\n${kept.join('\n')}`);
+        }
       } else if ((name === 'edit' || name === 'edit_file' || name === 'write') && !res?.isError && typeof input.path === 'string') {
         pendingEdits.push(`${clipWellFormed(input.path, 120)}${name === 'write' ? ' (write)' : firstEditPreview(input)}`);
       } else if (name === 'bash' || name === 'run_tests') {
@@ -262,9 +299,8 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
             ? namedCases.slice(0, 4).map((c) => clipWellFormed(c, 120)).join(' | ')
             : assertionLines.join(' | ');
           if (summary || name === 'run_tests') {
-            attemptNum += 1;
             const editsSummary = pendingEdits.slice(0, 4).join('; ');
-            tabuLines.push(`- Attempt #${attemptNum}: edited ${editsSummary} => FAILED: ${summary || `exit code ${exitCode ?? 1}`}`);
+            tabuLines.push(`edited ${editsSummary} => FAILED: ${summary || `exit code ${exitCode ?? 1}`}`);
           }
           pendingEdits.length = 0;
         } else if ((isVerify && !failed) || (!isVerify && name === 'bash')) {
@@ -274,18 +310,36 @@ export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CH
     }
   }
 
-  const symbolBlocks = [...latestSliceByPath.values()];
-  const recentTabu = tabuLines.slice(-LEDGER_MAX_ATTEMPTS);
-  if (symbolBlocks.length === 0 && recentTabu.length === 0) return '';
+  // Keep new evidence ahead of carried entries under the same character
+  // budget. Only the visible pieces can survive to the next compaction.
+  let left = maxChars - TITLE.length;
+  const slices = [], attempts = [];
+  function take(text, overhead) {
+    if (left <= overhead) return '';
+    const part = clipWellFormed(text, left - overhead);
+    left -= overhead + part.length;
+    return part;
+  }
+  function addSlice([key, text]) {
+    const part = take(text, slices.length ? 1 : SLICES.length);
+    if (part) slices.push([key, part]);
+  }
+  for (const entry of latestSliceByPath) addSlice(entry);
+  const failures = [...(previous?.attempts ?? []), ...tabuLines].slice(-LEDGER_MAX_ATTEMPTS);
+  for (const failure of failures.reverse()) {
+    const part = take(failure, (attempts.length ? 1 : ATTEMPTS.length) + attemptLabel(attempts.length + 1).length);
+    if (part) attempts.unshift(part);
+  }
+  for (const entry of previous?.slices ?? []) {
+    if (!latestSliceByPath.has(entry[0])) addSlice(entry);
+  }
+  return { slices, attempts };
+}
 
-  const sections = ['[harness] Deterministic symbol & failed-attempt ledger from shortened steps:'];
-  if (symbolBlocks.length) {
-    sections.push(`Evicted read symbol/guard slices:\n${symbolBlocks.join('\n')}`);
-  }
-  if (recentTabu.length) {
-    sections.push(`Falsified prior repair attempts (avoid repeating these edits without addressing the failing assertions):\n${recentTabu.join('\n')}`);
-  }
-  return clipWellFormed(sections.join('\n\n'), maxChars);
+/** Extract the visible symbol slices and failed repairs from evicted steps. */
+export function extractEvictedLedger(evictedMessages, { maxChars = LEDGER_MAX_CHARS } = {}) {
+  if (!Array.isArray(evictedMessages) || evictedMessages.length === 0 || maxChars <= 0) return '';
+  return renderLedger(collectLedger(evictedMessages, maxChars));
 }
 
 /**
@@ -308,7 +362,8 @@ export function compact(messages, { window, role = 'build', note = '', changed =
   if (old.every(isRecord) && !shortened) return null;
 
   const all = stepsOf(old, reminders);
-  const ledger = extractEvictedLedger(old, { maxChars: Math.min(LEDGER_MAX_CHARS, Math.floor(chars * RECORD_MAX * 0.35)) });
+  const entries = collectLedger(old, Math.min(LEDGER_MAX_CHARS, Math.floor(chars * RECORD_MAX * 0.35)));
+  const ledger = renderLedger(entries);
   if (ledger) all.push(ledger);
   if (note.trim()) all.push(`[you] Note before the steps above were shortened:\n${note.trim()}`);
   const steps = leaveOutOldest(all, chars * RECORD_MAX);
@@ -321,6 +376,9 @@ export function compact(messages, { window, role = 'build', note = '', changed =
   ].filter(Boolean).join('\n');
   const end = `[harness] The latest steps follow in full. Carry on with the work in progress, and do not start again. If the task refers to other documents, read them again when you need them. ${TEXT[role].end}`;
   const record = { role: 'user', content: [header, ...steps, end].map(text => ({ type: 'text', text })), timestamp: Date.now() };
+
+  const block = ledger && record.content.find(b => b.text === ledger);
+  if (block) ledgerEntries.set(block, entries);
 
   const inserted = shortened ? [record, ...recent] : [record];
   const result = [messages[0], record, ...recent];

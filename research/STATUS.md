@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **248** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 105 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **249** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 106 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 111 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **393** | 47 offline · 180 decision · 135 build · 0 holdout · 31 notes |
+| **Total logged trials** | **394** | 48 offline · 180 decision · 135 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.46** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (105)
+## Advancing / Showing Promise (106)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -119,6 +119,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [assertion-values](interventions/assertion-values/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All three arms kept 71 failed names. |
 | [capture-status](interventions/capture-status/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The 62-byte notice corrected 6/11 delivery decisions and lost none. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
+| [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
 | [failure-panel](interventions/failure-panel/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. |
 | [go-failure-history](interventions/go-failure-history/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retaining output before Go failure events recovered eight reports beyond stock. |

@@ -1,7 +1,7 @@
 // Reads a build session that another run saved or a person wrote. The file is
 // untrusted: it is checked before any paid request, and nothing in it is run.
 import { readFileSync, statSync } from 'node:fs';
-import { isRecord } from './compaction.mjs';
+import { isRecord, restoreLedger } from './compaction.mjs';
 import { boundedCallId, extractCommandFromInput, extractPathFromInput } from '../adapters/pi/pi-hooks.mjs';
 import { captureOutputSummary, sha256Prefixed } from '../adapters/pi/observations.mjs';
 import { SCHEMA_VERSIONS, validateEvent } from '../contracts/index.mjs';
@@ -218,6 +218,7 @@ export function parseSession(session, tools) {
     throw new Error('"startCommit" must be the full ID of the commit where the session started.');
   }
   const messages = readMessages(session.messages, tools);
+  restoreLedger(messages[1], session.ledger);
   const reminderCalls = readReminderCalls(messages, session.reminderCalls);
   const [{ content }] = messages;
   const task = isText(session.task) ? session.task

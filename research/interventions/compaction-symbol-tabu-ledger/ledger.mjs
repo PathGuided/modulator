@@ -12,7 +12,9 @@
  *   4. Fred Glover (1989) Tabu Ledger pairing evicted `edit`/`edit_file` mutations with subsequent failing test/command assertions
  */
 
-import { compact, noteRequest, isRecord } from '../../../src/harness/compaction.mjs';
+import { studyCompactor } from '../../trials/compactor.mjs';
+
+const { compact, noteRequest, isRecord } = await studyCompactor('original');
 
 const SHORT_OUTPUT = 500;
 const SYMBOL_SLICE_LINE_RE =
