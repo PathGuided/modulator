@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **383** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 182 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 158 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 28 | All current verdicts are `retire` |
+| **Total interventions** | **392** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 184 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 164 | Current hold or inconclusive verdict without a current advance |
+| Retired (negative results) | 29 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **565** | 124 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **574** | 133 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (182)
+## Advancing / Showing Promise (184)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -175,6 +175,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [edit-integrity](interventions/edit-integrity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 18 scripted histories enriched for Unicode folding, native Pi passed 8, strict literal matching 6, byte veto 9 and one verified exact retry 18. |
 | [failure-panel](interventions/failure-panel/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. |
 | [go-failure-history](interventions/go-failure-history/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retaining output before Go failure events recovered eight reports beyond stock. |
+| [handled-caller](interventions/handled-caller/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retained 30/30 reported live paths and removed 26/29 stale paths on synchronous changes. |
 | [inspection-scope](interventions/inspection-scope/README.md) | offline | 2 (1/1/0) | scripted: advance + hold | 2026-12-27 | Matching delivered text from native reads and direct cat commands identified all ten current or incomplete inspections. |
 | [interrupted-batch](interventions/interrupted-batch/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Only one of twelve affected path names appeared in the stock continued request, next to obsolete bytes. |
 | [linker-evidence](interventions/linker-evidence/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact Pi linker notes rose from 6 to 18 of 20. |
@@ -194,6 +195,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [review-snapshot](interventions/review-snapshot/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 12 prepared CLI reviews, the bound cursor matched all 12 full returns of a larger Bash buffer with 36 tool calls versus 53 and 2.35% fewer normali… |
 | [ruff-scope](interventions/ruff-scope/README.md) | offline | 1 (1/0/0) | ruff-0.14.10: advance; ruff-0.15.13: advance; ruff-0.17.8: advance | 2026-12-27 | All three tested versions agreed on the same eighteen invocations. |
 | [shell-read](interventions/shell-read/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 20 shared scripted Pi histories the visible policy recovered all 11 names with no extras. |
+| [staged-receipt](interventions/staged-receipt/README.md) | offline | 1 (1/0/0) | scripted: advance | 2026-12-27 | Per-file staged inspections caught six stale acceptances with no valid losses in 20 scripted flat-file builds. |
 | [stem-ranking](interventions/stem-ranking/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. |
 | [stream-buffer](interventions/stream-buffer/README.md) | offline | 3 (3/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
 | [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
@@ -217,7 +219,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (158)
+## Held / Mixed / Needs Follow-Up (164)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -356,15 +358,20 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [compacted-repair-evidence](interventions/compacted-repair-evidence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | The same grep miss can discredit a correct edit or consume the slot needed for an actual failing assertion. |
 | [compaction-read-freshness](interventions/compaction-read-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Stock retained obsolete guard excerpts in 7 of 12 stress traces, including two limits after a second compaction and full reread. |
 | [compiler-source](interventions/compiler-source/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Numbered source rows raised complete compiler previews from 5/14 to 10/14 while preserving all 56 visible error headers. |
+| [exception-batch](interventions/exception-batch/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Deferred delivery removed all 16 stale warnings from ordered batches but lost two live caller locations that stock reported. |
 | [go-cache](interventions/go-cache/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 14 cached Go passes were credited. |
 | [go-rerun](interventions/go-rerun/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The same 36 Go histories gave 28 correct finish decisions with revision-bound case checks, 24 with a repeat request and 20 with stock. |
 | [green-sibling](interventions/green-sibling/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A passing sibling can hide a real regression. |
 | [grep-hits](interventions/grep-hits/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | First packets contained every match on 5/23 searches with stock or plain fill, 11/23 with grouped context and 16/23 with hits first. |
+| [inspection-gap](interventions/inspection-gap/README.md) | offline | 1 (0/1/0) | scripted: hold | 2026-12-27 | Three current patches recovered five valid inspections in sixteen scripted builds. |
 | [interleaved-checks](interventions/interleaved-checks/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Interleaving a successful sibling command can hide a regression from the Pi repair ledger. |
 | [override-probes](interventions/override-probes/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and los… |
+| [probe-base](interventions/probe-base/README.md) | offline | 1 (0/1/0) | node: hold | 2026-12-27 | Both methods passed all 24 batches. |
+| [probe-template](interventions/probe-template/README.md) | offline | 1 (0/1/0) | node: hold | 2026-12-27 | The template preserved all 22 stable batches with a median 43% time saving across 16 stable triples. |
 | [rejection-freshness](interventions/rejection-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Four of eleven factual rejections no longer passed source validation at acceptance. |
 | [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
 | [resumed-pass](interventions/resumed-pass/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A resumed test failure on an ignored input still reached review and finished. |
+| [retry-effort](interventions/retry-effort/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Pi delivered the request change, but two displayed collaborator names missed dual failures and fired on safe edits. |
 | [review-arrival](interventions/review-arrival/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A delivery checkpoint and the conditional variant tied at 11/14, with different errors. |
 | [review-evidence](interventions/review-evidence/README.md) | offline | 1 (0/1/0) | ruff-0.17.8: hold | 2026-12-27 | A scripted reviewer passed seven submissions with lint findings. |
 | [revision-hunks](interventions/revision-hunks/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Over 28 scripted native overwrites at eight historical changelog changes, hunk matching tied returning lines at 19 correct decisions. |
@@ -372,6 +379,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [verified-scope](interventions/verified-scope/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | In 22 scripted active builds, stock scored 11 and missed seven of ten failing reruns. |
 | [witness-binding](interventions/witness-binding/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Across 20 real frozen-probe replays, destination-relative resolution raised exact location sets from 6 to 12 and restored all 16 missed definitions. |
 | [witness-coherence](interventions/witness-coherence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 36 probes passed on replay. |
+| [witness-scope](interventions/witness-scope/README.md) | offline | 1 (0/1/0) | scripted-witnesses: hold | 2026-12-27 | Five later repairs broke an earlier pass and one fixed an earlier failure. |
 | [worktree-mutation](interventions/worktree-mutation/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A two-query Git fingerprint identified the first visible change on 22/22 scripted histories, but two changes were incidental. |
 | [adaptive-sampling](interventions/adaptive-sampling/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Only Mistral 5 Nano improved on confidence ranking. |
 | [behavioral-battery](interventions/behavioral-battery/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Mean gain per route was 4 for higher risk and 5 for lower risk. |
@@ -382,7 +390,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (28)
+## Retired / Negative Results (29)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -411,6 +419,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [edit-prefix-replay](interventions/edit-prefix-replay/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Reverting a correct consumer can mask an earlier faulty setting. |
 | [index-cue](interventions/index-cue/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | In 36 histories, matching the staged line and both neighbors recovered 8 of 16 useful locations and issued 6 wrong cues despite exact prior bytes. |
 | [json-slices](interventions/json-slices/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | The next record start recovered 71/71 complete objects versus 64/71 with fixed 32-line windows. |
+| [probe-footprint](interventions/probe-footprint/README.md) | offline | 1 (0/0/1) | node: retire | 2026-12-27 | Loaded scripts with conservative fallback found eight of nine regressions in 14 final checks. |
 | [repair-case-revisions](interventions/repair-case-revisions/README.md) | offline | 3 (1/0/2) | DeepSeek V4.1: retire; Mistral 5 Nano: retire | 2026-12-27 | Prior-pass recovery displaced two later direct alerts per policy, one through the cooldown and one through the session limit. |
 | [retained-test](interventions/retained-test/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Keeping the first import and adding history found 12 edited second files in 72 fixes versus 14 for two imports. |
 | [semver-panel](interventions/semver-panel/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Preferring another location tied first distinct tests at 8/10. |
