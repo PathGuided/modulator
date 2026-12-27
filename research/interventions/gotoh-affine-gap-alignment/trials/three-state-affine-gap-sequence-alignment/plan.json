@@ -1,0 +1,50 @@
+{
+  "id": "three-state-affine-gap-sequence-alignment",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Computational biology and sequence alignment dynamic programming (Osamu Gotoh, Journal of Molecular Biology 1982, 162(3):705-708: An improved algorithm for matching biological sequences)",
+  "mechanism": "Prescribe a concise, schema-neutral Gotoh multi-state (`M`, `D`, `I`) state-machine and state-locked traceback representation before synthesis: (1) store separate flat typed-array state tables (`matM`, `matD`, `matI` plus `Uint8Array` predecessor-state pointers `fromM`, `fromD`, `fromI`, or `(N+1)*(2*K+1)` band slots) rather than a 1-matrix `dp + prevOp` approximation, (2) initialize impossible row-0/col-0 states to `-Infinity` (`+Infinity` for minimization) and include adjacent `I <-> D` gap-switch transitions (`matI[up] - open - extend` and `matD[left] - open - extend`), and (3) execute state-locked `(let i, j, st)` traceback following predecessor states strictly without re-taking per-cell `argmax(M, D, I)`.",
+  "hypothesis": "Across 10 global, local, dovetail overlap, glocal adapter, banded long-read, protein matrix, asymmetric min-cost event-log, mRNA spliced-intron CIGAR, quality-weighted, and two-piece concave affine-gap alignment tasks, explicit Gotoh state-machine + state-locked traceback guidance improves pass rates by >=2 net gains over direct generation within bounded extra cost/latency while matching or exceeding a matched prose 3-state DP reminder.",
+  "trigger": "An agent implements a sequence, read, log, or trace aligner with affine (`gapOpen + L * gapExtend`), spliced (`intronFlatPenalty`), or piecewise-concave gap penalties requiring exact optimal scores and valid edit transcripts (`N, M <= 1,100` or banded `N <= 9,500`).",
+  "arms": {
+    "direct": "Exact domain specification, unambiguous affine objective formula, and exported JavaScript API without Gotoh multi-matrix or state-locked traceback guidance.",
+    "affine-gap-dp-advice": "Matched-attention active control reminding the model to maintain separate match, deletion, and insertion dynamic-programming states so affine gap opening and gap extension penalties are scored and traced back accurately in O(N * M) time without quadratic gap-length scans.",
+    "gotoh-three-matrix-state-machine": "Concise Gotoh multi-state (`matM`, `matD`, `matI` + `Uint8Array` predecessor-state tables / `(2*K+1)` band indexing) architecture with `-Infinity` impossible boundary initialization, adjacent `I <-> D` transitions, and state-locked `(let i, j, st)` backpointer traversal."
+  },
+  "primary": [
+    "direct",
+    "gotoh-three-matrix-state-machine"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.004,
+    "maxExtraMeanMs": 25000
+  },
+  "tasks": [
+    "dna-global-affine-needleman-gotoh",
+    "smith-waterman-local-affine-motif-aligner",
+    "dove-tail-overlap-read-assembler",
+    "glocal-adapter-amplicon-fitting-aligner",
+    "banded-affine-high-similarity-drift-aligner",
+    "weighted-substitution-matrix-protein-gotoh",
+    "asymmetric-indel-telemetry-log-reconciler",
+    "mrna-cdna-intron-exon-splice-aligner",
+    "position-weighted-confidence-profile-gotoh",
+    "piecewise-double-affine-long-indel-aligner"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 417102,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off, max_tokens 16384) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest, max_tokens 32768) for Mistral 5 Nano. Single-turn calls at temperature 0.2, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective affine-gap alignment JavaScript tasks (global DNA Needleman-Gotoh, Smith-Waterman-Gotoh local motif, shotgun dovetail overlap, glocal adapter fitting, O(NK) banded drift alignment, protein substitution-matrix Gotoh, asymmetric min-cost event-log reconciliation, mRNA-to-genome spliced CIGAR alignment, quality-weighted read alignment, and Gotoh two-piece concave long-indel alignment), strictly disjoint from reserved calibration tasks (manuscript scribe collation and seismogram wavelet localization).",
+  "outcome": "A pass (P) requires valid standalone-script fenced JS passing a single-realm IIFE-isolated node:vm verifier (timeout 1500ms) across Bellman crossover witnesses (defeating 1-matrix `dp + prevOp`), heavy-mismatch adjacent `I <-> D` witnesses, exact input reconstruction, exact transcript-to-score consistency (accepting all co-optimal tied transcripts), and `900 x 900` to `1,050 x 1,050` (`9,200` banded) throughput gates. Report P/F/I/C marks, failure taxonomy (`cubic_gap_scan_timeout`, `bellman_crossover_or_suboptimal_score`, `state_jumping_traceback_mismatch`, `sequence_reconstruction_or_band_violation`, `runtime_or_api_error`), token usage, latency, and USD cost per pass.",
+  "decision": "Evaluate gotoh-three-matrix-state-machine against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.004, maxExtraMeanMs: 25000) and require non-inferiority against affine-gap-dp-advice (passes >= advice.passes) to advance. Retire if lossesVsDirect > maxLosses or lossesVsDirect > validGainsVsDirect; otherwise hold.",
+  "limits": "Single-file JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse endpoints). Applies to affine and k-piece concave linear gap penalties (`min_r (open_r + L * extend_r)`) over moderate lengths (`N, M <= 2,500` dense, `<= 20,000` banded); megabase whole-chromosome global alignment (`N, M >= 50,000` unbanded) exceeds quadratic `O(NM)` memory and requires Myers-Miller (1988) `O(N + M)` Hirschberg divide-and-conquer Gotoh, while arbitrary smooth logarithmic gap costs (`a + b * log(L)`) require Miller-Myers `O(NM log(N+M))` concave-minima queues."
+}
