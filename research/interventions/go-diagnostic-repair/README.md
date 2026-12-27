@@ -60,3 +60,33 @@ An early candidate that changed a missing-flag threshold survived the original t
 ### Interface mismatch found after calibration
 
 Rebuilding both calibration reports showed that the stock and inline indexes advertise `read(path, offset, limit)` and a generated file path. This study exposed `read(path, start, count)` and the alias `report` instead. A builder following the index literally could receive an invalid result. Pi accepts the advertised parameters. This is a research runner defect. With only aggregate invalid counts we cannot attribute any individual rejection to it. Do not interpret the invalid rates as native Pi behavior or compare patch quality from these assignments. Keep this runner frozen for the record and use the real read contract in a separate calibration.
+
+## Native read calibration
+
+The [first calibration](trials/calibration/result.json) illustrates an interface confound. A batch can exhaust the invalid-call allowance before the model can correct any request. Recalibrate the same failure-recorder intervention with the installed Pi read declaration, normalization and execution from `src/harness/pi-model.mjs`. Register the exact path advertised in the preview as well as the existing report alias. Restrict inputs to that artifact and the same six sources in a disposable copy. Keep line numbers in returned text for the unchanged patch tool. The test suite, mutation probes, rerun access, first-submission grader and budget controls are unchanged.
+
+Give feedback for an entire batch. End after three consecutive turns with only invalid inspection requests. Never execute a rejected request. Track categorized failures, ignored range fields and batches with at least three rejections under this contract. Use counts only. The first screen did not retain the arguments, so these new observations cannot explain a specific past rejection. Keeping builders working longer may cost more and can magnify repeated errors.
+
+The stock and inline arms within this calibration differ only by the recorded evidence and preview. The two original calibration histories remain disjoint from the six prospective repair histories. Do not pool the runs or estimate a causal effect of changing multiple interface details at once. Recheck both routes against the original baseline range.
+
+The reader uses Pi 1.10.0 locally. The OpenRouter client sends function schemas directly, without Pi's optional constrained sampling preference. Paths are relative and restricted to the exact report or its alias and the six declared files. Positive integer ranges are required. The runner adds line numbers to the text Pi returns, including any continuation footer. Search, rerun and patch submission remain research tools. One grade covers the first complete submission. A turn may request multiple inspections.
+
+In the scorecard, `rejected` counts failed inspections by category. The path category includes out-of-scope and missing paths. `ignored` counts successful reads that included start or count, which Pi ignores. `invalidBatches` counts fully rejected inspection turns and `triple` counts turns with at least three rejected inspections. `threeRejected` flags an assignment with at least three rejections in total under the revised contract. These counters cannot reconstruct the prior sessions.
+
+Run `node research/interventions/go-diagnostic-repair/native-check.mjs` with the same development checkout and installed Pi to verify both advertised paths and the report alias, range reads, path confinement and batch recovery. The probe also reproduces the old rejection on an advertised read.
+
+### [Native read result](trials/native-read/result.json)
+
+**Hold both routes.** Neither met the [eligibility rule](trials/native-read/plan.json). These eight assignments reuse the same two calibration builds. The 62 calls cost $0.042468.
+
+| Route | Report | P/F/I/C | Turns | Reruns | Builder seconds | USD | USD/pass |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek | Stock | 1/0/0/1 | 26 | 2 | 192.83 | .016097 | .016097 |
+| DeepSeek | Inline | 0/0/1/1 | 18 | 0 | 103.55 | .009157 | undefined |
+| Mistral | Stock | 2/0/0/0 | 10 | 2 | 42.76 | .011077 | .005538 |
+| Mistral | Inline | 2/0/0/0 | 8 | 1 | 16.63 | .006137 | .003069 |
+
+- Both DeepSeek compound runs reached the 8,192-token per-response limit. On the other build stock recovered from seven rejected path requests. Inline lost this pass after 26 path rejections and three consecutive wholly rejected batches at the end. The stock session also exceeded three individual rejections before passing.
+- Mistral exceeded the stock ceiling. Its inline run cost less on each task, 45% less in total. Turns fell from six to two on the first but rose from four to six on the second. Mistral also recovered from five path rejections on the first stock build. The cost result is descriptive on these two builds.
+- All 39 invalid inspection requests were path rejections. Neither successful reads with ignored range keys nor schema rejections occurred. The new path category combines several causes including requests outside the six accessible sources. It cannot establish a defect in Pi. The first calibration lacks this breakdown entirely.
+- The runner materializes the artifact in a disposable workspace with a relative path. A normal hosted session uses an absolute external path, which takes more preview space and involves separate authorization. No default change or expansion to the six fresh histories follows from these results.
