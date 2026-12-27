@@ -72,6 +72,7 @@ import { buildRetrySideEffectNote } from './retry-guard.mjs';
 import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
+import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from './rothermel-verify.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -601,6 +602,13 @@ export function createPiHookController({
   const dimensionalKeysSeen = new Set();
   let dimensionalDeliveries = 0;
 
+  // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
+  const rothermelEditedSinceCheck = new Set();
+  const rothermelAllEditedSources = new Set();
+  const rothermelLastCheckedContent = new Map();
+  const rothermelVerifiedTests = new Set();
+  let rothermelRefusals = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -926,6 +934,11 @@ export function createPiHookController({
     acquireReleaseDeliveries = 0;
     dimensionalKeysSeen.clear();
     dimensionalDeliveries = 0;
+    rothermelEditedSinceCheck.clear();
+    rothermelAllEditedSources.clear();
+    rothermelLastCheckedContent.clear();
+    rothermelVerifiedTests.clear();
+    rothermelRefusals = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1870,6 +1883,31 @@ export function createPiHookController({
       }
     }
 
+    if (
+      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut
+    ) {
+      if ((toolName === 'edit' || toolName === 'write') && !isError && pathVal) {
+        rothermelEditedSinceCheck.add(pathVal);
+        rothermelAllEditedSources.add(pathVal);
+        rothermelVerifiedTests.clear();
+      } else if (SHELL_TOOLS.has(toolName) && !isError && commandVal) {
+        const cls = classifyVerifiedTestsFromCommand(commandVal);
+        if (cls.isTestRun) {
+          for (const rel of rothermelEditedSinceCheck) {
+            const snap = readBoundedCheckoutText(sessionCwd, rel);
+            if (snap != null) rothermelLastCheckedContent.set(rel, snap);
+          }
+          rothermelEditedSinceCheck.clear();
+          if (cls.isFullSuite) rothermelVerifiedTests.add('__FULL__');
+          else for (const tp of cls.testPaths) rothermelVerifiedTests.add(tp);
+        }
+      }
+    }
+
     const deliverViaSteer = typeof onUserSteer === 'function';
     const toolNotes = deliverViaSteer ? [] : allNotes;
 
@@ -2078,6 +2116,26 @@ export function createPiHookController({
         decision,
         outcomes,
       };
+    }
+
+    if (
+      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      rothermelRefusals < 1
+    ) {
+      const rothermelReason = evaluateRothermelVerifyGate({
+        cwd: sessionCwd,
+        editedSinceCheck: rothermelEditedSinceCheck,
+        lastCheckedContent: rothermelLastCheckedContent,
+        allEditedSources: rothermelAllEditedSources,
+        verifiedTestFiles: rothermelVerifiedTests,
+      });
+      if (rothermelReason) {
+        rothermelRefusals += 1;
+        return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
+      }
     }
 
     if (deliveryCtx.reviewOutcome) {
