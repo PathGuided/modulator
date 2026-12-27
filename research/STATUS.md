@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **314** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **315** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 143 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 130 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 131 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **487** | 91 offline · 193 decision · 172 build · 0 holdout · 31 notes |
+| **Total logged trials** | **488** | 92 offline · 193 decision · 172 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.41** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (143)
@@ -178,7 +178,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (130)
+## Held / Mixed / Needs Follow-Up (131)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -300,6 +300,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [compiler-source](interventions/compiler-source/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Numbered source rows raised complete compiler previews from 5/14 to 10/14 while preserving all 56 visible error headers. |
 | [go-cache](interventions/go-cache/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 14 cached Go passes were credited. |
 | [go-rerun](interventions/go-rerun/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The same 36 Go histories gave 28 correct finish decisions with revision-bound case checks, 24 with a repeat request and 20 with stock. |
+| [green-sibling](interventions/green-sibling/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A passing sibling can hide a real regression. |
 | [interleaved-checks](interventions/interleaved-checks/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Interleaving a successful sibling command can hide a regression from the Pi repair ledger. |
 | [override-probes](interventions/override-probes/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and los… |
 | [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
