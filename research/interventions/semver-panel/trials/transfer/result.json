@@ -1,0 +1,31 @@
+{
+  "planHash": "cabdd225a19cd0c604f3e3ddd9b463db7ddd2399406fd06e6cd2d2d020013b95",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FFFFFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "unique", "marks": "PPPPPPPFFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "ends", "marks": "FFFFFPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "diverse", "marks": "FPPPPPPFPP", "usd": 0 }
+  ],
+  "evidence": {
+    "dev-go-03": { "stock": "00", "unique": "11", "ends": "10", "diverse": "10" },
+    "dev-go-04": { "stock": "00", "unique": "11", "ends": "10", "diverse": "11" },
+    "dev-go-05": { "stock": "00", "unique": "11", "ends": "10", "diverse": "11" },
+    "dev-go-06": { "stock": "00", "unique": "11", "ends": "10", "diverse": "11" },
+    "dev-go-07": { "stock": "00", "unique": "11", "ends": "10", "diverse": "11" },
+    "dev-go-08": { "stock": "00", "unique": "11", "ends": "11", "diverse": "11" },
+    "dev-go-09": { "stock": "00", "unique": "11", "ends": "11", "diverse": "11" },
+    "dev-go-10": { "stock": "00", "unique": "10", "ends": "11", "diverse": "10" },
+    "dev-go-11": { "stock": "00", "unique": "10", "ends": "11", "diverse": "11" },
+    "dev-go-12": { "stock": "00", "unique": "11", "ends": "11", "diverse": "11" }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "retire",
+      "finding": "On SemVer, preferring a new location covered 8/10 versus 5/10 for first and last and 8/10 for first distinct. The location rule lost one complete report against each control.",
+      "next": "Retire general location priority. Keep the shared-helper and repeated-symptom cases as reversal checks."
+    }
+  },
+  "finding": "Preferring another location tied first distinct tests at 8/10. Counting Go failure markers post hoc put first and last ahead at 10/10 versus 9/10 for location priority.",
+  "next": "Retire general location priority. No change to defaults."
+}

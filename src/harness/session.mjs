@@ -271,7 +271,7 @@ export async function runSession({
     const content = [{ type: 'text', text: run.text }];
     const changed = await controller.onToolResult({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
-      details: { truncation: { truncated: run.truncated } },
+      details: { truncation: { truncated: run.truncated }, retainedFailures: run.retainedFailures },
       // The protocol credits only a diff that the builder saw in full.
       keepText: Boolean(protocol && !isError && !run.truncated && isGitDiffCommand(input.command)),
     });

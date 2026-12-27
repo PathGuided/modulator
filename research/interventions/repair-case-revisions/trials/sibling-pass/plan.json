@@ -1,0 +1,58 @@
+{
+  "id": "sibling-pass",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Per-case invalidation",
+  "mechanism": "Track the last observed edit counter per named check. If a sibling check consumed the path list, an earlier record for this case can still justify reporting the failure without filenames.",
+  "hypothesis": "Reporting names after a sibling check and matching direct alerts by directory and target should recover missed regressions and avoid same-label collisions without losing existing correct deliveries.",
+  "trigger": "A test or inline verification returns to the active Pi build hook after one or more successful writes. Also score no-edit and settled checks.",
+  "arms": {
+    "shipped": "Use the real Pi build hook without changes.",
+    "scope": "Use test-file-identity directory keys for passed cases and repeated failure signatures. Keep the global pending edit set.",
+    "revision": "Add only the recovery path using the last 500 directory-aware named outcomes and an edit counter. Keep direct identities, failed-attempt accounting, cooldown and delivery caps.",
+    "both": "Apply scope and revision together."
+  },
+  "primary": [
+    "shipped",
+    "both"
+  ],
+  "tasks": [
+    "direct",
+    "different-target",
+    "different-repeat",
+    "different-env",
+    "cwd-change",
+    "cwd-config",
+    "focus",
+    "focus-repeat",
+    "flags",
+    "sibling",
+    "sibling-overlap",
+    "sibling-flags",
+    "sibling-repeat",
+    "external-change",
+    "already-settled",
+    "no-edit",
+    "rerun",
+    "unseen",
+    "inline"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 274023,
+  "settings": "Node 24, POSIX commands in temporary sibling packages. Share exact outputs across scripted policy labels and arms. Fresh Pi controller for each job, no other packs. No model calls, provider, reasoning, time caps or spend. No review of unrelated policies.",
+  "budgetUsd": 0,
+  "source": "dd92b8df, calibration 1/2 per policy on rail and sea. Clean and three faulty implementations checked. SHA256 of controllers.mjs, cases.mjs, replay.mjs, ../test-file-identity/identity.mjs, ../../../src/adapters/pi/pi-hooks.mjs in order 7b51c21a19fe9117eef3fc9b4d3d37fed7271673678dd9eb8e293920b93d4e99",
+  "outcome": "P for exact expected reminder turns and ordered file, failure and regression fields. Require names without paths after sibling checks, including real regression under unobserved drift. Expect silence when a formerly passing case ran on different configuration inputs. Stop on fixture, parser or infrastructure errors.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "For each policy and variant separately against shipped, retire on any lost correct delivery or new false association. Advance to a live build pilot only with at least two net corrected scripts, no losses and no displaced archived alerts. Otherwise hold. Report the combined primary verdict and both component decisions.",
+  "limits": "Deliberate reversals on one fixture, not prevalence or independent model behavior. Separate retrospective guard using ten Mistral and DeepSeek development traces with the ledger enabled from the live repair pilot. Compare timing on unchanged inputs only if the shipped replay recovers original deliveries. Drop other families since their ledger is off by default. No final patch or runtime claims."
+}

@@ -184,6 +184,8 @@ export function normalizeWindowsStoredPathInMessage(message, storedPath, platfor
  * @param {string} [payload.text]
  * @param {string} [payload.output]
  * @param {string} [payload.output_excerpt]
+ * @param {number} [payload.captureChars] Original shell capture length before appended failure records
+ * @param {string} [payload.firstFailure] First complete record from the supplement
  * @param {boolean} [payload.is_error]
  * @param {number | null} [payload.exit_code]
  * @param {string} [payload.session_id]
@@ -223,29 +225,35 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
   const maxPreviewBytes = Number.isSafeInteger(params?.max_preview_bytes) ? params.max_preview_bytes : 4096;
 
   const locationLabel = suggestedExternalPath ?? relativeArtifactPath;
-  const statusBits = [
-    `lines=${originalLines}`,
-    `bytes=${originalBytes}`,
-    `sha256=${contentHashHex.slice(0, 12)}`,
-  ];
-  if (exitCode !== null && exitCode !== undefined) statusBits.push(`exit_code=${exitCode}`);
-  if (isError) statusBits.push('is_error=true');
-
+  // Keep the same compaction input and byte allowance as the original
+  // capture, even if the appended file's byte or line count grew a digit.
+  const hasSupplement = Number.isSafeInteger(payload?.captureChars) &&
+    payload.captureChars > 0 && payload.captureChars < rawText.length;
+  const capture = hasSupplement ? rawText.slice(0, payload.captureChars) : rawText;
+  const captureLines = hasSupplement ? countLines(capture) : originalLines;
   const action = suggestedExternalPath ? 'output stored outside checkout at' : 'external storage requested for';
-  let pointerHeader = `[${action} ${locationLabel} (${statusBits.join(', ')})]`;
+  function header(lines, bytes) {
+    const statusBits = [`lines=${lines}`, `bytes=${bytes}`, `sha256=${contentHashHex.slice(0, 12)}`];
+    if (exitCode !== null && exitCode !== undefined) statusBits.push(`exit_code=${exitCode}`);
+    if (isError) statusBits.push('is_error=true');
+    return `[${action} ${locationLabel} (${statusBits.join(', ')})]`;
+  }
+  let pointerHeader = header(originalLines, originalBytes);
   let extractNote = '\n[This is an extract. Read that file in parts to see the rest.]';
-  if (Buffer.byteLength(pointerHeader + extractNote) > maxPreviewBytes) {
+  const baseHeader = hasSupplement ? header(captureLines, Buffer.byteLength(capture)) : pointerHeader;
+  let remaining = maxPreviewBytes - Buffer.byteLength(baseHeader + extractNote);
+  if (remaining < 0) {
     pointerHeader = `[${locationLabel}${exitCode === null ? '' : ` exit_code=${exitCode}`}]`;
     if (Buffer.byteLength(pointerHeader + extractNote) > maxPreviewBytes) extractNote = '';
+    remaining = maxPreviewBytes - Buffer.byteLength(pointerHeader + extractNote);
   }
-  const remaining = maxPreviewBytes - Buffer.byteLength(pointerHeader + extractNote);
   if (remaining < 0) throw new Error('store_and_reference refused: artifact path exceeds max_preview_bytes');
 
   let tocBlock = '';
   let tocBytes = 0;
-  if (originalLines >= MIN_TOC_LINES && remaining >= MIN_TOC_REMAINING_BYTES) {
+  if (captureLines >= MIN_TOC_LINES && remaining >= MIN_TOC_REMAINING_BYTES) {
     const maxTocBytes = Math.floor(remaining * 0.45);
-    const tocLines = buildSparseFenceToc(rawText);
+    const tocLines = buildSparseFenceToc(capture);
     if (tocLines.length > 0) {
       let entries = tocLines;
       while (entries.length >= 2) {
@@ -262,7 +270,7 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
   }
 
   const preview = compactOutput(
-    { text: rawText, is_error: isError, exit_code: exitCode },
+    { text: capture, is_error: isError, exit_code: exitCode },
     {
       max_lines: Math.max(10, headLines + tailLines + 10),
       max_bytes: Math.max(0, remaining - tocBytes - 1),
@@ -270,6 +278,21 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
       tail_lines: tocBlock ? Math.min(tailLines, 10) : tailLines,
     },
   );
+  if (hasSupplement && preview.changed && extractNote) {
+    // Spend spare bytes or unflagged landmarks only. Dense reports may
+    // have room for the line range alone.
+    extractNote = '\n[Partial. Earlier failures L' + (captureLines + 1) + '..L' + originalLines + ']';
+    if (payload.firstFailure) {
+      const available = maxPreviewBytes - Buffer.byteLength(pointerHeader + extractNote + '\n' + preview.text);
+      const excerpt = '\n' + payload.firstFailure;
+      const entries = tocBlock.split('\n');
+      for (let i = entries.length - 1; i >= 2 && Buffer.byteLength(entries.join('\n') + excerpt) > available; i--) {
+        if (!entries[i].includes('[flags=')) entries.splice(i, 1);
+      }
+      const reduced = entries.length === 2 ? '' : entries.join('\n');
+      if (Buffer.byteLength(reduced + excerpt) <= available) tocBlock = excerpt + reduced;
+    }
+  }
   if (preview.changed) {
     pointerHeader += extractNote;
     if (tocBlock) pointerHeader += tocBlock;
