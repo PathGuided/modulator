@@ -60,7 +60,7 @@ import {
   recordDeliveredRead,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
-import { resolveCodegenProvenance } from './codegen-provenance.mjs';
+import { GENERATED_EDIT_RULES, resolveCodegenProvenance } from './codegen-provenance.mjs';
 import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
@@ -599,7 +599,7 @@ export function createPiHookController({
     const hit = build();
     if (!hit || seen.has(hit.key)) return;
     guardKeysSeen.set(id, seen.add(hit.key));
-    notes.push(hit.text);
+    if (hit.text) notes.push(hit.text);
   }
 
   function stopCapture(error) {
@@ -1682,7 +1682,13 @@ export function createPiHookController({
       (toolName === 'edit' || toolName === 'write') &&
       pathVal
     ) {
-      addGuardNote(allNotes, 'codegen-provenance', () => resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null));
+      const saidByPack = [...outcomes, ...settledTells.outcomes]
+        .some(({ rule_id: id, status }) => status === 'delivered' && GENERATED_EDIT_RULES.has(id));
+      addGuardNote(allNotes, 'codegen-provenance', () => {
+        const hit = resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null);
+        // Count the file as covered, so the next edit does not bring the general note either.
+        return hit?.bannerOnly && saidByPack ? { key: hit.key } : hit;
+      });
     }
 
     if (

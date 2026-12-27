@@ -45,6 +45,11 @@ function fileExistsInside(cwd, targetPath) {
   }
 }
 
+/** Stack pack rules that already say an edited file is generated, with advice for that generator. */
+export const GENERATED_EDIT_RULES = new Set([
+  'flutter-generated', 'go-generated-edit', 'openapi-binding-edit', 'prisma-output-edit', 'rails-snapshot-edit',
+]);
+
 /**
  * Inspect only the leading comment region (top 40 lines, <= 8 KiB) for a standard
  * generated-file banner. String literals inside generator scripts sit below code
@@ -177,5 +182,5 @@ export function resolveCodegenProvenance(cwd, targetPath, prevContent = null) {
   const text =
     `Generated-artifact provenance guard — '${normTarget}' carries a leading generated-file banner. ` +
     'Check for an upstream schema, template, or generator script before relying on a direct hand-edit.';
-  return { key: `${normTarget}|banner`, text };
+  return { key: `${normTarget}|banner`, text, bannerOnly: true };
 }
