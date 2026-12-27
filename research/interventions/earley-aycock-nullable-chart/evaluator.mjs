@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import vm from 'node:vm';
 
 export const STUDY_DIR = dirname(fileURLToPath(import.meta.url));
@@ -78,14 +79,9 @@ function makeSandbox() {
     exports: mod.exports,
     console: { log: noop, warn: noop, error: noop },
     structuredClone,
+    __eqJson: isDeepStrictEqual,
   });
 }
-
-const HELPERS_JS = `
-function __eqJson(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-`;
 
 export function gradeEarleySubmission(task, rawCode, cutoff = false) {
   if (cutoff) {
@@ -137,7 +133,6 @@ export function gradeEarleySubmission(task, rawCode, cutoff = false) {
   }
 
   ctx.__CandidateClass = Cls;
-  vm.runInContext(HELPERS_JS, ctx, { timeout: 500 });
 
   const gates = [
     {

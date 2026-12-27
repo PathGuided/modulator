@@ -36,16 +36,19 @@ However, prospective evaluation across 10 diverse survivable telecom/BGP/DWDM/HV
 
 ### Mechanistic Breakdown & Why Explicit Suurballe `P1 ⊕ P2` Hurt (`Pretraining Representation Alignment`)
 
-| Model / Arm | Gate 1 (Cut / Disjoint Soundness) | Gate 2 (Bridge-Trap False `null`) | Gate 3 (Interlacing Suboptimality) | Gate 4 (`3k`-Node Scale / Timeout) | Cutoffs (`C`) | Output / Reasoning Tokens |
+| Model / Arm | Gate 1 (Cut / Disjoint Soundness) | Gate 2 (Bridge-Trap False `null`) | Gate 3 (Interlacing Suboptimality) | Gate 4 (Graph Scale) | Cutoffs (`C`) | Output / Reasoning Tokens |
 | --- | --- | --- | --- | --- | --- | --- |
-| `HY4.1 Flash` — `direct` / `advice` / `suurballe` | `8` / `6` / `8` | `1` / `2` / `0` | `1` / `0` / `2` | `0` / `1` / `0` | `0` / `0` / `0` | `20.5k` / `20.0k` / `28.5k` (`0` reas) |
-| `DeepSeek V4.1` — `direct` / `advice` / `suurballe` | **`0`** / `2` / `3` | `0` / `0` / `0` | `0` / `0` / `0` | `2` / `2` / **`0`** | `0` / `0` / `0` | `21.4k` / `24.6k` / `40.8k` (`0` reas) |
+| `HY4.1 Flash` — `direct` / `advice` / `suurballe` | `8` / `7` / `8` | `1` / `2` / `0` | `1` / `0` / `2` | `0` / `0` / `0` | `0` / `0` / `0` | `20.5k` / `20.0k` / `28.5k` (`0` reas) |
+| `DeepSeek V4.1` — `direct` / `advice` / `suurballe` | **`0`** / `4` / `3` | `0` / `0` / `0` | `0` / `0` / `0` | `2` / `0` / **`0`** | `0` / `0` / `0` | `21.4k` / `24.6k` / `40.8k` (`0` reas) |
 | `Mistral 5 Nano` — `direct` / `advice` / `suurballe` | `1` / `1` / `1` | `0` / `0` / `0` | `0` / `0` / `0` | `0` / `0` / `0` | `0` / `0` / `1` | `74.1k` / `65.7k` / **`143.2k` reas** |
 
-- **Why `suurballe-reduced-cost-augmentation` retired on `DeepSeek V4.1` & `Mistral 5 Nano`:** Although Suurballe did eliminate `DeepSeek V4.1`'s `2` Gate-4 scale bugs (`2 -> 0`), both models natively encode 2-disjoint-path problems using **competitive-programming `cap=1 / rev` 2-unit Min-Cost Max-Flow** (`10/10` `direct` builds). Forcing them out of their idiomatic `cap/rev` residual edge array into explicit Suurballe `P1` arc-tagging, separate residual graph construction, and manual `P1 ⊕ P2` opposite-arc cancellation **nearly doubled `DeepSeek V4.1` code length (`21,386 -> 40,846` tokens)**—introducing `3` new Gate-1 indexing regressions—and **nearly doubled `Mistral 5 Nano` reasoning tokens (`74,080 -> 143,158` tokens, causing 1 `32,768`-token cutoff)**.
+Gate 1 includes all three timeouts in the advice arm, one on HY4.1 Flash and two on DeepSeek V4.1. Neither model timed out at Gate 4.
+
+- **Why `suurballe-reduced-cost-augmentation` retired on `DeepSeek V4.1` & `Mistral 5 Nano`:** DeepSeek V4.1 recorded two Gate 4 failures on direct and none on Suurballe. The dual-egress task failed earlier at Gate 1 under Suurballe, so only the gateway pair task went from a Gate 4 failure to a pass. In the direct arm, both models natively encode 2-disjoint-path problems using **competitive-programming `cap=1 / rev` 2-unit Min-Cost Max-Flow** (`10/10` `direct` builds). Forcing them out of their idiomatic `cap/rev` residual edge array into explicit Suurballe `P1` arc-tagging, separate residual graph construction, and manual `P1 ⊕ P2` opposite-arc cancellation **nearly doubled `DeepSeek V4.1` code length (`21,386 -> 40,846` tokens)**—introducing `3` new Gate-1 indexing regressions—and **nearly doubled `Mistral 5 Nano` reasoning tokens (`74,080 -> 143,158` tokens, causing 1 `32,768`-token cutoff)**.
 
 ### Limitations & Nearby Reversal Regime
 
+- **Deviation from the registered plan.** Gate 4 used graphs with 1,102–2,701 nodes. Six of the ten fixtures fell below the planned 2,400–3,600 range. Both direct DeepSeek failures at this gate occurred on smaller graphs, with 1,103 nodes for dual egress and 1,102 for the gateway pair. These results do not establish throughput across the planned range.
 - **Scope Limits:** Evaluated on 10 single-file JavaScript survivable 2-path routers (`repeats: 1`, `90` paired calls across 3 lower-cost pinned endpoints).
 - **Nearby Reversal / Harm Regime:** (1) Models that already possess high-fluency `cap/rev` Min-Cost Max-Flow templates (where prescribing explicit `P1 ⊕ P2` arc-set symmetric differences causes representation-interference bloat), and (2) **arbitrary non-local Shared Risk Link Group (SRLG)** or **min-max-delay** disjoint routing, which are **NP-complete** (Hu, *Networks* 2003).
 

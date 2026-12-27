@@ -125,7 +125,8 @@ export const TASKS_PART1 = [
     ${SHARED_EARLEY_CORES}
     const { chart } = _runAycockChart([this.g.start], this.g.nonterminals, this.g.rules, tokens, (x, t) => x === t);
     const N = tokens.length;
-    if (chart[N].seen.has('0:1:0')) return { valid: true, furthestTokenOffset: N };
+    // Deliberately reverse the expected fields to exercise order-independent grading.
+    if (chart[N].seen.has('0:1:0')) return { furthestTokenOffset: N, valid: true };
     let furthest = 0;
     for (let k = N; k >= 0; k--) {
       if (chart[k].q.length > 0) { furthest = k; break; }

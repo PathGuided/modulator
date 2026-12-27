@@ -9,42 +9,19 @@ const pass = (r) => r.mark === 'P';
 const count = (xs, fn) => xs.filter(fn).length;
 
 function summarizeArm(rows) {
+  // A timeout can stop any gate. Count it at the first unfinished gate.
+  const failedAt = (gate) => count(rows, (r) => r.mark === 'F' && r.gatesPassed === gate - 1);
   const passes = count(rows, pass);
   const usd = sumUsd(rows);
   return {
     passes,
     usd,
     perPass: passes > 0 ? usd / passes : null,
-    leftRecursionHazards: count(
-      rows,
-      (r) => r.failureKind === 'left_recursion_or_basic_cfg_hazard',
-    ),
-    nullableBlindspotHazards: count(
-      rows,
-      (r) => r.failureKind === 'late_predicted_or_chained_nullable_blindspot',
-    ),
-    unitCycleOrContractHazards: count(
-      rows,
-      (r) => r.failureKind === 'unit_cycle_or_diagnostic_contract_error',
-    ),
-    ambiguousTimeoutHazards: count(
-      rows,
-      (r) =>
-        r.failureKind === 'exponential_backtracking_or_duplicate_item_timeout' ||
-        r.failureKind === 'infinite_loop_or_timeout',
-    ),
-    otherFunctionalHazards: count(
-      rows,
-      (r) =>
-        r.mark === 'F' &&
-        ![
-          'left_recursion_or_basic_cfg_hazard',
-          'late_predicted_or_chained_nullable_blindspot',
-          'unit_cycle_or_diagnostic_contract_error',
-          'exponential_backtracking_or_duplicate_item_timeout',
-          'infinite_loop_or_timeout',
-        ].includes(r.failureKind),
-    ),
+    leftRecursionHazards: failedAt(1),
+    nullableBlindspotHazards: failedAt(2),
+    unitCycleOrContractHazards: failedAt(3),
+    ambiguousScaleHazards: failedAt(4),
+    timeouts: count(rows, (r) => r.failureKind === 'infinite_loop_or_timeout'),
     meanGatesPassed: Number(
       (rows.reduce((s, r) => s + (r.gatesPassed ?? 0), 0) / rows.length).toFixed(2),
     ),
@@ -81,6 +58,7 @@ export function analyze(log, trialId = 'general-cfg-nullable-earley-chart-parsin
       assert.equal(r.call.provider, provider);
       assert.ok(r.usd > 0 && r.usd === r.call.usd);
       assert.ok(['P', 'F', 'I', 'C'].includes(r.mark));
+      if (r.mark === 'F') assert.ok([0, 1, 2, 3].includes(r.gatesPassed));
       if (r.mark === 'P') assert.equal(r.failureKind, null);
     }
 

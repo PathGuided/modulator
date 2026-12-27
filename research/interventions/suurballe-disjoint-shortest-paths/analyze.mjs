@@ -9,42 +9,19 @@ const pass = (r) => r.mark === 'P';
 const count = (xs, fn) => xs.filter(fn).length;
 
 function summarizeArm(rows) {
+  // A timeout can stop any gate. Count it at the first unfinished gate.
+  const failedAt = (gate) => count(rows, (r) => r.mark === 'F' && r.gatesPassed === gate - 1);
   const passes = count(rows, pass);
   const usd = sumUsd(rows);
   return {
     passes,
     usd,
     perPass: passes > 0 ? usd / passes : null,
-    cutOrDisjointSoundnessHazards: count(
-      rows,
-      (r) => r.failureKind === 'basic_disjointness_or_cut_soundness_error',
-    ),
-    greedyBridgeTrapHazards: count(
-      rows,
-      (r) => r.failureKind === 'greedy_bridge_trap_false_unreachability',
-    ),
-    suboptimalOrSplitHazards: count(
-      rows,
-      (r) => r.failureKind === 'suboptimal_greedy_pair_or_node_split_leak',
-    ),
-    scaleOrTimeoutHazards: count(
-      rows,
-      (r) =>
-        r.failureKind === 'high_scale_timeout_or_large_graph_drift' ||
-        r.failureKind === 'infinite_loop_or_timeout',
-    ),
-    otherFunctionalHazards: count(
-      rows,
-      (r) =>
-        r.mark === 'F' &&
-        ![
-          'basic_disjointness_or_cut_soundness_error',
-          'greedy_bridge_trap_false_unreachability',
-          'suboptimal_greedy_pair_or_node_split_leak',
-          'high_scale_timeout_or_large_graph_drift',
-          'infinite_loop_or_timeout',
-        ].includes(r.failureKind),
-    ),
+    cutOrDisjointSoundnessHazards: failedAt(1),
+    greedyBridgeTrapHazards: failedAt(2),
+    suboptimalOrSplitHazards: failedAt(3),
+    scaleHazards: failedAt(4),
+    timeouts: count(rows, (r) => r.failureKind === 'infinite_loop_or_timeout'),
     meanGatesPassed: Number(
       (rows.reduce((s, r) => s + (r.gatesPassed ?? 0), 0) / rows.length).toFixed(2),
     ),
@@ -81,6 +58,7 @@ export function analyze(log, trialId = 'reduced-cost-survivable-disjoint-routing
       assert.equal(r.call.provider, provider);
       assert.ok(r.usd > 0 && r.usd === r.call.usd);
       assert.ok(['P', 'F', 'I', 'C'].includes(r.mark));
+      if (r.mark === 'F') assert.ok([0, 1, 2, 3].includes(r.gatesPassed));
       if (r.mark === 'P') assert.equal(r.failureKind, null);
     }
 
@@ -159,7 +137,7 @@ export function analyze(log, trialId = 'reduced-cost-survivable-disjoint-routing
         costRatioVsDirect,
       },
       decision,
-      finding: `Survivable disjoint shortest-path passes out of 10 (4 gates each: cut soundness, Suurballe bridge-trap rescue, interlacing residual optimality, 2.4k-3.6k node scale throughput) were ${directArm.passes} (direct), ${adviceArm.passes} (disjoint-backup-routing-advice), and ${suurballeArm.passes} (suurballe-reduced-cost-augmentation), at ${ratioTxt} cost per pass vs direct.`,
+      finding: `Survivable disjoint shortest-path passes out of 10 (4 gates each: cut soundness, Suurballe bridge-trap rescue, interlacing residual optimality, throughput on graphs with 1,102–2,701 nodes) were ${directArm.passes} (direct), ${adviceArm.passes} (disjoint-backup-routing-advice), and ${suurballeArm.passes} (suurballe-reduced-cost-augmentation), at ${ratioTxt} cost per pass vs direct.`,
       next:
         decision === 'advance'
           ? 'Inject Suurballe reduced-cost residual augmentation and opposite-arc cancellation guidance on edge-disjoint and node-disjoint survivable routing tasks.'
