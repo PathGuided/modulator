@@ -63,6 +63,7 @@ import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { resolveCodegenProvenance } from './codegen-provenance.mjs';
 import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
+import { buildExceptionContractNote } from './exception-contract-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -556,6 +557,10 @@ export function createPiHookController({
   const nonVacuousKeysSeen = new Set();
   let nonVacuousDeliveries = 0;
 
+  // $0-LLM Goodenough exception-contract post-edit guard state (universal in active build mode).
+  const exceptionGuardKeysSeen = new Set();
+  let exceptionGuardDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -863,6 +868,8 @@ export function createPiHookController({
     diff3ConflictDeliveries = 0;
     nonVacuousKeysSeen.clear();
     nonVacuousDeliveries = 0;
+    exceptionGuardKeysSeen.clear();
+    exceptionGuardDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1266,8 +1273,9 @@ export function createPiHookController({
 
     const unreadCoherenceEnabled = process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0';
     const codegenProvenanceEnabled = process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0';
+    const exceptionGuardEnabled = process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1593,6 +1601,14 @@ export function createPiHookController({
               unreadCoherenceKeysSeen.add(hit.key);
               unreadCoherenceDeliveries += 1;
               allNotes.push(hit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0' && exceptionGuardDeliveries < 4) {
+            const exHit = buildExceptionContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (exHit && !exceptionGuardKeysSeen.has(exHit.key)) {
+              exceptionGuardKeysSeen.add(exHit.key);
+              exceptionGuardDeliveries += 1;
+              allNotes.push(exHit.text);
             }
           }
         }
