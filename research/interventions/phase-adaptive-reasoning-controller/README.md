@@ -20,7 +20,7 @@ In multi-file repository sessions, turns fall into two structurally distinct reg
   - `static-floor-effort` (`primary[0]`): `none` on `tencent/hy4.1-flash` and `deepseek/deepseek-v4.1-flash-1214`; `minimal` on `mistralai/mistral-5-nano` on every turn.
   - `static-elevated-effort` (production active control): `high` on `tencent/hy4.1-flash` (`#455`); `low` on `deepseek/deepseek-v4.1-flash-1214` (`#488`) and `mistralai/mistral-5-nano` (`#499`) on every turn.
   - `schmitt-phase-adaptive-effort` (`primary[1]`): starts at `floor` (`RECON_DISCOVERY`), switches to `elevated` (`SYNTHESIS_CRUNCH`, `holdTurns = 2`) as soon as `distinctSourceReads >= 2`, `dirtySinceGreen === true`, or any tool/test turn fails, and drops back to `floor` (`VERIFIED_COOLDOWN`) once `hasEdited && lastCheckExitCode === 0 && !dirtySinceGreen && !lastTurnHadError`.
-- **What stays fixed:** Identical system prompt, identical user issue prompt, identical 9–10-file repository workspaces, identical 7 tool schemas (`list_files`, `read_file`, `grep_files`, `git_diff`, `edit_file`, `run_tests`, `finish`), `temperature = 0.2`, `max_tokens = 16384`, and pinned OpenRouter provider routing (`allow_fallbacks: false`). Zero prompt text or hint tokens are injected into the conversation.
+- **What stays fixed:** Identical system prompt, identical user issue prompt, identical 9–11-file repository workspaces, identical 7 tool schemas (`list_files`, `read_file`, `grep_files`, `git_diff`, `edit_file`, `run_tests`, `finish`), `temperature = 0.2`, `max_tokens = 16384`, and pinned OpenRouter provider routing (`allow_fallbacks: false`). Zero prompt text or hint tokens are injected into the conversation.
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
@@ -39,15 +39,15 @@ In multi-file repository sessions, turns fall into two structurally distinct reg
 2. **100% Repo-Agnostic Observable Trigger:**
    - Reads only host-level tool-call metadata already tracked in `src/harness/session.mjs`: distinct non-test `read` path count, `edit`/`write` dirty flag since last green check, latest test/check exit code (`details.exitCode`), and `result.isError`. Zero repo-specific keywords, AST rules, or extra LLM calls.
 3. **Multi-File / Multi-Turn Realism:**
-   - Evaluated in a live `<= 8`-turn tool-calling loop over **8 self-contained 9-to-10-file CommonJS service repositories** (`6–7` `src/` modules + `README.md` + `package.json` + immutable `test/*.test.js`), where every reference fix spans `2–4` distinct `src/` modules.
+   - Evaluated in a live `<= 8`-turn tool-calling loop over **8 self-contained 9-to-11-file CommonJS service repositories** (`6–8` `src/` modules + `README.md` + `package.json` + immutable `test/*.test.js`), where every reference fix spans `2–4` distinct `src/` modules.
 4. **3-Mutant Grader Audit (`check.mjs`):**
-   - `check.mjs` deterministically verifies that every task's unpatched workspace fails (`0%`), every clean multi-file `referencePatch` passes both public `test/*.test.js` and hidden cross-module invariant suites (`100%`), and **`24/24` distinct buggy/incomplete multi-file `mutantPatches`** (`3` per task, including mutants that pass public tests while violating cross-module invariants) are rejected (`0%`).
+   - `check.mjs` deterministically verifies that every task's unpatched workspace fails (`0%`), every clean multi-file `referencePatch` passes both public `test/*.test.js` and hidden cross-module invariant suites (`100%`), and **all 24 mutant patches** (18 multi-file and 6 single-file, three per task) are rejected (`0%`).
 
 ---
 
 ## Trial Results: `trials/multiturn-discovery-vs-synthesis-effort-control/`
 
-- **Design:** Prospective paired 3-arm multi-turn build study (`8` 9–10-file repositories $\times$ `3` arms $\times$ `3` pinned OpenRouter endpoints = `72` multi-turn sessions; `planHash = ec611cdc448cd714afbe148863c0d8034f653b6a97155e1f94aa7055bf6a7c22`).
+- **Design:** Prospective paired 3-arm multi-turn build study (`8` 9–11-file repositories $\times$ `3` arms $\times$ `3` pinned OpenRouter endpoints = `72` multi-turn sessions; `planHash = ec611cdc448cd714afbe148863c0d8034f653b6a97155e1f94aa7055bf6a7c22`).
 - **Total Spend:** **`$0.06316`** across all 72 multi-turn sessions (`budgetUsd = $0.30`, `0` cutoffs, `0` invalid runs).
 
 ### Paired Per-Model Multi-Turn Scorecard
@@ -73,7 +73,7 @@ In multi-file repository sessions, turns fall into two structurally distinct reg
 
 ## Limitations & Next Steps
 
-- **Task & Turn Scale:** Evaluates 9–10-file CommonJS repositories over `<= 8` tool turns. Validating accuracy lift over `static-floor-effort` requires either ambiguous black-box symptom tickets (matching `calib-az-v2`) or larger `20+`-file repositories where blind trial-and-error against `run_tests` exhausts the turn budget.
+- The registered plan specified 9–10 files. The proration fixture contains 11 files, including eight source modules. The other seven fixtures follow the planned range. All arms used the same fixtures and eight-turn budget. Validating accuracy lift over `static-floor-effort` requires either ambiguous black-box symptom tickets (matching `calib-az-v2`) or larger `20+`-file repositories where blind trial-and-error against `run_tests` exhausts the turn budget.
 
 ## Offline Reproduction & Verification
 

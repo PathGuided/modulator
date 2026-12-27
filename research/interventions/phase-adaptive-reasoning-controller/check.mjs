@@ -64,7 +64,7 @@ for (const task of TASKS) {
   const refGrade = gradeWorkspace(task, refFiles, { finished: true });
   assert.equal(refGrade.pass, true, `${task.id}: referencePatch failed grader: ${refGrade.detail}`);
 
-  // 3-Mutant Audit: at least 3 distinct buggy/incomplete multi-file patches must each fail (0%)
+  // 3-Mutant Audit: at least 3 distinct buggy/incomplete patches must each fail (0%)
   assert.ok(Array.isArray(task.mutantPatches) && task.mutantPatches.length >= 3, `${task.id}: expected >=3 mutantPatches`);
   const seenMutants = new Set();
   for (let i = 0; i < task.mutantPatches.length; i++) {
@@ -95,10 +95,10 @@ if (existsSync(obsPath) && existsSync(resPath)) {
   const comparisons = summarize(plan, result);
   assert.equal(comparisons.length, plan.models.length * ARMS.length);
   console.log(
-    `check ok: controller verified, 8 multi-file workspaces (9-10 files each), ${totalMutantsVerified}/24 mutants rejected, ${obs.observations.length} observations & result.json verified`
+    `check ok: controller verified, 8 multi-file workspaces, ${totalMutantsVerified}/24 mutants rejected, ${obs.observations.length} observations & result.json verified`
   );
 } else {
   console.log(
-    `check ok: controller verified, 8 multi-file workspaces (9-10 files each), ${totalMutantsVerified}/24 mutants rejected, planHash=${digest(plan)}`
+    `check ok: controller verified, 8 multi-file workspaces, ${totalMutantsVerified}/24 mutants rejected, planHash=${digest(plan)}`
   );
 }

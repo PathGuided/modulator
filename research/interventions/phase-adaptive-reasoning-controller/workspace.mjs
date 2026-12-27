@@ -91,7 +91,9 @@ export function runWorkspaceTestSuite(filesObj, testSource, timeout = 1500) {
     };
   })()`;
 
-  const ctx = vm.createContext({ structuredClone });
+  // Keep host functions out of the fixture realm. Running untrusted patches
+  // still requires isolation outside node:vm.
+  const ctx = vm.createContext(Object.create(null));
   try {
     return vm.runInContext(driver, ctx, { timeout });
   } catch (err) {

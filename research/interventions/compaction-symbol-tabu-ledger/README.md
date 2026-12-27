@@ -2,9 +2,9 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
-In `src/harness/compaction.mjs` (`describeResult`, lines 114–121) and `src/harness/session.mjs` (`shorten`), Modulator compacts an overflowing multi-file session by replacing every tool result longer than `SHORT_OUTPUT = 500` characters with `ok (N characters removed)` or `exit code 1 (N characters removed)` and stripping all `edit` payloads:
-1. **Dirty-Tree & Evicted-Failure Amnesia (`shorten('overflow')` / `note = ''`):** When `isTooLong` triggers reactive overflow compaction (`src/harness/session.mjs` line 267: `const note = reason === 'threshold' ? await askForNote() : '';`), no LLM note can be requested because the prompt already exceeds the context limit. Resuming from `stock-steps-compaction` (`note = ''`), agents wake up with evicted `> 500`-char `read` and test-failure logs, only a `git diff --stat` line count (no diff hunks), and no record of which modules remain unread—causing models to miss subtle bugs left inside dirty uncommitted pre-compaction edits (e.g., `cloud-egress-tiered-commitment-biller`, where both `deepseek/deepseek-v4.1-flash-1214` and `mistralai/mistral-5-nano` failed under `stock-steps-compaction`) or burn turns re-reading already-inspected files (`33.3%` pass rate in disjoint 2-task scratch calibration; `21/24 = 87.5%` in the prospective 8-task trial).
-2. **Billed Pre-Compaction Note Overhead & Re-Read Inflation (`shorten('threshold')`):** Proactive `noteRequest('build')` (`billed-prose-note-compaction`) sends the entire pre-compaction context (`~80%` of the window) for an extra billed LLM turn (`38.5%` of total post-compaction spend in our trial) and instructs the agent to mark unchecked items and re-read files, inflating evicted-file re-reads on `tencent/hy4.1-flash` from `4.50` to `6.00` and causing a turn-exhaustion regression (`8/8 -> 7/8`).
+The build harness shortens long sessions in `src/harness/compaction.mjs` and `src/harness/session.mjs`. For older steps, `describeResult` replaces outputs longer than 500 characters with a status and length. The record omits edit payloads and can drop entire steps to fit its budget.
+1. **Overflow.** After a context-length error, `shorten` skips the model note. The stock record summarizes changed files without showing the hunks. In the forced-compaction trial, 21 of 24 stock continuations passed. Both DeepSeek and Mistral failed the cloud-egress task.
+2. **Proactive compaction.** A billed note adds a model turn. That turn accounted for 38.5% of spend in the note arm. HY4.1 Flash averaged 6.00 re-reads with a note and 4.50 with stock compaction.
 
 ## 2. Which concept might explain the failure?
 
@@ -14,7 +14,7 @@ In `src/harness/compaction.mjs` (`describeResult`, lines 114–121) and `src/har
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
-- **What changes (`ledger.mjs` wrapping `src/harness/compaction.mjs`):** Right at the mid-session compaction boundary (after 12 realistic tool steps: reading 6 `> 500`-char repository files, executing 2 flawed repair attempts leaving a dirty uncommitted working-tree hunk that fails tests, and listing files):
+- **What changes (`ledger.mjs` wrapping `src/harness/compaction.mjs`).** Each arm resumes after six file reads, two repair attempts, two failing test runs and a final file listing. Three fixtures include a second edit in the second attempt. Five histories therefore contain 11 steps and three contain the planned 12. Between three and five reads per task exceed 500 characters.
   - `stock-steps-compaction` (`primary[0]`): calls real `compact(preMessages, { window: 3000, role: 'build', note: '', changed })` from `src/harness/compaction.mjs`.
   - `billed-prose-note-compaction` (production active control): issues a live OpenRouter API call with `noteRequest('build')` from `src/harness/compaction.mjs` (charging full prompt/completion tokens, wall-clock latency, and USD to the cell) and passes the model's note into `compact(...)`.
   - `zero-llm-symbol-tabu-compaction` (`primary[1]`): `$0-LLM` (`0` extra API calls, `< 1ms` in Node.js) `extractSymbolTabuLedger` inspects `evictedMessages` (`messages.slice(1, cut)`) + the live working tree before eviction and inserts four bounded deterministic blocks into `compact()`'s record message:
@@ -22,7 +22,7 @@ In `src/harness/compaction.mjs` (`describeResult`, lines 114–121) and `src/har
     2. Unread `src/` & `test/` workspace file inventory (`workspaceFiles \ evictedReads`),
     3. Bounded live uncommitted working-tree unified diff hunks (`git diff HEAD`),
     4. Glover Tabu Ledger pairing prior `edit` mutations with exact extracted `FAIL` / `AssertionError` lines.
-- **What stays fixed:** Identical 10-file CommonJS workspaces, identical 12-step pre-compaction history and dirty working-tree state, identical post-compaction system prompt, fixed per-model `reasoning.effort` (`none` on `HY4.1` and `DeepSeek V4.1`, `minimal` on `Mistral 5 Nano`), identical 5-turn post-compaction tool loop, and pinned OpenRouter provider routes (`allow_fallbacks: false`).
+- **What stays fixed:** Identical 10-file CommonJS workspaces, identical within-task pre-compaction history and dirty working-tree state, identical post-compaction system prompt, fixed per-model `reasoning.effort` (`none` on `HY4.1` and `DeepSeek V4.1`, `minimal` on `Mistral 5 Nano`), identical 5-turn post-compaction tool loop, and pinned OpenRouter provider routes (`allow_fallbacks: false`).
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
@@ -41,9 +41,9 @@ In `src/harness/compaction.mjs` (`describeResult`, lines 114–121) and `src/har
 2. **100% Repo-Agnostic Observable Trigger:**
    - Fires strictly on Modulator's existing compaction trigger (`estimateTokens(messages) >= compactAt(window, afterShorten)` or `isTooLong(error)` in `src/harness/session.mjs`), reading only `messages.slice(1, cut)` (`read`/`edit`/`bash` tool calls & exit codes) and `git diff`.
 3. **Multi-File / Multi-Turn Realism:**
-   - Evaluated across **8 disjoint 10-file CommonJS service repositories** (`7` `src/` modules + `README.md` + `package.json` + immutable `test/*.test.js`), resuming mid-task after 12 pre-compaction steps (`stock.kept === 2` verified in `check.mjs`, stripping 100% of `> 500`-char reads and failing test logs) for up to `5` live post-compaction tool turns.
+   - The eight 10-file CommonJS workspaces each contain seven source modules, a README, a package manifest and an immutable public test file. The harness forces one compaction before up to five continuation turns. Stock keeps the final tool call and result in full (`stock.kept === 2`). Shorter reads and failure logs can survive in the record.
 4. **3-Mutant Grader Audit (`check.mjs`):**
-   - `check.mjs` verifies offline that every task's base workspace AND dirty mid-session pre-compaction workspace fail (`0%`), every multi-file `referencePatch` passes public + hidden tests (`100%`), and **`24/24` distinct multi-file `mutantPatches`** (`3` per task, including mutants retaining the dirty pre-compaction Attempt #2 off-by-one/span bugs) fail (`0%`).
+   - In every fixture, the grader rejects the original workspace and the dirty pre-compaction workspace. All eight multi-file reference patches pass the public and hidden tests. All 24 mutants fail, including 23 multi-file patches and one single-file patch.
 
 ---
 
@@ -73,12 +73,12 @@ In `src/harness/compaction.mjs` (`describeResult`, lines 114–121) and `src/har
 
 1. **`$0-LLM` Ledger Ties `billed-prose-note-compaction` (`23/24 = 95.8%`) at `-30.7%` Lower Cost and `-32.8%` Lower Latency (`+2 / -0` Pooled vs Stock):**
    Across all 24 paired post-compaction continuations, `zero-llm-symbol-tabu-compaction` lifted pooled pass rate from `21/24` (`87.5%`) to `23/24` (`95.8%`, `0` regressions on any model), matching the accuracy of live `billed-prose-note-compaction` (`23/24`) while eliminating the `$0.005437` note-turn surcharge (`38.5%` of total spend in `billed-prose-note-compaction`) and cutting mean latency from `10.68s` to `7.18s`. Because each individual route gained `+0` (`HY4.1` at `8/8`) or `+1/-0` (`DeepSeek` `6/8 -> 7/8`, `Mistral` `7/8 -> 8/8`) against the pre-registered per-model `minNetGains: 2` criterion on `N = 8` tasks, all three routes are honestly recorded as **`hold`**.
-2. **Rescuing Dirty Pre-Compaction Working-Tree Bugs (`cloud-egress-tiered-commitment-biller`):**
-   On `cloud-egress-tiered-commitment-biller`, pre-compaction Attempt #2 left a subtle `10000 / 11000` bracket-2 width bug inside `src/pricing/tieredRates.js` that passed the public 2,000-GB test while failing 12,500-GB over-10k tiering. Under `stock-steps-compaction` (which provides only `git diff --stat` line counts), **both `DeepSeek V4.1` and `Mistral 5 Nano` failed**; under `zero-llm-symbol-tabu-compaction`, surfacing the live uncommitted unified diff hunks alongside the unread `src/commitments/drawdown.js` path rescued **both models (`3/3` passes)**.
-3. **Note-Induced Re-Read Inflation on `HY4.1 Flash` (`4.50 -> 6.00` Re-Reads):**
-   `noteRequest('build')` explicitly instructs the model to write `"not checked"` where uncertain, followed by `HOW_TO_READ`'s `"Read a file or run a command again"`. On `tencent/hy4.1-flash`, that self-authored uncertainty note caused the agent to re-read **all `6.00` evicted files** on every task (vs `4.38` on `zero-llm-symbol-tabu-compaction`), exhausting the 5-turn budget on `b2b-edi-invoice-three-way-matcher` (`8/8 -> 7/8`).
-4. **Immediate Value for `413 / isTooLong` Overflow Compaction:**
-   In `src/harness/session.mjs` (`shorten('overflow')`), Modulator *cannot* call `askForNote()` because the conversation has already exceeded the provider's context limit. `extractSymbolTabuLedger` requires zero API calls and upgrades overflow compaction directly from `stock-steps-compaction` (`87.5%`) to `95.8%`.
+2. **Both gains came from one task.**
+   DeepSeek and Mistral both failed `cloud-egress-tiered-commitment-biller` with stock compaction and passed with the ledger. The stock record already retained both test logs and a scripted thought in [tasks-a.mjs](tasks-a.mjs#L856) identifying the incorrect 10,000 GB width and the correct 9,000 GB width. The final listing step also prompted a tier check. The comparison measures the full ledger on this shared history. It cannot identify which component helped or predict results without those hints.
+3. **Re-reads with a billed note.**
+   HY4.1 Flash averaged 6.00 re-reads with the billed note and 4.38 with the ledger. The note arm recorded one `unmodified_or_turn_exhausted` failure on the invoice task. The observations do not establish whether re-reading caused that failure.
+4. **Overflow remains untested.**
+   The trial called `compact()` directly with a 3,000-token window. The ledger requires no extra model call, but the trial did not trigger a provider 413 or test whether a retry would fit after adding the ledger.
 
 ## Limitations & Next Steps
 
