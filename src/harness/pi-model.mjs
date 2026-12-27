@@ -31,7 +31,7 @@ export async function openPiModel(
   { thinkingCap = null, requireRegistered = false, workload = null, env = process.env } = {},
 ) {
   const { piAgent, piAi } = await loadHostPi();
-  const runtime = await piAgent.ModelRuntime.create({ refreshOnCreate: false });
+  const runtime = await piAgent.ModelRuntime.create();
   // The checkout must not choose the model or endpoint for an unattended run.
   const settings = piAgent.SettingsManager.create(cwd, undefined, { projectTrusted: false });
   const fallback = [settings.getDefaultProvider(), settings.getDefaultModel()];
