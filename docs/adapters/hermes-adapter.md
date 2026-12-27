@@ -1,28 +1,105 @@
-# Hermes Agent
+# Modulator for Hermes Agent
 
-The [Hermes plugin](../../src/adapters/hermes/) runs the same Node.js engine, rule packs and project trust checks as the other Modulator adapters. It uses the Hermes plugin SDK (`hermes_sdk`) to pass local session events to one Node process for each project. Hermes keeps its own model and provider settings. The plugin sends no model requests itself, but in a build it can start one [review](#review-of-a-build) as a Hermes subagent.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while Hermes does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
-## Setup
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Commands](#commands)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [Behavior](#behavior)
+- [Review of a build](#review-of-a-build)
+- [Settings](#settings)
+- [Verification](#verification)
 
-Use Hermes Agent v1.1.1 or later, and Node.js 22.19 or later on your `PATH`. From a permanent Modulator checkout, link the plugin into the Hermes profile you use. Keep the link in place so updates to the checkout update the plugin too.
+## Install
+
+You need Hermes Agent 1.1.1 or later, and Node.js 22.19 or later on your `PATH`.
+
+No plugin is published yet. Build it from a checkout of Modulator, into a new folder:
+
+```sh
+git clone https://github.com/PathGuided/modulator.git
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+Then copy it into the Hermes profile you use, and turn it on:
 
 ```sh
 plugins="${HERMES_HOME:-$HOME/.hermes}/plugins"
-mkdir -p "$plugins"
-ln -s "$PWD/src/adapters/hermes" "$plugins/modulator"
+mkdir -p "$plugins" && cp -R ~/modulator-plugins/hermes "$plugins/modulator"
 hermes plugins enable modulator
 ```
 
-Alternatively, `modulator init --dry-run` prints the link command for the installed package when it finds `hermes`. Run the setup commands once. Start a new Hermes session in the project you want to work on.
+To update it, delete `$plugins/modulator` and copy the new folder. Start a new Hermes session in the project you want to work on.
 
-In the session, write a spec and then build it:
+Until you start a build, Modulator can add facts about the project, block a broad search and shorten large results.
+
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
 
 ```text
-/modulator:spec <goal>
-/modulator:build spec.md
+/modulator:spec Add rate-limit headers to /api/search
 ```
 
-The build command turns the finish checks on for that session. To turn them on for every session, set the role:
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session. The review at the end gets the spec.
+
+```text
+/modulator:build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator:review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Only you can start these commands. The plugin leaves them out of the model's list of skills.
+
+## What you see
+
+In a local session, Hermes shows one line each time Modulator acts. There is nothing to confirm, and Hermes does not send the lines to the model.
+
+```text
+Modulator · checks are on. A finish is held until they pass
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+The classic terminal interface prints the lines together at the end of the turn. `hermes --tui` shows only the last line of a turn, shortened, in its status bar. In a messaging chat the model can read earlier messages, so the plugin shows no lines there. `hermes chat -Q` shows none. To hide them, set `notices` to `false`, or `MODULATOR_NOTICES=off`.
+
+## Cost
+
+When a build with changes finishes, Modulator starts [one review](#review-of-a-build) as a Hermes subagent. It uses the model of the session, and your provider bills it. To skip it:
+
+```sh
+hermes config set plugins.entries.modulator.settings.disable_rules fresh-self-review
+hermes gateway stop
+```
+
+A held finish also makes the model continue, which your provider bills like any other turn.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/modulator status`, `/modulator summary` | Show the role, the spec and what Modulator did in this session |
+| `/modulator off` | Turns Modulator off for this session. `/modulator:build` turns it on again |
+
+## Build without a spec
+
+To turn the checks on in every session, set the role:
 
 ```sh
 hermes config set plugins.entries.modulator.settings.role build
@@ -32,30 +109,19 @@ hermes
 
 Hermes runs its sessions in a background gateway that reads these settings when it starts. `hermes gateway stop` asks before it interrupts work in progress, and the next `hermes` starts a new gateway. If you installed the gateway as a service, use `hermes gateway restart` instead.
 
-Use `hermes plugins disable modulator` to turn the plugin off for the profile.
+## Turn off or remove
 
-## Commands
+`hermes plugins disable modulator` turns the plugin off for the profile.
 
-| Command | Effect |
-| --- | --- |
-| `/modulator:spec <goal>` | Starts a turn that writes `spec.md`. |
-| `/modulator:build <spec.md>` | Turns the `build` role on for this session and starts the build. Edits from before the command do not open a check and are not part of the review. The reviewer gets the spec. |
-| `/modulator:review [spec.md]` | Starts a turn that reviews changes against a spec. |
-| `/modulator status`, `/modulator summary` | Show the role, the spec and what Modulator did in this session. |
-| `/modulator off` | Turns Modulator off for this session. `/modulator:build` turns it on again. |
-
-Only you can start the three workflow commands. The plugin leaves them out of the model's list of skills.
-
-## Activity lines
-
-In a local session, Hermes shows one line each time Modulator acts:
-
-```text
-Modulator · blocked a search outside the project
-Modulator · finish held: typecheck has not passed since the last edit
+```sh
+hermes plugins remove modulator
 ```
 
-The classic terminal interface prints the lines together at the end of the turn. `hermes --tui` shows only the last line of a turn, shortened, in its status bar. `/modulator summary` lists what Modulator did in both. The lines are notifications, and Hermes does not send them to the model. In a messaging chat the model can read earlier messages, so the plugin shows no lines there. `hermes chat -Q` shows none. Set `notices` to `false`, or `MODULATOR_NOTICES=off`, to hide them. Silent mode has none.
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
+
+The [Hermes plugin](../../src/adapters/hermes/) runs the same Node.js engine, rule packs and project trust checks as the other Modulator adapters. It uses the Hermes plugin SDK (`hermes_sdk`) to pass local session events to one Node process for each project. Hermes keeps its own model and provider settings. The plugin sends no model requests itself.
 
 ## Behavior
 
@@ -83,7 +149,7 @@ To turn the review off, add `fresh-self-review` to `disabled_rules` in the proje
 
 ## Settings
 
-Set these in Hermes with `hermes config set plugins.entries.modulator.settings.<name> <value>`, then restart the gateway as in [Setup](#setup). `hermes plugins config modulator` lists them:
+Set these in Hermes with `hermes config set plugins.entries.modulator.settings.<name> <value>`, then restart the gateway with `hermes gateway stop`. `hermes plugins config modulator` lists them:
 
 | Setting | Environment variable | Values |
 | --- | --- | --- |

@@ -3,7 +3,6 @@
 
 import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeFileAtomic } from '../../packs/local-files.mjs';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
 import { readCodexEvents } from './observations.mjs';
 
@@ -76,10 +75,4 @@ export function buildCodexHooks({ hookPath = HOOK_PATH } = {}) {
   const entries = Object.entries(CODEX_HOOK_EVENTS).map(([event, { matcher, timeout }]) => `${event}=[{${
     matcher ? `matcher=${JSON.stringify(matcher)},` : ''}hooks=[{type="command",command=${command},commandWindows=${commandWindows},timeout=${timeout}}]}]`);
   return `{${entries.join(',')}}`;
-}
-
-/** Save the hooks, which are the value of `hooks` in a Codex config. `modulator init` prints a command that calls this. */
-export function writeCodexHooks(file) {
-  if (typeof file !== 'string' || !isAbsolute(file)) throw new TypeError('The hooks file must be an absolute path');
-  writeFileAtomic(file, `${buildCodexHooks()}\n`);
 }

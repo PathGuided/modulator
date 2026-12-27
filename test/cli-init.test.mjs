@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { resolveReviewConfig, resolveWitnessConfig } from '../src/adapters/claude-code/index.mjs';
 import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
@@ -157,8 +157,8 @@ test('init finds harnesses on PATH without running them', t => {
 test('the OpenCode command from init starts with the config that init wrote', t => {
   const ws = workspace(t, { 'tsconfig.json': '{}', 'go.mod': 'module example.com/x\n' });
   ws.install('opencode');
-  assert.match(ws.run(['init', '--json']).json().harnesses[0].commands[0], /^MODULATOR_ROLE=build /, 'detected stacks need no variable');
-  const [{ commands: [command] }] = ws.run(['init', '--json', '--stack', 'typescript-node,go']).json().harnesses;
+  assert.equal(ws.run(['init', '--json']).json().harnesses[0].commands[1], 'opencode', 'detected stacks need no variable');
+  const [{ commands: [, command] }] = ws.run(['init', '--json', '--stack', 'typescript-node,go']).json().harnesses;
   const [, rules] = /^OPENCODE_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
   for (const [adapter, without] of [['opencode', 1], ['opencode2', 0]]) {
     const explain = env => ws.run(['explain', '--adapter', adapter], env).code;
@@ -170,11 +170,11 @@ test('the OpenCode command from init starts with the config that init wrote', t 
 test('the Kilo Code command from init starts with the config that init wrote', t => {
   const ws = workspace(t, { 'tsconfig.json': '{}' });
   ws.install('kilo');
-  const [{ commands: [command], note }] = ws.run(['init', '--json', '--stack', 'typescript-node']).json().harnesses;
+  const [{ commands: [install, command] }] = ws.run(['init', '--json', '--stack', 'typescript-node']).json().harnesses;
   const [, name, rules] = /^(\w+)=(\S+) /.exec(command);
   assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
   assert.equal(ws.run(['explain', '--adapter', 'kilo'], { [name]: rules }).code, 0);
-  assert.ok(existsSync(new URL(JSON.parse(/"plugin": \[(".*?")\]/.exec(note)[1]))));
+  assert.ok(existsSync(new URL(`../${/#(.+)'/.exec(install)[1]}`, import.meta.url)));
 });
 
 test('init includes Kilo startup overrides for extra stacks at the checkout root', t => {
@@ -186,78 +186,46 @@ test('init includes Kilo startup overrides for extra stacks at the checkout root
   ws.install('kilo');
   const PATH = [ws.bin, process.env.PATH].join(delimiter);
   const { harnesses } = ws.run(['init', '--cwd', join(ws.repo, 'nested'), '--json'], { PATH }).json();
-  const [command] = harnesses.find(({ id }) => id === 'kilo').commands;
+  const [, command] = harnesses.find(({ id }) => id === 'kilo').commands;
   const [, rules] = /^KILO_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
   assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
   assert.equal(ws.run(['explain', '--adapter', 'kilo'], { KILO_MODULATOR_DISABLE_RULES: rules }).code, 0);
 });
 
-test('the dsh command from init creates a patch that names the plugin', { skip: process.platform === 'win32' }, t => {
+test('init builds the plugins once, in the folder that the install commands use', { skip: process.platform === 'win32' }, t => {
   const ws = workspace(t);
-  ws.install('dsh');
-  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home, PATH: dirname(process.execPath) } });
-  const [, name] = /name: (".*")/.exec(readFileSync(join(ws.home, 'modulator-patch.yml'), 'utf8'));
-  assert.ok(existsSync(JSON.parse(name)));
+  ws.install('claude', 'codex', 'agy', 'cursor', 'dsh', 'hermes', 'pi');
+  const { plugins, harnesses } = ws.run(['init', '--json']).json();
+  const env = { HOME: ws.home, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` };
+  const sh = command => execFileSync('/bin/sh', ['-c', command], { cwd: ws.repo, env });
+  sh(plugins.command);
+  assert.equal(plugins.harnesses.length, 6);
+  for (const { id, commands } of harnesses) {
+    const folders = commands.flatMap(command => command.match(/"\$HOME\/modulator-plugins[^"]*"/g) ?? []);
+    assert.equal(folders.length > 0, !['pi', 'modulator-harness'].includes(id), id);
+    for (const folder of folders) sh(`test -e ${folder}`);
+  }
+  assert.equal(ws.run(['init', '--json'], { PATH: '' }).json().plugins, null);
+
+  const copies = ['hermes', 'cursor'].flatMap(id => harnesses.find(harness => harness.id === id).commands).filter(command => /plugins|hooks/.test(command) && !command.startsWith('hermes'));
+  sh(copies.join('\n'));
+  assert.ok(existsSync(join(ws.home, '.hermes/plugins/modulator/plugin.yaml')));
+  assert.ok(existsSync(join(ws.home, '.cursor/plugins/local/modulator/.cursor-plugin/plugin.json')));
+  const { hooks } = JSON.parse(readFileSync(join(ws.repo, '.cursor/hooks.json'), 'utf8'));
+  for (const [{ command }] of Object.values(hooks)) assert.equal(execFileSync('/bin/sh', ['-c', command], { input: '{}', encoding: 'utf8' }), '{}\n');
 });
 
-test('the omp command from init loads the extension that omp also finds in the package', t => {
-  const ws = workspace(t);
-  ws.install('omp');
-  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  const [, path] = / -e '?(.+?)'?$/.exec(command);
-  const root = new URL('../', import.meta.url);
-  const { omp } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
-  assert.deepEqual(omp.extensions.map((entry) => fileURLToPath(new URL(entry, root))), [path]);
-});
-
-test('the agy command from init writes a plugin that runs the hook program for each event', { skip: process.platform === 'win32' }, t => {
-  const ws = workspace(t);
-  ws.install('agy');
-  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home, PATH: process.env.PATH } });
-  const read = (name) => JSON.parse(readFileSync(join(ws.home, '.gemini/config/plugins/modulator', name), 'utf8'));
-  assert.equal(read('plugin.json').name, 'modulator');
-  const { modulator: events } = read('hooks.json');
-  assert.deepEqual(Object.keys(events), ['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'Stop']);
-  const programs = Object.values(events).flat().flatMap((entry) => entry.hooks ?? [entry]).map((hook) => /^node '(.*)'$/.exec(hook.command)[1]);
-  assert.ok(programs.length === 5 && programs.every(existsSync));
-});
-
-test('the Codex command from init saves hook settings that name the hook program for each event', { skip: process.platform === 'win32' }, t => {
-  const ws = workspace(t);
-  ws.install('codex');
-  const [{ commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  execFileSync('/bin/sh', ['-c', command], { env: { HOME: ws.home, PATH: process.env.PATH } });
-  const hooks = readFileSync(join(ws.home, 'modulator-codex.toml'), 'utf8');
-  assert.deepEqual([...hooks.matchAll(/(\w+)=\[\{(?:matcher="[^"]*",)?hooks=/g)].map(([, event]) => event),
-    ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
-  const programs = [...hooks.matchAll(/,command=("(?:[^"\\]|\\.)*")/g)].map(([, text]) => /^node '(.*)'$/.exec(JSON.parse(text))[1]);
-  assert.ok(programs.length === 5 && programs.every(existsSync));
-
-  const start = ws.run(['init', '--dry-run', '--json', '--review-model', 'openai/one', '--second-look', 'acme/two']).json().harnesses[0].commands[1];
-  const env = Object.fromEntries(start.split(' codex -c')[0].split(' ').map(pair => pair.split('=')));
-  const { review, secondLook } = resolveReviewConfig(env, { envPrefix: 'CODEX_MODULATOR', reviewer: 'codex' });
-  assert.deepEqual([review.kind, review.model, secondLook.kind, secondLook.model], ['codex', 'one', 'pi', 'acme/two']);
-});
-
-// node --test --test-name-pattern='Claude Code' test/cli-init.test.mjs
-test('the Claude Code commands from init create working hook settings and pass on the chosen reviewers', { skip: process.platform === 'win32' }, t => {
+test('the Claude Code and Codex commands from init pass on the chosen reviewers', t => {
   const ws = workspace(t);
   ws.install('claude');
   const commands = (...args) => ws.run(['init', '--dry-run', '--json', ...args]).json().harnesses.find(h => h.id === 'claude').commands;
-  execFileSync('/bin/sh', ['-c', commands()[0]], { env: { HOME: ws.home, PATH: dirname(process.execPath) } });
-  const settings = JSON.parse(readFileSync(join(ws.home, 'modulator-claude.json'), 'utf8'));
-  assert.equal(settings.env.CLAUDE_MODULATOR_ROLE, 'build');
-  assert.ok(existsSync(settings.hooks.Stop[0].hooks[0].args[0]));
-
   for (const [args, review, secondLook] of [
     [[], null, null],
     [['--review-model', 'anthropic/one'], ['claude', 'one'], null],
     [['--second-look', 'acme/two'], null, ['pi', 'acme/two']],
     [['--review-model', 'acme/one', '--second-look', 'anthropic/two'], ['pi', 'acme/one'], ['claude', 'two']],
   ]) {
-    const assignments = commands(...args)[1].split('claude --settings')[0].trim().split(' ').filter(Boolean);
+    const assignments = commands(...args)[2].split(' ').slice(0, -1);
     const config = resolveReviewConfig(Object.fromEntries(assignments.map(pair => pair.split('='))));
     const chosen = reviewer => reviewer && [reviewer.kind, reviewer.model];
     assert.deepEqual([chosen(config.review), chosen(config.secondLook)], [review, secondLook], args.join(' '));
@@ -266,6 +234,12 @@ test('the Claude Code commands from init create working hook settings and pass o
     assert.deepEqual(notes, [], 'the command uses each option');
     assert.equal(/Pi, which is not on PATH/.test(note), [review, secondLook].some(reviewer => reviewer?.[0] === 'pi'), note);
   }
+
+  ws.install('codex');
+  const [, codex] = ws.run(['init', '--dry-run', '--json', '--review-model', 'openai/one', '--second-look', 'acme/two']).json().harnesses;
+  const env = Object.fromEntries(codex.commands.at(-1).split(' ').slice(0, -1).map(pair => pair.split('=')));
+  const { review, secondLook } = resolveReviewConfig(env, { envPrefix: 'CODEX_MODULATOR', reviewer: 'codex' });
+  assert.deepEqual([review.kind, review.model, secondLook.kind, secondLook.model], ['codex', 'one', 'pi', 'acme/two']);
 });
 
 // node --test --test-name-pattern='init routes dsh' test/cli-init.test.mjs
@@ -296,7 +270,7 @@ test('init passes the chosen review model, second look and mode to the commands,
   ]) {
     const { harnesses, config } = ws.run(['init', '--dry-run', '--json', '--mode', 'silent', ...args]).json();
     const [pi, harness] = harnesses;
-    assert.equal(pi.commands.at(-1), ['pi --modulator-role build', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
+    assert.equal(pi.commands.at(-1), ['pi', ...args].join(' ').replaceAll(' --review-', ' --modulator-review-').replaceAll(' --second-', ' --modulator-second-'));
     assert.ok(harness.commands[0].endsWith('--mode silent ' + args.join(' ')), harness.commands[0]);
     assert.deepEqual(Object.keys(config), ['schema_version', 'mode']);
   }
@@ -308,10 +282,10 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
   ws.install('pi', 'dsh', 'claude');
   for (const [value, models] of [['acme/one:high', ['acme/one:high']], ['acme/one, other/two', ['acme/one', 'other/two']]]) {
     const result = ws.run(['init', '--json', '--mode', 'active', '--witness', value]).json();
-    const flag = `--modulator-role build --modulator-witness ${models.join(',')}`;
+    const flag = `--modulator-witness ${models.join(',')}`;
     assert.equal(result.harnesses[0].commands.at(-1), `pi ${flag}`);
     const [, extension] = /^pi -e '?(.+?)'? --modulator-role/.exec(result.witness.command);
-    assert.ok(existsSync(extension) && result.witness.command.endsWith(flag), result.witness.command);
+    assert.ok(existsSync(extension) && result.witness.command.endsWith(` --modulator-role build ${flag}`), result.witness.command);
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(ws.config, 'utf8'))), ['schema_version', 'mode']);
 
     const { path, status, settings } = result.user_config;
@@ -335,7 +309,7 @@ test('init --witness gives dsh, Claude Code and modulator-harness commands that 
     assert.equal(dsh.DSH_MODULATOR_WITNESS, models.join(','));
     assert.equal(resolveDshPluginConfig({ cwd: ws.repo }, dsh).witness, models.join(','));
 
-    const claude = env('claude', ' claude --settings');
+    const claude = env('claude', ' claude');
     assert.equal(claude.CLAUDE_MODULATOR_WITNESS, models.join(','));
     const resolved = resolveWitnessConfig(claude, { checkout: ws.repo });
     assert.deepEqual(resolved.warnings, []);
@@ -799,34 +773,12 @@ test('summary handles a file, an empty store, an unknown session and damaged rec
   assert.equal(ws.run(['summary', '--last']).code, 2);
 });
 
-test('the Cursor command from init adds hooks that start the hook program', { skip: process.platform === 'win32' }, t => {
-  const ws = workspace(t);
-  ws.install('cursor-agent');
-  const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  assert.equal(id, 'cursor');
-  execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
-  const { hooks } = JSON.parse(readFileSync(join(ws.home, '.cursor/hooks.json'), 'utf8'));
-  for (const [{ command: hook }] of Object.values(hooks)) {
-    assert.equal(execFileSync('/bin/sh', ['-c', hook], { input: '{}', encoding: 'utf8' }), '{}\n');
-  }
-});
-
 test('the Strix command from init starts a launcher that exists', t => {
   const ws = workspace(t);
   ws.install('strix');
   const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
   assert.equal(id, 'strix');
   assert.ok(existsSync(/ python '?(.+launch\.py)'? --target/.exec(command)[1]));
-});
-
-test('the Cline command from init writes a file that loads the plugin', { skip: process.platform === 'win32' }, async t => {
-  const ws = workspace(t);
-  ws.install('cline');
-  const [{ id, commands: [command] }] = ws.run(['init', '--json']).json().harnesses;
-  assert.equal(id, 'cline');
-  execFileSync('/bin/sh', ['-c', command], { cwd: ws.home, env: { PATH: process.env.PATH } });
-  const { default: plugin } = await import(pathToFileURL(join(ws.home, '.cline/plugins/modulator.js')).href);
-  assert.equal(typeof plugin.hooks.beforeTool, 'function');
 });
 
 test('the commands for each shell pass the same settings', () => {

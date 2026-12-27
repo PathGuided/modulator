@@ -1,60 +1,87 @@
-# omp Adapter
+# Modulator for omp
 
-The adapter for [omp](https://github.com/can1357/oh-my-pi) (Oh My Pi) in [`src/adapters/omp/`](../../src/adapters/omp/index.mjs) runs the Modulator engine from an omp extension. It holds a `build` open until its checks pass, refuses calls that a rule forbids, and adds reminders.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while [omp](https://github.com/can1357/oh-my-pi) (Oh My Pi) does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
-omp started as a fork of Pi, but its events and tools differ, so the Modulator extension for Pi does not run there. omp loads extensions in Bun, and the checks of the engine need Node.js. The [extension](../../src/adapters/omp/extension.mjs) therefore starts [`hook.mjs`](../../src/adapters/omp/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It needs Node.js 22.19 or later and has no other dependencies.
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [Capabilities](#capabilities)
+- [Tools and finishes](#tools-and-finishes)
+- [Configuration](#configuration)
+- [What is verified](#what-is-verified)
 
-## Setup
+## Install
 
-Modulator needs Node.js 22.19 or later on your `PATH`. omp runs in Bun, and the checks run in Node.js.
-
-Install the package as an omp plugin. Then restart omp.
+You need Node.js 22.19 or later on your `PATH`. omp runs in Bun, and the checks run in Node.js. If your `node` is older, set `OMP_MODULATOR_NODE` to the path of a newer one.
 
 ```sh
 omp plugin install github:PathGuided/modulator
 ```
 
-A session has the `chat` role, with only the safety and recovery rules, until you start a build.
+Then restart omp. When the checks cannot run, the extension says so once, and the session continues without them.
 
-If the `node` on your `PATH` is older than 22.19, set `OMP_MODULATOR_NODE` to the path of a newer one. When the hook program cannot run, the extension says once that the rules are not in force, and the session continues without them.
+Until you start a build, a session has only the safety and recovery rules.
 
-For one session without an install, run `omp -e /path/to/modulator/src/adapters/omp/extension.mjs` from a clone. `modulator init` prints this form.
+## Work from a spec
 
-## Commands
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
 
-| Command | Result |
-| --- | --- |
-| `/modulator-spec <goal>` | The model writes a spec from your repository |
-| `/modulator-build <spec.md>` | The `build` role starts for this session, and the model implements the spec |
-| `/modulator-review <spec.md> [git range]` | The model reviews the changes against the spec. It is the same session, not an isolated review |
+```text
+/modulator-spec Add rate-limit headers to /api/search
+```
 
-After `/modulator-build`, a finish is held until its checks pass. The status bar shows `modulator: build`. `OMP_MODULATOR_ROLE=build omp` also starts in `build`.
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session.
+
+```text
+/modulator-build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator-review .modulator/specs/add-rate-limit-headers/spec.md
+```
 
 omp also lists the skills of the Pi package, as `/skill:modulator-spec`, `/skill:modulator-build`, `/skill:modulator-review` and `/skill:modulator-rule`. Their descriptions name Pi tools. In the terminal UI and RPC mode, the first three run the `/modulator-` command of the same name. In `omp -p`, use the `/modulator-` command.
 
-## Activity lines
+## What you see
 
-In the terminal UI, omp shows one line in the chat each time Modulator does something:
+In the terminal UI, one line in the chat says each time what Modulator did. There is nothing to confirm, and the model does not get the lines. The status bar shows `modulator: build` during a build.
 
-```
-Modulator · on. Start with /modulator-spec <goal>
+```text
 Modulator · checks are on. A finish is held until they pass
-Modulator · finish held: the tests have not passed since the last edit
+Modulator · finish held: typecheck has not passed since the last edit
 Modulator · checks passed, finish allowed
 ```
 
-- The lines are for you only. They are notices of omp, not messages, so the model does not get them.
-- omp does not save them. A resumed session does not show the old lines.
-- `omp -p`, JSON mode and RPC mode show no lines.
-- `MODULATOR_NOTICES=off omp` hides the lines for one session. To hide them in every session, run `config set notices off` with the [program of the plugin](#summary-off-and-remove).
-
-## Summary, off and remove
+`omp -p`, JSON mode and RPC mode show no lines, and a resumed session does not show the old ones. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
 
 The plugin does not put the `modulator` command on your `PATH`. Run it from the plugin folder:
 
 ```sh
 node ~/.omp/plugins/node_modules/@pathguided/modulator/src/cli/modulator.mjs summary
 ```
+
+## Cost
+
+A held finish makes the model continue, which your provider bills like any other turn. Modulator starts no other model in omp.
+
+## Build without a spec
+
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start omp with `OMP_MODULATOR_ROLE=build omp`.
+
+## Turn off or remove
 
 | Task | Command |
 | --- | --- |
@@ -63,7 +90,13 @@ node ~/.omp/plugins/node_modules/@pathguided/modulator/src/cli/modulator.mjs sum
 | Update | `omp plugin upgrade @pathguided/modulator` |
 | Remove | `omp plugin uninstall @pathguided/modulator` |
 
-Removal keeps your session records in the state folder (`~/.local/state/modulator`) and your config in `~/.config/modulator/`.
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
+
+The adapter in [`src/adapters/omp/`](../../src/adapters/omp/index.mjs) runs the Modulator engine from an omp extension. omp started as a fork of Pi, but its events and tools differ, so the Modulator extension for Pi does not run there. omp loads extensions in Bun, and the checks of the engine need Node.js. The [extension](../../src/adapters/omp/extension.mjs) therefore starts [`hook.mjs`](../../src/adapters/omp/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It has no other dependencies.
+
+For one session without an install, run `omp -e /path/to/modulator/src/adapters/omp/extension.mjs` from a clone.
 
 ## Capabilities
 

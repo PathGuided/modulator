@@ -1,45 +1,123 @@
-# Codex Adapter
+# Modulator for Codex
 
-The Codex adapter in [`src/adapters/codex/`](../../src/adapters/codex/index.mjs) runs the Modulator engine from Codex's [lifecycle hooks](https://developers.openai.com/codex/hooks). It holds a `build` open until its checks pass, refuses calls that a rule forbids, and adds reminders. Codex starts [`hook.mjs`](../../src/adapters/codex/hook.mjs) once per event. The adapter translates the event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It needs Node.js 22.19 or later and has no other dependencies.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while Codex does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
-## Setup
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [Set up without the plugin](#set-up-without-the-plugin)
+- [How the adapter works](#how-the-adapter-works)
+- [Capabilities](#capabilities)
+- [Commands and edits](#commands-and-edits)
+- [Isolated review and second look](#isolated-review-and-second-look)
+- [Configuration](#configuration)
+- [Limits on held finishes](#limits-on-held-finishes)
+- [Storage](#storage)
+- [What is verified](#what-is-verified)
 
-`modulator init` prints two commands. The first saves the hook settings in your home folder. Run it once:
+## Install
+
+You need Node.js 22.19 or later on your `PATH`.
+
+No plugin is published yet. Build it from a checkout of Modulator, into a new folder:
 
 ```sh
-node -e 'import("file:///path/to/modulator/src/adapters/codex/index.mjs").then(m => console.log(m.buildCodexHooks()))' > "$HOME/modulator-codex.toml"
+git clone https://github.com/PathGuided/modulator.git
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
 ```
 
-The second starts Codex with them:
+Then install it in Codex:
 
 ```sh
-CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
-```
-
-At the first start, Codex says that hooks need review. Review and trust them, and Codex remembers this until the settings change. Your own hooks keep running next to these.
-
-**Trust the hooks before you use `codex exec`.** It accepts the same `-c` option, but skips hooks that you have not trusted, without a message.
-
-Two other places do not work as well in Codex 0.180:
-
-- **A profile** (`codex -p`): `codex exec` runs its hooks, but the terminal UI ignores them.
-- **`~/.codex/hooks.json`**: Codex then runs in a shared background server. Whether that server sees the variables of your shell, such as the role, is not verified.
-
-### As a plugin
-
-When switching from the setup above, stop passing the `-c "hooks=$(cat "$HOME/modulator-codex.toml")"` option. If you added the Modulator hook entries to a Codex configuration file, remove those entries before enabling the plugin. Keep your other hooks. Codex runs the old and new registrations for the same events if both are active.
-
-No plugin is published yet. You can build one from a checkout of Modulator and install it from that folder, which must be new:
-
-```sh
-node scripts/build-plugin.mjs ~/modulator-plugins
 codex plugin marketplace add ~/modulator-plugins
 codex plugin add modulator@pathguided
 ```
 
-The plugin adds `$modulator:spec`, `$modulator:build` and `$modulator:review`. `$modulator:build spec.md` turns the finish checks on for that session, so you need no role variable.
+**Trust the hooks.** At the next start, Codex asks you to review them. Until you trust them, `$modulator:build` runs without checks, and `codex exec` skips them without a message. Codex asks again after each update. An update also stops the hooks of open sessions with the message `plugin contents changed; hook approval required`, so start a new session after it.
 
-Codex asks you to review the hooks at the next start, and again after each update. An update also stops the hooks of open sessions with the message `plugin contents changed; hook approval required`, so start a new session after it. `codex plugin remove modulator@pathguided` removes the plugin.
+If you added Modulator's hooks to a Codex configuration file earlier, remove those entries first, or both run.
+
+Until you start a build, a session has only the safety and recovery rules.
+
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
+
+```text
+$modulator:spec Add rate-limit headers to /api/search
+```
+
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session.
+
+```text
+$modulator:build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+$modulator:review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+## What you see
+
+When Modulator does something, one short line in the chat says what. There is nothing to confirm, and the model does not get the lines.
+
+```text
+Modulator · checks are on. A finish is held until they pass
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
+
+`modulator summary` lists what Modulator did in the last session.
+
+## Cost
+
+A held finish makes the model continue, which uses your plan or API credit like any other turn. No other model runs until you choose one: see [the review and second look](#isolated-review-and-second-look).
+
+## Build without a spec
+
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Codex with `CODEX_MODULATOR_ROLE=build codex`.
+
+## Turn off or remove
+
+`MODULATOR_MODE=off codex` turns Modulator off for one session.
+
+```sh
+codex plugin remove modulator@pathguided
+```
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## Set up without the plugin
+
+Codex can also take the hooks from the command line, for one session at a time. This setup has no `$modulator:` commands, so it sets the role:
+
+```sh
+node -e 'import("file:///path/to/modulator/src/adapters/codex/index.mjs").then(m => console.log(m.buildCodexHooks()))' > "$HOME/modulator-codex.toml"
+CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
+```
+
+Codex asks you to trust these hooks too. Two other places do not work as well in Codex 0.180:
+
+- **A profile** (`codex -p`): `codex exec` runs its hooks, but the terminal UI ignores them.
+- **`~/.codex/hooks.json`**: Codex then runs in a shared background server. Whether that server sees the variables of your shell, such as the role, is not verified.
+
+## How the adapter works
+
+The adapter in [`src/adapters/codex/`](../../src/adapters/codex/index.mjs) runs the Modulator engine from Codex's [lifecycle hooks](https://developers.openai.com/codex/hooks). Codex starts [`hook.mjs`](../../src/adapters/codex/hook.mjs) once per event. The adapter translates the event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It has no other dependencies.
 
 ## Capabilities
 

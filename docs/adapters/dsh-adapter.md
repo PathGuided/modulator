@@ -1,32 +1,114 @@
-# DeepSeek Harness (`dsh`) Adapter
+# Modulator for DeepSeek Harness (`dsh`)
 
-The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs)) integrates Modulator with `@deepseek-ai/dsh@0.4.0-rc.1`, in the headless and web profiles, through a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)).
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while `dsh` does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
-## Commands
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [Capability manifest and activation](#capability-manifest-and-activation)
+- [Compatible subset and configuration](#compatible-subset-and-configuration)
+- [Repository trust and local records](#repository-trust-and-local-records)
+- [Tool mapping and observation caveats](#tool-mapping-and-observation-caveats)
+- [Verification](#verification)
+- [Known limits](#known-limits)
 
-| Command | What it does |
-| --- | --- |
-| `/modulator-spec <goal>` | Gives the agent the instructions to write a spec |
-| `/modulator-build <spec.md>` | Turns on the `build` role for this session, and gives the agent the instructions to build the spec. The reviews of the build get the spec |
-| `/modulator-review <spec.md or change>` | Gives the agent the instructions to review a change |
+## Install
 
-In the web profile, choose a command from the `/` menu. In headless mode, start the task with it: `dsh --profile headless "/modulator-build docs/spec.md"`.
+You need `dsh` `0.4.0-rc.1`, which runs on Node.js 24 from 24.22.3, or on 26.13.1 or later.
 
-The build starts at the command. Edits from before it open no finish check, and its review leaves them out. If Git cannot separate them, there is no review, and a warning says so. A session without a command works as before. `mode: silent` and `mode: off` win over the command.
+No plugin is published yet. Build it from a checkout of Modulator, into a new folder:
 
-## Lines about what Modulator does
+```sh
+git clone https://github.com/PathGuided/modulator.git
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
 
-Modulator shows one short line each time it acts:
+Then add it to the profiles that you use:
+
+```sh
+dsh plugin --profile web add ~/modulator-plugins/dsh
+dsh plugin --profile headless add ~/modulator-plugins/dsh
+```
+
+The installer can say that the `skills` of the package wait for approval. The commands work without it.
+
+Until you start a build, a session has only the safety and recovery rules, and long output is shortened.
+
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
 
 ```text
-Modulator · on. Start with /modulator-spec <goal>
+/modulator-spec Add rate-limit headers to /api/search
+```
+
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session. The reviews of the build get the spec.
+
+```text
+/modulator-build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator-review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+In the web profile, choose a command from the `/` menu. In headless mode, start the task with it:
+
+```sh
+dsh --profile headless "/modulator-build docs/spec.md"
+```
+
+If Git cannot separate your earlier edits from the build, there is no review, and a warning says so. `mode: silent` and `mode: off` win over the command.
+
+## What you see
+
+Modulator shows one short line each time it acts. There is nothing to confirm, and the model does not get the lines.
+
+```text
+Modulator · build checks are on for this session
 Modulator · finish held: typecheck has not passed since the last edit
 Modulator · checks passed, finish allowed
 ```
 
-In the web profile, the last three lines are above the message box. For this, `dsh` needs Modulator as a plugin package, because it does not load the browser part of a plugin from `--patch`. No package is published yet. Without an open page, and in headless mode, the lines go to `stderr`. They are not messages of the session, so the model does not get them. Only the owner of the web host sees them, not a guest of a shared session.
+In the web profile, the last three lines are above the message box. Only the owner of the web host sees them, not a guest of a shared session. Without an open page, and in headless mode, the lines go to `stderr`.
 
-`silent` mode shows no lines. `modulator config set notices off` hides them in every session, and `MODULATOR_NOTICES=off` in one. Warnings always go to `stderr`.
+`silent` mode shows no lines. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on. Warnings always go to `stderr`.
+
+## Cost
+
+When a build with changes finishes, Modulator can start [one review](#self-review-of-a-build) in a second `dsh`. It uses your model, and your provider bills it. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it, or add the rule to `disabled_rules` in the [settings form](#settings-form). A held finish also makes the model continue, which your provider bills like any other turn.
+
+## Build without a spec
+
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, use `MODULATOR_ROLE=build dsh --profile headless "<task>"`.
+
+## Turn off or remove
+
+`MODULATOR_MODE=off` turns Modulator off for one session.
+
+```sh
+dsh plugin --profile web remove dsh-modulator
+dsh plugin --profile headless remove dsh-modulator
+```
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
+
+The adapter in [`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs) is a Cordis plugin ([`plugin.mjs`](../../src/adapters/dsh/plugin.mjs)) with no npm dependencies. It is verified on `@deepseek-ai/dsh@0.4.0-rc.1`, in the headless and web profiles.
 
 ## Capability manifest and activation
 
@@ -53,7 +135,7 @@ Activation fails if a rule you asked for requires an unsupported capability:
 
 ### Patch overlay for `dsh --patch`
 
-Create a Cordis patch overlay pointing at the plugin module (replace `/path/to/modulator` with the path to your checkout):
+Instead of the package, a Cordis patch overlay can load the plugin from a checkout. The web profile then shows no lines, because `dsh` does not load the browser part of a plugin from `--patch`. Point the overlay at the plugin module (replace `/path/to/modulator` with the path to your checkout):
 
 ```yaml
 - insert:

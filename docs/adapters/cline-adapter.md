@@ -1,28 +1,62 @@
-# Cline Adapter
+# Modulator for Cline
 
-The adapter for the [Cline](https://github.com/cline/cline) CLI in [`src/adapters/cline/`](../../src/adapters/cline/index.mjs) runs the Modulator engine from a Cline plugin. It holds a `build` open until its checks pass, refuses calls that a rule forbids, and adds reminders.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while Cline does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
-Cline runs plugins in its CLI, not in the extensions for VS Code and JetBrains, so Modulator does not work there. The CLI runs them in Bun, and the checks of the engine need Node.js. The [plugin](../../src/adapters/cline/plugin.js) therefore starts [`hook.mjs`](../../src/adapters/cline/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It needs Node.js 22.19 or later and has no other dependencies.
+This works in the Cline CLI. It is not tested in the extensions for VS Code and JetBrains.
 
-## Setup
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [Capabilities](#capabilities)
+- [Finishes](#finishes)
+- [Tools and limits](#tools-and-limits)
+- [Configuration](#configuration)
+- [What is verified](#what-is-verified)
 
-Use Cline CLI 3. Cline CLI 2 has no plugin command. Install the plugin for every project:
+## Install
+
+You need Cline CLI 3, and Node.js 22.19 or later on your `PATH`. Cline CLI 2 has no plugin command.
 
 ```sh
 cline plugin install https://github.com/PathGuided/modulator.git
 ```
 
-To update it, run the command again with `--force`. To remove it, run `cline plugin uninstall modulator`.
+To update it, run the command again with `--force`.
 
-From a checkout of Modulator, `modulator init` prints a command that writes `.cline/plugins/modulator.js` in the project folder. That file holds the path of your installation, so do not commit it.
+If the `node` on your `PATH` is older than 22.19, set `CLINE_MODULATOR_NODE` to the path of a newer one.
 
-## Build a spec
+Until you start a build, a session has only the safety and recovery rules.
 
-| Command | What it does |
-| --- | --- |
-| `/modulator-spec <goal>` | Writes a `spec.md` for the goal |
-| `/modulator-build <spec.md>` | Turns the finish checks on for this session and implements the spec |
-| `/modulator-review <spec.md> [git range]` | Reviews the changes against the spec, in the same session |
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
+
+```text
+/modulator-spec Add rate-limit headers to /api/search
+```
+
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session.
+
+```text
+/modulator-build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator-review .modulator/specs/add-rate-limit-headers/spec.md
+```
 
 In the terminal UI, type the command. On the command line, put the command and its argument in one pair of quotes:
 
@@ -32,17 +66,41 @@ cline "/modulator-build spec.md"
 
 Cline does not run plugin commands there, so the hook adds the skill to your prompt in active mode. Cline reads a command name without an argument as one of its own commands.
 
-Without the build command, a session has the `chat` role, with only the safety and recovery rules. `CLINE_MODULATOR_ROLE=build` also turns the checks on. Set `CLINE_MODULATOR_MODE=off` to disable the hooks, including the checks and the skill added to a command-line prompt. Commands you explicitly run in the terminal UI still provide their skills.
-
-The plugin does not give Cline the skills in `skills/`. Those are written for Pi.
-
 ## What you see
 
-The plugin shows no line about what Modulator did. Cline 3.0.77 gives a plugin no way to show a line that the model does not get. The only such text is the reply to a command that you type.
+Cline 3.0.77 gives a plugin no way to show a line that the model does not get, so the chat shows nothing when Modulator acts. To see the lines, run `modulator summary --follow` in a second terminal, in the project folder:
 
-To see the lines, run `modulator summary --follow` in a second terminal, in the project folder. `cline plugin install` does not put `modulator` on your `PATH`. From a checkout, run `node <checkout>/src/cli/modulator.mjs summary --follow`.
+```text
+Modulator · checks are on. A finish is held until they pass
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
 
-If the `node` on your `PATH` is older than 22.19, set `CLINE_MODULATOR_NODE` to the path of a newer one. When a check cannot run, the plugin asks the model once to tell you that the rules are not in force, and the session continues without them.
+`cline plugin install` does not put `modulator` on your `PATH`. From a checkout, run `node <checkout>/src/cli/modulator.mjs summary --follow`.
+
+When a check cannot run, the plugin asks the model once to tell you that the rules are not in force, and the session continues without them.
+
+## Cost
+
+A held finish makes the model continue, which your provider bills like any other turn. Modulator starts no other model in Cline.
+
+## Build without a spec
+
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Cline with `CLINE_MODULATOR_ROLE=build cline`.
+
+## Turn off or remove
+
+`CLINE_MODULATOR_MODE=off cline` turns the hooks off for one session. That includes the checks and the skill that a command-line prompt gets. Commands that you type in the terminal UI still give their skill.
+
+```sh
+cline plugin uninstall modulator
+```
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
+
+The adapter in [`src/adapters/cline/`](../../src/adapters/cline/index.mjs) runs the Modulator engine from a Cline plugin. The Cline CLI runs plugins in Bun, and the checks of the engine need Node.js. The [plugin](../../src/adapters/cline/plugin.js) therefore starts [`hook.mjs`](../../src/adapters/cline/hook.mjs) with `node` for each event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It has no other dependencies. It does not give Cline the skills in `skills/`, which are written for Pi.
 
 ## Capabilities
 

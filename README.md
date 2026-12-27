@@ -57,13 +57,13 @@ npm run demo
 Run `npm link` once in the checkout to get the `modulator` command. Then, in your project:
 
 ```sh
-modulator init                                     # print start commands; no config file needed
+modulator init                                     # print install commands; no config file needed
 modulator config set opinions minimal-changes      # optional: save a preference for every project
 modulator init --witness auto --write-user-config  # optional: save a witness for builds
 modulator summary                                  # after a session: held finishes, reviews and spend
 ```
 
-`init` detects the project's stacks and prints start commands for every supported coding agent it finds on `PATH`, without starting or installing anything. See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
+`init` detects the project's stacks and prints how to install Modulator in every supported coding agent it finds on `PATH`, and the command that starts a build there. It does not start or install anything. See [all `init` options](docs/getting-started.md#set-up-a-project-with-modulator-init).
 
 ### 3. Build a spec in Pi
 
@@ -84,7 +84,7 @@ A build with changes can start one billed self-review on a workhorse model. `/mo
 
 ### 4. Run in other coding agents, CI, or headless scripts
 
-- **Other coding agents:** Pick your agent in **[Supported Coding Agents](#supported-coding-agents)** below for its setup guide, or follow the [2-minute quickstarts](docs/getting-started.md).
+- **Other coding agents:** the workflow is the same: write a spec, correct it, and start the build with one command. Pick your agent in **[Supported Coding Agents](#supported-coding-agents)** below. Its guide has the install, the commands and the cost.
 - **Standalone witness check (`modulator witness`):** Check uncommitted changes or a branch after any coding agent or in CI. You need `pi` on `PATH`. Replace `provider/model` with your model or use `--model auto` (see [options and exit codes](docs/cli-and-configuration.md#standalone-witness-check-modulator-witness)).
   ```sh
   modulator witness --spec spec.md --model provider/model --base "$(git merge-base origin/main HEAD)"
@@ -185,18 +185,18 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Pi](docs/adapters/pi-adapter.md) | `>= 1.9` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
 | [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) | `0.4.0-rc.1` | Headless, web | Yes | Yes | Yes | Yes | Yes | Yes | 18 |
-| [Hermes Agent](docs/adapters/hermes-adapter.md) | `1.1.1` | Local plugin | Yes | Yes | After edits | Yes | Yes | No | 18 |
+| [Hermes Agent](docs/adapters/hermes-adapter.md) | `1.1.1` | Local sessions | Yes | Yes | After edits | Yes | Yes | No | 18 |
 | [OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x) | `2.6.7` | Terminal UI and `opencode run` | Yes | Yes | Yes | Yes | No | No | 17 |
 | [Claude Code](docs/adapters/claude-code-adapter.md) | `2.1.358` | Hooks | Yes | Yes | Yes | Built in | With a reviewer you choose | Yes | 14, or 15 with a reviewer |
 | [Codex](docs/adapters/codex-adapter.md) | `0.180.0` | Hooks | Yes | Yes | Yes | Built in | With a reviewer you choose | Second look only | 13, or 14 with a reviewer |
-| [Antigravity CLI (`agy`)](docs/adapters/agy-adapter.md) | `1.6.4` | Plugin | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Antigravity CLI (`agy`)](docs/adapters/agy-adapter.md) | `1.6.4` | Terminal UI | Yes | Yes | Yes | Built in | No | No | 14 |
 | [Cline CLI](docs/adapters/cline-adapter.md) | `3.0.77` | Terminal UI and headless | Yes | Yes | Yes | Built in | No | No | 14 |
-| [Cursor](docs/adapters/cursor-adapter.md) | CLI `2026.12.23` | Hooks, not yet checked with a model | Yes | Yes | Yes | Built in | No | No | 14 |
-| [omp](docs/adapters/omp-adapter.md) | `19.8.14` | `omp -p` | Yes | Yes | Yes | Built in | No | No | 14 |
-| [Strix](docs/adapters/strix-adapter.md) (experimental) | `1.8.1` | Headless scans of a local folder | Yes | Yes | Yes | Built in | No | No | 14 |
-| [Kilo Code](docs/adapters/kilo-adapter.md) | `7.11.3` | `kilo run` | Yes | Yes | No | No | No | No | 10 |
-| [OpenCode 1.x](docs/adapters/opencode-adapter.md) | `1.18.31` | `opencode run` | Yes | Yes | No | No | No | No | 10 |
+| [Cursor](docs/adapters/cursor-adapter.md) (now Grok Build) | CLI `2026.12.23` | Hooks, not yet checked with a model | Yes | Yes | Yes | Built in | No | No | 14 |
+| [omp](docs/adapters/omp-adapter.md) | `19.8.15` | Terminal UI and headless | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Kilo Code](docs/adapters/kilo-adapter.md) | `7.11.3` | Terminal UI and `kilo run` | Yes | Yes | No | No | No | No | 10 |
+| [OpenCode 1.x](docs/adapters/opencode-adapter.md) | `1.18.31` | Terminal UI and `opencode run` | Yes | Yes | No | No | No | No | 10 |
 
+- **Experimental:** a [launcher for Strix](docs/adapters/strix-adapter.md) `1.8.1` applies the rules to its scans of a local folder. It replaces internal functions of Strix, so another version can break it.
 - **Holds a finish:** the agent cannot end a `build` until open checks pass, up to a [limit](packs/README.md#unresolved-checks-and-self-review). Without it, finish checks in stack packs are off too.
 - **Shortens long output:** "Built in" means the agent already limits output itself, so Modulator turns its own output rules off.
 - **Reviews a build**, **second look**, and **witness check** are explained in [Review by another model](#review-by-another-model).

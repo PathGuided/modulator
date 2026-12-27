@@ -2,7 +2,7 @@
 
 Choose the path that matches what you want to do first:
 
-- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install or load Modulator in Pi, DeepSeek Harness (`dsh`), Hermes Agent, Claude Code, Codex, Antigravity CLI, or OpenCode for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
+- **[Track A: Use Modulator in your harness (2 minutes)](#track-a-use-modulator-in-your-harness-2-minutes)** — install Modulator in Pi or another coding agent for daily work. Start with [`modulator init`](#set-up-a-project-with-modulator-init), which prints the commands for the harnesses you have.
 - **[Track B: `$0` disposable sandbox lab (10 minutes)](#track-b-0-disposable-sandbox-lab)** — explore the `modulator` CLI, `.modulator/pack.json` trust approval, local rule distillation, offline PG17 replay, and adapter compatibility checks without an API key or permanent changes to your home directory.
 
 **Contents**
@@ -10,12 +10,7 @@ Choose the path that matches what you want to do first:
   - [Set up a project with `modulator init`](#set-up-a-project-with-modulator-init)
   - [Save your own settings](#save-your-own-settings)
   - [Pi (`7/7` capabilities + 4 skills)](#pi-77-capabilities--4-skills)
-  - [DeepSeek Harness `dsh` (`5/7` capabilities, headless)](#deepseek-harness-dsh-57-capabilities-headless)
-  - [Hermes Agent](#hermes-agent)
-  - [Claude Code (`3/7` capabilities, `4/7` with a reviewer)](#claude-code-37-capabilities-47-with-a-reviewer)
-  - [Codex (`3/7` capabilities)](#codex-37-capabilities)
-  - [Antigravity CLI (`3/7` capabilities)](#antigravity-cli-37-capabilities)
-  - [OpenCode (`2/7` capabilities, headless)](#opencode-27-capabilities-headless)
+  - [Other coding agents](#other-coding-agents)
   - [What runs in each setup](#what-runs-in-each-setup)
   - [See what a session did with `modulator summary`](#see-what-a-session-did-with-modulator-summary)
 - [Track B: `$0` disposable sandbox lab](#track-b-0-disposable-sandbox-lab)
@@ -42,7 +37,7 @@ You need the `modulator` command from a [source checkout](../README.md#install).
 modulator init
 ```
 
-It names the project's [stacks](cli-and-configuration.md#automatic-stack-packs) and prints the commands that start each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `omp`, `cursor`, `cline`, `strix`, `hermes`). It does not start or install anything. A project needs no config file, so `init` writes one only when you choose something for the project:
+It names the project's [stacks](cli-and-configuration.md#automatic-stack-packs) and prints how to install Modulator in each harness it finds on `PATH` (`pi`, `dsh`, `opencode`, `kilo`, `claude`, `codex`, `agy`, `omp`, `cursor`, `cline`, `strix`, `hermes`). It does not start or install anything. A project needs no config file, so `init` writes one only when you choose something for the project:
 
 ```sh
 modulator init --mode silent          # write .modulator/config.json with a mode
@@ -110,81 +105,33 @@ The build command turns the finish checks, the [stack rules](cli-and-configurati
 
 [Modulator for Pi](adapters/pi-adapter.md) describes the workflow, what you see and the commands.
 
-### DeepSeek Harness `dsh` (`5/7` capabilities, headless)
+### Other coding agents
 
-Clone [`PathGuided/modulator`](https://github.com/PathGuided/modulator) and create a 3-line Cordis patch pointing at `src/adapters/dsh/plugin.mjs`. 18 of the 23 universal rules and the stack packs activate. The three time limits are off because `dsh` already limits commands.
+The workflow is the same everywhere. Install Modulator, write a spec, correct it, and start the build with one command, which turns the checks on for that session. The guide of each agent has the steps, what you see, the cost and how to remove it.
 
-An active build with changes can start one [automatic review](adapters/dsh-adapter.md#self-review-of-a-build). The provider bills the review and receives your changes, messages and any attached spec. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it.
+| Agent | Install | Commands |
+| --- | --- | --- |
+| [Claude Code](adapters/claude-code-adapter.md) | Built plugin | `/modulator:spec`, `/modulator:build`, `/modulator:review` |
+| [Codex](adapters/codex-adapter.md) | Built plugin | `$modulator:spec`, `$modulator:build`, `$modulator:review` |
+| [Antigravity CLI](adapters/agy-adapter.md) | Built plugin | `/modulator:spec`, `/modulator:build`, `/modulator:review` |
+| [Hermes Agent](adapters/hermes-adapter.md) | Built plugin | `/modulator:spec`, `/modulator:build`, `/modulator:review` |
+| [DeepSeek Harness `dsh`](adapters/dsh-adapter.md) | Built plugin | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
+| [Cursor](adapters/cursor-adapter.md) | Built plugin | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
+| [omp](adapters/omp-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
+| [OpenCode](adapters/opencode-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
+| [Kilo Code](adapters/kilo-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
+| [Cline CLI](adapters/cline-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
+| [Strix](adapters/strix-adapter.md) (experimental) | A launcher in place of `strix` | None. Set `STRIX_MODULATOR_ROLE=build` |
 
-```yaml
-# modulator-patch.yml
-- insert:
-    - id: modulator
-      name: "/absolute/path/to/modulator/src/adapters/dsh/plugin.mjs"
-```
-
-```sh
-MODULATOR_ROLE=build \
-MODULATOR_STACK=typescript-node \
-dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the change"
-```
-
-See the [`dsh` adapter guide](./adapters/dsh-adapter.md) for YAML config keys and tool-mapping details.
-
-### Hermes Agent
-
-Follow the [Hermes plugin setup](adapters/hermes-adapter.md#setup) once. Then use `/modulator:spec <goal>` and `/modulator:build spec.md` in a session. A build can request another turn after file edits, and start one [review](adapters/hermes-adapter.md#review-of-a-build) of the change. Your provider bills the review.
-
-### Claude Code (`3/7` capabilities, `4/7` with a reviewer)
-
-`modulator init` prints two commands. The first writes the hook settings to a file in your home folder, and the second starts Claude Code with them:
+"Built plugin" means that you build it from a checkout first, because no plugin is published yet:
 
 ```sh
-claude --settings "$HOME/modulator-claude.json"
+node scripts/build-plugin.mjs ~/modulator-plugins
 ```
 
-In the `build` role, a finish is held while a required check is open. Reviews are off until you choose a reviewer, because each one is billed. To load the hooks in every session of a project, put them in `.claude/settings.json` instead. See the [Claude Code adapter guide](./adapters/claude-code-adapter.md).
+The folder must be new. `modulator init` prints this command and the install commands for the agents that you have.
 
-### Codex (`3/7` capabilities)
-
-`modulator init` prints two commands. The first writes the hook settings to a file in your home folder, and the second starts Codex with them:
-
-```sh
-CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
-```
-
-Codex asks you to review the hooks at the first start. Trust them there before you use `codex exec`, which skips untrusted hooks without a message. In the `build` role, a finish is held while a required check is open. See the [Codex adapter guide](./adapters/codex-adapter.md).
-
-### Antigravity CLI (`3/7` capabilities)
-
-`modulator init` prints two commands. The first adds a small plugin to `agy`, and the second starts a build:
-
-```sh
-AGY_MODULATOR_ROLE=build agy
-```
-
-The plugin runs in every `agy` session. Without the variable, a session gets only the safety and recovery rules. In the `build` role, a finish is held while a required check is open. See the [Antigravity CLI adapter guide](./adapters/agy-adapter.md).
-
-### OpenCode (`2/7` capabilities, headless)
-
-Point `opencode.json` at `src/adapters/opencode/plugin.mjs` via a `file://` URL. OpenCode 1.x does not support `change_output`, `refuse_finish` or `isolated_review`, so the plugin turns the bundled rules that need them off and names them when it starts. In particular, nothing holds a `build` open until its checks pass:
-
-```json
-{
-  "plugin": ["file:///absolute/path/to/modulator/src/adapters/opencode/plugin.mjs"]
-}
-```
-
-```sh
-MODULATOR_ROLE=build \
-opencode run "Inspect the repository and summarize its layout."
-```
-
-Kilo Code uses the same plugin interface as OpenCode 1.x. See the [Kilo Code adapter guide](./adapters/kilo-adapter.md) for its plugin file and variables.
-
-OpenCode 2.x can hold a finish and shorten output. It needs the folder instead of the file, in your global config. See [OpenCode 2.x](./adapters/opencode-adapter.md#opencode-2x).
-
-If you name a stack with `MODULATOR_STACK` on 1.x, activation stops when that stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode adapter guide](./adapters/opencode-adapter.md) for replacing finish-refusal stack rules with `tool_result` reminders in `.modulator/pack.json`.
+OpenCode 1.x and Kilo Code cannot hold a finish. If you name a stack with `MODULATOR_STACK` there, activation stops when that stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode guide](./adapters/opencode-adapter.md#compatible-subset-configuration).
 
 ### What runs in each setup
 
