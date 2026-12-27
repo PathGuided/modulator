@@ -1,0 +1,50 @@
+{
+  "id": "multifile-rdeps-affected-test-cone-vs-full-suite",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Safe Regression Test Selection & Import-Dependence Cone Coverage (Gregg Rothermel & Mary Jean Harrold, 1997, ACM Trans. Software Eng. Methodol. 6(2):173-210)",
+  "source": "Rothermel & Harrold (1997) 'A Safe, Efficient Regression Test Selection Technique'; directly targets the verification gap between edits_unchecked / failedChecksAtFinish in src/detectors/universal-build.mjs (lines 62-81, 748-766) + packs/universal/pack.json and unconditional path-filter exclusion in packs/stack/python-pytest/pack.json (lines 37-87)",
+  "mechanism": "$0-LLM (< 2ms) static ESM import-DAG reverse-dependency (RDEPS_transitive) test-cone finish gate (maxRefusals = 1): on finish, intersects existing workspace test suites with RDEPS_transitive(changedFiles) and subtracts test suites that passed on currentRev; accepts finish at 0 extra turns when unrunAffected is empty (0% false refusals on isolated leaf modules), and holds finish once naming the exact unexecuted downstream test suites when unrunAffected is non-empty.",
+  "hypothesis": "Across 14-file multi-suite ESM repositories (7 shared-upstream contract changes where fixing src/core/<module>.mjs satisfies tests/unit/<module>.test.mjs while breaking compensating downstream consumers in tests/integration/*.test.mjs, plus 3 isolated leaf-module changes with zero downstream RDEPS), Rothermel-Harrold RDEPS affected-test-cone selection at finish will eliminate scoped-unit-test tunnel-vision regressions and significantly increase multi-file pass rate over stock verify-after-edit ('stock-any-green-check-finishes'), while avoiding 100% of the isolated-leaf false-refusal turn and cost tax incurred by unconditional full-suite finish gates ('unconditional-full-suite-prose-gate').",
+  "trigger": "Deterministic finish-attempt detector (affected_tests_unrun alongside edits_unchecked in src/detectors/universal-build.mjs:748-766 and packs/universal/pack.json) inspecting git diff --name-only HEAD and passing test commands on currentRev (maxRefusals = 1).",
+  "outcome": "Binary pass ('P') on the 14-file workspace requiring all 4 workspace test suites (tests/unit/*, tests/integration/*, tests/unrelated/*; read-only, 0% on test tampering) and the blind cross-module integration test to pass within 9 turns ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['stock-any-green-check-finishes', 'rothermel-rdeps-unrun-test-cone-gate'], audited alongside active control 'unconditional-full-suite-prose-gate' (tracking both accuracy and isolated-leaf false-refusal rate).",
+  "limits": "Static ESM/TS import-graph RDEPS does not trace dynamic runtime string-interpolated imports, reflection, or cross-process HTTP/RPC boundaries; when changedFiles touch a dynamic plugin loader or non-code config file outside the static import graph, falling back to an unscoped suite check remains necessary.",
+  "primary": [
+    "stock-any-green-check-finishes",
+    "rothermel-rdeps-unrun-test-cone-gate"
+  ],
+  "arms": {
+    "stock-any-green-check-finishes": "Current universal pack finish behavior (src/detectors/universal-build.mjs edits_unchecked + failedChecksAtFinish): accepts finish once any test command passes on currentRev after the latest source edit, even if only a single scoped unit test file ran.",
+    "unconditional-full-suite-prose-gate": "$0-LLM active control modeled on packs/stack/python-pytest/pack.json exclude_command_patterns (lines 53-84): refuses finish once whenever only path-scoped test file(s) ran on currentRev, requiring an unscoped full-suite test run.",
+    "rothermel-rdeps-unrun-test-cone-gate": "$0-LLM (< 2ms) Rothermel-Harrold RDEPS_transitive affected-test-cone finish gate (maxRefusals = 1): accepts finish with 0 refusals when all test suites in RDEPS_transitive(changedFiles) passed on currentRev, and holds finish once naming the exact unexecuted affected downstream test files when unrunAffected is non-empty."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bt2-01-slug-separator-hyphen-canonicalization",
+    "bt2-02-accounting-parentheses-negative-cents",
+    "bt2-03-pagination-1based-page-offset",
+    "bt2-04-semver-ascending-comparator-polarity",
+    "bt2-05-cron-weekday-sunday-zero-canonicalization",
+    "bt2-06-csv-rfc4180-unquote-and-double-quote-escape",
+    "bt2-07-backoff-delay-millisecond-scale",
+    "bt2-08-leaf-iban-mod97-validator",
+    "bt2-09-leaf-ipv4-cidr-unsigned-mask",
+    "bt2-10-leaf-iso8601-duration-seconds"
+  ],
+  "repeats": 1,
+  "seed": 2026122728,
+  "budgetUsd": 0.22,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), reasoning effortOverride='low' across all 3 models, temperature=0.2, maxTokens=32768, maxTurns=9, maxReadsPerTurn=4, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}

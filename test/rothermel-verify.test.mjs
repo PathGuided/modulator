@@ -4,12 +4,30 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  checkInProcessEsmSyntax,
   classifyVerifiedTestsFromCommand,
   evaluateRothermelVerifyGate,
   normalizeExecutableJs,
 } from '../src/adapters/pi/rothermel-verify.mjs';
 
 describe('Rothermel scoped post-edit verification & RDEPS test cone gate', () => {
+  it('confirms vm.Script syntax positives with node --check so valid ESM (import.meta / template export) has zero false alarms', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-rothermel-syn-'));
+    try {
+      const validFile = join(dir, 'valid.mjs');
+      const validSrc = `export const here = import.meta.url;\nexport const snippet = \`\nexport const x = 1;\n\`;\n`;
+      writeFileSync(validFile, validSrc);
+      assert.equal(checkInProcessEsmSyntax('valid.mjs', validSrc, validFile), null);
+
+      const brokenFile = join(dir, 'broken.mjs');
+      const brokenSrc = `export function oops( {\n  return 1;\n}\n`;
+      writeFileSync(brokenFile, brokenSrc);
+      const err = checkInProcessEsmSyntax('broken.mjs', brokenSrc, brokenFile);
+      assert.ok(err && /SyntaxError in broken\.mjs:/i.test(err));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it('treats comment-only and whitespace edits as semantically identical', () => {
     const a = `export function add(x, y) {\n  return x + y;\n}\n`;
     const b = `// Added documentation comment\nexport function add(x, y) {\n  /* inline note */\n  return x + y;\n}\n`;

@@ -1,0 +1,235 @@
+{
+  "planHash": "b6f7dc9fbef74cf7894d89541e147bb8dea2d4b6f52d6ed7e12ddb86804f82a4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "direct",
+      "marks": "PFPFPPPFPFFFPFPPFPFPPPFPFFFPFPPPPPPP",
+      "usd": 0,
+      "correct": [
+        "c01",
+        "c05",
+        "c06",
+        "c07",
+        "c09",
+        "c15",
+        "c16",
+        "c20",
+        "c21",
+        "c22",
+        "c24",
+        "c30"
+      ],
+      "wrong": [
+        "c04",
+        "c08",
+        "c10",
+        "c11",
+        "c12",
+        "c14",
+        "c19",
+        "c23",
+        "c25",
+        "c26",
+        "c27",
+        "c29"
+      ],
+      "wrongBytes": [
+        "c04",
+        "c08",
+        "c12",
+        "c14",
+        "c19",
+        "c23",
+        "c27",
+        "c29"
+      ],
+      "missed": [
+        "c02",
+        "c17"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "index",
+      "marks": "PFPPFPPFFPFPPPPPFPPFPPFFPFPPPPPPPPPP",
+      "usd": 0,
+      "correct": [
+        "c01",
+        "c06",
+        "c07",
+        "c15",
+        "c16",
+        "c21",
+        "c22",
+        "c30"
+      ],
+      "wrong": [
+        "c11",
+        "c26"
+      ],
+      "wrongBytes": [],
+      "missed": [
+        "c02",
+        "c05",
+        "c08",
+        "c09",
+        "c17",
+        "c20",
+        "c23",
+        "c24"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "file",
+      "marks": "PFPPFFFFFPPPPPPPFPPFFFFFPPPPPPPPPPPP",
+      "usd": 0,
+      "correct": [
+        "c01",
+        "c15",
+        "c16",
+        "c30"
+      ],
+      "wrong": [],
+      "wrongBytes": [],
+      "missed": [
+        "c02",
+        "c05",
+        "c06",
+        "c07",
+        "c08",
+        "c09",
+        "c17",
+        "c20",
+        "c21",
+        "c22",
+        "c23",
+        "c24"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "line",
+      "marks": "PFPPPPPPFFFFPPPPFPPPPPPFFFFPPPPPPPPP",
+      "usd": 0,
+      "correct": [
+        "c01",
+        "c05",
+        "c06",
+        "c07",
+        "c08",
+        "c15",
+        "c16",
+        "c20",
+        "c21",
+        "c22",
+        "c23",
+        "c30"
+      ],
+      "wrong": [
+        "c10",
+        "c11",
+        "c12",
+        "c25",
+        "c26",
+        "c27"
+      ],
+      "wrongBytes": [],
+      "missed": [
+        "c02",
+        "c09",
+        "c17",
+        "c24"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "adjacent",
+      "marks": "PFPPFFPPFFFFPPPPFPPFFPPFFFFPPPPPPPPP",
+      "usd": 0,
+      "correct": [
+        "c01",
+        "c07",
+        "c08",
+        "c15",
+        "c16",
+        "c22",
+        "c23",
+        "c30"
+      ],
+      "wrong": [
+        "c10",
+        "c11",
+        "c12",
+        "c25",
+        "c26",
+        "c27"
+      ],
+      "wrongBytes": [],
+      "missed": [
+        "c02",
+        "c05",
+        "c06",
+        "c09",
+        "c17",
+        "c20",
+        "c21",
+        "c24"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "prefix",
+      "marks": "PFPPPPFFFPPPPPPPFPPPPFFFFFPPPPPPPPPP",
+      "usd": 0,
+      "correct": [
+        "c01",
+        "c05",
+        "c06",
+        "c15",
+        "c16",
+        "c20",
+        "c21",
+        "c30"
+      ],
+      "wrong": [
+        "c25",
+        "c26"
+      ],
+      "wrongBytes": [],
+      "missed": [
+        "c02",
+        "c07",
+        "c08",
+        "c09",
+        "c17",
+        "c22",
+        "c23",
+        "c24"
+      ]
+    }
+  ],
+  "available": [
+    "c01",
+    "c02",
+    "c05",
+    "c06",
+    "c07",
+    "c08",
+    "c09",
+    "c15",
+    "c16",
+    "c17",
+    "c20",
+    "c21",
+    "c22",
+    "c23",
+    "c24",
+    "c30"
+  ],
+  "decision": "retire",
+  "finding": "In 36 histories, matching the staged line and both neighbors recovered 8 of 16 useful locations and issued 6 wrong cues despite exact prior bytes. Requiring full staged and masked current file equality recovered 4 with no wrong cues. Staged file equality alone issued 2 wrong cues after the current setting changed scope.",
+  "next": "Retire the generic adjacent cue. A byte-only pointer cannot establish setting identity. Test explicit structural ownership and revalidate at use before any repair pilot."
+}

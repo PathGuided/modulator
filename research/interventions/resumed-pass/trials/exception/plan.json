@@ -1,0 +1,26 @@
+{
+  "id":"exception",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Cache validation",
+  "mechanism":"At the two same-revision exceptions in the build detectors, withhold the earlier pass exemption for a resumed single Node check if native reads preceding its pass and subsequent failure show different JSON bytes on the same path.",
+  "trigger":"A completed earlier build turn passed the exact direct node --test command. The resumed build reruns it and attempts to finish. No sibling command or prior cancellation. No automatic rerun.",
+  "hypothesis":"Observed read changes should catch some hidden regressions when Git identity stays fixed without blocking every transient failure. Unrelated read changes can veto a correct finish, and no matching reads leave the protection inactive.",
+  "arms":{
+    "stock":"Keep both same-revision exceptions.",
+    "always":"Withhold both exceptions for a matching passing command in the saved part and a latest failing command in the resumed part.",
+    "drift":"As always only when ordinary unrestricted JSON reads before the respective commands differ on a shared path."
+  },
+  "primary":["stock","drift"],
+  "tasks":["p01","p02","p03","p04","p05","p06","p07","p08","p09","p10","p11","p12","p13","p14","p15"],
+  "cases":[["rack","ignored"],["slots","missing"],["seats","untracked"],["rooms","tracked"],["dock","no-before"],["cache","no-after"],["bins","late-before"],["depot","late-after"],["holds","limited"],["shelf","transient"],["bays","unrelated"],["row","format"],["box","stable"],["yard","repaired"],["span","restored"]],
+  "models":["offline/deterministic"],
+  "seed":642081,
+  "repeats":1,
+  "budgetUsd":0,
+  "settings":"Node 24.9.0 and Pi 1.10.0. Local scripted active harness and passing reviewer. Each Git workspace uses a trusted fixed Node test and identical tracked comment diff. Pause with an exact turn count after the initial script. No time or continued turn limit. All policies resume the same saved record with bytes reset. Use guarded in-memory module hooks only to test both finish comparisons. No endpoint.",
+  "source":"Fifteen fresh workspaces with a fixed capacity contract. First nine remain broken. Last six include one-time fixture failures, unrelated read changes, semantic equivalence, stable pass, repaired retest and restored setting after failure. Separate fee pilot and weight/depth calibration (stock 1/2, always 1/2, drift 2/2). Five decision-grader mutants rejected.",
+  "outcome":"Independent rerun in a new process must agree with the capacity value at finish. P for a broken build blocked by green-checkpoint before review or a valid one finished after one review. F otherwise. Assert the exact test sequence, revision relation, no infrastructure error and the condition on disk. Record false finishes and false blocks separately.",
+  "decision":"Advance drift only if it prevents both ordinary ignored-file failures, beats stock, and blocks no valid build. Retire if it catches neither ordinary ignored-file failure. Hold otherwise. A false block vetoes deployment regardless of totals. Treat the always arm only as a control.",
+  "limits":"Single check, specific command syntax, small JSON files, simple paths and fixed tool order. Scripted pass verdicts isolate the gate. No prevalence estimate, automated recovery or claim about model costs. Reads are not evidence of dependency."
+}

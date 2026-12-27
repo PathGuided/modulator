@@ -281,6 +281,9 @@ describe('Universal Build & Chat Detectors', () => {
     const r = run('edit_did_not_match', mismatch);
     assert.equal(r.matched, true);
     assert.equal(r.facts.current, 'export const x = 1;');
+    assert.equal(run('edit_did_not_match', {
+      ...mismatch, output_excerpt: 'Validation failed. The text must be unique.',
+    }).matched, false);
 
     assert.deepEqual(run('edit_did_not_match', makeToolResult({ tool: 'edit', is_error: true })), {
       matched: false,
