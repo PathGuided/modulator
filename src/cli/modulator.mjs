@@ -106,6 +106,8 @@ import {
 import { cmdConfig } from './config.mjs';
 import { checkInitFlags, cmdInit } from './init.mjs';
 import { cmdSummary } from './session-summary.mjs';
+import { cmdDoctor, cmdStatus, VERSION } from './doctor.mjs';
+import { followActivity } from './follow.mjs';
 import { cmdWitness } from './witness.mjs';
 import { cmdCheckSpec } from './check-spec.mjs';
 
@@ -115,6 +117,15 @@ Usage:
   modulator <command> [subcommand] [options]
 
 Commands:
+  status [--json] [--adapter <host>]
+      Show the settings for this folder and where each comes from, the coding agents found, and
+      the last recorded session.
+  doctor [--json]
+      Check whether Modulator can work here. Each failure comes with its fix. Changes nothing.
+      Exit code 0: nothing to fix. 1: something needs a fix.
+  --version, -v
+      Print the version.
+
   init [options]
       Detect the stacks of a project and print the commands that start each harness found on PATH.
       Writes .modulator/config.json only with --mode, --stack or --write-repo-config. Starts nothing
@@ -200,6 +211,7 @@ Commands:
       reviews, witness checks, repaired writes, stored outputs, skipped rules and spend.
       Options:
         --session <id>         Show this session instead of the latest
+        --follow               Print one line for each new action in this project, until Ctrl+C
         --file <path>          Read records from a JSONL or JSON file instead of the local store
         --records-dir <path>   Override the local records directory
         --state-dir <path>     Override out-of-repo state directory
@@ -371,9 +383,9 @@ Commands:
 `;
 
 const BOOLEAN_FLAGS = new Set([
-  'help', 'json', 'no-universal', 'full-digest', 'include-revoked', 'all', 'verify-determinism',
+  'help', 'version', 'json', 'no-universal', 'full-digest', 'include-revoked', 'all', 'verify-determinism',
   'scorecard', 'markdown', 'show-zero-suppressions', 'local-only', 'opt-in', 'no-redact', 'keep-file-excerpts',
-  'force', 'write', 'dry-run', 'write-user-config', 'write-repo-config',
+  'force', 'write', 'dry-run', 'write-user-config', 'write-repo-config', 'follow',
 ]);
 
 const ADAPTER_CAPABILITY_BUILDERS = Object.freeze({
@@ -457,7 +469,9 @@ const commands = {
   'config validate': [2],
   'check-spec': [2, 'spec', 'cwd', 'model', 'max-items', 'timeout-ms', 'items', 'answers', 'out', 'force'],
   witness: [1, 'spec', 'prompt', 'model', 'base', 'cwd', 'timeout-ms', 'save-probes'],
-  summary: [1, 'session', 'file', 'records-dir'],
+  summary: [1, 'session', 'file', 'records-dir', 'follow'],
+  status: [1, 'adapter'],
+  doctor: [1],
   detectors: [1],
   transforms: [1],
   facts: [1],
@@ -480,12 +494,13 @@ const commands = {
   'distill trial': [2, 'rule', 'rule-id', 'events', 'labels', 'out', 'records-out', 'events-out', 'run', ...packFlags],
   'distill decide': [2, 'silent', 'screen', 'paired'],
 };
-const commonFlags = ['help', 'json', 'repo', 'state-dir'];
+const commonFlags = ['help', 'json', 'repo', 'state-dir', 'version'];
 const options = Object.fromEntries([...commonFlags, ...Object.values(commands).flatMap(([, ...names]) => names)]
   .map(name => [name, {
     type: BOOLEAN_FLAGS.has(name) ? 'boolean' : 'string',
     multiple: name === 'stack' || name === 'pack',
     ...(name === 'help' ? { short: 'h' } : {}),
+    ...(name === 'version' ? { short: 'v' } : {}),
   }]));
 
 function parseCliArgs(argv) {
@@ -509,6 +524,7 @@ function parseCliArgs(argv) {
   if (command === 'summary' && flags.file && (flags['records-dir'] || flags['state-dir'])) {
     throw new Error('Use either --file or a records location');
   }
+  if (flags.follow && (flags.file || flags.session || flags.json)) throw new Error('Use --follow without --file, --session or --json');
   if (command === 'trust' && [target, flags.pack, flags['pack-id'], flags.all].filter(Boolean).length > 1) {
     throw new Error('Choose one trust target by ID, path or --all');
   }
@@ -1280,7 +1296,15 @@ function cmdScorecard(positionals, flags, io) {
   return 0;
 }
 
+// What `status`, `doctor` and `summary --follow` need to know about this folder and this machine.
+function projectSource(flags, adapterId) {
+  const cwd = resolve(flags.repo ?? process.cwd());
+  const stateDir = resolveStateDir(flags, adapterId);
+  return { cwd, root: checkoutRoot(cwd), stateDir, recordsDir: resolveRecordsDir(flags, stateDir) };
+}
+
 function cmdSessionSummary(flags, io) {
+  if (flags.follow) return followActivity(projectSource(flags), io);
   if (flags.file) return cmdSummary(flags, io, { records: readRecordsFromPath(flags.file), source: resolve(flags.file) });
   const repoPath = resolve(flags.repo ?? process.cwd());
   const store = makeRecordStore(flags, repoPath);
@@ -2644,12 +2668,19 @@ export async function runCli(argv = process.argv.slice(2), io = {}) {
   const { positionals, flags, seenFlags } = parsed;
   const [command, ...rest] = positionals;
 
+  if (flags.version) {
+    out.stdout(`${VERSION}\n`);
+    return 0;
+  }
+
   if (!command || flags.help || command === 'help') {
     out.stdout(HELP_TEXT);
     return 0;
   }
 
   try {
+    if (command === 'status') return cmdStatus(flags, out, projectSource(flags, flags.adapter));
+    if (command === 'doctor') return cmdDoctor(flags, out, projectSource(flags));
     if (command === 'init') return await cmdInit(flags, out);
     if (command === 'config') return cmdConfig(rest, flags, out);
     if (command === 'check-spec') return await cmdCheckSpec(rest, flags, out);
