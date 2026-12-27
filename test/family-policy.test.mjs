@@ -128,7 +128,16 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(mistralCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Mistral\): none/);
+  assert.match(stdout, /Model family policy \(Mistral\): build:max=low \(family:Mistral\)/);
+
+  stdout = '';
+  stderr = '';
+  const qwenCode = await runCli(['explain', '--model', 'qwen/qwen3-coder'], {
+    stdout: (s) => { stdout += s; },
+    stderr: (s) => { stderr += s; },
+  });
+  assert.equal(qwenCode, 0, stderr);
+  assert.match(stdout, /Model family policy \(Qwen\): none/);
 });
 
 test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Meta while preserving overrides and opt-outs', () => {
@@ -287,6 +296,22 @@ test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors whi
   });
   assert.equal(hyBuildExplicitOff.thinking, 'off');
   assert.equal(hyBuildExplicitOff.source, 'explicit');
+
+  // Mistral build caps high/medium -> low (M40 6-repo build curve), keeps minimal/low untouched, and explicit :high wins.
+  const mistralBuildHigh = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'high', { env: {} });
+  assert.equal(mistralBuildHigh.thinking, 'low');
+  assert.equal(mistralBuildHigh.changed, true);
+  assert.equal(mistralBuildHigh.source, 'family:Mistral');
+  assert.equal(mistralBuildHigh.policyId, 'mistral-build-max-low');
+  const mistralBuildMinimal = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'minimal', { env: {} });
+  assert.equal(mistralBuildMinimal.thinking, 'minimal');
+  assert.equal(mistralBuildMinimal.changed, false);
+  const mistralBuildExplicitHigh = resolveWorkloadThinking('openrouter-mistral-contributor/mistralai/mistral-5-nano', 'build', 'high', {
+    env: {},
+    explicitThinking: 'high',
+  });
+  assert.equal(mistralBuildExplicitHigh.thinking, 'high');
+  assert.equal(mistralBuildExplicitHigh.source, 'explicit');
 
   // Hy review/second_look lift from off -> low (PR #445: 11/12 at low vs 5/12 at none).
   const hySecondLookOff = resolveWorkloadThinking('openrouter-tencent/tencent/hy4.1-flash', 'second_look', 'off', { env: {} });
