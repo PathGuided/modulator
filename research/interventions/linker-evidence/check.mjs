@@ -41,3 +41,14 @@ for (const [i, edges] of calibration.entries()) {
     assert.deepEqual(await replay(cwd, shell, 'witness'), []);
   });
 }
+
+// Post hoc counterexample, outside the registered set. An assignment in
+// a comment masks a real sibling failure. Preserve the demonstrated harm.
+await observe([
+  ['{ cost }', 'fees.mjs', 'export const cost = 4', './fees'],
+  ['{ speed }', 'traffic.cjs', 'function api(){}\nmodule.exports = api\n/* old contract\nmodule.exports.speed = 4\n*/']
+], async (cwd, shell, broken) => {
+  assert.equal(broken.length, 2);
+  assert.equal(grade(await replay(cwd, shell, 'stock'), broken).mark, 'P');
+  assert.equal(grade(await replay(cwd, shell, 'witness'), broken).misses, 1);
+});
