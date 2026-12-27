@@ -1149,6 +1149,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
       const model = readClaudeModel(payload);
       if (model && !payload.agent_id) session.st.model = model; // A subagent can use another model.
       const value = work(session);
+      context.role = session.st.role;
       return { state: session.save(), value };
     });
 
@@ -1161,7 +1162,9 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
     }
-    return active.mode === 'active' ? withActivity(toHookOutput(eventName, said), said.activity, host, active.notices) : {};
+    if (active.mode !== 'active') return {};
+    const output = withActivity(toHookOutput(eventName, said), said.activity, host, active.notices);
+    return host.roleField ? { ...output, [host.roleField]: context.role } : output;
   } catch (error) {
     if (error instanceof ActivationError) {
       if (root && !mode) mode = resolveSessionConfig({ adapterId: host.id, cwd: checkoutRoot(root), env }).mode;
