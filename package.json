@@ -100,13 +100,24 @@
       }
     ]
   },
-  "dependencies": {
+  "devDependencies": {
     "@pathguided/agent-eval": "https://github.com/PathGuided/agent-eval/archive/7cf2a7778c6c19443a619c934d5ddbc3ba7403c9.tar.gz"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-ai": "*",
     "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-ai": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
