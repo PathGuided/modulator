@@ -1,4 +1,6 @@
 // Environment variable rules shared by the Pi, DSH and OpenCode adapters and the `modulator` CLI.
+import { realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /** Name the variable that applies. A harness variable replaces the shared one, even when it is empty. */
 function pickEnvName(env, primary, shared) {
@@ -29,4 +31,34 @@ export function checkGitEnvironment(env = process.env) {
   const override = Object.keys(env).find(key =>
     /^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|SHALLOW_FILE)$/i.test(key));
   if (override) throw new Error(`Unset ${override} first, so that Git uses the intended checkout.`);
+}
+
+// Git normally gets the environment of this process. A session that runs next to the user's own, such as
+// an isolated review, cannot change that environment, so its folder gets an environment of its own.
+const isolated = new Set();
+
+function realPath(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Give Git commands in or below `folder` the environment `env`. Returns a function that ends this. */
+export function isolateGitEnv(folder, env) {
+  const entry = { folder: realPath(folder), env };
+  isolated.add(entry);
+  return () => { isolated.delete(entry); };
+}
+
+/** The environment for a Git command that runs in `cwd`. */
+export function gitEnv(cwd) {
+  if (isolated.size === 0) return process.env;
+  const path = realPath(cwd);
+  for (const { folder, env } of isolated) {
+    const inside = relative(folder, path);
+    if (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)) return env;
+  }
+  return process.env;
 }
