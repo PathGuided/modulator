@@ -143,6 +143,105 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   assert.match(stdout, /Model family policy \(Qwen\): none/);
 });
 
+async function ledgerSession(t, model = 'mistralai/mistral-5-nano') {
+  const cwd = mkdtempSync(join(tmpdir(), 'tabu-policy-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'app.mjs'), 'export const x = 1;\n');
+  execFileSync('git', ['init', '-q'], { cwd });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd });
+  execFileSync('git', ['add', '.'], { cwd });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd });
+
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ mode: 'active', cwd, scratchDir: join(cwd, '.scratch') });
+  const engine = createEngine({ packs: [], registry, capabilities: adapter.getCapabilities() });
+  const steers = [];
+  const controller = createPiHookController({
+    engine,
+    adapter,
+    cwd,
+    role: 'build',
+    onUserSteer: (content) => steers.push(content),
+  });
+  let seq = 0;
+  async function start(session_id) {
+    await controller.onSessionStart({ model, session_id });
+    await controller.onBeforeAgentStart({});
+  }
+  async function tool(toolName, input, text, isError) {
+    const event = { toolCallId: `c${++seq}`, toolName, input };
+    await controller.onToolCall(event);
+    await controller.onToolResult({
+      ...event, isError, details: { exitCode: isError ? 1 : 0 }, content: [{ type: 'text', text }],
+    });
+  }
+  await start('first');
+  return {
+    steers, start,
+    begin: () => controller.onTurnStart(),
+    end: () => controller.onTurnEnd(),
+    edit: (path = 'app.mjs') => tool('edit', { path, oldText: '1', newText: '2' }, 'ok', false),
+    check: (text, isError = true, command = 'node --test') => tool('bash', { command }, text, isError),
+  };
+}
+
+// node --test --test-name-pattern='tabu ledger' test/family-policy.test.mjs
+test('tabu ledger stays silent during a first-turn regression and isolates new sessions', async (t) => {
+  const session = await ledgerSession(t);
+  await session.begin();
+  await session.check('✔ login (2ms)', false);
+  await session.edit('previous.mjs');
+  await session.check('✖ login (1ms)');
+  session.end();
+  assert.deepEqual(session.steers, []);
+
+  await session.start('second');
+  await session.begin();
+  await session.check('PASS src/a.test.js\n  ✓ logout (2 ms)', false, 'npm test');
+  session.end();
+  await session.begin();
+  await session.edit();
+  await session.check('FAIL src/a.test.js\n  ✕ login (1 s)', true, 'npm test');
+  session.end();
+  assert.deepEqual(session.steers, [], 'neither a file nor a test from another session regressed');
+  await session.begin();
+  await session.edit();
+  await session.check('FAIL src/a.test.js\n  ✕ logout (1 s)', true, 'npm test');
+  session.end();
+  assert.equal(session.steers.length, 1);
+  assert.match(session.steers[0], /REGRESSED: logout/);
+  assert.doesNotMatch(session.steers[0], /previous\.mjs/);
+});
+
+test('tabu ledger counts only edited attempts toward three distinct failures', async (t) => {
+  const session = await ledgerSession(t);
+  await session.begin();
+  await session.check('✖ baseline');
+  session.end();
+  for (const name of ['one', 'two', 'three']) {
+    await session.begin();
+    await session.edit();
+    await session.check('✖ ' + name);
+    session.end();
+    assert.equal(session.steers.length, name === 'three' ? 1 : 0, name);
+  }
+});
+
+for (const [command, error] of [['go run .', 'panic: boom'], ['cargo check', 'error[E0308]: mismatched types']]) {
+  test(`tabu ledger recognizes repeated inline failures from ${command}`, async (t) => {
+    const session = await ledgerSession(t);
+    for (let i = 0; i < 2; i++) {
+      await session.begin();
+      await session.edit();
+      await session.check(error, true, command);
+      session.end();
+    }
+    assert.equal(session.steers.length, 1);
+    assert.ok(session.steers[0].includes(error));
+  });
+}
+
 test('stuck-repair-tabu-ledger activates automatically for Mistral and DeepSeek on oscillation/stuck cycles and respects opt-outs', async (t) => {
   assert.ok(DEFAULT_FAMILY_POLICIES.some((p) => p.id === 'stuck-repair-tabu-ledger'));
   assert.equal(resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano', { env: {} }).settings.stuck_repair_tabu_ledger, true);
@@ -150,50 +249,17 @@ test('stuck-repair-tabu-ledger activates automatically for Mistral and DeepSeek 
   assert.equal(resolveFamilyPolicy('openrouter-meta/meta/muse-ember-1.1', { env: {} }).settings.stuck_repair_tabu_ledger, undefined);
 
   const runOscillation = async (model) => {
-    const cwd = mkdtempSync(join(tmpdir(), 'tabu-policy-'));
-    t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    writeFileSync(join(cwd, 'app.mjs'), 'export const x = 1;\n');
-    execFileSync('git', ['init', '-q'], { cwd });
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd });
-    execFileSync('git', ['config', 'user.name', 'Test'], { cwd });
-    execFileSync('git', ['add', '.'], { cwd });
-    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd });
+    const session = await ledgerSession(t, model);
+    await session.begin();
+    await session.check('✔ case B (1ms)\n✖ case A (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n');
+    session.end();
+    assert.equal(session.steers.length, 0, 'must never fire on first failed run');
 
-    const registry = createDefaultRegistry();
-    const adapter = createPiAdapter({ mode: 'active', cwd, scratchDir: join(cwd, '.scratch') });
-    const engine = createEngine({ packs: [], registry, capabilities: adapter.getCapabilities() });
-    const steers = [];
-    const controller = createPiHookController({
-      engine,
-      adapter,
-      cwd,
-      role: 'build',
-      onUserSteer: (content) => steers.push(content),
-    });
-    await controller.onSessionStart({ model });
-    await controller.onBeforeAgentStart({});
-
-    controller.onTurnStart({ turnIndex: 1 });
-    await controller.onToolCall({ toolCallId: 'c1', toolName: 'bash', input: { command: 'node --test' } });
-    await controller.onToolResult({
-      toolCallId: 'c1', toolName: 'bash', input: { command: 'node --test' }, isError: true,
-      details: { exitCode: 1 },
-      content: [{ type: 'text', text: '✔ case B (1ms)\n✖ case A (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n' }],
-    });
-    controller.onTurnEnd();
-    assert.equal(steers.length, 0, 'must never fire on first failed run');
-
-    controller.onTurnStart({ turnIndex: 2 });
-    await controller.onToolCall({ toolCallId: 'c2', toolName: 'edit', input: { path: 'app.mjs', oldText: '1', newText: '2' } });
-    await controller.onToolResult({ toolCallId: 'c2', toolName: 'edit', input: { path: 'app.mjs', oldText: '1', newText: '2' }, isError: false, content: [{ type: 'text', text: 'ok' }] });
-    await controller.onToolCall({ toolCallId: 'c3', toolName: 'bash', input: { command: 'node --test' } });
-    await controller.onToolResult({
-      toolCallId: 'c3', toolName: 'bash', input: { command: 'node --test' }, isError: true,
-      details: { exitCode: 1 },
-      content: [{ type: 'text', text: '✔ case A (1ms)\n✖ case B (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n' }],
-    });
-    controller.onTurnEnd();
-    return steers;
+    await session.begin();
+    await session.edit();
+    await session.check('✔ case A (1ms)\n✖ case B (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n');
+    session.end();
+    return session.steers;
   };
 
   const mistralSteers = await runOscillation('openrouter-mistral-contributor/mistralai/mistral-5-nano');

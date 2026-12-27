@@ -48,24 +48,16 @@ import { reviewFinishFields } from './spawn-review.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
 import { resolveFamilyPolicy } from '../../config/family-policy.mjs';
 
+import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
+import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
+import { powerShellToPosix, readPowerShellResult, testCaseName } from '../../shell-command.mjs';
+import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import { formatModulatorNotes } from '../reminder-format.mjs';
+
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
 const RE_VERIFY_ERR =
-  /\b(?:AssertionError|TypeError|ReferenceError|SyntaxError|RangeError|ERR_ASSERTION|ERR_MODULE_NOT_FOUND|CompileError|UndefinedFunctionError|MatchError|FunctionClauseError|KeyError|ValueError|AttributeError|ImportError|panic:|FAIL\b|FAILED\b|error\[E\d+\]|TS\d{4,5})\b|✖|not ok\s+\d+|---\s+FAIL:/i;
-
-function cleanCaseLabel(raw) {
-  return String(raw ?? '')
-    .trim()
-    .replace(/^(?:[✔✓✖✗×●]\s+|(?:not\s+)?ok\s+\d+\s+-\s+|---\s+(?:PASS|FAIL):\s+|(?:PASS|PASSED|FAIL|FAILED)\s+|test\s+)/i, '')
-    .replace(/\s+(?:\.\.\.\s*(?:ok|FAILED|pass(?:ed)?|fail(?:ed)?))$/i, '')
-    .replace(/\s*\(\s*\d+(?:\.\d+)?\s*(?:ms|s|µs|us|ns)\s*\)\s*$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function normalizeCaseKey(raw) {
-  return cleanCaseLabel(raw).toLowerCase();
-}
+  /\b(?:AssertionError|TypeError|ReferenceError|SyntaxError|RangeError|ERR_ASSERTION|ERR_MODULE_NOT_FOUND|CompileError|UndefinedFunctionError|MatchError|FunctionClauseError|KeyError|ValueError|AttributeError|ImportError|FAIL|FAILED|TS\d{4,5})\b|\bpanic:|\berror\[E\d+\]|✖|not ok\s+\d+|---\s+FAIL:/i;
 
 function firstErrorLine(rawText) {
   if (typeof rawText !== 'string') return '';
@@ -78,11 +70,6 @@ function firstErrorLine(rawText) {
   }
   return '';
 }
-import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
-import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
-import { powerShellToPosix, readPowerShellResult } from '../../shell-command.mjs';
-import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
-import { formatModulatorNotes } from '../reminder-format.mjs';
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const RE_PHASE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -534,6 +521,7 @@ export function createPiHookController({
   const editedFilesSinceLastVerify = new Set();
   const passedCaseHistory = new Set();
   const failedVerifyAttempts = [];
+  let attemptCount = 0;
   let tabuDeliveries = 0;
   let lastTabuTurn = -10;
 
@@ -826,6 +814,13 @@ export function createPiHookController({
     inheritedStart = null;
     systemPromptRules = new Map(adapter.getMode() === 'active' ? [[role, new Set()]] : []);
     openCalls.clear();
+    pendingUserSteerMessages.length = 0;
+    editedFilesSinceLastVerify.clear();
+    passedCaseHistory.clear();
+    failedVerifyAttempts.length = 0;
+    attemptCount = 0;
+    tabuDeliveries = 0;
+    lastTabuTurn = -10;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1456,57 +1451,46 @@ export function createPiHookController({
           RE_VERIFY_CMD.test(checked.command ?? commandVal ?? '') &&
           RE_VERIFY_ERR.test(rawText);
 
-        if (failedRuns.length > 0 || inlineVerifyFailure) {
-          const allFailedRaw = [...new Set(failedRuns.flatMap((tr) => tr.failed_cases ?? []).map(String))];
-          const allFailedLabels = [...new Set(allFailedRaw.map(cleanCaseLabel).filter(Boolean))];
+        // Baseline checks teach us which cases passed. Only a new edit starts an attempt.
+        if (editedFilesSinceLastVerify.size && (failedRuns.length > 0 || inlineVerifyFailure)) {
+          const labels = [...new Set(failedRuns.flatMap((tr) => tr.failed_cases ?? []).map(testCaseName).filter(Boolean))];
+          const regressed = labels.filter((label) => passedCaseHistory.has(label));
+          const err = firstErrorLine(rawText);
+          const sig = labels.length ? JSON.stringify(labels) : err || failedRuns[0]?.command || checked.command;
+          const repeated = sig && failedVerifyAttempts.some((a) => a.sig === sig);
+          failedVerifyAttempts.push({
+            attempt: ++attemptCount,
+            files: [...editedFilesSinceLastVerify].slice(0, 6),
+            failed: labels.slice(0, 5),
+            regressed: regressed.slice(0, 4),
+            err,
+            sig,
+          });
+          if (failedVerifyAttempts.length > 6) failedVerifyAttempts.shift();
 
-          if (editedFilesSinceLastVerify.size > 0 || failedVerifyAttempts.length === 0) {
-            const errSnippet = firstErrorLine(rawText);
-            const regressed = allFailedLabels.filter((label) => passedCaseHistory.has(normalizeCaseKey(label)));
-            const sig = (allFailedLabels.map((l) => l.toLowerCase()).slice(0, 5).join('|') || errSnippet || (failedRuns[0]?.command ?? checked.command ?? '')).slice(0, 180);
-            const repeatedSig = Boolean(sig) && failedVerifyAttempts.some((a) => a.sig === sig);
-            const attemptNum = failedVerifyAttempts.length + 1;
-            const entry = {
-              attempt: attemptNum,
-              files: [...editedFilesSinceLastVerify].slice(0, 6),
-              failed: allFailedLabels.slice(0, 5),
-              regressed: regressed.slice(0, 4),
-              err: errSnippet,
-              sig,
-            };
-            editedFilesSinceLastVerify.clear();
-            const oscillating = regressed.length > 0 || (repeatedSig && failedVerifyAttempts.length >= 1);
-            const stuck = failedVerifyAttempts.length >= 2;
-            failedVerifyAttempts.push(entry);
-            if (failedVerifyAttempts.length > 6) failedVerifyAttempts.shift();
-
-            if ((oscillating || stuck) && tabuDeliveries < 3 && turn - lastTabuTurn >= 2) {
-              tabuDeliveries += 1;
-              lastTabuTurn = turn;
-              const rows = failedVerifyAttempts.map((a) => {
-                const filePart = a.files.length > 0 ? `files: ${a.files.join(', ')}` : 'initial check';
-                const failPart = a.failed.length > 0 ? a.failed.join(', ') : (a.err || 'verification failed');
-                const regPart = a.regressed.length > 0 ? ` [REGRESSED: ${a.regressed.join(', ')}]` : '';
-                return `- Attempt ${a.attempt} (${filePart}): FAIL ${failPart}${regPart}`;
-              });
-              allNotes.push(
-                [
-                  'Stuck-repair tabu ledger (do not repeat falsified attempts or re-break passing checks):',
-                  ...rows,
-                  'Stop patching incrementally around your previous hypothesis. Re-read the relevant specification clauses directly, check what invariant all failing and previously passing tests must satisfy together, and try a genuinely different fix.',
-                ].join('\n'),
-              );
-            }
-          } else {
-            editedFilesSinceLastVerify.clear();
+          const stuck = regressed.length > 0 || repeated || attemptCount >= 3;
+          if (turn > 1 && stuck && tabuDeliveries < 3 && turn - lastTabuTurn >= 2) {
+            tabuDeliveries += 1;
+            lastTabuTurn = turn;
+            const rows = failedVerifyAttempts.map((a) => {
+              const failPart = a.failed.length > 0 ? a.failed.join(', ') : (a.err || 'verification failed');
+              const regPart = a.regressed.length > 0 ? ` [REGRESSED: ${a.regressed.join(', ')}]` : '';
+              return `- Attempt ${a.attempt} (files: ${a.files.join(', ')}): FAIL ${failPart}${regPart}`;
+            });
+            allNotes.push(
+              [
+                'Stuck-repair tabu ledger (do not repeat falsified attempts or re-break passing checks):',
+                ...rows,
+                'Stop patching incrementally around your previous hypothesis. Re-read the relevant specification clauses directly, check what invariant all failing and previously passing tests must satisfy together, and try a genuinely different fix.',
+              ].join('\n'),
+            );
           }
-        } else if (testRuns.length > 0) {
-          editedFilesSinceLastVerify.clear();
         }
+        if (testRuns.length > 0 || inlineVerifyFailure) editedFilesSinceLastVerify.clear();
         for (const tr of testRuns) {
           if (Array.isArray(tr.passed_cases)) {
             for (const c of tr.passed_cases) {
-              const key = normalizeCaseKey(c);
+              const key = testCaseName(c);
               if (key && passedCaseHistory.size < 500) passedCaseHistory.add(key);
             }
           }
