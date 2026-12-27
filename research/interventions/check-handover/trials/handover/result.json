@@ -1,0 +1,61 @@
+{
+  "planHash": "960d3dd7004817d1ecd2cc82e1ef41f1996e599baa5c92e5aed3962fac5c2b65",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FPFFFFFPFFFFPP",
+      "usd": 0,
+      "shiftedRequests": "00000000000000",
+      "requests": 0,
+      "bytes": 0,
+      "redundant": 0,
+      "early": 9,
+      "compilerMisses": 6
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "always",
+      "marks": "FFFFFFFFFFFFFF",
+      "usd": 0,
+      "shiftedRequests": "11111111111111",
+      "requests": 28,
+      "bytes": 1316,
+      "redundant": 18,
+      "early": 0,
+      "compilerMisses": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "patch",
+      "marks": "PFPPFPPFPPPPPF",
+      "usd": 0,
+      "shiftedRequests": "11110111111101",
+      "requests": 12,
+      "bytes": 786,
+      "redundant": 3,
+      "early": 0,
+      "compilerMisses": 1
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "stack",
+      "marks": "PPPPFPPPPPPPPP",
+      "usd": 0,
+      "shiftedRequests": "10110110111100",
+      "requests": 9,
+      "bytes": 591,
+      "redundant": 0,
+      "early": 0,
+      "compilerMisses": 1
+    }
+  ],
+  "shifted": {
+    "refused": "10110110111100",
+    "compilerFailed": "10001100011100"
+  },
+  "decision": "hold",
+  "finding": "On 14 paired projects the TypeScript input cue matched 13, Git patch matching 10, trusting the prior pass 4 and always rechecking 0. Input matching covered all nine refusals without a redundant check but missed a compiler error in an ignored generated file.",
+  "next": "Keep the default. First test bounded coverage of ignored inputs without forcing checks on healthy generated projects."
+}

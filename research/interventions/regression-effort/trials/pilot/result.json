@@ -1,0 +1,544 @@
+{
+  "planHash": "e4d8de7ab180bf35f4f5641701ea8ffc043f6574902170c565cd466c2aa5a300",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.000385235496,
+      "elapsedMs": 18975
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "reversal",
+      "marks": "PP",
+      "usd": 0.000581004504,
+      "elapsedMs": 17968
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "failure",
+      "marks": "PF",
+      "usd": 0.0007189989479999999,
+      "elapsedMs": 21329
+    }
+  ],
+  "totalUsd": 0.001685238948,
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight",
+      "arm": "failure",
+      "turns": 6,
+      "mark": "F",
+      "calls": 6,
+      "actions": [
+        [
+          "edit"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ]
+      ],
+      "levels": [
+        "high",
+        "low",
+        "low",
+        "low",
+        "low",
+        "low"
+      ],
+      "elapsedMs": 7147,
+      "delta": {
+        "lost": 0,
+        "fixed": 2,
+        "failing": true
+      },
+      "denied": 5,
+      "stopped": true,
+      "correct": true,
+      "checked": false,
+      "accepted": false,
+      "receipts": [
+        {
+          "input": 2118,
+          "cached": 0,
+          "usd": 0.0001373598,
+          "reasoning": 12,
+          "level": "high"
+        },
+        {
+          "input": 2325,
+          "cached": 0,
+          "usd": 0.0001445517,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2501,
+          "cached": 2304,
+          "usd": 0.000029156292,
+          "reasoning": 17,
+          "level": "low"
+        },
+        {
+          "input": 2672,
+          "cached": 2432,
+          "usd": 0.000031437936,
+          "reasoning": 16,
+          "level": "low"
+        },
+        {
+          "input": 2842,
+          "cached": 2560,
+          "usd": 0.00003476268,
+          "reasoning": 20,
+          "level": "low"
+        },
+        {
+          "input": 3016,
+          "cached": 2816,
+          "usd": 0.000036471168,
+          "reasoning": 47,
+          "level": "low"
+        }
+      ],
+      "usd": 0.00041373957599999997,
+      "input": 15474,
+      "output": 493
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "returns",
+      "arm": "reversal",
+      "turns": 4,
+      "mark": "P",
+      "calls": 4,
+      "actions": [
+        [
+          "write",
+          "write"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "bash",
+          "bash",
+          "bash",
+          "bash"
+        ],
+        []
+      ],
+      "levels": [
+        "high",
+        "low",
+        "low",
+        "low"
+      ],
+      "elapsedMs": 9474,
+      "delta": {
+        "lost": 1,
+        "fixed": 1,
+        "failing": true
+      },
+      "denied": 1,
+      "stopped": false,
+      "correct": true,
+      "checked": true,
+      "accepted": true,
+      "receipts": [
+        {
+          "input": 2137,
+          "cached": 0,
+          "usd": 0.0001816641,
+          "reasoning": 141,
+          "level": "high"
+        },
+        {
+          "input": 2497,
+          "cached": 0,
+          "usd": 0.0001491633,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2651,
+          "cached": 2432,
+          "usd": 0.000046974636,
+          "reasoning": 17,
+          "level": "low"
+        },
+        {
+          "input": 3190,
+          "cached": 2560,
+          "usd": 0.00008219628,
+          "reasoning": 0,
+          "level": "low"
+        }
+      ],
+      "usd": 0.000459998316,
+      "input": 10475,
+      "output": 699
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight",
+      "arm": "stock",
+      "turns": 6,
+      "mark": "F",
+      "calls": 6,
+      "actions": [
+        [
+          "edit"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ]
+      ],
+      "levels": [
+        "low",
+        "low",
+        "low",
+        "low",
+        "low",
+        "low"
+      ],
+      "elapsedMs": 6465,
+      "delta": {
+        "lost": 0,
+        "fixed": 2,
+        "failing": true
+      },
+      "denied": 5,
+      "stopped": true,
+      "correct": true,
+      "checked": false,
+      "accepted": false,
+      "receipts": [
+        {
+          "input": 2118,
+          "cached": 2048,
+          "usd": 0.000027173304,
+          "reasoning": 12,
+          "level": "low"
+        },
+        {
+          "input": 2325,
+          "cached": 2304,
+          "usd": 0.000020591892,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2501,
+          "cached": 2432,
+          "usd": 0.000022269636,
+          "reasoning": 17,
+          "level": "low"
+        },
+        {
+          "input": 2672,
+          "cached": 2432,
+          "usd": 0.000030779136,
+          "reasoning": 13,
+          "level": "low"
+        },
+        {
+          "input": 2839,
+          "cached": 2560,
+          "usd": 0.00003547638,
+          "reasoning": 24,
+          "level": "low"
+        },
+        {
+          "input": 3017,
+          "cached": 2816,
+          "usd": 0.000036526068,
+          "reasoning": 47,
+          "level": "low"
+        }
+      ],
+      "usd": 0.000172816416,
+      "input": 15472,
+      "output": 494
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "returns",
+      "arm": "failure",
+      "turns": 7,
+      "mark": "P",
+      "calls": 7,
+      "actions": [
+        [
+          "write",
+          "write"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "bash",
+          "bash",
+          "bash"
+        ],
+        []
+      ],
+      "levels": [
+        "high",
+        "low",
+        "low",
+        "low",
+        "low",
+        "low",
+        "low"
+      ],
+      "elapsedMs": 14182,
+      "delta": {
+        "lost": 1,
+        "fixed": 1,
+        "failing": true
+      },
+      "denied": 3,
+      "stopped": false,
+      "correct": true,
+      "checked": true,
+      "accepted": true,
+      "receipts": [
+        {
+          "input": 2137,
+          "cached": 2048,
+          "usd": 0.000061156404,
+          "reasoning": 94,
+          "level": "high"
+        },
+        {
+          "input": 2450,
+          "cached": 2048,
+          "usd": 0.000036396504,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2604,
+          "cached": 2432,
+          "usd": 0.000025069536,
+          "reasoning": 18,
+          "level": "low"
+        },
+        {
+          "input": 2754,
+          "cached": 2560,
+          "usd": 0.00002444148,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2908,
+          "cached": 2688,
+          "usd": 0.000031499424,
+          "reasoning": 25,
+          "level": "low"
+        },
+        {
+          "input": 3140,
+          "cached": 2816,
+          "usd": 0.000054917568,
+          "reasoning": 28,
+          "level": "low"
+        },
+        {
+          "input": 3634,
+          "cached": 3072,
+          "usd": 0.000071778456,
+          "reasoning": 0,
+          "level": "low"
+        }
+      ],
+      "usd": 0.000305259372,
+      "input": 19627,
+      "output": 811
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "returns",
+      "arm": "stock",
+      "turns": 4,
+      "mark": "P",
+      "calls": 4,
+      "actions": [
+        [
+          "write",
+          "write"
+        ],
+        [
+          "denied"
+        ],
+        [
+          "bash",
+          "bash",
+          "bash",
+          "bash"
+        ],
+        []
+      ],
+      "levels": [
+        "low",
+        "low",
+        "low",
+        "low"
+      ],
+      "elapsedMs": 12510,
+      "delta": {
+        "lost": 1,
+        "fixed": 1,
+        "failing": true
+      },
+      "denied": 1,
+      "stopped": false,
+      "correct": true,
+      "checked": true,
+      "accepted": true,
+      "receipts": [
+        {
+          "input": 2137,
+          "cached": 2048,
+          "usd": 0.000052592004,
+          "reasoning": 55,
+          "level": "low"
+        },
+        {
+          "input": 2411,
+          "cached": 2048,
+          "usd": 0.000034255404,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2565,
+          "cached": 2304,
+          "usd": 0.000050237892,
+          "reasoning": 22,
+          "level": "low"
+        },
+        {
+          "input": 3109,
+          "cached": 2560,
+          "usd": 0.00007533378,
+          "reasoning": 0,
+          "level": "low"
+        }
+      ],
+      "usd": 0.00021241908,
+      "input": 10222,
+      "output": 607
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight",
+      "arm": "reversal",
+      "turns": 3,
+      "mark": "P",
+      "calls": 3,
+      "actions": [
+        [
+          "edit"
+        ],
+        [
+          "bash",
+          "bash",
+          "bash",
+          "bash"
+        ],
+        []
+      ],
+      "levels": [
+        "low",
+        "low",
+        "low"
+      ],
+      "elapsedMs": 8494,
+      "delta": {
+        "lost": 0,
+        "fixed": 2,
+        "failing": true
+      },
+      "denied": 0,
+      "stopped": false,
+      "correct": true,
+      "checked": true,
+      "accepted": true,
+      "receipts": [
+        {
+          "input": 2118,
+          "cached": 2048,
+          "usd": 0.000027173304,
+          "reasoning": 12,
+          "level": "low"
+        },
+        {
+          "input": 2325,
+          "cached": 2304,
+          "usd": 0.000037061892,
+          "reasoning": 0,
+          "level": "low"
+        },
+        {
+          "input": 2872,
+          "cached": 2304,
+          "usd": 0.000056770992,
+          "reasoning": 0,
+          "level": "low"
+        }
+      ],
+      "usd": 0.00012100618800000001,
+      "input": 7315,
+      "output": 353
+    }
+  ],
+  "eligible": false,
+  "decision": "hold",
+  "finding": "Hold on DeepSeek. Reversal scored PP against PF for static low and broad escalation. All six final configurations were correct. The only extra pass over stock came on freight, where both used low throughout.",
+  "next": "Keep inherited low. Do not credit identical effort schedules with a treatment effect."
+}

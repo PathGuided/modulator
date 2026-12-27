@@ -280,7 +280,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     session.git('commit', '-qam', 'work'); // A commit is not a repair.
     const ended = await session.stop(true);
     assert.equal(ended.decision, undefined);
-    assert.match(ended.systemMessage, /finished although these probes of other\/one still fail.*An empty list throws/);
+    assert.match(ended.systemMessage, /These probes of other\/one still fail on the version checked.*An empty list throws/);
     assert.deepEqual(session.left(), []);
   });
 
@@ -294,6 +294,22 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     assert.equal(ended.decision, undefined);
     assert.match(ended.systemMessage, /before Modulator could run the probes of other\/one/);
     assert.deepEqual(session.left(), []);
+  });
+
+  it('reports the first failure while the second witness still holds the build', async (t) => {
+    const session = createSession(t, [{ probes: [EMPTY] }, { probes: [MISSING] }], {
+      CLAUDE_MODULATOR_WITNESS: 'other/one,third/two',
+    });
+    await session.begin();
+    await session.edit(BUGGY);
+    assert.equal((await session.stop()).decision, 'block');
+    const second = await session.stop(true);
+    assert.equal(second.decision, 'block');
+    assert.match(second.reason, /third\/two/);
+    assert.match(second.systemMessage, /other\/one still fail.*An empty list throws/);
+    assert.doesNotMatch(second.systemMessage, /Claude finished/i);
+    await session.edit(FIXED_ALL);
+    assert.deepEqual(await session.stop(true), {});
   });
 
   it('lets a second model check the repaired code without the probes of the first', async (t) => {

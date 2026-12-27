@@ -1,0 +1,25 @@
+{
+  "id":"windows",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Minimum distinguishing substrings",
+  "mechanism":"Give each occurrence of a failed repeated target its own shortest unique local context without touching another replacement. Use only whole adjacent lines, including indentation before a partial first line, with up to three extra lines per side. Supply all choices or keep stock feedback.",
+  "trigger":"Current Pi multi-edit duplicate error on a bounded LF text file with two to five exact matches for the indicated hunk ending in LF. Require all siblings to match uniquely and be mutually disjoint.",
+  "hypothesis":"An asymmetric search should cover more complete batches than stock or symmetric growth, especially beside another pending edit. It should also expose less source than stock across these cases.",
+  "arms":{
+    "stock":"Current describeEditTarget at 91e1cce8. Generously permit trimming the displayed verbatim source to any safe line window.",
+    "symmetric":"Return the shortest safe equal-radius expansion per site within three lines each side, clipping at file edges. Fall back as a group.",
+    "shortest":"Consider every pair of boundaries within three lines each side. Minimize total extra source bytes independently per option. Fall back as a group."
+  },
+  "primary":["stock","shortest"],
+  "tasks":["e8ac8ea3","d67c0b18","eab504fa","49e0fa75","9321d732","20a1fc16","bbb19236","02d56d39","fff22736","3b786de6","0b84fbc9","65d77f3f","9365962f","45fedf26","439ae846","411ba5a6"],
+  "models":["offline/deterministic"],
+  "seed":928051,
+  "repeats":1,
+  "budgetUsd":0,
+  "settings":"One Pi 1.10.0 in-memory initial refusal and controlled retries per variant in Node 24.9. Group assignments by task on shared initial evidence. Never execute prior project code or archived commands. Stop on unsafe advertised retries.",
+  "source":"First-parent public multi-file commits through 91e1cce8. Select first eligible file per listed commit in Git order. One row per distinct path. Exclude calibration and earlier edit-factor cases. Compare two actual changed hunks and a variant with an added comment edit nearest any target, preferring after on even zero-based task indices. Eligibility and locations inspected before scoring.",
+  "outcome":"P only if every literal occurrence is addressable without overlap in both histories, with exact output for the corresponding edit and every sibling. Verify every offered retry against an independent splice. Count supported sites, displayed source excluding the repeated target, and total UTF-8 fact bytes per history. Record fallbacks and overlap with stock windows separately.",
+  "decision":"Advance only to a behavioral pilot if shortest adds at least four complete pairs over stock and at least two over symmetric, has no stock losses, and exposes fewer aggregate source bytes than stock. Retire for any stock loss or no gain on complete pairs. Otherwise hold.",
+  "limits":"Selected two-hunk subsets, paired stress controls, one repository and no model choosing the intended site. The study measures whether a correct retry is available. It cannot establish safe intent or spontaneous frequency."
+}

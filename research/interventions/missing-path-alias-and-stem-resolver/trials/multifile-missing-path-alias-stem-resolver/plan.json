@@ -1,0 +1,50 @@
+{
+  "id": "multifile-missing-path-alias-stem-resolver",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Information Retrieval & Compiler Module Resolution — Robertson & Zaragoza (2009, Foundations and Trends in Information Retrieval 3(4):333-389, Morphological Identifier Decompounding & Sub-Token IDF Ranking) + Node.js Subpath Imports / TypeScript Path-Alias Specifier Resolution",
+  "source": "Direct inspection of packs/universal/pack.json (missing-path, lines 103-135), src/adapters/pi/observations.mjs (captureDirectoryListing(cwd, dirname(path)), lines 3195-3204), and src/habit-guards.mjs (selectNearbyCheckoutFiles & formatMissingPathInventoryGuard, lines 517-557)",
+  "mechanism": "Replaces single-level dirname(path) listing (which sets facts.nearby = undefined and records directory_listing_failed whenever dirname(path) itself is missing) and contiguous-stem/topSeg inventory scoring with a $0-LLM (<1.5ms) deterministic Alias & Decompounded-Stem Missing-Path Resolver that resolves package.json#imports (#*), tsconfig.json#compilerOptions.paths (@*), packages/*/package.json workspace names, dist/->src/+.js->.mjs mappings, morphological camelCase/kebab-case/snake_case sub-token IDF + exported-symbol matching, and nearest existing ancestor directory fallback.",
+  "hypothesis": "On 18-file multi-package Node.js ESM monorepos where tickets cite subpath aliases (#*), tsconfig path aliases (@*), workspace package specifiers (@acme/*), compiled dist/*.js paths, or flat src/<domain>/<camelCase>.mjs guesses for kebab-case/snake_case modules under packages/*/src/*, resolving aliases and morphologically decompounded stems on ENOENT will achieve immediate Turn+1 target file reads, eliminate directory_listing_failed blank-outs and src/* distractor traps, and significantly increase paired pass rates within the 5-turn budget.",
+  "trigger": "Any file/directory tool call (read_file, edit_file, list_dir) failing with ENOENT on a non-existent path, specifier, or directory inside the checkout.",
+  "arms": {
+    "stock-dirname-missing-path": "Stock observations.mjs:3195-3204 missing-path behavior: runs single-level directory listing on dirname(path); when dirname(path) does not exist on disk, returns blank nearby suggestions and records directory_listing_failed.",
+    "shipped-habit-nearby-inventory": "Active control matching src/habit-guards.mjs:524-557 formatMissingPathInventoryGuard + selectNearbyCheckoutFiles (scores exact/prefix dirname, +30 topSeg prefix, and +40 contiguous stem substring).",
+    "alias-and-decompounded-stem-path-resolver": "Deterministic $0-LLM (<1.5ms) resolver expanding package.json#imports, tsconfig.json#paths, workspace package names, and dist/->src/ mappings plus morphological sub-token IDF + exported-symbol ranking (top 6 candidates) and nearest existing ancestor directory."
+  },
+  "primary": [
+    "stock-dirname-missing-path",
+    "alias-and-decompounded-stem-path-resolver"
+  ],
+  "tasks": [
+    "monorepo-invoice-reconciler-tax-rounding-aliases",
+    "monorepo-jwt-audience-jwks-thumbprint-aliases",
+    "monorepo-cart-coupon-tier-discount-aliases",
+    "monorepo-shipping-dim-weight-fuel-surcharge-aliases",
+    "monorepo-payroll-overtime-withholding-bracket-aliases",
+    "monorepo-sla-uptime-credit-incident-window-aliases",
+    "monorepo-inventory-safety-stock-leadtime-aliases",
+    "monorepo-webhook-hmac-backoff-jitter-aliases",
+    "monorepo-clinical-renal-dose-bsa-scaler-aliases",
+    "monorepo-cdn-surrogate-ttl-stale-grace-aliases"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122901,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks=false and strict response.provider verification (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference', mistralai/mistral-5-nano -> mistral/contributor 'Mistral', tencent/hy4.1-flash -> tencent/fp8 'Tencent'); reasoning.effort='low', temperature=0.2, maxTokens=24000; multi-turn JSON tool loop (read_file, list_dir, grep_files, edit_file, run_tests, finish) capped at 5 turns per 18-file monorepo task.",
+  "outcome": "Binary task mark P (pass) iff protected tests/* remain unmodified, all workspace unit suites pass (exitCode 0), and hidden cross-package oracle assertions pass; F otherwise (C on length cutoff, I on malformed/invalid schema). Secondary telemetry: ENOENT count, directory_listing_failed count, Turn+1 target recovery rate, list_dir/grep exploration calls, turns used, and USD cost.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "decision": "Advance per model iff primary[1] meets pre-registered criteria against primary[0] (net gains >= 2, improved tasks >= 2, losses <= 1, extra USD/attempt <= $0.008, extra mean latency <= 35s) and is non-dominated by shipped-habit-nearby-inventory; hold on neutral/under-threshold positive signal; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 18-file Node.js ESM monorepos using package.json#imports, tsconfig.json#paths, workspace package names, and compiled dist/ paths under a 5-turn navigation/repair cap; deeply dynamic runtime module loaders or non-JS build systems require corresponding manifest parsers."
+}

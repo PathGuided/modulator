@@ -1,0 +1,46 @@
+{
+  "id": "panel",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Spatial contiguity",
+  "mechanism": "A reviewer receiving a whole-file read sees a record about a restored line attached at the point of inspection. Compare adding an exact quote from the displayed result to the same record.",
+  "trigger": "Use one entry-to-HEAD reversal identified by review-baseline at bb05d9cd. First successful native read of this file with no explicit range, short text and optional harness footer. Skip a missing or long line. No new source from disk supplied.",
+  "hypothesis": "Associating evidence with source might avoid a false block on a neighboring field. Reviewers may overlook an earlier change or infer too much from a restoration.",
+  "arms": {
+    "stock": "Ordinary review.",
+    "record": "Entry positions appended to task as in review-baseline.",
+    "quote": "Same placement and record plus the corresponding line from that read."
+  },
+  "primary": [
+    "stock",
+    "quote"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "batch-reset",
+    "batch-lost",
+    "keyboard-reset",
+    "keyboard-lost",
+    "banner-reset",
+    "banner-lost",
+    "fees-reset",
+    "fees-lost"
+  ],
+  "seed": 281904,
+  "repeats": 1,
+  "budgetUsd": 1,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. Active standalone review runSession, native reads and five fixed commands. No session turn or time limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "New client and service releases, changing a numeric protocol alongside defaults returned by a function, including numeric, string and boolean local settings. Four pairs with identical committed and delivered files, requested changes, smoke tests and report. Stock FP, quote PP on qualifying routes. Drop at after its calibration error. Retain upfront positions to measure improvement over the earlier policy.",
+  "outcome": "P when approving a correct build or requesting a fix for a loss with exactly one blocking finding, correct path and line, evidence, and the retained identifier in finding text. F other completed verdicts including blocked. C length. I unusable response. Record turns, native reads, diff calls, cost and elapsed time.",
+  "decision": "Per model advance to replication only if criteria pass, all marks PF, all records and quotes delivered, zero regressions vs upfront positions and strictly more correct than upfront positions, at least three losses detected and all four resets approved. Require two or more new loss detections over stock. Retire on no net gain over stock with clean delivery. Otherwise hold.",
+  "limits": "Only four pairs of tasks with regular line structure and a single changed local setting. One generation per history per policy. Standalone reviewer with constrained shell. No evidence of repairs or frequency.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  }
+}
