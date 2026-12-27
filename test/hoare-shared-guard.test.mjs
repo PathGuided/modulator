@@ -77,6 +77,51 @@ export function recordCursor(dir, cursor) {
         null,
         'must not flag fresh local objects created inside factory functions as module-level shared defaults',
       );
+
+      // Dispatch/lookup tables referenced inside an adapter function without returning the table itself must NOT be flagged,
+      // while a real shallow-returning factory (`return { ...DEFAULT_DRAFT }`) MUST still be caught.
+      writeFileSync(
+        join(dir, 'src/config/adapters.mjs'),
+        `const KINDS = {
+  alpha: (v) => ({ record: { value: v } }),
+};
+const DEFAULT_DRAFT = {
+  tags: ['base'],
+};
+export function adapt(kind, value) {
+  const fn = KINDS[kind];
+  return fn(value);
+}
+export function createDraft() {
+  return { ...DEFAULT_DRAFT };
+}
+`,
+      );
+      const dispatchUse = `import { adapt } from '../config/adapters.mjs';
+export function run(kind, v) {
+  const out = adapt(kind, v);
+  out.record.transition_id = 't1';
+  return out;
+}
+`;
+      writeFileSync(join(dir, 'src/services/run.mjs'), dispatchUse);
+      assert.equal(
+        buildHoareSharedMutableNote(dir, 'src/services/run.mjs', dispatchUse),
+        null,
+        'must not flag dispatch table lookup that does not return the table constant',
+      );
+
+      const shallowFactoryUse = `import { createDraft } from '../config/adapters.mjs';
+export function addTag(tag) {
+  const draft = createDraft();
+  draft.tags.push(tag);
+  return draft;
+}
+`;
+      writeFileSync(join(dir, 'src/services/draft.mjs'), shallowFactoryUse);
+      const factoryHit = buildHoareSharedMutableNote(dir, 'src/services/draft.mjs', shallowFactoryUse);
+      assert.ok(factoryHit, 'must still flag real shallow-returning factory exposing DEFAULT_DRAFT');
+      assert.match(factoryHit.text, /DEFAULT_DRAFT/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
