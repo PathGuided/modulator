@@ -46,8 +46,12 @@ function fileExistsInside(cwd, targetPath) {
 }
 
 /** Stack pack rules that already say an edited file is generated, with advice for that generator. */
-export const GENERATED_EDIT_RULES = new Set([
-  'flutter-generated', 'go-generated-edit', 'openapi-binding-edit', 'prisma-output-edit', 'rails-snapshot-edit',
+export const GENERATED_EDIT_RULE_PACKS = new Map([
+  ['flutter-generated', 'pathguided-stack-flutter'],
+  ['go-generated-edit', 'pathguided-stack-go'],
+  ['openapi-binding-edit', 'pathguided-stack-openapi'],
+  ['prisma-output-edit', 'pathguided-stack-prisma'],
+  ['rails-snapshot-edit', 'pathguided-stack-rails'],
 ]);
 
 /**
