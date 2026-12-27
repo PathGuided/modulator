@@ -1,0 +1,88 @@
+{
+  "planHash": "706535774aea254442f49fdf3b0b3b1b34d200d13e6896c5ccc184ea1a472f2a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-compaction-diff-stat",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.002204,
+      "elapsedMs": 49816
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "compaction-inspect-diff-prose-reminder",
+      "marks": "PPFFPFFFFF",
+      "usd": 0.002775,
+      "elapsedMs": 59221
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "chandy-lamport-worktree-hunk-anchor",
+      "marks": "PPFFPFPFFP",
+      "usd": 0.00315,
+      "elapsedMs": 58879
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-compaction-diff-stat",
+      "marks": "PPPFFPPPPP",
+      "usd": 0.004352,
+      "elapsedMs": 81272
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "compaction-inspect-diff-prose-reminder",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.004423,
+      "elapsedMs": 77031
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "chandy-lamport-worktree-hunk-anchor",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004795,
+      "elapsedMs": 78568
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-compaction-diff-stat",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008709,
+      "elapsedMs": 320035
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "compaction-inspect-diff-prose-reminder",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008464,
+      "elapsedMs": 298637
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "chandy-lamport-worktree-hunk-anchor",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008234,
+      "elapsedMs": 292789
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-diff-stat=1/10 (23 dirty/new rereads, 30 turns, $0.00220/pass), inspect-diff-reminder=3/10 (29 rereads, 30 turns, $0.00093/pass), worktree-hunk-anchor=5/10 (+4/-0 vs stock; 20 rereads, 30 turns, $0.00063/pass).",
+      "next": "Upgrade changedFiles(cwd, base) in src/harness/compaction.mjs (lines 96-107 & 375) with bounded <=2,600-char git diff -U1 hunks, untouched-export markers, and untracked (new) module export signatures."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-diff-stat=8/10 (28 dirty/new rereads, 29 turns, $0.00054/pass), inspect-diff-reminder=9/10 (30 rereads, 30 turns, $0.00049/pass), worktree-hunk-anchor=10/10 (+2/-0 vs stock; 22 rereads, 30 turns, $0.00048/pass).",
+      "next": "Upgrade changedFiles(cwd, base) in src/harness/compaction.mjs (lines 96-107 & 375) with bounded <=2,600-char git diff -U1 hunks, untouched-export markers, and untracked (new) module export signatures."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-diff-stat=10/10 (30 dirty/new rereads, 30 turns, $0.00087/pass), inspect-diff-reminder=10/10 (34 rereads, 30 turns, $0.00085/pass), worktree-hunk-anchor=10/10 (+0/-0 vs stock; 28 rereads, 30 turns, $0.00082/pass).",
+      "next": "Keep worktree diff-hunk & untracked-export anchoring available for emergency 413 compaction while testing longer multi-compaction trajectories."
+    }
+  },
+  "finding": "Across 30 paired 14-file post-compaction Git continuation episodes per arm (90 total, $0.04711 total spend), stock-compaction-diff-stat scored 19/30 (63.3%, 81 dirty/new rereads), compaction-inspect-diff-prose-reminder scored 22/30 (73.3%, 93 rereads), and $0-LLM chandy-lamport-worktree-hunk-anchor scored 25/30 (83.3%, 70 rereads).",
+  "next": "Upgrade changedFiles(cwd, base) in src/harness/compaction.mjs (lines 96-107) to append bounded git diff -U1 hunks, untouched sibling export warnings, and untracked (new) module export/return signatures."
+}
