@@ -19,7 +19,7 @@
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **390** | 46 offline · 180 decision · 133 build · 0 holdout · 31 notes |
+| **Total logged trials** | **391** | 47 offline · 180 decision · 133 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.26** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (103)
@@ -121,7 +121,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [failure-panel](interventions/failure-panel/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A second test chosen by source location exposed both faults in 8/8 previews against 4/8 for first distinct tests. |
 | [go-failure-history](interventions/go-failure-history/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Retaining output before Go failure events recovered eight reports beyond stock. |
 | [shell-report-window](interventions/shell-report-window/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Bash requests sized to avoid another transformation delivered 8/12 findings versus 3/12 for a complete indexed section and 5/12 for a fixed forward w… |
-| [stream-buffer](interventions/stream-buffer/README.md) | offline | 2 (2/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
+| [stream-buffer](interventions/stream-buffer/README.md) | offline | 3 (3/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
 | [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
 | [cyclic-compaction](interventions/cyclic-compaction/README.md) | offline | 3 (1/2/0) | deterministic: advance + hold | 2026-12-26 | At equal call counts the mixed schedule consistently detected seven of ten injected faults versus three with fresh prefixes. |

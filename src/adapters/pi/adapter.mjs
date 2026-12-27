@@ -111,7 +111,13 @@ function defaultStoreReferenceText(originalText, artifactPath, isError) {
 
 // The transform describes the output. Only this writer may publish its
 // artifact. Each result has a private namespace, even if call IDs collide.
-function transformOutput({ action, transformDef, cwd, scratchDir, event, originalText, originalIsError, content }) {
+function transformOutput({ action, transformDef, cwd, scratchDir, event, retainedFailures, originalText, originalIsError, content }) {
+  // Append only at the storage boundary. Keep the existing line numbers,
+  // and validate the entire file through the normal storage instruction.
+  const captureChars = originalText.length;
+  if (action.transform === 'store_and_reference' && Array.isArray(retainedFailures) && retainedFailures.length) {
+    originalText += '\n[harness retained earlier failure records from omitted output]\n' + retainedFailures.join('\n\n');
+  }
   const repoRoot = checkoutRoot(cwd);
   const dir = join(scratchDir, 'artifacts', sanitizeFileSegment(event.session_id) + '-' + randomUUID());
   let storedPath = null;
@@ -135,6 +141,10 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, origina
   const transformed = transformDef.apply(
     {
       text: originalText,
+      ...(captureChars < originalText.length ? {
+        captureChars,
+        firstFailure: process.env.PI_MODULATOR_INLINE_FAILURES === '1' ? retainedFailures[0] : undefined,
+      } : {}),
       content: structuredClone(content ?? [{ type: 'text', text: originalText }]),
       is_error: originalIsError,
       exit_code: event.exit_code ?? null,
@@ -906,6 +916,7 @@ export function createPiAdapter(options = {}) {
           try {
             ({ finalText, storedPath } = transformOutput({
               action, transformDef, cwd, scratchDir, event,
+              retainedFailures: ctx.toolResult?.retainedFailures,
               originalText, originalIsError, content: ctx.toolResult?.content,
             }));
             if (storedPath) storedOutputsFor(event.session_id).add(realpathSync.native(storedPath));
