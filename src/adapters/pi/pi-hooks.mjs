@@ -2097,6 +2097,25 @@ export function createPiHookController({
       return { accepted: true, refused: false, chatBypass: true, event: acceptedEvent };
     }
 
+    // Review selection consumes the session's allowance. Defer it for this
+    // attempt only, while still evaluating the ordinary finish gates first.
+    let rothermelReason;
+    if (
+      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      rothermelRefusals < 1
+    ) {
+      rothermelReason = evaluateRothermelVerifyGate({
+        cwd: sessionCwd,
+        editedSinceCheck: rothermelEditedSinceCheck,
+        lastCheckedContent: rothermelLastCheckedContent,
+        allEditedSources: rothermelAllEditedSources,
+        verifiedTestFiles: rothermelVerifiedTests,
+      });
+    }
+
     // Witnesses come from another model and from running code, so a review by the build's own model adds little.
     const witnessReplacesReview = Boolean(witness?.replacesReview) && allowsExtraChecks();
     const observations = captureObservationsForEvent({
@@ -2109,7 +2128,7 @@ export function createPiHookController({
       diffReads,
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
-        ...(adapter.getAllowReviewCalls() && !witnessReplacesReview ? {} : { reviews_disabled: true }),
+        ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason ? { reviews_disabled: true } : {}),
         session_folder: resolveInsideCheckout(checkoutRoot(sessionCwd), sessionCwd, { literal: true }).relPath,
         ...shellFact(),
       },
@@ -2209,24 +2228,9 @@ export function createPiHookController({
       };
     }
 
-    if (
-      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
-      role === 'build' &&
-      currentMode === 'active' &&
-      finishKind !== 'review_verdict' &&
-      rothermelRefusals < 1
-    ) {
-      const rothermelReason = evaluateRothermelVerifyGate({
-        cwd: sessionCwd,
-        editedSinceCheck: rothermelEditedSinceCheck,
-        lastCheckedContent: rothermelLastCheckedContent,
-        allEditedSources: rothermelAllEditedSources,
-        verifiedTestFiles: rothermelVerifiedTests,
-      });
-      if (rothermelReason) {
-        rothermelRefusals += 1;
-        return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
-      }
+    if (rothermelReason) {
+      rothermelRefusals += 1;
+      return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
     }
 
     if (deliveryCtx.reviewOutcome) {
