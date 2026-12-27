@@ -3,7 +3,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { replay } from './replay.mjs';
 import { calibration, observe, grade } from './scenarios.mjs';
-import { buildEsmLinkerFactsNote as shipped } from '../../../src/adapters/pi/esm-linker-facts.mjs';
+import { baseline } from './resolvers.mjs';
+const { buildEsmLinkerFactsNote: shipped } = baseline;
 import { formatModulatorNotes } from '../../../src/adapters/reminder-format.mjs';
 
 const ref = "> - src/main.mjs ('./inputs'): target";

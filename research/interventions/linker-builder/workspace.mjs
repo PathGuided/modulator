@@ -44,7 +44,7 @@ export function grade({ files, reference }, edits) {
   return missing ? 'unrepaired binding' : 'pass';
 }
 
-export function fixture({ reference, faults }) {
+export function fixture({ reference, faults }, compare) {
   const files = { ...reference };
   const fixes = faults.map(([file, line, statement]) => {
     const text = files[file].split('\n')[line - 1];
@@ -67,6 +67,7 @@ export function fixture({ reference, faults }) {
     assert.match(shell.stderr, /ERR_MODULE_NOT_FOUND|SyntaxError: The requested module/);
     const stock = note(cwd, shell.stderr, 'stock'), guarded = note(cwd, shell.stderr, 'guarded');
     assert.notEqual(stock, guarded);
+    compare?.(cwd, shell.stderr, guarded);
     return { files, reference, fixes, stock, guarded, stderr: shell.stderr.replaceAll(cwd, '/work') };
   } finally {
     rmSync(cwd, { recursive: true, force: true });

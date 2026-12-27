@@ -2,7 +2,8 @@ import { readFileSync, lstatSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveInsideCheckout } from '../../../src/adapters/pi/observations.mjs';
-import { buildEsmLinkerFactsNote, parseEsmImports } from '../../../src/adapters/pi/esm-linker-facts.mjs';
+import { baseline } from '../linker-evidence/resolvers.mjs';
+const { buildEsmLinkerFactsNote, parseEsmImports } = baseline;
 import { formatModulatorNotes } from '../../../src/adapters/reminder-format.mjs';
 
 function source(cwd, path) {

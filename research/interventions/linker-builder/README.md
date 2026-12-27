@@ -1,8 +1,8 @@
 # Does a better linker note improve the first complete patch?
 
 **Observed problem.** [A replay of real Node failures](https://github.com/PathGuided/modulator/pull/588)
-found that the current Pi resolver sometimes misses the caller entirely
-or recommends changing a working CommonJS import. The apparent benefit
+found that the original Pi resolver sometimes missed the caller entirely
+or recommended changing a working CommonJS import. The apparent benefit
 shrank after counting raw stderr, from twelve extra complete notes to four
 additional fully localized projects. The question is whether the narrower
 improvement matters to a builder.
@@ -32,6 +32,32 @@ diagnosis could also distract from a further dependency. Compare
 complete import-only patches by binding, including unaffected imports.
 Exercise trusted references and rejected mutants before freezing the plan.
 This is a constrained repair task, without post-submission feedback.
+
+## Results
+
+**Advance both routes to replication on the restricted repair task.**
+The same two services account for every gain. Four other services passed
+in both arms on both routes. The grader never executed model text.
+
+| Model | Arm | Pass | Cost | Cost/pass | Total time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DeepSeek | Stock | 4/6 | $0.002380486 | $0.000595121 | 63.197 s |
+| DeepSeek | Guarded | 6/6 | $0.002412014 | $0.000402002 | 68.541 s |
+| Mistral | Stock | 4/6 | $0.000789078 | $0.000197270 | 14.026 s |
+| Mistral | Guarded | 6/6 | $0.000720378 | $0.000120063 | 14.124 s |
+
+Each model used 12 turns and 49 reads per arm. Neither had a lost stock
+pass, invalid submission protocol or token cutoff. Both models met the
+registered cost and time limits. The six-service panel cost $0.006301955892,
+bringing provider spend including calibration to $0.009429978900.
+
+Every rejected stock patch attempted to change a working CommonJS import
+and included a default import. All occurred on dev-js-3 and dev-js-4,
+where the only change in the treatment was removal of the incorrect
+CommonJS warning. The other services provide no evidence for an additional
+pass from file header recovery. The task explicitly required named imports,
+so these results support compliance with that constraint. We cannot infer
+whether the rejected programs would also fail with a more permissive style.
 
 ## Calibration · both eligible for a separate panel
 
@@ -108,3 +134,39 @@ errors. Even Fastify's motivating provider falls outside the experiment's
 grammar. Before considering real deployment, validate a broader parser
 against actual Node linking behavior and counterexamples, then replicate.
 The header change has a different trigger and needs its own assessment.
+
+### Comparison with the later shipped resolver
+
+The paid comparison used the resolver at [9b30de6f](https://github.com/PathGuided/modulator/commit/9b30de6f611eb0321dcc8669f5aafe29)
+and the research filter in this folder. [The later update](https://github.com/PathGuided/modulator/pull/591)
+landed after that baseline was frozen. We compared the updated resolver
+at `7812169b` **offline only**.
+
+* It emitted exactly the guarded reminder bytes on all six panel
+  services and both calibration cases. These are the same projects,
+  without any additional builder calls.
+* On the [20 earlier Node graphs](../linker-evidence/), the updated
+  resolver localized all failing imports in 16 standalone notes and
+  18 cases counting raw stderr, with four missed and zero extra edges
+  in the notes. The earlier shipped resolver scored 6 and 14.
+* Unlike our narrow research filter, its parser recognized all the
+  explicit property names in all nine matching Fastify and Undici files.
+  The old parser missed one or more names in every file. These are
+  static observations only, with no external code execution.
+
+### Reproduction
+
+From this directory with Node 24.9.0 and a full Git history, run
+`node check.mjs`, `node analyze.mjs calibration`, `node analyze.mjs services`
+and `node compare.mjs`. The two measured resolver versions come from
+fixed Git blobs in [resolvers.mjs](../linker-evidence/resolvers.mjs).
+No branch lookup or provider key is needed. The optional
+`node reach.mjs "$REPOS"` reads the public snapshots above from bare
+copies named `fastify` and `undici` under the supplied directory.
+
+The separate paid runner takes a plan ID and a new external ledger
+filename. It pins each provider, checks spend before every request and
+records metadata without reply text. Given that private ledger as a
+second argument, the analyzer validates the requests and reproduces
+the aggregate fields. Published scores and per-task counts can be
+verified without private records.

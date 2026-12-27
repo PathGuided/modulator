@@ -106,3 +106,11 @@ patterns by design. The replay covers single-line relative imports in
 small graphs with bare Node output. It does not estimate frequency or
 transfer to test-runner formatting, arbitrary source code or other
 Node releases.
+
+[The subsequent runtime change](https://github.com/PathGuided/modulator/pull/591)
+altered both header recovery and CommonJS inspection. Replaying this
+historical comparison requires the original resolver. With full Git
+history, `resolvers.mjs` loads the two fixed blobs used in
+[the follow-up builder study](../linker-builder/). The original scores
+are unchanged. Use `node ../linker-builder/compare.mjs` to see the updated
+resolver scored separately without making model calls.
