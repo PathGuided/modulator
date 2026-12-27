@@ -1,0 +1,88 @@
+{
+  "planHash": "105f0cc14e5cb6bf6b32e62115212321ef24e379b2c1dabdb19cd00a950b4f9b",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-ungated-v2-review",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.014024,
+      "elapsedMs": 403392
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.014891,
+      "elapsedMs": 481819
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.024247,
+      "elapsedMs": 671409
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-ungated-v2-review",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.013591,
+      "elapsedMs": 240832
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.013077,
+      "elapsedMs": 218668
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.017142,
+      "elapsedMs": 324298
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-ungated-v2-review",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.024355,
+      "elapsedMs": 1329311
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.023585,
+      "elapsedMs": 1800712
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.033913,
+      "elapsedMs": 1676176
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00140/pass). Reviewers reopened 2/5 designated clean builds (12 builder turns). Reviewers completed 10/10 reviews. Upfront prompting passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00149/pass). Reviewers reopened 3/5 designated clean builds (18 builder turns). Reviewers completed 10/10 reviews. The gate passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00242/pass). Reviewers reopened 2/5 designated clean builds (12 builder turns). Reviewers completed 9/10 reviews. The gate intercepted 8 verdicts, with 0 valid gains and 0 losses against stock.",
+      "next": "Retain Popperian failing-probe falsification and demoted-finding gates in src/review-gates.mjs while evaluating higher-complexity multi-package diffs."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00136/pass). Reviewers reopened 3/5 designated clean builds (14 builder turns). Reviewers completed 10/10 reviews. Upfront prompting passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00131/pass). Reviewers reopened 3/5 designated clean builds (15 builder turns). Reviewers completed 10/10 reviews. The gate passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00171/pass). Reviewers reopened 3/5 designated clean builds (15 builder turns). Reviewers completed 10/10 reviews. The gate intercepted 8 verdicts, with 0 valid gains and 0 losses against stock.",
+      "next": "Retain Popperian failing-probe falsification and demoted-finding gates in src/review-gates.mjs while evaluating higher-complexity multi-package diffs."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Stock passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00244/pass). Reviewers reopened 3/5 designated clean builds (18 builder turns). Reviewers completed 10/10 reviews. Upfront prompting passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00236/pass). Reviewers reopened 3/5 designated clean builds (18 builder turns). Reviewers completed 10/10 reviews. The gate passed the build grader in 10/10 episodes (5/5 defect, 5/5 designated clean, $0.00339/pass). Reviewers reopened 3/5 designated clean builds (18 builder turns). Reviewers completed 10/10 reviews. The gate intercepted 5 verdicts, with 0 valid gains and 0 losses against stock.",
+      "next": "Retain Popperian failing-probe falsification and demoted-finding gates in src/review-gates.mjs while evaluating higher-complexity multi-package diffs."
+    }
+  },
+  "finding": "Builds passed the grader in 30/30 stock, 30/30 upfront and 30/30 gated episodes. Reviewers reopened 8/15, 9/15 and 8/15 designated clean builds respectively. Reviewers completed 29/30 gated reviews. Total spend was $0.178825.",
+  "next": "Check which commands reproduced the reported defect and adjudicate reopens before drawing conclusions about false alarms."
+}

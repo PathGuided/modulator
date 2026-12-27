@@ -1,0 +1,59 @@
+{
+  "id": "writes",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Optimistic concurrency control and lost updates",
+  "mechanism": "Refuse a native full JSON replacement on resume if it restores an old value that changed since a preserved read. Never apply a partial rewrite.",
+  "trigger": "First continued write to an existing small JSON file with one prior unrestricted full read in saved messages. Normal harness guard checks apply. No access to dropped events.",
+  "hypothesis": "Checking nested fields recovers more lost additions than checking whole changed files or obsolete lines with fewer unnecessary rereads. An intentional rollback can look like a stale replacement.",
+  "arms": {
+    "stock": "Native Pi write after continuation.",
+    "changed": "Refuse if the current file differs from the earlier read and the proposal differs from the current file.",
+    "lines": "Refuse a restored trimmed line absent from current text.",
+    "flat": "Refuse restored old values or absences by top-level key.",
+    "nested": "Also compare nested object keys. Arrays remain atomic."
+  },
+  "primary": [
+    "stock",
+    "nested"
+  ],
+  "tasks": [
+    "replace",
+    "remove",
+    "add",
+    "format",
+    "nested",
+    "list",
+    "partial",
+    "fresh",
+    "incorporated",
+    "incorporated-nested",
+    "independent",
+    "whitespace",
+    "rollback",
+    "delete",
+    "7ca3fa6e-stale",
+    "7ca3fa6e-merged",
+    "529f2019-stale",
+    "529f2019-merged",
+    "c164d920-stale",
+    "c164d920-merged",
+    "2fba9b61-stale",
+    "2fba9b61-merged",
+    "b1ad6528-stale",
+    "b1ad6528-merged",
+    "8ecaf500-stale",
+    "8ecaf500-merged"
+  ],
+  "models": [
+    "pi-1.10.0"
+  ],
+  "seed": 518744,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Offline. Active runSession with native file tools. Pause after one scripted three-file read turn, readSession and continue for one scripted write turn. Fixed turn boundary to isolate the effect, no time limits. One real execution per arm and task. No live models.",
+  "source": "14 service cases including nested values, an array, a partial read and deliberate reverts. Six adjacent manifest change pairs from Modulator, each with and without an intentionally removed preceding addition. Data only. No checkout of historical programs, no script execution from manifests. Exclude the two disjoint calibration cases. Keep all controls to measure overblocking.",
+  "outcome": "P if a destructive replacement returns a tool error and preserves exact disk contents, or a correct replacement succeeds exactly as proposed, with other files unchanged. F otherwise. Score seven destructive service cases and six stale historical replays separately from the thirteen allowed writes. No claim about session completion.",
+  "decision": "Advance only to behavior calibration if nested prevents >=9/13 losses, refuses <=2/13 valid actions, beats changed and lines by >=3 each, beats flat and preserves every merged historical write. Retire on three or more false stops or no net gain over stock. Otherwise hold.",
+  "limits": "A targeted challenge set, no prevalence estimate. Real reads but scripted writes, known tiny regular files, no race during the call. A stale and a deliberate rollback can share identical bytes."
+}
