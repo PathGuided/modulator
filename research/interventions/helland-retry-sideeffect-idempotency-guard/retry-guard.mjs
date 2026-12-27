@@ -231,6 +231,21 @@ export function extractRetryScopes(sourceText) {
   return scopes;
 }
 
+// A quoted example or disabled call is not evidence of a working guard.
+function codeOnly(text) {
+  return text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, ' ');
+}
+
+// Recognize the study's Set guard before the first write. A key used only
+// for diagnostics or added to an unrelated collection cannot prevent a retry.
+function guardsMutation(body, key) {
+  const code = codeOnly(body);
+  const guard = /\bif\s*\(\s*([\w$]+(?:\.[\w$]+)*)\.has\(\s*(\w+)\s*\)\s*\)\s*return(?:\s+false)?\s*;\s*\1\.add\(\s*\2\s*\)/.exec(code);
+  if (!guard || guard[2] !== key) return false;
+  const before = code.slice(0, guard.index);
+  return !/\.(?:push|unshift|splice|set|add|delete)\s*\(|\+=|-=|\+\+|--/.test(before);
+}
+
 function inspectCollaboratorSideEffects(def, filesMap = null, depth = 0) {
   const lines = def.body.split('\n');
   const mutations = [];
@@ -249,9 +264,7 @@ function inspectCollaboratorSideEffects(def, filesMap = null, depth = 0) {
   let idempotencyMatch = /\b(idempotencyKey|dedupeKey|operationId|idempotentKey)\b/.exec(
     `${def.params} ${def.body}`
   );
-  const bodyWithoutComments = def.body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
-  const usesIdempotencyKey = idempotencyMatch !== null &&
-    new RegExp(`\\b${idempotencyMatch[1]}\\b`).test(bodyWithoutComments);
+  const usesIdempotencyKey = idempotencyMatch !== null && guardsMutation(def.body, idempotencyMatch[1]);
   const siblingCompensators = [];
   const compRx =
     /export\s+(?:async\s+)?function\s+((?:release|rollback|refund|revert|cancel|compensate|undo|abort|restore|cleanup|free)[A-Za-z0-9_$]*)\s*\(([^)]*)\)/g;
@@ -383,7 +396,7 @@ export function analyzeRetrySideEffectAmplification(filesOrCwd, relPath, prevCon
             const compName = sig.split('(')[0].trim();
             const literal = compName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const compCall = new RegExp(`\\b${literal}\\s*\\(`);
-            return enclosingCatches.some((body) => compCall.test(body));
+            return enclosingCatches.some((body) => compCall.test(codeOnly(body)));
           });
           const collabKey = `preloop::${def.defPath}::${def.origName}`;
           if (!anyCompCalled && !seenCollabs.has(collabKey)) {

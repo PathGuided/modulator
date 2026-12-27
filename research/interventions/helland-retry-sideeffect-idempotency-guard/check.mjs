@@ -30,6 +30,11 @@ const trialDir = join(here, 'trials', 'multifile-retry-sideeffect-amplification-
   assert.equal(analyzeRetrySideEffectAmplification(files, path, '', leaking)?.findings[0]?.mode, 'preloop');
   assert.equal(analyzeRetrySideEffectAmplification(files, path, '', compensated), null);
 
+  for (const inactive of ['// release(store);\n', '/* release(store); */', '"release(store)";']) {
+    const missing = compensated.replace('release(store);', inactive);
+    assert.equal(analyzeRetrySideEffectAmplification(files, path, '', missing)?.findings[0]?.mode, 'preloop');
+  }
+
   const keyedLoop = `import { record } from './ledger.mjs';
   async function run(store, idempotencyKey) {
     ${loop.replace('return await dispatch();', 'record(store, idempotencyKey); return await dispatch();')}
@@ -41,6 +46,11 @@ const trialDir = join(here, 'trials', 'multifile-retry-sideeffect-amplification-
     store.count++;
   }` };
   assert.equal(analyzeRetrySideEffectAmplification(unusedKey, path, '', keyedLoop)?.findings[0]?.mode, 'inloop');
+  for (const use of ['console.log(idempotencyKey);', 'store.seen.add(idempotencyKey);',
+    'if (store.seen.has(idempotencyKey)) return; store.other.add(idempotencyKey);']) {
+    const logged = { 'src/ledger.mjs': unusedKey['src/ledger.mjs'].replace('store.count++;', use + ' store.count++;') };
+    assert.equal(analyzeRetrySideEffectAmplification(logged, path, '', keyedLoop)?.findings[0]?.mode, 'inloop');
+  }
   assert.equal(analyzeRetrySideEffectAmplification(usedKey, path, '', keyedLoop), null);
 }
 
