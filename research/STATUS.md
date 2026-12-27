@@ -13,21 +13,23 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **182** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 68 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **184** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 70 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 87 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **321** | 28 offline · 160 decision · 105 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$47.68** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **323** | 28 offline · 160 decision · 107 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$47.81** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (68)
+## Advancing / Showing Promise (70)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [cht-monotone-envelope-dp](interventions/cht-monotone-envelope-dp/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-flash-1214 from 8/10 (both direc… |
+| [dijkstra-tricolor-gc-write-barrier](interventions/dijkstra-tricolor-gc-write-barrier/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremen… |
 | [kocher-constant-time-branchless](interventions/kocher-constant-time-branchless/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.7%, direct) and 16/30 (53.3%,… |
 | [bloom-sketch-one-sided-soundness](interventions/bloom-sketch-one-sided-soundness/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Across 30 two-realm rehydrated probabilistic shielding evaluations, Kirsch-Mitzenmacher double hashing + one-sided error polarity routing scored 24/3… |
 | [cahill-ssi-rw-antidependency](interventions/cahill-ssi-rw-antidependency/README.md) | build | 2 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance | 2026-12-26 | The validator prompt passed the four recorded gates on 20/20 assignments. |
@@ -241,6 +243,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-27 | [cht-monotone-envelope-dp/linear-convex-envelope-dynamic-programming](interventions/cht-monotone-envelope-dp/trials/linear-convex-envelope-dynamic-programming/result.json) | build | HY4.1 Flash: retire (2→1/10); DeepSeek V4.1: advance (8→10/10); Mistral 5 Nano: hold (9→9/10) | $0.04 | Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-fl… |
+| 2026-12-27 | [dijkstra-tricolor-gc-write-barrier/incremental-write-barrier-and-ephemeron-liveness](interventions/dijkstra-tricolor-gc-write-barrier/trials/incremental-write-barrier-and-ephemeron-liveness/result.json) | build | HY4.1 Flash: advance (5→8/10); DeepSeek V4.1: hold (0→9/10); Mistral 5 Nano: retire (8→7/10) | $0.08 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct… |
 | 2026-12-27 | [kocher-constant-time-branchless/secret-independent-control-flow-and-op-counts](interventions/kocher-constant-time-branchless/trials/secret-independent-control-flow-and-op-counts/result.json) | build | HY4.1 Flash: advance (4→7/10); DeepSeek V4.1: advance (3→8/10); Mistral 5 Nano: advance (7→9/10) | $0.02 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.… |
 | 2026-12-27 | [peterson-gf2-crc-polynomials/gf2-cyclic-and-quasigroup-error-detection](interventions/peterson-gf2-crc-polynomials/trials/gf2-cyclic-and-quasigroup-error-detection/result.json) | build | HY4.1 Flash: hold (2→3/10); DeepSeek V4.1: retire (6→7/10); Mistral 5 Nano: hold (8→9/10) | $0.03 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/1… |
 | 2026-12-27 | [bounded-load-consistent-hashing/monotonic-weighted-sharding-and-capacity-caps](interventions/bounded-load-consistent-hashing/trials/monotonic-weighted-sharding-and-capacity-caps/result.json) | decision | HY4.1 Flash: advance (1→10/10); DeepSeek V4.1: advance (2→10/10); Mistral 5 Nano: advance (8→10/10) | $0.04 | Evaluated Thaler-Ravishankar / Schindelhauer Exponential-Race Weighted Rendezvous (-weight / Math.log(u)) and Mirrokni… |
@@ -259,5 +263,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [constraint-loss/novel](interventions/constraint-loss/trials/novel/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: advance (10→12/12); DeepSeek V4.1: hold (10→10/12); Mistral 5 Nano: hold (11→11/12) | $0.0046 | The field disappearance check qualified on 1 of four routes. |
 | 2026-12-26 | [consumer-triage/repair](interventions/consumer-triage/trials/repair/result.json) | build | Ember 1.1: hold (28→27/28); HY4.1 Flash: hold (2→0/28); DeepSeek V4.1: hold (21→24/28); Mistral 5 Nano: hold (28→27/28) | $0.03 | Compiler-directed review qualified on 0 of four routes. |
 | 2026-12-26 | [defect-scenario-sessions/three-tasks-ember](interventions/defect-scenario-sessions/trials/three-tasks-ember/result.json) | build | Ember 1.1: hold (8→9/12) | $2.29 | Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review le… |
-| 2026-12-26 | [deviation-guide-words/second-pass-ember](interventions/deviation-guide-words/trials/second-pass-ember/result.json) | build | Ember 1.1: retire (3→2/6) | $0.48 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session t… |
-| 2026-12-26 | [deviation-guide-words/second-pass-hy41](interventions/deviation-guide-words/trials/second-pass-hy41/result.json) | build | HY4.1 Flash: retire (1→1/8) | $0.32 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session t… |

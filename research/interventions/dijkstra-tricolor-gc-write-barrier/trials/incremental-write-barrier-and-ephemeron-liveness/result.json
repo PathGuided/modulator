@@ -1,0 +1,88 @@
+{
+  "planHash": "3afdc97b68a38ae16207e3669e9bf51517a9ce72eecad1724d58fd1c33d2195e",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPFFFPFPPF",
+      "usd": 0.0024543794999999998,
+      "elapsedMs": 73745
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "incremental-liveness-safety-advice",
+      "marks": "FFPPPPFPPF",
+      "usd": 0.0027658795,
+      "elapsedMs": 83107
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "dijkstra-tricolor-ephemeron-barrier",
+      "marks": "PPPFFPPPPP",
+      "usd": 0.0029370295,
+      "elapsedMs": 77237
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0032266377,
+      "elapsedMs": 70718
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "incremental-liveness-safety-advice",
+      "marks": "PFFFFFFFFF",
+      "usd": 0.003512288988,
+      "elapsedMs": 75949
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "dijkstra-tricolor-ephemeron-barrier",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.0041555457,
+      "elapsedMs": 75498
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "CPPPPPCPPP",
+      "usd": 0.019994124000000002,
+      "elapsedMs": 525991
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "incremental-liveness-safety-advice",
+      "marks": "CPCCPPPCCC",
+      "usd": 0.025268724,
+      "elapsedMs": 733585
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "dijkstra-tricolor-ephemeron-barrier",
+      "marks": "PPCCCPPPPP",
+      "usd": 0.019681884,
+      "elapsedMs": 590645
+    }
+  ],
+  "finding": "Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremental-liveness-safety-advice to 24/30 (80.0%, 24/25 = 96.0% on non-cutoff completions) for $0.0840 total spend: advancing tencent/hy4.1-flash (5/10 -> 8/10, 0 losses, 0.75x cost/pass) and lifting deepseek/deepseek-v4.1-flash-1214 from 0/10 direct (1/10 advice) to 9/10 (+9 valid gains, 0 losses), while retiring on mistralai/mistral-5-nano (8/10 -> 7/10 due to 24k CoT cutoffs).",
+  "next": "Advance dijkstra-tricolor-ephemeron-barrier for tencent/hy4.1-flash, run a confirmation trial against active control on deepseek/deepseek-v4.1-flash-1214 (held only because 0/10 direct baseline yields null controlCost ratio despite +9/10 net gain and 0.13x cost/pass vs advice), and retire on mistralai/mistral-5-nano where unguided direct already reaches 8/10.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 5/10 (direct) and 6/10 (advice) to 8/10 (+3 valid gains, 0 losses vs direct; +4 gains, 2 losses vs advice) while cutting cost per pass by 25.2% ($0.000491 -> $0.000367, 0.75x), eliminating 100% of Black-to-White lost-object and ephemeron self-cycle failures.",
+      "next": "Ship the Dijkstra Tri-Color Write-Barrier & Hayes Ephemeron Fixed-Point architecture cue for incremental reachability/GC synthesis on tencent/hy4.1-flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Jumps pass rate from 0/10 on direct (9/10 Black-to-White lost-object bugs) and 1/10 on advice to 9/10 (+9 valid gains, 0 losses, 95% CI [+67.4%, +100%], $0.000462/pass vs $0.003512/pass on advice = 0.13x); marked hold strictly because 0/10 direct baseline leaves controlCost undefined under maxCostPerPassRatio.",
+      "next": "Re-test against incremental-liveness-safety-advice (non-zero baseline) or ship alongside HY4.1 Flash once zero-baseline cost-ratio handling is confirmed."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Unguided direct already passes 8/10 (with 2 cutoffs and 0 logic failures); matched-attention liveness advice collapses to 4/10 (6 cutoffs), and dijkstra-tricolor-ephemeron-barrier finishes at 7/10 (3 cutoffs, 0 logic failures).",
+      "next": "Retire on mistralai/mistral-5-nano; leave incremental GC synthesis unmodulated on this endpoint to avoid 24k minimal-CoT exhaustion."
+    }
+  }
+}

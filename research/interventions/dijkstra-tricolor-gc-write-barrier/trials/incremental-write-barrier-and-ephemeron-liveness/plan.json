@@ -1,0 +1,49 @@
+{
+  "id": "incremental-write-barrier-and-ephemeron-liveness",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Programming Language Runtimes & On-the-Fly Reachability (Dijkstra et al. 1978; Yuasa 1990; Barry Hayes OOPSLA 1997)",
+  "source": "Edsger W. Dijkstra, Leslie Lamport, A. J. Martin, C. S. Scholten & E. F. M. Steffens (1978, Communications of the ACM 21(11), pp. 966-975, 'On-the-Fly Garbage Collection: An Exercise in Cooperation') and Barry Hayes (1997, ACM OOPSLA '97, pp. 176-183, 'Ephemerons: A New Finalization Mechanism')",
+  "mechanism": "Enforces Dijkstra's tri-color invariant (WHITE=0, GREY=1, BLACK=2) across bounded incremental mark/sweep slices via (1) cycle-safe WHITE-only shadeGrey enqueueing, (2) allocating mid-cycle objects as BLACK when phase !== IDLE, (3) a mutator insertion write barrier shading WHITE targets GREY on root/edge mutations during MARK, and (4) Hayes's iterative ephemeron fixed-point drain before transitioning from MARK to SWEEP.",
+  "hypothesis": "Supplying the explicit Dijkstra Tri-Color Write-Barrier, mid-cycle BLACK allocation, and Hayes Ephemeron Fixed-Point Drain protocol will eliminate Black-to-White lost-object corruption, mid-cycle new-allocation destruction, cyclic GC hangs, and ephemeron self-cycle leaks across incremental collectors compared with both unguided direct synthesis and matched-attention liveness safety prose advice.",
+  "trigger": "Incremental object-graph, AST, CAS blob-DAG, actor, DOM listener, formula-memo, scene-entity, query-cache, or HMR module garbage collectors with bounded step slices, interleaved mutator edits, and weak ephemeron associations.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "incremental-heap-ephemeron-collector",
+    "collab-ast-undo-compactor",
+    "content-addressed-blob-dag-reaper",
+    "actor-mailbox-supervision-reaper",
+    "workflow-checkpoint-lineage-gc",
+    "dom-shadow-event-listener-collector",
+    "spreadsheet-formula-cache-reaper",
+    "entity-component-scene-collector",
+    "query-plan-prepared-cache-gc",
+    "package-module-hmr-graph-reaper"
+  ],
+  "repeats": 1,
+  "seed": 2026122651,
+  "budgetUsd": 0.18,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none'), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none'), mistralai/mistral-5-nano on mistral/contributor (Mistral, mandatory effort='minimal'). Single-turn synthesis, temperature=0.2, maxTokens=24000, fenced JS output graded across 4 blind single-realm node:vm gates (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact incremental gcStep(budget), interleaved mutator, cyclic-garbage, and ephemeron liveness specification and exported API.",
+    "incremental-liveness-safety-advice": "Matched-attention prose reminder instructing the model never to free any object reachable from current roots even when references move or new objects are allocated mid-collection, to reclaim all unreachable cycles, and to keep ephemeron values alive iff their keys are reachable.",
+    "dijkstra-tricolor-ephemeron-barrier": "Explicit Dijkstra (1978) Tri-Color Write-Barrier & Hayes (1997) Ephemeron Fixed-Point Protocol: WHITE/GREY/BLACK cycle-safe marking, BLACK mid-cycle allocation when phase !== IDLE, mutator insertion write barrier shading WHITE targets GREY during MARK, and iterative ephemeron fixed-point closure before SWEEP."
+  },
+  "primary": [
+    "direct",
+    "dijkstra-tricolor-ephemeron-barrier"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across all 4 blind single-realm node:vm gates (timeout=1500ms): Gate 1 ([IncrementalBoundedWork & StrongCycleReclamation]), Gate 2 ([DijkstraBlackToWhiteWriteBarrier]), Gate 3 ([MidCycleAllocationSurvival]), and Gate 4 ([HayesEphemeronFixedPoint & SelfCycleCollection]).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against incremental-liveness-safety-advice.",
+  "limits": "Designed for incremental/interleaved collectors with mutator turns between GC slices; reverses on short-lived batch CLI tools or stop-the-world single-pass arenas with zero interleaved mutator mutations, where write barriers and tri-color state add unnecessary per-mutation overhead."
+}
