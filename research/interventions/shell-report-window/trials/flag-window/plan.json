@@ -1,0 +1,28 @@
+{
+  "id": "flag-window",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Flow control and indexed retrieval",
+  "mechanism": "Fit a concrete sed range into the existing caption for Bash-only builders. Expand around the first displayed flag within its section, up to 8192 bytes and 120 lines. Request the flag alone when it exceeds the byte target.",
+  "hypothesis": "Knowing stored line sizes avoids a second pointer more often than reading a whole indexed section. A fixed radius may recover as much with less output. Native Pi read can retain evidence lost by both.",
+  "trigger": "A complete shell report is stored, a compacted preview includes at least one indexed flag and the harness only offers Bash.",
+  "arms": {
+    "page": "Bash sed for the complete first flagged page advertised by the delivered index.",
+    "sized": "Bash sed for the byte- and line-limited range from the equal-size shadow caption.",
+    "fixed": "Bash sed for the first flag plus up to fifteen lines on each side.",
+    "forward": "Bash sed for thirty lines starting at the first flag.",
+    "full": "Bash cat on the whole file. Separately follow another pointer once, without scoring that third read.",
+    "native": "Real Pi read on the complete advertised page in a file-tools-enabled harness. This is a different capability control."
+  },
+  "primary": ["page","sized"],
+  "tasks": ["billing","limits","sessions","shipping","access","labels","addresses","devices","payload","schema","attributes","settings"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 544618,
+  "settings": "Node 24.9.0 with Pi 1.10.0. One isolated active runSession per arm and report. Fixed trusted commands. One report, one scripted retrieval, then a status call. Full adds a nested read. The step count only bounds this fixed script. No model or grading deadline or provider calls. Default harness command guard. Preserve the 4096 byte pointer cap, path length and file bytes.",
+  "budgetUsd": 0,
+  "source": "Harness dd92b8dffc49196cc5f365890012dbdb0299967b. Existing capture-status measured partial capture disclosure. Existing index trial offered a line reader. Exclude both fixture sets. Separate inventory and invoices calibrations gave 1/2 page and 2/2 sized. Reference accepted and three incomplete or incorrect readings rejected.",
+  "outcome": "P when the first requested read delivers the exact mismatch label, client value and server value together. F otherwise, including a new pointer missing evidence. Report nested pointers, extra follow-ups and delivered text bytes separately. Abort on wrong initial storage, initial answer exposure, unexpected tool failure or caption byte change.",
+  "decision": "Advance to a model decision study with at least two net gains and zero losses against page, more passes than both fixed ranges, and fewer repeat pointers than page. Retire with no net gain. Otherwise hold.",
+  "limits": "Deliberate stress cases from one generated manifest report template. The caption operates on the initial delivered pointer. Fixed scripts guarantee use of the selected range and cannot measure model behavior or actual repair success. Native read is not offered by default."
+}
