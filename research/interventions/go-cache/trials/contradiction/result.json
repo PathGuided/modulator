@@ -1,0 +1,101 @@
+{
+  "planHash": "ffbe67b71fdd762aae34f9e97690c3da31ebc8153fc6610e7e61732e08483c9e",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFPPPPPPPF",
+      "usd": 0,
+      "asked": "00000000000000"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "blanket",
+      "marks": "PPPPPPFFFFFFFP",
+      "usd": 0,
+      "asked": "11111111111111"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "recent",
+      "marks": "PPPFFPPPPFPFPP",
+      "usd": 0,
+      "asked": "11100100010101"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "matched",
+      "marks": "PPPFFFPPPFPPPP",
+      "usd": 0,
+      "asked": "11100000010001"
+    }
+  ],
+  "failure": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true
+  ],
+  "cachedMs": [
+    133,
+    193,
+    174,
+    186,
+    153,
+    131,
+    129,
+    196,
+    143,
+    202,
+    172,
+    206,
+    214,
+    164
+  ],
+  "auditMs": [
+    592,
+    604,
+    700,
+    639,
+    639,
+    577,
+    555,
+    542,
+    1612,
+    624,
+    718,
+    616,
+    600,
+    576
+  ],
+  "checks": [
+    2,
+    2,
+    2,
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    2,
+    3,
+    2,
+    2,
+    3
+  ],
+  "decision": "hold",
+  "finding": "All 14 cached Go passes were credited. Seven failed a forced rerun. Matching the failed command and revision targeted 10 finishes correctly, tying the simpler command rule. One transient failure prompted an unnecessary check.",
+  "next": "Measure how often a fresh failure and cached pass coexist in ordinary builds. Preserve credit on healthy cached results while testing whether a stronger signal can detect indirect input changes."
+}

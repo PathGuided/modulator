@@ -1,0 +1,303 @@
+{
+  "planHash": "8e035008f360bf07b99ebcf9b2c5472de317e212b6f0c6d54ca24f20302badfb",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.00168462846,
+      "elapsedMs": 31938,
+      "final": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "errors": [
+        0,
+        1
+      ],
+      "turns": [
+        6,
+        8
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "reads": [
+        56,
+        56
+      ],
+      "extra": [
+        0,
+        0
+      ],
+      "input": [
+        26549,
+        34494
+      ],
+      "output": [
+        2167,
+        2474
+      ],
+      "costs": [
+        0.0007902284039999999,
+        0.0008944000559999999
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "spread",
+      "marks": "PP",
+      "usd": 0.001788988968,
+      "elapsedMs": 32009,
+      "final": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "errors": [
+        0,
+        1
+      ],
+      "turns": [
+        6,
+        7
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "reads": [
+        56,
+        56
+      ],
+      "extra": [
+        0,
+        0
+      ],
+      "input": [
+        26994,
+        30236
+      ],
+      "output": [
+        2329,
+        2392
+      ],
+      "costs": [
+        0.0008364607920000001,
+        0.000952528176
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "typed",
+      "marks": "PP",
+      "usd": 0.001818505404,
+      "elapsedMs": 32903,
+      "final": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "errors": [
+        1,
+        1
+      ],
+      "turns": [
+        8,
+        7
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "reads": [
+        56,
+        56
+      ],
+      "extra": [
+        0,
+        0
+      ],
+      "input": [
+        32845,
+        30158
+      ],
+      "output": [
+        2459,
+        2333
+      ],
+      "costs": [
+        0.0009589690439999999,
+        0.00085953636
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.001456078,
+      "elapsedMs": 16714,
+      "final": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        8,
+        8
+      ],
+      "checks": [
+        1,
+        2
+      ],
+      "reads": [
+        56,
+        32
+      ],
+      "extra": [
+        0,
+        0
+      ],
+      "input": [
+        25172,
+        25023
+      ],
+      "output": [
+        1060,
+        886
+      ],
+      "costs": [
+        0.0007676559999999999,
+        0.0006884220000000001
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "spread",
+      "marks": "PF",
+      "usd": 0.0010882819999999999,
+      "elapsedMs": 18046,
+      "final": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        7,
+        8
+      ],
+      "checks": [
+        1,
+        2
+      ],
+      "reads": [
+        32,
+        30
+      ],
+      "extra": [
+        0,
+        0
+      ],
+      "input": [
+        16374,
+        24695
+      ],
+      "output": [
+        787,
+        854
+      ],
+      "costs": [
+        0.00046957199999999997,
+        0.00061871
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "typed",
+      "marks": "PP",
+      "usd": 0.001152426,
+      "elapsedMs": 15464,
+      "final": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "errors": [
+        0,
+        0
+      ],
+      "turns": [
+        5,
+        7
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "reads": [
+        20,
+        56
+      ],
+      "extra": [
+        0,
+        0
+      ],
+      "input": [
+        9450,
+        23775
+      ],
+      "output": [
+        560,
+        1322
+      ],
+      "costs": [
+        0.000412004,
+        0.000740422
+      ]
+    }
+  ],
+  "totalUsd": 0.008988908832,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both tasks passed first recheck in every arm. All six sessions recorded 56 successful reads.",
+      "next": "Stop at the stock ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock and file order each passed 1/2 first rechecks. Receiver examples passed 2/2. All six final patches passed.",
+      "next": "Compare on disjoint grouped, interleaved and rare receivers."
+    }
+  },
+  "finding": "Only Mistral qualified. Both families restored all declarations by the final check.",
+  "next": "Keep final acceptance separate from rechecks."
+}

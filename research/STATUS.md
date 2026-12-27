@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **290** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **292** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 129 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 123 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 125 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 23 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **451** | 75 offline · 191 decision · 154 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$53.62** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **454** | 76 offline · 193 decision · 154 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$53.65** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (129)
 
@@ -164,7 +164,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (123)
+## Held / Mixed / Needs Follow-Up (125)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -218,6 +218,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [furnas-fisheye-block-read](interventions/furnas-fisheye-block-read/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 11-file (>250-line core module) multi-turn passes across 30 episodes/arm: 11/30 stock-raw-line-window, 10/30 symmetric-raw-line-padding, and 1… |
 | [json-navigation](interventions/json-navigation/README.md) | decision | 2 (0/1/1) | DeepSeek V4.1: hold; Mistral 5 Nano: hold/retire | 2026-12-27 | DeepSeek hit the stock ceiling. |
 | [pav-isotonic-monotonic-regression](interventions/pav-isotonic-monotonic-regression/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Across 30 weighted isotonic calibration, exponential-family monotonic MLE, minimum-slope, streaming, and unimodal regression evaluations, Ayer-Brunk-… |
+| [receiver-split](interventions/receiver-split/README.md) | decision | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Typed gained billing against stock but tied the evenly spaced comparator. |
 | [suurballe-disjoint-shortest-paths](interventions/suurballe-disjoint-shortest-paths/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Evaluated Suurballe (1974) + Suurballe-Tarjan (1984) non-negative reduced-cost residual augmentation and opposite-arc cancellation against direct syn… |
 | [adjoint-roundtrip-fuzz](interventions/adjoint-roundtrip-fuzz/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Round-trip fuzzing passed 16/40 jobs versus 13/40 for each control. |
 | [assay-spiking](interventions/assay-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Spike feedback left all 22 oracle grades unchanged. |
@@ -279,6 +280,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [compacted-repair-evidence](interventions/compacted-repair-evidence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | The same grep miss can discredit a correct edit or consume the slot needed for an actual failing assertion. |
 | [compaction-read-freshness](interventions/compaction-read-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Stock retained obsolete guard excerpts in 7 of 12 stress traces, including two limits after a second compaction and full reread. |
 | [compiler-source](interventions/compiler-source/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Numbered source rows raised complete compiler previews from 5/14 to 10/14 while preserving all 56 visible error headers. |
+| [go-cache](interventions/go-cache/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 14 cached Go passes were credited. |
 | [go-rerun](interventions/go-rerun/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The same 36 Go histories gave 28 correct finish decisions with revision-bound case checks, 24 with a repeat request and 20 with stock. |
 | [interleaved-checks](interventions/interleaved-checks/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Interleaving a successful sibling command can hide a regression from the Pi repair ledger. |
 | [override-probes](interventions/override-probes/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and los… |

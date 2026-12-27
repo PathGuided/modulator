@@ -1,0 +1,364 @@
+{
+  "planHash": "989288d90915608159711661bbfac9048d4467f1cbfc476175d02593fd835321",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FPPPPP",
+      "usd": 0.00397696,
+      "elapsedMs": 57526,
+      "final": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        3,
+        2,
+        2,
+        3,
+        3
+      ],
+      "errors": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        7,
+        8,
+        7,
+        7,
+        6,
+        10
+      ],
+      "checks": [
+        2,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reads": [
+        9,
+        56,
+        56,
+        56,
+        32,
+        56
+      ],
+      "extra": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input": [
+        15197,
+        26143,
+        22180,
+        23120,
+        14271,
+        32685
+      ],
+      "output": [
+        544,
+        1637,
+        1090,
+        1233,
+        845,
+        1438
+      ],
+      "costs": [
+        0.0004951700000000001,
+        0.0008255819999999999,
+        0.000593496,
+        0.0007022319999999999,
+        0.000544494,
+        0.000815986
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "spread",
+      "marks": "FPPFPP",
+      "usd": 0.003555576,
+      "elapsedMs": 51966,
+      "final": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        3,
+        2,
+        2,
+        3,
+        3
+      ],
+      "errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        6,
+        8,
+        6,
+        8,
+        7,
+        7
+      ],
+      "checks": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        1
+      ],
+      "reads": [
+        8,
+        56,
+        24,
+        32,
+        56,
+        56
+      ],
+      "extra": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input": [
+        12900,
+        27006,
+        12553,
+        21092,
+        23131,
+        23422
+      ],
+      "output": [
+        322,
+        1625,
+        661,
+        822,
+        1174,
+        1223
+      ],
+      "costs": [
+        0.00031996000000000005,
+        0.0007041,
+        0.000450258,
+        0.000671928,
+        0.0006956139999999999,
+        0.000713716
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "typed",
+      "marks": "PPPPPP",
+      "usd": 0.003645692,
+      "elapsedMs": 50317,
+      "final": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        3,
+        2,
+        2,
+        3,
+        3
+      ],
+      "errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        8,
+        7,
+        6,
+        7,
+        6,
+        7
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reads": [
+        56,
+        56,
+        40,
+        56,
+        48,
+        56
+      ],
+      "extra": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input": [
+        27323,
+        22942,
+        16110,
+        22797,
+        18676,
+        23534
+      ],
+      "output": [
+        1295,
+        1198,
+        950,
+        1090,
+        1284,
+        1155
+      ],
+      "costs": [
+        0.000677814,
+        0.0006905559999999998,
+        0.00053014,
+        0.0006194099999999999,
+        0.000521704,
+        0.000606068
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "even",
+      "marks": "PPPPPP",
+      "usd": 0.003597336,
+      "elapsedMs": 49488,
+      "final": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        3,
+        2,
+        2,
+        3,
+        3
+      ],
+      "errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        7,
+        7,
+        8,
+        9,
+        7
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reads": [
+        8,
+        56,
+        56,
+        56,
+        56,
+        56
+      ],
+      "extra": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input": [
+        5857,
+        22797,
+        22799,
+        26632,
+        29297,
+        24234
+      ],
+      "output": [
+        373,
+        1145,
+        1166,
+        1080,
+        1079,
+        1210
+      ],
+      "costs": [
+        0.000238658,
+        0.00062601,
+        0.000784902,
+        0.000675088,
+        0.0006306100000000001,
+        0.000642068
+      ]
+    }
+  ],
+  "totalUsd": 0.014775564,
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "5/6 stock first rechecks and 6/6 with receiver selection. Even spacing matched 6/6 at slightly lower cost. Every final patch passed.",
+      "next": "No rollout. Check for distinct real receiver collisions before revisiting."
+    }
+  },
+  "finding": "Typed gained billing against stock but tied the evenly spaced comparator.",
+  "next": "Hold the rule. Preserve the existing Bash preview."
+}
