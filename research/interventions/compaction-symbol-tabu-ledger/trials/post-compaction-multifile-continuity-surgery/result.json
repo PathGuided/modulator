@@ -1,0 +1,88 @@
+{
+  "planHash": "c444c268976828037562eb3e6044c2489ee712771382ccd8db43392abb754f7b",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-steps-compaction",
+      "marks": "PPPPPPPP",
+      "usd": 0.001869,
+      "elapsedMs": 81201
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "billed-prose-note-compaction",
+      "marks": "FPPPPPPP",
+      "usd": 0.00335,
+      "elapsedMs": 116466
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "zero-llm-symbol-tabu-compaction",
+      "marks": "PPPPPPPP",
+      "usd": 0.002202,
+      "elapsedMs": 87992
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-steps-compaction",
+      "marks": "PPFFPPPP",
+      "usd": 0.003306,
+      "elapsedMs": 57058
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "billed-prose-note-compaction",
+      "marks": "PPPPPPPP",
+      "usd": 0.005724,
+      "elapsedMs": 83724
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "zero-llm-symbol-tabu-compaction",
+      "marks": "PPPFPPPP",
+      "usd": 0.003537,
+      "elapsedMs": 52610
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-steps-compaction",
+      "marks": "PPFPPPPP",
+      "usd": 0.002777,
+      "elapsedMs": 28105
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "billed-prose-note-compaction",
+      "marks": "PPPPPPPP",
+      "usd": 0.005065,
+      "elapsedMs": 56162
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "zero-llm-symbol-tabu-compaction",
+      "marks": "PPPPPPPP",
+      "usd": 0.004056,
+      "elapsedMs": 31759
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-steps=8/8 ($0.00023/pass, 4.5 evicted re-reads), billed-prose-note=7/8 ($0.00048/pass, note=$0.00147, 6.0 evicted re-reads), $0-LLM symbol-tabu=8/8 (+0/-0 vs stock, $0.00028/pass, $0 note cost, 4.4 evicted re-reads).",
+      "next": "Evaluate $0-LLM symbol-tabu ledger alongside or in place of billed noteRequest on longer >25-turn overflow compactions."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "stock-steps=6/8 ($0.00055/pass, 4.6 evicted re-reads), billed-prose-note=8/8 ($0.00072/pass, note=$0.00226, 4.5 evicted re-reads), $0-LLM symbol-tabu=7/8 (+1/-0 vs stock, $0.00051/pass, $0 note cost, 3.6 evicted re-reads).",
+      "next": "Evaluate $0-LLM symbol-tabu ledger alongside or in place of billed noteRequest on longer >25-turn overflow compactions."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "stock-steps=7/8 ($0.00040/pass, 3.8 evicted re-reads), billed-prose-note=8/8 ($0.00063/pass, note=$0.00171, 5.0 evicted re-reads), $0-LLM symbol-tabu=8/8 (+1/-0 vs stock, $0.00051/pass, $0 note cost, 4.1 evicted re-reads).",
+      "next": "Evaluate $0-LLM symbol-tabu ledger alongside or in place of billed noteRequest on longer >25-turn overflow compactions."
+    }
+  },
+  "finding": "Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-compaction scored 21/24 (87.5%), billed-prose-note-compaction scored 23/24 (95.8%), and $0-LLM zero-llm-symbol-tabu-compaction scored 23/24 (95.8%).",
+  "next": "Wire deterministic symbol, unread-file, live-diff, and Tabu failure extraction into src/harness/compaction.mjs compact() so overflow and threshold compactions preserve surgical multi-file continuity at $0 extra LLM note cost."
+}

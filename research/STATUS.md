@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **200** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **202** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 79 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 94 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 96 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **340** | 28 offline · 172 decision · 112 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$49.34** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **342** | 28 offline · 172 decision · 114 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$49.44** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (79)
 
@@ -114,13 +114,15 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (94)
+## Held / Mixed / Needs Follow-Up (96)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [compaction-symbol-tabu-ledger](interventions/compaction-symbol-tabu-ledger/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-compaction scored 21/24 (87.5%),… |
 | [peterson-gf2-crc-polynomials](interventions/peterson-gf2-crc-polynomials/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/10 on HY4.1 Flash, 6/10 -> 7/10… |
+| [phase-adaptive-reasoning-controller](interventions/phase-adaptive-reasoning-controller/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 24 paired multi-file multi-turn sessions per arm (72 total, $0.06316 total spend), static-floor-effort scored 24/24 (100.0%), static-elevated-… |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |
 | [cegis](interventions/cegis/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed the dispatcher on the second counterexample turn and on the first generic turn. |
@@ -260,10 +262,12 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
 | 2026-12-27 | [cht-monotone-envelope-dp/linear-convex-envelope-dynamic-programming](interventions/cht-monotone-envelope-dp/trials/linear-convex-envelope-dynamic-programming/result.json) | build | HY4.1 Flash: retire (2→1/10); DeepSeek V4.1: advance (8→10/10); Mistral 5 Nano: hold (9→9/10) | $0.04 | Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-fl… |
+| 2026-12-27 | [compaction-symbol-tabu-ledger/post-compaction-multifile-continuity-surgery](interventions/compaction-symbol-tabu-ledger/trials/post-compaction-multifile-continuity-surgery/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: hold (6→7/8); Mistral 5 Nano: hold (7→8/8) | $0.03 | Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-co… |
 | 2026-12-27 | [dijkstra-tricolor-gc-write-barrier/incremental-write-barrier-and-ephemeron-liveness](interventions/dijkstra-tricolor-gc-write-barrier/trials/incremental-write-barrier-and-ephemeron-liveness/result.json) | build | HY4.1 Flash: advance (5→8/10); DeepSeek V4.1: hold (0→9/10); Mistral 5 Nano: retire (8→7/10) | $0.08 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct… |
 | 2026-12-27 | [kalman-joseph-innovation-gate/joseph-covariance-and-mahalanobis-outlier-fusion](interventions/kalman-joseph-innovation-gate/trials/joseph-covariance-and-mahalanobis-outlier-fusion/result.json) | build | HY4.1 Flash: advance (3→7/10); DeepSeek V4.1: advance (1→6/10); Mistral 5 Nano: advance (4→9/10) | $0.04 | All three models advanced under the original checks. |
 | 2026-12-27 | [kocher-constant-time-branchless/secret-independent-control-flow-and-op-counts](interventions/kocher-constant-time-branchless/trials/secret-independent-control-flow-and-op-counts/result.json) | build | HY4.1 Flash: advance (4→7/10); DeepSeek V4.1: advance (3→8/10); Mistral 5 Nano: advance (7→9/10) | $0.02 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.… |
 | 2026-12-27 | [peterson-gf2-crc-polynomials/gf2-cyclic-and-quasigroup-error-detection](interventions/peterson-gf2-crc-polynomials/trials/gf2-cyclic-and-quasigroup-error-detection/result.json) | build | HY4.1 Flash: hold (2→3/10); DeepSeek V4.1: retire (6→7/10); Mistral 5 Nano: hold (8→9/10) | $0.03 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/1… |
+| 2026-12-27 | [phase-adaptive-reasoning-controller/multiturn-discovery-vs-synthesis-effort-control](interventions/phase-adaptive-reasoning-controller/trials/multiturn-discovery-vs-synthesis-effort-control/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: hold (8→8/8); Mistral 5 Nano: hold (8→8/8) | $0.06 | Across 24 paired multi-file multi-turn sessions per arm (72 total, $0.06316 total spend), static-floor-effort scored 24… |
 | 2026-12-27 | [roaring-hybrid-bitmap-containers/chunked-4096-crossover-roaring-bitmaps](interventions/roaring-hybrid-bitmap-containers/trials/chunked-4096-crossover-roaring-bitmaps/result.json) | build | HY4.1 Flash: hold (0→5/10); DeepSeek V4.1: hold (1→4/10); Mistral 5 Nano: hold (7→8/10) | $0.12 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | 2026-12-27 | [shamir-modular-field-lagrange/bigint-prime-field-lagrange-and-crt](interventions/shamir-modular-field-lagrange/trials/bigint-prime-field-lagrange-and-crt/result.json) | build | HY4.1 Flash: hold (8→8/10); DeepSeek V4.1: advance (6→10/10); Mistral 5 Nano: retire (10→10/10) | $0.03 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
 | 2026-12-27 | [vose-exact-rational-alias-sampling/scaled-integer-vose-walker-alias-tables](interventions/vose-exact-rational-alias-sampling/trials/scaled-integer-vose-walker-alias-tables/result.json) | build | HY4.1 Flash: advance (6→9/10); DeepSeek V4.1: advance (1→10/10); Mistral 5 Nano: advance (6→10/10) | $0.04 | The original Vose screen recorded 29/30 guided passes versus 13/30 direct and 11/30 with advice. |
@@ -277,5 +281,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [hdr-subbucket-percentile-histogram/logarithmic-subbucket-quantiles-and-coordinated-omission](interventions/hdr-subbucket-percentile-histogram/trials/logarithmic-subbucket-quantiles-and-coordinated-omission/result.json) | decision | HY4.1 Flash: advance (1→8/10); DeepSeek V4.1: advance (1→10/10); Mistral 5 Nano: hold (9→10/10) | $0.06 | Pooled four-gate streaming percentile passes across 30 cells/arm: 11/30 direct (quantiles 14/30, merge/mem 13/30), 13/3… |
 | 2026-12-27 | [iterative-binary-lifting-lca/stack-safe-deep-tree-lca-and-path-monoids](interventions/iterative-binary-lifting-lca/trials/stack-safe-deep-tree-lca-and-path-monoids/result.json) | decision | HY4.1 Flash: advance (6→8/10); DeepSeek V4.1: hold (8→9/10); Mistral 5 Nano: hold (10→10/10) | $0.04 | Across 30 deep-tree LCA, vertex/edge path-monoid, asymmetric corridor, and dynamic virtual-root/Steiner evaluations, st… |
 | 2026-12-27 | [mvcc-snapshot-visibility-vacuum/postgresql-xmin-xmax-visibility-and-horizon-vacuum](interventions/mvcc-snapshot-visibility-vacuum/trials/postgresql-xmin-xmax-visibility-and-horizon-vacuum/result.json) | decision | HY4.1 Flash: advance (1→10/10); DeepSeek V4.1: advance (2→10/10); Mistral 5 Nano: hold (2→8/10) | $0.14 | Pooled four-gate MVCC storage passes across 30 cells/arm: 5/30 direct (write-conflict 17/30, vacuum 14/30), 5/30 mvcc-s… |
-| 2026-12-27 | [myers-ses-edit-graph/linear-space-diagonal-myers-diff](interventions/myers-ses-edit-graph/trials/linear-space-diagonal-myers-diff/result.json) | decision | HY4.1 Flash: advance (4→8/10); DeepSeek V4.1: advance (5→10/10); Mistral 5 Nano: hold (10→10/10) | $0.05 | Original grader (incomplete script and cost checks) scored 28/30 for Myers, 19/30 direct and 16/30 with advice. |
-| 2026-12-27 | [page-cusum-sequential-changepoint/winsorized-cusum-spike-vs-shift-detection](interventions/page-cusum-sequential-changepoint/trials/winsorized-cusum-spike-vs-shift-detection/result.json) | decision | HY4.1 Flash: advance (2→10/10); DeepSeek V4.1: hold (0→10/10); Mistral 5 Nano: hold (5→10/10) | $0.06 | Original grader (incomplete alarm and onset checks) scored 30/30 with CUSUM, 7/30 direct and 12/30 with advice. |
