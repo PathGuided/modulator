@@ -1,0 +1,22 @@
+{
+  "planHash": "e73b266426b920492b83ccdc6417e2d19ac4d5efca6da519d00dad436d7c41f8",
+  "date": "2026-12-27",
+  "outcomes": [
+    {"model":"deepseek/deepseek-v4.1-flash-1214","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"static","mark":"F","usd":0.0006254229960000001,"elapsedMs":9779,"calls":4,"flags":[true,false],"reasoning":402,"nativeEdits":0,"floorCalls":0},
+    {"model":"deepseek/deepseek-v4.1-flash-1214","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"static","mark":"P","usd":0.0008760327120000001,"elapsedMs":15843,"calls":4,"flags":[true,true],"reasoning":1094,"nativeEdits":0,"floorCalls":0},
+    {"model":"deepseek/deepseek-v4.1-flash-1214","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"adaptive","mark":"F","usd":0.0009006696359999999,"elapsedMs":10984,"calls":6,"flags":[true,false],"reasoning":138,"nativeEdits":0,"floorCalls":3},
+    {"model":"deepseek/deepseek-v4.1-flash-1214","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"adaptive","mark":"P","usd":0.0007230330000000001,"elapsedMs":16289,"calls":6,"flags":[true,true],"reasoning":0,"nativeEdits":0,"floorCalls":6},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"adaptive","mark":"F","usd":0.0012491759999999998,"elapsedMs":18288,"calls":9,"flags":[true,false],"reasoning":1625,"nativeEdits":3,"floorCalls":4},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"static","mark":"F","usd":0.0013359579999999997,"elapsedMs":18345,"calls":10,"flags":[true,false],"reasoning":1272,"nativeEdits":3,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"static","mark":"P","usd":0.0022175780000000004,"elapsedMs":33967,"calls":10,"flags":[true,true],"reasoning":5141,"nativeEdits":4,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"adaptive","mark":"P","usd":0.00123252,"elapsedMs":16508,"calls":8,"flags":[true,true],"reasoning":1892,"nativeEdits":3,"floorCalls":4},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"adaptive","mark":"F","usd":0.001439064,"elapsedMs":56577,"calls":15,"flags":[true,false],"reasoning":1760,"nativeEdits":4,"floorCalls":6},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"static","mark":"F","usd":0.0018735625000000002,"elapsedMs":80296,"calls":15,"flags":[true,false],"reasoning":3594,"nativeEdits":3,"floorCalls":0},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"adaptive","mark":"P","usd":0.0021302000000000005,"elapsedMs":77147,"calls":14,"flags":[true,true],"reasoning":4898,"nativeEdits":3,"floorCalls":6},
+    {"model":"tencent/hy4.1-flash","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"static","mark":"P","usd":0.001889338,"elapsedMs":83000,"calls":16,"flags":[true,true],"reasoning":3553,"nativeEdits":3,"floorCalls":0},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"adaptive","mark":"F","usd":0.0016680400000000002,"elapsedMs":8218,"calls":7,"flags":[true,false],"reasoning":313,"nativeEdits":3,"floorCalls":6},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"adaptive","mark":"P","usd":0.001693208,"elapsedMs":9849,"calls":7,"flags":[true,true],"reasoning":361,"nativeEdits":3,"floorCalls":4},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"warehouse-hazmat-aisle-wave-picker","arm":"static","mark":"F","usd":0.0015628159999999999,"elapsedMs":14289,"calls":8,"flags":[true,false],"reasoning":607,"nativeEdits":3,"floorCalls":0},
+    {"model":"meta/muse-ember-1.1","repeat":1,"task":"insurance-deductible-oop-coordination","arm":"static","mark":"P","usd":0.001754956,"elapsedMs":15033,"calls":10,"flags":[true,true],"reasoning":873,"nativeEdits":3,"floorCalls":0}
+  ]
+}
