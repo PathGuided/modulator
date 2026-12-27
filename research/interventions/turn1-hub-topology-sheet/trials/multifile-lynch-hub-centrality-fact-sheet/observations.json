@@ -1,0 +1,6441 @@
+{
+  "planHash": "b8427b931ba41356a7cc0e749357f75fc5b29aeefc8dcf56a7907cc04663b759",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000262637208,
+      "elapsedMs": 6506,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 4,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000262637208,
+        "input": 4030,
+        "output": 408,
+        "reasoningTokens": 140
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000318969,
+          "input": 433,
+          "output": 37,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000029957832,
+          "input": 502,
+          "output": 105,
+          "reasoningTokens": 89
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000031519188,
+          "input": 549,
+          "output": 69,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000707661,
+          "input": 961,
+          "output": 82,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000098497188,
+          "input": 1585,
+          "output": 115,
+          "reasoningTokens": 34
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000195206832,
+      "elapsedMs": 5384,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 2,
+      "grepCalls": 3,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000195206832,
+        "input": 2888,
+        "output": 261,
+        "reasoningTokens": 45
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000315126,
+          "input": 426,
+          "output": 37,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000339831,
+          "input": 495,
+          "output": 31,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000041724,
+          "input": 540,
+          "output": 55,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000471042,
+          "input": 614,
+          "output": 61,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040882932,
+          "input": 813,
+          "output": 77,
+          "reasoningTokens": 12
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "I",
+      "usd": 0.000213007608,
+      "elapsedMs": 4777,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 1,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000213007608,
+        "input": 3302,
+        "output": 364,
+        "reasoningTokens": 20
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000314028,
+          "input": 424,
+          "output": 37,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000316773,
+          "input": 493,
+          "output": 21,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000037228788,
+          "input": 537,
+          "output": 98,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000501237,
+          "input": 681,
+          "output": 58,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00006257502,
+          "input": 1167,
+          "output": 150,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "I",
+      "usd": 0.00037302354,
+      "elapsedMs": 4956,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00037302354,
+        "input": 6025,
+        "output": 506,
+        "reasoningTokens": 70
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000580842,
+          "input": 518,
+          "output": 135,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000591273,
+          "input": 721,
+          "output": 89,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000087291,
+          "input": 1142,
+          "output": 112,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000854244,
+          "input": 1288,
+          "output": 67,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00008309664,
+          "input": 2356,
+          "output": 103,
+          "reasoningTokens": 22
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "I",
+      "usd": 0.00015743124,
+      "elapsedMs": 4394,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 0,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00015743124,
+        "input": 2966,
+        "output": 289,
+        "reasoningTokens": 65
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000020648988,
+          "input": 443,
+          "output": 46,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000024931188,
+          "input": 521,
+          "output": 46,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000020984976,
+          "input": 600,
+          "output": 71,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000458415,
+          "input": 679,
+          "output": 39,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000045024588,
+          "input": 723,
+          "output": 87,
+          "reasoningTokens": 11
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "I",
+      "usd": 0.000323046972,
+      "elapsedMs": 5942,
+      "turnsUsed": 5,
+      "discoveryCalls": 6,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000323046972,
+        "input": 5003,
+        "output": 628,
+        "reasoningTokens": 42
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000579744,
+          "input": 508,
+          "output": 137,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000033636132,
+          "input": 713,
+          "output": 69,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000893772,
+          "input": 1084,
+          "output": 136,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000087291,
+          "input": 1290,
+          "output": 75,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00005476824,
+          "input": 1408,
+          "output": 211,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.00029510946,
+      "elapsedMs": 5124,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00029510946,
+        "input": 5597,
+        "output": 415,
+        "reasoningTokens": 79
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000480924,
+          "input": 532,
+          "output": 86,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000534177,
+          "input": 665,
+          "output": 77,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000660996,
+          "input": 880,
+          "output": 81,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040426164,
+          "input": 1201,
+          "output": 72,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000087073596,
+          "input": 2319,
+          "output": 99,
+          "reasoningTokens": 49
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000212271948,
+      "elapsedMs": 5037,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 2,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000212271948,
+        "input": 4271,
+        "output": 432,
+        "reasoningTokens": 61
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000021307788,
+          "input": 407,
+          "output": 58,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000024437088,
+          "input": 500,
+          "output": 49,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000035307288,
+          "input": 618,
+          "output": 69,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000068631588,
+          "input": 1153,
+          "output": 87,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000062588196,
+          "input": 1593,
+          "output": 169,
+          "reasoningTokens": 17
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000343562004,
+      "elapsedMs": 5893,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000343562004,
+        "input": 6065,
+        "output": 550,
+        "reasoningTokens": 88
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000497943,
+          "input": 511,
+          "output": 99,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000569313,
+          "input": 657,
+          "output": 95,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000682407,
+          "input": 983,
+          "output": 65,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000088261632,
+          "input": 1760,
+          "output": 56,
+          "reasoningTokens": 10
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000080334072,
+          "input": 2154,
+          "output": 235,
+          "reasoningTokens": 40
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000325291284,
+      "elapsedMs": 6056,
+      "turnsUsed": 5,
+      "discoveryCalls": 4,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 8,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000325291284,
+        "input": 5489,
+        "output": 454,
+        "reasoningTokens": 75
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000510021,
+          "input": 529,
+          "output": 100,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000573156,
+          "input": 676,
+          "output": 92,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000722484,
+          "input": 1004,
+          "output": 78,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000983808,
+          "input": 1488,
+          "output": 76,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000046344384,
+          "input": 1792,
+          "output": 108,
+          "reasoningTokens": 30
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000370425672,
+      "elapsedMs": 6007,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000370425672,
+        "input": 6006,
+        "output": 593,
+        "reasoningTokens": 177
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000497394,
+          "input": 526,
+          "output": 95,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000610488,
+          "input": 668,
+          "output": 111,
+          "reasoningTokens": 51
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000077958,
+          "input": 1120,
+          "output": 75,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001062315,
+          "input": 1711,
+          "output": 56,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000075447972,
+          "input": 1981,
+          "output": 256,
+          "reasoningTokens": 82
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.00033561687600000003,
+      "elapsedMs": 6605,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00033561687600000003,
+        "input": 6679,
+        "output": 768,
+        "reasoningTokens": 170
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000518256,
+          "input": 524,
+          "output": 105,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000034655076,
+          "input": 685,
+          "output": 112,
+          "reasoningTokens": 54
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000987651,
+          "input": 1507,
+          "output": 73,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040799484,
+          "input": 1855,
+          "output": 67,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000109571616,
+          "input": 2108,
+          "output": 411,
+          "reasoningTokens": 83
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000358898868,
+      "elapsedMs": 7508,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000358898868,
+        "input": 6125,
+        "output": 793,
+        "reasoningTokens": 177
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000512766,
+          "input": 534,
+          "output": 100,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000046293876,
+          "input": 681,
+          "output": 166,
+          "reasoningTokens": 88
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004056012,
+          "input": 1010,
+          "output": 89,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001091412,
+          "input": 1748,
+          "output": 60,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000111627072,
+          "input": 2152,
+          "output": 378,
+          "reasoningTokens": 55
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000324551232,
+      "elapsedMs": 5605,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000324551232,
+        "input": 4376,
+        "output": 478,
+        "reasoningTokens": 77
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000574803,
+          "input": 507,
+          "output": 135,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000712602,
+          "input": 710,
+          "output": 147,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000636291,
+          "input": 923,
+          "output": 59,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000055266732,
+          "input": 1055,
+          "output": 82,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000769149,
+          "input": 1181,
+          "output": 55,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000321639336,
+      "elapsedMs": 6558,
+      "turnsUsed": 5,
+      "discoveryCalls": 4,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000321639336,
+        "input": 5662,
+        "output": 645,
+        "reasoningTokens": 172
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000496845,
+          "input": 501,
+          "output": 101,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000600057,
+          "input": 649,
+          "output": 111,
+          "reasoningTokens": 32
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000810324,
+          "input": 992,
+          "output": 121,
+          "reasoningTokens": 42
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000053083908,
+          "input": 1593,
+          "output": 63,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000077832828,
+          "input": 1927,
+          "output": 249,
+          "reasoningTokens": 76
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000202969692,
+      "elapsedMs": 5150,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 9,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000202969692,
+        "input": 4615,
+        "output": 335,
+        "reasoningTokens": 53
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000018343188,
+          "input": 437,
+          "output": 37,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000020813688,
+          "input": 506,
+          "output": 31,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000029378088,
+          "input": 550,
+          "output": 59,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000067509432,
+          "input": 1234,
+          "output": 93,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000066925296,
+          "input": 1888,
+          "output": 115,
+          "reasoningTokens": 19
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000445603536,
+      "elapsedMs": 7364,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 3,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000445603536,
+        "input": 6784,
+        "output": 929,
+        "reasoningTokens": 162
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000497394,
+          "input": 522,
+          "output": 96,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000562725,
+          "input": 665,
+          "output": 90,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000764208,
+          "input": 1020,
+          "output": 93,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000109373976,
+          "input": 1978,
+          "output": 129,
+          "reasoningTokens": 40
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00015379686,
+          "input": 2599,
+          "output": 521,
+          "reasoningTokens": 79
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "I",
+      "usd": 0.00019650906000000002,
+      "elapsedMs": 5504,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 1,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00019650906000000002,
+        "input": 3885,
+        "output": 394,
+        "reasoningTokens": 40
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000019880388,
+          "input": 413,
+          "output": 50,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000025205688,
+          "input": 498,
+          "output": 53,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000035338032,
+          "input": 656,
+          "output": 91,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000047165688,
+          "input": 790,
+          "output": 80,
+          "reasoningTokens": 4
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000068919264,
+          "input": 1528,
+          "output": 120,
+          "reasoningTokens": 7
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "I",
+      "usd": 0.00020318709600000001,
+      "elapsedMs": 5296,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 0,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00020318709600000001,
+        "input": 3198,
+        "output": 408,
+        "reasoningTokens": 77
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000026742888,
+          "input": 422,
+          "output": 79,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000034075332,
+          "input": 545,
+          "output": 113,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040467888,
+          "input": 676,
+          "output": 78,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000038436588,
+          "input": 755,
+          "output": 49,
+          "reasoningTokens": 35
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000634644,
+          "input": 800,
+          "output": 89,
+          "reasoningTokens": 9
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "I",
+      "usd": 0.000361448424,
+      "elapsedMs": 7140,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000361448424,
+        "input": 6094,
+        "output": 781,
+        "reasoningTokens": 199
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000540216,
+          "input": 496,
+          "output": 122,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000547353,
+          "input": 677,
+          "output": 80,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001176507,
+          "input": 1291,
+          "output": 213,
+          "reasoningTokens": 62
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00003538854,
+          "input": 1519,
+          "output": 95,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000099652284,
+          "input": 2111,
+          "output": 271,
+          "reasoningTokens": 109
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000429089616,
+      "elapsedMs": 7317,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000429089616,
+        "input": 6184,
+        "output": 847,
+        "reasoningTokens": 165
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000479277,
+          "input": 509,
+          "output": 91,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000562725,
+          "input": 641,
+          "output": 96,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000696681,
+          "input": 933,
+          "output": 84,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001168272,
+          "input": 1848,
+          "output": 70,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000138394116,
+          "input": 2253,
+          "output": 506,
+          "reasoningTokens": 102
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000431127504,
+      "elapsedMs": 7236,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000431127504,
+        "input": 6972,
+        "output": 722,
+        "reasoningTokens": 195
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000580842,
+          "input": 514,
+          "output": 136,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000594018,
+          "input": 718,
+          "output": 91,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000777384,
+          "input": 1112,
+          "output": 76,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001351638,
+          "input": 2090,
+          "output": 93,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000100739304,
+          "input": 2538,
+          "output": 326,
+          "reasoningTokens": 135
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000314085096,
+      "elapsedMs": 5690,
+      "turnsUsed": 5,
+      "discoveryCalls": 8,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000314085096,
+        "input": 5078,
+        "output": 443,
+        "reasoningTokens": 51
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000574254,
+          "input": 506,
+          "output": 135,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000586881,
+          "input": 709,
+          "output": 90,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000757071,
+          "input": 1087,
+          "output": 73,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000836676,
+          "input": 1204,
+          "output": 80,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000038596896,
+          "input": 1572,
+          "output": 65,
+          "reasoningTokens": 19
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "I",
+      "usd": 0.00028925711999999997,
+      "elapsedMs": 4257,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "invalid_tool_json",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00028925711999999997,
+        "input": 4372,
+        "output": 381,
+        "reasoningTokens": 45
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000540216,
+          "input": 528,
+          "output": 114,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000542961,
+          "input": 701,
+          "output": 72,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00003397212,
+          "input": 918,
+          "output": 82,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000650016,
+          "input": 1040,
+          "output": 36,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000819657,
+          "input": 1185,
+          "output": 77,
+          "reasoningTokens": 13
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000428474736,
+      "elapsedMs": 6840,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000428474736,
+        "input": 6588,
+        "output": 900,
+        "reasoningTokens": 114
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000059292,
+          "input": 500,
+          "output": 145,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000588528,
+          "input": 716,
+          "output": 89,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000079056,
+          "input": 1080,
+          "output": 90,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00009013482,
+          "input": 1893,
+          "output": 94,
+          "reasoningTokens": 10
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000141139116,
+          "input": 2399,
+          "output": 482,
+          "reasoningTokens": 79
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000425406924,
+      "elapsedMs": 9478,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000425406924,
+        "input": 6619,
+        "output": 941,
+        "reasoningTokens": 147
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000584685,
+          "input": 521,
+          "output": 136,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000589077,
+          "input": 725,
+          "output": 87,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000857538,
+          "input": 1258,
+          "output": 76,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000046337796,
+          "input": 1553,
+          "output": 105,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000175939128,
+          "input": 2562,
+          "output": 537,
+          "reasoningTokens": 89
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00045145368,
+      "elapsedMs": 9012,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00045145368,
+        "input": 7056,
+        "output": 919,
+        "reasoningTokens": 149
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000591273,
+          "input": 529,
+          "output": 137,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000594018,
+          "input": 734,
+          "output": 87,
+          "reasoningTokens": 12
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000053156376,
+          "input": 1146,
+          "output": 81,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0001324188,
+          "input": 2152,
+          "output": 65,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000147349404,
+          "input": 2495,
+          "output": 549,
+          "reasoningTokens": 95
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.0002270115,
+      "elapsedMs": 5666,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 3,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002270115,
+        "input": 5591,
+        "output": 420,
+        "reasoningTokens": 79
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000493551,
+          "input": 519,
+          "output": 95,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.0000566019,
+          "input": 655,
+          "output": 94,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.00004429332,
+          "input": 1166,
+          "output": 67,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000038981196,
+          "input": 1519,
+          "output": 80,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000037779984,
+          "input": 1732,
+          "output": 84,
+          "reasoningTokens": 19
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000171602028,
+      "elapsedMs": 5633,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 0,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000171602028,
+        "input": 3187,
+        "output": 361,
+        "reasoningTokens": 75
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000022899888,
+          "input": 432,
+          "output": 59,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040028688,
+          "input": 532,
+          "output": 112,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000024608376,
+          "input": 662,
+          "output": 72,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000043597188,
+          "input": 741,
+          "output": 76,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040467888,
+          "input": 820,
+          "output": 42,
+          "reasoningTokens": 28
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.00018255128399999998,
+      "elapsedMs": 5412,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 0,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00018255128399999998,
+        "input": 3233,
+        "output": 368,
+        "reasoningTokens": 70
+      },
+      "calls": [
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000026029188,
+          "input": 433,
+          "output": 73,
+          "reasoningTokens": 6
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000026554032,
+          "input": 544,
+          "output": 79,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000044585388,
+          "input": 639,
+          "output": 106,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000044914788,
+          "input": 769,
+          "output": 75,
+          "reasoningTokens": 19
+        },
+        {
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "pin": "pareto-inference/fp8",
+          "provider": "Pareto Inference",
+          "usd": 0.000040467888,
+          "input": 848,
+          "output": 35,
+          "reasoningTokens": 21
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000230232,
+      "elapsedMs": 3572,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 2,
+      "grepCalls": 2,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000230232,
+        "input": 3436,
+        "output": 716,
+        "reasoningTokens": 248
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000020154,
+          "input": 397,
+          "output": 29,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000022554,
+          "input": 437,
+          "output": 35,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000026922,
+          "input": 561,
+          "output": 28,
+          "reasoningTokens": 9
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000038448,
+          "input": 724,
+          "output": 67,
+          "reasoningTokens": 32
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000122154,
+          "input": 1317,
+          "output": 557,
+          "reasoningTokens": 184
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000168564,
+      "elapsedMs": 2941,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000168564,
+        "input": 2942,
+        "output": 375,
+        "reasoningTokens": 149
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00002067,
+          "input": 395,
+          "output": 34,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00002115,
+          "input": 435,
+          "output": 24,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000033288,
+          "input": 464,
+          "output": 115,
+          "reasoningTokens": 51
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000046446,
+          "input": 783,
+          "output": 113,
+          "reasoningTokens": 48
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00004701,
+          "input": 865,
+          "output": 89,
+          "reasoningTokens": 24
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00021699,
+      "elapsedMs": 2597,
+      "turnsUsed": 4,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 3,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00021699,
+        "input": 3395,
+        "output": 620,
+        "reasoningTokens": 263
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000034506,
+          "input": 493,
+          "output": 115,
+          "reasoningTokens": 66
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000082596,
+          "input": 778,
+          "output": 416,
+          "reasoningTokens": 169
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00004854,
+          "input": 1050,
+          "output": 37,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000051348,
+          "input": 1074,
+          "output": 52,
+          "reasoningTokens": 6
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00042675600000000003,
+      "elapsedMs": 4688,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00042675600000000003,
+        "input": 7718,
+        "output": 855,
+        "reasoningTokens": 271
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000036588,
+          "input": 494,
+          "output": 132,
+          "reasoningTokens": 83
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000044118,
+          "input": 859,
+          "output": 67,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000082362,
+          "input": 1741,
+          "output": 77,
+          "reasoningTokens": 40
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000153348,
+          "input": 2074,
+          "output": 552,
+          "reasoningTokens": 112
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00011034,
+          "input": 2550,
+          "output": 27,
+          "reasoningTokens": 11
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000222744,
+      "elapsedMs": 2865,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000222744,
+        "input": 3952,
+        "output": 473,
+        "reasoningTokens": 217
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000023778,
+          "input": 469,
+          "output": 34,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000035778,
+          "input": 509,
+          "output": 120,
+          "reasoningTokens": 70
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000061392,
+          "input": 876,
+          "output": 205,
+          "reasoningTokens": 71
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000051072,
+          "input": 1036,
+          "output": 63,
+          "reasoningTokens": 47
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000050724,
+          "input": 1062,
+          "output": 51,
+          "reasoningTokens": 8
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000215252,
+      "elapsedMs": 3203,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000215252,
+        "input": 4994,
+        "output": 480,
+        "reasoningTokens": 179
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000022992,
+          "input": 396,
+          "output": 53,
+          "reasoningTokens": 40
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000026952,
+          "input": 436,
+          "output": 72,
+          "reasoningTokens": 32
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000054456,
+          "input": 948,
+          "output": 122,
+          "reasoningTokens": 53
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000088746,
+          "input": 1513,
+          "output": 210,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000022106,
+          "input": 1701,
+          "output": 23,
+          "reasoningTokens": 8
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.00021832200000000001,
+      "elapsedMs": 3456,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 2,
+      "grepCalls": 2,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00021832200000000001,
+        "input": 3961,
+        "output": 433,
+        "reasoningTokens": 176
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000019722,
+          "input": 381,
+          "output": 31,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000028602,
+          "input": 421,
+          "output": 91,
+          "reasoningTokens": 56
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000035874,
+          "input": 497,
+          "output": 125,
+          "reasoningTokens": 66
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000071982,
+          "input": 1251,
+          "output": 162,
+          "reasoningTokens": 28
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000062142,
+          "input": 1411,
+          "output": 24,
+          "reasoningTokens": 8
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.00020169600000000002,
+      "elapsedMs": 2410,
+      "turnsUsed": 4,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 4,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00020169600000000002,
+        "input": 3668,
+        "output": 397,
+        "reasoningTokens": 80
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000029796,
+          "input": 478,
+          "output": 81,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000048726,
+          "input": 883,
+          "output": 97,
+          "reasoningTokens": 29
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000063882,
+          "input": 1061,
+          "output": 161,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000059292,
+          "input": 1246,
+          "output": 58,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00030049199999999997,
+      "elapsedMs": 2778,
+      "turnsUsed": 4,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 3,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00030049199999999997,
+        "input": 5786,
+        "output": 479,
+        "reasoningTokens": 89
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00003564,
+          "input": 500,
+          "output": 122,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000099408,
+          "input": 1564,
+          "output": 281,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000080856,
+          "input": 1848,
+          "output": 27,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000084588,
+          "input": 1874,
+          "output": 49,
+          "reasoningTokens": 6
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000264018,
+      "elapsedMs": 3820,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000264018,
+        "input": 4109,
+        "output": 762,
+        "reasoningTokens": 178
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000020964,
+          "input": 402,
+          "output": 34,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000020262,
+          "input": 431,
+          "output": 18,
+          "reasoningTokens": 5
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000028062,
+          "input": 471,
+          "output": 69,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000058218,
+          "input": 1089,
+          "output": 104,
+          "reasoningTokens": 35
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000136512,
+          "input": 1716,
+          "output": 537,
+          "reasoningTokens": 93
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.00030142799999999996,
+      "elapsedMs": 3497,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00030142799999999996,
+        "input": 5634,
+        "output": 540,
+        "reasoningTokens": 212
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000027738,
+          "input": 469,
+          "output": 67,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000050622,
+          "input": 791,
+          "output": 145,
+          "reasoningTokens": 81
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000083952,
+          "input": 1316,
+          "output": 239,
+          "reasoningTokens": 65
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000066792,
+          "input": 1516,
+          "output": 26,
+          "reasoningTokens": 10
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000072324,
+          "input": 1542,
+          "output": 63,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00038811,
+      "elapsedMs": 4135,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00038811,
+        "input": 6875,
+        "output": 828,
+        "reasoningTokens": 320
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000037572,
+          "input": 486,
+          "output": 143,
+          "reasoningTokens": 73
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00011145,
+          "input": 1205,
+          "output": 507,
+          "reasoningTokens": 184
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000068022,
+          "input": 1551,
+          "output": 24,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007776,
+          "input": 1580,
+          "output": 95,
+          "reasoningTokens": 42
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000093306,
+          "input": 2053,
+          "output": 59,
+          "reasoningTokens": 13
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000388524,
+      "elapsedMs": 4038,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000388524,
+        "input": 7122,
+        "output": 745,
+        "reasoningTokens": 320
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000036504,
+          "input": 492,
+          "output": 132,
+          "reasoningTokens": 68
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000101358,
+          "input": 1399,
+          "output": 355,
+          "reasoningTokens": 140
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000087264,
+          "input": 1672,
+          "output": 142,
+          "reasoningTokens": 70
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000080832,
+          "input": 1756,
+          "output": 59,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000082566,
+          "input": 1803,
+          "output": 57,
+          "reasoningTokens": 12
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000315456,
+      "elapsedMs": 4282,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000315456,
+        "input": 5248,
+        "output": 792,
+        "reasoningTokens": 293
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000020454,
+          "input": 407,
+          "output": 28,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000031734,
+          "input": 447,
+          "output": 108,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000053868,
+          "input": 1054,
+          "output": 80,
+          "reasoningTokens": 28
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000125766,
+          "input": 1463,
+          "output": 536,
+          "reasoningTokens": 157
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000083634,
+          "input": 1877,
+          "output": 40,
+          "reasoningTokens": 24
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.00028602,
+      "elapsedMs": 3731,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00028602,
+        "input": 5150,
+        "output": 581,
+        "reasoningTokens": 212
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000020286,
+          "input": 403,
+          "output": 28,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00002889,
+          "input": 445,
+          "output": 85,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000062286,
+          "input": 1223,
+          "output": 91,
+          "reasoningTokens": 45
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000100968,
+          "input": 1404,
+          "output": 350,
+          "reasoningTokens": 104
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00007359,
+          "input": 1675,
+          "output": 27,
+          "reasoningTokens": 9
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.00031078400000000004,
+      "elapsedMs": 3562,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 9,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00031078400000000004,
+        "input": 6900,
+        "output": 609,
+        "reasoningTokens": 253
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00003339,
+          "input": 475,
+          "output": 112,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000053352,
+          "input": 856,
+          "output": 145,
+          "reasoningTokens": 82
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000076038,
+          "input": 1579,
+          "output": 81,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000056426,
+          "input": 1901,
+          "output": 239,
+          "reasoningTokens": 75
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000091578,
+          "input": 2089,
+          "output": 32,
+          "reasoningTokens": 17
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000329108,
+      "elapsedMs": 3368,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 6,
+      "grepCalls": 2,
+      "editsApplied": 4,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000329108,
+        "input": 7322,
+        "output": 614,
+        "reasoningTokens": 195
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00002958,
+          "input": 470,
+          "output": 82,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000052314,
+          "input": 897,
+          "output": 122,
+          "reasoningTokens": 44
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000081768,
+          "input": 1784,
+          "output": 57,
+          "reasoningTokens": 36
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000113634,
+          "input": 1957,
+          "output": 262,
+          "reasoningTokens": 40
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000051812,
+          "input": 2214,
+          "output": 91,
+          "reasoningTokens": 42
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000180834,
+      "elapsedMs": 5533,
+      "turnsUsed": 4,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 2,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000180834,
+        "input": 3157,
+        "output": 402,
+        "reasoningTokens": 140
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00003396,
+          "input": 480,
+          "output": 115,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005433,
+          "input": 765,
+          "output": 185,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000045606,
+          "input": 943,
+          "output": 50,
+          "reasoningTokens": 34
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000046938,
+          "input": 969,
+          "output": 52,
+          "reasoningTokens": 7
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000264468,
+      "elapsedMs": 4110,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000264468,
+        "input": 4854,
+        "output": 505,
+        "reasoningTokens": 103
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000021432,
+          "input": 416,
+          "output": 33,
+          "reasoningTokens": 18
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000028596,
+          "input": 458,
+          "output": 78,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00004917,
+          "input": 945,
+          "output": 79,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000092232,
+          "input": 1376,
+          "output": 287,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000073038,
+          "input": 1659,
+          "output": 28,
+          "reasoningTokens": 9
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.00029673,
+      "elapsedMs": 3190,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 5,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00029673,
+        "input": 5665,
+        "output": 490,
+        "reasoningTokens": 156
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000035034,
+          "input": 477,
+          "output": 125,
+          "reasoningTokens": 71
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000044922,
+          "input": 921,
+          "output": 52,
+          "reasoningTokens": 14
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000081474,
+          "input": 1277,
+          "output": 232,
+          "reasoningTokens": 48
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000066126,
+          "input": 1483,
+          "output": 32,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000069174,
+          "input": 1507,
+          "output": 49,
+          "reasoningTokens": 6
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.00032082599999999997,
+      "elapsedMs": 5152,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 4,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00032082599999999997,
+        "input": 5793,
+        "output": 646,
+        "reasoningTokens": 210
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00003339,
+          "input": 495,
+          "output": 105,
+          "reasoningTokens": 83
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000050196,
+          "input": 918,
+          "output": 97,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000052224,
+          "input": 1012,
+          "output": 81,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000105324,
+          "input": 1542,
+          "output": 338,
+          "reasoningTokens": 80
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000079692,
+          "input": 1826,
+          "output": 25,
+          "reasoningTokens": 9
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000253146,
+      "elapsedMs": 3302,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000253146,
+        "input": 4473,
+        "output": 544,
+        "reasoningTokens": 186
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000020874,
+          "input": 397,
+          "output": 35,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000025914,
+          "input": 437,
+          "output": 63,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00004161,
+          "input": 785,
+          "output": 72,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000091182,
+          "input": 1251,
+          "output": 322,
+          "reasoningTokens": 85
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000073566,
+          "input": 1603,
+          "output": 52,
+          "reasoningTokens": 36
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000434424,
+      "elapsedMs": 4452,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000434424,
+        "input": 8032,
+        "output": 809,
+        "reasoningTokens": 154
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000036858,
+          "input": 489,
+          "output": 136,
+          "reasoningTokens": 77
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005067,
+          "input": 995,
+          "output": 74,
+          "reasoningTokens": 20
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00013758,
+          "input": 1850,
+          "output": 499,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000100992,
+          "input": 2336,
+          "output": 24,
+          "reasoningTokens": 8
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000108324,
+          "input": 2362,
+          "output": 76,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00044703000000000006,
+      "elapsedMs": 4043,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00044703000000000006,
+        "input": 8015,
+        "output": 920,
+        "reasoningTokens": 361
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00003711,
+          "input": 495,
+          "output": 136,
+          "reasoningTokens": 80
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000049836,
+          "input": 878,
+          "output": 108,
+          "reasoningTokens": 62
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000100932,
+          "input": 1786,
+          "output": 216,
+          "reasoningTokens": 154
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000144882,
+          "input": 2221,
+          "output": 430,
+          "reasoningTokens": 51
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00011427,
+          "input": 2635,
+          "output": 30,
+          "reasoningTokens": 14
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "P",
+      "usd": 0.000289986,
+      "elapsedMs": 3479,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000289986,
+        "input": 4953,
+        "output": 683,
+        "reasoningTokens": 182
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00001977,
+          "input": 385,
+          "output": 30,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000026694,
+          "input": 427,
+          "output": 73,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000047448,
+          "input": 844,
+          "output": 100,
+          "reasoningTokens": 30
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00011511,
+          "input": 1455,
+          "output": 450,
+          "reasoningTokens": 101
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000080964,
+          "input": 1842,
+          "output": 30,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000439638,
+      "elapsedMs": 5667,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000439638,
+        "input": 8099,
+        "output": 829,
+        "reasoningTokens": 297
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000036954,
+          "input": 477,
+          "output": 141,
+          "reasoningTokens": 76
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000058926,
+          "input": 983,
+          "output": 147,
+          "reasoningTokens": 101
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000134334,
+          "input": 1947,
+          "output": 438,
+          "reasoningTokens": 89
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000102828,
+          "input": 2334,
+          "output": 40,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000106596,
+          "input": 2358,
+          "output": 63,
+          "reasoningTokens": 6
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000235908,
+      "elapsedMs": 3838,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000235908,
+        "input": 4354,
+        "output": 442,
+        "reasoningTokens": 98
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000025284,
+          "input": 482,
+          "output": 42,
+          "reasoningTokens": 27
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000029808,
+          "input": 524,
+          "output": 65,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000070158,
+          "input": 959,
+          "output": 249,
+          "reasoningTokens": 49
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000053562,
+          "input": 1181,
+          "output": 33,
+          "reasoningTokens": 15
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000057096,
+          "input": 1208,
+          "output": 53,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.00021977999999999999,
+      "elapsedMs": 3022,
+      "turnsUsed": 4,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 2,
+      "totalReads": 4,
+      "grepCalls": 0,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00021977999999999999,
+        "input": 3770,
+        "output": 512,
+        "reasoningTokens": 209
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000037476,
+          "input": 478,
+          "output": 145,
+          "reasoningTokens": 86
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000069132,
+          "input": 846,
+          "output": 280,
+          "reasoningTokens": 101
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000054222,
+          "input": 1211,
+          "output": 28,
+          "reasoningTokens": 13
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00005895,
+          "input": 1235,
+          "output": 59,
+          "reasoningTokens": 9
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000344714,
+      "elapsedMs": 4645,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 1,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000344714,
+        "input": 7145,
+        "output": 806,
+        "reasoningTokens": 238
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.00003501,
+          "input": 485,
+          "output": 122,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000046326,
+          "input": 823,
+          "output": 98,
+          "reasoningTokens": 48
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000074814,
+          "input": 1487,
+          "output": 103,
+          "reasoningTokens": 33
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000137856,
+          "input": 1968,
+          "output": 460,
+          "reasoningTokens": 81
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000050708,
+          "input": 2382,
+          "output": 23,
+          "reasoningTokens": 7
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "P",
+      "usd": 0.000351264,
+      "elapsedMs": 4014,
+      "turnsUsed": 5,
+      "discoveryCalls": 1,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 10,
+      "grepCalls": 1,
+      "editsApplied": 3,
+      "failureKind": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000351264,
+        "input": 6132,
+        "output": 781,
+        "reasoningTokens": 231
+      },
+      "calls": [
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000029946,
+          "input": 473,
+          "output": 84,
+          "reasoningTokens": 70
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000041292,
+          "input": 586,
+          "output": 139,
+          "reasoningTokens": 70
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000055404,
+          "input": 1042,
+          "output": 97,
+          "reasoningTokens": 16
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000085224,
+          "input": 1892,
+          "output": 48,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "mistralai/mistral-5-nano",
+          "pin": "mistral/contributor",
+          "provider": "Mistral",
+          "usd": 0.000139398,
+          "input": 2139,
+          "output": 413,
+          "reasoningTokens": 64
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000215897,
+      "elapsedMs": 10140,
+      "turnsUsed": 5,
+      "discoveryCalls": 4,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 10,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000215897,
+        "input": 6766,
+        "output": 782,
+        "reasoningTokens": 454
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019082,
+          "input": 489,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000013165,
+          "input": 540,
+          "output": 66,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000366505,
+          "input": 1196,
+          "output": 85,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000059704,
+          "input": 1837,
+          "output": 242,
+          "reasoningTokens": 148
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000872955,
+          "input": 2704,
+          "output": 375,
+          "reasoningTokens": 295
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.0001284325,
+      "elapsedMs": 7576,
+      "turnsUsed": 5,
+      "discoveryCalls": 6,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001284325,
+        "input": 4483,
+        "output": 423,
+        "reasoningTokens": 82
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018697,
+          "input": 478,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000011094,
+          "input": 529,
+          "output": 54,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016316,
+          "input": 611,
+          "output": 86,
+          "reasoningTokens": 29
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000318475,
+          "input": 1112,
+          "output": 87,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000050478,
+          "input": 1753,
+          "output": 182,
+          "reasoningTokens": 53
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.0001705805,
+      "elapsedMs": 14482,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001705805,
+        "input": 5590,
+        "output": 493,
+        "reasoningTokens": 223
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019712,
+          "input": 507,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000181195,
+          "input": 558,
+          "output": 51,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000162425,
+          "input": 637,
+          "output": 79,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000051491,
+          "input": 1616,
+          "output": 86,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000650155,
+          "input": 2272,
+          "output": 263,
+          "reasoningTokens": 198
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.0001209505,
+      "elapsedMs": 8105,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001209505,
+        "input": 3830,
+        "output": 273,
+        "reasoningTokens": 56
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000015302,
+          "input": 381,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000013007,
+          "input": 432,
+          "output": 46,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019531,
+          "input": 506,
+          "output": 74,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000037107,
+          "input": 960,
+          "output": 86,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000360035,
+          "input": 1551,
+          "output": 53,
+          "reasoningTokens": 31
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.0001182005,
+      "elapsedMs": 7483,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 9,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001182005,
+        "input": 4805,
+        "output": 331,
+        "reasoningTokens": 73
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019537,
+          "input": 502,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000252815,
+          "input": 553,
+          "output": 149,
+          "reasoningTokens": 73
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00001969,
+          "input": 876,
+          "output": 44,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000149835,
+          "input": 1100,
+          "output": 31,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000387085,
+          "input": 1774,
+          "output": 93,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.000131115,
+      "elapsedMs": 13964,
+      "turnsUsed": 5,
+      "discoveryCalls": 6,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000131115,
+        "input": 4671,
+        "output": 380,
+        "reasoningTokens": 80
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019397,
+          "input": 498,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000015062,
+          "input": 549,
+          "output": 62,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000222135,
+          "input": 639,
+          "output": 121,
+          "reasoningTokens": 56
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000360915,
+          "input": 1172,
+          "output": 87,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000038351,
+          "input": 1813,
+          "output": 96,
+          "reasoningTokens": 24
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.0001153665,
+      "elapsedMs": 10612,
+      "turnsUsed": 5,
+      "discoveryCalls": 9,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001153665,
+        "input": 3735,
+        "output": 379,
+        "reasoningTokens": 47
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018592,
+          "input": 475,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000017983,
+          "input": 526,
+          "output": 58,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018564,
+          "input": 611,
+          "output": 102,
+          "reasoningTokens": 38
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000256335,
+          "input": 817,
+          "output": 101,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000034594,
+          "input": 1306,
+          "output": 104,
+          "reasoningTokens": 9
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.00013408,
+      "elapsedMs": 15537,
+      "turnsUsed": 5,
+      "discoveryCalls": 7,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 12,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00013408,
+        "input": 5073,
+        "output": 362,
+        "reasoningTokens": 0
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000022172,
+          "input": 497,
+          "output": 34,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000237615,
+          "input": 663,
+          "output": 65,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000021949,
+          "input": 788,
+          "output": 82,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000343065,
+          "input": 1358,
+          "output": 89,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000031891,
+          "input": 1767,
+          "output": 92,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.00008258899999999999,
+      "elapsedMs": 8540,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 2,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00008258899999999999,
+        "input": 3545,
+        "output": 132,
+        "reasoningTokens": 7
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018074,
+          "input": 404,
+          "output": 28,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000105085,
+          "input": 469,
+          "output": 19,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016816,
+          "input": 589,
+          "output": 34,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000022236,
+          "input": 1021,
+          "output": 26,
+          "reasoningTokens": 7
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000149545,
+          "input": 1062,
+          "output": 25,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.00017938,
+      "elapsedMs": 9612,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 9,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00017938,
+        "input": 5659,
+        "output": 630,
+        "reasoningTokens": 301
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018872,
+          "input": 483,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000133765,
+          "input": 534,
+          "output": 69,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000429735,
+          "input": 630,
+          "output": 271,
+          "reasoningTokens": 203
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000052358,
+          "input": 1694,
+          "output": 88,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000518,
+          "input": 2318,
+          "output": 188,
+          "reasoningTokens": 98
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000210254,
+      "elapsedMs": 10063,
+      "turnsUsed": 5,
+      "discoveryCalls": 7,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 9,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000210254,
+        "input": 6344,
+        "output": 908,
+        "reasoningTokens": 389
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018872,
+          "input": 483,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000028691,
+          "input": 534,
+          "output": 178,
+          "reasoningTokens": 103
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000042004,
+          "input": 1361,
+          "output": 82,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000783805,
+          "input": 1884,
+          "output": 409,
+          "reasoningTokens": 286
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000423065,
+          "input": 2082,
+          "output": 225,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.00012513500000000001,
+      "elapsedMs": 8427,
+      "turnsUsed": 5,
+      "discoveryCalls": 7,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00012513500000000001,
+        "input": 3986,
+        "output": 386,
+        "reasoningTokens": 36
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016352,
+          "input": 411,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000167265,
+          "input": 462,
+          "output": 65,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00002381,
+          "input": 556,
+          "output": 92,
+          "reasoningTokens": 21
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000314355,
+          "input": 1047,
+          "output": 85,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000036811,
+          "input": 1510,
+          "output": 130,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.000175106,
+      "elapsedMs": 10673,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000175106,
+        "input": 5525,
+        "output": 694,
+        "reasoningTokens": 310
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019152,
+          "input": 491,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000100035,
+          "input": 542,
+          "output": 43,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000038122,
+          "input": 1226,
+          "output": 88,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000217945,
+          "input": 1341,
+          "output": 111,
+          "reasoningTokens": 26
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000086034,
+          "input": 1925,
+          "output": 438,
+          "reasoningTokens": 284
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.00012944900000000001,
+      "elapsedMs": 8485,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00012944900000000001,
+        "input": 4340,
+        "output": 298,
+        "reasoningTokens": 39
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016352,
+          "input": 411,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000156025,
+          "input": 462,
+          "output": 57,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000022968,
+          "input": 548,
+          "output": 88,
+          "reasoningTokens": 25
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000410075,
+          "input": 1206,
+          "output": 83,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000033519,
+          "input": 1713,
+          "output": 56,
+          "reasoningTokens": 14
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.0000993705,
+      "elapsedMs": 9054,
+      "turnsUsed": 5,
+      "discoveryCalls": 6,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000993705,
+        "input": 3793,
+        "output": 327,
+        "reasoningTokens": 24
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019082,
+          "input": 489,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000127435,
+          "input": 540,
+          "output": 63,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000017648,
+          "input": 633,
+          "output": 90,
+          "reasoningTokens": 24
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000210985,
+          "input": 837,
+          "output": 79,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000287985,
+          "input": 1294,
+          "output": 81,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "distributed-lease-renewal-ttl-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.0001205615,
+      "elapsedMs": 9328,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 9,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001205615,
+        "input": 4518,
+        "output": 343,
+        "reasoningTokens": 37
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000015512,
+          "input": 387,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000010334,
+          "input": 438,
+          "output": 56,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000017243,
+          "input": 523,
+          "output": 84,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000417605,
+          "input": 1342,
+          "output": 85,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000035712,
+          "input": 1828,
+          "output": 104,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000064712,
+      "elapsedMs": 6876,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 3,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000064712,
+        "input": 2937,
+        "output": 202,
+        "reasoningTokens": 30
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016072,
+          "input": 403,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000076625,
+          "input": 454,
+          "output": 33,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000113065,
+          "input": 515,
+          "output": 59,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000125505,
+          "input": 668,
+          "output": 45,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000171205,
+          "input": 897,
+          "output": 51,
+          "reasoningTokens": 7
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hazmat-airfreight-lithium-cap-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.0002890495,
+      "elapsedMs": 12111,
+      "turnsUsed": 5,
+      "discoveryCalls": 6,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 12,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002890495,
+        "input": 8991,
+        "output": 1313,
+        "reasoningTokens": 856
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000434215,
+          "input": 506,
+          "output": 183,
+          "reasoningTokens": 120
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000050447,
+          "input": 1549,
+          "output": 80,
+          "reasoningTokens": 11
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00006195,
+          "input": 2068,
+          "output": 292,
+          "reasoningTokens": 179
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000237365,
+          "input": 2241,
+          "output": 99,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0001094945,
+          "input": 2627,
+          "output": 659,
+          "reasoningTokens": 546
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "P",
+      "usd": 0.000261575,
+      "elapsedMs": 14973,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 2,
+      "failureKind": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000261575,
+        "input": 6956,
+        "output": 1014,
+        "reasoningTokens": 530
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000022172,
+          "input": 497,
+          "output": 34,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000237265,
+          "input": 662,
+          "output": 65,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000057379,
+          "input": 1158,
+          "output": 242,
+          "reasoningTokens": 130
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000542925,
+          "input": 2158,
+          "output": 93,
+          "reasoningTokens": 29
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000104005,
+          "input": 2481,
+          "output": 580,
+          "reasoningTokens": 371
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.0001040615,
+      "elapsedMs": 8319,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001040615,
+        "input": 4437,
+        "output": 261,
+        "reasoningTokens": 35
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016247,
+          "input": 408,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000009102,
+          "input": 459,
+          "output": 42,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000013061,
+          "input": 529,
+          "output": 68,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000400785,
+          "input": 1310,
+          "output": 81,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000025573,
+          "input": 1731,
+          "output": 56,
+          "reasoningTokens": 12
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.0000967855,
+      "elapsedMs": 9207,
+      "turnsUsed": 5,
+      "discoveryCalls": 7,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 0,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000967855,
+        "input": 3690,
+        "output": 319,
+        "reasoningTokens": 26
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019467,
+          "input": 500,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000012145,
+          "input": 551,
+          "output": 56,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000017507,
+          "input": 637,
+          "output": 88,
+          "reasoningTokens": 26
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000200105,
+          "input": 830,
+          "output": 73,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000027656,
+          "input": 1172,
+          "output": 88,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "double-entry-fx-settlement-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000113629,
+      "elapsedMs": 13577,
+      "turnsUsed": 5,
+      "discoveryCalls": 7,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000113629,
+        "input": 3866,
+        "output": 334,
+        "reasoningTokens": 23
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019082,
+          "input": 489,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018754,
+          "input": 540,
+          "output": 60,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000174025,
+          "input": 630,
+          "output": 89,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000023804,
+          "input": 841,
+          "output": 82,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000345865,
+          "input": 1366,
+          "output": 89,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "jwt-audience-claim-rotation-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000261594,
+      "elapsedMs": 14362,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 15,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000261594,
+        "input": 7923,
+        "output": 1170,
+        "reasoningTokens": 825
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000402615,
+          "input": 496,
+          "output": 163,
+          "reasoningTokens": 117
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000040606,
+          "input": 1316,
+          "output": 68,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000040221,
+          "input": 1724,
+          "output": 162,
+          "reasoningTokens": 97
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000917035,
+          "input": 2025,
+          "output": 545,
+          "reasoningTokens": 454
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000048802,
+          "input": 2362,
+          "output": 232,
+          "reasoningTokens": 157
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.000094028,
+      "elapsedMs": 8713,
+      "turnsUsed": 5,
+      "discoveryCalls": 10,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 1,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000094028,
+        "input": 3788,
+        "output": 336,
+        "reasoningTokens": 69
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018382,
+          "input": 469,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000097955,
+          "input": 520,
+          "output": 47,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000020814,
+          "input": 595,
+          "output": 122,
+          "reasoningTokens": 69
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000266945,
+          "input": 1029,
+          "output": 71,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018342,
+          "input": 1175,
+          "output": 82,
+          "reasoningTokens": 0
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-hmac-replay-window-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.000154449,
+      "elapsedMs": 10243,
+      "turnsUsed": 5,
+      "discoveryCalls": 4,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 7,
+      "grepCalls": 1,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000154449,
+        "input": 5068,
+        "output": 554,
+        "reasoningTokens": 277
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018522,
+          "input": 473,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000010357,
+          "input": 524,
+          "output": 50,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018249,
+          "input": 602,
+          "output": 102,
+          "reasoningTokens": 46
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000044971,
+          "input": 1499,
+          "output": 84,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00006235,
+          "input": 1970,
+          "output": 304,
+          "reasoningTokens": 231
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-med-failover-preference-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000099097,
+      "elapsedMs": 6824,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000099097,
+        "input": 3755,
+        "output": 304,
+        "reasoningTokens": 47
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000015932,
+          "input": 399,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000010473,
+          "input": 450,
+          "output": 54,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000144655,
+          "input": 533,
+          "output": 77,
+          "reasoningTokens": 17
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000026744,
+          "input": 925,
+          "output": 82,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000314825,
+          "input": 1448,
+          "output": 77,
+          "reasoningTokens": 30
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "tiered-seat-proration-credit-topology",
+      "arm": "char-matched-flat-filelist",
+      "mark": "F",
+      "usd": 0.0001518105,
+      "elapsedMs": 8863,
+      "turnsUsed": 5,
+      "discoveryCalls": 5,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001518105,
+        "input": 4594,
+        "output": 577,
+        "reasoningTokens": 273
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018942,
+          "input": 485,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000011339,
+          "input": 536,
+          "output": 54,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000222865,
+          "input": 617,
+          "output": 127,
+          "reasoningTokens": 72
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000341565,
+          "input": 1186,
+          "output": 85,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000650865,
+          "input": 1770,
+          "output": 297,
+          "reasoningTokens": 201
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "incident-p1-escalation-sla-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.000111857,
+      "elapsedMs": 8777,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 6,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000111857,
+        "input": 4229,
+        "output": 292,
+        "reasoningTokens": 43
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016632,
+          "input": 419,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000110325,
+          "input": 470,
+          "output": 53,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000017977,
+          "input": 552,
+          "output": 82,
+          "reasoningTokens": 23
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000032241,
+          "input": 1066,
+          "output": 86,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000339745,
+          "input": 1722,
+          "output": 57,
+          "reasoningTokens": 20
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "merchant-instant-payout-ceiling-topology",
+      "arm": "stock-env-fact-sheet",
+      "mark": "F",
+      "usd": 0.0000953335,
+      "elapsedMs": 7946,
+      "turnsUsed": 5,
+      "discoveryCalls": 3,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 5,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000953335,
+        "input": 3537,
+        "output": 301,
+        "reasoningTokens": 37
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000016072,
+          "input": 403,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000011175,
+          "input": 454,
+          "output": 58,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.00001601,
+          "input": 541,
+          "output": 86,
+          "reasoningTokens": 22
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000232805,
+          "input": 814,
+          "output": 85,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000028796,
+          "input": 1325,
+          "output": 58,
+          "reasoningTokens": 15
+        }
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "tenant-rate-burst-quota-topology",
+      "arm": "lynch-hub-topology-sheet",
+      "mark": "F",
+      "usd": 0.000142601,
+      "elapsedMs": 9416,
+      "turnsUsed": 5,
+      "discoveryCalls": 2,
+      "hubReadsOnTurn1": 0,
+      "totalReads": 8,
+      "grepCalls": 2,
+      "editsApplied": 0,
+      "failureKind": "missed_primary_hub_contract",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000142601,
+        "input": 4907,
+        "output": 464,
+        "reasoningTokens": 156
+      },
+      "calls": [
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000019537,
+          "input": 502,
+          "output": 14,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000011653,
+          "input": 553,
+          "output": 52,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.000018491,
+          "input": 633,
+          "output": 96,
+          "reasoningTokens": 41
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000377615,
+          "input": 1289,
+          "output": 85,
+          "reasoningTokens": 0
+        },
+        {
+          "model": "tencent/hy4.1-flash",
+          "pin": "tencent/fp8",
+          "provider": "Tencent",
+          "usd": 0.0000551585,
+          "input": 1930,
+          "output": 217,
+          "reasoningTokens": 115
+        }
+      ]
+    }
+  ]
+}
