@@ -1,0 +1,50 @@
+{
+  "id": "multifile-goodenough-exception-contract-radar",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software Engineering & Behavioral Subtyping Exception Contracts (Goodenough 1975 CACM; Liskov & Wing 1994 ACM TOPLAS)",
+  "mechanism": "When a post-edit tool_result alters an exported function's thrown domain error class/code discriminant or converts a nullable/boolean failure return (return null/false) into throwing an exception—while keeping export signature, non-error return shape, and sync/async color identical—resolving transitive direct and barrel-aliased callers in <2ms ($0-LLM) and slicing stale instanceof/.code catch filters and un-try/catched nullable call sites prevents green-unit-test tunnel vision.",
+  "hypothesis": "Appending a $0-LLM (<2ms) Goodenough exception-boundary caller slice on post-edit exception-contract transitions increases multi-file migration passes and eliminates stale catch/uncaught-throw caller failures compared to both stock post-edit hooks and a matched-trigger exception prose reminder.",
+  "trigger": "Deterministic $0-LLM (<2ms) post-edit/write onToolResult check (src/adapters/pi/pi-hooks.mjs:1560-1615) firing ONLY when an exported function changes thrown domain error classes/codes or transitions from return null/false to throw while >=1 untouched direct or barrel-aliased caller retains stale instanceof/.code catch checks or un-try/catched call sites.",
+  "arms": {
+    "stock-edit-hook": "Baseline post-edit tool_result (where signature, return-object width, and sync->async guards stay silent because signature, valid return shape, and sync color are unchanged).",
+    "matched-trigger-exception-prose-reminder": "Matched-trigger $0-LLM active control firing on the exact same exception-contract transition trigger with a 1-sentence [Modulator] reminder naming the edited symbol and changed throw contract and advising a repository caller & try/catch audit.",
+    "goodenough-exception-boundary-slice": "Appends <=10 lines of transitive barrel-resolved stale catch (instanceof/.code) filters and un-try/catched nullable caller sites (path:line: snippet) on the exact same trigger, excluding already-safe sibling callers."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "goodenough-exception-boundary-slice"
+  ],
+  "tasks": [
+    "tenant-rate-limit-error-code-migration",
+    "inventory-stockout-error-code-migration",
+    "webhook-hmac-signature-error-migration",
+    "schema-payload-validation-error-migration",
+    "kms-key-rotation-expired-error-migration",
+    "auth-session-token-nullable-to-throw",
+    "tenant-domain-routing-nullable-to-throw",
+    "coupon-redemption-code-nullable-to-throw",
+    "dns-srv-upstream-endpoint-nullable-to-throw",
+    "license-seat-claim-boolean-to-throw"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 26202,
+  "settings": "Pinned OpenRouter (allow_fallbacks: false) via pareto-inference/fp8, mistral/contributor, and tencent/fp8; effort=low, temperature=0.2, maxTokens=24000, multi-turn tool loop (<=6 turns, up to 4 batched JSON tool calls/turn) over 13-file ESM workspaces.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "src/adapters/pi/pi-hooks.mjs (onToolResult post-edit/write !isError note pipeline alongside buildUnreadCoherenceNote & resolveCodegenProvenance at lines 1560-1615) and src/detectors/universal-build.mjs.",
+  "outcome": "Binary pass (P) requiring 0 protected test modifications, 100% passing producer + happy-path unit suites, and 100% passing hidden downstream exception/catch boundary oracle; cutoffs (C) and invalid final turns without edits (I) count as non-passes.",
+  "decision": "Advance per model if criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxExtraUsdPerAttempt<=0.008, maxExtraMeanMs<=35000) are satisfied and primary[1] is not dominated by matched-trigger-exception-prose-reminder; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file Node ESM repositories (5 error-class/.code migrations + 5 nullable/boolean-to-throw transitions) with direct and 1-hop aliased barrel imports under a 6-turn cap."
+}
