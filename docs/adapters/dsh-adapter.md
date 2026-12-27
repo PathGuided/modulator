@@ -1,12 +1,38 @@
 # DeepSeek Harness (`dsh`) Adapter
 
-The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs)) integrates Modulator with `@deepseek-ai/dsh@0.3.0-rc.4` in headless mode through a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)).
+The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index.mjs)) integrates Modulator with `@deepseek-ai/dsh@0.4.0-rc.1`, in the headless and web profiles, through a zero-dependency Cordis plugin ([`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs)).
 
-## Capability manifest and fail-closed activation
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/modulator-spec <goal>` | Gives the agent the instructions to write a spec |
+| `/modulator-build <spec.md>` | Turns on the `build` role for this session, and gives the agent the instructions to build the spec. The reviews of the build get the spec |
+| `/modulator-review <spec.md or change>` | Gives the agent the instructions to review a change |
+
+In the web profile, choose a command from the `/` menu. In headless mode, start the task with it: `dsh --profile headless "/modulator-build docs/spec.md"`.
+
+The build starts at the command. Edits from before it open no finish check, and its review leaves them out. If Git cannot separate them, there is no review, and a warning says so. A session without a command works as before. `mode: silent` and `mode: off` win over the command.
+
+## Lines about what Modulator does
+
+Modulator shows one short line each time it acts:
+
+```text
+Modulator · on. Start with /modulator-spec <goal>
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+In the web profile, the last three lines are above the message box. For this, `dsh` needs Modulator as a plugin package, because it does not load the browser part of a plugin from `--patch`. No package is published yet. Without an open page, and in headless mode, the lines go to `stderr`. They are not messages of the session, so the model does not get them. Only the owner of the web host sees them, not a guest of a shared session.
+
+`silent` mode shows no lines. `modulator config set notices off` hides them in every session, and `MODULATOR_NOTICES=off` in one. Warnings always go to `stderr`.
+
+## Capability manifest and activation
 
 `buildDshAdapterCapabilities()` declares the four capabilities verified by the [headless runtime probes](./dsh-probe-results.md) and `isolated_review`, which the plugin adds. It keeps the two unsupported capabilities strictly `false`:
 
-| Flag | Value | `dsh` 0.3.0-rc.4 headless mechanism |
+| Flag | Value | `dsh` 0.4.0-rc.1 mechanism |
 | --- | --- | --- |
 | `tell` | `true` | Stable start prefix via `ctx.systemPrompt.section({ interpolate: false })`; turn-tail `additionalContexts` with producer-owned `source.kind` (`modulator`) on allowed calls and tool results (including `isError: true`) |
 | `change_input` | `false` | Excluded upstream: `dsh` logs and freezes tool arguments before `tools/pre-execute` |
@@ -16,10 +42,10 @@ The DeepSeek Harness adapter ([`src/adapters/dsh/`](../../src/adapters/dsh/index
 | `isolated_review` | `true` | `agent/turn-stopping` waits for a second `dsh --profile headless` process that reviews a copy of the project outside the checkout. See [Self-review of a build](#self-review-of-a-build) |
 | `cancel_observation` | `false` | Standalone plugin receives identical `aborted/disposed` events for `SIGINT` (`exit 130`) and `SIGTERM` (`exit 0`) |
 
-Activation fails closed if a rule you asked for requires an unsupported capability:
+Activation fails if a rule you asked for requires an unsupported capability:
 
 - Any other pack containing a `change_input` rule (such as one using `widen_small_read`) fails activation. The exceptions are the bundled `limit-root-search-time`, `limit-test-time` and `limit-command-time`, including team overrides of them: the plugin turns them off, because `dsh` already limits foreground `bash` commands to 120 seconds by default.
-- Because Cordis catches synchronous throws inside `apply()` and continues booting, [`src/adapters/dsh/plugin.mjs`](../../src/adapters/dsh/plugin.mjs) writes the rejection to `stderr` and installs fail-closed barriers on `agent/created`, `agent/pre-step`, and `ctx.tools.guard()` so the session halts before any model request is sent.
+- A problem in Modulator does not end your session. If it cannot start, for example because of this or a wrong setting, a warning names the reason and the session continues without its checks. If a hook fails later, a warning says so once and `dsh` continues without that step.
 
 ## Compatible subset and configuration
 
@@ -43,6 +69,10 @@ MODULATOR_MODE=active \
 MODULATOR_STACK=typescript-node \
 dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the change"
 ```
+
+### Settings form
+
+The web profile has a form for the plugin package: open **Plugins**, then **Modulator**. It sets `mode`, `role`, `review_model`, `second_look` and `disabled_rules`. `dsh` saves them in `cordis.patch.yml` of the web profile. A change applies to new sessions and to a session without a message. A value in the form wins over the environment variable. An empty field makes no choice.
 
 ### Environment variables and YAML config
 
@@ -73,11 +103,11 @@ Set `review_model`, `second_look`, `witness`, `witness_host`, `spec` and `bin` i
 }
 ```
 
-An invalid explicit mode or role stops activation. In a Git subdirectory, the plugin uses the checkout root for pack discovery, approvals and storage boundaries. A blocked downstream result is never transformed or copied into observations. Only a completed `turn/end` confirms an accepted finish.
+An invalid explicit mode or role stops activation, not the session. In a Git subdirectory, the plugin uses the checkout root for pack discovery, approvals and storage boundaries. A blocked downstream result is never transformed or copied into observations. Only a completed `turn/end` confirms an accepted finish.
 
 Programmatic callers can inspect events via `onEvent`. Setting `captureEvents: true` also keeps a debug copy until disposal. Tool inputs and outputs can contain private data, so capture is off by default.
 
-The plugin does not ask the model to continue a reply that was cut off at the output limit, as Modulator does in Pi. `dsh` 0.3.0-rc.4 ends such a turn as `max-tokens` with exit code 1, even if a later reply completes the work.
+The plugin does not ask the model to continue a reply that was cut off at the output limit, as Modulator does in Pi. `dsh` 0.4.0-rc.1 ends such a turn as `max-tokens` with exit code 1, even if a later reply completes the work.
 
 ### Self-review of a build
 
@@ -94,12 +124,12 @@ What a review can and cannot do:
 - It works in the copy, which is deleted afterwards, also after an error or a cancellation. The plugin writes nothing to your checkout.
 - It runs with the `read-only` permission preset and never asks for approval. This preset limits writes, not what the process can read.
 - It cannot start another review. Its role is always `review`, even if your overlay sets `role: build`.
-- It loads the same `--patch` overlays as the build, so it can use the same providers.
+- It runs in the headless profile. It gets the `--patch` overlays of the build and the providers that you added on the Models page of the web profile. It does not get a provider that another plugin of the web profile adds. For those, install that plugin in the headless profile too.
 - Only the main agent is reviewed. The work of its subagents is part of that review.
 - `dsh` reports no prices, so a spending limit does not count reviews.
 - The review settings are ignored in a project's `.env` file. `dsh` itself refuses `DSH_*` names there.
 
-To turn reviews off, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`.
+The line of the build command says that your provider bills the review and how to skip it. If the role comes from a setting, a line says so once, when the first review starts. To turn reviews off, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`, or add `fresh-self-review` to **Rules to turn off** in the [settings form](#settings-form).
 
 ### Second look
 
@@ -154,7 +184,7 @@ Any other answer supplies no verdict: prose, JSON with text around it, invalid J
 
 ### Unresolved checks
 
-[Refusals are limited](../../packs/README.md#unresolved-checks-and-self-review), so a turn can complete while a finish check is still open. The plugin then writes one "Incomplete verification" warning to `stderr`, with the open checks and the limit that stopped the refusals. The warning does not reach the model or start another step, and `--json` output on `stdout` is unchanged. The exit code is also unchanged: a completed turn exits with 0.
+[Refusals are limited](../../packs/README.md#unresolved-checks-and-self-review), so a turn can complete while a finish check is still open. The plugin then writes one "Incomplete verification" warning to `stderr`, with the open checks and the limit that stopped the refusals. In the web profile, it is also above the message box. The warning does not reach the model or start another step, and `--json` output on `stdout` is unchanged. The exit code is also unchanged: a completed turn exits with 0.
 
 The plugin writes the warning when the host logs `turn/end` with the reason `completed`, because another plugin can still continue the turn before that. There is no warning in these cases:
 
@@ -173,7 +203,7 @@ There are limits:
 - If a subagent ends after its parent and the host does not start another turn of the parent, nobody is told about the open checks.
 - Subagents that run in another process, such as Codex, are not visible to the plugin.
 
-`dsh` 0.3.0-rc.4 has no service that lets a plugin show a notice to the user. In the web profile, the warning therefore appears in the terminal that runs `dsh`, not in the browser. This release includes no terminal UI. If an installed one has the terminal in raw mode, the plugin sends the warning to the host's logger instead, so that it does not write over the screen. The host does not print that log by itself.
+If a terminal UI has the terminal in raw mode, the plugin sends warnings to the host's logger instead, so that it does not write over the screen. The host does not print that log by itself.
 
 ## Repository trust and local records
 
@@ -202,7 +232,7 @@ Run from the repository root with Node.js 22.19 or later:
 # Offline unit and Cordis-mock tests (included in npm test)
 node --test test/dsh-adapter.test.mjs test/dsh-review.test.mjs
 
-# Live $0-API-cost end-to-end test using a disposable @deepseek-ai/dsh@0.3.0-rc.4 install
+# Live $0-API-cost end-to-end test using a disposable @deepseek-ai/dsh@0.4.0-rc.1 install
 # and a local 127.0.0.1 mock OpenAI SSE server
 DSH_LIVE_ADAPTER=1 node --test test/dsh-adapter.test.mjs
 
@@ -212,6 +242,6 @@ DSH_LIVE_ADAPTER=1 DSH_LIVE_DIR="$DSH_PROBE_DIR" node --test test/dsh-adapter.te
 
 ## Known limits
 
-- **Verified surface:** Headless `dsh --profile headless` with native tools on `@deepseek-ai/dsh@0.3.0-rc.4`. Interactive TUI, Web, SDK, and programmatic tool calling (`tool-registry-ptc`) remain unverified.
+- **Verified surface:** The headless and web profiles with native tools on `@deepseek-ai/dsh@0.4.0-rc.1`. Earlier versions are not tested. The desktop app, a terminal UI, SDK, and programmatic tool calling (`tool-registry-ptc`) remain unverified.
 - **Unsupported capabilities:** `change_input` and `cancel_observation` remain `false`. External supervisors that enforce run deadlines must track their own timeout state and require a `final` JSON event with `reason.kind === "completed"` rather than relying on process exit code `0` after `SIGTERM`.
-- **Developer preview:** `@deepseek-ai/dsh@0.3.0-rc.4` is a release candidate that declares `engines.node: "^24.22.3 || >=26.13.1"`. Keep the flat root package layout without adding `@deepseek-ai/dsh` to repository dependencies.
+- **Developer preview:** `@deepseek-ai/dsh@0.4.0-rc.1` is a release candidate that declares `engines.node: "^24.22.3 || >=26.13.1"`. Keep the flat root package layout without adding `@deepseek-ai/dsh` to repository dependencies.

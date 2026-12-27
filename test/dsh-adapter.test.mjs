@@ -223,8 +223,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       /change_input/,
     );
 
-    // Cordis `apply()` installs fail-closed barriers on agent/created, agent/pre-step, and tools.guard
-    // so Cordis cannot swallow plugin throws and silently continue unprotected.
+    // In the host, the user's session continues without Modulator, and the user is told why.
     const cordisBarrier = createCordisMock({ cwd: ws.repoDir });
     const barrierRes = applyCordisPlugin(cordisBarrier.ctx, {
       cwd: ws.repoDir,
@@ -235,15 +234,14 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     });
     assert.equal(barrierRes.ok, false);
     const barrierAgent = cordisBarrier.makeAgent('sess-barrier');
-    await assert.rejects(
-      () => cordisBarrier.emitSerial('agent/created', { agent: barrierAgent }),
-      /change_input/,
-    );
-    const preStepDecision = await cordisBarrier.preStep(barrierAgent);
-    assert.equal(preStepDecision.kind, 'reject');
-    assert.match(preStepDecision.reason, /change_input/);
-    assert.equal(cordisBarrier.guards.length, 1);
-    assert.match(cordisBarrier.guards[0]({ name: 'read', arguments: {} }), /change_input/);
+    const stderr = t.mock.method(process.stderr, 'write', () => true);
+    await cordisBarrier.emitSerial('agent/created', { agent: barrierAgent });
+    assert.equal((await cordisBarrier.preStep(barrierAgent)).kind, 'continue');
+    assert.equal(cordisBarrier.guards[0]({ name: 'read', arguments: {}, agent: barrierAgent }), undefined);
+    const told = stderr.mock.calls.map(({ arguments: [text] }) => text);
+    stderr.mock.restore();
+    assert.equal(told.length, 1);
+    assert.match(told[0], /change_input/);
 
     // 2. Any rule requiring `change_input` fails activation cleanly.
     const inputTransformPack = makePack('input-change-test', 'stack', [WIDEN_READ_RULE]);
@@ -316,7 +314,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     activated.dispose();
   });
 
-  it('installs barriers on invalid settings and rejects in-checkout stores from a nested directory', async (t) => {
+  it('continues a session with invalid settings, and rejects in-checkout stores from a nested directory', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
     const cwd = join(ws.repoDir, 'src');
@@ -324,8 +322,8 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd });
     const failed = applyCordisPlugin(cordis.ctx, { ...options, mode: 'silnet' });
     assert.equal(failed.ok, false);
-    assert.equal((await cordis.preStep(cordis.makeAgent('bad-config'))).kind, 'reject');
-    assert.match(cordis.guards[0]({}), /DSH_MODULATOR_MODE/);
+    assert.match(failed.errors.join(), /DSH_MODULATOR_MODE/);
+    assert.equal((await cordis.preStep(cordis.makeAgent('bad-config'))).kind, 'continue');
     assert.throws(() => resolveDshPluginConfig({ role: 'bulid' }, {}), /DSH_MODULATOR_ROLE/);
     for (const key of ['recordsDir', 'trustStorePath', 'scratchDir']) {
       assert.throws(() => attachDshModulator(createCordisMock({ cwd }).ctx, {
@@ -356,7 +354,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       assert.equal((await run('allowed', 'bash', { command: 'git diff' })).executed, true);
       assert.equal((await run('refused', 'glob', { pattern: '*', path: '/' })).executed, false);
     }
-    const warnings = stderr.mock.calls.map(({ arguments: [text] }) => text);
+    const warnings = stderr.mock.calls.map(({ arguments: [text] }) => text).filter((text) => !text.startsWith('Modulator · '));
     assert.equal(warnings.length, 1, warnings.join(''));
     assert.ok(warnings[0].includes(`records are not being saved in ${recordsDir} (`), warnings[0]);
 
@@ -1317,7 +1315,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       cordis.ctx.logger = { warn: (...args) => logged.push(args.join(' ')) };
       const handle = attachDshModulator(cordis.ctx, {
         cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', stacks: ['typescript-node'],
-        disabledRules: WITHOUT_REVIEW, env: {}, ...options,
+        disabledRules: WITHOUT_REVIEW, env: { MODULATOR_NOTICES: 'off' }, ...options, // `printed` holds only warnings.
       });
       t.after(() => handle.dispose());
       const printed = [];
@@ -2200,7 +2198,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Opt-in live $0-API-cost end-to-end test against real `@deepseek-ai/dsh@0.3.0-rc.4`
+// Opt-in live $0-API-cost end-to-end test against real `@deepseek-ai/dsh@0.4.0-rc.1`
 // Run with: DSH_LIVE_ADAPTER=1 node --test test/dsh-adapter.test.mjs
 // Optional: DSH_LIVE_DIR=/path/to/disposable/dsh-install to skip npm install
 // ---------------------------------------------------------------------------
@@ -2300,12 +2298,12 @@ test(
     }).trim(), PINNED_DSH_VERSION);
 
     // ------------------------------------------------------------------
-    // Case 1: Fail-closed activation when an approved team pack asks for `change_input`
+    // Case 1: An approved team pack asks for `change_input`. The session runs without Modulator and says so.
     // ------------------------------------------------------------------
     {
       const ws = makeTempWorkspace('dsh-live-failclosed-');
       t.after(() => ws.cleanup());
-      const mock = await createMockOpenAiServer(({ res }) => writeSseTextResponse(res, 'should not run'));
+      const mock = await createMockOpenAiServer(({ res }) => writeSseTextResponse(res, 'done'));
       t.after(() => mock.close());
 
       const patchPath = join(ws.outer, 'patch.yml');
@@ -2331,12 +2329,12 @@ test(
         cwd: ws.repoDir,
         env,
         patchPath,
-        prompt: 'Should fail closed before model calls',
+        prompt: 'Should run without Modulator',
       });
       assert.equal(proc.timedOut, false);
-      assert.notEqual(proc.code, 0, `Expected fail-closed non-zero exit, got 0. stdout=${proc.stdout}`);
-      assert.match(proc.stdout + proc.stderr, /change_input/);
-      assert.equal(mock.requests.length, 0, 'Fail-closed activation must happen before any model request');
+      assert.equal(proc.code, 0, proc.stderr);
+      assert.match(proc.stderr, /without its checks: .*change_input/);
+      assert.ok(mock.requests.length > 0);
     }
 
     // ------------------------------------------------------------------

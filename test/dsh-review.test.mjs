@@ -99,6 +99,7 @@ function start(t, { replies = [], options = {}, env = {}, projectEnv = null, ser
   const deliveries = [];
   const launch = {
     ...process.env, PATH: join(outer, 'path') + delimiter + process.env.PATH, FAKE_DSH_DIR: fake, DSH_MODULATOR_BIN: bin,
+    MODULATOR_NOTICES: 'off', // `warnings` holds only warnings.
     ...(userConfig ? { MODULATOR_USER_CONFIG: userConfigPath } : {}), ...env,
   };
   if (projectEnv) {
@@ -214,6 +215,35 @@ describe('dsh isolated review', () => {
     run.git('commit', '-qam', 'change');
     assert.equal(await stop(), undefined);
     assert.match(run.calls()[0].diff, /-limit 5\n\+limit 10/);
+  });
+
+  it('reviews what a build command changed, without the edits from before it', async t => {
+    const run = start(t, { replies: [NEEDS_FIX], options: { role: 'chat' } });
+    const { step, stop } = run.session();
+    await step(userMessage('Add a note'));
+    writeFileSync(join(run.repo, 'earlier.txt'), 'earlier\n');
+    writeFileSync(join(run.repo, 'spec.md'), 'The limit is 10.\n');
+    assert.equal(await stop(), undefined);
+    await step(userMessage('/modulator-build spec.md'));
+    assert.equal(await stop(), undefined, 'the build did not change anything yet');
+    run.edit('limit 11\n');
+    assert.match(await stop(), /The limit must be 10/);
+    const [call] = run.calls();
+    assert.match(call.diff, /\+limit 11/);
+    assert.doesNotMatch(call.diff, /earlier/);
+    assert.match(call.input, /The limit is 10\./);
+    assert.deepEqual(run.warnings, []);
+  });
+
+  it('gives the review the providers of the profile of the build', async t => {
+    const config = { providers: { mine: { baseURL: 'http://127.0.0.1:1' } } };
+    const rows = [{ id: 'llm-pi-ai', config }, { id: 'web-only', config: {} }];
+    const run = start(t, { replies: [PASS], services: { loader: { entries: () => rows.map(options => ({ options })) } } });
+    run.edit('limit 10\n');
+    await run.session().stop();
+    const { patch } = run.calls()[0];
+    assert.deepEqual(patch.find(({ id }) => id === 'llm-pi-ai'), rows[0]);
+    assert.equal(patch.some(({ id }) => id === 'web-only'), false);
   });
 
   for (const [name, options, env] of [

@@ -184,7 +184,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | Coding agent | Checked version | Where it runs | Reminders | Refuses calls | Holds a finish | Shortens long output | Reviews a build | Second look and witness check | Universal rules on, of 23 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Pi](docs/adapters/pi-adapter.md) | `>= 1.9` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
-| [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) | `0.3.0-rc.4` | Headless | Yes | Yes | Yes | Yes | Yes | Yes | 18 |
+| [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) | `0.4.0-rc.1` | Headless, web | Yes | Yes | Yes | Yes | Yes | Yes | 18 |
 | [Hermes Agent](docs/adapters/hermes-adapter.md) | `1.1.1` | Local plugin | Yes | Yes | After edits | Yes | Yes | No | 18 |
 | [OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x) | `2.6.7` | Terminal UI and `opencode run` | Yes | Yes | Yes | Yes | No | No | 17 |
 | [Claude Code](docs/adapters/claude-code-adapter.md) | `2.1.358` | Hooks | Yes | Yes | Yes | Built in | With a reviewer you choose | Yes | 14, or 15 with a reviewer |

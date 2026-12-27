@@ -85,7 +85,7 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
 
 /**
  * Give `input` to one headless `dsh` run. Resolves to `{ text, usage }` for a completed run and to
- * `{ error, usage }` for any other. `host` is `{ bin, env, overlays, stateDir, dshHome }`.
+ * `{ error, usage }` for any other. `host` is `{ bin, env, overlays, providers, stateDir, dshHome }`.
  * With `writableDir`, the run may write there and in its workspace. Otherwise it may not write.
  */
 export function runDsh({ host, input, workspacePath, containerPath, selection, mode, signal, writableDir = null }) {
@@ -93,6 +93,7 @@ export function runDsh({ host, input, workspacePath, containerPath, selection, m
   const patchPath = join(containerPath, 'review-patch.yml');
   writeFileSync(patchPath, JSON.stringify([
     { id: 'session-title-llm', disabled: true }, // Would send the prompt once more, for a title.
+    ...(host.providers ?? []),
     ...(selection ? [{ id: 'agent-default-model', config: selection }] : []),
   ]), { mode: 0o600 });
   const args = [
@@ -323,7 +324,7 @@ function readChange(workspacePath) {
  * Resolves to `{ message }` for the builder, or to `{ skipped }` with the reason. Never throws.
  */
 export async function runDshSecondLook({
-  host, selection, spec = null, requests = [], cwd, scratchDir, sessionId, baseSha = null, timeoutMs, signal = null,
+  host, selection, spec = null, requests = [], cwd, scratchDir, sessionId, baseSha = null, baseline = null, timeoutMs, signal = null,
 }) {
   let workspace;
   try {
@@ -331,7 +332,7 @@ export async function runDshSecondLook({
     if (!task) return { skipped: 'there is no spec and no message of the user to compare the change with' };
     if (!selection) return { skipped: 'its model must have the form provider/model' };
     if (!(timeoutMs > 0)) return { skipped: 'the time limit for this task was reached' };
-    workspace = createIsolatedWorkspace({ cwd, scratchDir, sessionId: `${sessionId}-second-look`, baseSha });
+    workspace = createIsolatedWorkspace({ cwd, scratchDir, sessionId: `${sessionId}-second-look`, baseSha, baseline });
     if (workspace.kind !== 'git_worktree') return { skipped: 'the project has no commit to compare the change with' };
     const diff = readChange(workspace.workspacePath);
     if (!diff.trim()) return { skipped: 'there is no change to look at' };
