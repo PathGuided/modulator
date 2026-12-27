@@ -1,0 +1,50 @@
+{
+  "id": "multifile-ochiai-diff-hunk-test-triage",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Spectrum-Based Fault Localization & Change-Impact Regression Attribution",
+  "source": "Jones & Harrold (2005, ASE, Tarantula/Ochiai spectrum fault localization) and Ren et al. (2004, OOPSLA, Chianti change-impact regression attribution)",
+  "mechanism": "$0-LLM deterministic failing-test stdout transform for src/transforms/compact-output.mjs & src/detectors/universal-build.mjs that partitions failing checks via collectTestChecks session pass history into [NEW REGRESSIONS] vs [OPEN TARGET FAILURES], intersects failing stack frames against git-diff HEAD modified hunks using Ochiai convergence, collapses duplicate regression cascades onto their highest-Ochiai modified hunk, and renders open target failures within the same 32-line budget",
+  "hypothesis": "Partitioning newly regressed tests from open target failures and collapsing regression cascades onto their highest-Ochiai git-diff modified hunk surfaces both the root regression hunk and open feature failure on Turn 1 within 32 lines, significantly lifting 13-file repair pass rates over shipped compactOutput and failures-only log stripping.",
+  "trigger": "A test-runner shell command exits non-zero with verbose failing output exceeding max_lines (32 lines) while git diff HEAD contains modified hunks and collectTestChecks records prior passing test cases.",
+  "settings": "temperature=0.2, max_tokens=16384, effort=low across all 3 lower-cost pinned OpenRouter build endpoints, <=5 tool turns (up to 4 batched actions/turn), max_lines=32 output compaction budget, 1500ms VM timeout.",
+  "outcome": "Full 13-file repository behavioral verification: 0 test tampering, 12/12 multi-suite TAP tests passing (10 regressions cleared + 1 open target solved + 1 baseline feature test), plus post-suite contract oracle preserving the newly added helper option.",
+  "decision": "Advance per model if validNetGains >= 2, validGains >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms vs stock-compact-test-stdout, and non-inferior pass count vs failures-only-log-strip; retire if losses > 1 or losses > validGains; otherwise hold.",
+  "limits": "Pure value-mismatch assertion failures that return wrong scalars without throwing inside the modified helper do not include src/ helper frames in V8 Error.stack unless paired with lightweight import-cone or coverage tracing.",
+  "arms": {
+    "stock-compact-test-stdout": "Shipped src/transforms/compact-output.mjs compaction (max_lines=32) on verbose multi-suite TAP test runner stdout",
+    "failures-only-log-strip": "Active $0-LLM log-stripping control removing [PASS]/ok banners, [INFO] logs, and internal frames while keeping failing test blocks in alphabetical suite order (max_lines=32)",
+    "ochiai-diff-hunk-test-triage": "$0-LLM deterministic host transform partitioning failing checks via session check history into [NEW REGRESSIONS] vs [OPEN TARGET FAILURES], intersecting failing workspace stack frames against git-diff HEAD modified hunks via Ochiai convergence, collapsing duplicate regression cascades onto their highest-Ochiai modified hunk, and surfacing open target failures within the same 32-line budget"
+  },
+  "primary": [
+    "stock-compact-test-stdout",
+    "ochiai-diff-hunk-test-triage"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "freight-tariff-hazmat-regression-triage",
+    "quota-window-slot-burst-exemption-triage",
+    "sku-barcode-coldchain-shelf-life-triage",
+    "billing-proration-day-fraction-grace-triage",
+    "log-redactor-mask-severity-escalation-triage",
+    "search-tokenizer-locale-stopword-penalty-triage",
+    "webhook-backoff-jitter-cooldown-multiplier-triage",
+    "metric-label-normalizer-cardinality-shedder-triage",
+    "geo-coordinate-precision-surge-multiplier-triage",
+    "flag-hash-bucket-staged-canary-holdback-triage"
+  ],
+  "repeats": 1,
+  "seed": 2026122719,
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}

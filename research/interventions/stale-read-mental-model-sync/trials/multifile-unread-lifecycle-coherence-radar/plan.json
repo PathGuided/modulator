@@ -1,0 +1,50 @@
+{
+  "id": "multifile-unread-lifecycle-coherence-radar",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Directory-Based Cache Coherence & Intra-Module State-Field Program Slicing",
+  "source": "Lucien M. Censier & Paul Feautrier (1978, IEEE Trans. Computers, directory-based cache coherence / MESI invalidation) and Horwitz, Reps & Binkley (1990, ACM TOPLAS, program slicing)",
+  "mechanism": "$0-LLM deterministic post-edit read-window & state-field coherence radar for src/adapters/pi/pi-hooks.mjs & src/detectors/universal-build.mjs: tracks read_file (path, offset, limit) line intervals per session; when an edit_file modifies or introduces this.<field> state properties while >=35% of the edited file remains unread and unread peer methods access multiple peer this.* fields, appends <=10 lines listing unread peer state-lifecycle method headers, line offsets, and touched peer state properties.",
+  "hypothesis": "Appending a $0-LLM unread peer-method state-coherence slice on partial-read state mutations eliminates blind hot-path-only edits that corrupt unread reset/clear/snapshot/restore/clone lifecycle methods later in 280-line domain modules, increasing full multi-file pass rates and reducing wasted pagination turns.",
+  "trigger": "A native edit_file succeeds on <path>, diffing pre-edit vs post-edit lines detects an added or modified this.<field> state property, >=35% of <path>'s lines have never been covered by read_file in the session, and >=1 unread peer method in <path> mutates or accesses >=2 peer this.* fields.",
+  "settings": "temperature=0.2, max_tokens=16384, effort=low across all 3 lower-cost pinned OpenRouter build endpoints, <=7 tool turns (up to 4 batched actions/turn), read_file window default limit=90 (max=100 lines/call), 1500ms VM timeout.",
+  "outcome": "Full 11-file repository behavioral verification: 0 unit-test tampering, O(1) hot-path unit test suite passing, key-overwrite accounting invariant passing, and both sibling worker integration checks (epoch-reset-worker clear/reset + failover-replicator snapshot/restore/clone) passing.",
+  "decision": "Advance per model if validNetGains >= 2, validGains >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms vs stock-edit-ack, and non-inferior pass count vs matched-trigger-unread-methods-reminder; retire if losses > 1 or losses > validGains; otherwise hold.",
+  "limits": "State containers stored in external WeakMaps or module-scope closures outside this.<field> properties, or cross-file subclass inheritance where peer lifecycle methods reside in a parent base-class file rather than unread lines of the edited file.",
+  "arms": {
+    "stock-edit-ack": "Standard edit_file acknowledgment ('Applied edit in <path>.')",
+    "matched-trigger-unread-methods-reminder": "Matched-trigger active control firing on the exact same $0-LLM partial-read state-property diff trigger with a 1-sentence reminder to inspect unread peer lifecycle/reset/clone/snapshot methods in the unread line ranges",
+    "mesi-unread-lifecycle-slice": "$0-LLM deterministic MESI State Coherence Radar firing on the exact same partial-read state-property diff trigger and appending <=10 lines of unread peer state-lifecycle method line numbers, signatures, and touched peer this.* state fields"
+  },
+  "primary": [
+    "stock-edit-ack",
+    "mesi-unread-lifecycle-slice"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "lease-lock-fencing-store-coherence",
+    "rate-budget-reservation-ledger-coherence",
+    "lru-cache-tag-invalidation-coherence",
+    "job-queue-priority-inflight-coherence",
+    "session-token-device-index-coherence",
+    "feature-rollout-override-table-coherence",
+    "order-cart-promo-reservation-coherence",
+    "metrics-series-quarantine-registry-coherence",
+    "webhook-endpoint-circuit-table-coherence",
+    "inventory-warehouse-hold-tracker-coherence"
+  ],
+  "repeats": 1,
+  "seed": 2026122720,
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}
