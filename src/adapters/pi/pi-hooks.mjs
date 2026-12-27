@@ -57,7 +57,7 @@ import {
   adjustReadWindowsAfterEdit,
   buildUnreadCoherenceNote,
   readBoundedCheckoutText,
-  recordReadWindow,
+  recordDeliveredRead,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { resolveCodegenProvenance } from './codegen-provenance.mjs';
@@ -544,6 +544,7 @@ export function createPiHookController({
 
   // $0-LLM partial-read state coherence radar state (universal in active build mode).
   const readDirectory = new Map();
+  const storedReads = new Map();
   const unreadCoherenceKeysSeen = new Set();
   let unreadCoherenceDeliveries = 0;
 
@@ -887,6 +888,7 @@ export function createPiHookController({
     tabuDeliveries = 0;
     lastTabuTurn = -10;
     readDirectory.clear();
+    storedReads.clear();
     unreadCoherenceKeysSeen.clear();
     unreadCoherenceDeliveries = 0;
     esmLinkerKeysSeen.clear();
@@ -1636,9 +1638,11 @@ export function createPiHookController({
     ) {
       if (toolName === 'read') {
         const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
-        const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
+        const returnedLines = recordDeliveredRead(readDirectory, storedReads, {
+          cwd: sessionCwd, path: pathVal, startLine, limit: inputObj.limit, rawText,
+          truncation: event.details?.truncation, result: deliveryCtx.toolResult,
+        });
         if (returnedLines > 0) {
-          recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
           if (process.env.PI_MODULATOR_FISHEYE_READ !== '0') {
             const outline = buildFisheyeOutlineNote(
               sessionCwd,
