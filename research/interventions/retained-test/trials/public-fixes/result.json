@@ -1,0 +1,293 @@
+{
+  "planHash": "86cd98d2e73c6e9fed3f39ea5d8bcf5f979b4715e10a1436a4a5f3eaf874511c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "imports",
+      "marks": "PFFFFFFPFFFFFFFFFFFFFFFFFFPPPPFPFFPFFFFFFFFFFFFFFFFPFPFFPPPPFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "retained",
+      "marks": "FFFFFFFPFFFFFFFFFFFFFFFFFFPPPPPFPFFFFFFFFFFFFFFFFFFPPFFFFPPPFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "mixed",
+      "marks": "PFFFFPFPFPFFFFFFFFFFFFFFFFPPPPPFFFPFFFFFFFFFFFFFFFFPFPFFPPPPFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "names",
+      "marks": "PFFFFPFPFPFFFFFFFFFFFFFFFFPPPPPFFFPFPFFFFFFFFFFFFFFPFPFFPPPPFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "weighted",
+      "marks": "FFFFFFFFFFFFFFFFFFFFFFFFFFPFPPFFPFFFFPFFFFPPFFFPFFFFFFFFFPPPFFFFFFFFFFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "retire",
+  "finding": "Keeping the first import and adding history found 12 edited second files in 72 fixes versus 14 for two imports. All five displaced second hits occurred on multi-source fixes.",
+  "next": "Retire this recommendation rule. Compare any new ranking against simple path matching and validate actual failures separately before a builder trial.",
+  "total": {
+    "n": 72,
+    "targets": 110,
+    "noTargets": 7,
+    "changed": 43,
+    "gains": 3,
+    "losses": 5,
+    "recovered": 1,
+    "displaced": 2,
+    "rates": {
+      "imports": {
+        "second": 14,
+        "any": 45,
+        "full": 23,
+        "missed": 55
+      },
+      "retained": {
+        "second": 12,
+        "any": 44,
+        "full": 24,
+        "missed": 57
+      },
+      "mixed": {
+        "second": 16,
+        "any": 46,
+        "full": 26,
+        "missed": 53
+      },
+      "names": {
+        "second": 17,
+        "any": 46,
+        "full": 26,
+        "missed": 53
+      },
+      "weighted": {
+        "second": 11,
+        "any": 39,
+        "full": 23,
+        "missed": 64
+      }
+    }
+  },
+  "byRepo": {
+    "fastify": {
+      "n": 24,
+      "targets": 30,
+      "noTargets": 2,
+      "changed": 21,
+      "gains": 0,
+      "losses": 1,
+      "recovered": 0,
+      "displaced": 0,
+      "rates": {
+        "imports": {
+          "second": 2,
+          "any": 6,
+          "full": 1,
+          "missed": 23
+        },
+        "retained": {
+          "second": 1,
+          "any": 6,
+          "full": 0,
+          "missed": 24
+        },
+        "mixed": {
+          "second": 4,
+          "any": 8,
+          "full": 3,
+          "missed": 21
+        },
+        "names": {
+          "second": 4,
+          "any": 8,
+          "full": 3,
+          "missed": 21
+        },
+        "weighted": {
+          "second": 0,
+          "any": 4,
+          "full": 0,
+          "missed": 26
+        }
+      }
+    },
+    "axios": {
+      "n": 24,
+      "targets": 47,
+      "noTargets": 2,
+      "changed": 17,
+      "gains": 2,
+      "losses": 2,
+      "recovered": 0,
+      "displaced": 2,
+      "rates": {
+        "imports": {
+          "second": 6,
+          "any": 20,
+          "full": 9,
+          "missed": 23
+        },
+        "retained": {
+          "second": 6,
+          "any": 18,
+          "full": 10,
+          "missed": 23
+        },
+        "mixed": {
+          "second": 6,
+          "any": 19,
+          "full": 10,
+          "missed": 23
+        },
+        "names": {
+          "second": 7,
+          "any": 19,
+          "full": 10,
+          "missed": 23
+        },
+        "weighted": {
+          "second": 8,
+          "any": 17,
+          "full": 9,
+          "missed": 26
+        }
+      }
+    },
+    "eslint": {
+      "n": 24,
+      "targets": 33,
+      "noTargets": 3,
+      "changed": 5,
+      "gains": 1,
+      "losses": 2,
+      "recovered": 1,
+      "displaced": 0,
+      "rates": {
+        "imports": {
+          "second": 6,
+          "any": 19,
+          "full": 13,
+          "missed": 9
+        },
+        "retained": {
+          "second": 5,
+          "any": 20,
+          "full": 14,
+          "missed": 10
+        },
+        "mixed": {
+          "second": 6,
+          "any": 19,
+          "full": 13,
+          "missed": 9
+        },
+        "names": {
+          "second": 6,
+          "any": 19,
+          "full": 13,
+          "missed": 9
+        },
+        "weighted": {
+          "second": 3,
+          "any": 18,
+          "full": 14,
+          "missed": 12
+        }
+      }
+    }
+  },
+  "single": {
+    "n": 36,
+    "targets": 39,
+    "noTargets": 3,
+    "changed": 22,
+    "gains": 1,
+    "losses": 0,
+    "recovered": 0,
+    "displaced": 0,
+    "rates": {
+      "imports": {
+        "second": 0,
+        "any": 22,
+        "full": 20,
+        "missed": 17
+      },
+      "retained": {
+        "second": 1,
+        "any": 22,
+        "full": 20,
+        "missed": 16
+      },
+      "mixed": {
+        "second": 1,
+        "any": 23,
+        "full": 21,
+        "missed": 16
+      },
+      "names": {
+        "second": 1,
+        "any": 23,
+        "full": 21,
+        "missed": 16
+      },
+      "weighted": {
+        "second": 4,
+        "any": 22,
+        "full": 20,
+        "missed": 16
+      }
+    }
+  },
+  "multi": {
+    "n": 36,
+    "targets": 71,
+    "noTargets": 4,
+    "changed": 21,
+    "gains": 2,
+    "losses": 5,
+    "recovered": 1,
+    "displaced": 2,
+    "rates": {
+      "imports": {
+        "second": 14,
+        "any": 23,
+        "full": 3,
+        "missed": 38
+      },
+      "retained": {
+        "second": 11,
+        "any": 22,
+        "full": 4,
+        "missed": 41
+      },
+      "mixed": {
+        "second": 15,
+        "any": 23,
+        "full": 5,
+        "missed": 37
+      },
+      "names": {
+        "second": 16,
+        "any": 23,
+        "full": 5,
+        "missed": 37
+      },
+      "weighted": {
+        "second": 7,
+        "any": 17,
+        "full": 3,
+        "missed": 48
+      }
+    }
+  }
+}
