@@ -1,0 +1,57 @@
+{
+  "id": "stress",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Cache simulation and payback analysis",
+  "mechanism": "Track removed search tokens toward ordinary reset timing. Cross this change with a profitability gate for partial rewrites.",
+  "trigger": "Same numbered run rewrite candidates as context-inventory/search. Clock counts removed tokens when testing the full reset threshold but charges only retained context. Clear the counter on full reset.",
+  "hypothesis": "With the price schedule that favored the counter, shortening search history can still lose unique edit text or cost more in short runs.",
+  "arms": {
+    "stock": "compactAt on a one-million-token window. Initial 800k threshold.",
+    "numbered": "Shorten numbered search runs only. Both partial policies pay for a fully uncached rebuilt prompt, without a note, and restart the economic interval after each rewrite.",
+    "clock": "Numbered trimming with a parallel counter that adds removed tokens back for the capacity decision only.",
+    "payback": "Admit a partial rewrite if expected cached savings reach 125% of reload premium. Forecast remaining calls as floor(tokens until normal reset / mean growth over last 16), capped at 64. No credit for future behavior.",
+    "both": "Apply the clock to both the reset and the payback horizon. Never block a full reset."
+  },
+  "primary": [
+    "stock",
+    "clock"
+  ],
+  "models": [
+    "prices-mistral"
+  ],
+  "tasks": [
+    "s1-1-36-sole",
+    "s1-1-36-fresh",
+    "s2-1-68-sole",
+    "s2-1-68-fresh",
+    "s3-1-144-sole",
+    "s3-1-144-fresh",
+    "s4-1-256-sole",
+    "s4-1-256-fresh",
+    "s5-3-36-sole",
+    "s5-3-36-fresh",
+    "s6-3-68-sole",
+    "s6-3-68-fresh",
+    "s7-3-144-sole",
+    "s7-3-144-fresh",
+    "s8-3-256-sole",
+    "s8-3-256-fresh",
+    "s9-8-36-sole",
+    "s9-8-36-fresh",
+    "s10-8-68-sole",
+    "s10-8-68-fresh",
+    "s11-8-144-sole",
+    "s11-8-144-fresh",
+    "s12-8-256-sole",
+    "s12-8-256-fresh"
+  ],
+  "repeats": 1,
+  "seed": 701247,
+  "budgetUsd": 0,
+  "settings": "Offline Mistral price schedule only. 1200 fresh tokens followed by estimated tool output, full prefix hits after each call, 450 output tokens per call. Same 600-token note and normal compactor. No model requests. No timeouts.",
+  "source": "Generated histories of two Bash reads per exploration turn across distinct service files. Use numbered search every 1, 3 or 8 turns for 36, 68, 144 or 256 total turns. In each pair a late edit draws on the sole numbered result or on a fresh reread. Exclude the 72-turn pilot and unrelated initial calibrations.",
+  "outcome": "P for original task, no new lost edit anchor relative to stock, and cost within 2% of the cheapest arm preserving these. Score costs at three settings and report actual reset and partial rewrite turns.",
+  "decision": "Retire the simpler counter on any additional lost anchor or aggregate premium. Otherwise advance for independent cost validation with >=5% lower total and no single premium over 5%. Hold otherwise. Keep each search density and termination stratum visible.",
+  "limits": "Generated risks only. A missing exact string can be restored by another read. Density is controlled, not frequency in real projects."
+}

@@ -1,0 +1,219 @@
+{
+  "planHash": "cded2c8cad4077600425728ab4978cb08ddc3f8787d91dc36ee3453c179a15bf",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "prices-mistral",
+      "arm": "stock",
+      "marks": "PPPFPFFFPPPFPFFFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "numbered",
+      "marks": "FPFPFPFFFFFPFFFFPPPPFPFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "clock",
+      "marks": "FPFPFPPPFFFPFFFFPPPPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "payback",
+      "marks": "FPFPFPFFFFFPFPFFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "both",
+      "marks": "FPFPFPPPFFFPFPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "panels": {
+    "prices-mistral": {
+      "base": [
+        [
+          {"cost": 0.018879106000000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018842298000000004, "missing": 1, "additional": 1, "taskKept": true, "trims": [34], "resets": []},
+          {"cost": 0.018842298000000004, "missing": 1, "additional": 1, "taskKept": true, "trims": [34], "resets": []},
+          {"cost": 0.018842298000000004, "missing": 1, "additional": 1, "taskKept": true, "trims": [34], "resets": []},
+          {"cost": 0.018842298000000004, "missing": 1, "additional": 1, "taskKept": true, "trims": [34], "resets": []}
+        ],
+        [
+          {"cost": 0.018734668000000006, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018697860000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [34], "resets": []},
+          {"cost": 0.018697860000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [34], "resets": []},
+          {"cost": 0.018697860000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [34], "resets": []},
+          {"cost": 0.018697860000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [34], "resets": []}
+        ],
+        [
+          {"cost": 0.05703834200000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.04341238899999998, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67], "resets": []},
+          {"cost": 0.04341238899999998, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67], "resets": []},
+          {"cost": 0.04341238899999998, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67], "resets": []},
+          {"cost": 0.04341238899999998, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67], "resets": []}
+        ],
+        [
+          {"cost": 0.05689113200000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.04326517899999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67], "resets": []},
+          {"cost": 0.04326517899999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67], "resets": []},
+          {"cost": 0.04326517899999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67], "resets": []},
+          {"cost": 0.04326517899999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67], "resets": []}
+        ],
+        [
+          {"cost": 0.22901251, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11241278699999996, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []},
+          {"cost": 0.11241278699999996, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []},
+          {"cost": 0.11241278699999996, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []},
+          {"cost": 0.11241278699999996, "missing": 1, "additional": 1, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []}
+        ],
+        [
+          {"cost": 0.22886530000000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11226557699999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []},
+          {"cost": 0.11226557699999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []},
+          {"cost": 0.11226557699999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []},
+          {"cost": 0.11226557699999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133], "resets": []}
+        ],
+        [
+          {"cost": 0.4910140620000001, "missing": 1, "additional": 0, "taskKept": true, "trims": [], "resets": [204]},
+          {"cost": 0.25046688799999994, "missing": 1, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 199, 232], "resets": []},
+          {"cost": 0.22464915299999996, "missing": 1, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 199, 237], "resets": [204]},
+          {"cost": 0.25046688799999994, "missing": 1, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 199, 232], "resets": []},
+          {"cost": 0.222599696, "missing": 1, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 237], "resets": [204]}
+        ],
+        [
+          {"cost": 0.4908668520000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [204]},
+          {"cost": 0.25031967799999993, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 199, 232], "resets": []},
+          {"cost": 0.22450194299999995, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 199, 237], "resets": [204]},
+          {"cost": 0.25031967799999993, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 199, 232], "resets": []},
+          {"cost": 0.22245248600000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [34, 67, 100, 133, 166, 237], "resets": [204]}
+        ],
+        [
+          {"cost": 0.018315361000000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.021391630000000002, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.021391630000000002, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.021391630000000002, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.021391630000000002, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []}
+        ],
+        [
+          {"cost": 0.018179113, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.021255382, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.021255382, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.021255382, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.021255382, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []}
+        ],
+        [
+          {"cost": 0.055263199, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.052985068, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.052985068, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.052985068, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.052985068, "missing": 1, "additional": 1, "taskKept": true, "trims": [35], "resets": []}
+        ],
+        [
+          {"cost": 0.055115989000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.05283785800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.05283785800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.05283785800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []},
+          {"cost": 0.05283785800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [35], "resets": []}
+        ],
+        [
+          {"cost": 0.22169834900000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.215189304, "missing": 1, "additional": 1, "taskKept": true, "trims": [35, 69, 103, 142], "resets": []},
+          {"cost": 0.215189304, "missing": 1, "additional": 1, "taskKept": true, "trims": [35, 69, 103, 142], "resets": []},
+          {"cost": 0.20122085400000003, "missing": 1, "additional": 1, "taskKept": true, "trims": [35, 69, 104], "resets": []},
+          {"cost": 0.20122085400000003, "missing": 1, "additional": 1, "taskKept": true, "trims": [35, 69, 104], "resets": []}
+        ],
+        [
+          {"cost": 0.22155928700000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.215050242, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 103, 142], "resets": []},
+          {"cost": 0.215050242, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 103, 142], "resets": []},
+          {"cost": 0.201081792, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 104], "resets": []},
+          {"cost": 0.201081792, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 104], "resets": []}
+        ],
+        [
+          {"cost": 0.4953150750000001, "missing": 1, "additional": 0, "taskKept": true, "trims": [], "resets": [211]},
+          {"cost": 0.595535924, "missing": 1, "additional": 0, "taskKept": true, "trims": [35, 69, 103, 142, 187, 238], "resets": []},
+          {"cost": 0.45313655999999986, "missing": 1, "additional": 0, "taskKept": true, "trims": [35, 69, 103, 142, 187, 245], "resets": [211]},
+          {"cost": 0.5723177040000003, "missing": 1, "additional": 0, "taskKept": true, "trims": [35, 69, 104, 158], "resets": [256]},
+          {"cost": 0.44013641000000003, "missing": 1, "additional": 0, "taskKept": true, "trims": [35, 69, 104, 245], "resets": [211]}
+        ],
+        [
+          {"cost": 0.4951760130000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [211]},
+          {"cost": 0.595396862, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 103, 142, 187, 238], "resets": []},
+          {"cost": 0.4529974979999999, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 103, 142, 187, 245], "resets": [211]},
+          {"cost": 0.5707567620000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 104, 158], "resets": []},
+          {"cost": 0.43999734800000007, "missing": 0, "additional": 0, "taskKept": true, "trims": [35, 69, 104, 245], "resets": [211]}
+        ],
+        [
+          {"cost": 0.018141031, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018141031, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018141031, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018141031, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018141031, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.018004783, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018004783, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018004783, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018004783, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.018004783, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.055633778, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055633778, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055633778, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055633778, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055633778, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.055491943999999994, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055491943999999994, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055491943999999994, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055491943999999994, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.055491943999999994, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.22318827000000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.22181416399999998, "missing": 1, "additional": 1, "taskKept": true, "trims": [80], "resets": []},
+          {"cost": 0.22181416399999998, "missing": 1, "additional": 1, "taskKept": true, "trims": [80], "resets": []},
+          {"cost": 0.22318827000000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.22318827000000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.22304643600000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.22167233, "missing": 0, "additional": 0, "taskKept": true, "trims": [80], "resets": []},
+          {"cost": 0.22167233, "missing": 0, "additional": 0, "taskKept": true, "trims": [80], "resets": []},
+          {"cost": 0.22304643600000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.22304643600000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.49251499800000015, "missing": 1, "additional": 0, "taskKept": true, "trims": [], "resets": [209]},
+          {"cost": 0.544983959, "missing": 1, "additional": 0, "taskKept": true, "trims": [80, 160], "resets": [227]},
+          {"cost": 0.4915783689999999, "missing": 1, "additional": 0, "taskKept": true, "trims": [80, 160], "resets": [209]},
+          {"cost": 0.49251499800000015, "missing": 1, "additional": 0, "taskKept": true, "trims": [], "resets": [209]},
+          {"cost": 0.49251499800000015, "missing": 1, "additional": 0, "taskKept": true, "trims": [], "resets": [209]}
+        ],
+        [
+          {"cost": 0.4923731640000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [209]},
+          {"cost": 0.5448421249999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [80, 160], "resets": [227]},
+          {"cost": 0.4914365349999999, "missing": 0, "additional": 0, "taskKept": true, "trims": [80, 160], "resets": [209]},
+          {"cost": 0.4923731640000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [209]},
+          {"cost": 0.4923731640000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [209]}
+        ]
+      ]
+    }
+  },
+  "byModel": {
+    "prices-mistral": {
+      "decision": "retire",
+      "finding": "The clock saved 18.8% overall but lost seven additional exact fragments. One segment cost 16.9% more.",
+      "next": "Keep the capacity baseline. Test a lossless alternative before paying for sessions."
+    }
+  },
+  "finding": "Numbered hits can be the only copy of a later edit. The additional losses all occurred without a fresh reread.",
+  "next": "Do not treat the archive savings as a general search policy."
+}
