@@ -2,11 +2,9 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
-When JavaScript coding models implement cryptographic secret sharing, finite-field polynomial interpolation, Beaver MPC multiplication, and Residue Number System (RNS) / Chinese Remainder reconstruction over 30-to-61-bit moduli (`10^9 + 7`, `2^31 - 1`, `10^{12} + 39`, `2^61 - 1`), even inputs and outputs that fit inside safe JS `Number`s (`< 2^53 - 1`) trigger four recurring modular-ring failures:
+Tencent passed 8 of 10 tasks on direct, 3 with precision advice and 8 with the explicit rules. The guided arm gained five tasks and lost none against advice. Against direct it gained `beaver-multiplication-triple-verifier` and lost `shamir-threshold-split-and-audit`.
 
-1. **IEEE-754 `2^53 - 1` Product Truncation & Mixed `BigInt`/`Number` Throws (`4/10` unguided failures on `deepseek/deepseek-v4.1-flash-1214`, `2/10` on `tencent/hy4.1-flash`):** Multiplying two residues near `2^31 - 1` produces `4.61 * 10^{18} > Number.MAX_SAFE_INTEGER`, silently rounding low bits in `(a * b) % p`, while partial `BigInt` adoption throws `TypeError: Cannot mix BigInt and other types` (`homomorphic-linear-share-aggregator` and `beaver-multiplication-triple-verifier` on `DeepSeek V4.1` `direct`).
-2. **Fermat's Little Theorem Applied to Composite CRT Moduli:** On `composite-ring-affine-cipher-crt-inverter` (`m_0 = 2147483645 = 3^2 * 5 * 47721859`), unguided `DeepSeek V4.1` computed `modPow(a, m - 2n, m)` instead of Extended GCD (`extGcd`), producing wrong modular inverses whenever a pairwise-coprime CRT channel is composite.
-3. **Unprojected `BigInt` Egress Leaks Induced by Generic Precision Advice (`8/10 -> 3/10` active-control collapse on `tencent/hy4.1-flash`!):** Telling zero-CoT models to *"perform every modular product, inverse, remainder reduction, and polynomial interpolation step with exact arbitrary-precision integer arithmetic"* (`modular-arithmetic-precision-advice`) without specifying the **Ingress-Lift / Egress-Project Ring Homomorphism Boundary** caused `tencent/hy4.1-flash` to leak raw `BigInt` values (`123n !== 123` and `TypeError: Do not know how to serialize a BigInt`) across `Number` return contracts, collapsing pass rate by **`-50` percentage points (`8/10 -> 3/10`, `5` losses / `0` gains)** and spoiling `shamir-threshold-split-and-audit` on `DeepSeek V4.1` as well.
+DeepSeek passed 6, 9 and 10 tasks respectively. Its four direct failures split between two `runtime_throw` and two `ieee754_product_truncation_or_mod_bug` labels. Rounding, mixing `BigInt` and `Number`, returning the wrong type, or assuming a composite modulus is prime are plausible explanations. The recorded gate outcomes and primary labels do not identify the exceptions or implementation choices.
 
 Evidence is recorded in [`trials/bigint-prime-field-lagrange-and-crt/observations.json`](trials/bigint-prime-field-lagrange-and-crt/observations.json) and [`result.json`](trials/bigint-prime-field-lagrange-and-crt/result.json) (`planHash: 661fccc730744f26a837a4c3624bd665c69c40dee91df14878f626fdfccf5a2f`).
 
@@ -15,7 +13,7 @@ Evidence is recorded in [`trials/bigint-prime-field-lagrange-and-crt/observation
 - **Polynomial Secret Sharing & Overdetermined Consistency:** Adi Shamir (1979), *"How to share a secret,"* *Communications of the ACM* 22(11), pp. 612–613 ([DOI: 10.1145/359168.359176](https://doi.org/10.1145/359168.359176)). Over $GF(p)$, $k$ distinct non-zero evaluation coordinates $x_j \not\equiv 0 \pmod p$ determine a unique polynomial of degree $< k$ via modular Lagrange basis products $\prod_{m \ne j} (x_{\text{target}} - x_m) \cdot (x_j - x_m)^{-1} \bmod p$; any extra shares $k \dots m-1$ must satisfy that exact polynomial to rule out tampering.
 - **Mixed-Radix CRT & Exact Ring Homomorphism:** Harvey L. Garner (1959), *"The Residue Number System,"* *IRE Transactions on Electronic Computers* EC-8(2), pp. 140–147 ([DOI: 10.1109/TEC.1959.5219515](https://doi.org/10.1109/TEC.1959.5219515)), paired with an explicit `Number/String -> BigInt -> Number/String` ingress/egress ring boundary and iterative Extended Euclidean inversion (`extGcd`, valid on any unit of $\mathbb{Z}/m\mathbb{Z}$ whether $m$ is prime or composite).
 
-**Analogy vs. evidence:** Mathematically, lifting into `BigInt` with `mod(a, m) = ((a % m) + m) % m` and `extGcd` makes modular ring arithmetic closed and exact. Empirically, our paired active-control comparison tests whether specifying the explicit ingress/egress ring boundary and `extGcd` law prevents both `Float64` truncation and the `BigInt` boundary-leak spoilage triggered by generic arbitrary-precision advice.
+**Analogy vs. evidence:** Mathematically, lifting into `BigInt` with `mod(a, m) = ((a % m) + m) % m` and `extGcd` makes modular ring arithmetic closed and exact. The paired comparison measures whether the explicit instructions improve task pass rates over generic precision advice. It cannot isolate which instruction was responsible.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -47,7 +45,7 @@ Evidence is recorded in [`trials/bigint-prime-field-lagrange-and-crt/observation
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `tencent/hy4.1-flash` | `direct` | `8/10` | `PPPFPPPFPP` | — | — | `0` | `6.06s` | `$0.00187` | `$0.000234` | — |
 | `tencent/hy4.1-flash` | `modular-arithmetic-precision-advice` | **`3/10`** | `FFPFFFPFFP` | `+0 / -5` | — | `0` | `7.58s` | `$0.00223` | `$0.000742` | — |
-| `tencent/hy4.1-flash` | `bigint-field-lagrange-crt-ring` | `8/10` | `FPPFPPPPPP` | `+1 / -1` | **`+6 / -1` (`+50 pp`)** | `0` | `6.36s` | `$0.00229` | `$0.000286` (`1.22x`) | **`hold`** |
+| `tencent/hy4.1-flash` | `bigint-field-lagrange-crt-ring` | `8/10` | `FPPFPPPPPP` | `+1 / -1` | **`+5 / -0` (`+50 pp`)** | `0` | `6.36s` | `$0.00229` | `$0.000286` (`1.22x`) | **`hold`** |
 | `deepseek/deepseek-v4.1-flash-1214` | `direct` | `6/10` | `PFPPPPPFFF` | — | — | `0` | `8.72s` | `$0.00314` | `$0.000524` | — |
 | `deepseek/deepseek-v4.1-flash-1214` | `modular-arithmetic-precision-advice` | `9/10` | `FPPPPPPPPP` | `+4 / -1` | — | `0` | `7.45s` | `$0.00295` | `$0.000328` | — |
 | `deepseek/deepseek-v4.1-flash-1214` | `bigint-field-lagrange-crt-ring` | **`10/10`** | `PPPPPPPPPP` | **`+4 / -0`** | **`+1 / -0`** | `0` | **`7.82s` (`-10.3%`)** | `$0.00339` | **`$0.000339` (`0.65x`)** | **`advance`** |
@@ -57,7 +55,7 @@ Evidence is recorded in [`trials/bigint-prime-field-lagrange-and-crt/observation
 
 ### 3-Gate Shamir Lagrange & CRT Fault Taxonomy
 
-| Model | Arm | Pass (`g1..g3`) | `ieee754_truncation` / egress type (`g1`) | `security_or_consistency` (`g2`) | `batch_or_throw` (`g3` / err) | `cutoff` |
+| Model | Arm | Pass (`g1..g3`) | `ieee754_product_truncation_or_mod_bug` (`g1`) | `security_or_consistency` (`g2`) | `batch_or_throw` (`g3` / err) | `cutoff` |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | `tencent/hy4.1-flash` | `direct` | `8` | `2` | `0` | `0` | `0` |
 | `tencent/hy4.1-flash` | `modular-arithmetic-precision-advice` | `3` | `5` | `0` | `2` | `0` |
@@ -70,6 +68,8 @@ Evidence is recorded in [`trials/bigint-prime-field-lagrange-and-crt/observation
 | `mistralai/mistral-5-nano` | `bigint-field-lagrange-crt-ring` | `10` | `0` | `0` | `0` | `0` |
 
 ## Limitations
+
+- In the original rolling-window throughput check, the supplied outgoing tokens could disagree with the current window. Future runs use a consistent stream in both directions. The original marks and decisions remain unchanged. The committed observations omit the candidate code needed for regrading.
 
 - Single repeat (`repeats: 1`) across 10 pure-JavaScript modular cryptography and CRT tasks. Both `tencent/hy4.1-flash` (`8/10`) and `mistralai/mistral-5-nano` (`10/10`) had higher unguided `direct` accuracy on the 10-task suite than `deepseek/deepseek-v4.1-flash-1214` (`6/10`), leaving limited headroom on `HY4.1` and zero headroom on `Mistral 5 Nano`.
 - Does not enforce constant-time modular inversion (`extGcd` branching time depends on operand bit patterns); secret-key side-channel contexts require Fermat/Montgomery ladder inversion over constant-time limbs (see `kocher-constant-time-branchless`).

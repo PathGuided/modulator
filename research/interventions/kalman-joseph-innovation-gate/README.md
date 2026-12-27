@@ -2,21 +2,20 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
-When coding models implement continuous/discrete state-estimation and multi-sensor fusion filters in IEEE-754 `Float64`—fusing variable-`dt` predictions, dead-reckoning dropouts, sporadic sensor glitch spikes, and high-precision reference beacons (`R = 10^{-12}`)—unguided builds almost universally write textbook asymmetric covariance subtraction `P = (I - K * H) * P`:
+Gate 1 checks anchor acceptance, covariance properties and agreement with the reference state after a second update. The grader recorded `non_psd_or_asymmetric_cov` as the primary fault for 19 of 30 direct builds, 7 of 30 advice builds and none of the 30 guided builds. Four guided builds recorded `runtime_throw` in gate 1. These labels do not identify the update formula or establish that every guided covariance was valid.
 
-1. **IEEE-754 Asymmetric & Negative-Variance Covariance Collapse (`19/30` unguided builds across all 3 models):** After dead-reckoning growth (`P ~ 10^8` to `10^{12}`), fusing a coupled high-precision reference measurement (`R = 10^{-12}`, condition ratio `10^{20} > 2^{53}`) causes catastrophic floating-point cancellation in `(I - K * H) * P`. Off-diagonal terms lose symmetry (`P[i][j] !== P[j][i]`) and diagonal variances or `det(P)` turn negative (`P[0][0] < 0` or `det(P) < 0`), flipping subsequent Kalman gains `K` so follow-up observations push the estimate *away* from truth. In our 90-cell prospective trial, `7/10` `tencent/hy4.1-flash`, `8/10` `deepseek/deepseek-v4.1-flash-1214`, and `4/10` `mistralai/mistral-5-nano` unguided `direct` builds failed Gate 1 specifically on `non_psd_or_asymmetric_cov` (and `7/30` `kalman-numerical-stability-advice` builds still failed the same gate).
-2. **Reasoning Spend Inflation Under Prose Stability Advice (`+259%` spend on `mistralai/mistral-5-nano`):** Telling a reasoning model to *"preserve covariance matrix symmetry and positive-definiteness during ill-conditioned high-precision measurement updates"* without naming the quadratic sum-of-PSD update increased `mistral-5-nano` spend from `$0.00306` (`direct`) to `$0.01100` (`advice`, `3.59x` cost, `26.9s` mean latency) while reaching only `7/10` (`2` remaining non-PSD failures).
+On Mistral 5 Nano, stability advice raised passes from 4 to 7 while spend rose from $0.00306 to $0.01100. The guided arm passed 9 tasks for $0.00448.
 
 Evidence is recorded in [`trials/joseph-covariance-and-mahalanobis-outlier-fusion/observations.json`](trials/joseph-covariance-and-mahalanobis-outlier-fusion/observations.json) and [`result.json`](trials/joseph-covariance-and-mahalanobis-outlier-fusion/result.json) (`planHash: 596f36ed0b9fdd8c71b804c46de3f08e6d89600b58831e1c6a80c0c83fe3ea9f`).
 
 ## 2. Which concept might explain the failure?
 
-- **Bucy-Joseph Stabilized Quadratic Covariance Form:** Rudolf E. Kalman (1960), *"A New Approach to Linear Filtering and Prediction Problems,"* *Trans. ASME J. Basic Eng.* 82(1), pp. 35–45 ([DOI: 10.1115/1.3662552](https://doi.org/10.1115/1.3662552)), and Richard S. Bucy & Peter D. Joseph (1968), *Filtering for Stochastic Processes with Applications to Guidance*, Interscience Publishers. Algebraically, for optimal gain $K = P H^T S^{-1}$ and $A = I - K H$, the posterior covariance equals the quadratic sum of two congruent positive-semidefinite matrices:
+- **Bucy-Joseph Stabilized Quadratic Covariance Form:** Rudolf E. Kalman (1960), *"A New Approach to Linear Filtering and Prediction Problems,"* *Trans. ASME J. Basic Eng.* 82(1), pp. 35–45 ([DOI: 10.1115/1.3662552](https://doi.org/10.1115/1.3662552)), and Richard S. Bucy & Peter D. Joseph (1968), *Filtering for Stochastic Processes with Applications to Guidance*, Interscience Publishers. Algebraically, for optimal gain $K = P H^T S^{-1}$ and $A = I - K H$, the posterior covariance equals the quadratic sum of two positive-semidefinite terms in exact arithmetic:
   $$P^{+} = \mathrm{sym}\!\left(A P^{-} A^T + K R K^T\right)$$
-  Unlike $(I - K H) P^{-}$, summing $A P^{-} A^T \succeq 0$ and $K R K^T \succ 0$ cannot produce negative diagonal entries through cancellation even when $1 - K H$ underflows `Float64` precision.
-- **Mahalanobis Normalized Innovation-Squared ($\chi^2$) Gate:** Yaakov Bar-Shalom & Thomas E. Fortmann (1988), *Tracking and Data Association*, Academic Press. Validating $d^2 = v^T S^{-1} v \le \gamma_{\chi^2}$ where $S = \mathrm{sym}(H P^{-} H^T + R)$ rejects `100-sigma` spikes during tight tracking while automatically scaling acceptance width after dead-reckoning dropouts so legitimate post-dropout maneuvers never freeze the filter.
+  This form reduces sensitivity to cancellation when the measurement variance is small. Floating-point products can still round.
+- **Mahalanobis Normalized Innovation-Squared ($\chi^2$) Gate:** Yaakov Bar-Shalom & Thomas E. Fortmann (1988), *Tracking and Data Association*, Academic Press. Validating $d^2 = v^T S^{-1} v \le \gamma_{\chi^2}$ where $S = \mathrm{sym}(H P^{-} H^T + R)$ rejects `100-sigma` spikes during tight tracking while automatically scaling acceptance width after dead-reckoning dropouts to accommodate legitimate post-dropout maneuvers.
 
-**Analogy vs. evidence:** In aerospace guidance computers, Bucy-Joseph stabilization is a proven finite-precision numerical identity. Whether a concise (`< 200`-word), schema-neutral structural invariant transfers across 10 heterogeneous 2D/3D/4D JavaScript sensor-fusion tasks—and beats a matched numerical-stability prose reminder on accuracy and cost—is tested directly across 90 paired cells below.
+**Analogy vs. evidence:** Whether a concise (`< 200`-word), schema-neutral structural invariant transfers across 10 heterogeneous 2D/3D/4D JavaScript sensor-fusion tasks—and beats a matched numerical-stability prose reminder on accuracy and cost—is tested directly across 90 paired cells below.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -72,8 +71,10 @@ Evidence is recorded in [`trials/joseph-covariance-and-mahalanobis-outlier-fusio
 
 ## Limitations
 
+- The recorded trial used tolerance checks in gates 1 and 3 that could accept non-finite values. Future runs reject them explicitly. The recorded marks and decisions still reflect the original checks. The committed observations omit the candidate code needed to regrade them.
+- Three guided DeepSeek builds recorded `streaming_20k_timeout_or_drift`. The observations do not distinguish timing from drift or identify the cause.
+
 - Single repeat (`repeats: 1`) across 10 linear / analytically-Jacobianized 2D–4D tracking filters (`150–250` LOC). Strongly nonlinear Extended/Unscented Kalman filters introduce Jacobian linearization errors separate from covariance roundoff.
-- On 4D tasks streaming `20,000` updates (`g4`), allocating deep nested closures per matrix multiply caused 2 `DeepSeek V4.1` `stream_or_throw` timeouts; inlining flat `Float64Array` helpers would recover those remaining timeouts.
 
 ## Offline Verification
 

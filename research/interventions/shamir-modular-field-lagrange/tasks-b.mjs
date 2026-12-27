@@ -148,10 +148,11 @@ export const TASKS_B = [
     `,
     gate3Script: `
       const cand = __candFn(911382323, 5);
-      const h0 = cand.initWindow([11, 22, 33, 44, 55]);
+      const stream = Array.from({ length: 6005 }, (_, i) => 11 * (i + 1));
+      const h0 = cand.initWindow(stream.slice(0, 5));
       const t0 = Date.now();
-      for (let i = 0; i < 6000; i++) cand.rollRight(11 + i, 66 + i);
-      for (let i = 5999; i >= 0; i--) cand.rollLeft(11 + i, 66 + i);
+      for (let i = 0; i < 6000; i++) cand.rollRight(stream[i], stream[i + 5]);
+      for (let i = 5999; i >= 0; i--) cand.rollLeft(stream[i], stream[i + 5]);
       if (cand.currentHash() !== h0) return { ok: false, fault: 'batch_timeout_or_drift', reason: 'roundtrip_drift' };
       if (Date.now() - t0 > 900) return { ok: false, fault: 'batch_timeout_or_drift', reason: 'slow' };
       return { ok: true };
@@ -784,9 +785,8 @@ export const TASKS_B = [
   return { ok: true, plainProjected: out };
 }`,
     gate1Script: `
-      // Composite pairwise-coprime moduli: 2147483645 (3^2*5*47721859), 2147483647 (prime), 1000000007 (prime), 1000000009 (prime)
+      // The first modulus is composite (divisible by 5). All four are pairwise coprime.
       const moduli = [2147483645, 2147483647, 1000000007, 1000000009];
-      const A = 123456789012345678901234567n; // coprime to 3, 5, 47721859, and primes (ends in 7, digit sum 117? Wait: 1+2+3+4+5+6+7+8+9=45*3 -> divisible by 3! Change last digit to +1 = ...568n -> digit sum 118, not div by 3 or 5!)
       const Aunit = 123456789012345678901234568n;
       const B = 987654321098765432109876543n;
       const X0 = 555666777888999111222333444n;

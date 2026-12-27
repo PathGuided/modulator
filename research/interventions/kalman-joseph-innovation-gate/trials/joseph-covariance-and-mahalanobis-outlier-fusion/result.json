@@ -66,17 +66,17 @@
       "elapsedMs": 97260
     }
   ],
-  "finding": "Unanimous 3-for-3 ADVANCE across all three pinned endpoints (8/30 = 26.7% direct vs 17/30 = 56.7% advice vs 22/30 = 73.3% joseph-stabilized-mahalanobis-filter, 0/90 cutoffs, $0.0407 total spend): Bucy-Joseph quadratic covariance updates + Mahalanobis chi-square innovation gating eliminate 100% of IEEE-754 Float64 covariance asymmetry and negative-variance collapse (20/30 -> 0/30 across models) while slashing cost per pass to 0.51x on HY4.1 Flash, 0.21x on DeepSeek V4.1, and 0.65x on Mistral 5 Nano.",
+  "finding": "All three models advanced under the original checks. Direct, advice and guided builds passed 8, 17 and 22 of 30 tasks respectively. The non_psd_or_asymmetric_cov primary label occurred 19, 7 and 0 times. Four guided builds recorded runtime_throw in gate 1. The original checks could miss non-finite values, so these counts cannot establish elimination of covariance failures.",
   "next": "Advance joseph-stabilized-mahalanobis-filter across tencent/hy4.1-flash, deepseek/deepseek-v4.1-flash-1214, and mistralai/mistral-5-nano for continuous state-estimation and multi-sensor outlier-fusion tasks.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "advance",
-      "finding": "Lifts pass rate from 3/10 (direct, 7/10 non_psd_or_asymmetric_cov) and 4/10 (advice, 4/10 non_psd_or_asymmetric_cov) to 7/10 (+5 valid gains, 1 loss vs direct; +4 gains, 1 loss vs advice), eradicating 100% of non-PSD covariance failures (7/10 -> 0/10) at 0.51x cost/pass ($0.000768 -> $0.000392) and -4.8% latency.",
+      "finding": "Guided builds passed 7/10, with five gains and one loss against direct (3/10), and four gains and one loss against advice (4/10). All three guided failures recorded runtime_throw. Cost per pass was 0.51x direct.",
       "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on tencent/hy4.1-flash."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
-      "finding": "Lifts pass rate from 1/10 (direct, 8/10 non_psd_or_asymmetric_cov) to 6/10 (+6 valid gains, 1 loss, 6 improved tasks), eliminating 100% of non-PSD covariance failures (8/10 -> 0/10) and cutting cost per pass by 79.1% ($0.003941 -> $0.000825, 0.21x).",
+      "finding": "Guided builds passed 6/10 against 1/10 direct, with six gains and one loss at 0.21x cost per pass. Three guided failures recorded streaming_20k_timeout_or_drift and one recorded runtime_throw.",
       "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on deepseek/deepseek-v4.1-flash-1214."
     },
     "mistralai/mistral-5-nano": {

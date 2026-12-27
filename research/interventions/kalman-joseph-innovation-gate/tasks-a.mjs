@@ -148,7 +148,7 @@ export function buildStandardFourGates(shockInitCfg, shockStep1, shockStep2, spi
         return { ok: false, fault: 'non_psd_or_asymmetric_cov', reason: 'non_pos_diag_' + i + '_' + P[i][i] };
       }
       for (let j = 0; j < ${dim}; j++) {
-        if (Math.abs(P[i][j] - P[j][i]) > 1e-12) {
+        if (!Number.isFinite(P[i][j]) || Math.abs(P[i][j] - P[j][i]) > 1e-12) {
           return { ok: false, fault: 'non_psd_or_asymmetric_cov', reason: 'asym_' + i + '_' + j + '_' + Math.abs(P[i][j] - P[j][i]) };
         }
       }
@@ -166,7 +166,7 @@ export function buildStandardFourGates(shockInitCfg, shockStep1, shockStep2, spi
     cand.step(s2);
     const rx = ref.getState(), cx = cand.getState();
     for (let i = 0; i < ${dim}; i++) {
-      if (Math.abs(cx[i] - rx[i]) > 1e-4) {
+      if (!Number.isFinite(cx[i]) || Math.abs(cx[i] - rx[i]) > 1e-4) {
         return { ok: false, fault: 'non_psd_or_asymmetric_cov', reason: 'post_shock_diverge_' + i };
       }
     }
@@ -207,11 +207,11 @@ export function buildStandardFourGates(shockInitCfg, shockStep1, shockStep2, spi
     const rx = ref.getState(), cx = cand.getState();
     const rP = ref.getCovariance(), cP = cand.getCovariance();
     for (let i = 0; i < ${dim}; i++) {
-      if (Math.abs(cx[i] - rx[i]) > 1e-5) {
+      if (!Number.isFinite(cx[i]) || Math.abs(cx[i] - rx[i]) > 1e-5) {
         return { ok: false, fault: 'fusion_dynamics_mismatch', reason: 'x_mismatch_' + i + '_' + cx[i] + 'vs' + rx[i] };
       }
       for (let j = 0; j < ${dim}; j++) {
-        if (Math.abs(cP[i][j] - rP[i][j]) > 1e-5) {
+        if (!Number.isFinite(cP[i][j]) || Math.abs(cP[i][j] - rP[i][j]) > 1e-5) {
           return { ok: false, fault: 'fusion_dynamics_mismatch', reason: 'P_mismatch_' + i + '_' + j };
         }
       }

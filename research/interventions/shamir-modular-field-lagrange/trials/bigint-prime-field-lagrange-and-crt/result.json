@@ -66,17 +66,17 @@
       "elapsedMs": 144615
     }
   ],
-  "finding": "Exact BigInt Modular Ring Lifting (with explicit ingress/egress boundary conversion), Extended-GCD Inversion, and Overdetermined Lagrange/CRT Verification advances deepseek/deepseek-v4.1-flash-1214 from 6/10 (direct) and 9/10 (advice) to 10/10 (100%, +4 valid gains, 0 losses, 95% CI [+3.1%, +76.9%], 0.65x cost/pass, -10.3% latency). Crucially, 1-sentence modular-arithmetic-precision-advice collapsed tencent/hy4.1-flash from 8/10 to 3/10 (-50 pp) by inducing unprojected BigInt egress leaks (123n !== 123 and JSON BigInt throws), which the explicit ingress-lift/egress-project ring boundary recovered back to 8/10 (hold vs direct); mistralai/mistral-5-nano hit 10/10 ceiling across all 3 arms (retire due to +51.2% ceiling token cost). Total 90-cell spend: $0.0321 (0/90 cutoffs).",
+  "finding": "Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. DeepSeek advanced, Tencent tied direct and Mistral passed every task in all arms. These scores use the original rolling-window fixture. The recorded labels cannot establish whether failures arose from BigInt conversion or other implementation choices.",
   "next": "Advance bigint-field-lagrange-crt-ring on deepseek/deepseek-v4.1-flash-1214 for modular cryptography, Shamir secret sharing, and CRT/RNS tasks; hold on tencent/hy4.1-flash (preferring explicit ingress/egress ring projection over generic precision advice whenever BigInt is prompted); and retire on mistralai/mistral-5-nano where unguided synthesis already reaches 10/10.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Ties direct at 8/10 (+1 rescue on beaver-multiplication-triple-verifier, -1 temporal dead-zone slip on reed-solomon-erasure-packet-decoder) while outperforming modular-arithmetic-precision-advice by +50 pp (3/10 -> 8/10, +6 gains / 1 loss): generic arbitrary-precision advice caused HY4.1 Flash to leak raw BigInt values across Number API boundaries, whereas explicit ingress/egress ring projection prevented BigInt egress leaks.",
-      "next": "Hold against direct on tencent/hy4.1-flash, and never deploy generic arbitrary-precision prose advice without an explicit ingress-BigInt / egress-Number boundary rule."
+      "finding": "Both direct and guided builds passed 8/10. The guided arm gained beaver-multiplication-triple-verifier and lost shamir-threshold-split-and-audit against direct. Against advice (3/10) it gained five tasks and lost none.",
+      "next": "Hold on tencent/hy4.1-flash. Inspect return types in a follow-up before attributing failures to BigInt conversion."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
-      "finding": "Lifts pass rate from 6/10 on direct (2 BigInt/Number mixing throws, 1 unprojected BigInt sub-share leak, 1 Fermat a^(m-2) failure on composite CRT modulus 2147483645) and 9/10 on advice (1 BigInt egress leak) to 10/10 (100%, +4 valid gains, 0 losses, 95% CI [+3.1%, +76.9%]) at 0.65x cost/pass ($0.000524 -> $0.000339) and -10.3% latency.",
+      "finding": "Guided builds passed 10/10, with four gains and no losses against direct (6/10) and one gain against advice (9/10). Cost per pass was 0.65x direct and mean latency was 10.3% lower.",
       "next": "Ship bigint-field-lagrange-crt-ring for modular secret sharing, polynomial interpolation, finite-field linear algebra, and CRT/RNS codecs on deepseek/deepseek-v4.1-flash-1214."
     },
     "mistralai/mistral-5-nano": {
