@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **347** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 160 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **348** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 161 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 144 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **525** | 101 offline · 193 decision · 200 build · 0 holdout · 31 notes |
+| **Total logged trials** | **526** | 102 offline · 193 decision · 200 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$55.86** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (160)
+## Advancing / Showing Promise (161)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -173,6 +173,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
 | [restored-census](interventions/restored-census/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. |
 | [resume-coverage](interventions/resume-coverage/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching existing native events tied new fingerprints at 18/20 and avoided a false label on a redacted transcript. |
+| [resume-pointer](interventions/resume-pointer/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All 15 resumed native requests for previous stored paths were denied. |
 | [review-patch](interventions/review-patch/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 18 selected stationary multi-file Git ranges, scripted Pi cursor requests returned 18 exact patches in 55 tool calls. |
 | [shell-read](interventions/shell-read/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 20 shared scripted Pi histories the visible policy recovered all 11 names with no extras. |
 | [stem-ranking](interventions/stem-ranking/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. |
