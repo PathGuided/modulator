@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **378** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **379** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 178 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 157 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 158 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **559** | 118 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **560** | 119 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (178)
@@ -213,7 +213,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (157)
+## Held / Mixed / Needs Follow-Up (158)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -365,6 +365,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-evidence](interventions/review-evidence/README.md) | offline | 1 (0/1/0) | ruff-0.17.8: hold | 2026-12-27 | A scripted reviewer passed seven submissions with lint findings. |
 | [revision-hunks](interventions/revision-hunks/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Over 28 scripted native overwrites at eight historical changelog changes, hunk matching tied returning lines at 19 correct decisions. |
 | [test-history](interventions/test-history/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | History found an edited test first on 33 of 60 historical fixes versus 29 for imports and 26 for path tokens. |
+| [verified-scope](interventions/verified-scope/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | In 22 scripted active builds, stock scored 11 and missed seven of ten failing reruns. |
 | [witness-binding](interventions/witness-binding/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Across 20 real frozen-probe replays, destination-relative resolution raised exact location sets from 6 to 12 and restored all 16 missed definitions. |
 | [witness-coherence](interventions/witness-coherence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 36 probes passed on replay. |
 | [worktree-mutation](interventions/worktree-mutation/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A two-query Git fingerprint identified the first visible change on 22/22 scripted histories, but two changes were incidental. |
