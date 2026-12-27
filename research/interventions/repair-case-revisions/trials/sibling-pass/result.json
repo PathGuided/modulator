@@ -1,0 +1,68 @@
+{
+  "planHash": "c2ffb385d2e282edf1c9cd8ed5337035fc2de9bacba1713cb7168fc3743bd01a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped",
+      "marks": "PFFFPFPPPFFFFFPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "scope",
+      "marks": "PPPPFPFFPFFFFFPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "revision",
+      "marks": "PFFFPFPPPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "both",
+      "marks": "PPPPFPFFPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped",
+      "marks": "PFFFPFPPPFFFFFPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "scope",
+      "marks": "PPPPFPFFPFFFFFPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "revision",
+      "marks": "PFFFPFPPPPPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "both",
+      "marks": "PPPPFPFFPPPPPPPPPPF",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Combined delivery scored 15/19 against 8/19 shipped with ten gains and three losses. Directory scoping alone scored 9/19 with the same three losses. Revision recovery alone scored 14/19 with six gains and no losses in this panel.",
+      "next": "Reject the combined replacement and global directory scoping. Test the revision arm on mixed histories before relying on it."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Combined delivery scored 15/19 against 8/19 shipped with ten gains and three losses. Directory scoping alone scored 9/19 with the same three losses. Revision recovery alone scored 14/19 with six gains and no losses in this panel.",
+      "next": "Reject the combined replacement and global directory scoping. Test the revision arm on mixed histories before relying on it."
+    }
+  },
+  "finding": "Replacing direct keys and recovering sibling failures improved 8/19 to 15/19 but lost three working warnings per Pi policy. A narrower command and a working directory change split genuine history.",
+  "next": "Keep the current direct trigger. Challenge recovery alone with a test that has never passed and a sibling with the same case name."
+}

@@ -1,0 +1,44 @@
+{
+  "planHash": "744f0fe7cf116e394c9bc6113eca3c0fb1c560a677ed3c6d1358f1f4acbd79d1",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped",
+      "marks": "PPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "recovery",
+      "marks": "PFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped",
+      "marks": "PPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "recovery",
+      "marks": "PFF",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Both hooks delivered the spaced alert. The recovered message displaced the next direct warning in the cooldown and session-cap cases, dropping direct delivery from 3/3 to 1/3.",
+      "next": "Keep the shipped hook. Do not pilot recovery with shared delivery limits."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Both hooks delivered the spaced alert. The recovered message displaced the next direct warning in the cooldown and session-cap cases, dropping direct delivery from 3/3 to 1/3.",
+      "next": "Keep the shipped hook. Do not pilot recovery with shared delivery limits."
+    }
+  },
+  "finding": "Prior-pass recovery displaced two later direct alerts per policy, one through the cooldown and one through the session limit.",
+  "next": "Reject shared-budget recovery. Any future recovery must preserve the timing and availability of direct alerts."
+}
