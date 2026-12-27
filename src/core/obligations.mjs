@@ -2,6 +2,7 @@
 // Pure, deterministic, zero I/O, zero clock reads.
 
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { canonicalJson, commandMatch, validateRecord } from '../contracts/index.mjs';
 import { exitCodeProves } from '../shell-command.mjs';
 import {
@@ -49,6 +50,8 @@ function updateLinkedRecords(obligation, recordStore, saveRecord, mutator) {
     if (detail?.length > 1000) {
       next.response.detail = detail.slice(0, 999).replace(/[\uD800-\uDBFF]$/, '') + '…';
     }
+    // An open check is read on every event, and each save adds a line to the record file.
+    if (isDeepStrictEqual(next, rec)) continue;
     const check = validateRecord(next);
     if (!check.ok) {
       throw new Error(`Obligation update produced invalid record "${recordId}": ${check.errors.join('; ')}`);
