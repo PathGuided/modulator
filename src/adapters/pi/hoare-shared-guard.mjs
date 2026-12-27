@@ -240,6 +240,24 @@ function findExportedMutableConstantsInFile(defFile, defSource) {
   return out;
 }
 
+function factoryExposesConstant(fnBody, cName) {
+  const esc = cName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const directOrShallowReturn = new RegExp(
+    `\\breturn\\s+(?:${esc}(?![\\w$.\\[])|\\{\\s*\\.\\.\\.\\s*${esc}\\b|\\[\\s*\\.\\.\\.\\s*${esc}\\b|Object\\.assign\\s*\\(\\s*\\{\\s*\\}\\s*,\\s*${esc}\\b|${esc}\\.slice\\s*\\(\\s*\\))`,
+  );
+  if (directOrShallowReturn.test(fnBody)) return true;
+
+  const aliasAssign = new RegExp(
+    `\\b(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:${esc}(?![\\w$.\\[])|\\{\\s*\\.\\.\\.\\s*${esc}\\b|\\[\\s*\\.\\.\\.\\s*${esc}\\b|Object\\.assign\\s*\\(\\s*\\{\\s*\\}\\s*,\\s*${esc}\\b|${esc}\\.slice\\s*\\(\\s*\\))`,
+    'g',
+  );
+  for (const m of fnBody.matchAll(aliasAssign)) {
+    const aliasEsc = m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\breturn\\s+${aliasEsc}\\b`).test(fnBody)) return true;
+  }
+  return false;
+}
+
 /**
  * Inspect an imported symbol `origSym` in `defFile`:
  *  - Either a direct exported mutable constant (`export const DEFAULT_POLICY = { ... }`), OR
@@ -267,7 +285,7 @@ function resolveImportedSharedBinding(defFile, defSource, origSym) {
     if (isDeepCloneExpr(fnBody)) return null;
 
     for (const [cName, cInfo] of consts.entries()) {
-      if (new RegExp(`\\b${cName}\\b`).test(fnBody)) {
+      if (factoryExposesConstant(fnBody, cName)) {
         return {
           ...cInfo,
           isFactory: true,
