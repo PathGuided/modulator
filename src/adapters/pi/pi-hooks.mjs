@@ -75,6 +75,7 @@ import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from './rothermel-verify.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
+import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -2155,10 +2156,30 @@ export function createPiHookController({
     }
 
     if (deliveryCtx.finishRefusal?.refused) {
+      let refusalReason = deliveryCtx.finishRefusal.reason;
+      if (
+        process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER !== '0' &&
+        role === 'review' &&
+        currentMode === 'active' &&
+        Array.isArray(deliveryCtx.finishRefusal.ruleIds) &&
+        deliveryCtx.finishRefusal.ruleIds.includes('trace-test-flaw') &&
+        event.review_result
+      ) {
+        const sliceSpec =
+          typeof event.review_brief === 'string' && event.review_brief
+            ? event.review_brief
+            : typeof reviewBrief === 'function'
+              ? String(reviewBrief() ?? '')
+              : '';
+        const sliceNote = buildTraceTestFlawSliceNote(sessionCwd, event.review_result, sliceSpec);
+        if (sliceNote?.text) {
+          refusalReason = [refusalReason, sliceNote.text].filter(Boolean).join('\n\n');
+        }
+      }
       return {
         accepted: false,
         refused: true,
-        reason: deliveryCtx.finishRefusal.reason,
+        reason: refusalReason,
         ruleIds: deliveryCtx.finishRefusal.ruleIds,
         decision,
         outcomes,
@@ -2249,11 +2270,25 @@ export function createPiHookController({
         repairRound += 1;
         phase = sanitizePhase(`repair-${repairRound}`);
         updateUiStatus(ctx);
+        let verdictRefusalReason = verdictCtx.finishRefusal?.reason;
+        if (
+          process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER !== '0' &&
+          currentMode === 'active' &&
+          Array.isArray(verdictCtx.finishRefusal?.ruleIds) &&
+          verdictCtx.finishRefusal.ruleIds.includes('trace-test-flaw')
+        ) {
+          const sliceNote = buildTraceTestFlawSliceNote(sessionCwd, rr, '');
+          if (sliceNote?.slices?.length > 0) {
+            verdictRefusalReason = [verdictRefusalReason, formatProductionCallChainSlices(sliceNote.slices)]
+              .filter(Boolean)
+              .join('\n\n');
+          }
+        }
         return {
           accepted: false,
           refused: true,
           reason: [
-            verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt,
+            verdictRefusalReason, reviewOut.repairPrompt,
             rr.verdict === 'needs-fix' && [fixHelp, `Reject incorrect findings with evidence. ${rejectionHelp}`].filter(Boolean).join(' '),
           ].filter(Boolean).join('\n') ||
             reviewOut.failure_reason || 'Isolated review did not pass.',
