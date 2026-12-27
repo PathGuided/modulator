@@ -1,0 +1,214 @@
+{
+  "planHash": "cd546d0294bd2494815ffe01d13e97b305465dbd240950fb986a304c98f5d6d2",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFPPPPPF",
+      "usd": 0,
+      "alerts": "00000000000",
+      "rescued": 0,
+      "missed": 6,
+      "falseRecommendations": 0,
+      "unhelpful": 0,
+      "rebuilds": 0,
+      "extraCompiles": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "spread",
+      "marks": "PPPPPFFFFFF",
+      "usd": 0,
+      "alerts": "11111111110",
+      "rescued": 5,
+      "missed": 1,
+      "falseRecommendations": 5,
+      "unhelpful": 4,
+      "rebuilds": 10,
+      "extraCompiles": 60
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "age",
+      "marks": "PPFFPFFPFFF",
+      "usd": 0,
+      "alerts": "11001110110",
+      "rescued": 3,
+      "missed": 3,
+      "falseRecommendations": 4,
+      "unhelpful": 3,
+      "rebuilds": 7,
+      "extraCompiles": 42
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "linked",
+      "marks": "PPFFPPFPFFF",
+      "usd": 0,
+      "alerts": "11001010110",
+      "rescued": 3,
+      "missed": 3,
+      "falseRecommendations": 3,
+      "unhelpful": 2,
+      "rebuilds": 6,
+      "extraCompiles": 36
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "changed",
+      "marks": "PPPPPFPPFFF",
+      "usd": 0,
+      "alerts": "11111100110",
+      "rescued": 5,
+      "missed": 1,
+      "falseRecommendations": 3,
+      "unhelpful": 2,
+      "rebuilds": 8,
+      "extraCompiles": 48
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "observed",
+      "marks": "PPPPPPPPFFF",
+      "usd": 0,
+      "alerts": "11111000110",
+      "rescued": 5,
+      "missed": 1,
+      "falseRecommendations": 2,
+      "unhelpful": 1,
+      "rebuilds": 7,
+      "extraCompiles": 42
+    }
+  ],
+  "actual": [
+    [2, 2, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [2, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [3, 3, 3, 3, 3, 3],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [2, 2, 2, 2, 2, 1]
+  ],
+  "verified": [
+    [2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 2, 2, 2],
+    [1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1],
+    [3, 3, 3, 3, 3, 3],
+    [1, 1, 1, 1, 1, 1],
+    [2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 2, 2, 2]
+  ],
+  "bad": [
+    ["import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["worker"]
+  ],
+  "after": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache", "export", "import", "queue", "search", "worker"],
+    ["cache"],
+    []
+  ],
+  "pairs": [
+    [
+      ["api.h", "import.o"],
+      ["api.h", "queue.o"],
+      ["api.h", "search.o"],
+      ["api.h", "worker.o"]
+    ],
+    [
+      ["common.h", "cache.o"],
+      ["common.h", "export.o"],
+      ["common.h", "import.o"],
+      ["common.h", "queue.o"],
+      ["common.h", "search.o"],
+      ["common.h", "worker.o"]
+    ],
+    [
+      ["api.h", "cache.o"],
+      ["api.h", "export.o"],
+      ["api.h", "import.o"],
+      ["api.h", "queue.o"],
+      ["api.h", "search.o"],
+      ["api.h", "worker.o"]
+    ],
+    [
+      ["common.h", "cache.o"],
+      ["common.h", "export.o"],
+      ["common.h", "import.o"],
+      ["common.h", "queue.o"],
+      ["common.h", "search.o"],
+      ["common.h", "worker.o"]
+    ],
+    [
+      ["common.h", "export.o"],
+      ["common.h", "import.o"],
+      ["common.h", "queue.o"],
+      ["common.h", "search.o"],
+      ["common.h", "worker.o"]
+    ],
+    [],
+    [],
+    [],
+    [
+      ["common.h", "cache.o"],
+      ["common.h", "export.o"],
+      ["common.h", "import.o"],
+      ["common.h", "queue.o"],
+      ["common.h", "search.o"],
+      ["common.h", "worker.o"]
+    ],
+    [
+      ["api.h", "cache.o"],
+      ["api.h", "export.o"],
+      ["api.h", "import.o"],
+      ["api.h", "queue.o"],
+      ["api.h", "search.o"],
+      ["api.h", "worker.o"]
+    ],
+    []
+  ],
+  "incremental": [2, 0, 0, 0, 1, 0, 0, 6, 0, 0, 5],
+  "fresh": [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+  "timings": {
+    "incrementalMs": [25, 7, 6, 6, 23, 6, 6, 71, 6, 6, 63],
+    "freshMs": [111, 113, 109, 108, 123, 111, 107, 111, 110, 117, 113]
+  },
+  "sentinels": [
+    {
+      "bad": [],
+      "after": ["cache", "export", "import", "queue", "search", "worker"]
+    },
+    {
+      "bad": [],
+      "after": []
+    }
+  ],
+  "decision": "advance",
+  "finding": "Changed headers with retained dependent objects identified five of six full recoveries and made eight exact decisions in eleven challenges. Two alerts left failures. One initially passing stale sentinel failed all fresh checks.",
+  "next": "Look for independent observed projects with changed headers, stable corresponding objects and broad TAP failures before a model study. Never grant verification credit from this signal."
+}
