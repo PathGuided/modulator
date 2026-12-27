@@ -62,9 +62,19 @@ def fire(name, **event):
 `;
 
 // The plugin needs Python 3.10. The first `python3` can be older: macOS comes with 3.9.
-const PYTHON = ['python3', ...(process.env.PATH ?? '').split(delimiter).map(dir => join(dir, 'python3'))]
-  .map(file => spawnSync(file, ['-c', 'import sys; print(sys.executable if sys.version_info >= (3, 10) else "")'], { encoding: 'utf8' }).stdout?.trim())
-  .find(Boolean);
+function findPython() {
+  const candidates = ['python3', ...(process.env.PATH ?? '').split(delimiter).filter(Boolean).map(dir => join(dir, 'python3'))];
+  for (const candidate of candidates) {
+    const probe = spawnSync(candidate, [
+      '-I', '-S', '-B', '-c',
+      'import sys; print(sys.executable if sys.version_info >= (3, 10) else "")',
+    ], { encoding: 'utf8' });
+    const executable = probe.stdout?.trim();
+    if (probe.status === 0 && executable) return executable;
+  }
+}
+
+const PYTHON = findPython();
 const NO_PYTHON = 'Python 3.10 or newer is unavailable';
 
 /** Run Python code against the plugin. */
