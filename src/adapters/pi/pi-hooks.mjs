@@ -71,6 +71,7 @@ import { buildPubSubContractNote } from './pubsub-guard.mjs';
 import { buildRetrySideEffectNote } from './retry-guard.mjs';
 import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
+import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -596,6 +597,10 @@ export function createPiHookController({
   const acquireReleaseKeysSeen = new Set();
   let acquireReleaseDeliveries = 0;
 
+  // $0-LLM Bridgman dimensional unit-seam guard state (universal in active build mode).
+  const dimensionalKeysSeen = new Set();
+  let dimensionalDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -919,6 +924,8 @@ export function createPiHookController({
     schemaQueryDeliveries = 0;
     acquireReleaseKeysSeen.clear();
     acquireReleaseDeliveries = 0;
+    dimensionalKeysSeen.clear();
+    dimensionalDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1328,8 +1335,9 @@ export function createPiHookController({
     const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
     const retryGuardEnabled = process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0';
     const schemaQueryEnabled = process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0';
+    const dimensionalEnabled = process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled || dimensionalEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1741,6 +1749,14 @@ export function createPiHookController({
               allNotes.push(arHit.text);
             }
           }
+          if (process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0' && dimensionalDeliveries < 4) {
+            const dimHit = buildDimensionalSeamNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (dimHit && !dimensionalKeysSeen.has(dimHit.key)) {
+              dimensionalKeysSeen.add(dimHit.key);
+              dimensionalDeliveries += 1;
+              allNotes.push(dimHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1783,6 +1799,14 @@ export function createPiHookController({
               acquireReleaseKeysSeen.add(arHit.key);
               acquireReleaseDeliveries += 1;
               allNotes.push(arHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0' && dimensionalDeliveries < 4) {
+            const dimHit = buildDimensionalSeamNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (dimHit && !dimensionalKeysSeen.has(dimHit.key)) {
+              dimensionalKeysSeen.add(dimHit.key);
+              dimensionalDeliveries += 1;
+              allNotes.push(dimHit.text);
             }
           }
         }
