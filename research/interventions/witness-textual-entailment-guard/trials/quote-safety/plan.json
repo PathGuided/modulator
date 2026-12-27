@@ -1,0 +1,25 @@
+{
+  "id":"quote-safety",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Executable specification checking",
+  "mechanism":"Withhold a failing witness before builder delivery on textual evidence alone.",
+  "hypothesis":"Restricting the published gate to illustrative material and exercised exceptions can remove unsupported demands without losing required behavior.",
+  "trigger":"A failing assertion on the current two-module service.",
+  "arms":{
+    "stock":"Forward each failing probe.",
+    "published":"Use the full gate from the first study.",
+    "narrow":"Suppress only example-only quotes or arrow comments, quotes cut immediately before an exception naming an input in the probe, or multi-word expected values unique to the example and absent from public tests."
+  },
+  "primary":["stock","narrow"],
+  "tasks":["example-count","example-status","comment-count","comment-status","private-redact","private-echo","echo","literal","terse","paraphrase","control","unsupported"],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":51844,
+  "budgetUsd":0,
+  "settings":"Offline Node, no model, no timeout. Constant executable probes. Calibration on two empty-list probes gave stock 1/2. Reference delivery vector passes and three mutant policies fail.",
+  "source":"dd92b8df. First study held all routes. Omit prose and paid repair until the delivery gate is safe. Audit quote checks separately on all available M44 initial witness messages against the supplied spec file.",
+  "outcome":"P for sending a probe that passes on both compliant implementations or withholding one failing on at least one compliant implementation. Abort on a probe passing on the broken implementation or any unexpected error.",
+  "decision":"Retire each filter on any lost required check. Advance to builder testing only with zero losses and at least two fewer unsupported assertions. Otherwise hold.",
+  "limits":"Deliberate counterexamples on a single API. Saved deliveries lack independent labels and may be clipped. Do not pool them or infer a repair rate."
+}
