@@ -869,9 +869,8 @@ function lexJs(text, jsx) {
   return tokens;
 }
 
-// Top-level declarations only. `minor` marks data and type entries, which an outline that
-// cannot show everything drops first.
-function jsDecls(tokens, lines) {
+// `minor` marks data and type entries, which an outline that cannot show everything drops first.
+function jsDecls(tokens, lines, includeNested) {
   const decls = [];
   const t = (i) => tokens[i]?.t ?? '';
   const sameLine = (i) => tokens[i + 1]?.line === tokens[i].end;
@@ -983,11 +982,13 @@ function jsDecls(tokens, lines) {
     decls.push({ name, startLine, endLine: tokens[to].end, sig, ...(minor && { minor: true }) });
   };
 
-  // A class or namespace: one entry, or its members when it is too long ever to be shown whole.
+  // For an outline, split only containers too long to be shown whole. Edit hints use
+  // both the container and its members to find the innermost declaration at a line.
   const container = (name, at, from, body, members) => {
     const close = skip(body);
     const count = decls.length;
-    if (tokens[close].end - tokens[from].line >= CLASS_SPLIT_LINES) members(body + 1, close);
+    if (includeNested) emit(name, at, from, close);
+    if (includeNested || tokens[close].end - tokens[from].line >= CLASS_SPLIT_LINES) members(body + 1, close);
     if (decls.length === count) emit(name, at, from, close);
   };
 
@@ -1005,8 +1006,10 @@ function jsDecls(tokens, lines) {
       if (t(params) === '<') params = afterAngles(params, stop);
       const body = functionBody(params, stop);
       if (body >= 0) {
-        emit(name, i, from, skip(body));
-        i = skip(body);
+        const close = skip(body);
+        emit(name, i, from, close);
+        if (includeNested) walk(body + 1, close);
+        i = close;
         continue;
       }
       const end = statementEnd(t(params) === '(' ? skip(params) : nameEnd, stop);
@@ -1035,8 +1038,10 @@ function jsDecls(tokens, lines) {
       const body = functionBody(params, stop);
       if (body < 0) return statementEnd(t(params) === '(' ? skip(params) : k, stop); // overload
       if (!name) at = k;
-      emit(name ?? 'default', at, from, skip(body));
-      return skip(body);
+      const close = skip(body);
+      emit(name ?? 'default', at, from, close);
+      if (includeNested) walk(body + 1, close);
+      return close;
     }
     if (word === 'class' || (word === 'interface' && named)) {
       const at = WORD.test(t(k + 1)) && !/^(?:extends|implements)$/.test(t(k + 1)) ? k + 1 : k;
@@ -1091,9 +1096,9 @@ function jsDecls(tokens, lines) {
   return decls;
 }
 
-function indexJsDecls(ext, lines) {
+function indexJsDecls(ext, lines, includeNested) {
   try {
-    return jsDecls(lexJs(lines.join('\n'), !/^\.[mc]?ts$/.test(ext)), lines);
+    return jsDecls(lexJs(lines.join('\n'), !/^\.[mc]?ts$/.test(ext)), lines, includeNested);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof RangeError) return [];
     throw error;
@@ -1109,9 +1114,13 @@ export function langTokens(ext, lines) {
   return lang ? tokenize(blankNonCode(lines, lang), lang) : null;
 }
 
-/** Returns [{ name, startLine, endLine, sig, minor? }] (1-based, inclusive), or null for other extensions. */
-export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
-  if (JS_EXTENSIONS.has(ext)) return indexJsDecls(ext, lines);
+/**
+ * Returns [{ name, startLine, endLine, sig, minor? }] (1-based, inclusive), or null for
+ * other extensions. In JavaScript and TypeScript, includeNested adds inner declarations
+ * for callers that look up the declaration containing a line.
+ */
+export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines), { includeNested = false } = {}) {
+  if (JS_EXTENSIONS.has(ext)) return indexJsDecls(ext, lines, includeNested);
   if (Object.hasOwn(SCRIPT_READERS, ext)) return SCRIPT_READERS[ext](lines);
   const lang = LANGS[ext];
   if (!lang) return null;
