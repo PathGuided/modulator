@@ -2,8 +2,6 @@
 // "Modulator · finish held: typecheck has not passed since the last edit".
 // The line is only for the user. A host that cannot keep it away from the model must not show it.
 // Pure Node >=22.19 ESM, zero external dependencies.
-import { loadUserConfig, resolveNotices } from '../config/user-config.mjs';
-
 const PREFIX = 'Modulator · ';
 const MAX_DETAIL_CHARS = 110;
 const UNIVERSAL_PACK = 'pathguided-universal';
@@ -66,10 +64,6 @@ function describeAction({ rule_id: id, action_type: type, target, pack_id: pack,
 
 /** Put the prefix in front of what happened. */
 export const activityLine = (text) => `${PREFIX}${text}`;
-
-/** Whether the user wants the lines. `MODULATOR_NOTICES` or `notices` in the user config turns them off in every host. */
-export const showsActivity = (env = process.env, checkout = process.cwd()) =>
-  resolveNotices(env, loadUserConfig({ checkout, env })).value === 'on';
 
 /**
  * The line for one event, or null when Modulator did nothing that the user should see.

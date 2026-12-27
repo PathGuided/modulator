@@ -22,7 +22,7 @@ import { redactText } from '../../packs/record-store.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
 import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
-import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions, showsActivity } from '../activity-line.mjs';
+import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
@@ -257,7 +257,7 @@ function activate(cfg, root, env, { host, payload, events }) {
     stateDir: cfg.stateDir, repoPath: repoRoot, localOnly: Boolean(discovered.config?.local_only), mode,
   });
   return {
-    mode, repoRoot, resolution, adapter, recordStore, disabledRules, warnings: settings.warnings,
+    mode, repoRoot, resolution, adapter, recordStore, disabledRules, notices: settings.notices, warnings: settings.warnings,
     describeRule: ruleDescriptions(resolution.activeRules),
     budgets: adapter.getCapabilities().budgets,
     newEngine: (recordSink) => createEngine({
@@ -1092,8 +1092,8 @@ function readBuildCommand({ hook_event_name: name, prompt }) {
 }
 
 /** Add the line about what Modulator did. `host.activity` names the field that the host shows to the user only. */
-function withActivity(output, activity, host, env) {
-  if (!activity || !host.activity || !showsActivity(env)) return output;
+function withActivity(output, activity, host, notices) {
+  if (!activity || !host.activity || notices !== 'on') return output;
   return { ...output, [host.activity]: [output[host.activity], activity].filter(Boolean).join('\n') };
 }
 
@@ -1157,7 +1157,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
     }
-    return active.mode === 'active' ? withActivity(toHookOutput(eventName, said), said.activity, host, env) : {};
+    return active.mode === 'active' ? withActivity(toHookOutput(eventName, said), said.activity, host, active.notices) : {};
   } catch (error) {
     if (error instanceof ActivationError) {
       if (root && !mode) mode = resolveSessionConfig({ adapterId: host.id, cwd: checkoutRoot(root), env }).mode;

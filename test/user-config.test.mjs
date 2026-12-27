@@ -4,8 +4,7 @@ import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join, win32 } from 'node:path';
 import test from 'node:test';
-import { showsActivity } from '../src/adapters/activity-line.mjs';
-import { listOpinions, loadUserConfig, parseWitnessModels, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
+import { listOpinions, loadUserConfig, parseWitnessModels, resolveNotices, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
 import { defaultStateDir, loadRepoConfig } from '../src/packs/index.mjs';
 import { checkStoreFile, isInsideCanonical, renameWithRetry } from '../src/packs/local-files.mjs';
 
@@ -165,12 +164,14 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
 
 test('the lines follow the user config unless MODULATOR_NOTICES is set', t => {
   const ws = workspace(t);
-  const shows = (notices, env = {}) =>
-    showsActivity({ MODULATOR_USER_CONFIG: ws.write('own.json', notices ? { notices } : {}), ...env }, ws.checkout);
-  assert.deepEqual([shows(), shows('on'), shows('off')], [true, true, false]);
-  assert.equal(shows('off', { MODULATOR_NOTICES: 'on' }), true);
-  assert.equal(shows('on', { MODULATOR_NOTICES: 'off' }), false);
-  assert.equal(shows('off', { MODULATOR_NOTICES: '' }), false);
+  const choice = (notices, env = {}) => {
+    const path = ws.write('own.json', notices ? { notices } : {});
+    return resolveNotices(env, ws.load({ MODULATOR_USER_CONFIG: path })).value;
+  };
+  assert.deepEqual([choice(), choice('on'), choice('off')], ['on', 'on', 'off']);
+  assert.equal(choice('off', { MODULATOR_NOTICES: 'on' }), 'on');
+  assert.equal(choice('on', { MODULATOR_NOTICES: ' OFF ' }), 'off');
+  assert.equal(choice('off', { MODULATOR_NOTICES: '' }), 'off');
 });
 
 test('a byte order mark and Windows line endings do not matter', t => {
