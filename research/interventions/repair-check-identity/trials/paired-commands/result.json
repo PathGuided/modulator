@@ -1,0 +1,75 @@
+{
+  "planHash": "495a51d240f9458f598b9e06073047f2ef95bc1eb9c20a428979969b1dd1bc6f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "scoped",
+      "marks": "PPPPPPFFFF",
+      "usd": 0
+    }
+  ],
+  "alerts": {
+    "file-pass": {
+      "stock": "regressed",
+      "scoped": "quiet"
+    },
+    "file-repeat": {
+      "stock": "repeated",
+      "scoped": "quiet"
+    },
+    "directory-pass": {
+      "stock": "regressed",
+      "scoped": "quiet"
+    },
+    "directory-repeat": {
+      "stock": "repeated",
+      "scoped": "quiet"
+    },
+    "same-pass": {
+      "stock": "regressed",
+      "scoped": "regressed"
+    },
+    "same-repeat": {
+      "stock": "repeated",
+      "scoped": "repeated"
+    },
+    "flags-pass": {
+      "stock": "regressed",
+      "scoped": "quiet"
+    },
+    "flags-repeat": {
+      "stock": "repeated",
+      "scoped": "quiet"
+    },
+    "relative-pass": {
+      "stock": "regressed",
+      "scoped": "quiet"
+    },
+    "relative-repeat": {
+      "stock": "repeated",
+      "scoped": "quiet"
+    }
+  },
+  "gains": [
+    "file-pass",
+    "file-repeat",
+    "directory-pass",
+    "directory-repeat"
+  ],
+  "losses": [
+    "flags-pass",
+    "flags-repeat",
+    "relative-pass",
+    "relative-repeat"
+  ],
+  "decision": "hold",
+  "finding": "Both keys classified 6 of 10 traces correctly. The scoped key removed four false warnings across packages and missed four genuine warnings when the same test ran under different commands.",
+  "next": "Hold strict command scoping. Test whether a resolved suite path preserves the true warnings when one suite can be identified."
+}
