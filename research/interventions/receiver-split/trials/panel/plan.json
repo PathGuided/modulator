@@ -1,0 +1,38 @@
+{
+  "id": "panel",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Stratified sampling",
+  "mechanism": "Use unused Bash preview space for named receivers missing from the displayed TS2339 representative.",
+  "trigger": "A stock collapse note and at least one more receiver with the same missing property. No extra output on one receiver.",
+  "hypothesis": "Showing distinct receivers instead of more examples from the same type lets builders restore all missing declarations before recompiling.",
+  "arms": {
+    "stock": "Unmodified compactOutput at 877dcd6a, universal Bash limits.",
+    "spread": "Add up to three more diagnostics in file order, matching typed count on these projects.",
+    "typed": "Add up to three diagnostics from previously unseen named receivers.",
+    "even": "Match example count with evenly spaced file positions including last, independent of receiver name after choosing the count."
+  },
+  "primary": [
+    "stock",
+    "typed"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "billing",
+    "storage",
+    "transit",
+    "publishing",
+    "warehouse",
+    "payroll"
+  ],
+  "seed": 871906,
+  "repeats": 1,
+  "settings": "OpenRouter low, Pareto Inference pareto-inference/fp8 for DeepSeek and Mistral mistral/contributor for Mistral. No fallback. Check provider and model each call. Temperature zero. Serial. Explicit 8192 output tokens per response for small declaration edits. No time or turn limit. Three consecutive wholly rejected tool batches end as I.",
+  "budgetUsd": 0.3,
+  "source": "Six new 56-file projects using TypeScript 6.0.3. Paired two or three missing declarations, grouped, interleaved or rare receivers. Fixed initial failure, in-memory compiler and Pi 1.10.0 read and edit. Omit DeepSeek after 2/2 baseline and raw output because Bash compacts. Exposure and template structure are deliberate.",
+  "outcome": "P for a byte-correct first post-edit compile and a verified byte-correct final tree on normal completion. F otherwise, C for length and I for malformed termination or rejected loops. Record final acceptance separately, plus checks excluding initial, extra successful edits to healthy files, reads, billed turns, cost and elapsed time.",
+  "decision": "Mistral only. Advance to an incidence study for at least two first-recheck gains over stock, a positive net against both extra-example controls, zero paired losses against stock, all typed finals verified, no more checks or extra edits than stock, at most 20% spend overhead, zero I or C. Retire on a stock final regression or no first-recheck net over stock. Hold otherwise.",
+  "limits": "Exposure enriched. First-recheck decision endpoint, not a build pass rate. Matched example counts, not tokens. No claim of natural prevalence."
+}
