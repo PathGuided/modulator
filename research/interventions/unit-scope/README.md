@@ -55,3 +55,56 @@ incidence or willingness to act.
 The [caller audit](../callsite-subcontract-audit/README.md) asks a reviewer
 to reason about callers. The [environment study](../env-config-referential-guard/README.md)
 checks for broken key references. Here names and types can all survive.
+
+## Result
+
+**Retire the combined trigger.** It tied stock on the [registered outcome](trials/partitions/result.json).
+Adding the repeated-example requirement to the loop check avoided one
+unnecessary note and lost two useful ones.
+
+| Policy | Correct of 14 | Useful | Extra | Missed | Added prompt bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stock | 7 | 0 | 0 | 7 | 0 |
+| Examples | 7 | 4 | 4 | 3 | 1,044 |
+| Loop | 8 | 5 | 4 | 2 | 1,176 |
+| Both | 7 | 3 | 3 | 4 | 786 |
+
+The combined rule caught `output`, `queue` and `outline`. It also asked about
+`export`, which carries the remaining count, and `invoice`, which clips the
+merged output. In `logs` the code subtracts examined records instead of matches.
+It fails four other comparisons but passes the exact probe, so the question
+counts as extra. Two iterator implementations evaded the loop grammar.
+Two further misses moved only one example or none.
+
+The [14 scripted histories](fixtures.mjs) share eight operations. Results
+depend on which migrations were included. Each history has a real Git
+change with four files. The runner snapshots the change and builds the
+actual review prompt. The independent oracle calls the same first-party
+operations directly on four input shapes, each split and concatenated
+with limits 1, 2 and unlimited. It compares against sequential selection
+in the specified scope. One migration explicitly changes the scope to a
+page. This is a targeting test. Stock never adds a probe, and a reviewer
+could still identify a defect unaided. No model, cutoffs or reported
+model latency. All arms cost $0 and $0 per correct decision.
+
+## Reproduce
+
+Use Node 24 and Git from the repository root with a disposable system
+temporary directory. The calibration and replay require no network.
+
+```sh
+study=research/interventions/unit-scope
+node "$study/check.mjs"
+node "$study/analyze.mjs" --replay
+```
+
+Two separate pilot operations scored 1/2 for stock. The reference passed
+and four mutants failed, covering a reset, zero allowance, an off-by-one
+limit and reversed order. For a separate discovery check, set `DEV_SD`
+to a local development checkout containing the linked revision. Add
+`--dev` to the calibration command for an offline reconstruction removing
+the four added switches. Add `--dev --history` to also fetch three public
+source files with the GitHub CLI and repeat against the original help and
+example changes. Both versions matched. The historical projection uses
+the added library file and the two before/after file pairs, with unrelated
+changes omitted. Neither path builds or executes that project.
