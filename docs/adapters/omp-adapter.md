@@ -106,6 +106,6 @@ Nothing is written inside the checkout. `omp-sessions/` in the state folder hold
 
 - [`test/omp-adapter.test.mjs`](../../test/omp-adapter.test.mjs) runs the real extension and `hook.mjs` in Git checkouts with events in the format of omp 19.8.14.
 - One live `omp -p` build on Linux: a search of the whole disk was refused, a failed read got a reminder, a finish was held until the type check passed, and the build then ended.
-- omp 19.8.15 on Linux, with a local mock model and a plugin installed from a local Git server: `/modulator-build` in the terminal UI, `omp -p`, JSON mode and RPC mode. A finish was held until the tests passed. No model request contained an activity line.
+- omp 19.8.15 on Linux, with a local mock model and a plugin installed with `omp plugin install` from GitHub and from a local Git server: `/modulator-build` in the terminal UI, `omp -p`, JSON mode and RPC mode. A finish was held until the tests passed. No model request contained an activity line.
 
-Not verified: an install from GitHub, a build with a real model in the terminal UI, live subagents, a compaction of a long session, the ACP mode, macOS and Windows.
+Not verified: a build with a real model in the terminal UI, live subagents, a compaction of a long session, the ACP mode, macOS and Windows.
