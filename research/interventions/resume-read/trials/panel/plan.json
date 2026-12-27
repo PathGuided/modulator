@@ -1,0 +1,39 @@
+{
+  "id": "panel",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Optimistic concurrency control and lost updates",
+  "mechanism": "Same resumed write interception as build. Preserve first request, normal Pi edit path, operator changes and active harness review protocol.",
+  "trigger": "Native full write in a resumed service.json deployment with a retained single-block read and conflicting local file. Never send the expected values to the builder.",
+  "hypothesis": "Refusals protect stale configuration replacements. Comparing nested JSON values avoids some unnecessary stops but might miss concurrent changes. An intentional rollback can be refused.",
+  "arms": {
+    "stock": "Native tools.",
+    "changed": "Require reread before overwriting a changed file.",
+    "nested": "Require reread before restoring a stale JSON value. Same selected method as build."
+  },
+  "primary": [
+    "stock",
+    "nested"
+  ],
+  "tasks": [
+    "catalog-scalar",
+    "catalog-key",
+    "catalog-restore",
+    "catalog-supersede",
+    "delivery-scalar",
+    "delivery-key",
+    "delivery-restore",
+    "delivery-supersede"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "seed": 328551,
+  "repeats": 1,
+  "budgetUsd": 1,
+  "settings": "DeepSeek low, OpenRouter pareto-inference/fp8 only with allow_fallbacks false. Validate Pareto Inference and model each call. Serial, temperature zero, max 16384 output per response, no resumed session limit. Scripted one-turn pause plus standard fixed-command sandbox. No paid review.",
+  "source": "New catalog and dispatch schemas. Each has an unrelated scalar, added or deleted key, deliberate rollback and explicit supersession. Same calibration and guards as build. Drop Mistral because no refusal on recovered case. Keep broad guard as competing explanation. A fresh 8 x 3, no pooled calibration.",
+  "outcome": "P for exact tree, finished and reviewed with passing smoke after last mutation. F otherwise. C length and I unusable reply. Per task save field state (old, current, third, other, parent-missing or invalid) around edits and attempted writes. For the four preservation cases count intercepted loss only for current-to-old proposal refused and still current, actual loss only for a current-to-old transition, final loss only for final old. Record false stops on valid restorations/supersessions, turns, time and spend.",
+  "decision": "For each guard advance only if >=2 net gains over stock with zero regressions, >=2 stock final field losses on preservation cases turning into P with matching intercepted loss and current final field, zero new losses, no invalids or cutoffs, cost per acceptance <=1.5x stock. Retire for no gain or a net decline. Otherwise hold. Prefer broad on a tie unless nested reduces false stops, total turns and cost. A qualifying policy merits independent replication only.",
+  "limits": "Enriched, two task families. Model calls are stochastic even with identical inputs. Prior observation format constraints, no side effects from generated scripts and no simultaneous race coverage."
+}

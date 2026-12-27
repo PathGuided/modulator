@@ -1,0 +1,50 @@
+{
+  "id": "multifile-triggered-enoent-alias-stem-recovery",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Information Retrieval & Compiler Module Resolution — Robertson & Zaragoza (2009, Foundations and Trends in Information Retrieval 3(4):333-389, Morphological Identifier Decompounding & Sub-Token IDF Ranking) + Node.js Subpath Imports / TypeScript Path-Alias Specifier Resolution",
+  "source": "Follow-up triggered-boundary trial after multifile-missing-path-alias-stem-resolver (where full-repo grep + manifest hints yielded only 5% ENOENT trigger incidence), directly isolating post-ENOENT recovery in packs/universal/pack.json (missing-path, lines 103-135), src/adapters/pi/observations.mjs (lines 3195-3204), and src/habit-guards.mjs (lines 517-557)",
+  "mechanism": "On ENOENT when opening bug-report / stack-trace / aliased paths across a 6-package 18-file Node.js ESM monorepo, replaces single-level dirname(path) blank-outs and contiguous-stem/topSeg scoring with a $0-LLM (<1.5ms) deterministic Alias & Decompounded-Stem Missing-Path Resolver expanding package.json#imports (#*), tsconfig.json#paths (@*), packages/*/package.json workspace names, dist/->src/ mappings, and morphological camelCase/kebab-case/snake_case sub-token IDF + exported-symbol ranking.",
+  "hypothesis": "Conditional on ENOENT occurring when opening the two cited bug-report/aliased paths across a 6-package 18-file ESM monorepo (without leaked variable names or #subpath spoilers), alias-and-decompounded-stem-path-resolver will achieve immediate Turn-1 target reads and substantially lift 5-turn monorepo repair pass rates over both stock dirname(path) missing-path (which blanks out with directory_listing_failed) and shipped habit-guards selectNearbyCheckoutFiles (which ranks src/* distractors ahead of kebab/snake package files).",
+  "trigger": "Deterministic Turn-0 read_file ENOENT on the two non-existent aliased/compiled/guessed paths cited in the incident report (plus any subsequent read_file, list_dir, or edit_file ENOENT during the 5-turn recovery episode).",
+  "arms": {
+    "stock-dirname-missing-path": "Stock observations.mjs:3195-3204 missing-path behavior: runs single-level directory listing on dirname(path); when dirname(path) does not exist on disk, returns blank nearby suggestions and records directory_listing_failed.",
+    "shipped-habit-nearby-inventory": "Active control matching src/habit-guards.mjs:524-557 formatMissingPathInventoryGuard + selectNearbyCheckoutFiles (scores exact/prefix dirname, +30 topSeg prefix, and +40 contiguous stem substring).",
+    "alias-and-decompounded-stem-path-resolver": "Deterministic $0-LLM (<1.5ms) resolver expanding package.json#imports, tsconfig.json#paths, workspace package names, and dist/->src/ mappings plus morphological sub-token IDF + exported-symbol ranking (top 6 candidates) and nearest existing ancestor directory."
+  },
+  "primary": [
+    "stock-dirname-missing-path",
+    "alias-and-decompounded-stem-path-resolver"
+  ],
+  "tasks": [
+    "monorepo-invoice-reconciler-tax-rounding-aliases",
+    "monorepo-jwt-audience-jwks-thumbprint-aliases",
+    "monorepo-cart-coupon-tier-discount-aliases",
+    "monorepo-shipping-dim-weight-fuel-surcharge-aliases",
+    "monorepo-payroll-overtime-withholding-bracket-aliases",
+    "monorepo-sla-uptime-credit-incident-window-aliases",
+    "monorepo-inventory-safety-stock-leadtime-aliases",
+    "monorepo-webhook-hmac-backoff-jitter-aliases",
+    "monorepo-clinical-renal-dose-bsa-scaler-aliases",
+    "monorepo-cdn-surrogate-ttl-stale-grace-aliases"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122903,
+  "budgetUsd": 0.20,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks=false and strict response.provider verification (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference', mistralai/mistral-5-nano -> mistral/contributor 'Mistral', tencent/hy4.1-flash -> tencent/fp8 'Tencent'); reasoning.effort='low', temperature=0.2, maxTokens=24000; seeded Turn-0 read_file ENOENT on the two cited paths followed by 5-turn path-navigation & repair loop (read_file, list_dir, edit_file, run_tests, finish; DSML-tolerant JSON parser).",
+  "outcome": "Binary task mark P (pass) iff protected tests/* remain unmodified, all workspace unit suites pass (exitCode 0), and hidden cross-package oracle assertions pass; F otherwise (C on length cutoff, I on unrecoverable invalid tool output). Secondary telemetry: Turn-1 immediate target-read recovery rate, extra ENOENT count, directory_listing_failed count, list_dir exploration calls, turns used, and USD cost.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "decision": "Advance per model iff primary[1] meets pre-registered criteria against primary[0] (net gains >= 2, improved tasks >= 2, losses <= 1, extra USD/attempt <= $0.008, extra mean latency <= 35s) and is non-dominated by shipped-habit-nearby-inventory; hold on neutral/under-threshold positive signal; retire on net regression.",
+  "limits": "Isolates post-ENOENT path recovery across 6-package 18-file Node.js ESM monorepos using read_file/list_dir/edit_file/run_tests navigation; when full-repo regex grep and exact identifier names are already present in the ticket (as in Trial 1), agents rarely trigger ENOENT in the first place."
+}
