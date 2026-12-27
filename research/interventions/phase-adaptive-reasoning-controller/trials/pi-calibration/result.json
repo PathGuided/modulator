@@ -1,0 +1,110 @@
+{
+  "planHash": "e73b266426b920492b83ccdc6417e2d19ac4d5efca6da519d00dad436d7c41f8",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "static",
+      "marks": "FP",
+      "usd": 0.0015014557080000003,
+      "elapsedMs": 25622,
+      "calls": 8,
+      "floorCalls": 0,
+      "reasoning": 1496
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "adaptive",
+      "marks": "FP",
+      "usd": 0.001623702636,
+      "elapsedMs": 27273,
+      "calls": 12,
+      "floorCalls": 9,
+      "reasoning": 138
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static",
+      "marks": "FP",
+      "usd": 0.0035535360000000004,
+      "elapsedMs": 52312,
+      "calls": 20,
+      "floorCalls": 0,
+      "reasoning": 6413
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "adaptive",
+      "marks": "FP",
+      "usd": 0.002481696,
+      "elapsedMs": 34796,
+      "calls": 17,
+      "floorCalls": 8,
+      "reasoning": 3517
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static",
+      "marks": "FP",
+      "usd": 0.0037629005,
+      "elapsedMs": 163296,
+      "calls": 31,
+      "floorCalls": 0,
+      "reasoning": 7147
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "adaptive",
+      "marks": "FP",
+      "usd": 0.003569264000000001,
+      "elapsedMs": 133724,
+      "calls": 29,
+      "floorCalls": 12,
+      "reasoning": 6658
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "static",
+      "marks": "FP",
+      "usd": 0.003317772,
+      "elapsedMs": 29322,
+      "calls": 18,
+      "floorCalls": 0,
+      "reasoning": 1480
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "adaptive",
+      "marks": "FP",
+      "usd": 0.0033612480000000003,
+      "elapsedMs": 18067,
+      "calls": 14,
+      "floorCalls": 10,
+      "reasoning": 674
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Both passed 1/2 with the same failure. Cost per pass changed by 8.1% and model calls went from 8 to 12.",
+      "next": "Keep the static policy. Savings missed 15%."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both passed 1/2 with the same failure. Cost per pass changed by -30.2% and model calls went from 20 to 17.",
+      "next": "Test the saving independently on six other incidents."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Both passed 1/2 with the same failure. Cost per pass changed by -5.1% and model calls went from 31 to 29.",
+      "next": "Keep the static policy. Savings missed 15%."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "retire",
+      "finding": "Both passed 1/2 with the same failure. Cost per pass changed by 1.3% and model calls went from 18 to 14.",
+      "next": "Keep the static policy. Savings missed 15%."
+    }
+  },
+  "finding": "All four routes retained the insurance pass and missed the warehouse audit. Only Mistral qualified for a cost replication at the same pass count.",
+  "next": "Keep current defaults. Test only Mistral on the six reserved incidents."
+}

@@ -854,6 +854,29 @@ describe('Rule Drafter & Anti-Contamination Lint (src/distill/rule-drafter.mjs)'
     assert.ok(broadLint.issues.some((i) => i.code === LINT_ERROR_CODES.OVERLY_BROAD_TRIGGER));
   });
 
+  it('rejects a generic test reminder for an unread diff but keeps a matching template', async () => {
+    const events = makeMigrationSessionEvents({
+      sessionId: 'session-alpha', taskId: 'task-beta', migrationPath: 'src/service.js',
+    });
+    const result = events.find(e => e.tool === 'bash' && e.type === 'tool_result');
+    result.observations.git.diff_lines = 80;
+    delete result.observations.git.diff_read_sha256;
+    const { clusters } = mineFailures([events], {
+      includeSingletons: true, signalDetectors: ['tests_passed_diff_unread'],
+    });
+    const cluster = clusters.find(c => c.detector === 'tests_passed_diff_unread');
+    const fallback = await draftRule({ cluster });
+    assert.equal(fallback.ok, false);
+    assert.equal(fallback.lint.issues[0].code, LINT_ERROR_CODES.UNRELATED_EXPECTATION);
+    assert.equal(fallback.lint.issues[0].field, 'expect.detector');
+
+    const specific = await draftRule({ cluster: {
+      ...cluster, detector: 'tests_regressed_twice', recommended_expect_detector: 'tests_green',
+    } });
+    assert.equal(specific.ok, true);
+    assert.equal(specific.rule.expect.detector, 'tests_green');
+  });
+
   it('supports deterministic template fallback and merges cleanly into an existing team pack', async () => {
     const existingPack = {
       schema_version: SCHEMA_VERSIONS.RULE_PACK,

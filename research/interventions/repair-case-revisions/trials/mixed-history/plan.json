@@ -1,0 +1,48 @@
+{
+  "id": "mixed-history",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Per-case invalidation",
+  "mechanism": "Require a previous scoped pass to recover a named regression across checks. Consume this pass on failure. Preserve the shipped hook for direct checks.",
+  "hypothesis": "Recording failures as well as passes may lend a sibling pass to an always-failing case. Restricting recovery to explicit targets where every failed case previously passed should prevent that false claim and preserve direct alerts.",
+  "trigger": "A test or inline verification returns to the active Pi build hook after one or more successful writes. Also score no-edit and settled checks.",
+  "arms": {
+    "shipped": "Use the real Pi build hook without changes.",
+    "revision": "Add only the recovery path using the last 500 directory-aware named outcomes and an edit counter. Keep direct identities, failed-attempt accounting, cooldown and delivery caps.",
+    "recovery": "Allow recovery only for explicit directory-aware Node targets. Require a stored pass before the latest edit for every failed label and consume it on failure. Omit files. Preserve the same direct decisions and counters."
+  },
+  "primary": [
+    "shipped",
+    "recovery"
+  ],
+  "tasks": [
+    "old-failure",
+    "earlier-sibling",
+    "same-failure",
+    "serial-collision",
+    "true-repeat",
+    "changed-both",
+    "same-label",
+    "same-check",
+    "already-verified",
+    "unseen-target"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 274024,
+  "settings": "Node 24, POSIX commands in temporary sibling packages. Share exact outputs across scripted policy labels and arms. Fresh Pi controller for each job, no other packs. No model calls, provider, reasoning, time caps or spend. No review of unrelated policies.",
+  "budgetUsd": 0,
+  "source": "9f0d7ba7, unchanged shared files hashed by sibling-pass. Disjoint calibration 1/2 under both policies, clean and three mutants checked. SHA256 of recovery.mjs, mixed.mjs, saved.mjs in order f745e983bfb13cc5763771c2170faea8fd5d10898254f902a0d140d829a4d272",
+  "outcome": "P for the exact turn, file, failure and regression rows. Fail false regressions for tests that never passed and missing repeats. Stop on fixture errors.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "For each policy and arm against shipped, retire on any lost correct delivery or new false regression. Advance only to a live pilot with at least two net gains, no losses and no displaced alerts in reproducible saved checks. Otherwise hold.",
+  "limits": "The first trial exposed direct losses with global directory keys, so exclude those arms. This is an adverse follow-up using new scripts on the same fixture. Do not pool scores. The optional saved-session guard reuses the same ten historical traces. Exclude any session whose archived trigger turns the shipped replay cannot reproduce. No model behavior measured."
+}

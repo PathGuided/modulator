@@ -1,0 +1,152 @@
+{
+  "planHash": "0eb26c237edae4093a6b0eb64a150f25850b40af77227b99e5997c2f359eefd4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0001704096,
+      "elapsedMs": 3538,
+      "kinds": [
+        "sed",
+        "sed"
+      ],
+      "matched": "00",
+      "pointers": "01",
+      "bytes": [
+        5055,
+        3023
+      ],
+      "tokens": [
+        1772,
+        333
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "sized",
+      "marks": "FF",
+      "usd": 0.00015492780000000002,
+      "elapsedMs": 3419,
+      "kinds": [
+        "sed",
+        "sed"
+      ],
+      "matched": "00",
+      "pointers": "01",
+      "bytes": [
+        6986,
+        3023
+      ],
+      "tokens": [
+        1782,
+        260
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 9.1128e-05,
+      "elapsedMs": 1745,
+      "kinds": [
+        "sed",
+        "sed"
+      ],
+      "matched": "00",
+      "pointers": "01",
+      "bytes": [
+        3618,
+        3155
+      ],
+      "tokens": [
+        1264,
+        317
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "sized",
+      "marks": "PF",
+      "usd": 6.7308e-05,
+      "elapsedMs": 999,
+      "kinds": [
+        "sed",
+        "sed"
+      ],
+      "matched": "00",
+      "pointers": "00",
+      "bytes": [
+        5168,
+        8192
+      ],
+      "tokens": [
+        1274,
+        115
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "FF",
+      "usd": 8.9305e-05,
+      "elapsedMs": 4109,
+      "kinds": [
+        "sed",
+        "sed"
+      ],
+      "matched": "00",
+      "pointers": "00",
+      "bytes": [
+        4626,
+        4626
+      ],
+      "tokens": [
+        1504,
+        322
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "sized",
+      "marks": "FF",
+      "usd": 8.185150000000001e-05,
+      "elapsedMs": 4219,
+      "kinds": [
+        "sed",
+        "sed"
+      ],
+      "matched": "00",
+      "pointers": "00",
+      "bytes": [
+        6986,
+        4626
+      ],
+      "tokens": [
+        1516,
+        327
+      ]
+    }
+  ],
+  "totalUsd": 0.0006549299,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock 1/2 and sized 0/2. One loss and no exact uptake. Both invoice reads resulted in another pointer.",
+      "next": "Stop before the scored phase. Check actual request ranges in a future incidence study."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both 1/2. No exact uptake. Avoiding one repeat pointer still left the invoice evidence incomplete.",
+      "next": "Stop. Do not equate avoiding storage with evidence delivery."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both 0/2. No exact uptake or repeat pointers. Both arms missed evidence.",
+      "next": "Stop. The baseline failed calibration and repeat storage did not explain these misses."
+    }
+  },
+  "finding": "All twelve first requests were recognizable sed ranges. None of the six shown a size-aware range requested that exact interval. No route qualified.",
+  "next": "Keep the scripted mechanism separate from actual action choice. No expansion to the scored set or default change."
+}

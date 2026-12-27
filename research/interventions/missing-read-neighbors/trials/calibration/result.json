@@ -1,0 +1,81 @@
+{
+  "planHash": "04120e2dac1ed14a4866025e3f22926e5007c2d7daf5ce3ded3d0aea3f34f5dc",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "signal",
+      "marks": "PF",
+      "usd": 0.00012516102,
+      "elapsedMs": 2967,
+      "kinds": [
+        "read",
+        "other-shell"
+      ],
+      "tokens": [
+        1403,
+        376
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "distance",
+      "marks": "FF",
+      "usd": 0.00014213610000000002,
+      "elapsedMs": 2752,
+      "kinds": [
+        "other-shell",
+        "other-shell"
+      ],
+      "tokens": [
+        1361,
+        307
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "signal",
+      "marks": "FF",
+      "usd": 0.000056915999999999995,
+      "elapsedMs": 1502,
+      "kinds": [
+        "other-shell",
+        "other-shell"
+      ],
+      "tokens": [
+        898,
+        160
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "distance",
+      "marks": "FF",
+      "usd": 0.000057912,
+      "elapsedMs": 1298,
+      "kinds": [
+        "other-shell",
+        "other-shell"
+      ],
+      "tokens": [
+        856,
+        183
+      ]
+    }
+  ],
+  "totalUsd": 0.00038212512,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "One direct read with recognition and none with ranking. The other three actions used Bash outside the literal cat rule.",
+      "next": "Stop before the scored screen. Capture what a shell action would deliver in any future trial."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both arms 0/2. Four Bash actions outside the literal cat rule.",
+      "next": "Stop. No baseline direct read and no ranked direct read."
+    }
+  },
+  "finding": "Neither route qualified. Seven of eight choices were shell commands outside the direct read criterion.",
+  "next": "Do not expand. A separate investigation would need to measure discovery and compound shell actions."
+}

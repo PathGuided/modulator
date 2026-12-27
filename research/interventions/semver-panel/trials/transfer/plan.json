@@ -1,0 +1,27 @@
+{
+  "id": "transfer",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Stratified sampling",
+  "mechanism": "Keep the first confirmed source diagnostic and use a second slot for a distinct failed test, preferring another file then another line.",
+  "hypothesis": "Across independent faults, diversity might reveal a failure between two symptoms of the first. Distinct tests often share the same assertion helper, which can reverse the gain.",
+  "trigger": "Failed Go JSON in the normal storage range with the whole report retained by the harness (at least 16 KiB, at most 65536 characters). Only package, test, output and status records inform selection.",
+  "arms": {
+    "stock": "Shipped storeAndReference preview with compactOutput.",
+    "unique": "First two distinct failed tests with source locations.",
+    "ends": "First and last distinct tests ordered by first qualifying record, one source record each.",
+    "diverse": "First test then a new test in a different file, else at a new line, else the next distinct test."
+  },
+  "primary": ["ends", "diverse"],
+  "tasks": ["dev-go-03","dev-go-04","dev-go-05","dev-go-06","dev-go-07","dev-go-08","dev-go-09","dev-go-10","dev-go-11","dev-go-12"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 940020,
+  "budgetUsd": 0,
+  "settings": "Go 1.26.1. Original 46 top-level tests, 53 including subtests. Native clean run, eleven isolated source edits, ten combined test runs, identical report per pair across arms. Preview limit 4096 bytes. Same body and byte count for all panels including 384 bytes for two padded rows. No model or time, token or turn limit.",
+  "source": "Public development SemVer dd2b995c, Modulator 9f0d7ba7. Exclude Cobra. A-D are disjoint calibration only. All four arms passed zero or one of two calibration reports, primary control passed one. E-O caused failures individually in preflight. Five overflow pairings explicitly challenge shared-helper repetition and reversals. Five others cover constraints, increments and rendering. No compound score seen before registration. Full reports make a second capture buffer redundant.",
+  "outcome": "P when the preview contains a confirmed failed test with matching source location for each component, in labeled rows or explicit failure and source records. Each witness must fail at that location in the isolated and combined runs, and the same test must not fail with the other mutation alone. Otherwise F. Record one bit per component in declared order. Abort if a run lacks independent evidence, cannot complete, falls outside capture range or violates panel equivalence.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to another independent project if diverse yields two net gains over ends, beats unique, and loses no witness versus either panel or stock. Retire a general preference for diversity on any complete loss to either panel or no net improvement over ends. Otherwise hold.",
+  "limits": "One new checkout, dependent components and selected stress cases. Descriptive paired differences only. No model exposure or repair measurement. Test location is not defect identity."
+}
