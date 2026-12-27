@@ -1,0 +1,49 @@
+{
+  "id": "length-limited-kraft-canonical-prefix-codes",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Information theory & lossless prefix coding (David A. Huffman, Proc. IRE 1952; L. G. Kraft, MIT MS Thesis 1949 / Brockway McMillan, IEEE Trans. Info. Theory 1956 [Kraft Inequality]; Eugene S. Schwartz & Bruce Kallick, Commun. ACM 1964 [Length-Limited Canonical Prefix Codebook & Scaled-Integer Kraft Debt Redistribution])",
+  "mechanism": "Instruct the agent to implement length-limited canonical prefix encoders and decoders around a 4-Step Kraft-Conserving Architecture: (1) explicit 0-symbol empty guard, 1-symbol L = 1 bit guard (never 0), and n <= 2^maxBits feasibility validation before raw Huffman depth extraction; (2) exact scaled-integer Kraft debt redistribution against B = 1 << maxBits (clamping L[i] = min(L[i], maxBits), lengthening lowest-frequency symbols with largest L[i] < maxBits while K > B, then shortening highest-frequency symbols where 2^(maxBits - L[i]) <= B - K to saturate K = B while preserving entropy compression); (3) Schwartz-Kallick canonical MSB codeword assignment sorted by (len ascending, taskSymbolOrder ascending) reconstructible strictly from code lengths alone with decode-side Kraft validation; and (4) exact bitCount MSB-first byte packing and bounded bit-cursor decoding.",
+  "hypothesis": "Across 10 length-limited canonical prefix-coding and wire bit-packing tasks subjected to skewed Fibonacci symbol distributions exceeding maxBits = 5..10, 0/1-symbol degeneracies, independent Schwartz-Kallick canonical wire interoperability, and trailing-padding/compression efficiency checks, explicit Kraft-redistributed canonical prefix guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming matched prefix-code edge-case advice.",
+  "trigger": "An implementation task builds a lossless variable-length prefix encoder/decoder, RFC-1951/HPACK-style canonical lengths-only wire serializer, or bounded-table-lookup bit-packer with an explicit maxBits codeword-length ceiling.",
+  "arms": {
+    "direct": "Exact functional class specification, 1 <= L_i <= maxBits length ceiling, Kraft prefix-free validity, Schwartz-Kallick canonical (len, symbol) codeword reconstruction from lengths alone, 0/1-symbol degeneracies, and exact bitCount byte-packing contract only.",
+    "prefix-code-edge-case-advice": "Same specification plus a matched-attention prose reminder covering 0-symbol and 1-symbol (L = 1) degeneracies, alphabet overflow checks, avoiding naive Math.min(len, maxBits) clamping without rebalancing Kraft's inequality sum(2^-L_i) <= 1 on Fibonacci distributions, deterministic canonical codeword reconstruction from lengths alone, and exact bitCount decoding.",
+    "schwartz-kallick-kraft-redistribution": "Same specification plus explicit Huffman (1952) + Kraft-McMillan (1949/1956) + Schwartz-Kallick (1964) 4-Step Scaled-Integer Kraft Debt Redistribution and Canonical Prefix Codebook architecture (schema-neutral to preserve exact task return fields and symbol orderings)."
+  },
+  "primary": [
+    "direct",
+    "schwartz-kallick-kraft-redistribution"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "hpack-http-header-byte-codec",
+    "telemetry-delta-zigzag-bitpacker",
+    "log-token-dictionary-frame-codec",
+    "grayscale-scanline-residual-codec",
+    "sparse-columnar-enum-frame-packer",
+    "iot-canbus-pid-stream-compressor",
+    "utf8-text-canonical-deflate-block",
+    "rle-zero-run-ac-coeff-coder",
+    "fix-financial-tag-stream-packer",
+    "dns-qname-label-canonical-packer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19640301,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective length-limited canonical prefix-coding and wire bit-packing tasks spanning HTTP/2 HPACK header byte packers, zigzag telemetry delta bit-packers, structured log-token dictionary frames, grayscale scanline residual codecs, sparse columnar enum frames, CAN-bus PID stream compressors, UTF-8 text canonical deflate blocks, AC zero-run symbol coders, financial FIX tag stream packers, and DNS QNAME label batch codecs, strictly disjoint from scratch calibration tasks (FastqPhredCanonicalCodec, VoxelPaletteBitCodec).",
+  "outcome": "A pass (P) requires valid plain JavaScript passing all 4 isolated node:vm verification gates (timeout 1,500ms/gate): Gate 1 (Degenerate 0-Symbol, 1-Symbol L=1, and Alphabet-Overflow Validation), Gate 2 (Skewed Fibonacci Distribution Length-Limit 1 <= L_i <= maxBits & Exact Kraft Inequality Conservation), Gate 3 (Independent Reference Schwartz-Kallick Wire Interoperability & Malformed-Kraft Header Rejection), and Gate 4 (Final-Byte Zero-Padding Exactness & Skewed-Distribution Entropy Compression Guard). Track P/F/I/C marks, failure taxonomy (degenerate_empty_or_single_symbol_hazard, kraft_overflow_or_length_limit_violation, non_canonical_codebook_or_header_mismatch, padding_overread_or_suboptimal_coding), gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate schwartz-kallick-kraft-redistribution against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against prefix-code-edge-case-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript symbol-by-symbol canonical prefix codecs (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Highly skewed binary or near-deterministic sources (p > 0.99, Shannon entropy H < 0.08 bits/symbol), where any symbol-by-symbol integer-length prefix code (L_i >= 1 bit/symbol) is lower-bounded by >= 1.0 bit/symbol (>12x suboptimal), requiring fractional-bit Arithmetic Coding or Asymmetric Numeral Systems (ANS, Duda 2009) instead of Huffman/canonical prefix codes."
+}

@@ -1,0 +1,1806 @@
+{
+  "planHash": "ff885cd000a12414ba529042ae378d6febac61d334be6a5327dece9edcb6ac2d",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.000155486,
+      "elapsedMs": 5691,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000155486,
+        "input": 661,
+        "output": 942,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.0002501925,
+      "elapsedMs": 7212,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002501925,
+        "input": 585,
+        "output": 1635,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000112815,
+      "elapsedMs": 5523,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000112815,
+        "input": 1176,
+        "output": 510,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 3,
+      "failureKind": "changepoint_onset_or_contract_error",
+      "usd": 0.0002229655,
+      "elapsedMs": 7903,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002229655,
+        "input": 626,
+        "output": 1431,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000186988,
+      "elapsedMs": 5704,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000186988,
+        "input": 421,
+        "output": 1226,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0002271025,
+      "elapsedMs": 5186,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002271025,
+        "input": 407,
+        "output": 1515,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000360026,
+      "elapsedMs": 12281,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000360026,
+        "input": 604,
+        "output": 2412,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000112606,
+      "elapsedMs": 2481,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000112606,
+        "input": 1162,
+        "output": 512,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000104001,
+      "elapsedMs": 4094,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000104001,
+        "input": 1157,
+        "output": 452,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0001975525,
+      "elapsedMs": 7718,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001975525,
+        "input": 486,
+        "output": 1285,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001221885,
+      "elapsedMs": 2865,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001221885,
+        "input": 1215,
+        "output": 567,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000260902,
+      "elapsedMs": 7799,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000260902,
+        "input": 614,
+        "output": 1704,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 3,
+      "failureKind": "changepoint_onset_or_contract_error",
+      "usd": 0.0001884425,
+      "elapsedMs": 5704,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001884425,
+        "input": 587,
+        "output": 1195,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000193659,
+      "elapsedMs": 4734,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000193659,
+        "input": 443,
+        "output": 1268,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001760485,
+      "elapsedMs": 4136,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001760485,
+        "input": 546,
+        "output": 1117,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00011218,
+      "elapsedMs": 3655,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00011218,
+        "input": 1198,
+        "output": 500,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000190247,
+      "elapsedMs": 6246,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000190247,
+        "input": 482,
+        "output": 1234,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000236707,
+      "elapsedMs": 8066,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000236707,
+        "input": 565,
+        "output": 1544,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.0002575565,
+      "elapsedMs": 6716,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002575565,
+        "input": 402,
+        "output": 1733,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001192755,
+      "elapsedMs": 3720,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001192755,
+        "input": 1196,
+        "output": 551,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 3,
+      "failureKind": "changepoint_onset_or_contract_error",
+      "usd": 0.00022718,
+      "elapsedMs": 5944,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00022718,
+        "input": 630,
+        "output": 1460,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001258695,
+      "elapsedMs": 2927,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001258695,
+        "input": 1272,
+        "output": 579,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001497435,
+      "elapsedMs": 4541,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001497435,
+        "input": 517,
+        "output": 937,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000174934,
+      "elapsedMs": 5129,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000174934,
+        "input": 470,
+        "output": 1128,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000194254,
+      "elapsedMs": 6780,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000194254,
+        "input": 460,
+        "output": 1268,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000128719,
+      "elapsedMs": 2660,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000128719,
+        "input": 1237,
+        "output": 608,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000212416,
+      "elapsedMs": 6935,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000212416,
+        "input": 441,
+        "output": 1402,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001267535,
+      "elapsedMs": 4225,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001267535,
+        "input": 1225,
+        "output": 597,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0001683555,
+      "elapsedMs": 5126,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001683555,
+        "input": 551,
+        "output": 1061,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000155554,
+      "elapsedMs": 3567,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000155554,
+        "input": 1241,
+        "output": 798,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0002035143,
+      "elapsedMs": 3347,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002035143,
+        "input": 1235,
+        "output": 618,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0002279448,
+      "elapsedMs": 4653,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002279448,
+        "input": 588,
+        "output": 891,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0002011536,
+      "elapsedMs": 2825,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002011536,
+        "input": 1192,
+        "output": 618,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.000277794,
+      "elapsedMs": 7335,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000277794,
+        "input": 540,
+        "output": 1130,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "missed_or_lagging_shift_detection",
+      "usd": 0.0002461716,
+      "elapsedMs": 5058,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002461716,
+        "input": 392,
+        "output": 1023,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000239913,
+      "elapsedMs": 5268,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000239913,
+        "input": 618,
+        "output": 938,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0003516894,
+      "elapsedMs": 7676,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003516894,
+        "input": 410,
+        "output": 1499,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.00031293,
+      "elapsedMs": 6793,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00031293,
+        "input": 656,
+        "output": 1261,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0004563837,
+      "elapsedMs": 9329,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004563837,
+        "input": 485,
+        "output": 1957,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0002353014,
+      "elapsedMs": 5041,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002353014,
+        "input": 554,
+        "output": 933,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0002656611,
+      "elapsedMs": 6336,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002656611,
+        "input": 451,
+        "output": 1097,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0002725236,
+      "elapsedMs": 6576,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002725236,
+        "input": 536,
+        "output": 1107,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000180072,
+      "elapsedMs": 2726,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000180072,
+        "input": 1208,
+        "output": 518,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 1,
+      "failureKind": "transient_spike_false_alarm_hazard",
+      "usd": 0.000264618,
+      "elapsedMs": 5824,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000264618,
+        "input": 396,
+        "output": 1106,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001756251,
+      "elapsedMs": 2341,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001756251,
+        "input": 1167,
+        "output": 508,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.000215208,
+      "elapsedMs": 4232,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000215208,
+        "input": 444,
+        "output": 869,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001783701,
+      "elapsedMs": 2972,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001783701,
+        "input": 1149,
+        "output": 525,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0002379366,
+      "elapsedMs": 3671,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002379366,
+        "input": 1242,
+        "output": 773,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001895697,
+      "elapsedMs": 2756,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001895697,
+        "input": 1201,
+        "output": 563,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0002858094,
+      "elapsedMs": 7108,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002858094,
+        "input": 622,
+        "output": 1146,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0002152629,
+      "elapsedMs": 3952,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002152629,
+        "input": 1269,
+        "output": 663,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001949499,
+      "elapsedMs": 3194,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001949499,
+        "input": 1231,
+        "output": 580,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0002357955,
+      "elapsedMs": 5073,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002357955,
+        "input": 579,
+        "output": 929,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.005282405532,
+      "elapsedMs": 103444,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.005282405532,
+        "input": 595,
+        "output": 24000,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.000200641932,
+      "elapsedMs": 4686,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000200641932,
+        "input": 435,
+        "output": 899,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0003834765,
+      "elapsedMs": 8569,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003834765,
+        "input": 629,
+        "output": 1589,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0001788093,
+      "elapsedMs": 2671,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001788093,
+        "input": 1153,
+        "output": 526,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.000363438,
+      "elapsedMs": 8130,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000363438,
+        "input": 512,
+        "output": 1527,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0004533642,
+      "elapsedMs": 10615,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004533642,
+        "input": 478,
+        "output": 1945,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.0004390902,
+      "elapsedMs": 10865,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004390902,
+        "input": 474,
+        "output": 1881,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001044576,
+      "elapsedMs": 27159,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001044576,
+        "input": 628,
+        "output": 8485,
+        "reasoningTokens": 7720
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000155694,
+      "elapsedMs": 2656,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000155694,
+        "input": 1187,
+        "output": 882,
+        "reasoningTokens": 357
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.002205294,
+      "elapsedMs": 64344,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002205294,
+        "input": 567,
+        "output": 18179,
+        "reasoningTokens": 17570
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00014799,
+      "elapsedMs": 2045,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00014799,
+        "input": 1215,
+        "output": 808,
+        "reasoningTokens": 306
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.002904654,
+      "elapsedMs": 76567,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002904654,
+        "input": 587,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "direct",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.002897724,
+      "elapsedMs": 77111,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002897724,
+        "input": 422,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000172368,
+      "elapsedMs": 3135,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000172368,
+        "input": 1144,
+        "output": 1036,
+        "reasoningTokens": 543
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001432728,
+      "elapsedMs": 38710,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001432728,
+        "input": 544,
+        "output": 11749,
+        "reasoningTokens": 11115
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000176082,
+      "elapsedMs": 12846,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000176082,
+        "input": 1261,
+        "output": 1026,
+        "reasoningTokens": 523
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001583112,
+      "elapsedMs": 41575,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001583112,
+        "input": 516,
+        "output": 13012,
+        "reasoningTokens": 12435
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001037118,
+      "elapsedMs": 27461,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001037118,
+        "input": 459,
+        "output": 8482,
+        "reasoningTokens": 7887
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00185019,
+      "elapsedMs": 47505,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00185019,
+        "input": 615,
+        "output": 15203,
+        "reasoningTokens": 14511
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "stationary_false_alarm_hazard",
+      "usd": 0.001792824,
+      "elapsedMs": 50755,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001792824,
+        "input": 472,
+        "output": 14775,
+        "reasoningTokens": 14000
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000195336,
+      "elapsedMs": 3412,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000195336,
+        "input": 1228,
+        "output": 1198,
+        "reasoningTokens": 598
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.002789154,
+      "elapsedMs": 71580,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002789154,
+        "input": 617,
+        "output": 23027,
+        "reasoningTokens": 22287
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.002669184,
+      "elapsedMs": 63723,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002669184,
+        "input": 552,
+        "output": 22050,
+        "reasoningTokens": 21127
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00164799,
+      "elapsedMs": 44217,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00164799,
+        "input": 595,
+        "output": 13525,
+        "reasoningTokens": 12881
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-voltage-sag-detector",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000210234,
+      "elapsedMs": 4547,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000210234,
+        "input": 1217,
+        "output": 1326,
+        "reasoningTokens": 788
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-spend-burn-rate-alarm",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001146966,
+      "elapsedMs": 33186,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001146966,
+        "input": 483,
+        "output": 9389,
+        "reasoningTokens": 8688
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00014379,
+      "elapsedMs": 2577,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00014379,
+        "input": 1195,
+        "output": 780,
+        "reasoningTokens": 310
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "payment-auth-rate-monitor",
+      "arm": "direct",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.002898564,
+      "elapsedMs": 71173,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002898564,
+        "input": 442,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000149904,
+      "elapsedMs": 3083,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000149904,
+        "input": 1152,
+        "output": 846,
+        "reasoningTokens": 352
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "memory-heap-slope-guard",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00126498,
+      "elapsedMs": 33323,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00126498,
+        "input": 470,
+        "output": 10377,
+        "reasoningTokens": 9729
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.002564448,
+      "elapsedMs": 75564,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002564448,
+        "input": 604,
+        "output": 21159,
+        "reasoningTokens": 20450
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-icu-vitals-monitor",
+      "arm": "direct",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.002897094,
+      "elapsedMs": 79382,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002897094,
+        "input": 407,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ab-experiment-guardrail-monitor",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000172608,
+      "elapsedMs": 3465,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000172608,
+        "input": 1204,
+        "output": 1017,
+        "reasoningTokens": 505
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "canary-latency-rollout-sentinel",
+      "arm": "spike-resistant-drift-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.002539602,
+      "elapsedMs": 72210,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002539602,
+        "input": 661,
+        "output": 20932,
+        "reasoningTokens": 20225
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-rtt-route-shift-detector",
+      "arm": "direct",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.0028989,
+      "elapsedMs": 87511,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0028989,
+        "input": 450,
+        "output": 24000,
+        "reasoningTokens": 23999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "iot-thermocouple-bias-monitor",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001470078,
+      "elapsedMs": 39516,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001470078,
+        "input": 399,
+        "output": 12111,
+        "reasoningTokens": 11475
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "manufacturing-spc-gauge-controller",
+      "arm": "page-winsorized-cusum",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000267294,
+      "elapsedMs": 5066,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000267294,
+        "input": 1167,
+        "output": 1819,
+        "reasoningTokens": 1339
+      }
+    }
+  ]
+}

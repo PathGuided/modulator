@@ -1,0 +1,276 @@
+{
+  "planHash": "f8fd1fcb7380d393cfbaa96b1fd7c53b14b1973dfb80dbeaa819ed1129ef6cbe",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.001736395
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "drift-free-stepping-advice",
+      "marks": "FPFPPPFPPF",
+      "usd": 0.001920434
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bresenham-integer-accumulator-dda",
+      "marks": "FPPPPFPPFF",
+      "usd": 0.002260864
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.0029644902000000002
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "drift-free-stepping-advice",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.003351096
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bresenham-integer-accumulator-dda",
+      "marks": "PPPPPPFPPF",
+      "usd": 0.003790845
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00653499
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "drift-free-stepping-advice",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.00798831
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bresenham-integer-accumulator-dda",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00837303
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 8,
+        "basicExactOk": 9,
+        "zeroDriftHorizonOk": 9,
+        "boundaryPrecisionOk": 8,
+        "linearThroughputOk": 9,
+        "functionalStepFails": 1,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 1,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.001736395,
+        "perPass": 0.000217049375
+      },
+      "drift-free-stepping-advice": {
+        "passes": 6,
+        "basicExactOk": 7,
+        "zeroDriftHorizonOk": 8,
+        "boundaryPrecisionOk": 6,
+        "linearThroughputOk": 9,
+        "functionalStepFails": 3,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 1,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.001920434,
+        "perPass": 0.00032007233333333334,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 2
+      },
+      "bresenham-integer-accumulator-dda": {
+        "passes": 6,
+        "basicExactOk": 8,
+        "zeroDriftHorizonOk": 8,
+        "boundaryPrecisionOk": 8,
+        "linearThroughputOk": 8,
+        "functionalStepFails": 2,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 1,
+        "throughputFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002260864,
+        "perPass": 0.0003768106666666667,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 4,
+        "gainsVsAdvice": 2,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 2,
+        "losses": 4,
+        "improvedTasks": 2,
+        "costPerPassRatioVsDirect": 1.7360596715225127,
+        "reasons": [
+          "net gains",
+          "regressions",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 8 (direct: basic 9, zeroDrift 9, boundary 8, speed 9), 6 (drift-free-stepping-advice: basic 7, zeroDrift 8, boundary 6, speed 9), and 6 (bresenham-integer-accumulator-dda: basic 8, zeroDrift 8, boundary 8, speed 8; +2 valid / -4 vs direct, +2/-2 vs advice, cost/pass ratio 1.74x).",
+      "next": "Retire explicit Bresenham BigInt DDA prompting on this route due to regressions below control."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 9,
+        "basicExactOk": 9,
+        "zeroDriftHorizonOk": 10,
+        "boundaryPrecisionOk": 9,
+        "linearThroughputOk": 10,
+        "functionalStepFails": 1,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0029644902,
+        "perPass": 0.0003293878
+      },
+      "drift-free-stepping-advice": {
+        "passes": 9,
+        "basicExactOk": 9,
+        "zeroDriftHorizonOk": 10,
+        "boundaryPrecisionOk": 10,
+        "linearThroughputOk": 10,
+        "functionalStepFails": 1,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003351096,
+        "perPass": 0.000372344,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "bresenham-integer-accumulator-dda": {
+        "passes": 8,
+        "basicExactOk": 8,
+        "zeroDriftHorizonOk": 10,
+        "boundaryPrecisionOk": 8,
+        "linearThroughputOk": 10,
+        "functionalStepFails": 2,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003790845,
+        "perPass": 0.000473855625,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 2
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 1.4385949479610354,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "cost per pass"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 9 (direct: basic 9, zeroDrift 10, boundary 9, speed 10), 9 (drift-free-stepping-advice: basic 9, zeroDrift 10, boundary 10, speed 10), and 8 (bresenham-integer-accumulator-dda: basic 8, zeroDrift 10, boundary 8, speed 10; +0 valid / -1 vs direct, +1/-2 vs advice, cost/pass ratio 1.44x).",
+      "next": "Retire explicit Bresenham BigInt DDA prompting on this route due to regressions below control."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 10,
+        "basicExactOk": 10,
+        "zeroDriftHorizonOk": 10,
+        "boundaryPrecisionOk": 10,
+        "linearThroughputOk": 10,
+        "functionalStepFails": 0,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.00653499,
+        "perPass": 0.000653499
+      },
+      "drift-free-stepping-advice": {
+        "passes": 9,
+        "basicExactOk": 10,
+        "zeroDriftHorizonOk": 9,
+        "boundaryPrecisionOk": 9,
+        "linearThroughputOk": 10,
+        "functionalStepFails": 0,
+        "floatDriftFails": 1,
+        "boundaryOrBigIntFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.00798831,
+        "perPass": 0.0008875900000000001,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "bresenham-integer-accumulator-dda": {
+        "passes": 10,
+        "basicExactOk": 10,
+        "zeroDriftHorizonOk": 10,
+        "boundaryPrecisionOk": 10,
+        "linearThroughputOk": 10,
+        "functionalStepFails": 0,
+        "floatDriftFails": 0,
+        "boundaryOrBigIntFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.00837303,
+        "perPass": 0.000837303,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 1.281261333223157,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 10 (direct: basic 10, zeroDrift 10, boundary 10, speed 10), 9 (drift-free-stepping-advice: basic 10, zeroDrift 9, boundary 9, speed 10), and 10 (bresenham-integer-accumulator-dda: basic 10, zeroDrift 10, boundary 10, speed 10; +0 valid / -0 vs direct, +1/-0 vs advice, cost/pass ratio 1.28x).",
+      "next": "Hold Bresenham BigInt DDA prompting on this route; evaluate multi-dimensional spatial index builders."
+    }
+  },
+  "finding": "Pooled four-gate integer DDA passes across 30 cells/arm: 27/30 direct (zeroDrift 29/30, boundary 27/30), 24/30 drift-free-stepping-advice (zeroDrift 27/30, boundary 25/30), and 24/30 bresenham-integer-accumulator-dda (zeroDrift 28/30, boundary 26/30). Route decisions: tencent/hy4.1-flash: retire; deepseek/deepseek-v4.1-flash-1214: retire; mistralai/mistral-5-nano: hold.",
+  "next": "Scope constant-ratio Bresenham BigInt DDA prompting strictly to rational pacing, linear grid traversal, and quadratic lattice stepping (excluding nonlinear projective u/z perspective mapping and transcendental spline arc-length evaluation)."
+}

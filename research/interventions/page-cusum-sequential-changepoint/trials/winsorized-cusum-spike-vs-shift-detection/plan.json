@@ -1,0 +1,49 @@
+{
+  "id": "winsorized-cusum-spike-vs-shift-detection",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Sequential statistical process control & minimax changepoint detection (E. S. Page, Biometrika 1954 [CUSUM Sequential Log-Likelihood Ratio]; Peter J. Huber, Ann. Math. Stat. 1964 [Bounded-Influence Winsorized Clamping]; David Siegmund 1985 [Sequential Analysis ARL_0 Calibration])",
+  "mechanism": "Instruct the agent to structure sequential drift and canary changepoint monitors around Huber-Winsorized Standardized Innovations zClamped = clamp((x - mu0) / sigma, -2.5, +2.5) fed into a Siegmund-calibrated Two-Sided Page CUSUM (sPos = max(0, sPos + zClamped - 0.55), sNeg = max(0, sNeg - zClamped - 0.55), threshold h = 11.0 so ARL_0 > 400,000 ticks and 2 consecutive 100-sigma spikes add at most 3.90 << 11.0), tracking the last zero-departure tick onsetPos/onsetNeg as Page's maximum-likelihood changepoint onset estimator and resetting accumulators on alarm.",
+  "hypothesis": "Across 10 sequential changepoint and canary drift monitors required simultaneously to emit 0 false alarms over 10,000-20,000 stationary Gaussian ticks, emit 0 false alarms on isolated 1-to-2-tick +-14-sigma outlier spikes, detect 100% of +-1.15-1.35 sigma sustained step-shifts in <=32-35 ticks mean delay, and localize shift onset within <=12 ticks, explicit Page Winsorized CUSUM guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic spike-resistant drift advice.",
+  "trigger": "An implementation task builds a streaming statistical monitor, canary rollout sentinel, SLA regression detector, or sensor fault watcher that must detect sustained small regime shifts quickly without false-alarming on stationary Gaussian noise or transient outlier spikes.",
+  "arms": {
+    "direct": "Exact functional class specification, stationary ARL_0 immunity, transient 1-to-2-tick +-14-sigma spike immunity, sustained shift delay SLA, and onset localization contract only.",
+    "spike-resistant-drift-advice": "Same specification plus a matched-attention prose reminder to calibrate stationary false-alarm immunity over 20,000 ticks, bound 1-to-2-tick extreme outlier spikes, accumulate subtle sustained shifts rapidly, track departure onset ticks, and reset cleanly after alarms.",
+    "page-winsorized-cusum": "Same specification plus explicit Page (1954) + Huber (1964) + Siegmund (1985) Winsorized Two-Sided CUSUM (capZ = 2.5, k = 0.55, h = 11.0) and Zero-Departure Onset Tracker architecture (schema-neutral to preserve exact task return fields)."
+  },
+  "primary": [
+    "direct",
+    "page-winsorized-cusum"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "canary-latency-rollout-sentinel",
+    "battery-voltage-sag-detector",
+    "memory-heap-slope-guard",
+    "iot-thermocouple-bias-monitor",
+    "payment-auth-rate-monitor",
+    "manufacturing-spc-gauge-controller",
+    "bgp-rtt-route-shift-detector",
+    "cloud-spend-burn-rate-alarm",
+    "clinical-icu-vitals-monitor",
+    "ab-experiment-guardrail-monitor"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19540601,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective sequential changepoint and canary drift tasks spanning microservice canary latency sentinels, multi-cell EV battery voltage detectors, post-GC live-heap slope guards, furnace thermocouple bias watchers, payment authorization-rate monitors, CNC wafer thickness SPC controllers, inter-region BGP RTT route-shift detectors, multi-service cloud burn-rate alarms, ICU vital-sign monitors, and sequential A/B guardrail trackers, strictly disjoint from scratch calibration tasks (TurbineBearingDriftMonitor, CtrRegimeShiftWatcher).",
+  "outcome": "A pass (P) requires valid plain JavaScript passing all 4 isolated node:vm statistical verification gates (timeout 1,500ms/gate): Gate 1 (Stationary ARL_0 Immunity: 0 false alarms over 10,000-20,000 Gaussian ticks), Gate 2 (Transient Spike Immunity: 0 false alarms over 5,000 ticks with 1-to-2-tick +-14-sigma spikes), Gate 3 (Subtle Sustained Shift Sensitivity: 16/16 episodes detected with mean delay <=32-35 ticks), and Gate 4 (Changepoint Onset Localization <=12 ticks mean error & Edge/Reset Contracts). Track P/F/I/C marks, failure taxonomy (stationary_false_alarm_hazard, transient_spike_false_alarm_hazard, missed_or_lagging_shift_detection, changepoint_onset_or_contract_error), gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate page-winsorized-cusum against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against spike-resistant-drift-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript sequential detectors over known Gaussian baseline parameters (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Point-anomaly / single-packet intrusion or exploit detectors where an isolated 1-tick extreme spike IS the target event rather than nuisance noise, so Winsorized clamping intentionally suppresses the signal of interest."
+}

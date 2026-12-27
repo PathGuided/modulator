@@ -1,0 +1,1716 @@
+{
+  "planHash": "4cd82be7edf06225d9a0a7a62e08ff12924441000e77200a5851b626a082f06f",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 6359,
+      "usd": 0.0002579505,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002579505,
+        "input": 1184,
+        "output": 1541,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 5548,
+      "usd": 0.000178812,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000178812,
+        "input": 1199,
+        "output": 974,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4773,
+      "usd": 0.000156574,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000156574,
+        "input": 387,
+        "output": 1018,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6534,
+      "usd": 0.0001767645,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001767645,
+        "input": 438,
+        "output": 1149,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3975,
+      "usd": 0.000117906,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000117906,
+        "input": 350,
+        "output": 752,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 9647,
+      "usd": 0.0002409715,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002409715,
+        "input": 450,
+        "output": 1603,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5773,
+      "usd": 0.000201423,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000201423,
+        "input": 432,
+        "output": 1326,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6929,
+      "usd": 0.000239884,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000239884,
+        "input": 439,
+        "output": 1598,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4649,
+      "usd": 0.000159475,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000159475,
+        "input": 502,
+        "output": 1010,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 15623,
+      "usd": 0.000491358,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000491358,
+        "input": 326,
+        "output": 3416,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6772,
+      "usd": 0.000150425,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000150425,
+        "input": 404,
+        "output": 970,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "F",
+      "failureKind": "tied_covariate_or_pythagorean_sse_bug",
+      "elapsedMs": 27182,
+      "usd": 0.0001278395,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001278395,
+        "input": 405,
+        "output": 809,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4530,
+      "usd": 0.000213687,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000213687,
+        "input": 1232,
+        "output": 1214,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 5655,
+      "usd": 0.0001893145,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001893145,
+        "input": 1198,
+        "output": 1049,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5197,
+      "usd": 0.000144067,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000144067,
+        "input": 407,
+        "output": 924,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6792,
+      "usd": 0.000229696,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000229696,
+        "input": 1296,
+        "output": 1312,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6534,
+      "usd": 0.0002085805,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002085805,
+        "input": 496,
+        "output": 1361,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 4424,
+      "usd": 0.000153309,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000153309,
+        "input": 374,
+        "output": 998,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 6276,
+      "usd": 0.000166766,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000166766,
+        "input": 341,
+        "output": 1102,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 3543,
+      "usd": 0.0001495425,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001495425,
+        "input": 439,
+        "output": 955,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5783,
+      "usd": 0.0001344155,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001344155,
+        "input": 344,
+        "output": 871,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6205,
+      "usd": 0.0002450815,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002450815,
+        "input": 1290,
+        "output": 1423,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4803,
+      "usd": 0.000126264,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000126264,
+        "input": 1207,
+        "output": 598,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6479,
+      "usd": 0.0002583645,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002583645,
+        "input": 1244,
+        "output": 1529,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5560,
+      "usd": 0.0002113255,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002113255,
+        "input": 1297,
+        "output": 1181,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6203,
+      "usd": 0.000192653,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000192653,
+        "input": 342,
+        "output": 1286,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 6304,
+      "usd": 0.0002180815,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002180815,
+        "input": 1201,
+        "output": 1253,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 12541,
+      "usd": 0.000393843,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000393843,
+        "input": 390,
+        "output": 2706,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7873,
+      "usd": 0.0002329915,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002329915,
+        "input": 503,
+        "output": 1533,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3228,
+      "usd": 0.0001003005,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001003005,
+        "input": 413,
+        "output": 611,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6829,
+      "usd": 0.0003436191,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003436191,
+        "input": 1287,
+        "output": 1243,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3520,
+      "usd": 0.00018117,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00018117,
+        "input": 1200,
+        "output": 525,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5645,
+      "usd": 0.0002601711,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002601711,
+        "input": 1195,
+        "output": 886,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8201,
+      "usd": 0.0003445524,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003445524,
+        "input": 500,
+        "output": 1444,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4745,
+      "usd": 0.0001909422,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001909422,
+        "input": 334,
+        "output": 786,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7687,
+      "usd": 0.0003278628,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003278628,
+        "input": 372,
+        "output": 1400,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5113,
+      "usd": 0.0002242665,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002242665,
+        "input": 401,
+        "output": 921,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5991,
+      "usd": 0.0002318976,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002318976,
+        "input": 400,
+        "output": 956,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6028,
+      "usd": 0.0002634102,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002634102,
+        "input": 394,
+        "output": 1101,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6272,
+      "usd": 0.0003188592,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003188592,
+        "input": 1188,
+        "output": 1155,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6523,
+      "usd": 0.0003303882,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003303882,
+        "input": 1278,
+        "output": 1185,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4151,
+      "usd": 0.0001974204,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001974204,
+        "input": 428,
+        "output": 792,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4139,
+      "usd": 0.0001901736,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001901736,
+        "input": 336,
+        "output": 782,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3310,
+      "usd": 0.0002054358,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002054358,
+        "input": 1194,
+        "output": 637,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7872,
+      "usd": 0.0004390902,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004390902,
+        "input": 1294,
+        "output": 1676,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "F",
+      "failureKind": "myopic_clamping_or_l2_suboptimal",
+      "elapsedMs": 8941,
+      "usd": 0.0004693401,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004693401,
+        "input": 1177,
+        "output": 1843,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7724,
+      "usd": 0.0002835585,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002835585,
+        "input": 329,
+        "output": 1209,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5363,
+      "usd": 0.0002365641,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002365641,
+        "input": 493,
+        "output": 954,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5687,
+      "usd": 0.0002863584,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002863584,
+        "input": 484,
+        "output": 1183,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3300,
+      "usd": 0.0001639314,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001639314,
+        "input": 406,
+        "output": 645,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5848,
+      "usd": 0.0002592927,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002592927,
+        "input": 431,
+        "output": 1073,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6492,
+      "usd": 0.0003225375,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003225375,
+        "input": 435,
+        "output": 1360,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6285,
+      "usd": 0.0003183651,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003183651,
+        "input": 419,
+        "output": 1345,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6836,
+      "usd": 0.0003636027,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003636027,
+        "input": 1231,
+        "output": 1348,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 31575,
+      "usd": 0.001292736888,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001292736888,
+        "input": 318,
+        "output": 5870,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 3182,
+      "usd": 0.0001460889,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001460889,
+        "input": 341,
+        "output": 580,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 15096,
+      "usd": 0.0002881701,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002881701,
+        "input": 437,
+        "output": 1203,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 119352,
+      "usd": 0.0044813223,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0044813223,
+        "input": 383,
+        "output": 20311,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5744,
+      "usd": 0.0002877309,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002877309,
+        "input": 1225,
+        "output": 1004,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5757,
+      "usd": 0.0002678022,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002678022,
+        "input": 366,
+        "output": 1128,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14873,
+      "usd": 0.00057786,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00057786,
+        "input": 430,
+        "output": 4665,
+        "reasoningTokens": 3941
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7423,
+      "usd": 0.0003495,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0003495,
+        "input": 1170,
+        "output": 2503,
+        "reasoningTokens": 1758
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13412,
+      "usd": 0.000514842,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000514842,
+        "input": 421,
+        "output": 4143,
+        "reasoningTokens": 3401
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 23419,
+      "usd": 0.000846438,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000846438,
+        "input": 1259,
+        "output": 6613,
+        "reasoningTokens": 5646
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12447,
+      "usd": 0.000479994,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000479994,
+        "input": 337,
+        "output": 3882,
+        "reasoningTokens": 3366
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13067,
+      "usd": 0.000494556,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000494556,
+        "input": 1198,
+        "output": 3702,
+        "reasoningTokens": 2937
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14751,
+      "usd": 0.000604428,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000604428,
+        "input": 494,
+        "output": 4864,
+        "reasoningTokens": 4086
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8978,
+      "usd": 0.000298296,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000298296,
+        "input": 328,
+        "output": 2371,
+        "reasoningTokens": 1829
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 83092,
+      "usd": 0.00327723,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00327723,
+        "input": 1155,
+        "output": 26906,
+        "reasoningTokens": 25954
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16699,
+      "usd": 0.000540252,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000540252,
+        "input": 486,
+        "output": 4332,
+        "reasoningTokens": 3510
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "direct",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 104903,
+      "usd": 0.003853524,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003853524,
+        "input": 322,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16231,
+      "usd": 0.0006837,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0006837,
+        "input": 1210,
+        "output": 5274,
+        "reasoningTokens": 4586
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "brier-probability-isotonic-calibrator",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13096,
+      "usd": 0.00055617,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00055617,
+        "input": 365,
+        "output": 4507,
+        "reasoningTokens": 3707
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10007,
+      "usd": 0.000445404,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000445404,
+        "input": 1262,
+        "output": 3270,
+        "reasoningTokens": 2401
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "unimodal-umbrella-peak-curve-fitter",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 112390,
+      "usd": 0.003856254,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003856254,
+        "input": 387,
+        "output": 32000,
+        "reasoningTokens": 31999
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4694,
+      "usd": 0.000204726,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000204726,
+        "input": 403,
+        "output": 1565,
+        "reasoningTokens": 1048
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16400,
+      "usd": 0.000389892,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000389892,
+        "input": 346,
+        "output": 3128,
+        "reasoningTokens": 2769
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 22687,
+      "usd": 0.000889404,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000889404,
+        "input": 442,
+        "output": 7257,
+        "reasoningTokens": 6563
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19794,
+      "usd": 0.000792342,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000792342,
+        "input": 491,
+        "output": 6431,
+        "reasoningTokens": 5361
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11660,
+      "usd": 0.000518184,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000518184,
+        "input": 392,
+        "output": 4181,
+        "reasoningTokens": 3539
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "actuarial-poisson-hazard-rate-mle",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 33764,
+      "usd": 0.001171044,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001171044,
+        "input": 402,
+        "output": 9618,
+        "reasoningTokens": 9072
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7936,
+      "usd": 0.000294438,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000294438,
+        "input": 339,
+        "output": 2335,
+        "reasoningTokens": 1778
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "volume-discount-min-margin-pricing",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13202,
+      "usd": 0.00051252,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00051252,
+        "input": 1160,
+        "output": 3865,
+        "reasoningTokens": 3226
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-dose-toxicity-binomial-mle",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 17423,
+      "usd": 0.0006687,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0006687,
+        "input": 430,
+        "output": 5422,
+        "reasoningTokens": 4652
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "progressive-tax-marginal-schedule-regularizer",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 33104,
+      "usd": 0.001241988,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001241988,
+        "input": 1254,
+        "output": 9911,
+        "reasoningTokens": 9053
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "credit-score-delinquency-band-bucketer",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 22143,
+      "usd": 0.000767556,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000767556,
+        "input": 378,
+        "output": 6264,
+        "reasoningTokens": 5574
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "battery-ocv-soc-monotonic-lookup-table",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12755,
+      "usd": 0.000472212,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000472212,
+        "input": 426,
+        "output": 3786,
+        "reasoningTokens": 2879
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "empirical-quantile-noncrossing-projector",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7474,
+      "usd": 0.000386262,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000386262,
+        "input": 1171,
+        "output": 2809,
+        "reasoningTokens": 2208
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "monotonic-l2-optimality-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18883,
+      "usd": 0.0006891,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0006891,
+        "input": 410,
+        "output": 5599,
+        "reasoningTokens": 5246
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "streaming-online-isotonic-calibrator-undo",
+      "arm": "ayer-pava-monotone-stack",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10505,
+      "usd": 0.000494436,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000494436,
+        "input": 1178,
+        "output": 3708,
+        "reasoningTokens": 3244
+      }
+    }
+  ]
+}

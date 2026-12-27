@@ -1,0 +1,253 @@
+{
+  "planHash": "28db0a73dc1085cc5770520f9109ae2c40686e7b19d71d8b5c1e29b73c60361d",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPPPFFPFF",
+      "usd": 0.001916847,
+      "elapsedMs": 63304
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "minimal-diff-scale-advice",
+      "marks": "PFFFPPPFFF",
+      "usd": 0.0025920965,
+      "elapsedMs": 80758
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "myers-diagonal-snake-ses",
+      "marks": "PPPPPPPFPF",
+      "usd": 0.002428482,
+      "elapsedMs": 56084
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPFPPPFPF",
+      "usd": 0.0035099217,
+      "elapsedMs": 76638
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "minimal-diff-scale-advice",
+      "marks": "PPPFPFFFFF",
+      "usd": 0.003665020788,
+      "elapsedMs": 76515
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "myers-diagonal-snake-ses",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003927065076,
+      "elapsedMs": 68147
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.01241625,
+      "elapsedMs": 323468
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "minimal-diff-scale-advice",
+      "marks": "PFPPPPPPPF",
+      "usd": 0.01061967,
+      "elapsedMs": 281567
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "myers-diagonal-snake-ses",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.01192701,
+      "elapsedMs": 308715
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 4,
+        "usd": 0.001916847,
+        "perPass": 0.00047921175,
+        "meanElapsedMs": 6330.4,
+        "quadraticDpTimeoutsOrOom": 1,
+        "nonMinimalGreedyScripts": 1,
+        "backtrackReplayMismatches": 3,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3890,
+        "outputTokens": 12674,
+        "reasoningTokens": 0
+      },
+      "minimal-diff-scale-advice": {
+        "passes": 4,
+        "usd": 0.0025920965,
+        "perPass": 0.000648024125,
+        "meanElapsedMs": 8075.8,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 3,
+        "backtrackReplayMismatches": 0,
+        "runtimeOrApiErrors": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4400,
+        "outputTokens": 17353,
+        "reasoningTokens": 0
+      },
+      "myers-diagonal-snake-ses": {
+        "passes": 8,
+        "usd": 0.002428482,
+        "perPass": 0.00030356025,
+        "meanElapsedMs": 5608.4,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 2,
+        "backtrackReplayMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 13410,
+        "outputTokens": 13944,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 1,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 4,
+        "costRatioVsDirect": 0.6334574433953258,
+        "costRatioVsAdvice": 0.46843973594347277,
+        "extraUsdPerAttempt": 0.000051163500000000006,
+        "extraMeanMs": -722
+      },
+      "decision": "advance",
+      "finding": "Myers Shortest-Edit-Script passes out of 10 were 4 (direct), 4 (minimal-diff-scale-advice), and 8 (myers-diagonal-snake-ses), with net valid gains +4 vs direct and +4 vs advice (0.63x cost/pass vs direct).",
+      "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.0035099217000000003,
+        "perPass": 0.0007019843400000001,
+        "meanElapsedMs": 7663.8,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 1,
+        "backtrackReplayMismatches": 4,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3809,
+        "outputTokens": 15031,
+        "reasoningTokens": 0
+      },
+      "minimal-diff-scale-advice": {
+        "passes": 4,
+        "usd": 0.003665020788,
+        "perPass": 0.000916255197,
+        "meanElapsedMs": 7651.5,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 2,
+        "backtrackReplayMismatches": 3,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4329,
+        "outputTokens": 15670,
+        "reasoningTokens": 0
+      },
+      "myers-diagonal-snake-ses": {
+        "passes": 10,
+        "usd": 0.003927065076,
+        "perPass": 0.0003927065076,
+        "meanElapsedMs": 6814.7,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 0,
+        "backtrackReplayMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 13349,
+        "outputTokens": 14671,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 5,
+        "validGainsVsAdvice": 6,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 6,
+        "costRatioVsDirect": 0.559423458933571,
+        "costRatioVsAdvice": 0.4285994872234269,
+        "extraUsdPerAttempt": 0.000041714337599999985,
+        "extraMeanMs": -849.1000000000004
+      },
+      "decision": "advance",
+      "finding": "Myers Shortest-Edit-Script passes out of 10 were 5 (direct), 4 (minimal-diff-scale-advice), and 10 (myers-diagonal-snake-ses), with net valid gains +5 vs direct and +6 vs advice (0.56x cost/pass vs direct).",
+      "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.01241625,
+        "perPass": 0.001241625,
+        "meanElapsedMs": 32346.8,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 0,
+        "backtrackReplayMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3825,
+        "outputTokens": 102130,
+        "reasoningTokens": 91983
+      },
+      "minimal-diff-scale-advice": {
+        "passes": 8,
+        "usd": 0.010619670000000001,
+        "perPass": 0.0013274587500000001,
+        "meanElapsedMs": 28156.7,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 1,
+        "backtrackReplayMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4335,
+        "outputTokens": 86980,
+        "reasoningTokens": 76129
+      },
+      "myers-diagonal-snake-ses": {
+        "passes": 10,
+        "usd": 0.01192701,
+        "perPass": 0.001192701,
+        "meanElapsedMs": 30871.5,
+        "quadraticDpTimeoutsOrOom": 0,
+        "nonMinimalGreedyScripts": 0,
+        "backtrackReplayMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 13205,
+        "outputTokens": 94770,
+        "reasoningTokens": 82533,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 0,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 2,
+        "costRatioVsDirect": 0.9605967985502868,
+        "costRatioVsAdvice": 0.8984844161824237,
+        "extraUsdPerAttempt": -0.000048924000000000015,
+        "extraMeanMs": -1475.2999999999993
+      },
+      "decision": "hold",
+      "finding": "Myers Shortest-Edit-Script passes out of 10 were 10 (direct), 8 (minimal-diff-scale-advice), and 10 (myers-diagonal-snake-ses), with net valid gains +0 vs direct and +2 vs advice (0.96x cost/pass vs direct).",
+      "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
+    }
+  },
+  "finding": "Original grader (incomplete script and cost checks) scored 28/30 for Myers, 19/30 direct and 16/30 with advice.",
+  "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
+}

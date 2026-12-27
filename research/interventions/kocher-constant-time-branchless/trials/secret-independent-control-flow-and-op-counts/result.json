@@ -1,0 +1,88 @@
+{
+  "planHash": "4e09b39a1fac917bb2f4b220f20abff309c138f3e2edb4c27bdb9c2a42d79a41",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPFPFFPFP",
+      "usd": 0.0007795605,
+      "elapsedMs": 36968
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "timing-sidechannel-advice",
+      "marks": "FPPFPPFFFP",
+      "usd": 0.0008795515,
+      "elapsedMs": 39203
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "kocher-branchless-equal-work",
+      "marks": "PFPFPPPFPP",
+      "usd": 0.001102663,
+      "elapsedMs": 37307
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFPPFFFP",
+      "usd": 0.0015564698999999999,
+      "elapsedMs": 38530
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "timing-sidechannel-advice",
+      "marks": "FFFFPPFFFP",
+      "usd": 0.001560844332,
+      "elapsedMs": 38180
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "kocher-branchless-equal-work",
+      "marks": "PPFPPPPFPP",
+      "usd": 0.0021297357,
+      "elapsedMs": 39575
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FPPFPPPPPF",
+      "usd": 0.002517204,
+      "elapsedMs": 63809
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "timing-sidechannel-advice",
+      "marks": "FPPPPPPPPF",
+      "usd": 0.003773004,
+      "elapsedMs": 93855
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "kocher-branchless-equal-work",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.003774144,
+      "elapsedMs": 86912
+    }
+  ],
+  "finding": "kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.7%, direct) and 16/30 (53.3%, timing-sidechannel-advice) to 24/30 (80.0%) across 90 cells ($0.018073 total spend, 0 cutoffs): HY4.1 Flash rose 4/10 -> 7/10 (0.81x cost/pass), DeepSeek V4.1 rose 3/10 -> 8/10 (95% CI [+12.3%, +87.7%], 0.51x cost/pass, whereas prose advice stalled at 3/10), and Mistral 5 Nano rose 7/10 -> 9/10 (0 losses, 1.17x cost/pass). Clamped-index length hiding (bearer-token-length-hiding-verifier: 0/6 across both controls -> 3/3 on Kocher) and unsigned 32-bit borrow arithmetic (uint256-limb-branchless-comparator & cidr-secret-policy-mask-matcher: 0/8 across HY4.1+DeepSeek controls -> 4/4 on Kocher for those two models) drove the largest gains.",
+  "next": "Advance kocher-branchless-equal-work across Tencent HY4.1 Flash, DeepSeek V4.1 Flash, and Mistral 5 Nano to independent holdout verification for pure-JS / edge-sandbox confidential auth and cryptographic primitives; scope trigger strictly to secret-handling code so public non-secret lookups retain short-circuit speed.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "kocher-branchless-equal-work improved pass rate from 4/10 on direct ($0.00078, $0.000195/pass) and 5/10 on timing-sidechannel-advice ($0.00088, $0.000176/pass) to 7/10 ($0.00110, $0.000158/pass, 0.81x cost-per-pass vs direct), achieving +4 valid gains across bearer-token-length-hiding-verifier, montgomery-cswap-ctselect-256, uint256-limb-branchless-comparator, and cidr-secret-policy-mask-matcher against 1 loss on bleichenbacher-pkcs1v15-unpadder (+3 net valid gains).",
+      "next": "Advance kocher-branchless-equal-work on Tencent HY4.1 Flash to disjoint holdout verification."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "kocher-branchless-equal-work jumped pass rate from 3/10 on direct ($0.00156, $0.000519/pass) and 3/10 on timing-sidechannel-advice ($0.00156, +0 lift from prose advice) to 8/10 ($0.00213, $0.000266/pass, 0.51x cost-per-pass), delivering +5 valid gains with 0 losses (95% CI [+12.3%, +87.7%]) across bearer-token-length-hiding-verifier, credential-login-anti-enumeration, branchless-base64url-codec, uint256-limb-branchless-comparator, and cidr-secret-policy-mask-matcher.",
+      "next": "Advance kocher-branchless-equal-work on DeepSeek V4.1 Flash to disjoint holdout verification."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "kocher-branchless-equal-work improved pass rate from 7/10 on direct ($0.00252, $0.000360/pass) and 8/10 on timing-sidechannel-advice ($0.00377, $0.000472/pass) to 9/10 ($0.00377, $0.000419/pass, 1.17x cost-per-pass vs direct and 0.89x vs advice), gaining bearer-token-length-hiding-verifier and hmac-dual-key-rotation-verifier with 0 losses.",
+      "next": "Advance kocher-branchless-equal-work on Mistral 5 Nano to disjoint holdout verification."
+    }
+  }
+}
