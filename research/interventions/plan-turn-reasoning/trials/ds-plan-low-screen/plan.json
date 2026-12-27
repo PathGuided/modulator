@@ -8,7 +8,7 @@
   "trigger": "Build workload start; the low phase ends at the first edit or write tool result without an error.",
   "arms": {
     "max": "Pi --thinking max throughout. Shipped family policy applies (floor low).",
-    "plan-low": "Pi --thinking max with PI_MODULATOR_TRIAL_PLAN_THINKING=low: low until the first successful edit or write, then max.",
+    "plan-low": "Pi --thinking max with TRIAL_PLAN_THINKING=low: low until the first successful edit or write, then max.",
     "low": "Pi --thinking low throughout."
   },
   "primary": ["max", "plan-low"],
@@ -16,15 +16,15 @@
   "models": ["deepseek/deepseek-v4.1-flash-1214"],
   "repeats": 1,
   "seed": 270912,
-  "settings": "Pi 1.10.0 through scripts/ab.mjs run, engine v2, arm p2-default-pack, macOS Seatbelt read-deny sandbox, no session or grader time limit. Revision a5c88e45 (origin/main 26882bc0 plus the trial variable). Up to three sessions at once.",
+  "settings": "Pi 1.10.0 through scripts/ab.mjs run, engine v2, arm p2-default-pack, macOS Seatbelt read-deny sandbox, no session or grader time limit. Revision 58215ef6 (origin/main 26882bc0 plus the trial variable TRIAL_PLAN_THINKING). Up to three sessions at once.",
   "budgetUsd": 4.0,
   "selector": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
   "provider": {
     "only": ["pareto-inference/fp8"],
     "allow_fallbacks": false
   },
-  "source": "Offline scan of 146 saved DeepSeek build sessions at max (private). Tasks chosen before any run: the five private development tasks where saved DeepSeek builds at max passed between 3 of 16 and 11 of 15 (32 of 57 in total) and long planning turns occurred. Two tasks that saved builds never passed were left out. A smoke session before this plan, not counted, checked that the level switches.",
+  "source": "Offline scan of 146 saved DeepSeek build sessions at max (private). Tasks chosen before any run: the five private development tasks where saved DeepSeek builds at max passed between 3 of 16 and 11 of 15 (32 of 57 in total) and long planning turns occurred. Two tasks that saved builds never passed were left out. Two smoke sessions before this plan, not counted: the first showed that scripts/ab.mjs removes PI_MODULATOR_ variables, so the trial variable was renamed; the second showed low until the first successful write, then max.",
   "outcome": "Each task's own acceptance grader, run outside the sandbox after the session. P pass, F fail. A session that ends on a provider or credential error is rerun, not scored. Also recorded per session: billed USD, wall minutes, turns, longest turn's reasoning tokens.",
-  "decision": "Advance plan-low to a replication on DeepSeek only if it passes at least as many tasks as max, at no more than 0.9 times its total cost or wall time. Retire it if it passes fewer than max and fewer than low. Otherwise hold. Compare low with max the same way and report it; if low alone meets the advance rule and plan-low does not beat low, recommend a ceiling instead of a schedule. Stop on a route mismatch.",
+  "decision": "Advance plan-low to a replication on DeepSeek only if it passes at least as many tasks as max, at no more than 0.9 times its total cost or wall time. Retire it if it passes fewer than max and fewer than low. Otherwise hold. Compare low with max the same way and report it; if low alone meets the advance rule and plan-low does not beat low, recommend a ceiling instead of a schedule. Every response id is looked up on OpenRouter; stop on any provider other than Pareto Inference.",
   "limits": "One model, five private tasks, one attempt per arm: a screen, not proof. Saved pass rates came from older Modulator versions and possibly another route. Graders are the task authors' acceptance checks. No holdout or production claim."
 }
