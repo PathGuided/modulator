@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **295** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 130 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 126 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **297** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 131 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 127 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 24 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **458** | 78 offline · 193 decision · 156 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$53.71** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **460** | 78 offline · 193 decision · 158 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$54.04** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (130)
+## Advancing / Showing Promise (131)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -53,6 +53,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [turn1-hub-topology-sheet](interventions/turn1-hub-topology-sheet/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<4ms) Turn-1 Lynch Wayfinding & In-Degree Hub Topology Sheet for src/env-fact-sheet.mjs against stock-env-fact-sheet and char-mat… |
 | [vacuous-zero-and-masked-test-guard](interventions/vacuous-zero-and-masked-test-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Compared runtime warnings for empty or masked test runs with silent and upfront controls in 90 simulated Node test episodes. |
 | [vose-exact-rational-alias-sampling](interventions/vose-exact-rational-alias-sampling/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | The original Vose screen recorded 29/30 guided passes versus 13/30 direct and 11/30 with advice. |
+| [weinberg-inspect-diff-anomaly-gate](interventions/weinberg-inspect-diff-anomaly-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Pooled 13-file post-test diff-hygiene passes across 30 episodes/arm: 23/30 stock-disabled-inspect-diff, 23/30 shipped-prose-inspect-diff, and 26/30 w… |
 | [zero-hit-search-symbol-fallback](interventions/zero-hit-search-symbol-fallback/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM Spärck-Jones IDF Morphological Sub-Token Zero-Hit Grep Fallback against bare zero-match messages and workspace file-tree fallbacks… |
 | [bloom-sketch-one-sided-soundness](interventions/bloom-sketch-one-sided-soundness/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Across 30 two-realm rehydrated probabilistic shielding evaluations, Kirsch-Mitzenmacher double hashing + one-sided error polarity routing scored 24/3… |
 | [cahill-ssi-rw-antidependency](interventions/cahill-ssi-rw-antidependency/README.md) | build | 2 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance | 2026-12-26 | The validator prompt passed the four recorded gates on 20/20 assignments. |
@@ -165,7 +166,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (126)
+## Held / Mixed / Needs Follow-Up (127)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -188,6 +189,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-repair-effort](interventions/review-repair-effort/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | DeepSeek passed both active harness repairs at max and low without regressions. |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | [stamp-review-interface-brief](interventions/stamp-review-interface-brief/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | STAMP scored 28/30 versus 27/30 for stock and 30/30 for prose under a grader that could credit the SVG path alone. |
+| [weiser-review-unread-seam-tracer](interventions/weiser-review-unread-seam-tracer/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 14-file two-stage (Isolated Review -> Builder Repair) passes across 30 episodes/arm: 19/30 stock-no-trace-callers, 22/30 shipped-prose-trace-c… |
 | [weiser-runtime-stack-callchain-slice](interventions/weiser-runtime-stack-callchain-slice/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<2ms) Weiser 3-Frame Runtime Call-Chain Thin Slicer (src/adapters/pi/pi-hooks.mjs:1577-1595) against stock raw TypeError stack tr… |
 | [witness-textual-entailment-guard](interventions/witness-textual-entailment-guard/README.md) | build | 2 (0/1/1) | DeepSeek V4.1: hold; deterministic: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 90 sessions, the gated arm passed 27/30 tasks (12/12 valid controls, 15/18 defective or mixed), compared with 23/30 for stock and 25/30 for sk… |
 | [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |

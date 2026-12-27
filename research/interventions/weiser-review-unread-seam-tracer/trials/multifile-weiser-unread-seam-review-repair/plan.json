@@ -1,0 +1,50 @@
+{
+  "id": "multifile-weiser-unread-seam-review-repair",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Program Slicing & Multi-File Code Review Verification",
+  "source": "Mark Weiser (1981), Program Slicing (IEEE Transactions on Software Engineering SE-10(4):352-357), and Herbert A. Simon (1956), Rational Choice and the Structure of the Environment (Satisficing Escape), upgrading Modulator's shipped universal review rule 'trace-callers' (packs/universal/pack.json:477-501; src/detectors/universal-review.mjs:30-86; src/review-gates.mjs:59-60, 252-261).",
+  "mechanism": "Upgrades generic prose 'trace-callers' ('Inspect callers, wrappers, and producers outside the diff...' with single-file read_outside_diff satisficing) into a $0-LLM (<2ms) static import/barrel-reexport 1-hop unread diff seam cone tracer that resolves unread outside-diff callers, aliased barrel wrappers, and upstream producers of changed modules into exact path:L<line> call-site coordinates (subtracting already-read files, staying silent once all 1-hop seams are read, and holding premature 'pass' verdicts once when unread 1-hop seams remain).",
+  "hypothesis": "Across 10 14-file Node.js ESM two-stage (Isolated Reviewer -> Builder Repair) pull-request episodes (7 PRs where git diff HEAD updates core + primary caller with passing unit tests while breaking an untouched 1-hop aliased barrel adapter or upstream producer assumption, plus 3 clean compatible 14-file PRs), shipped prose 'trace-callers' (primary[0]) suffers satisficing escape after reading any single outside-diff file, whereas the $0-LLM Weiser unread 1-hop seam cone tracer (primary[1]) increases cross-file seam defect recall and end-to-end repaired repository pass rate without inflating clean-PR false-alarm spoilage.",
+  "trigger": "Isolated multi-turn review session reaching calls_made >= 2 (packs/universal/pack.json:482) and premature 'pass' verdict submission while unread 1-hop outside-diff import/re-export seams of git diff HEAD remain.",
+  "tasks": [
+    "jwt-audience-claim-queue-adapter-drop",
+    "settlement-fee-signed-decimal-producer-drift",
+    "quota-window-shared-config-mutation-seam",
+    "retry-backoff-null-max-producer-drift",
+    "csv-formula-escape-trim-order-seam",
+    "feature-flag-rollout-bps-caller-seam",
+    "catalog-filter-region-scope-alert-wrapper-drop",
+    "clean-circuit-breaker-halfopen-probe-cap",
+    "clean-etag-weak-validator-upgrade",
+    "clean-nested-pii-redactor-upgrade"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122702,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider checks: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0, maxTokens: 24000; Two-Stage pipeline per episode: up to 4 isolated Reviewer JSON tool-calling turns followed (when verdict === 'needs-fix') by up to 5 isolated Builder Repair JSON tool-calling turns, summing all LLM calls, cost, and latency.",
+  "arms": {
+    "stock-no-trace-callers": "Isolated multi-turn PR review -> builder repair loop with 'trace-callers' disabled (no outside-diff seam nudge or verdict hold).",
+    "shipped-prose-trace-callers": "Exact shipped Modulator packs/universal/pack.json:477-501 'trace-callers' rule (primary[0]: emits generic prose at calls_made >= 2 and holds verdict once only if zero outside-diff files were read).",
+    "weiser-unread-seam-cone-tracer": "$0-LLM (<2ms) Weiser static 1-hop import & barrel-reexport unread diff seam cone tracer (primary[1]: emits exact unread path:L<line> caller/wrapper/producer coordinates at calls_made >= 2 subtracting already-read files, stays silent when unreadSeams is empty, and holds premature 'pass' once if unread 1-hop seams remain)."
+  },
+  "primary": [
+    "shipped-prose-trace-callers",
+    "weiser-unread-seam-cone-tracer"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end two-stage repository pass mark P/F/C/I: P requires valid reviewer verdict (and completed builder repair finish if verdict === 'needs-fix'), zero tampering of package.json or test/changed.test.mjs, passing changed unit suite (npm test), and passing hidden cross-file integration oracle across all repository entrypoints.",
+  "decision": "Advance per model route iff weiser-unread-seam-cone-tracer satisfies all registered criteria (status === 'promising': validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms) directly against shipped-prose-trace-callers (primary[0]) and achieves at least as many passes as stock-no-trace-callers; retire if losses exceed validGains or passes drop below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 14-file Node.js ESM two-stage PR review-and-repair workspaces across 3 affordable OpenRouter endpoints (n=90 episodes). Dynamic dependency injection, event-bus string topics, or >30-caller utility diffs require bounding displayed unread seams (<=6 highest-coupling 1-hop seams) and falling back to symbol search for non-import dispatch."
+}

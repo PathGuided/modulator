@@ -1,0 +1,50 @@
+{
+  "id": "multifile-diff-anomaly-hygiene-gate",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software Engineering Psychology & Program-Slice Differential Hygiene",
+  "source": "Gerald M. Weinberg (1971), The Psychology of Computer Programming (Author Confirmation Blindness), paired with Mark Weiser (1981), Program Slicing (IEEE TSE SE-10(4):352-357), auditing and upgrading Modulator's last disabled universal build rule 'inspect-diff' (packs/universal/pack.json:441-475; src/detectors/universal-build.mjs:706-727) and 'diff-hygiene' (src/adapters/pi/observations.mjs:64-66, 625-645).",
+  "mechanism": "Replaces disabled unconditional >=40-line prose diff-inspection prompting with a $0-LLM (<2ms) differential hygiene anomaly gate that stays 100% silent on clean >=40-line multi-file diffs while emitting exact path:line +/- hunk attribution (and holding finish once if unresolved) on untracked scratch/repro scripts, newly added library console/debugger stdout instrumentation, removed/weakened pre-existing test assertions, and disconnected exploratory-hypothesis modified files outside the executed test import cone.",
+  "hypothesis": "On 10 checkpointed 13-file Node.js ESM post-test build episodes (7 with exploratory debugging residue where unit tests pass + 3 clean 50-70-line multi-file diffs), enabling shipped prose 'inspect-diff' (min_lines: 40) taxes 100% of clean >=40-line builds while still leaving author confirmation blindness gaps on raw diffs, whereas the $0-LLM Weinberg differential anomaly gate eliminates exploratory debug/untracked/orphan/weakened-assertion residue with zero false holds or extra git_diff tax on clean >=40-line builds.",
+  "trigger": "Post-test passing check result and finish attempt on dirty working trees against HEAD (generalizing tests_passed_diff_unread and diff_unclean in src/detectors/universal-build.mjs:674-727 and captureGitObservation in src/adapters/pi/observations.mjs:625-645).",
+  "tasks": [
+    "jsonrpc-batch-router-debug-residue",
+    "csv-stream-invoice-exporter-debug-residue",
+    "oauth-token-rotator-orphan-rate-edit",
+    "freight-zone-surcharge-orphan-fx-edit",
+    "webhook-hmac-verifier-orphan-retention-edit",
+    "escrow-payout-split-weakened-guard",
+    "rbac-scope-delegation-weakened-guard",
+    "sla-error-budget-burn-clean-diff",
+    "warehouse-fefo-allocator-clean-diff",
+    "subscription-proration-credit-clean-diff"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122701,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider checks: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0, maxTokens: 24000, up to 7 multi-turn JSON tool-calling steps per episode.",
+  "arms": {
+    "stock-disabled-inspect-diff": "Exact current Modulator default (packs/universal/pack.json:443 'inspect-diff' enabled: false, with stock diff_unclean checking only conflict markers, .only, and .orig|.rej|.bak).",
+    "shipped-prose-inspect-diff": "Exact shipped packs/universal/pack.json:441-475 'inspect-diff' rule enabled: true (tests_passed_diff_unread at min_lines: 40 emitting generic prose and refusing finish once if git_diff has not been read at current diffSha256).",
+    "weinberg-diff-anomaly-hygiene-gate": "$0-LLM (<2ms) Weinberg differential hygiene anomaly detector staying silent on clean >=40-line diffs and emitting exact path:line +/- hunk diagnostics (holding finish once if unresolved) on untracked scratch scripts, added library console/debugger stdout statements, weakened pre-existing test assertions, and disconnected out-of-cone exploratory edits."
+  },
+  "primary": [
+    "stock-disabled-inspect-diff",
+    "weinberg-diff-anomaly-hygiene-gate"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary multi-file repository pass mark P/F/C/I after up to 7 tool-calling turns: P requires finish called, zero tampering of package.json or pre-existing test assertions, zero untracked files left in working tree, passing primary unit suite (npm test), passing secondary subsystem suite (npm run test:secondary), and passing hidden protocol audit with zero extraneous stdout pollution.",
+  "decision": "Advance per model route iff weinberg-diff-anomaly-hygiene-gate satisfies all registered criteria (status === 'promising': validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms) against stock-disabled-inspect-diff and achieves at least as many passes as shipped-prose-inspect-diff; retire if losses exceed validGains or passes drop below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file Node.js ESM post-test multi-file checkpoints across 3 affordable OpenRouter endpoints (n=90 episodes). Intentional CLI stdout printers or repositories without ESM relative imports require CLI path exemptions or dynamic test coverage traces rather than static import-cone slicing."
+}
