@@ -245,4 +245,20 @@ describe('failed edit target', () => {
     assert.match(current, /1\/2 — inside `function create\(input\)`/);
     assert.match(current, /2\/2 — inside `function update\(input\)`/);
   });
+
+  it('names the function around a match inside a repeated local object', () => {
+    const load = (name) => [
+      `function ${name}(url) {`,
+      '  const options = {',
+      '    method: "POST",',
+      '    headers: jsonHeaders(),',
+      '  };',
+      `  return ${name}Request(url, options);`,
+      '}',
+    ];
+    const text = [...load('create'), ...load('update'), ...filler(120).map((line) => `// ${line}`)].join('\n');
+    const { current } = describeEditTarget(text, { oldText: '    headers: jsonHeaders(),', newText: '' }, '', 'api.js');
+    assert.match(current, /1\/2 — inside `function create\(url\)`/);
+    assert.match(current, /2\/2 — inside `function update\(url\)`/);
+  });
 });

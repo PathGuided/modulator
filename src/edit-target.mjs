@@ -309,12 +309,14 @@ function countTextOccurrences(haystack, needle) {
   return count;
 }
 
-// The declaration around line `at`, or null when the index has none there. Without an index
-// for the file, the nearest header above stands in for it; in Python, where functions nest
+// The declaration around line `at`, or null when the index has none there. For a language
+// without an index, the nearest header above stands in for it; in Python, where functions nest
 // without one, it must also be less indented.
 function enclosingHeader(lines, decls, at, nests) {
-  if (decls?.length) {
-    return decls.findLast((d) => d.startLine <= at + 1 && d.endLine > at)?.sig ?? null;
+  if (decls) {
+    const around = decls.filter((d) => d.startLine <= at + 1 && d.endLine > at);
+    // A local `const options = {` says less than the function it is in.
+    return (around.findLast((d) => !d.minor) ?? around.at(-1))?.sig ?? null;
   }
   let indent = Infinity;
   for (let i = Math.min(at, lines.length - 1); i >= 0 && indent > 0; i -= 1) {
