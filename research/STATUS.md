@@ -19,7 +19,7 @@
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **390** | 46 offline · 180 decision · 133 build · 0 holdout · 31 notes |
+| **Total logged trials** | **391** | 47 offline · 180 decision · 133 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.26** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (103)
@@ -73,7 +73,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [page-cusum-sequential-changepoint](interventions/page-cusum-sequential-changepoint/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete alarm and onset checks) scored 30/30 with CUSUM, 7/30 direct and 12/30 with advice. |
 | [pratt-tdop-binding-power](interventions/pratt-tdop-binding-power/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Evaluated Vaughan Pratt (1973) single-loop asymmetric (lBp, rBp) Top-Down Operator Precedence (TDOP) against direct synthesis and matched precedence… |
 | [weighted-potential-rollback-dsu](interventions/weighted-potential-rollback-dsu/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete rollback checks) scored 28/30 for DSU guidance, 17/30 direct and 23/30 with advice. |
-| [zeller-green-checkpoint-delta](interventions/zeller-green-checkpoint-delta/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 12-file post-regression multi-turn passes across 30 episodes/arm: 7/30 stock-delayed-diffstat-tracker, 13/30 immediate-diffstat-prose-warning,… |
+| [zeller-green-checkpoint-delta](interventions/zeller-green-checkpoint-delta/README.md) | decision | 2 (1/0/1) | DeepSeek V4.1: retire; deterministic: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 12-file post-regression multi-turn passes across 30 episodes/arm: 7/30 stock-delayed-diffstat-tracker, 13/30 immediate-diffstat-prose-warning,… |
 | [aho-corasick-failure-automaton](interventions/aho-corasick-failure-automaton/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Evaluated explicit Aho-Corasick (1975) prefix trie, BFS failure-link, dictionary-suffix output-closure (dictLink), and persistent stream-cursor archi… |
 | [aliasing-xor-mutability](interventions/aliasing-xor-mutability/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | All 30 unguided builds passed the benign probe, but 16 failed the egress probe. |
 | [allen-half-open-sweep](interventions/allen-half-open-sweep/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 90 builds ($0.0297, no cutoffs or invalids), Tencent passed 3/10 tasks directly, 6/10 with caution and 8/10 with the sweep. |
