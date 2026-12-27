@@ -53,6 +53,12 @@ import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
 import { powerShellToPosix, readPowerShellResult, testCaseName } from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
 import { formatModulatorNotes } from '../reminder-format.mjs';
+import {
+  adjustReadWindowsAfterEdit,
+  buildUnreadCoherenceNote,
+  readBoundedCheckoutText,
+  recordReadWindow,
+} from './unread-coherence.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -525,6 +531,11 @@ export function createPiHookController({
   let tabuDeliveries = 0;
   let lastTabuTurn = -10;
 
+  // $0-LLM partial-read state coherence radar state (universal in active build mode).
+  const readDirectory = new Map();
+  const unreadCoherenceKeysSeen = new Set();
+  let unreadCoherenceDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -821,6 +832,9 @@ export function createPiHookController({
     attemptCount = 0;
     tabuDeliveries = 0;
     lastTabuTurn = -10;
+    readDirectory.clear();
+    unreadCoherenceKeysSeen.clear();
+    unreadCoherenceDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1222,6 +1236,16 @@ export function createPiHookController({
     const readable = readableCommand(hostTool, rawCommand);
     const commandVal = readable ?? rawCommand;
 
+    const unreadCoherenceEnabled = process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0';
+    const prevEditContent =
+      unreadCoherenceEnabled &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      toolName === 'edit' &&
+      Boolean(pathVal)
+        ? readBoundedCheckoutText(sessionCwd, pathVal)
+        : null;
+
     openCalls.set(callId, {
       hostTool,
       input: structuredClone(inputObj),
@@ -1231,6 +1255,7 @@ export function createPiHookController({
       turnCallCount: turnCount,
       startedAtMs: clock(),
       startDigests: stackSession.beforeCall(sessionCwd, toolName, readable, hostTool === 'powershell'),
+      prevEditContent,
     });
 
     const observations = captureObservationsForEvent({
@@ -1496,6 +1521,37 @@ export function createPiHookController({
             for (const c of tr.passed_cases) {
               const key = testCaseName(c);
               if (key && passedCaseHistory.size < 500) passedCaseHistory.add(key);
+            }
+          }
+        }
+      }
+    }
+
+    if (
+      process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut &&
+      !isError &&
+      pathVal
+    ) {
+      if (toolName === 'read') {
+        const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
+        const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
+        if (returnedLines > 0) {
+          recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
+        }
+      } else if (toolName === 'edit' && tracked?.prevEditContent != null) {
+        const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
+        if (nextText != null) {
+          adjustReadWindowsAfterEdit(readDirectory, pathVal, tracked.prevEditContent, nextText);
+          if (unreadCoherenceDeliveries < 4) {
+            const hit = buildUnreadCoherenceNote(pathVal, tracked.prevEditContent, nextText, readDirectory);
+            if (hit && !unreadCoherenceKeysSeen.has(hit.key)) {
+              unreadCoherenceKeysSeen.add(hit.key);
+              unreadCoherenceDeliveries += 1;
+              allNotes.push(hit.text);
             }
           }
         }
