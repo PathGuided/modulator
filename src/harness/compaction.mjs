@@ -268,7 +268,10 @@ function collectLedger(evictedMessages, maxChars) {
         if (kept.length) {
           // Use the full path before display clipping. Another page of a
           // long file can contain entirely different declarations.
-          const key = sha256Prefixed(JSON.stringify([input.path, input.offset ?? 1]));
+          // Pi coerces numeric strings on a copy of the call arguments.
+          const offset = typeof input.offset === 'string' ? Number(input.offset) : input.offset;
+          const startLine = Number.isFinite(offset) ? Math.max(1, Math.trunc(offset)) : 1;
+          const key = sha256Prefixed(JSON.stringify([input.path, startLine]));
           latestSliceByPath.set(key, `${path}:\n${kept.join('\n')}`);
         }
       } else if ((name === 'edit' || name === 'edit_file' || name === 'write') && !res?.isError && typeof input.path === 'string') {

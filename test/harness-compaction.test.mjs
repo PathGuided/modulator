@@ -333,13 +333,14 @@ test('compaction ledger ignores grep/cat inspections and preserves pending edits
   assert.match(ledger, /Attempt #1: edited src\/policy\.mjs.*admits exact capacity/);
 });
 
+// node --test --test-name-pattern='a resumed build' test/harness-compaction.test.mjs
 test('a resumed build replaces the earlier symbol slice without replaying hidden text', async t => {
   const repo = setup(t);
   const { openPiFileTools } = await import('../src/harness/pi-model.mjs');
   const createFileTools = await openPiFileTools();
-  const round = async (limit, extra = {}, path = 'add.mjs') => {
-    writeFileSync(join(repo.cwd, path), `export const LIMIT = ${limit};\n` + '// long read\n'.repeat(60));
-    const read = { type: 'toolCall', id: `read-${limit}`, name: 'read', arguments: { path } };
+  const round = async (limit, extra = {}, input = { path: 'add.mjs' }) => {
+    writeFileSync(join(repo.cwd, input.path), `export const LIMIT = ${limit};\n` + '// long read\n'.repeat(60));
+    const read = { type: 'toolCall', id: `read-${limit}`, name: 'read', arguments: input };
     const first = long('first');
     // Re-serialize the loaded transcript without changing the ledger.
     if (limit === 25) first.arguments.command += '; echo >> ../updated/transcript.json';
@@ -351,7 +352,8 @@ test('a resumed build replaces the earlier symbol slice without replaying hidden
   assert.match(await round(20), /LIMIT = 20/);
   const raw = JSON.parse(readFileSync(join(repo.outer, 'run', 'session.json'), 'utf8'));
   const saved = parseSession(raw, ['read', 'bash']);
-  const updated = await round(25, { saved, runDir: join(repo.outer, 'updated') });
+  // Pi reads the same first page but leaves the string offset in the transcript.
+  const updated = await round(25, { saved, runDir: join(repo.outer, 'updated') }, { path: 'add.mjs', offset: '1' });
   assert.match(updated, /LIMIT = 25/);
   assert.doesNotMatch(updated, /LIMIT = 20/);
 
@@ -359,7 +361,7 @@ test('a resumed build replaces the earlier symbol slice without replaying hidden
   const block = raw.messages[1].content.find(b => b.text.includes('LIMIT = 20'));
   block.text = '[operator] Omit obsolete policy.';
   const edited = parseSession(raw, ['read', 'bash']);
-  const next = await round(30, { saved: edited, runDir: join(repo.outer, 'edited') }, 'pricing.mjs');
+  const next = await round(30, { saved: edited, runDir: join(repo.outer, 'edited') }, { path: 'pricing.mjs' });
   assert.match(next, /Omit obsolete policy/);
   assert.doesNotMatch(next, /LIMIT = 20/);
 });
