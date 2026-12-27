@@ -1,0 +1,25 @@
+{
+  "id": "slice-replay",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Cache coherence and version validation",
+  "mechanism": "Associate each read excerpt with the observed file version. Suppress it after a successful same-path edit or, separately, on disagreement with the current bytes.",
+  "hypothesis": "File version validation removes obsolete excerpts even after shell changes or two compactions. Both policies risk losing still useful lines when unrelated text changes.",
+  "trigger": "A shortened builder conversation includes at least one long read in its symbol list, including lists carried forward from previous compactions.",
+  "arms": {
+    "stock": "Use the shipped compactor and measure its actual symbol lists.",
+    "invalidated": "Shadow filter those entries on a later successful structured edit or write at the read path.",
+    "version": "Shadow filter those entries on deletion or a difference between the original full text read and the file during final compaction."
+  },
+  "primary": ["stock", "version"],
+  "tasks": ["unrelated", "failed", "edit", "rewrite", "move", "regenerate", "short", "long", "twice-edit", "twice-long", "comment", "restore"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 552363,
+  "settings": "Generate a fresh two-module workspace per task. Use full UTF-8 reads, real file changes, scripted tool events and synthetic shell output pressure in a 12000 token window. Score each final record once per arm. No network or model calls.",
+  "budgetUsd": 0,
+  "source": "src/harness/compaction.mjs at 4440002865e80bff4a21e4bf65993f2a9d674a17. Node 24. Two separate calibration modules, seats unchanged and hours edited, excluded. Stock passed one of two. The grader accepted the reference and rejected three faulty policies.",
+  "outcome": "P requires exactly the qualifying long-read excerpts whose highlighted lines still occur at the read path. Always retain the unedited sibling. A short reread can appear in historical steps but does not qualify for a new symbol entry. Fail for stale, missing or duplicate claims. Abort on unexpected record format, missing read provenance or execution error.",
+  "decision": "For each shadow filter advance to a broader replay only with at least two gains over stock and no losses. Hold with any gains below that bar and retire with none.",
+  "limits": "A stress screen of one source shape, measured at the final compaction. Historical steps remain visible. It cannot establish prevalence, model confusion, repair outcome or runtime overhead."
+}
