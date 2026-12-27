@@ -134,10 +134,10 @@ export const TASKS_PART2 = [
       a.addTarget('t2', 'c2', 4);
       const batch = new Array(800).fill('HOT_BUCKET_INDEX');
       // slackEps = 0.125 => 1.125 * 800 = 900 => caps: t1=540, t2=360 (exact!)
+      const expected = __expectedBatch(batch, { t1: 540, t2: 360 },
+        key => a.leadTarget(key), (key, n) => a.allocateChassisDisjointStripe(key, n));
       const out = a.allocateBatchBounded(batch, 0.125);
-      const cnt = { t1: 0, t2: 0 };
-      for (const x of out) cnt[x]++;
-      if (cnt.t1 > 540 || cnt.t2 > 360) return 'cap_' + JSON.stringify(cnt);
+      if (!__deepEqual(out, expected.assigned)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -261,9 +261,10 @@ export const TASKS_PART2 = [
       r.setEndpoint('e2', 'z2', 3);
       const batch = new Array(800).fill('MEGA_CORP');
       // slackEps = 0.125 => 1.125 * 800 = 900 => caps: e1=630, e2=270 (exact!)
+      const expected = __expectedBatch(batch, { e1: 630, e2: 270 },
+        key => r.selectEndpoint(key), (key, n) => r.failoverChainByZone(key, n));
       const d = r.dispatchWindowBounded(batch, 0.125);
-      if ((d.e1 || 0) > 630 || (d.e2 || 0) > 270) return 'cap_' + JSON.stringify(d);
-      if ((d.e1 || 0) + (d.e2 || 0) !== 800) return 'sum';
+      if (!__deepEqual(d, expected.loads)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -412,13 +413,10 @@ export const TASKS_PART2 = [
       d.setQuarantined('r3', true);
       const batch = new Array(800).fill('TRENDING_QUERY');
       // slackEps = 0.125 => caps: r1=540, r2=360 (exact!)
+      const expected = __expectedBatch(batch, { r1: 540, r2: 360 },
+        key => d.routeQuery(key), (key, n) => d.cabinetDisjointTargets(key, n));
       const out = d.routeQueryBatchBounded(batch, 0.125);
-      const cnt = { r1: 0, r2: 0 };
-      for (const id of out) {
-        if (id === 'r3') return 'quarantined_used_in_batch';
-        cnt[id]++;
-      }
-      if (cnt.r1 > 540 || cnt.r2 > 360) return 'cap_' + JSON.stringify(cnt);
+      if (!__deepEqual(out, expected.assigned)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -551,10 +549,10 @@ export const TASKS_PART2 = [
       r.registerCell('c2', 'eu', 5);
       const batch = new Array(800).fill('FLASH_SALE_MERCHANT');
       // slackEps = 0.125 => 1.125 * 800 * 0.5 = 450 (exact!)
+      const expected = __expectedBatch(batch, { c1: 450, c2: 450 },
+        key => r.resolveCell(key), (key, n) => r.regionRedundantCells(key, n));
       const res = r.routeTransactionsBounded(batch, 0.125);
-      if (res.cellByIndex.length !== 800 || (res.loadByCell.c1 || 0) > 450 || (res.loadByCell.c2 || 0) > 450) {
-        return 'cap_' + JSON.stringify(res.loadByCell);
-      }
+      if (!__deepEqual(res, { cellByIndex: expected.assigned, loadByCell: expected.loads })) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -698,10 +696,10 @@ export const TASKS_PART2 = [
       f.addShard('s2', 'r2', 4);
       const batch = new Array(800).fill('CELEB_PROFILE');
       // slackEps = 0.125 => caps: s1=540, s2=360 (exact!)
+      const expected = __expectedBatch(batch, { s1: 540, s2: 360 },
+        key => f.shardForEntity(key), (key, n) => f.rackDistinctReplicas(key, n));
       const out = f.routeReadsBounded(batch, 0.125);
-      const cnt = { s1: 0, s2: 0 };
-      for (const x of out) cnt[x]++;
-      if (cnt.s1 > 540 || cnt.s2 > 360) return 'cap_' + JSON.stringify(cnt);
+      if (!__deepEqual(out, expected.assigned)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },

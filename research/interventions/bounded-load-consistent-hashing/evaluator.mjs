@@ -103,7 +103,7 @@ function makeSandbox() {
   });
 }
 
-const DEEP_EQUAL_HELPER = `
+const GATE_HELPERS = `
 function __deepEqual(a, b) {
   if (Object.is(a, b)) return true;
   if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
@@ -120,6 +120,29 @@ function __deepEqual(a, b) {
     if (ka[i] !== kb[i] || !__deepEqual(a[ka[i]], b[kb[i]])) return false;
   }
   return true;
+}
+
+// Each eligible node in a batch fixture has a distinct domain. Its replica
+// API exposes the full preference order without assuming a particular hash.
+function __expectedBatch(keys, caps, primary, rank) {
+  const orders = new Map();
+  const ids = Object.keys(caps).sort();
+  const loads = {};
+  const assigned = [];
+  for (const key of keys) {
+    if (!orders.has(key)) {
+      const order = rank(key, ids.length);
+      if (!Array.isArray(order) || !__deepEqual([...order].sort(), ids) || order[0] !== primary(key)) {
+        throw new Error('Invalid eligible preference order');
+      }
+      orders.set(key, [...order]);
+    }
+    const id = orders.get(key).find(node => (loads[node] ?? 0) < caps[node]);
+    if (id === undefined) throw new Error('No eligible destination with capacity');
+    assigned.push(id);
+    loads[id] = (loads[id] ?? 0) + 1;
+  }
+  return { assigned, loads };
 }
 `;
 
@@ -173,7 +196,7 @@ export function gradeHrwSubmission(task, rawCode, cutoff = false) {
   }
 
   ctx.__CandidateClass = Cls;
-  vm.runInContext(DEEP_EQUAL_HELPER, ctx, { timeout: 200 });
+  vm.runInContext(GATE_HELPERS, ctx, { timeout: 200 });
 
   const gates = [
     {

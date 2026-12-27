@@ -35,6 +35,8 @@ When implementing dynamic weighted shard routers, multi-zone replica placers, an
 - **Pre-registered `planHash`:** `6b60f90a4faee22d8659f4ba95756bc748ade3b4b4e67ba4bc19d573004a1d79`
 - **Cells & Spend:** `90` single-turn synthesis calls (`3` models × `3` arms × `10` tasks, `0` cutoffs, `0` invalid outputs), total spend **`$0.043271`** (`budgetUsd: 0.14`).
 
+**Grading limitation.** The scores below reflect the original Gate 4. Five tasks accepted empty batches, and the checks did not consistently verify eligible destinations, preference order or agreement between assignments and reported totals. A pass in this trial does not establish correct bounded-load routing. The current grader checks each batch against the router’s own ranking and the fixture capacities. The saved observations contain no submission code, so the historical scores and decisions have not been regraded.
+
 ### Paired Per-Model Scorecard (`primary: ["direct", "hrw-exponential-bounded-spillover"]`)
 
 | Model (Pinned Provider) | `direct` Passes (`$/pass`) | `consistent-sharding-advice` Passes (`$/pass`) | `hrw-exponential-bounded-spillover` Passes (`$/pass`) | Paired vs `direct` (`G/L`, Net, Cost Ratio) | Paired vs Advice (`G/L`, Net) | Verdict |

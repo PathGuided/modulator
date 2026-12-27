@@ -176,12 +176,11 @@ export const TASKS_PART1 = [
       // 800 viral identical hot keys + 200 distinct cold keys = 1000, slackEps = 0.125 (exact binary float 1.125!)
       // caps: p1 = 563, p2 = 338, p3 = 225
       const reqs = [...new Array(800).fill('VIRAL_MP4'), ...Array.from({ length: 200 }, (_, i) => 'cold-' + i)];
+      const expected = __expectedBatch(reqs, { p1: 563, p2: 338, p3: 225 },
+        key => r.routeAsset(key), (key, n) => r.metroDiverseShields(key, n));
       const out = r.routeBurstWithCap(reqs, 0.125);
-      if (out.length !== 1000) return 'len_' + out.length;
-      const cnt = { p1: 0, p2: 0, p3: 0 };
-      for (const id of out) cnt[id]++;
-      if (cnt.p1 > 563 || cnt.p2 > 338 || cnt.p3 > 225) return 'cap_exceeded: ' + JSON.stringify(cnt);
-      if (!__deepEqual(out, r.routeBurstWithCap(reqs, 0.125))) return 'nondeterministic';
+      if (!__deepEqual(out, expected.assigned)) return 'incorrect_ranked_spillover';
+      if (!__deepEqual(expected.assigned, r.routeBurstWithCap(reqs, 0.125))) return 'nondeterministic';
       return 'ok';
     `,
   },
@@ -329,10 +328,10 @@ export const TASKS_PART1 = [
       p.addNode('n3', 'r3', 2);
       const batch = new Array(800).fill('HOT_TENANT');
       // slackEps = 0.125 => 1.125 * 800 = 900 => caps: n1=450, n2=270, n3=180 (exact in all float orders!)
+      const expected = __expectedBatch(batch, { n1: 450, n2: 270, n3: 180 },
+        key => p.primaryNode(key), (key, n) => p.rackDisjointReplicas(key, n));
       const dist = p.placeWriteBatchBounded(batch, 0.125);
-      if ((dist.n1 || 0) > 450 || (dist.n2 || 0) > 270 || (dist.n3 || 0) > 180) return 'cap_' + JSON.stringify(dist);
-      const sum = Object.values(dist).reduce((a, b) => a + b, 0);
-      if (sum !== 800) return 'sum_' + sum;
+      if (!__deepEqual(dist, expected.loads)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -465,10 +464,10 @@ export const TASKS_PART1 = [
       a.joinWorker('w3', 'h3', 2);
       const reqs = new Array(800).fill('HOT_TOPIC_0');
       // slackEps = 0.125 => 1.125 * 800 = 900 => caps: w1=360, w2=360, w3=180 (exact!)
+      const expected = __expectedBatch(reqs, { w1: 360, w2: 360, w3: 180 },
+        key => a.ownerOf(key), (key, n) => a.standbyChainAcrossHosts(key, n));
       const res = a.rebalanceBounded(reqs, 0.125);
-      const cnt = { w1: 0, w2: 0, w3: 0 };
-      for (const id of res) cnt[id]++;
-      if (cnt.w1 > 360 || cnt.w2 > 360 || cnt.w3 > 180) return 'cap_exceeded: ' + JSON.stringify(cnt);
+      if (!__deepEqual(res, expected.assigned)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -591,10 +590,10 @@ export const TASKS_PART1 = [
       r.registerGpu('g3', 'p3', 2);
       const batch = new Array(800).fill('HOT_LORA');
       // slackEps = 0.125 => 1.125 * 800 = 900 => caps: g1=450, g2=270, g3=180 (exact!)
+      const expected = __expectedBatch(batch, { g1: 450, g2: 270, g3: 180 },
+        key => r.routeAdapter(key), (key, n) => r.podDiverseFallbacks(key, n));
       const out = r.scheduleEpochBounded(batch, 0.125);
-      const cnt = { g1: 0, g2: 0, g3: 0 };
-      for (const x of out) cnt[x]++;
-      if (cnt.g1 > 450 || cnt.g2 > 270 || cnt.g3 > 180) return 'cap_' + JSON.stringify(cnt);
+      if (!__deepEqual(out, expected.assigned)) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },
@@ -731,8 +730,10 @@ export const TASKS_PART1 = [
       r.addIngester('i2', 'z2', 5);
       const batch = new Array(400).fill('HOT_METRIC');
       // slackEps = 0.125 => 1.125 * 400 * 0.5 = 225 exact -> 225 stay on primary, 175 spill!
+      const expected = __expectedBatch(batch, { i1: 225, i2: 225 },
+        key => r.ingesterForSeries(key), (key, n) => r.zoneAwareReplicationSet(key, n));
       const res = r.ingestBatchBounded(batch, 0.125);
-      if (res.assigned.length !== 400 || res.spilledCount !== 175) return 'spill_' + JSON.stringify({ len: res.assigned.length, sp: res.spilledCount });
+      if (!__deepEqual(res, { assigned: expected.assigned, spilledCount: 175 })) return 'incorrect_ranked_spillover';
       return 'ok';
     `,
   },

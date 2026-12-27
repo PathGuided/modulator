@@ -54,6 +54,23 @@ for (const task of TASKS) {
   );
 }
 
+// Keep the first three gates correct so each bad batch actually reaches Gate 4.
+// Run with node research/interventions/bounded-load-consistent-hashing/check.mjs
+for (const [className, method, result] of [
+  ['StreamConsumerAssigner', 'rebalanceBounded', '[]'],
+  ['CdnEdgePopRouter', 'routeBurstWithCap', 'keys.map(() => "unknown")'],
+  ['KvRackShardPlacer', 'placeWriteBatchBounded', '{ unknown: keys.length }'],
+  ['MetricsIngesterRing', 'ingestBatchBounded', '{ assigned: keys.map(() => "i1"), spilledCount: 175 }'],
+  ['LedgerCellRouter', 'routeTransactionsBounded', '{ cellByIndex: keys.map(() => "c1"), loadByCell: { c1: 400, c2: 400 } }'],
+  ['FeatureCacheSharder', 'routeReadsBounded', 'keys.map((_, i) => i % 5 < 3 ? "s1" : "s2")'],
+]) {
+  const task = TASKS.find(t => t.className === className);
+  const source = `${task.oracleSource}\n${className}.prototype.${method} = keys => (${result});`;
+  const grade = gradeHrwSubmission(task, source);
+  assert.equal(grade.gatesPassed, 3, method);
+  assert.equal(grade.failureKind, 'unbounded_overload_or_cap_violation', method);
+}
+
 // 3. Validate plan.json and trial directory integrity via registry studies()
 const plan = readTrialJson('plan');
 checkPlan(plan);
