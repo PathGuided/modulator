@@ -1,0 +1,26 @@
+{
+  "id": "native",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Database write sets and text integrity",
+  "mechanism": "Certify unique, nonoverlapping source intervals through restricted punctuation aliases. Accept a native proposal identical to the exact splice, otherwise retry once with exact source and require byte equality. Never override native refusal.",
+  "hypothesis": "Reissuing the edit with original source text can preserve neighboring Unicode that Pi folds when one hunk needs fuzzy matching, with fewer lost edits than simply rejecting fuzzy requests.",
+  "trigger": "Native editor on eligible single-line replacements in one UTF-8 file up to 1 MiB, maximum 16 hunks. Stage every proposed write before accepting. All calls use the same Pi parser and immutable read snapshot.",
+  "arms": {
+    "stock": "Accept the original Pi proposal.",
+    "strict": "Veto every request with any nonliteral old text. Require native proposal equal to exact splice for accepted edits.",
+    "veto": "Allow limited dash, quote, space and ellipsis aliases with unambiguous boundaries but veto every proposal not byte-identical to the certified splice.",
+    "retry": "Same as veto, but retry a divergent proposal once using original source spans, still requiring identical bytes."
+  },
+  "primary": ["veto", "retry"],
+  "tasks": ["path-regex", "heading-regex", "sample-text", "help-text", "contract-copy", "preview-limit", "env-table", "single-line", "bom-crlf", "clean-pair", "clean-single", "exact-symbol", "exact-crlf", "ellipsis", "partial-glyph", "overlap", "duplicate", "miss"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 62947,
+  "settings": "Two scripted native edit calls per history in fresh in-memory operations on Node 24 with Pi 1.10.0. Related file change then target edit. Abort on tool infrastructure errors. No provider, session deadline or execution of edited code.",
+  "budgetUsd": 0,
+  "source": "Modulator d6cbb86d9de8c3acb3a62bc559f2bee7c65eb84f. Windows variants add BOM and CRLF. Two disjoint calibration projects gave 1/2 stock passes and 2/2 with retry. Five mutants and a simulated intervening change checked before registration. Exclude retry after native rejection and paths with no actual edit.",
+  "outcome": "P requires exact expected bytes in both files after each call and correct application status. Refuse a partial match inside an ellipsis, overlapping edits, a duplicate or a missing needle. Classify unintended writes and refusals separately. A silent refusal of a valid edit fails.",
+  "decision": "Advance only to a wider offline replay for at least two net gains over each of stock, strict and veto, no loss against any comparator, and no wrong writes. Retire on any wrong write or fewer passes than stock. Hold otherwise.",
+  "limits": "Deliberately enriched for normalization hazards. Histories reuse sources. No conclusion about frequency, non-Latin scripts, multiline hunks, external writers, model behavior, patch quality or cost."
+}
