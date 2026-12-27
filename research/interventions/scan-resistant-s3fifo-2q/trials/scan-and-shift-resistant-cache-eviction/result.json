@@ -1,0 +1,272 @@
+{
+  "planHash": "d6e1f7632969571aef39dc313a2d8685b0cd1acb87051837e764d5f15acf7de4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFFFFFFFF",
+      "usd": 0.0025637389999999998
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "scan-shift-cache-advice",
+      "marks": "FFFFFFFFIF",
+      "usd": 0.002943191
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "yang-s3fifo-probation-ghost",
+      "marks": "PFPFFPPFPF",
+      "usd": 0.0027048475
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.002303421732
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "scan-shift-cache-advice",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.002405865132
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "yang-s3fifo-probation-ghost",
+      "marks": "FFFPFFFFFF",
+      "usd": 0.0041134923
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PFCCFCPCFC",
+      "usd": 0.025771302
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "scan-shift-cache-advice",
+      "marks": "PCCPCPCFCF",
+      "usd": 0.025445742
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "yang-s3fifo-probation-ghost",
+      "marks": "PCCPCPPPCP",
+      "usd": 0.021586182
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 1,
+        "functionalAndCapOk": 10,
+        "scanResistanceOk": 5,
+        "phaseShiftOk": 4,
+        "linearSpeedOk": 6,
+        "functionalOrCapFails": 0,
+        "scanThrashingFails": 5,
+        "phaseShiftLfuFails": 4,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0025637389999999998,
+        "perPass": 0.0025637389999999998
+      },
+      "scan-shift-cache-advice": {
+        "passes": 0,
+        "functionalAndCapOk": 7,
+        "scanResistanceOk": 3,
+        "phaseShiftOk": 5,
+        "linearSpeedOk": 5,
+        "functionalOrCapFails": 2,
+        "scanThrashingFails": 4,
+        "phaseShiftLfuFails": 3,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 1,
+        "usd": 0.002943191,
+        "perPass": null,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "yang-s3fifo-probation-ghost": {
+        "passes": 5,
+        "functionalAndCapOk": 7,
+        "scanResistanceOk": 9,
+        "phaseShiftOk": 10,
+        "linearSpeedOk": 7,
+        "functionalOrCapFails": 3,
+        "scanThrashingFails": 0,
+        "phaseShiftLfuFails": 0,
+        "superlinearSpeedFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0027048475,
+        "perPass": 0.0005409695,
+        "gainsVsDirect": 4,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 5,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 4,
+        "losses": 0,
+        "improvedTasks": 4,
+        "costPerPassRatioVsDirect": 0.21100802382769857,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (direct: func/cap 10, scan 5, shift 4, speed 6), 0 (scan-shift-cache-advice: func/cap 7, scan 3, shift 5, speed 5), and 5 (yang-s3fifo-probation-ghost: func/cap 7, scan 9, shift 10, speed 7; +4 valid / -0 vs direct, +5/-0 vs advice, cost/pass ratio 0.21x).",
+      "next": "Advance Yang et al. S3-FIFO three-queue cache prompting to bounded-capacity storage and service caches on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 0,
+        "functionalAndCapOk": 10,
+        "scanResistanceOk": 3,
+        "phaseShiftOk": 6,
+        "linearSpeedOk": 2,
+        "functionalOrCapFails": 0,
+        "scanThrashingFails": 7,
+        "phaseShiftLfuFails": 3,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002303421732,
+        "perPass": null
+      },
+      "scan-shift-cache-advice": {
+        "passes": 0,
+        "functionalAndCapOk": 9,
+        "scanResistanceOk": 1,
+        "phaseShiftOk": 5,
+        "linearSpeedOk": 1,
+        "functionalOrCapFails": 1,
+        "scanThrashingFails": 8,
+        "phaseShiftLfuFails": 1,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002405865132,
+        "perPass": null,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "yang-s3fifo-probation-ghost": {
+        "passes": 1,
+        "functionalAndCapOk": 8,
+        "scanResistanceOk": 4,
+        "phaseShiftOk": 10,
+        "linearSpeedOk": 5,
+        "functionalOrCapFails": 2,
+        "scanThrashingFails": 5,
+        "phaseShiftLfuFails": 0,
+        "superlinearSpeedFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0041134923,
+        "perPass": 0.0041134923,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsDirect": null,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "cost per pass"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 0 (direct: func/cap 10, scan 3, shift 6, speed 2), 0 (scan-shift-cache-advice: func/cap 9, scan 1, shift 5, speed 1), and 1 (yang-s3fifo-probation-ghost: func/cap 8, scan 4, shift 10, speed 5; +1 valid / -0 vs direct, +1/-0 vs advice, cost/pass ratio n/a).",
+      "next": "Hold Yang et al. S3-FIFO cache prompting on this route; evaluate variable-byte-cost S3-FIFO extensions."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 2,
+        "functionalAndCapOk": 4,
+        "scanResistanceOk": 5,
+        "phaseShiftOk": 5,
+        "linearSpeedOk": 3,
+        "functionalOrCapFails": 1,
+        "scanThrashingFails": 0,
+        "phaseShiftLfuFails": 0,
+        "superlinearSpeedFails": 2,
+        "cutoffs": 5,
+        "invalid": 0,
+        "usd": 0.025771302,
+        "perPass": 0.012885651
+      },
+      "scan-shift-cache-advice": {
+        "passes": 3,
+        "functionalAndCapOk": 5,
+        "scanResistanceOk": 5,
+        "phaseShiftOk": 3,
+        "linearSpeedOk": 5,
+        "functionalOrCapFails": 0,
+        "scanThrashingFails": 0,
+        "phaseShiftLfuFails": 2,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 5,
+        "invalid": 0,
+        "usd": 0.025445742,
+        "perPass": 0.008481914,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "yang-s3fifo-probation-ghost": {
+        "passes": 6,
+        "functionalAndCapOk": 6,
+        "scanResistanceOk": 6,
+        "phaseShiftOk": 6,
+        "linearSpeedOk": 6,
+        "functionalOrCapFails": 0,
+        "scanThrashingFails": 0,
+        "phaseShiftLfuFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 4,
+        "invalid": 0,
+        "usd": 0.021586182,
+        "perPass": 0.003597697,
+        "gainsVsDirect": 4,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 3,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 0.27920180361861424,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 2 (direct: func/cap 4, scan 5, shift 5, speed 3), 3 (scan-shift-cache-advice: func/cap 5, scan 5, shift 3, speed 5), and 6 (yang-s3fifo-probation-ghost: func/cap 6, scan 6, shift 6, speed 6; +0 valid / -0 vs direct, +3/-0 vs advice, cost/pass ratio 0.28x).",
+      "next": "Hold Yang et al. S3-FIFO cache prompting on this route; evaluate variable-byte-cost S3-FIFO extensions."
+    }
+  },
+  "finding": "Pooled four-gate bounded-cache passes across 30 cells/arm: 3/30 direct (scan 13/30, shift 15/30), 3/30 scan-shift-cache-advice (scan 9/30, shift 13/30), and 12/30 yang-s3fifo-probation-ghost (scan 19/30, shift 26/30). Route decisions: tencent/hy4.1-flash: advance; deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: hold.",
+  "next": "Scope S3-FIFO probationary + key-only ghost eviction to skewed + scan/phase-shift workloads (excluding uniform cyclic loops of period C + 1 where MRU dominates FIFO/LRU families)."
+}

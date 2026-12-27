@@ -1,0 +1,253 @@
+{
+  "planHash": "9584fd3f48f532b1e9ade000712795906d2b42c95d6308f8fcf84c38f5f09ab7",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPFPFPPFF",
+      "usd": 0.0014145915,
+      "elapsedMs": 46909
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "logarithmic-prefix-tree-advice",
+      "marks": "FPFPPPPPPF",
+      "usd": 0.0013836075,
+      "elapsedMs": 52026
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fenwick-1based-bit-lifting",
+      "marks": "PFFPFFFFFP",
+      "usd": 0.001460173,
+      "elapsedMs": 40982
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPFPFPPPPP",
+      "usd": 0.0024219135,
+      "elapsedMs": 60652
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "logarithmic-prefix-tree-advice",
+      "marks": "FFFPPPPPFP",
+      "usd": 0.002496638988,
+      "elapsedMs": 75285
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fenwick-1based-bit-lifting",
+      "marks": "FPFPPPPPFP",
+      "usd": 0.0025020675,
+      "elapsedMs": 55220
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFFFPPPFP",
+      "usd": 0.00304551,
+      "elapsedMs": 80613
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "logarithmic-prefix-tree-advice",
+      "marks": "FPPFFPFPFP",
+      "usd": 0.00371178,
+      "elapsedMs": 92355
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fenwick-1based-bit-lifting",
+      "marks": "PFFFFPFPFP",
+      "usd": 0.00315948,
+      "elapsedMs": 77732
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 4,
+        "usd": 0.0014145915,
+        "perPass": 0.000353647875,
+        "meanElapsedMs": 4690.9,
+        "linearScanOrZeroIndexTimeouts": 2,
+        "zeroPlateauOrBoundaryBugs": 2,
+        "partialBucketOrRankMismatches": 1,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3634,
+        "outputTokens": 9163,
+        "reasoningTokens": 0
+      },
+      "logarithmic-prefix-tree-advice": {
+        "passes": 7,
+        "usd": 0.0013836075,
+        "perPass": 0.00019765821428571428,
+        "meanElapsedMs": 5202.6,
+        "linearScanOrZeroIndexTimeouts": 1,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 0,
+        "runtimeOrApiErrors": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4226,
+        "outputTokens": 8795,
+        "reasoningTokens": 0
+      },
+      "fenwick-1based-bit-lifting": {
+        "passes": 3,
+        "usd": 0.001460173,
+        "perPass": 0.00048672433333333333,
+        "meanElapsedMs": 4098.2,
+        "linearScanOrZeroIndexTimeouts": 5,
+        "zeroPlateauOrBoundaryBugs": 1,
+        "partialBucketOrRankMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11026,
+        "outputTokens": 7646,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 3,
+        "lossesVsDirect": 4,
+        "validNetGainsVsDirect": -1,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 6,
+        "validNetGainsVsAdvice": -4,
+        "costRatioVsDirect": 1.376296502087941,
+        "costRatioVsAdvice": 2.462454368983497,
+        "extraUsdPerAttempt": 0.0000045581500000000006,
+        "extraMeanMs": -592.6999999999998
+      },
+      "decision": "retire",
+      "finding": "Dynamic order-statistic passes out of 10 were 4 (direct), 7 (logarithmic-prefix-tree-advice), and 3 (fenwick-1based-bit-lifting), with net valid gains -1 vs direct and -4 vs advice (1.38x cost/pass vs direct).",
+      "next": "Do not apply fenwick-1based-bit-lifting guidance on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.0024219135,
+        "perPass": 0.0003027391875,
+        "meanElapsedMs": 6065.2,
+        "linearScanOrZeroIndexTimeouts": 1,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3571,
+        "outputTokens": 10136,
+        "reasoningTokens": 0
+      },
+      "logarithmic-prefix-tree-advice": {
+        "passes": 6,
+        "usd": 0.0024966389879999998,
+        "perPass": 0.000416106498,
+        "meanElapsedMs": 7528.5,
+        "linearScanOrZeroIndexTimeouts": 4,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4171,
+        "outputTokens": 10389,
+        "reasoningTokens": 0
+      },
+      "fenwick-1based-bit-lifting": {
+        "passes": 7,
+        "usd": 0.0025020675,
+        "perPass": 0.0003574382142857143,
+        "meanElapsedMs": 5522,
+        "linearScanOrZeroIndexTimeouts": 3,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 11011,
+        "outputTokens": 8641,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 2,
+        "validNetGainsVsDirect": -1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 1,
+        "costRatioVsDirect": 1.1806803646314017,
+        "costRatioVsAdvice": 0.8590065668374021,
+        "extraUsdPerAttempt": 0.000008015399999999981,
+        "extraMeanMs": -543.1999999999998
+      },
+      "decision": "retire",
+      "finding": "Dynamic order-statistic passes out of 10 were 8 (direct), 6 (logarithmic-prefix-tree-advice), and 7 (fenwick-1based-bit-lifting), with net valid gains -1 vs direct and +1 vs advice (1.18x cost/pass vs direct).",
+      "next": "Do not apply fenwick-1based-bit-lifting guidance on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.00304551,
+        "perPass": 0.000507585,
+        "meanElapsedMs": 8061.3,
+        "linearScanOrZeroIndexTimeouts": 3,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 0,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3535,
+        "outputTokens": 24142,
+        "reasoningTokens": 16543
+      },
+      "logarithmic-prefix-tree-advice": {
+        "passes": 5,
+        "usd": 0.00371178,
+        "perPass": 0.000742356,
+        "meanElapsedMs": 9235.5,
+        "linearScanOrZeroIndexTimeouts": 5,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4130,
+        "outputTokens": 29486,
+        "reasoningTokens": 21939
+      },
+      "fenwick-1based-bit-lifting": {
+        "passes": 4,
+        "usd": 0.00315948,
+        "perPass": 0.00078987,
+        "meanElapsedMs": 7773.2,
+        "linearScanOrZeroIndexTimeouts": 6,
+        "zeroPlateauOrBoundaryBugs": 0,
+        "partialBucketOrRankMismatches": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 10900,
+        "outputTokens": 22514,
+        "reasoningTokens": 15363,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 2,
+        "validNetGainsVsDirect": -2,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 2,
+        "validNetGainsVsAdvice": -1,
+        "costRatioVsDirect": 1.556133455480363,
+        "costRatioVsAdvice": 1.0640043321533066,
+        "extraUsdPerAttempt": 0.000011397000000000013,
+        "extraMeanMs": -288.10000000000036
+      },
+      "decision": "retire",
+      "finding": "Dynamic order-statistic passes out of 10 were 6 (direct), 5 (logarithmic-prefix-tree-advice), and 4 (fenwick-1based-bit-lifting), with net valid gains -2 vs direct and -1 vs advice (1.56x cost/pass vs direct).",
+      "next": "Do not apply fenwick-1based-bit-lifting guidance on this route."
+    }
+  },
+  "finding": "Across 30 dynamic order-statistic and prefix-inversion evaluations (M = 65,536, Q = 20,000), 1-based Fenwick BIT + O(log M) bit-lifting scored 14/30 vs 18/30 on direct and 18/30 on logarithmic-prefix-tree-advice.",
+  "next": "Apply 1-based Float64Array Fenwick trees and O(log M) bit-lifting on invertible cumulative-frequency and dynamic quantile tasks; route non-invertible dynamic range-extrema updates (rangeMax/rangeMin under arbitrary decreases) to a 2M-node Segment Tree."
+}
