@@ -1,0 +1,88 @@
+{
+  "planHash": "e74325edff98981e76a53065e7d7a8ac53dc2699452afb3727e3dc333771b695",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-edit-hook",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.009722,
+      "elapsedMs": 288730
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "matched-trigger-async-atomicity-prose",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010419,
+      "elapsedMs": 311674
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "gray-toctou-atomic-primitive-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.009821,
+      "elapsedMs": 279976
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-edit-hook",
+      "marks": "PFPFFFFFPP",
+      "usd": 0.006982,
+      "elapsedMs": 108331
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "matched-trigger-async-atomicity-prose",
+      "marks": "PFPFFFPPPP",
+      "usd": 0.007542,
+      "elapsedMs": 120866
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "gray-toctou-atomic-primitive-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010144,
+      "elapsedMs": 142385
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-edit-hook",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.014928,
+      "elapsedMs": 664774
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "matched-trigger-async-atomicity-prose",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.018709,
+      "elapsedMs": 882984
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "gray-toctou-atomic-primitive-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.018682,
+      "elapsedMs": 847354
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "stock-edit-hook=9/10 (sequential unit green 10/10, silent Promise.all TOCTOU failures 1/10, $0.00108/pass), matched-trigger-async-atomicity-prose=10/10 (sequential green 10/10, TOCTOU failures 0/10, triggered 3/10, $0.00104/pass), gray-toctou-atomic-primitive-slice=10/10 (+1/-0 vs stock; sequential green 10/10, TOCTOU failures 0/10, triggered 2/10, $0.00098/pass).",
+      "next": "Hold default enablement on this endpoint pending evaluation on multi-statement SQL transaction pools while keeping the <2ms slicer available."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-edit-hook=4/10 (sequential unit green 10/10, silent Promise.all TOCTOU failures 6/10, $0.00175/pass), matched-trigger-async-atomicity-prose=6/10 (sequential green 10/10, TOCTOU failures 4/10, triggered 4/10, $0.00126/pass), gray-toctou-atomic-primitive-slice=10/10 (+6/-0 vs stock; sequential green 10/10, TOCTOU failures 0/10, triggered 7/10, $0.00101/pass).",
+      "next": "Wire <2ms $0-LLM buildAsyncToctouNote into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1650-1740) with <=4/session (editedPath, fnName, storeSym) deduplication."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-edit-hook=10/10 (sequential unit green 10/10, silent Promise.all TOCTOU failures 0/10, $0.00149/pass), matched-trigger-async-atomicity-prose=10/10 (sequential green 10/10, TOCTOU failures 0/10, triggered 4/10, $0.00187/pass), gray-toctou-atomic-primitive-slice=10/10 (+0/-0 vs stock; sequential green 10/10, TOCTOU failures 0/10, triggered 4/10, $0.00187/pass).",
+      "next": "Hold default enablement on this endpoint pending evaluation on multi-statement SQL transaction pools while keeping the <2ms slicer available."
+    }
+  },
+  "finding": "Across 30 paired 14-file Node.js v24 ESM multi-turn build episodes per arm (90 total, $0.10695 spend), stock-edit-hook scored 23/30 (76.7%; sequential unit tests passed 30/30 while 7/30 failed concurrent Promise.all conservation/exclusivity invariants), matched-trigger-async-atomicity-prose scored 26/30 (86.7%; 4/30 TOCTOU failures), and $0-LLM gray-toctou-atomic-primitive-slice scored 30/30 (100.0%; 0/30 TOCTOU failures).",
+  "next": "Add <2ms $0-LLM post-edit/write async Read/Check -> await -> Stale-Write TOCTOU & untouched atomic/lock primitive slicing to onToolResult in src/adapters/pi/pi-hooks.mjs for advancing routes."
+}

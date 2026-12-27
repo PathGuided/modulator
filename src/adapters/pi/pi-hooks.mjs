@@ -76,6 +76,7 @@ import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from '.
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
+import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -613,6 +614,10 @@ export function createPiHookController({
   const sinkTaintKeysSeen = new Set();
   let sinkTaintDeliveries = 0;
 
+  // $0-LLM Gray async TOCTOU / lost-update guard state (family-policy gated).
+  const grayToctouKeysSeen = new Set();
+  let grayToctouDeliveries = 0;
+
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
   const rothermelAllEditedSources = new Set();
@@ -949,6 +954,8 @@ export function createPiHookController({
     hoareSharedDeliveries = 0;
     sinkTaintKeysSeen.clear();
     sinkTaintDeliveries = 0;
+    grayToctouKeysSeen.clear();
+    grayToctouDeliveries = 0;
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
@@ -1802,6 +1809,14 @@ export function createPiHookController({
               allNotes.push(taintHit.text);
             }
           }
+          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
+            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
+              grayToctouKeysSeen.add(toctouHit.key);
+              grayToctouDeliveries += 1;
+              allNotes.push(toctouHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1868,6 +1883,14 @@ export function createPiHookController({
               sinkTaintKeysSeen.add(taintHit.key);
               sinkTaintDeliveries += 1;
               allNotes.push(taintHit.text);
+            }
+          }
+          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
+            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
+              grayToctouKeysSeen.add(toctouHit.key);
+              grayToctouDeliveries += 1;
+              allNotes.push(toctouHit.text);
             }
           }
         }
@@ -2074,6 +2097,25 @@ export function createPiHookController({
       return { accepted: true, refused: false, chatBypass: true, event: acceptedEvent };
     }
 
+    // Review selection consumes the session's allowance. Defer it for this
+    // attempt only, while still evaluating the ordinary finish gates first.
+    let rothermelReason;
+    if (
+      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      rothermelRefusals < 1
+    ) {
+      rothermelReason = evaluateRothermelVerifyGate({
+        cwd: sessionCwd,
+        editedSinceCheck: rothermelEditedSinceCheck,
+        lastCheckedContent: rothermelLastCheckedContent,
+        allEditedSources: rothermelAllEditedSources,
+        verifiedTestFiles: rothermelVerifiedTests,
+      });
+    }
+
     // Witnesses come from another model and from running code, so a review by the build's own model adds little.
     const witnessReplacesReview = Boolean(witness?.replacesReview) && allowsExtraChecks();
     const observations = captureObservationsForEvent({
@@ -2086,7 +2128,7 @@ export function createPiHookController({
       diffReads,
       extraFacts: {
         ...(event.review_brief ? { review_brief: event.review_brief } : {}),
-        ...(adapter.getAllowReviewCalls() && !witnessReplacesReview ? {} : { reviews_disabled: true }),
+        ...(!adapter.getAllowReviewCalls() || witnessReplacesReview || rothermelReason ? { reviews_disabled: true } : {}),
         session_folder: resolveInsideCheckout(checkoutRoot(sessionCwd), sessionCwd, { literal: true }).relPath,
         ...shellFact(),
       },
@@ -2186,24 +2228,9 @@ export function createPiHookController({
       };
     }
 
-    if (
-      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
-      role === 'build' &&
-      currentMode === 'active' &&
-      finishKind !== 'review_verdict' &&
-      rothermelRefusals < 1
-    ) {
-      const rothermelReason = evaluateRothermelVerifyGate({
-        cwd: sessionCwd,
-        editedSinceCheck: rothermelEditedSinceCheck,
-        lastCheckedContent: rothermelLastCheckedContent,
-        allEditedSources: rothermelAllEditedSources,
-        verifiedTestFiles: rothermelVerifiedTests,
-      });
-      if (rothermelReason) {
-        rothermelRefusals += 1;
-        return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
-      }
+    if (rothermelReason) {
+      rothermelRefusals += 1;
+      return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
     }
 
     if (deliveryCtx.reviewOutcome) {
@@ -2475,7 +2502,7 @@ export function createPiHookController({
         }
       }
       if (failing.length) {
-        warnUser(`The agent finished although these probes of ${found.model} still fail. Check whether the task requires what they expect: ${
+        warnUser(`These probes of ${found.model} still fail on the version checked. Check whether the task requires what they expect: ${
           failing.map(({ summary, runCmd }) => oneLine(summary || runCmd, 300)).join(' | ')}`, ctx);
       }
       dropWitnesses();
