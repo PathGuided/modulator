@@ -1,0 +1,88 @@
+{
+  "planHash": "87559c979fb599023d5b9beae6eed47d1749dfa9f37c961be5fb81bbb40b9c05",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-pick-one-line-numbers",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.002411,
+      "elapsedMs": 47826
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "edit-anchor-prose-guard",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0025009999999999998,
+      "elapsedMs": 49270
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lexical-scope-disambiguated-windows",
+      "marks": "PPPFPFPFFP",
+      "usd": 0.002099,
+      "elapsedMs": 49486
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-pick-one-line-numbers",
+      "marks": "PFPFFFPFFP",
+      "usd": 0.002767,
+      "elapsedMs": 41108
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "edit-anchor-prose-guard",
+      "marks": "FFFPPPPFFF",
+      "usd": 0.003319,
+      "elapsedMs": 38795
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "lexical-scope-disambiguated-windows",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002561,
+      "elapsedMs": 37839
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-pick-one-line-numbers",
+      "marks": "PPPPFPFPPP",
+      "usd": 0.009492,
+      "elapsedMs": 276328
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "edit-anchor-prose-guard",
+      "marks": "PFFPPPPPFP",
+      "usd": 0.002333,
+      "elapsedMs": 115451
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "lexical-scope-disambiguated-windows",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.003854,
+      "elapsedMs": 164784
+    }
+  ],
+  "finding": "Replacing line-number-only PICK_ONE ambiguity feedback (src/edit-target.mjs:289-294) with $0-LLM enclosing lexical headers + guaranteed-unique unnumbered verbatim windows lifted multi-file repair accuracy from 12/30 (40.0%) to 25/30 (83.3%, +14/-1 net +13 vs stock; +14/-0 vs EDIT_ANCHOR_GUARD_TEXT prose), cut post-ambiguity controller reads by 51.5% (2.00 -> 0.97), lifted 1st-retry edit success from 73.3% to 90.0%, and reduced total USD spend by 42.2%.",
+  "next": "Graduate lexical-scope disambiguated anchor windows into src/edit-target.mjs describeEditTarget when places.length > 1 (2..MAX_PLACES) within MAX_INTERPOLATED_FACT_BYTES (2048 bytes).",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 0/10 -> 6/10 (+6/-0, status=promising).",
+      "next": "Graduate $0-LLM lexical-scope disambiguated windows into src/edit-target.mjs describeEditTarget (lines 289-294) for files > MAX_INTERPOLATED_FACT_BYTES."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 4/10 -> 10/10 (+6/-0, status=promising).",
+      "next": "Graduate $0-LLM lexical-scope disambiguated windows into src/edit-target.mjs describeEditTarget (lines 289-294) for files > MAX_INTERPOLATED_FACT_BYTES."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 8/10 -> 9/10 (+2/-1, status=inconclusive, constrained by net gains).",
+      "next": "Retain safe $0-LLM lexical-scope windows as default describeEditTarget behavior; baseline was already near ceiling (8/10 -> 9/10, +2/-1 net +1, -59.4% spend) on this endpoint."
+    }
+  }
+}

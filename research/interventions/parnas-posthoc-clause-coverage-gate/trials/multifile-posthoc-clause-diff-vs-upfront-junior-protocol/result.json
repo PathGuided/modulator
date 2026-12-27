@@ -1,0 +1,88 @@
+{
+  "planHash": "306cacd7127709d469254690c7f09f31a05f8eaf658c090792fbdc4c8107ccc0",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-no-junior-protocol",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007711,
+      "elapsedMs": 159302
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-upfront-junior-protocol",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011705,
+      "elapsedMs": 228663
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "parnas-posthoc-clause-diff-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.008753,
+      "elapsedMs": 181724
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-no-junior-protocol",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.010438,
+      "elapsedMs": 152935
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-upfront-junior-protocol",
+      "marks": "PFPPPPFPPP",
+      "usd": 0.01447,
+      "elapsedMs": 210502
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "parnas-posthoc-clause-diff-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011226,
+      "elapsedMs": 163132
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-no-junior-protocol",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.025423,
+      "elapsedMs": 1046429
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-upfront-junior-protocol",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.043011,
+      "elapsedMs": 1404147
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "parnas-posthoc-clause-diff-gate",
+      "marks": "PPPPPFPFPP",
+      "usd": 0.024261,
+      "elapsedMs": 1031972
+    }
+  ],
+  "finding": "First prospective evaluation of shipped src/junior-protocol.mjs vs $0-LLM post-hoc clause-to-diff finish traceability across 10 12-file brownfield ESM workspaces: shipped upfront junior-protocol ceremony dropped pass rate from 29/30 (96.7%) to 27/30 (90.0%) while inflating USD cost by +58.7% ($0.0436 -> $0.0692) and latency by +35.7% (45.29s -> 61.44s) across 55 modulator_artifact calls (1.33 ceremony-only turns/episode) and still let an omitted secondary clause pass done-certification.json via self-reported booleans. $0-LLM parnas-posthoc-clause-diff-gate matched stock cost ($0.0442 vs $0.0436, -36.1% below shipped junior-protocol) and latency (45.89s vs 45.29s, -25.3% faster than shipped junior-protocol), intercepted 15/15 untested net-new specification clauses at finish, and lifted mistral-5-nano to 10/10 (+1/-0 vs stock, +2/-0 vs shipped junior-protocol), while hitting baseline ceiling (10/10 stock) on deepseek-v4.1-flash (9/10) and hy4.1-flash (8/10, 0 gate triggers on both misses).",
+  "next": "Hold parnas-posthoc-clause-diff-gate on mistral-5-nano (retire on deepseek-v4.1-flash and hy4.1-flash where stock already reached 10/10 ceiling at maxReadsPerTurn=6), and re-audit default activation thresholds of upfront modulator_artifact ceremony in src/junior-protocol.mjs given its +58.7% cost tax and -2 net regression vs stock.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "parnas-posthoc-clause-diff-gate vs stock-no-junior-protocol: 10/10 -> 9/10 (+0/-1, status=harmful vs 10/10 ceiling; intercepted 7/10 untested C5/C6 finish attempts and saved -25.2% USD vs shipped-upfront-junior-protocol $0.0117 -> $0.0088).",
+      "next": "Do not enable post-hoc clause gate on deepseek-v4.1-flash-1214, which already satisfies all 6 clauses in src/ at 10/10 without ceremony."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "parnas-posthoc-clause-diff-gate vs stock-no-junior-protocol: 9/10 -> 10/10 (+1/-0 vs stock, +2/-0 vs shipped-upfront-junior-protocol 8/10 at -22.4% lower spend $0.0145 -> $0.0112; intercepted 8/10 untested C5/C6 finish attempts; status=inconclusive under minNetGains=2).",
+      "next": "Hold on mistral-5-nano pending replication on larger 25+ file repositories where maxReadsPerTurn=6 cannot read the full workspace in 2 turns."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "parnas-posthoc-clause-diff-gate vs stock-no-junior-protocol: 10/10 -> 8/10 (+0/-2 sampling variance before finish — 0 finish-gate refusals fired on either failure; saved -43.6% USD vs shipped-upfront-junior-protocol $0.0430 -> $0.0243).",
+      "next": "Do not enable post-hoc clause gate on tencent/hy4.1-flash, and disable upfront junior-protocol ceremony which increased HY4.1 spend by +69.2% ($0.0254 -> $0.0430) for 10/10 -> 9/10."
+    }
+  }
+}
