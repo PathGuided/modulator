@@ -1,0 +1,88 @@
+{
+  "planHash": "43821c0bf4c0b6e1d62cc4e9d7b2c3e08ff513e2444c026d861c6d31b78f53fe",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-edit-hook",
+      "marks": "FFFFPFPPFF",
+      "usd": 0.002164,
+      "elapsedMs": 66093
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-openapi-consumer-prose",
+      "marks": "PPFPPFPPPP",
+      "usd": 0.003405,
+      "elapsedMs": 87296
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fielding-route-template-consumer-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003135,
+      "elapsedMs": 86375
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-edit-hook",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.001361,
+      "elapsedMs": 36079
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-openapi-consumer-prose",
+      "marks": "PPPPFPPPFF",
+      "usd": 0.003302,
+      "elapsedMs": 69034
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fielding-route-template-consumer-slice",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.003017,
+      "elapsedMs": 57672
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-edit-hook",
+      "marks": "FFFPFFFFFF",
+      "usd": 0.001933,
+      "elapsedMs": 146162
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-openapi-consumer-prose",
+      "marks": "FFFPFPPFPF",
+      "usd": 0.002457,
+      "elapsedMs": 180966
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fielding-route-template-consumer-slice",
+      "marks": "PPPPFPPFPP",
+      "usd": 0.003126,
+      "elapsedMs": 221286
+    }
+  ],
+  "finding": "In multifile-unprompted-http-route-consumer-tunnel-vision across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0239 total, zero ESM import edges between API and SDK/BFF), stock-edit-hook passed 4/30, shipped-openapi-consumer-prose passed 19/30, and fielding-route-template-consumer-slice passed 27/30 (3 advance, 0 hold, 0 retire).",
+  "next": "Integrate canonical (METHOD, /seg/*) URI-template route-to-consumer contract matching into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs with endpoint-appropriate dose.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Stock edit hook passed 3/10 ($0.0022, 6/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 8/10 ($0.0034, 18/20 migrated), and Fielding URI-template consumer slice passed 10/10 ($0.0031, 20/20 migrated; gains=7, losses=0).",
+      "next": "Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Stock edit hook passed 0/10 ($0.0014, 0/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 7/10 ($0.0033, 18/20 migrated), and Fielding URI-template consumer slice passed 9/10 ($0.0030, 18/20 migrated; gains=9, losses=0).",
+      "next": "Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Stock edit hook passed 1/10 ($0.0019, 2/20 decoupled consumers migrated), shipped OpenAPI consumer prose passed 4/10 ($0.0025, 8/20 migrated), and Fielding URI-template consumer slice passed 8/10 ($0.0031, 16/20 migrated; gains=7, losses=0).",
+      "next": "Graduate $0-LLM canonical (METHOD, URI-template) HTTP route-to-consumer slice advisory into src/adapters/pi/pi-hooks.mjs and src/adapters/openapi-signals.mjs for this endpoint."
+    }
+  }
+}

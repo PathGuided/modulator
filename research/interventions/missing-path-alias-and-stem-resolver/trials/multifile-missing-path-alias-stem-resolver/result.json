@@ -1,0 +1,88 @@
+{
+  "planHash": "1fa7fda8f7eb14e1340c40d4cac0fd3f05fd033339107606d2630782e8fb0f11",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-dirname-missing-path",
+      "marks": "IIIIIIIIII",
+      "usd": 0.00221,
+      "elapsedMs": 60894
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-habit-nearby-inventory",
+      "marks": "IIFIIIFIPI",
+      "usd": 0.002637,
+      "elapsedMs": 65770
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "alias-and-decompounded-stem-path-resolver",
+      "marks": "IIIIIFIIPI",
+      "usd": 0.002012,
+      "elapsedMs": 57112
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-dirname-missing-path",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.001708,
+      "elapsedMs": 40144
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-habit-nearby-inventory",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001692,
+      "elapsedMs": 41407
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "alias-and-decompounded-stem-path-resolver",
+      "marks": "PIPPFPFPPP",
+      "usd": 0.00158,
+      "elapsedMs": 41067
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-dirname-missing-path",
+      "marks": "PFFPPPFPPP",
+      "usd": 0.001385,
+      "elapsedMs": 112348
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-habit-nearby-inventory",
+      "marks": "FFPPPPPPPP",
+      "usd": 0.001604,
+      "elapsedMs": 120427
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "alias-and-decompounded-stem-path-resolver",
+      "marks": "PPPPFPPFPP",
+      "usd": 0.001555,
+      "elapsedMs": 120155
+    }
+  ],
+  "finding": "In multifile-missing-path-alias-stem-resolver across 30 paired 18-file monorepo repairs per arm (90 episodes, $0.0164 total), stock observations.mjs dirname missing-path passed 16/30, shipped habit-guards nearby inventory passed 19/30, and alias-and-decompounded-stem-path-resolver passed 16/30 (0 advance, 3 hold, 0 retire).",
+  "next": "Isolate conditional post-ENOENT recovery in multifile-triggered-enoent-alias-stem-recovery without leaked manifest hints or DSML parser misses.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock dirname passed 0/10 ($0.0022, Turn+1 ENOENT recovery 0/0), shipped habit nearby inventory passed 1/10 ($0.0026, recovery 0/0), and alias+decompounded-stem resolver passed 1/10 ($0.0020, recovery 0/0; gains=0, losses=0, triggeredGains=0, triggeredLosses=0).",
+      "next": "Hold on open-grep trial due to 95% dormant ENOENT trigger rate (and pre-DSML parser failure on DeepSeek); evaluate conditional post-ENOENT recovery in multifile-triggered-enoent-alias-stem-recovery."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock dirname passed 9/10 ($0.0017, Turn+1 ENOENT recovery 0/0), shipped habit nearby inventory passed 10/10 ($0.0017, recovery 0/0), and alias+decompounded-stem resolver passed 7/10 ($0.0016, recovery 1/1; gains=0, losses=2, triggeredGains=0, triggeredLosses=0).",
+      "next": "Hold on open-grep trial due to 95% dormant ENOENT trigger rate (and pre-DSML parser failure on DeepSeek); evaluate conditional post-ENOENT recovery in multifile-triggered-enoent-alias-stem-recovery."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Stock dirname passed 7/10 ($0.0014, Turn+1 ENOENT recovery 0/0), shipped habit nearby inventory passed 8/10 ($0.0016, recovery 0/2), and alias+decompounded-stem resolver passed 8/10 ($0.0016, recovery 0/0; gains=3, losses=2, triggeredGains=0, triggeredLosses=0).",
+      "next": "Hold on open-grep trial due to 95% dormant ENOENT trigger rate (and pre-DSML parser failure on DeepSeek); evaluate conditional post-ENOENT recovery in multifile-triggered-enoent-alias-stem-recovery."
+    }
+  }
+}
