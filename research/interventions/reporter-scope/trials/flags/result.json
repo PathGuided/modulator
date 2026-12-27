@@ -1,0 +1,66 @@
+{
+  "planHash": "692cc6c94671dc7b5c7f6fcd5119d267e693b234cd3d9755927eaf49c4fcde4a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPFPPPPFPPFFFFFFFFFPPPFP",
+      "usd": 0,
+      "requests": "002000201100000000000000",
+      "missedFailures": 10,
+      "excessPaths": 1,
+      "excessMessages": 1,
+      "prompts": 4
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "abstain",
+      "marks": "FFFFFFFFFFPPPPPPFFFFFFPP",
+      "usd": 0,
+      "requests": "333333333333333333333320",
+      "missedFailures": 0,
+      "excessPaths": 25,
+      "excessMessages": 16,
+      "prompts": 23
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "simple",
+      "marks": "FFFFFFFFPFPPPPPPFFFFFFPP",
+      "usd": 0,
+      "requests": "333333331333333333333320",
+      "missedFailures": 0,
+      "excessPaths": 24,
+      "excessMessages": 15,
+      "prompts": 23
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "drop",
+      "marks": "PPPPPPPPPPFFFFFFFFFPPPPP",
+      "usd": 0,
+      "requests": "000000221100000000000020",
+      "missedFailures": 8,
+      "excessPaths": 0,
+      "excessMessages": 0,
+      "prompts": 5
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "typed",
+      "marks": "PPPPPPPPPPPPPPPPFFFFFFPP",
+      "usd": 0,
+      "requests": "000000221133333333333320",
+      "missedFailures": 0,
+      "excessPaths": 9,
+      "excessMessages": 6,
+      "prompts": 17
+    }
+  ],
+  "missing": "000000221133333322200020",
+  "failed": "000000220022222222000020",
+  "decision": "advance",
+  "finding": "On 24 active scripted builds, typed reporter options scored 18 versus 8 for abstaining on flags and 9 for the TAP/spec exception. Excess file requests fell from 25 to 9 versus abstention with no missed failing reruns. Stock scored 12 and missed ten of eleven failures.",
+  "next": "Advance only to a behavioral pilot. Measure whether builders respond to the more precise request and whether the remaining unnecessary reruns on productive filters outweigh avoided regressions."
+}

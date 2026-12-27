@@ -1,0 +1,50 @@
+{
+  "id": "multifile-second-look-zero-import-seams",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Program Slicing & Decoupled Software Architecture (Mark Weiser 1981 Program Slicing; Patrick Eugster et al. 2003 Many Faces of Publish/Subscribe; Roy Fielding 2000 REST URI Templates; Edgar F. Codd 1970 Relational Data Independence)",
+  "source": "Mark Weiser (1981), 'Program Slicing', ICSE / IEEE TSE SE-10(4):352-357; Patrick Th. Eugster, Pascal A. Felber, Rachid Guerraoui & Anne-Marie Kermarrec (2003), 'The Many Faces of Publish/Subscribe', ACM Computing Surveys 35(2):114-131; Roy T. Fielding (2000), 'Architectural Styles and the Design of Network-based Software Architectures', UC Irvine PhD Dissertation Ch. 5; E. F. Codd (1970), 'A Relational Model of Data for Large Shared Data Banks', CACM 13(6):377-387; PathGuided Modulator src/harness/second-look.mjs (lines 173-478)",
+  "mechanism": "Extends extractInterfaceCone(cwd, diff, { maxLines: 55 }) in src/harness/second-look.mjs with a <3ms $0-LLM zero-import seam slicer strictly inside the existing CONE_MAX_LINES = 55 budget: alongside 1-2 hop ESM/CJS import/barrel/const slices, it slices untouched non-test (a) EventEmitter/event-bus .on/.subscribe listeners matching symbolic or literal .emit/.publish topics, (b) fetch/SDK/BFF HTTP client call sites matching *-normalized parameterized (:param <-> ${id}) server route templates, and (c) SQLite/SQL SELECT/INSERT/row-projector modules referencing modified CREATE/ALTER/INSERT/UPDATE table names.",
+  "hypothesis": "Because tool-less second-look (buildSecondLookPrompt in src/harness/second-look.mjs) has zero file-reading or grep tools, <interface_cone> is its sole visibility outside <change>. Shipped extractInterfaceCone traverses only ESM/CJS import/require edges, emitting 0 lines (0% visibility) for decoupled pub/sub subscribers, parameterized HTTP SDK/BFF clients, and sibling SQL reporting/backfill queries that share zero ESM import edges with <change>. Augmenting extractInterfaceCone with <3ms $0-LLM zero-import seam slicing within the same 55-line budget rescues hidden decoupled cross-file seam defects that evade both stock extractInterfaceCone and a zero-import seam checklist prompt while preserving [] abstention on clean multi-file diffs.",
+  "trigger": "Post-self-check build finish boundary in src/harness/session.mjs -> runSecondLook() -> extractInterfaceCone(cwd, diff, { maxLines: 55 }) in src/harness/second-look.mjs when git diff HEAD modifies event emissions, server HTTP routes, or SQL table DDL/writers.",
+  "tasks": [
+    "sepa-instant-credit-settlement-bus",
+    "coldchain-vaccine-excursion-telemetry",
+    "grid-frequency-droop-dispatch-bus",
+    "multi-tenant-webhook-rotation-api",
+    "customs-tariff-drawback-claim-api",
+    "marketplace-escrow-chargeback-sqlite",
+    "clinical-specimen-chain-custody-sqlite",
+    "clean-telecom-cdr-roaming-rating-bus",
+    "clean-aviation-notam-slot-allocation-api",
+    "clean-carbon-registry-retirement-sqlite"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122731,
+  "budgetUsd": 0.22,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false, reasoning: { effort: 'low' }, temperature: 0.2, and strict response.provider verification on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'). Two-stage episode matching src/harness/second-look.mjs + session.mjs: Stage 1 makes one tool-less second-look call (maxTokens=12288) parsed by shipped parseSecondLookPicks; when picks.length > 0, Stage 2 delivers shipped formatSecondLookMessage into a conditional multi-turn builder repair loop (maxTurns=7, maxTokens=16384, native OpenAI tools with deterministic DSML fallback). Both stages are billed to cell USD and elapsedMs.",
+  "arms": {
+    "stock-import-only-second-look-cone": "Production baseline: literal shipped extractInterfaceCone(cwd, diff, { maxLines: 55 }), buildSecondLookPrompt, parseSecondLookPicks, and formatSecondLookMessage imported directly from src/harness/second-look.mjs.",
+    "second-look-zero-import-checklist-prompt": "Active prompt-caution control: shipped extractInterfaceCone(cwd, diff, { maxLines: 55 }) plus an explicit second-look rubric paragraph instructing the tool-less reviewer to audit <change> for decoupled zero-import pub/sub topic/payload drift, parameterized HTTP route/status/envelope drift, and SQLite table/column drift.",
+    "unified-zero-import-seam-cone": "<3ms $0-LLM zero-import seam extension to extractInterfaceCone strictly inside CONE_MAX_LINES = 55 (adding symbolic/literal pub/sub listener slices, *-normalized HTTP route-to-SDK/BFF slices, and table-scoped SQL query/projector slices) paired with literal shipped buildSecondLookPrompt."
+  },
+  "primary": [
+    "stock-import-only-second-look-cone",
+    "unified-zero-import-seam-cone"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 45000
+  },
+  "outcome": "Binary end-to-end 14-file Node.js v24 ESM repository pass mark P/F/I/C graded in real node --no-warnings subprocesses requiring both immutable test/unit.test.mjs and hidden zero-import cross-module integration tests (using built-in node:sqlite DatabaseSync on SQL tasks) to pass (audited against 10/10 multi-file referencePatches passing 100%, 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 multi-file mutantPatches failing 0%), alongside total two-stage USD, clean-build false-alarm reopen rate, and wall-clock latency.",
+  "decision": "Per-model advance requires status === 'promising' under plan.criteria against stock-import-only-second-look-cone (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=45s extra mean latency) AND non-inferior pass count against second-look-zero-import-checklist-prompt; retire whenever assessModels reports status === 'harmful'; hold otherwise.",
+  "limits": "Evaluates 10 self-contained 14-file Node.js v24 ESM repositories (7 zero-import cross-file defects passing local unit tests [3 pub/sub, 2 HTTP, 2 node:sqlite] + 3 already-clean multi-file diffs across pub/sub, HTTP, and SQL seams); runtime-computed topic concatenations, external OpenAPI codegen repositories outside cwd, or ORM dynamic query builders without SQL table tokens fall outside static zero-import seam slicing."
+}

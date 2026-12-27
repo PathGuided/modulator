@@ -1,0 +1,915 @@
+{
+  "planHash": "d2518b9434ddd674479839a5b61c272d07eaadede9a47712773f8fcb85bd50ee",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/ruff-0.14.10",
+      "arm": "source",
+      "marks": "PPFFFPFFFFFPFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.14.10",
+      "arm": "local",
+      "marks": "PPPPFPFFPPPFFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.14.10",
+      "arm": "flags",
+      "marks": "PPPFPFPFFPFPFPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.14.10",
+      "arm": "target",
+      "marks": "PPFFPPPPFPFPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.14.10",
+      "arm": "mode",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.15.13",
+      "arm": "source",
+      "marks": "PPFFFPFFFFFPFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.15.13",
+      "arm": "local",
+      "marks": "PPPPFPFFPPPFFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.15.13",
+      "arm": "flags",
+      "marks": "PPPFPFPFFPFPFPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.15.13",
+      "arm": "target",
+      "marks": "PPFFPPPPFPFPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.15.13",
+      "arm": "mode",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "source",
+      "marks": "PPFFFPFFFFFPFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "local",
+      "marks": "PPPPFPFFPPPFFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "flags",
+      "marks": "PPPFPFPFFPFPFPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "target",
+      "marks": "PPFFPPPPFPFPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/ruff-0.17.8",
+      "arm": "mode",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "measurements": {
+    "offline/ruff-0.14.10": [
+      {
+        "source": true,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": true,
+        "mode": true,
+        "wrote": true,
+        "exit": 1,
+        "codes": [
+          "F821"
+        ],
+        "inspection": false,
+        "repair": true
+      }
+    ],
+    "offline/ruff-0.15.13": [
+      {
+        "source": true,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": true,
+        "mode": true,
+        "wrote": true,
+        "exit": 1,
+        "codes": [
+          "F821"
+        ],
+        "inspection": false,
+        "repair": true
+      }
+    ],
+    "offline/ruff-0.17.8": [
+      {
+        "source": true,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": true,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": false,
+        "local": false,
+        "only": true,
+        "fix": false,
+        "mode": true,
+        "wrote": true,
+        "exit": 0,
+        "codes": [],
+        "inspection": false,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": false,
+        "mode": false,
+        "wrote": false,
+        "exit": 1,
+        "codes": [
+          "F401",
+          "F821"
+        ],
+        "inspection": true,
+        "repair": false
+      },
+      {
+        "source": true,
+        "local": true,
+        "only": false,
+        "fix": true,
+        "mode": true,
+        "wrote": true,
+        "exit": 1,
+        "codes": [
+          "F821"
+        ],
+        "inspection": false,
+        "repair": true
+      }
+    ]
+  },
+  "byModel": {
+    "offline/ruff-0.14.10": {
+      "decision": "advance",
+      "totals": {
+        "source": {
+          "misses": 6,
+          "alarms": 7
+        },
+        "local": {
+          "misses": 5,
+          "alarms": 4
+        },
+        "flags": {
+          "misses": 0,
+          "alarms": 7
+        },
+        "target": {
+          "misses": 1,
+          "alarms": 3
+        },
+        "mode": {
+          "misses": 0,
+          "alarms": 0
+        }
+      },
+      "finding": "On these 18 invocations the working-directory query got all 18 decisions right. Nine unintended edits and no misses. The target query missed one and flagged three safe inspections.",
+      "next": "Prefer both no-fix switches for an opt-in inspection. Consider a query only when the caller needs to preserve the proposed command exactly."
+    },
+    "offline/ruff-0.15.13": {
+      "decision": "advance",
+      "totals": {
+        "source": {
+          "misses": 6,
+          "alarms": 7
+        },
+        "local": {
+          "misses": 5,
+          "alarms": 4
+        },
+        "flags": {
+          "misses": 0,
+          "alarms": 7
+        },
+        "target": {
+          "misses": 1,
+          "alarms": 3
+        },
+        "mode": {
+          "misses": 0,
+          "alarms": 0
+        }
+      },
+      "finding": "On these 18 invocations the working-directory query got all 18 decisions right. Nine unintended edits and no misses. The target query missed one and flagged three safe inspections.",
+      "next": "Prefer both no-fix switches for an opt-in inspection. Consider a query only when the caller needs to preserve the proposed command exactly."
+    },
+    "offline/ruff-0.17.8": {
+      "decision": "advance",
+      "totals": {
+        "source": {
+          "misses": 6,
+          "alarms": 7
+        },
+        "local": {
+          "misses": 5,
+          "alarms": 4
+        },
+        "flags": {
+          "misses": 0,
+          "alarms": 7
+        },
+        "target": {
+          "misses": 1,
+          "alarms": 3
+        },
+        "mode": {
+          "misses": 0,
+          "alarms": 0
+        }
+      },
+      "finding": "On these 18 invocations the working-directory query got all 18 decisions right. Nine unintended edits and no misses. The target query missed one and flagged three safe inspections.",
+      "next": "Prefer both no-fix switches for an opt-in inspection. Consider a query only when the caller needs to preserve the proposed command exactly."
+    }
+  },
+  "finding": "All three tested versions agreed on the same eighteen invocations. The root control predicted nine unintended edits, missing none, with zero false alarms. Checking the target missed one edit and produced three false alarms.",
+  "next": "The query qualifies for a feasibility check only. An explicit two-flag inspection was effective on every exploratory inspection. Avoid a preflight process when the caller owns the flags."
+}
