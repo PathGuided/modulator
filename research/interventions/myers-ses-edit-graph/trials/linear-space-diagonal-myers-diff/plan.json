@@ -1,0 +1,50 @@
+{
+  "id": "linear-space-diagonal-myers-diff",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Sequence comparison and edit-graph shortest paths (Eugene W. Myers, Algorithmica 1986: An O(ND) Difference Algorithm and Its Variations — diagonal `k = x - y` furthest-reaching snake frontier and narrow `O(D^2)` band backtracking)",
+  "mechanism": "Prescribe a three-stage Myers O((N + M) * D) Shortest-Edit-Script kernel before synthesis: (1) trim common prefix and suffix in O(N) and enforce early `Math.abs(N - M) > limit` budget cutoff without allocating 2D DP tables, (2) advance the furthest-reaching diagonal frontier `V[off + k]` over `d = 0 .. limit` and `k = -d .. d` (`step 2`), saving narrow `2 * d + 3` pre-wave snapshots `trace[d] = V.slice(off - d - 1, off + d + 2)` before mutating `V`, and (3) backtrack `d = finalD .. 1` via `down = (k === -d || (k !== d && snap[(k - 1) + d + 1] < snap[(k + 1) + d + 1]))` followed by unwinding the `d = 0` initial snake so every emitted script is both provably minimal and bit-exact under replay.",
+  "hypothesis": "Across 10 sequence-diff, reversible-patch, bounded-threshold, multi-commit blame, token-coalescing, 3-way merge, keyed-record delta, LCS hunk, CSV delta, and chunk-rsync tasks (8,000-element sequences with D <= 55 edits), explicit Myers diagonal snake + pre-wave snapshot backtracking guidance improves pass rates by >=2 net gains over direct generation within bounded extra cost/latency while matching or beating a matched prose minimal-diff/scale reminder.",
+  "trigger": "An agent implements a line/token/record diff engine, reversible delta patcher, bounded edit-distance filter, multi-commit blame tracker, or 3-way line merger over multi-thousand-element sequences.",
+  "arms": {
+    "direct": "Exact functional, Shortest-Edit-Script minimality, and 8,000-element (D <= 55) throughput specification with exported JavaScript API, without Myers diagonal edit-graph guidance.",
+    "minimal-diff-scale-advice": "Matched-attention active control reminding the model to guarantee exact minimal edit distance (Shortest Edit Script, not greedy lookahead approximations) and fast low-memory execution on 8,000-element sequences with small-to-moderate edit counts without allocating quadratic N*M DP matrices.",
+    "myers-diagonal-snake-ses": "Explicit Eugene Myers (1986) O((N + M) * D) prefix/suffix trim, diagonal `k = x - y` snake frontier with narrow `2 * d + 3` pre-wave `V` band snapshots, and off-by-one-free `d = finalD .. 1` + `d = 0` backtracking kernel."
+  },
+  "primary": [
+    "direct",
+    "myers-diagonal-snake-ses"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.004,
+    "maxExtraMeanMs": 25000
+  },
+  "tasks": [
+    "unified-context-hunk-diff-generator",
+    "reversible-bidirectional-patch-codec",
+    "bounded-threshold-early-abort-differ",
+    "git-blame-commit-history-tracker",
+    "prose-token-inline-change-coalescer",
+    "three-way-line-merge-conflict-engine",
+    "keyed-record-schema-delta-reconciler",
+    "patience-anchor-myers-structural-differ",
+    "csv-row-positional-patch-synchronizer",
+    "chunk-digest-rsync-delta-builder"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 739205,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest) for Mistral 5 Nano. Single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective Shortest-Edit-Script and diff/merge JavaScript modules (unified context hunk generator, reversible forward/reverse patch codec, bounded edit-budget early-abort differ, multi-commit git-blame tracker, prose token inline change coalescer, 3-way line merge & conflict engine, keyed record move/modify reconciler, exact LCS & edit-hunk extractor, CSV positional row delta synchronizer, and chunk-digest rsync recipe builder), strictly disjoint from reserved calibration tasks (DNA codon strands and compiler assembly pass lineage).",
+  "outcome": "A pass (P) requires valid standalone-script fenced JS passing a 3-gate single-realm IIFE-isolated node:vm verifier (timeout 1500ms, providing >40x cold-VM headroom over ~15-30ms Myers O((N+M)D) while timing out 8,000x8,000 2D Wagner-Fischer DP tables): Gate 1 verifies exact round-trip replay reconstruction (`apply(old, diff) === new`), Gate 2 verifies strict Wagner-Fischer SES minimality on adversarial repeated-token greedy traps, and Gate 3 executes 12 untrimmable 8,000-element diffs (D = 40..48). Report P/F/I/C marks, failure taxonomy (`quadratic_dp_timeout_or_oom`, `non_minimal_greedy_edit_script`, `edit_script_backtrack_replay_bug`, `runtime_or_api_error`), token usage, latency, and USD cost per pass.",
+  "decision": "Evaluate myers-diagonal-snake-ses against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.004, maxExtraMeanMs: 25000) and require non-inferiority against minimal-diff-scale-advice (passes >= advice.passes) to advance. Retire if lossesVsDirect > maxLosses or lossesVsDirect > validGainsVsDirect; otherwise hold.",
+  "limits": "Single-file JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse endpoints). Full O(D^2) band-snapshot Myers assumes small-to-moderate edit distance D << N + M; comparing completely uncorrelated large files without a maxEdits budget (D ~ N + M) reaches O((N + M)^2) unless paired with divide-and-conquer Hirschberg-Myers linear-space middle-snake recursion."
+}

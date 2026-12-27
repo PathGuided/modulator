@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **176** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 63 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **178** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 65 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 86 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **315** | 28 offline · 156 decision · 103 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$47.44** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **317** | 28 offline · 158 decision · 103 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$47.53** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (63)
+## Advancing / Showing Promise (65)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -43,6 +43,8 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [executable-witness](interventions/executable-witness/README.md) | build | 5 (4/1/0) | Ember 1.1: advance + hold; hy4-flash: advance; HY4.1 Flash: advance + hold | 2026-12-25 | main-witness reached 4/6 (66.7%, avg 11.4m, $0.0608/run) vs stock 3/6 (50.0%, 6.5m, $0.0513/run) and same-model protocol 3/6 (50.0%, 10.6m, $0.0796/r… |
 | [harness-multi-pass-review](interventions/harness-multi-pass-review/README.md) | build | 2 (1/0/1) | HY4.1 Flash: advance + retire | 2026-12-25 | harness-base (without --protocol!) scored 5/6 (83.3%, +3/-0 over Pi main 2/6), proving --protocol was not the main single-model driver. |
 | [readback-reminders](interventions/readback-reminders/README.md) | build | 3 (1/0/1) | Ember 1.1: advance; HY4.1 Flash: retire | 2026-12-25 | On Ember the repeating readback reminder met the cost rule set beforehand. |
+| [myers-ses-edit-graph](interventions/myers-ses-edit-graph/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Across 30 8,000-element Shortest-Edit-Script evaluations (D <= 55), Myers O((N+M)D) diagonal snake diffing scored 28/30 vs 19/30 on direct and 16/30… |
+| [weighted-potential-rollback-dsu](interventions/weighted-potential-rollback-dsu/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Across 30 backtracking group-potential DSU evaluations (N = 35,000, Q = 45,000), Tarjan non-compressing Union-by-Size + potential undo trail scored 2… |
 | [aho-corasick-failure-automaton](interventions/aho-corasick-failure-automaton/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-26 | Evaluated explicit Aho-Corasick (1975) prefix trie, BFS failure-link, dictionary-suffix output-closure (dictLink), and persistent stream-cursor archi… |
 | [aliasing-xor-mutability](interventions/aliasing-xor-mutability/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | All 30 unguided builds passed the benign probe, but 16 failed the egress probe. |
 | [allen-half-open-sweep](interventions/allen-half-open-sweep/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-26 | Across 90 builds ($0.0297, no cutoffs or invalids), Tencent passed 3/10 tasks directly, 6/10 with caution and 8/10 with the sweep. |
@@ -235,6 +237,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 
 | Date | Trial | Stage | Outcomes | Spend | Finding |
 | :---: | --- | --- | --- | ---: | --- |
+| 2026-12-27 | [myers-ses-edit-graph/linear-space-diagonal-myers-diff](interventions/myers-ses-edit-graph/trials/linear-space-diagonal-myers-diff/result.json) | decision | HY4.1 Flash: advance (4→8/10); DeepSeek V4.1: advance (5→10/10); Mistral 5 Nano: hold (10→10/10) | $0.05 | Across 30 8,000-element Shortest-Edit-Script evaluations (D <= 55), Myers O((N+M)D) diagonal snake diffing scored 28/30… |
+| 2026-12-27 | [weighted-potential-rollback-dsu/abelian-potential-and-checkpoint-rollback-dsu](interventions/weighted-potential-rollback-dsu/trials/abelian-potential-and-checkpoint-rollback-dsu/result.json) | decision | HY4.1 Flash: advance (1→8/10); DeepSeek V4.1: advance (6→10/10); Mistral 5 Nano: hold (10→10/10) | $0.03 | Across 30 backtracking group-potential DSU evaluations (N = 35,000, Q = 45,000), Tarjan non-compressing Union-by-Size +… |
 | 2026-12-26 | [batch-edits/build-columns](interventions/batch-edits/trials/build-columns/result.json) | build | Ember 1.1: hold (8→9/10); HY4.1 Flash: hold (9→10/10) | $0.02 | Ember 1.1: Correct exports 8 to 9. |
 | 2026-12-26 | [batch-edits/build-preview](interventions/batch-edits/trials/build-preview/result.json) | build | Ember 1.1: hold (8→8/8); HY4.1 Flash: hold (8→7/8) | $0.02 | Neither route cleared the efficiency rule for the preview and export workflow. |
 | 2026-12-26 | [bloom-sketch-one-sided-soundness/one-sided-error-polarity-and-shielding](interventions/bloom-sketch-one-sided-soundness/trials/one-sided-error-polarity-and-shielding/result.json) | build | HY4.1 Flash: retire (4→7/10); DeepSeek V4.1: advance (7→9/10); Mistral 5 Nano: hold (4→8/10) | $0.12 | Across 30 two-realm rehydrated probabilistic shielding evaluations, Kirsch-Mitzenmacher double hashing + one-sided erro… |
@@ -253,5 +257,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [external-trial-balance-gate/non-invasive-audit](interventions/external-trial-balance-gate/trials/non-invasive-audit/result.json) | build | Ember 1.1: retire (7→6/8); HY4.1 Flash: hold (2→2/8); DeepSeek V4.1: hold (7→7/8); Mistral 5 Nano: hold (5→7/8) | $0.28 | Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. |
 | 2026-12-26 | [factorial-grids/other-tasks-repair-ember](interventions/factorial-grids/trials/other-tasks-repair-ember/result.json) | build | Ember 1.1: retire (6→0/11) | $0.68 | On four tasks that were not used to write the prompts, a second session that works only from the acceptance tables repa… |
 | 2026-12-26 | [factorial-grids/other-tasks-spec-ember](interventions/factorial-grids/trials/other-tasks-spec-ember/result.json) | build | Ember 1.1: retire (11→5/12) | $1.06 | On four tasks that were not used to write the prompts, acceptance tables in the specification lowered accepted builds f… |
-| 2026-12-26 | [factorial-grids/review-plus-grid-ember](interventions/factorial-grids/trials/review-plus-grid-ember/result.json) | build | Ember 1.1: hold (7→8/16) | $1.33 | Adding the acceptance tables to a review session repaired all five rejected validator builds, where the review alone re… |
-| 2026-12-26 | [factorial-grids/side-file-spec-ember](interventions/factorial-grids/trials/side-file-spec-ember/result.json) | build | Ember 1.1: retire (9→8/15) | $1.52 | Moving the acceptance tables to a file beside the specification kept neither property that was wanted: the validator ta… |
