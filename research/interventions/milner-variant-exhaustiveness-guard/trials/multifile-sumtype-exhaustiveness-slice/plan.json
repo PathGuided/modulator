@@ -1,0 +1,50 @@
+{
+  "id": "multifile-sumtype-exhaustiveness-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Type Theory & Pattern-Matching Exhaustiveness Analysis (Robin Milner, 1978, J. Comput. Syst. Sci. 17(3):348-375; Luc Maranget, 2007, J. Functional Programming 17(3):387-421)",
+  "source": "Milner (1978) 'A Theory of Type Polymorphism in Programming'; Maranget (2007) 'Warnings for Pattern Matching' (compile-time sum-type constructor exhaustiveness across pattern matrices); src/adapters/pi/pi-hooks.mjs lines 1596-1678 (onToolResult post-edit/write workspace note delivery)",
+  "mechanism": "$0-LLM (< 2ms) post-edit/write hook in onToolResult (src/adapters/pi/pi-hooks.mjs:1596-1678, <= 4 deduplicated deliveries per session): whenever an edit/write on a non-test module adds a new variant literal v_new into a cohesive sibling variant group {v_1, ..., v_k} (k >= 2), scans untouched workspace modules for switch blocks, lookup tables, Set/array classifiers, and equality chains co-occurring with >= 2 sibling literals from {v_1, ..., v_k} while omitting v_new, and appends compact 5-8-line path:Lstart..Lend excerpts of each untouched non-exhaustive site.",
+  "hypothesis": "Across 14-file Node.js ESM workspaces where adding a new domain variant leaves 4 untouched raw-literal sibling dispatch sites (switch, lookup map, Set classifier, equality chain) across modules that neither import the central variant list nor match grep for v_new, $0-LLM post-edit sibling-cooccurrence exhaustiveness slicing will improve multi-turn build completion over stock post-edit acknowledgments and over a matched-trigger 2-sentence generic exhaustiveness reminder.",
+  "trigger": "Deterministic post-edit/write check in onToolResult (src/adapters/pi/pi-hooks.mjs:1596-1678) firing when prevEditContent -> nextText introduces 1-2 new variant tokens into an existing cohesive literal group of >= 2 peers while >= 1 untouched workspace module co-occurs with >= 2 peer tokens without v_new.",
+  "outcome": "Binary pass ('P') on the 14-file workspace requiring finish within 8 turns, passing public tests, passing immutable baseline HEAD regression tests, and passing the blind multi-subsystem exhaustiveness integration suite ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['stock-edit-hook', 'milner-sibling-cooccurrence-exhaustiveness-slice'], audited alongside matched-trigger active control 'matched-trigger-exhaustiveness-prose'.",
+  "limits": "Sibling-literal co-occurrence detects non-exhaustive dispatch sites over shared string/property variant tokens (k >= 2 peers), whereas dynamically computed tag strings, single-variant boolean flags (k < 2), or intentionally partial subset filters that legitimately exclude v_new still require semantic reading of the surfaced slice.",
+  "primary": [
+    "stock-edit-hook",
+    "milner-sibling-cooccurrence-exhaustiveness-slice"
+  ],
+  "arms": {
+    "stock-edit-hook": "Standard post-edit/write acknowledgment in onToolResult without cross-file sibling-variant exhaustiveness scanning.",
+    "matched-trigger-exhaustiveness-prose": "Matched-trigger active prose control: fires on the exact same $0-LLM new-variant-added trigger and deduplication key, emitting a 2-sentence reminder naming v_new and its peer variants and advising the builder to search sibling modules for switch blocks, lookup maps, Set classifiers, and equality chains (without file paths or line slices).",
+    "milner-sibling-cooccurrence-exhaustiveness-slice": "$0-LLM (< 2ms) post-edit/write Milner-Maranget sibling co-occurrence slicer in onToolResult (<= 4 deliveries/session): scans untouched workspace modules for sites co-occurring with >= 2 peer sibling variants while omitting v_new and appends compact numbered path:Lstart..Lend excerpts of each untouched dispatch site."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bz2-01-credential-vault-mtls-hardware-bound",
+    "bz2-02-deployment-rollout-progressive-shadow-mirror",
+    "bz2-03-db-isolation-serializable-snapshot-lease",
+    "bz2-04-biobank-specimen-cryogenic-liquid-n2",
+    "bz2-05-artifact-provenance-slsa-l4-hermetic-two-party",
+    "bz2-06-disaster-recovery-active-active-zero-rpo",
+    "bz2-07-gdpr-governance-biometric-special-category",
+    "bz2-08-edge-cdn-stale-while-revalidate-signed",
+    "bz2-09-rma-fulfillment-sealed-sterile-quarantine",
+    "bz2-10-event-broker-transactional-outbox-dedup"
+  ],
+  "repeats": 1,
+  "seed": 2026122732,
+  "budgetUsd": 0.25,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), reasoning effortOverride='low' across all 3 models, temperature=0.2, maxTokens=32768, maxBuildTurns=8, maxReadsPerTurn=5, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}

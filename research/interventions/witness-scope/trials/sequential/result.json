@@ -1,0 +1,337 @@
+{
+  "planHash": "1edce068473b5e5eb72e82c04252f0d5b81b66a2dd19e2363cfaf4d4c33ff3cc",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/scripted-witnesses",
+      "arm": "stock",
+      "marks": "FFFFFFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted-witnesses",
+      "arm": "revision",
+      "marks": "PPPPPPFFFFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted-witnesses",
+      "arm": "overlap",
+      "marks": "PPFFFPPFPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted-witnesses",
+      "arm": "selected",
+      "marks": "PPFFFPPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted-witnesses",
+      "arm": "repeat",
+      "marks": "PPPPPPPPPFPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "totals": {
+    "stock": {
+      "correct": 6,
+      "misses": 6,
+      "alarms": 0,
+      "replays": 0
+    },
+    "revision": {
+      "correct": 7,
+      "misses": 0,
+      "alarms": 5,
+      "replays": 0
+    },
+    "overlap": {
+      "correct": 6,
+      "misses": 3,
+      "alarms": 3,
+      "replays": 0
+    },
+    "selected": {
+      "correct": 8,
+      "misses": 3,
+      "alarms": 1,
+      "replays": 6
+    },
+    "repeat": {
+      "correct": 11,
+      "misses": 0,
+      "alarms": 1,
+      "replays": 11
+    }
+  },
+  "traces": {
+    "displaced": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        5,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": true,
+      "replayPassed": false
+    },
+    "adjacent": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        0,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": true,
+      "replayPassed": false
+    },
+    "regional": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        5,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": false,
+      "replayPassed": false
+    },
+    "surcharge": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        1,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": false,
+      "replayPassed": false
+    },
+    "seasonal": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        5,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": false,
+      "replayPassed": false
+    },
+    "restored": {
+      "earlierPrices": [
+        5,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": false,
+      "secondPassed": true,
+      "replays": [
+        0,
+        1
+      ],
+      "revised": true,
+      "overlap": true,
+      "replayPassed": true
+    },
+    "pending": {
+      "earlierPrices": [
+        5,
+        5,
+        9
+      ],
+      "finalPrices": [
+        5,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": false,
+      "secondPassed": true,
+      "replays": [
+        0,
+        1
+      ],
+      "revised": true,
+      "overlap": false,
+      "replayPassed": false
+    },
+    "sufficient": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": true,
+      "replayPassed": true
+    },
+    "independent": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        5,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": false,
+      "replayPassed": true
+    },
+    "alternative": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        6,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        1
+      ],
+      "revised": true,
+      "overlap": true,
+      "replayPassed": false
+    },
+    "unchanged": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        5,
+        9
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": false,
+      "replays": [
+        1,
+        0
+      ],
+      "revised": false,
+      "overlap": false,
+      "replayPassed": true
+    },
+    "recovered": {
+      "earlierPrices": [
+        0,
+        5,
+        9
+      ],
+      "finalPrices": [
+        0,
+        6,
+        12
+      ],
+      "rush": 12,
+      "firstPassed": true,
+      "secondPassed": true,
+      "replays": [
+        1,
+        2
+      ],
+      "revised": true,
+      "overlap": true,
+      "replayPassed": true
+    }
+  },
+  "finding": "Five later repairs broke an earlier pass and one fixed an earlier failure. Revision changes identified all six reversals but raised five unnecessary alerts. A trusted final replay raised one alert on an allowed alternative.",
+  "next": "Hold revision-based alerts. Distinguish historical outcomes from current applicability in reports. Do not add an automatic replay of untrusted commands."
+}

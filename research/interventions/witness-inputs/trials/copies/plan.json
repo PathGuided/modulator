@@ -1,0 +1,44 @@
+{
+  "id": "copies",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Database projection",
+  "mechanism": "For disposable witness copies only, combine worktree, top level and HEAD in one Git call, then run fresh NUL-delimited porcelain status. Do not compute review metadata. Compare independently and alongside immutable base reuse.",
+  "trigger": "Each materialization during a serial replay of trusted probes. Only use narrow metadata for a worktree with an unambiguous canonical root and full commit ID. No substitution in ordinary review.",
+  "hypothesis": "Rebuilding only required metadata can reduce three-probe elapsed time by at least 15% with no observable change, even if service files change between probes.",
+  "arms": {
+    "stock": "Full observation before every workspace.",
+    "project": "Request only the fields for copying.",
+    "base": "Full observation and private bare seed reuse from #699.",
+    "both": "Narrow fields and private bare seed reuse."
+  },
+  "primary": [
+    "stock",
+    "project"
+  ],
+  "models": [
+    "offline/node"
+  ],
+  "tasks": [
+    "clean",
+    "amend",
+    "spacing",
+    "rename",
+    "newlines",
+    "nested",
+    "binary",
+    "wide",
+    "pin",
+    "commit",
+    "link",
+    "deletion"
+  ],
+  "repeats": 2,
+  "seed": 648170,
+  "budgetUsd": 0,
+  "settings": "Local macOS, Node 24.9, Git 2.49, cp -Rpc. Witness and observer sources from 67942d19. Group shuffled assignments by task preserving first appearance, then reverse task and arm order in repeat two. Serial. Keep production 60s isolation, 10s status, 90s probe guards, no session or other limit. No providers.",
+  "source": "12 variants of one order service with two disjoint calibration cases. Include unstaged reversals, changed untracked file contents, nested checkout, staged rename, space, newline, deletion, 200 files, binary, symlink, moved and fixed review commits. Drop tracked-only after 1/2 calibration and whole mutable reuse after #696. Base reuse remains as the interaction control.",
+  "outcome": "P on every expected file and link digest, absence of ignored log and nested repo, current price, original weight and ordered failed IDs. Abort on missing checks, cleanup failure, timeout or builder mutation. Record observer and root calls, bare fetches and wall time through cleanup less synthetic update. No cost.",
+  "decision": "Require stock correct throughout. Retire any candidate that loses a batch. Advance projection alone to independent validation if at least 50% fewer observation and root queries, median paired triple ratio at most 0.85 and lower total triple time in both repeats. Require both to meet the same conditions vs stock and reduce median paired time a further 10% vs projection to prefer it. Otherwise hold. Base is a comparator only.",
+  "limits": "No concurrent mutation within a copy. One project, two local timing blocks under variable load. No adversarial or deployment claim. Review consumers need digest verification."
+}
