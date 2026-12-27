@@ -96,9 +96,17 @@ export function formatLabel(db, id) {
         `package store\n\nfunc Insert(db *sql.DB) {\n\tdb.Exec("INSERT INTO shipments (weight_grams) VALUES (?)")\n}\n`,
       );
       const hit = buildSchemaQueryCouplingNote(dir, 'db/schema.sql', schemaBefore, schemaAfter);
-      assert.ok(hit, 'should flag stale INSERT in Python and Go');
+      assert.ok(hit, 'should flag stale INSERT statements');
       assert.match(hit.text, /app\/store\.py:L2: .*writes removed column\(s\) \[weight_grams\]/);
       assert.match(hit.text, /internal\/store\/store\.go:L4: .*writes removed column\(s\) \[weight_grams\]/);
+
+      rmSync(join(dir, 'app/store.py'));
+      rmSync(join(dir, 'internal'), { recursive: true });
+      writeFileSync(join(dir, 'app/store.lua'), `local function insert(db)\n  db:query([[INSERT INTO shipments (weight_grams) VALUES (1)]])\nend\n`);
+      writeFileSync(join(dir, 'app/Store.ps1'), `Invoke-Sqlcmd "INSERT INTO shipments (weight_grams) VALUES (1)"\n`);
+      const scripts = buildSchemaQueryCouplingNote(dir, 'db/schema.sql', schemaBefore, schemaAfter);
+      assert.match(scripts.text, /app\/store\.lua:L2: .*writes removed column\(s\) \[weight_grams\]/);
+      assert.match(scripts.text, /app\/Store\.ps1:L1: .*writes removed column\(s\) \[weight_grams\]/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

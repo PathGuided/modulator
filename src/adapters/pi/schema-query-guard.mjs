@@ -10,7 +10,8 @@ import { isTestFilePath } from '../../habit-guards.mjs';
 
 const SCAN_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx', '.sql',
-  '.py', '.go', '.rs', '.ex', '.exs', '.java', '.kt', '.c', '.h', '.cc', '.cpp', '.hpp', '.cs', '.php', '.sh',
+  '.py', '.go', '.rs', '.ex', '.exs', '.java', '.kt', '.kts', '.cs', '.php', '.lua', '.sh', '.bash', '.zsh', '.ps1', '.psm1',
+  '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx',
 ]);
 const SOURCE_EXT_RE = /\.[cm]?[jt]sx?$/i;
 const TEST_PATH_RE = /(?:^|\/)(?:test|tests|__tests__|fixtures?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
