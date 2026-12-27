@@ -1,0 +1,25 @@
+{
+  "id":"calibration",
+  "design":"prospective",
+  "stage":"build",
+  "field":"Indirect addressing and error prevention",
+  "mechanism":"Number visible lines. Offer an optional operation that verifies the identical line at every submitted position in the last complete read before inserting the same new line at those sites. Stage a single native edit per file.",
+  "hypothesis":"Referencing existing positions can avoid mismatched old text and reduce output tokens. Repeated anchors can admit a wrong location. Numbering alone adds input and may interfere with ordinary edits.",
+  "trigger":"Build with native read and edit. Complete LF reads of two small workflow modules. Matching snapshot needed for a positional edit. Ordinary edit stays available.",
+  "arms":{
+    "stock":"Native Pi read and edit.",
+    "numbered":"Numbered read and native edit only.",
+    "insert":"Numbered read plus optional insert_after alongside native edit."
+  },
+  "primary":["stock","insert"],
+  "models":["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "tasks":["dispatch","renewal"],
+  "repeats":1,
+  "seed":938174,
+  "settings":"Serial OpenRouter. DeepSeek low via pareto-inference/fp8 (Pareto Inference) and Mistral low via mistral/contributor (Mistral). No fallbacks. Temperature 0, 8192 tokens per response. Script one first batch of two full native reads. Continue through finish or final text. No time or turn limit. Three consecutive batches consisting only of rejected operations end as I to bound failed loops. Abort on infrastructure, budget or routing error.",
+  "budgetUsd":0.30,
+  "source":"Two generated multi-file handler migrations with 2 and 6 insertions. Different modules and functions. No prior model outcomes. Reference patches through native edits and insertion operation accepted. Missing, extra, wrong handler effect and unrelated mutations rejected. Stale, duplicate and incorrect locations rejected.",
+  "outcome":"P only on exact final bytes of both files. F for incorrect final state. I on invalid terminal action or repeated rejected batches. C on length. Record first response patch success, tool attempts and errors, total billed turns, tokens, spend and elapsed ms. Never execute generated source.",
+  "decision":"Calibration only, hold each route. Qualify only with exactly one stock pass and one stock failure, no invalid or truncated runs in any arm, no lost stock passes, at least one insertion used and at least one insertion-arm pass. Stop on ceiling even if input or output costs improve.",
+  "limits":"Restricted source-only environment, no test execution, no task discovery. Model edits are for a narrow contract with repeated exact statements. Prior control ceiling unknown. A short first response may still be followed by costly recovery."
+}

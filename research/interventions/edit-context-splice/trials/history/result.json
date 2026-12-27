@@ -1,0 +1,117 @@
+{
+  "planHash": "2c147fc08304aaa4ba26960811b362f3558b297058e157f932c0bd97c7fce6cd",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPPPPPPPPPPPPPPPFFFFFFFFFFFFFFFF",
+      "usd": 0,
+      "wrong": [
+        "copied-95a06297",
+        "copied-b54a8a3b",
+        "copied-f96a465a",
+        "copied-5774bcd3",
+        "copied-400e024d",
+        "copied-dc75d640",
+        "copied-ebe38223",
+        "copied-c40ffcc4",
+        "copied-2cd2b618",
+        "copied-cef43d9b",
+        "copied-4b617c27",
+        "copied-7150c2d2",
+        "copied-20e0aeef",
+        "copied-c66a94b4",
+        "copied-4158bdef",
+        "copied-a9fde872"
+      ],
+      "refused": []
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "strict",
+      "marks": "PPPPPPPPPPPPPPPPFFFFFFFFFFFFFFFF",
+      "usd": 0,
+      "wrong": [],
+      "refused": [
+        "copied-95a06297",
+        "copied-b54a8a3b",
+        "copied-f96a465a",
+        "copied-5774bcd3",
+        "copied-400e024d",
+        "copied-dc75d640",
+        "copied-ebe38223",
+        "copied-c40ffcc4",
+        "copied-2cd2b618",
+        "copied-cef43d9b",
+        "copied-4b617c27",
+        "copied-7150c2d2",
+        "copied-20e0aeef",
+        "copied-c66a94b4",
+        "copied-4158bdef",
+        "copied-a9fde872"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "search",
+      "marks": "PPPPPPPPPPPPPPPPFFFFFFFFFFFFFFFF",
+      "usd": 0,
+      "wrong": [
+        "copied-95a06297",
+        "copied-b54a8a3b",
+        "copied-f96a465a",
+        "copied-5774bcd3",
+        "copied-400e024d",
+        "copied-dc75d640",
+        "copied-ebe38223",
+        "copied-c40ffcc4",
+        "copied-2cd2b618",
+        "copied-cef43d9b",
+        "copied-4b617c27",
+        "copied-7150c2d2",
+        "copied-20e0aeef",
+        "copied-c66a94b4",
+        "copied-4158bdef",
+        "copied-a9fde872"
+      ],
+      "refused": []
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "veto",
+      "marks": "PPPPPPPPPPPPPPPPFFFFFFFFFFFFFFFF",
+      "usd": 0,
+      "wrong": [],
+      "refused": [
+        "copied-95a06297",
+        "copied-b54a8a3b",
+        "copied-f96a465a",
+        "copied-5774bcd3",
+        "copied-400e024d",
+        "copied-dc75d640",
+        "copied-ebe38223",
+        "copied-c40ffcc4",
+        "copied-2cd2b618",
+        "copied-cef43d9b",
+        "copied-4b617c27",
+        "copied-7150c2d2",
+        "copied-20e0aeef",
+        "copied-c66a94b4",
+        "copied-4158bdef",
+        "copied-a9fde872"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "context",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "wrong": [],
+      "refused": []
+    }
+  ],
+  "decision": "advance",
+  "finding": "All five policies reproduced all 16 literal pairs. With typographic punctuation transcribed as ASCII in unchanged context, context restored all 16. Stock and search-only accepted 16 incorrect patches each. Literal-only and veto refused 16 each.",
+  "next": "Measure spontaneous transcription drift and test ambiguous and deliberately rewritten punctuation independently. Do not infer intent or change production defaults from an enriched replay."
+}
