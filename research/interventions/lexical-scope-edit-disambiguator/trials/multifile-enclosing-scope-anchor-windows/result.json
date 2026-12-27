@@ -1,0 +1,88 @@
+{
+  "planHash": "87559c979fb599023d5b9beae6eed47d1749dfa9f37c961be5fb81bbb40b9c05",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-pick-one-line-numbers",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.002411,
+      "elapsedMs": 47826
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "edit-anchor-prose-guard",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0025009999999999998,
+      "elapsedMs": 49270
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lexical-scope-disambiguated-windows",
+      "marks": "PPPFPFPFFP",
+      "usd": 0.002099,
+      "elapsedMs": 49486
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-pick-one-line-numbers",
+      "marks": "PFPFFFPFFP",
+      "usd": 0.002767,
+      "elapsedMs": 41108
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "edit-anchor-prose-guard",
+      "marks": "FFFPPPPFFF",
+      "usd": 0.003319,
+      "elapsedMs": 38795
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "lexical-scope-disambiguated-windows",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002561,
+      "elapsedMs": 37839
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-pick-one-line-numbers",
+      "marks": "PPPPFPFPPP",
+      "usd": 0.009492,
+      "elapsedMs": 276328
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "edit-anchor-prose-guard",
+      "marks": "PFFPPPPPFP",
+      "usd": 0.002333,
+      "elapsedMs": 115451
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "lexical-scope-disambiguated-windows",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.003854,
+      "elapsedMs": 164784
+    }
+  ],
+  "finding": "The lexical feedback arm passed 25/30 repairs versus 12/30 with line numbers (+14/-1) and 11/30 with prose (+14/-0). Replay shows all five complete windows on seven of ten fixtures. The byte cap truncated the other three. Controller reads fell from 60 to 29 and first-retry success rose from 22/30 to 27/30 versus line numbers.",
+  "next": "Compare the corrected fallback on fresh tasks before attributing the gain to complete windows.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 0/10 -> 6/10 (+6/-0, status=promising).",
+      "next": "Compare the corrected fallback on fresh tasks before attributing the gain to complete windows."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 4/10 -> 10/10 (+6/-0, status=promising).",
+      "next": "Compare the corrected fallback on fresh tasks before attributing the gain to complete windows."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 8/10 -> 9/10 (+2/-1, status=inconclusive, constrained by net gains).",
+      "next": "Hold pending more tasks. Net gain was one repair against an 8/10 baseline."
+    }
+  }
+}

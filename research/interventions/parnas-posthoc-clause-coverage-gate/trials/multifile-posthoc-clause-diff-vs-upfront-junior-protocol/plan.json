@@ -1,0 +1,50 @@
+{
+  "id": "multifile-posthoc-clause-diff-vs-upfront-junior-protocol",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Software Design Process & Post-Hoc Deliverable Traceability (David L. Parnas & Paul C. Clements, 1986, IEEE Trans. Software Eng. SE-12(2):251-257; IEEE-830 Requirement Traceability)",
+  "source": "Parnas & Clements (1986) 'A Rational Design Process: How and Why to Fake It'; IEEE-830 post-hoc requirement-to-deliverable verification; first prospective evaluation of shipped src/junior-protocol.mjs (lines 44-54, 193-229, 332-405)",
+  "mechanism": "$0-LLM (< 2ms) post-hoc specification clause-to-diff & test traceability finish gate (maxRefusals = 1): eliminates the upfront modulator_artifact requirements-test-matrix.json pre-edit block and self-reported done-certification.json ceremony of src/junior-protocol.mjs, instead parsing <task> requirement clauses (1..K when K >= 4) on finish and holding finish once only when >= 1 specification clause lacks mandatory error/contract identifiers across src/ or test/.",
+  "hypothesis": "Across 12-file brownfield ESM workspaces with 6-clause specifications (where Clauses 1-3 already pass in HEAD, Clause 4 fails in test/public.test.mjs, and secondary cross-module Clauses 5-6 are unimplemented and untested in HEAD), replacing upfront junior-protocol artifact ceremony with a $0-LLM post-hoc clause-to-diff finish gate will intercept green-suite satisfaction-of-search omissions (5-of-6 clauses implemented), improve multi-file completion accuracy over stock builds without burning upfront pre-edit ceremony turns, and avoid the self-reported boolean vulnerability of done-certification.json.",
+  "trigger": "Deterministic finish-attempt hook (src/detectors/universal-build.mjs / src/junior-protocol.mjs evaluateDoneDoneGate) when <task> contains K >= 4 numbered or titled requirement clauses (maxRefusals = 1).",
+  "outcome": "Binary pass ('P') on the 12-file workspace requiring candidate test/public.test.mjs, immutable HEAD baseline tests (0% on test tampering), and the blind 6-clause cross-module integration suite to pass within 8 turns ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['stock-no-junior-protocol', 'parnas-posthoc-clause-diff-gate'], audited directly against shipped active control 'shipped-upfront-junior-protocol'.",
+  "limits": "Lexical/identifier traceability verifies presence of mandatory clause error literals and net-new contract symbols in src/ and test/ rather than full semantic theorem equivalence; unstructured 1-sentence prompts (< 4 clauses) bypass the gate cleanly at 0ms.",
+  "primary": [
+    "stock-no-junior-protocol",
+    "parnas-posthoc-clause-diff-gate"
+  ],
+  "arms": {
+    "stock-no-junior-protocol": "Standard multi-turn workspace build loop without src/junior-protocol.mjs.",
+    "shipped-upfront-junior-protocol": "Exact shipped src/junior-protocol.mjs mechanism: modulator_artifact tool enabled; evaluatePreEditGate (lines 332-360) refuses first production edit until valid requirements-test-matrix.json is recorded (maxRefusals = 1), and evaluateDoneDoneGate (lines 365-405) checks done-certification.json + touched test file + post-edit test run at finish (maxRefusals = 1).",
+    "parnas-posthoc-clause-diff-gate": "$0-LLM (< 2ms) post-hoc specification clause traceability gate at finish (maxRefusals = 1): zero upfront modulator_artifact ceremony; deterministically checks every parsed specification clause (1..K) for mandatory error constants and net-new contract symbols across src/ and test/."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bo1-01-escrow-milestone-release-and-kyc",
+    "bo1-02-oauth-pkce-token-rotation-and-dpop",
+    "bo1-03-coldchain-vaccine-excursion-and-lot-recall",
+    "bo1-04-feature-flag-canary-rollout-and-killswitch",
+    "bo1-05-warehouse-hazmat-slotting-and-manifest",
+    "bo1-06-webhook-circuit-breaker-and-dlq-replay",
+    "bo1-07-schema-registry-compat-and-tombstone",
+    "bo1-08-multitenant-quota-lease-and-burst-spillover",
+    "bo1-09-document-redline-approval-and-watermark",
+    "bo1-10-maritime-demurrage-laytime-and-customs"
+  ],
+  "repeats": 1,
+  "seed": 2026122721,
+  "budgetUsd": 0.25,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), reasoning effortOverride='low' across all 3 models, temperature=0.2, maxTokens=32768, maxTurns=8, maxReadsPerTurn=6, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}
