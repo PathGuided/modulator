@@ -24,6 +24,8 @@ const CONE_SKIP_DIRS = new Set([
   'node_modules', '_build', 'deps', 'dist', 'build', 'target', 'coverage', 'vendor', '__pycache__',
 ]);
 const RE_CONE_SOURCE = /\.(?:[cm]?[jt]sx?|exs?|py|go|rs|sql)$/i;
+// These get imported definitions only, so they are not among the files searched for callers.
+const RE_CONE_IMPORTS_ONLY = /\.(?:java|kt)$/i;
 const CONE_KEYWORDS = new Set([
   'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'throw', 'try', 'catch',
   'const', 'let', 'var', 'function', 'class', 'new', 'typeof', 'instanceof', 'require', 'module', 'exports',
@@ -76,11 +78,11 @@ function collectConeFiles(cwd, { rank = null, maxVisits = Infinity } = {}) {
   return files;
 }
 
-function changedSourcePathsFromDiff(diff) {
+function changedSourcePathsFromDiff(diff, extensions = RE_CONE_SOURCE) {
   const paths = new Set();
   for (const m of String(diff ?? '').matchAll(/^diff --git a\/(.+?) b\/(.+?)$/gm)) {
     const candidate = m[2].replace(/^"|"$/g, '');
-    if (RE_CONE_SOURCE.test(candidate) && !isTestFilePath(candidate)) {
+    if (extensions.test(candidate) && !isTestFilePath(candidate)) {
       paths.add(candidate);
     }
   }
@@ -159,9 +161,10 @@ function extractConstDeclarationBlocks(depLines, wantedSyms) {
 export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = {}) {
   if (!cwd || typeof diff !== 'string' || !diff.trim() || maxLines <= 0) return '';
   const changedPaths = changedSourcePathsFromDiff(diff);
-  if (!changedPaths.length) return '';
+  const importsOnly = changedSourcePathsFromDiff(diff, RE_CONE_IMPORTS_ONLY);
+  if (!changedPaths.length && !importsOnly.length) return '';
 
-  let allFiles = collectConeFiles(cwd);
+  let allFiles = changedPaths.length ? collectConeFiles(cwd) : [];
   if (
     changedPaths.length === 1 &&
     allFiles.length === CONE_MAX_FILES &&
@@ -385,7 +388,9 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
   }
 
   // 2. Build untouched imported dependency contracts (export const + function/class/return) first so callers never starve them
-  const depLinesByPath = coneDependencyLines(cwd, diff, { changedPaths, fileMap, maxFileBytes: CONE_MAX_FILE_BYTES });
+  const depLinesByPath = coneDependencyLines(cwd, diff, {
+    changedPaths: [...changedPaths, ...importsOnly], fileMap, maxFileBytes: CONE_MAX_FILE_BYTES,
+  });
   for (const [depPath, wantedSyms] of importedSymsByDep) {
     if (changedSet.has(depPath)) continue;
     const depLines = (fileMap.get(depPath) || '').split(/\r?\n/);

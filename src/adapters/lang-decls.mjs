@@ -333,7 +333,7 @@ function goDecl(head, parent) {
   return literalType ? { expr: true } : {};
 }
 
-function rustItem(head) {
+export function rustItem(head) {
   let i = 0;
   while (/^(?:pub|default|unsafe|async|const|extern|auto|safe|gen)$/.test(head[i]?.t)) {
     i += head[i].t === 'pub' && head[i + 1]?.t === '(' ? closingIndex(head, i + 1, '(', ')') - i + 1 : 1;

@@ -587,6 +587,43 @@ function composerList(cwd, manifests) {
     .sort((a, b) => b.dir.length - a.dir.length);
 }
 
+// What the import readers look paths up in. `files` holds text that is already read.
+function importIndex(cwd, paths, manifests, files = new Map()) {
+  const byName = new Map();
+  for (const p of paths) {
+    const name = p.slice(p.lastIndexOf('/') + 1);
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(p);
+  }
+  const head = (p) => files.get(p) || readHead(join(cwd, p), 4096);
+  const jvmPackages = new Map();
+  const jvmPackage = (p) => {
+    if (!jvmPackages.has(p)) {
+      let packageName = '';
+      for (const [, declaredPackage, , , declaration] of head(p).matchAll(RE_JVM_HEADER)) {
+        if (declaration) break;
+        if (declaredPackage) {
+          packageName = declaredPackage;
+          break;
+        }
+      }
+      jvmPackages.set(p, packageName);
+    }
+    return jvmPackages.get(p);
+  };
+  return {
+    fileSet: new Set(paths), byName, head, jvmPackage,
+    crates: crateList(cwd, manifests), composers: composerList(cwd, manifests),
+  };
+}
+
+/** `(path, text)` to the local files that the text of `path` imports, by the rules of the hub summary. */
+export function localImportReader(cwd) {
+  const { paths, manifests } = listSources(cwd);
+  const index = importIndex(cwd, paths, manifests);
+  return (path, src) => (importsFor(path)?.(path, src, index) ?? []).filter((target) => index.fileSet.has(target));
+}
+
 export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   if (!cwd || maxBytes < 64) return '';
   const { files, goMods, manifests, sampled } = collectWorkspaceFiles(cwd);
@@ -608,7 +645,6 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
     .slice(0, 6)
     .map(([d, c]) => `${d}(${c})`);
 
-  const fileSet = new Set(allPaths);
   const inDegree = new Map(nonTestPaths.map((p) => [p, 0]));
   const elixirModules = new Map();
 
@@ -627,35 +663,7 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
     goPackages.get(dir).push(p);
   }
   for (const dir of goPackages.keys()) inDegree.set(dir, 0);
-  const head = (p) => files.get(p) || readHead(join(cwd, p), 4096);
-  const jvmPackages = new Map();
-  const jvmPackage = (p) => {
-    if (!jvmPackages.has(p)) {
-      let packageName = '';
-      for (const [, declaredPackage, , , declaration] of head(p).matchAll(RE_JVM_HEADER)) {
-        if (declaration) break;
-        if (declaredPackage) {
-          packageName = declaredPackage;
-          break;
-        }
-      }
-      jvmPackages.set(p, packageName);
-    }
-    return jvmPackages.get(p);
-  };
-  const goModules = goModuleList(cwd, goMods);
-
-  const byName = new Map();
-  for (const p of allPaths) {
-    const name = p.slice(p.lastIndexOf('/') + 1);
-    if (!byName.has(name)) byName.set(name, []);
-    byName.get(name).push(p);
-  }
-
-  const index = {
-    fileSet, byName, elixirModules, goModules, head, jvmPackage,
-    crates: crateList(cwd, manifests), composers: composerList(cwd, manifests),
-  };
+  const index = { ...importIndex(cwd, allPaths, manifests, files), elixirModules, goModules: goModuleList(cwd, goMods) };
   for (const p of allPaths) {
     const targets = importsFor(p)?.(p, files.get(p) ?? '', index);
     for (const target of new Set(targets)) {
