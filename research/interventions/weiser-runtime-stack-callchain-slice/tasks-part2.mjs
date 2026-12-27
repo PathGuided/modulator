@@ -295,6 +295,13 @@ export const TASKS_PART2 = [
         assert.equal(out.surplusKw, 450);
         assert.equal(out.dispatchedKw, 300);
         assert.equal(out.curtailedKw, 100);
+        // Dispatch and curtailment alone are unchanged if load and reserve swap.
+        const drill = runWorkspaceVm(
+          f,
+          'src/consumers/islanded-drill.mjs',
+          'return __entry.simulateDrill(800, { feederCode: "FD-1", exportCapKw: 400, rampLimitKw: 500 });',
+        );
+        assert.equal(drill.surplusKw, 600);
       },
     };
   })(),

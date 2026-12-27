@@ -27,7 +27,7 @@ Crucially, both producer unit tests (`assert.throws`) and happy-path integration
 1. **Exact Modulator Integration Point:**
    - [`src/adapters/pi/pi-hooks.mjs`](../../../src/adapters/pi/pi-hooks.mjs) (`onToolResult` post-`edit`/`write` `!isError` note pipeline right alongside `buildUnreadCoherenceNote` and `resolveCodegenProvenance` at `lines 1560–1615`) and [`src/detectors/universal-build.mjs`](../../../src/detectors/universal-build.mjs).
 2. **100% Repo-Agnostic Observable Trigger (`$0-LLM`, `< 2ms`):**
-   - Fires on a successful `edit`/`write` modifying a non-test `.mjs`/`.ts` module ONLY when comparing the session-start baseline vs post-edit exported function AST/brace profile (`detectExceptionContractHazards` in [`exception-guard.mjs`](./exception-guard.mjs)) detects:
+   - Fires on a successful `edit`/`write` modifying a non-test `.mjs` module ONLY when comparing the session-start baseline vs post-edit exported function AST/brace profile (`detectExceptionContractHazards` in [`exception-guard.mjs`](./exception-guard.mjs)) detects:
      1. **Error-Class / `.code` Drift (Mode A):** `droppedClasses`/`droppedCodes` replaced by `addedClasses`/`addedCodes`, AND `>= 1` transitive direct or barrel-aliased caller still checks `instanceof <DroppedClass>` or `'<DroppedCode>'` without handling `<AddedClass>`/`<AddedCode>`; OR
      2. **Nullable/Boolean-to-Throw Drift (Mode B):** `pre` had `0` domain throws and returned `null`/`false`/`undefined` while `post` throws `<AddedClass>` and drops the `null`/`false` return, AND `>= 1` transitive direct or barrel-aliased caller invokes the symbol **outside any balanced `try { ... }` span**.
    - Verified offline in [`check.mjs`](./check.mjs): `0` false positives on non-exception edits, `0` false-positive mentions of already-safe sibling `try/catch` callers across all `10/10` workspaces, and `0` residual warnings once callers are updated.
@@ -59,12 +59,16 @@ Pre-registered `planHash`: `c5049b5d3de267dbfe5070279d4aa0829f1cc317adac4d9cbf83
 
 ### Paired Pass Rates, Subfamily Split (`Mode A: Error Class` vs `Mode B: Null->Throw`), Cost, and Decisions
 
-| Model (Pinned Provider) | `stock-edit-hook` (Mode A / Mode B) | `matched-trigger-exception-prose-reminder` (Mode A / Mode B) | `goodenough-exception-boundary-slice` (Mode A / Mode B) | Stale Callers Left (`Stock -> Prose -> Slice`) | Valid `F->P` / `P->F` vs Stock | Valid `F->P` / `P->F` vs Prose | Cost/Pass Ratio vs Stock | Decision |
+The paired columns count gains from valid failures (`F→P`) and losses from passes to any non-pass, including invalid attempts (`P→I`). Gains from invalid attempts (`I→P`) appear separately. All passes count toward the arm totals.
+
+| Model (Pinned Provider) | `stock-edit-hook` (Mode A / Mode B) | `matched-trigger-exception-prose-reminder` (Mode A / Mode B) | `goodenough-exception-boundary-slice` (Mode A / Mode B) | Stale Callers Left (`Stock -> Prose -> Slice`) | `F→P` / `P→non-pass` vs Stock | `F→P` / `P→non-pass` vs Prose | Cost/Pass Ratio vs Stock | Decision |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `0/10` (`0/5` / `0/5`, `$0.00295`) | `0/10` (`0/5` / `0/5`, `$0.00314`) | **`2/10`** (`2/5` / `0/5`, `$0.00316`, `$0.00158/pass`) | `0 -> 0 -> 0` (`100%` pass when triggered `2/2`!) | **`+2 / -0`** | **`+2 / -0`** | — (`+$0.00002/att`) | **`advance`** |
+| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `0/10` (`0/5` / `0/5`, `$0.00295`) | `0/10` (`0/5` / `0/5`, `$0.00314`) | **`2/10`** (`2/5` / `0/5`, `$0.00316`, `$0.00158/pass`) | `0 -> 0 -> 0` (`100%` pass when triggered `2/2`!) | **`+2 / -0`** | `+0 / -0` (+2 `I→P`) | — (`+$0.00002/att`) | **`advance`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `6/10` (`5/5` / **`1/5`**, `$0.00311`, `$0.00052/pass`) | `9/10` (`5/5` / `4/5`, `$0.00422`, `$0.00047/pass`) | **`10/10`** (`5/5` / **`5/5`**, `$0.00385`, **`$0.00038/pass`**) | **`8 -> 2 -> 0` (`-100%`)** | **`+4 / -0`** | **`+1 / -0`** | **`0.74x` (`-25.8%`)** | **`advance`** |
-| `tencent/hy4.1-flash` (`tencent/fp8`) | `1/10` (`0/5` / `1/5`, `$0.00174`) | `3/10` (`0/5` / `3/5`, `$0.00237`) | `1/10` (`0/5` / `1/5`, `$0.00191`) | `0 -> 0 -> 0` (pre-edit turn exhaustion) | `+0 / -1` (`+1` `I->P`) | `+0 / -3` | `1.09x` | **`retire`** |
-| **3-Model Cohort Total** | **`7/30` (`23.3%`, `$0.00780`)** | **`12/30` (`40.0%`, `$0.00972`)** | **`13/30` (`43.3%`, `$0.00892`)** | **`8 -> 2 -> 0` (`-100%`)** | **`+6 / -1`** | **`+3 / -3`** | — | **`2 advance, 0 hold, 1 retire`** |
+| `tencent/hy4.1-flash` (`tencent/fp8`) | `1/10` (`0/5` / `1/5`, `$0.00174`) | `3/10` (`0/5` / `3/5`, `$0.00237`) | `1/10` (`0/5` / `1/5`, `$0.00191`) | `0 -> 0 -> 0` (pre-edit turn exhaustion) | `+0 / -1` (+1 `I→P`) | `+0 / -3` (+1 `I→P`) | `1.09x` | **`retire`** |
+| **3-Model Cohort Total** | **`7/30` (`23.3%`, `$0.00780`)** | **`12/30` (`40.0%`, `$0.00972`)** | **`13/30` (`43.3%`, `$0.00892`)** | **`8 -> 2 -> 0` (`-100%`)** | **`+6 / -1`** (+1 `I→P`) | **`+1 / -3`** (+3 `I→P`) | — | **`2 advance, 0 hold, 1 retire`** |
+
+DeepSeek passed the webhook and key rotation tasks with the guard. Stock failed both, while the prose arm produced invalid tool JSON on both. The two valid gains over stock and the higher total pass count than prose still support the recorded advance under the trial rule.
 
 ### Search Efficiency, Trigger Conversion, and Token Telemetry
 
@@ -87,10 +91,12 @@ Pre-registered `planHash`: `c5049b5d3de267dbfe5070279d4aa0829f1cc317adac4d9cbf83
    - By contrast, on Mode-B `return null / false -> throw new ...Error` hardenings, **there is no retired error class name to grep for**, and downstream consumers invoke an aliased barrel symbol (`fetchVerifiedSession`, `lookupHostWorkspace`, `lookupApplicablePromo`, `pickServiceTarget`)! Under `stock-edit-hook`, `Mistral 5 Nano` collapsed to **`1/5` (`20%`)**, finishing immediately after `run_tests` passed green and leaving `8` un-`try/catch`ed callers broken.
    - Firing `goodenough-exception-boundary-slice` lifted `Mistral 5 Nano` Mode-B passes **`1/5 -> 5/5` (`10/10 = 100%` overall, `0` losses, `8 -> 0` surviving stale callers)** while cutting `grep_files` calls **`-61.1%` vs prose** (`36 -> 14`), lowering total USD **`-8.7%` vs prose** (`$0.00385` vs `$0.00422`), and cutting cost/pass to **`0.74x` (`-25.8%` lower) vs stock** (`0.82x` vs prose)!
 2. **100% Trigger-to-Pass Conversion Across Every Delivered Slice (`10/10` on `Mistral`/`DeepSeek`/`HY4.1`):**
-   - Across all three models, **every single episode where the builder edited the producer module early enough for `goodenough-exception-boundary-slice` to fire (`2/2` on `DeepSeek`, `7/7` on `Mistral` [with the remaining `3/3` already pre-migrated before triggering], and `1/1` on `HY4.1`) succeeded `100%` (`10/10` passes when triggered!)**. `HY4.1 Flash`'s `1/10` vs `3/10` prose difference reflected pre-edit exploration variance (`uneditedExhausted: 7` vs `5` before editing `producerPath`), honestly retiring on `HY4.1` under 6-turn constraints while advancing on both `Mistral 5 Nano` and `DeepSeek V4.1`.
+   - Across all three models, **every single episode where the builder edited the producer module early enough for `goodenough-exception-boundary-slice` to fire (`2/2` on `DeepSeek`, `7/7` on `Mistral` [the other three passes had no recorded delivery], and `1/1` on `HY4.1`) succeeded `100%` (`10/10` passes when triggered!)**. `HY4.1 Flash`'s `1/10` vs `3/10` prose difference reflected pre-edit exploration variance (`uneditedExhausted: 7` vs `5` before editing `producerPath`), honestly retiring on `HY4.1` under 6-turn constraints while advancing on both `Mistral 5 Nano` and `DeepSeek V4.1`.
 
 ## Limitations
 
+- The original grader checked worker failures but could accept a missing success return in nine tasks. The offline checks now verify those returns and reject a certificate renewal that returns nothing for a known host. The archived scores use the original grader. The observations omit final workspaces, so these episodes cannot be regraded from the archive.
+- The 2 ms figure is a design target. The trial measured episode time and did not isolate note generation.
 - Evaluated across 10 synthetic 13-file Node ESM repositories with direct and 1-hop aliased barrel imports under a 6-turn cap (`effort: "low"`).
 - Production integration in `src/adapters/pi/pi-hooks.mjs:1560-1615` should require Mode-B un-`try/catch`ed call sites to also assign or test the return value (`if (!x)`, `x === null`, `x == null`, `x === false`) so intentional pass-through propagation to top-level framework error middleware is never falsely flagged.
 

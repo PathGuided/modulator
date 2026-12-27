@@ -52,16 +52,18 @@ Pre-registered `planHash`: `ded38e196b73fd203a52e73b62636c4faa0c423f80f959594984
 
 ### Paired Pass Rates, Active-Control Comparison, Cost, and Decisions
 
-| Model (Pinned Provider) | `stock-raw-stacktrace` | `matched-trigger-upstream-trace-prose` | `weiser-3frame-callchain-handoff-slice` | Valid `F->P` / `P->F` vs Stock | Valid `F->P` / `P->F` vs Prose | Extra USD / Attempt vs Stock | Decision |
+The paired columns count gains from valid failures (`F→P`) and losses from passes to any non-pass, including invalid attempts (`P→I`). Gains from invalid attempts (`I→P`) appear separately. All passes count toward the arm totals.
+
+| Model (Pinned Provider) | `stock-raw-stacktrace` | `matched-trigger-upstream-trace-prose` | `weiser-3frame-callchain-handoff-slice` | `F→P` / `P→non-pass` vs Stock | `F→P` / `P→non-pass` vs Prose | Extra USD / Attempt vs Stock | Decision |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `2/10` (`$0.00315`, `$0.00157/pass`) | **`4/10`** (`$0.00353`, **`$0.00088/pass`**) | `3/10` (`$0.00401`, `$0.00134/pass`) | `+1 / -2` (`+3` incl. `I->P`) | `+1 / -3` | `+$0.00009` | **`retire`** |
+| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `2/10` (`$0.00315`, `$0.00157/pass`) | **`4/10`** (`$0.00353`, **`$0.00088/pass`**) | `3/10` (`$0.00401`, `$0.00134/pass`) | `+1 / -2` (+2 `I→P`) | `+1 / -3` (+1 `I→P`) | `+$0.00009` | **`retire`** |
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | **`10/10`** (`$0.00461`, `$0.00046/pass`) | **`10/10`** (`$0.00420`, **`$0.00042/pass`**) | **`10/10`** (`$0.00453`, `$0.00045/pass`) | `+0 / -0` | `+0 / -0` | **`-$0.00001`** | **`hold`** |
 | `tencent/hy4.1-flash` (`tencent/fp8`) | `0/10` (`$0.00303`) | **`2/10`** (`$0.00334`, **`$0.00167/pass`**) | `2/10` (`$0.00379`, `$0.00189/pass`) | **`+2 / -0`** | `+2 / -2` (tie @ `+13.3%` USD) | `+$0.00008` | **`hold`** |
-| **3-Model Cohort Total** | **`12/30` (`40.0%`, `$0.01078`)** | **`16/30` (`53.3%`, `$0.01107`)** | **`15/30` (`50.0%`, `$0.01232`)** | **`+3 / -2`** | **`+3 / -5`** | `+$0.00005` | **`0 advance, 2 hold, 1 retire`** |
+| **3-Model Cohort Total** | **`12/30` (`40.0%`, `$0.01078`)** | **`16/30` (`53.3%`, `$0.01107`)** | **`15/30` (`50.0%`, `$0.01232`)** | **`+3 / -2`** (+2 `I→P`) | **`+3 / -5`** (+1 `I→P`) | `+$0.00005` | **`0 advance, 2 hold, 1 retire`** |
 
 ### File-Read, Frame-0 Band-Aid, and Token Telemetry
 
-| Model | Arm | `read_file` Calls | Frame-0 Band-Aid Attempts / Final | Unedited Turn-Cap Exhaustions | Invalid Final Turns (`I`) | Input Tokens | Reasoning Tokens |
+| Model | Arm | `read_file` Calls | Frame 0 attempts / flagged failures | Unedited Turn-Cap Exhaustions | Invalid Final Turns (`I`) | Input Tokens | Reasoning Tokens |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek-v4.1-flash-1214` | `stock-raw-stacktrace` | `34` | `0 / 0` | `2` | `6` | `67,655` | `1,063` |
 | `deepseek-v4.1-flash-1214` | `matched-trigger-upstream-trace-prose` | `45` | `0 / 0` | `4` | **`2` (`-67%`)** | `91,549` | `1,899` |
@@ -77,13 +79,15 @@ Pre-registered `planHash`: `ded38e196b73fd203a52e73b62636c4faa0c423f80f959594984
 
 1. **The Self-Indexing Stack-Trace vs. Edit-Context Redundancy Law (Why Runtime Stack Slicing Differs From `#583` ESM Linker Facts & `#511` Unread Coherence):**
    - Unlike ESM load-time linker errors (`#583`) or silent post-edit contract drifts (`#507`, `#541`, `#550`) where the broken target path/symbol is **hidden** from stdout, a V8 runtime `TypeError` stack trace **already prints the exact `(path:line:col)` call chain (`Frame 0 <- Frame 1 <- Frame 2`)**.
-   - Even with an explicit tempting fallback constant (`ZERO_TAX_FALLBACK`, `STANDARD_DRY_TARIFF`, etc.) exported at the top of `Frame 0`, **final Frame-0 symptom-masking band-aids occurred `0/90` times** (`1` transient attempt across `90` episodes).
+   - The grader flagged **0 of 90 episodes** for a failed repair that changed Frame 0 while leaving Frame 2 untouched. The one recorded Frame 0 attempt was in a passing Mistral grid episode. The flag is always false on passes and when Frame 2 also changes, so the record cannot tell us whether that edit survived.
    - Because `edit_file` requires exact surrounding substring context to patch `Frame 2`, pre-inlining 5-line frame windows saved `read_file` calls only on batch-capable `Mistral 5 Nano` (`63 -> 50`, `-20.6%`), while `DeepSeek` (`34 -> 46`) and `HY4.1` (`65 -> 75`) still read the full files anyway, inflating input tokens `+46.9%` on `HY4.1`.
 2. **Active-Control Dominance Prevents a Spurious `ADVANCE` on `HY4.1 Flash` (`0/10 -> 2/10 prose vs 2/10 slice -> HOLD`):**
    - Against `stock-raw-stacktrace` alone, `weiser-3frame-callchain-handoff-slice` met every numeric `plan.criteria` threshold on `HY4.1 Flash` (`0/10 -> 2/10`, `+2 / -0`, `+$0.00008/attempt`). However, our matched-trigger 1-sentence reminder (`matched-trigger-upstream-trace-prose`) achieved the **exact same `2/10` pass rate on `HY4.1 Flash` for `-11.7%` less USD (`$0.00334` vs `$0.00379`)**, doubled `DeepSeek V4.1` (`2/10 -> 4/10` at `0.56x` $/pass vs `3/10` slice), and cut `Mistral 5 Nano` spend `-8.9%` (`10/10` at `-18.6%` fewer reasoning tokens), winning the cohort `16/30` (`$0.01107`) vs `15/30` (`$0.01232`). Per our pre-registered active-control non-dominance rule, `HY4.1 Flash` is honestly recorded as **`hold`** (`0 advance, 2 hold, 1 retire`)—keep `pi-hooks.mjs:1577-1595` lean without adding disk call-chain source slicing.
 
 ## Limitations
 
+- The original grid grader could accept a repair that forwarded the feeder constraint but swapped the shared load and reserve arguments. The offline check now verifies that the sibling drill reports 600 kW of surplus and rejects the 750 kW regression. The archived scores use the original grader. The observations omit final workspaces, so these episodes cannot be regraded from the archive.
+- The 2 ms figure is a design target. The trial measured episode time and did not isolate note generation.
 - Evaluated across 10 synthetic 13-file synchronous Node ESM `TypeError` workspaces under a 6-turn cap (`effort: "low"`).
 - Deeper monorepos (`50+` files, `8–12` stack frames crossing internal framework middleware) where distinguishing user frames from internal middleware frames is harder may benefit more from compact frame-path summarization (`matched-trigger-upstream-trace-prose`) than raw disk snippet inlining.
 

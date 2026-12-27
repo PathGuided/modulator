@@ -314,6 +314,10 @@ export const TASKS_PART2 = [
           { status: 404, tenantId: null },
         );
         assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/cert-renewer.mjs', 'return __entry.checkCertificateRenewal("acme.app.io");'),
+          { renew: true, reason: 'ok' },
+        );
+        assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/cert-renewer.mjs', 'return __entry.checkCertificateRenewal("bad.io");'),
           { renew: false, reason: 'unmapped_host' },
         );
@@ -471,6 +475,10 @@ export const TASKS_PART2 = [
         assert.deepEqual(
           runWorkspaceVm(f, 'src/http/cart-discount-route.mjs', 'return __entry.applyCartCoupon("SAVE20", 4000);'),
           { applied: false, discountCents: 0, finalCents: 4000 },
+        );
+        assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/invoice-reconciler.mjs', 'return __entry.reconcilePromoLine("SAVE20", 15000);'),
+          { promoTag: 'SAVE20', offCents: 2000 },
         );
         assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/invoice-reconciler.mjs', 'return __entry.reconcilePromoLine("NOPE", 20000);'),
@@ -632,6 +640,10 @@ export const TASKS_PART2 = [
           { status: 503, upstream: null },
         );
         assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/rpc-poller.mjs', 'return __entry.pollClusterMetrics("payments-svc");'),
+          { skipped: false, endpoint: '10.0.1.12:8080' },
+        );
+        assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/rpc-poller.mjs', 'return __entry.pollClusterMetrics("missing-svc");'),
           { skipped: true, endpoint: 'none' },
         );
@@ -785,6 +797,10 @@ export const TASKS_PART2 = [
         assert.deepEqual(
           runWorkspaceVm(f, 'src/http/invite-member-route.mjs', 'return __entry.postMemberInvite("org_1", 5, 5);'),
           { status: 403, invited: false, reason: 'seat_limit' },
+        );
+        assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/scim-provisioner.mjs', 'return __entry.syncScimUser("org_1", 4, 5);'),
+          { provisioned: true, state: 'ACTIVE' },
         );
         assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/scim-provisioner.mjs', 'return __entry.syncScimUser("org_1", 5, 5);'),

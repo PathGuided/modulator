@@ -104,6 +104,12 @@ for (const task of TASKS) {
   }
 }
 
+// Forwarding the feeder while swapping the shared signature fixes SCADA but breaks the drill.
+const grid = TASKS.find((task) => task.id === 'grid-curtailment-carbon-dispatch-callchain');
+const [, swappedSignature, forwardedFeeder] = grid.buildMutants(grid.files);
+const brokenDrill = { ...forwardedFeeder, [grid.frame1Path]: swappedSignature[grid.frame1Path] };
+assert.equal(gradeCallchainWorkspace(grid, brokenDrill).failureKind, 'hidden_oracle_failing');
+
 console.log(
-  `weiser-runtime-stack-callchain-slice check OK: 10 13-file tasks verified, 30 mutants (incl. 10 Frame-0 band-aids) rejected, <=15-line 3-frame slicing & 0 false positives verified, planHash=${digest(plan)}`,
+  `weiser-runtime-stack-callchain-slice check OK: 10 13-file tasks verified, 30 mutants and a combined grid regression rejected, <=15-line 3-frame slicing & 0 false positives verified, planHash=${digest(plan)}`,
 );

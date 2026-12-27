@@ -90,6 +90,13 @@ for (const task of TASKS) {
   }
 }
 
+// A catch migration must still return the renewal decision for a known tenant.
+const tenant = TASKS.find((task) => task.id === 'tenant-domain-routing-nullable-to-throw');
+const missingSuccess = tenant.referencePatch(tenant.files);
+const worker = 'src/workers/cert-renewer.mjs';
+missingSuccess[worker] = missingSuccess[worker].replace('return { renew: ws.tlsMode === "auto", reason: "ok" };', '');
+assert.equal(gradeExceptionWorkspace(tenant, missingSuccess).failureKind, 'broken_caller_semantics');
+
 console.log(
-  `goodenough-exception-catch-guard check OK: 10 13-file tasks verified, 30 mutants rejected, barrel-aliased catch/null->throw slicing & 0 false positives verified, planHash=${digest(plan)}`,
+  `goodenough-exception-catch-guard check OK: 10 13-file tasks verified, 30 mutants and a missing worker return rejected, barrel-aliased catch/null->throw slicing & 0 false positives verified, planHash=${digest(plan)}`,
 );

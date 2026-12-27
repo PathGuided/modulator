@@ -162,6 +162,10 @@ export const TASKS_PART1 = [
           TypeError,
         );
         assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/batch-dispatcher.mjs', 'return __entry.classifyDispatchAttempt(3, 10);'),
+          { action: 'DISPATCH' },
+        );
+        assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/batch-dispatcher.mjs', 'return __entry.classifyDispatchAttempt(10, 10);'),
           { action: 'BACKOFF', waitSec: 45 },
         );
@@ -327,6 +331,10 @@ export const TASKS_PART1 = [
           TypeError,
         );
         assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/fulfillment-picker.mjs', 'return __entry.planPickWave(10, 4);'),
+          { step: 'PICK_BIN' },
+        );
+        assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/fulfillment-picker.mjs', 'return __entry.planPickWave(1, 5);'),
           { step: 'SPLIT_SHIPMENT' },
         );
@@ -486,6 +494,10 @@ export const TASKS_PART1 = [
         assert.throws(
           () => runWorkspaceVm(f, 'src/http/webhook-ingress.mjs', 'return __entry.handleWebhookPost("aa", null);'),
           TypeError,
+        );
+        assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/deadletter-router.mjs', 'return __entry.triageReplayPacket("aa11", "aa11");'),
+          { route: 'PROCESS' },
         );
         assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/deadletter-router.mjs', 'return __entry.triageReplayPacket("aa", "bb");'),
@@ -649,6 +661,14 @@ export const TASKS_PART1 = [
           TypeError,
         );
         assert.deepEqual(
+          runWorkspaceVm(
+            f,
+            'src/workers/stream-consumer.mjs',
+            'return __entry.consumeKafkaRecord({ tenantId: "t1", eventType: "click" });',
+          ),
+          { disposition: 'COMMIT' },
+        );
+        assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/stream-consumer.mjs', 'return __entry.consumeKafkaRecord({});'),
           { disposition: 'PARK_DLQ' },
         );
@@ -807,6 +827,10 @@ export const TASKS_PART1 = [
         assert.throws(
           () => runWorkspaceVm(f, 'src/http/decrypt-endpoint.mjs', 'return __entry.postDecryptSecret(0, 3);'),
           TypeError,
+        );
+        assert.deepEqual(
+          runWorkspaceVm(f, 'src/workers/vault-compactor.mjs', 'return __entry.inspectVaultRecord(3, 3);'),
+          { op: 'KEEP_CURRENT' },
         );
         assert.deepEqual(
           runWorkspaceVm(f, 'src/workers/vault-compactor.mjs', 'return __entry.inspectVaultRecord(1, 3);'),
