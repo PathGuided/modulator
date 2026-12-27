@@ -5,6 +5,164 @@
 const RE_ERROR_LINE =
   /(?:^|\s)(?:error|err|fatal|fail|failed|panic|exception|traceback|assertionerror|typeerror|referenceerror|syntaxerror|rangeerror)\b|\bTS\d{4,5}\b|\bERR_[A-Z0-9_]+\b|\bENOENT\b|\bEACCES\b|\bECONNREFUSED\b|^\s+at\s+\S+.*:\d+:\d+|exit\s+code\s+[1-9]\d*|^Command timed out after |^\s*(?:not ok|✖|✗|FAIL\s)/i;
 
+// Structured compiler/typechecker/linter diagnostics:
+//   - TypeScript: `src/a.ts(12,4): error TS2305: ...` or `src/a.ts:12:4 - error TS2305: ...`
+//   - Rust/Go/C/ESLint: `src/a.rs:12:4: error[E0308]: ...` or `src/a.go:12:4: error: ...`
+const RE_STRUCTURED_DIAG =
+  /^([^\s:(][^:(]*?)(?:\((\d+),(\d+)\)|:(\d+)(?::(\d+))?)\s*(?::|\s-\s)\s*error(?:\[([A-Za-z0-9_]+)\]|\s+([A-Z]+\d*|[A-Z_]+))?:\s*(.+)$/i;
+const RE_REL_MODULE = /['"`](\.\.?\/[^'"`\s]+)['"`]/g;
+const RE_QUOTED_SYM = /['"`]([A-Za-z_$][A-Za-z0-9_$.]*)['"`]/;
+const RE_SYNTAX_CODE = /^TS1\d{3}$|^E_SYNTAX$|^SYNTAX/i;
+
+function normalizePosixPath(baseFile, relSpec) {
+  const dirParts = String(baseFile).replace(/\\/g, '/').split('/');
+  dirParts.pop();
+  const relParts = String(relSpec).replace(/\\/g, '/').split('/');
+  const out = [...dirParts];
+  for (const seg of relParts) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') {
+      if (out.length > 0 && out[out.length - 1] !== '..') out.pop();
+      else out.push('..');
+    } else {
+      out.push(seg);
+    }
+  }
+  return out.join('/');
+}
+
+function stripExt(path) {
+  return path.replace(/\.(?:[cm]?[jt]sx?|rs|go|py|ex|exs)$/i, '');
+}
+
+/**
+ * Lengauer-Tarjan fault-propagation dominator ranking & multi-file cascade collapse (#507).
+ * When a compacted output contains >= 4 structured compiler diagnostics, prioritizes undominated
+ * upstream root errors over downstream consumer cascades and collapses >= 3-file identical
+ * `(code, symbol)` cascades into 1 representative diagnostic plus a summary line.
+ */
+function rankCompilerDiagnostics(lines, diagIndices) {
+  const parsed = [];
+  for (const idx of diagIndices) {
+    const line = lines[idx];
+    const m = line.match(RE_STRUCTURED_DIAG);
+    if (!m) continue;
+    const file = m[1].replace(/\\/g, '/');
+    const code = (m[6] ?? m[7] ?? 'ERROR').toUpperCase();
+    const message = m[8];
+    const refs = [];
+    for (const rm of message.matchAll(RE_REL_MODULE)) {
+      refs.push(normalizePosixPath(file, rm[1]));
+    }
+    const symMatch = message.match(RE_QUOTED_SYM);
+    const sym = symMatch ? symMatch[1] : message.replace(/['"`][^'"`]*['"`]/g, '?').slice(0, 40);
+    parsed.push({ idx, file, code, message, refs, sym, cascadeKey: `${code}::${sym}` });
+  }
+  if (parsed.length < 4) return null;
+
+  const allFiles = new Set();
+  const stemToFile = new Map();
+  for (const d of parsed) {
+    allFiles.add(d.file);
+    stemToFile.set(stripExt(d.file), d.file);
+  }
+  for (const d of parsed) {
+    d.resolvedRefs = d.refs.map((r) => (allFiles.has(r) ? r : stemToFile.get(stripExt(r)) ?? r));
+    for (const r of d.resolvedRefs) allFiles.add(r);
+  }
+
+  const downAdj = new Map([...allFiles].map((f) => [f, new Set()]));
+  const upInDeg = new Map([...allFiles].map((f) => [f, 0]));
+  for (const d of parsed) {
+    for (const target of d.resolvedRefs) {
+      if (target !== d.file && !downAdj.get(target).has(d.file)) {
+        downAdj.get(target).add(d.file);
+        upInDeg.set(d.file, (upInDeg.get(d.file) ?? 0) + 1);
+      }
+    }
+  }
+
+  const domDepth = new Map([...allFiles].map((f) => [f, upInDeg.get(f) === 0 ? 0 : 99]));
+  const queue = [...allFiles].filter((f) => upInDeg.get(f) === 0);
+  for (let qi = 0; qi < queue.length; qi++) {
+    const u = queue[qi];
+    const du = domDepth.get(u);
+    for (const v of downAdj.get(u) ?? []) {
+      if (du + 1 < domDepth.get(v)) {
+        domDepth.set(v, du + 1);
+        queue.push(v);
+      }
+    }
+  }
+
+  const downReach = new Map();
+  for (const f of allFiles) {
+    const seen = new Set();
+    const stk = [...(downAdj.get(f) ?? [])];
+    while (stk.length) {
+      const cur = stk.pop();
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+      for (const nxt of downAdj.get(cur) ?? []) stk.push(nxt);
+    }
+    downReach.set(f, seen.size);
+  }
+
+  const filesByCascade = new Map();
+  const diagsByCascade = new Map();
+  const diagsPerFile = new Map();
+  for (const d of parsed) {
+    diagsPerFile.set(d.file, (diagsPerFile.get(d.file) ?? 0) + 1);
+    if (!filesByCascade.has(d.cascadeKey)) {
+      filesByCascade.set(d.cascadeKey, new Set());
+      diagsByCascade.set(d.cascadeKey, []);
+    }
+    filesByCascade.get(d.cascadeKey).add(d.file);
+    diagsByCascade.get(d.cascadeKey).push(d);
+  }
+
+  const ranked = [...parsed].sort((a, b) => {
+    const sa = RE_SYNTAX_CODE.test(a.code) ? 0 : 1;
+    const sb = RE_SYNTAX_CODE.test(b.code) ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    const ca = filesByCascade.get(a.cascadeKey).size >= 3 ? 1 : 0;
+    const cb = filesByCascade.get(b.cascadeKey).size >= 3 ? 1 : 0;
+    if (ca !== cb) return ca - cb;
+    const da = domDepth.get(a.file) ?? 99;
+    const db = domDepth.get(b.file) ?? 99;
+    if (da !== db) return da - db;
+    const ra = downReach.get(a.file) ?? 0;
+    const rb = downReach.get(b.file) ?? 0;
+    if (ra !== rb) return rb - ra;
+    const fa = diagsPerFile.get(a.file) ?? 0;
+    const fb = diagsPerFile.get(b.file) ?? 0;
+    if (fa !== fb) return fa - fb;
+    return a.idx - b.idx;
+  });
+
+  const ordered = [];
+  const emittedCascades = new Set();
+  const parsedIndices = new Set(parsed.map((d) => d.idx));
+
+  for (const d of ranked) {
+    const groupFiles = filesByCascade.get(d.cascadeKey);
+    const group = diagsByCascade.get(d.cascadeKey);
+    if (groupFiles.size >= 3) {
+      if (emittedCascades.has(d.cascadeKey)) continue;
+      emittedCascades.add(d.cascadeKey);
+      const targetHint = d.resolvedRefs.length ? ` (referencing ${d.resolvedRefs[0]})` : '';
+      const note = group.length > 1
+        ? `  [cascade-collapsed: +${group.length - 1} downstream ${d.code} diagnostics for '${d.sym}' across ${groupFiles.size} files${targetHint}]`
+        : null;
+      ordered.push({ idx: d.idx, cascadeNote: note });
+    } else {
+      ordered.push({ idx: d.idx, cascadeNote: null });
+    }
+  }
+
+  return { ordered, parsedIndices };
+}
+
 function splitLines(text) {
   if (typeof text !== 'string' || text.length === 0) return [];
   const normalized = text.replace(/\r\n/g, '\n');
@@ -79,28 +237,44 @@ export function compactOutput(payload = {}, params = {}) {
   const header = `[compacted: ${originalLines} lines / ${originalBytes} bytes${status}${isError ? '; is_error=true' : ''}]`;
   const marker = Buffer.byteLength(header) <= maxBytes ? header : '';
   const kept = new Map();
+  const keptOrder = [];
+  const cascadeNotes = new Map();
   let bytesLeft = maxBytes - Buffer.byteLength(marker);
   let linesLeft = maxLines - (marker ? 1 : 0);
   let omittedBytes = originalBytes;
   let preservedErrors = 0;
 
   function keep(index, diagnostic) {
-    if (kept.has(index) || linesLeft <= 0 || bytesLeft <= 0) return;
+    if (kept.has(index) || linesLeft <= 0 || bytesLeft <= 0) return false;
     const prefix = diagnostic ? `[L${index + 1}] ` : '';
-    const overhead = Buffer.byteLength(prefix) + (marker || kept.size ? 1 : 0);
+    const overhead = Buffer.byteLength(prefix) + (marker || kept.size || cascadeNotes.size ? 1 : 0);
     const available = bytesLeft - overhead;
-    if (available < 0) return;
+    if (available < 0) return false;
     const line = lines[index];
     const bounded = truncateLineUtf8(line, available);
-    if (!bounded && line) return;
+    if (!bounded && line) return false;
     const bytes = Buffer.byteLength(bounded);
     kept.set(index, prefix + bounded);
+    keptOrder.push(index);
     linesLeft--;
     bytesLeft -= overhead + bytes;
     // Count source bytes only, excluding labels and the truncation marker.
     omittedBytes -= bounded === line ? bytes : bytes - Buffer.byteLength('…');
     if (index < originalLines - 1 || rawText.endsWith('\n')) omittedBytes--;
     if (diagnostic) preservedErrors++;
+    return true;
+  }
+
+  function keepCascadeNote(index, note) {
+    if (!note || linesLeft <= 0 || bytesLeft <= 0) return;
+    const overhead = 1; // leading newline
+    const available = bytesLeft - overhead;
+    if (available <= 0) return;
+    const bounded = truncateLineUtf8(note, available);
+    if (!bounded) return;
+    cascadeNotes.set(index, bounded);
+    linesLeft--;
+    bytesLeft -= overhead + Buffer.byteLength(bounded);
   }
 
   // A single long error can consume the whole preview before the final status.
@@ -109,18 +283,46 @@ export function compactOutput(payload = {}, params = {}) {
   for (let i = 0; i < originalLines; i++) {
     if (RE_ERROR_LINE.test(lines[i])) diagnostics.push(i);
   }
-  for (let lo = 0, hi = diagnostics.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
-    keep(diagnostics[lo], true);
-    if (hi !== lo) keep(diagnostics[hi], true);
-  }
-  const window = Math.min(originalLines, Math.max(headLines, tailLines));
-  for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
-    if (i < headLines) keep(i, false);
-    if (i < tailLines) keep(originalLines - 1 - i, false);
+  const rankedCompiler = rankCompilerDiagnostics(lines, diagnostics);
+  if (rankedCompiler) {
+    // Emit root-first fault order so upstream syntax/contract errors always precede cascades.
+    const summaryIndices = [];
+    for (let i = 0; i < originalLines; i++) {
+      if (!rankedCompiler.parsedIndices.has(i) && /^Found \d+ errors?\b|^error: aborting due to \d+ previous error/i.test(lines[i])) {
+        summaryIndices.push(i);
+      }
+    }
+    const reservedSummary = summaryIndices.length > 0 ? 1 : 0;
+    for (const item of rankedCompiler.ordered) {
+      if (linesLeft <= reservedSummary || bytesLeft <= 0) break;
+      const added = keep(item.idx, true);
+      if (added && item.cascadeNote && linesLeft > reservedSummary) keepCascadeNote(item.idx, item.cascadeNote);
+    }
+    if (summaryIndices.length > 0) keep(summaryIndices[summaryIndices.length - 1], false);
+    const otherDiags = diagnostics.filter((idx) => !rankedCompiler.parsedIndices.has(idx));
+    for (let lo = 0, hi = otherDiags.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
+      keep(otherDiags[lo], true);
+      if (hi !== lo) keep(otherDiags[hi], true);
+    }
+  } else {
+    for (let lo = 0, hi = diagnostics.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
+      keep(diagnostics[lo], true);
+      if (hi !== lo) keep(diagnostics[hi], true);
+    }
+    const window = Math.min(originalLines, Math.max(headLines, tailLines));
+    for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
+      if (i < headLines) keep(i, false);
+      if (i < tailLines) keep(originalLines - 1 - i, false);
+    }
   }
 
-  const sections = [...kept.keys()].sort((a, b) => a - b).map((i) => kept.get(i));
-  if (marker) sections.unshift(marker);
+  const sections = [];
+  if (marker) sections.push(marker);
+  const orderedKeys = rankedCompiler ? keptOrder : [...kept.keys()].sort((a, b) => a - b);
+  for (const idx of orderedKeys) {
+    sections.push(kept.get(idx));
+    if (cascadeNotes.has(idx)) sections.push(cascadeNotes.get(idx));
+  }
   const outText = sections.join('\n');
   const outputLines = splitLines(outText).length;
   const outputBytes = Buffer.byteLength(outText, 'utf8');
