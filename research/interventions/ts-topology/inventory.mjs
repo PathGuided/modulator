@@ -34,8 +34,9 @@ function exclusions(cwd, covered) {
   const file = join(cwd, 'tsconfig.json');
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > 32_768) return [];
-  const config = JSON.parse(readFileSync(file, 'utf8'));
-  if (config.extends || !Array.isArray(config.exclude)) return [];
+  let config;
+  try { config = JSON.parse(readFileSync(file, 'utf8')); } catch { return []; }
+  if (!config || config.extends || !Array.isArray(config.exclude)) return [];
   return config.exclude.filter(name => /^[\w-]+(?:\/[\w-]+)*$/.test(name));
 }
 
