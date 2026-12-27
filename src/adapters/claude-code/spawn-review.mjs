@@ -7,7 +7,7 @@ import { basename, resolve } from 'node:path';
 import { createIsolatedWorkspace, runIsolatedReview } from '../pi/isolated-review.mjs';
 import { runGit } from '../pi/observations.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
-import { parseReviewVerdict } from '../pi/spawn-review.mjs';
+import { parseReviewVerdict, splitThinking } from '../pi/spawn-review.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 
 export { createIsolatedWorkspace };
@@ -56,6 +56,16 @@ function reviewer(program, model) {
   return { kind: ['claude', 'codex', 'pi'].includes(name) ? name : 'custom', program, model: model || null };
 }
 
+const OWN_PROVIDERS = { claude: 'anthropic/', codex: 'openai/' };
+
+/** The reviewer for a `provider/model[:thinking]` name. The host's own program runs its provider's models, and Pi the others. */
+export function reviewerForModel(name, { reviewer: own }) {
+  const provider = OWN_PROVIDERS[own];
+  if (!name.startsWith(provider)) return reviewer('pi', name);
+  const { model, thinking } = splitThinking(name);
+  return { ...reviewer(own, model.slice(provider.length)), thinking };
+}
+
 /**
  * Read the review settings. Both reviews are off by default, because each one starts a model. The names
  * start with the `envPrefix` of the host, and `reviewer` is the program that reviews if none is named.
@@ -92,21 +102,24 @@ export function resolveReviewConfig(env = process.env, { envPrefix = 'CLAUDE_MOD
  * Arguments that keep a known reviewer read-only and without the project's hooks, servers and settings.
  * `mcpServers` names the servers that Codex would start. It has no option that turns off all of them.
  */
-export function reviewerArgs({ kind, model }, { mcpServers = [] } = {}) {
+export function reviewerArgs({ kind, model, thinking }, { mcpServers = [] } = {}) {
   if (kind === 'claude') {
+    const effort = ['off', 'minimal'].includes(thinking) ? 'low' : thinking;
     return [
       '-p', '--output-format', 'json', '--json-schema', JSON.stringify(VERDICT_SCHEMA),
       '--tools', 'Read,Grep,Glob', '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}',
       '--strict-mcp-config', '--no-session-persistence', ...(model ? ['--model', model] : []),
+      ...(effort ? ['--effort', effort] : []),
     ];
   }
   if (kind === 'codex') {
     const off = mcpServers.map((name) => `${JSON.stringify(name)}={enabled=false}`).join(',');
+    const effort = thinking === 'off' ? 'none' : thinking;
     return [
       'exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only',
       '--disable', 'hooks', '--disable', 'apps', '--disable', 'plugins',
       '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0', '-c', `mcp_servers={${off}}`,
-      ...(model ? ['--model', model] : []), '-',
+      ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), '-',
     ];
   }
   if (kind === 'pi') {

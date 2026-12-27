@@ -21,7 +21,7 @@ import {
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
+import { parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import {
@@ -50,7 +50,8 @@ import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs
 import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
 import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
-import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
+import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
+import { isSelfReference, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
@@ -184,18 +185,11 @@ function readStringOption(
 	return flagStr || defaultValue;
 }
 
-/** A flag replaces the environment, which replaces the user's own config. An empty flag or variable means none. */
-function readModelOption(
-	pi: ExtensionAPI,
-	flagName: string,
-	envName: string,
-	sharedEnvName: string,
-	userDefault: string | undefined,
-): string | null {
+/** The value of a model flag, or null when it was not passed. An empty flag means no model. */
+function readModelFlag(pi: ExtensionAPI, flagName: string): string | null {
 	const flagValue = pi.getFlag(flagName);
 	const flagStr = typeof flagValue === "string" ? flagValue.trim() : "";
-	if (flagStr || cliFlagWasPassed(flagName)) return flagStr || null;
-	return (readEnvWithFallback(envName, sharedEnvName) ?? userDefault)?.trim() || null;
+	return flagStr || cliFlagWasPassed(flagName) ? flagStr : null;
 }
 
 function readBooleanOption(
@@ -480,7 +474,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-engine", {
-			description: "Modulator engine version: v2 (default) or v1 (archived profile mode)",
+			description: "Archived v1 only (deprecated), see docs/v1-compatibility.md. Default: v2",
 			type: "string",
 			default: "",
 		});
@@ -515,13 +509,12 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			default: "",
 		});
 		pi.registerFlag("modulator-profile", {
-			description:
-				"Archived v1 profile id, file path, HTTPS URL, or 'off' (activates v1 compatibility mode when set)",
+			description: "Archived v1 only (deprecated), see docs/v1-compatibility.md",
 			type: "string",
 			default: "",
 		});
 		pi.registerFlag("modulator-sha256", {
-			description: "Optional SHA-256 hex digest pin for archived v1 remote or file profiles",
+			description: "Archived v1 only (deprecated), see docs/v1-compatibility.md",
 			type: "string",
 			default: "",
 		});
@@ -558,7 +551,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
 		let previousReviewPasses = 0;
-		let v2UserConfig: ReturnType<typeof loadUserConfig> | null = null;
+		let v2Settings: ReturnType<typeof resolveSessionConfig> | null = null;
 		let v2UserConfigTold = false;
 		const v2SessionNextSeq = new Map<string, number>();
 		const v2StoredOutputs = new Map<string, Set<string>>();
@@ -775,21 +768,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const tellUserConfigProblems = (ctx: ExtensionContext) => {
 			if (v2UserConfigTold || v2Role !== "build" || v2Mode !== "active") return;
 			v2UserConfigTold = true;
-			for (const warning of v2UserConfig?.warnings ?? []) warn(ctx, `modulator: ${warning}.`);
+			for (const warning of v2Settings?.warnings ?? []) warn(ctx, `modulator: ${warning}.`);
 			if (getWitnessSetting() && !getWitnessModels().length) {
 				warn(ctx, "modulator: the witness check is off, because its setting is not one or two provider/model[:thinking] or self names separated by a comma.");
 			}
 		};
 
-		const getReviewModel = () => readModelOption(
-			pi, "modulator-review-model", "PI_MODULATOR_REVIEW_MODEL", "MODULATOR_REVIEW_MODEL", v2UserConfig?.config.review_model,
-		);
-		const getSecondLookModel = () => readModelOption(
-			pi, "modulator-second-look", "PI_MODULATOR_SECOND_LOOK", "MODULATOR_SECOND_LOOK", v2UserConfig?.config.second_look_model,
-		);
-		const getWitnessSetting = () => readModelOption(
-			pi, "modulator-witness", "PI_MODULATOR_WITNESS", "MODULATOR_WITNESS", v2UserConfig?.config.witness_models?.join(","),
-		);
+		const getReviewModel = () => v2Settings?.models.review ?? null;
+		const getSecondLookModel = () => v2Settings?.models.secondLook ?? null;
+		const getWitnessSetting = () => v2Settings?.models.witness ?? null;
 		const getWitnessModels = (): string[] => parseWitnessModels(getWitnessSetting()) ?? [];
 
 		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
@@ -873,6 +860,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2FinishAccepted = false;
 			v2ActivationError = null;
 			v2RecordsProblem = null;
+			const settings = v2Settings = resolveSessionConfig({
+				adapterId: "pi",
+				cwd: ctx.cwd,
+				checkout: checkoutRoot(ctx.cwd),
+				// An isolated review gets the settings of its build. See `runPiSubsessionReview`.
+				useUserConfig: v2ReviewDepth === 0,
+				cliFlags: {
+					mode: explicitMode,
+					review: readModelFlag(pi, "modulator-review-model"),
+					secondLook: readModelFlag(pi, "modulator-second-look"),
+					witness: readModelFlag(pi, "modulator-witness"),
+				},
+			});
 
 			const stateDir = getStateDir();
 			const trustStorePath = getTrustStorePath();
@@ -891,7 +891,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				...(options.packsDir ? { packsDir: options.packsDir } : {}),
 				repoPath: ctx.cwd,
 				stacks: v2Stacks ?? [],
-				opinions: parseCommaList(pickEnv(process.env, "PI_MODULATOR_OPINIONS", "MODULATOR_OPINIONS")),
+				opinions: settings.opinions,
 				// The stack rules run only in build, so an isolated reviewer has no use for them.
 				detectStacks: v2Stacks === null && v2ReviewDepth === 0,
 				registry: v2Registry,
@@ -900,12 +900,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (candidatePack) rmSync(candidatePack, { force: true });
 			v2Discovery = discovered;
 
-			// Apply `.modulator/config.json` mode only when CLI/env did not explicitly specify one.
-			if (explicitMode !== null) {
-				v2Mode = explicitMode;
-			} else if (discovered.config?.mode && parseV2Mode(discovered.config.mode)) {
-				v2Mode = discovered.config.mode as V2Mode;
-			}
+			v2Mode = settings.mode as V2Mode;
 
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
@@ -915,7 +910,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					explicitThinking: reviewer?.thinking ?? null,
 				}).thinking;
 				return runPiSubsessionReview({
-					...params, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
 			const warnSameModel = (check: string, reference: string, buildModel: string) => {
@@ -929,7 +924,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				pi.appendEntry(SECOND_LOOK_ENTRY);
 				warnSameModel("second look", secondLookModel, buildModel);
 				return runPiSecondLook({
-					...params, model: secondLookModel, thinking: pi.getThinkingLevel(),
+					...params, disabledRules: settings.disabledRules, model: secondLookModel, thinking: pi.getThinkingLevel(),
 					spec: activeSpec?.markdown ?? null, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
@@ -969,14 +964,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			};
 			const probeCaps = buildPiAdapterCapabilities();
 
-			const disabledOptions = disabledRuleOptions(discovered.config, process.env, "PI_MODULATOR_DISABLE_RULES");
 			const resolution = resolvePacks(discovered.packs, {
 				registry: v2Registry,
 				capabilities: probeCaps,
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				...disabledOptions,
+				disabledRules: settings.disabledRules,
+				disabledRulesSource: settings.disabledRulesSource,
 				model: modelLabel,
 				repoBudgets: discovered.config?.budgets ?? null,
 				sessionId,
@@ -1071,7 +1066,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				modelProfiles: study || !process.env.MODULATOR_MODEL_PROFILES ? [] :
 					loadModelProfiles("pi", checkoutRoot(ctx.cwd), v2Registry),
 				...enginePackOptions(discovered, resolution),
-				disabledRules: disabledOptions.disabledRules,
+				disabledRules: settings.disabledRules,
 				...study?.engine,
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
@@ -1103,6 +1098,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				},
 				adapter: v2Adapter,
 				engine: v2Engine,
+				disabledRules: settings.disabledRules,
 				cwd: ctx.cwd,
 				role: v2Role,
 				mode: v2Mode,
@@ -1175,14 +1171,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		};
 
 		const refreshV2ExplainForModel = (ctx: ExtensionContext) => {
-			if (!v2Discovery || !v2Registry || !v2TrustStore || !v2Adapter) return;
+			if (!v2Settings || !v2Discovery || !v2Registry || !v2TrustStore || !v2Adapter) return;
 			v2Resolution = resolvePacks(v2Discovery.packs, {
 				registry: v2Registry,
 				capabilities: v2Adapter.getCapabilities(),
 				trustStore: v2TrustStore,
 				repoPath: ctx.cwd,
 				interactive: Boolean(ctx.hasUI && process.stdin.isTTY),
-				...disabledRuleOptions(v2Discovery.config, process.env, "PI_MODULATOR_DISABLE_RULES"),
+				disabledRules: v2Settings.disabledRules,
+				disabledRulesSource: v2Settings.disabledRulesSource,
 				model: formatModelLabel(ctx.model),
 				repoBudgets: v2Discovery.config?.budgets ?? null,
 				sessionId: getSessionId(ctx),
@@ -1868,7 +1865,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					explicitMode = "silent";
 				}
 				v2Mode = explicitMode ?? "active";
-				v2UserConfig = v2ReviewDepth > 0 ? null : loadUserConfig({ checkout: checkoutRoot(ctx.cwd) });
+				v2Settings = null;
 				v2UserConfigTold = false;
 
 				await initializeV2(ctx, { explicitMode });

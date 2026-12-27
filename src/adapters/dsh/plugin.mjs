@@ -15,7 +15,7 @@ import {
   SCHEMA_VERSIONS,
   validateEvent,
 } from '../../contracts/index.mjs';
-import { parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { parseStackChoice, pickEnv } from '../env.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import {
   describeFinding,
@@ -31,7 +31,8 @@ import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
-import { loadUserConfig, parseWitnessModels, resolveWitnessModel } from '../../config/user-config.mjs';
+import { resolveSessionConfig } from '../../config/resolve-config.mjs';
+import { parseWitnessModels, resolveWitnessModel } from '../../config/user-config.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -166,13 +167,14 @@ function extractTextFromContent(content) {
 }
 
 // The project must not choose which file a review reads, which model receives the code or runs commands,
-// where the user's own configuration is, or that a build counts as a review, which nothing checks.
+// which opinions apply, where the user's own configuration is, or that a build counts as a review, which nothing checks.
 const USER_ONLY_SETTINGS = [
   'MODULATOR_MODEL_PROFILES', 'MODULATOR_PROFILE_CONTEXT',
   'MODULATOR_REVIEW_MODEL', 'MODULATOR_SECOND_LOOK', 'MODULATOR_SPEC',
   'DSH_MODULATOR_WITNESS', 'MODULATOR_WITNESS', 'DSH_MODULATOR_WITNESS_HOST',
   'DSH_MODULATOR_WITNESS_TIMEOUT_MS', 'MODULATOR_WITNESS_TIMEOUT_MS',
-  'DSH_MODULATOR_REVIEW_DEPTH', 'MODULATOR_REVIEW_DEPTH', 'MODULATOR_USER_CONFIG', 'XDG_CONFIG_HOME',
+  'DSH_MODULATOR_REVIEW_DEPTH', 'MODULATOR_REVIEW_DEPTH', 'MODULATOR_OPINIONS',
+  'MODULATOR_USER_CONFIG', 'XDG_CONFIG_HOME', 'HOME', 'USERPROFILE', 'APPDATA',
 ];
 
 /**
@@ -286,28 +288,44 @@ export function attachDshModulator(ctx, options = {}) {
   const clock = typeof options.clock === 'function' ? options.clock : () => Date.now();
   const strictActivation = options.strictActivation !== false;
 
-  // Visible off switch: register zero mutating hooks and return cleanly.
-  if (cfg.explicitMode === 'off') {
-    return {
-      ok: true,
-      active: false,
-      mode: 'off',
-      role: cfg.role,
-      config: cfg,
-      capabilities: buildDshAdapterCapabilities(),
-      adapter: null,
-      engine: null,
-      recordStore: null,
-      resolution: null,
-      warnings: [],
-      errors: [],
-      issues: [],
-      dispose() {},
-    };
-  }
+  const inactive = () => ({
+    ok: true,
+    active: false,
+    mode: 'off',
+    role: cfg.role,
+    config: cfg,
+    capabilities: buildDshAdapterCapabilities(),
+    adapter: null,
+    engine: null,
+    recordStore: null,
+    resolution: null,
+    warnings: [],
+    errors: [],
+    issues: [],
+    dispose() {},
+  });
+  if (cfg.explicitMode === 'off') return inactive();
+
+  const repoRoot = checkoutRoot(cfg.cwd);
+  // A stand-in for the host, as in `npm run rehearse`, must not act on the user's own configuration.
+  const inDsh = Boolean(cfg.bin || ctx.get?.('profileContext'));
+  const settings = resolveSessionConfig({
+    adapterId: 'dsh', cwd: repoRoot, env, useUserConfig: inDsh && cfg.reviewDepth === 0,
+    cliFlags: {
+      mode: cfg.explicitMode, disabledRules: parseCsvList(options.disabledRules ?? options.disabled_rules),
+      review: options.reviewModel ?? options.review_model, secondLook: options.secondLook ?? options.second_look,
+      witness: options.witness,
+    },
+    flagSource: 'plugin options',
+  });
+  cfg.reviewModel = settings.models.review;
+  cfg.secondLook = settings.models.secondLook;
+  cfg.witness = settings.models.witness;
+
+  const effectiveMode = settings.mode;
+  if (effectiveMode === 'off') return inactive();
 
   // Enforce out-of-repo scratch directory before activating.
-  const repoRoot = checkoutRoot(cfg.cwd);
   const storage = [cfg.stateDir, cfg.scratchDir, cfg.recordsDir, cfg.trustStorePath ?? join(cfg.stateDir, 'trust-store.json')];
   const invalidPath = storage.find(path => !isPathOutsideCheckout(path, repoRoot));
   if (invalidPath) {
@@ -326,7 +344,7 @@ export function attachDshModulator(ctx, options = {}) {
     ...(options.packsDir ? { packsDir: options.packsDir } : {}),
     repoPath: repoRoot,
     stacks: cfg.stacks,
-    opinions: parseCommaList(pickEnv(env, 'DSH_MODULATOR_OPINIONS', 'MODULATOR_OPINIONS')),
+    opinions: settings.opinions,
     detectStacks: cfg.stacks === null &&
       !options.extraPacks?.some?.((item) => (item?.pack ?? item)?.layer === 'stack'),
     ...(options.includeUniversal !== undefined ? { includeUniversal: options.includeUniversal } : {}),
@@ -335,43 +353,7 @@ export function attachDshModulator(ctx, options = {}) {
     includeFailedTeamPacks: true,
   });
 
-  const effectiveMode =
-    cfg.explicitMode ??
-    parseMode(discovered.config?.mode, null) ??
-    'active';
-
-  // If `.modulator/config.json` itself sets mode=off and env/options did not override, honor off.
-  if (effectiveMode === 'off') {
-    return {
-      ok: true,
-      active: false,
-      mode: 'off',
-      role: cfg.role,
-      config: cfg,
-      capabilities: buildDshAdapterCapabilities(),
-      adapter: null,
-      engine: null,
-      recordStore: null,
-      resolution: null,
-      warnings: [],
-      errors: [],
-      issues: [],
-      dispose() {},
-    };
-  }
-
-  const mergedDisabledRules = [
-    ...new Set([
-      ...(Array.isArray(discovered.config?.disabled_rules) ? discovered.config.disabled_rules : []),
-      ...cfg.disabledRules,
-    ]),
-  ];
-  const disabledRulesSource =
-    cfg.disabledRules.length > 0
-      ? 'DSH_MODULATOR_DISABLE_RULES'
-      : discovered.config_path
-        ? '.modulator/config.json'
-        : 'config';
+  const { disabledRules, disabledRulesSource } = settings;
 
   const probeCaps = buildDshAdapterCapabilities(options.capabilities ? { capabilities: options.capabilities } : {});
   const packInputs = [
@@ -385,7 +367,7 @@ export function attachDshModulator(ctx, options = {}) {
     trustStore,
     repoPath: repoRoot,
     interactive: false,
-    disabledRules: mergedDisabledRules,
+    disabledRules,
     disabledRulesSource,
     builtInRules: DSH_BUILT_IN_RULES,
     repoBudgets: discovered.config?.budgets ?? null,
@@ -474,7 +456,7 @@ export function attachDshModulator(ctx, options = {}) {
     modelProfiles: loadModelProfiles('dsh', repoRoot, registry, env),
     packs: [...basePackOpts.packs, ...extraLoadedPacks],
     approvedTeamDigests: [...new Set([...basePackOpts.approvedTeamDigests, ...extraApprovedDigests])],
-    disabledRules: [...mergedDisabledRules, ...resolution.builtInRules],
+    disabledRules: [...disabledRules, ...resolution.builtInRules],
     registry,
     capabilities: adapter.getCapabilities(),
     mode: effectiveMode,
@@ -500,6 +482,7 @@ export function attachDshModulator(ctx, options = {}) {
   const maxElapsedMs = adapter.getCapabilities().budgets?.parent_task_limits?.max_elapsed_ms ?? null;
   const reviewsBuilds = cfg.role === 'build' && cfg.reviewDepth === 0 && effectiveMode === 'active';
   const { spec, error: specError } = reviewsBuilds ? readSpec(cfg.cwd, cfg.specPath) : {};
+  for (const warning of settings.warnings) warnUser(`${warning}.`);
   if (specError) warnUser(`Reviews work without the spec ${cfg.specPath}: ${specError}.`);
   let witnessModels = null; // Read by `getWitnessModels`.
   if (reviewsBuilds && cfg.witness) getWitnessModels(); // Report an unusable setting before the work starts.
@@ -664,6 +647,7 @@ export function attachDshModulator(ctx, options = {}) {
     const observations = captureObservationsForEvent({
       cwd: st.cwd,
       eventType: 'start',
+      disabledRules,
       ...st.stackSession.contexts(),
       role: st.role,
       elapsedMs: elapsedMs(st),
@@ -725,7 +709,10 @@ export function attachDshModulator(ctx, options = {}) {
     const profile = ctx.get?.('profileContext');
     // A stand-in for the host, as in tests and `npm run rehearse`, must not start a paid review.
     if (!cfg.bin && !profile) throw new Error('the plugin does not run in dsh, and DSH_MODULATOR_BIN is not set');
-    return { bin: cfg.bin ?? 'dsh', env, overlays: profile?.overlayPaths ?? [], stateDir: cfg.stateDir, dshHome: profile?.home };
+    return {
+      bin: cfg.bin ?? 'dsh', env: { ...env, ...(disabledRules.length ? { DSH_MODULATOR_DISABLE_RULES: disabledRules.join(',') } : {}) },
+      overlays: profile?.overlayPaths ?? [], stateDir: cfg.stateDir, dshHome: profile?.home,
+    };
   }
 
   /**
@@ -867,14 +854,7 @@ export function attachDshModulator(ctx, options = {}) {
   /** The models that look for counterexamples to a finished build, or an empty list. */
   function getWitnessModels() {
     if (witnessModels) return witnessModels;
-    let setting = cfg.witness;
-    // A stand-in for the host, as in `npm run rehearse`, must not act on the user's own configuration.
-    if (setting === null && (cfg.bin || ctx.get?.('profileContext'))) {
-      const { config, warnings } = loadUserConfig({ checkout: repoRoot, env });
-      for (const warning of warnings) warnUser(`${warning}.`);
-      setting = config.witness_models?.join(',') ?? null;
-    }
-    const models = setting ? parseWitnessModels(setting) : [];
+    const models = cfg.witness ? parseWitnessModels(cfg.witness) : [];
     if (!models) warnUser('The witness check is off, because its setting is not one or two provider/model[:thinking] or self names separated by a comma.');
     const validHost = ['dsh', 'pi'].includes(cfg.witnessHost);
     if (models?.length && !validHost) warnUser(`The witness check is off, because its host must be dsh or pi, not "${oneLine(cfg.witnessHost, 100)}".`);

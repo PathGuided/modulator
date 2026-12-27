@@ -74,6 +74,27 @@ describe('the build command in the hooks', () => {
     assert.equal(execFileSync('git', ['diff', '--name-only', 'HEAD'], { cwd: copy.workspacePath, encoding: 'utf8' }), 'app.py\n');
   });
 
+  it('keeps baseline file deletions when the build replaces files or directories with omitted links', { skip: process.platform === 'win32' }, (t) => {
+    const { repo, outer } = createSession(t);
+    const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+    const file = join(repo, 'local-file');
+    const dir = join(repo, 'local-dir');
+    mkdirSync(dir);
+    writeFileSync(file, 'previous file');
+    writeFileSync(join(dir, 'nested.txt'), 'previous directory member');
+    const store = join(outer, 'baseline');
+    const baseline = { repo: store, ...captureBuildBaseline(repo, git('rev-parse', 'HEAD'), store) };
+    rmSync(file);
+    rmSync(dir, { recursive: true });
+    symlinkSync('missing', file);
+    symlinkSync(outer, dir);
+    const copy = createIsolatedWorkspace({ cwd: repo, scratchDir: join(outer, 'scratch'), baseline });
+    t.after(copy.cleanup);
+    assert.deepEqual(copy.omittedLinks.sort(), ['local-dir', 'local-file']);
+    assert.equal(execFileSync('git', ['diff', '--name-status', 'HEAD'], { cwd: copy.workspacePath, encoding: 'utf8' }),
+      'D\tlocal-dir/nested.txt\nD\tlocal-file\n');
+  });
+
   it('holds a finish until the check passes, without any role setting', async (t) => {
     const session = createSession(t);
     await session.start();

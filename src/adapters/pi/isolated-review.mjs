@@ -172,10 +172,17 @@ export function createIsolatedWorkspace({
         // Keep the final files and compare them with the dirty tree captured at build start.
         run(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', baseline.repo, baseline.commit], { env });
         run(workspace, ['reset', '--mixed', baseline.commit], { env });
-        if (omittedLinks.length) {
-          // The copy leaves these links out, so its base must not have them. They would look deleted.
-          run(workspace, ['rm', '--cached', '--quiet', '--ignore-unmatch', '--pathspec-from-file=-', '--pathspec-file-nul'], {
-            env: { ...env, GIT_LITERAL_PATHSPECS: '1' }, input: omittedLinks.join('\0'),
+        const omitted = new Set(omittedLinks);
+        const baselineLinks = omitted.size
+          ? run(workspace, ['ls-files', '--stage', '-z'], { env }).split('\0')
+            .filter(entry => entry.startsWith('120000 '))
+            .map(entry => entry.slice(entry.indexOf('\t') + 1))
+            .filter(path => omitted.has(path))
+          : [];
+        if (baselineLinks.length) {
+          // Remove only omitted symlinks. A file or directory replaced by one is a real deletion.
+          run(workspace, ['update-index', '--force-remove', '-z', '--stdin'], {
+            env, input: baselineLinks.join('\0') + '\0',
           });
           const tree = run(workspace, ['write-tree'], { env }).trim();
           const commit = run(workspace, ['-c', 'user.name=Modulator', '-c', 'user.email=modulator@localhost',

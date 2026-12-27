@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Claude Code and Codex show one short line in the chat each time Modulator acts, for example when it holds a finish and when the checks pass. The model never receives these lines. `MODULATOR_NOTICES=off` hides them. When Modulator runs as a plugin, its build command turns the finish checks on for that session.
+- `modulator config` shows, changes and checks your own config: `path`, `show`, `init`, `set`, `unset` and `validate`. `set` checks a value before it writes and suggests the right name for a typo.
+- `modulator init --stack` writes a list of stacks, `--opinions` saves style preferences with `--write-user-config`, and `--shell` chooses the shell of the printed commands. On Windows, `init` prints PowerShell commands and finds programs by `PATHEXT`.
+- `modulator init` no longer writes `.modulator/config.json` unless you pass `--stack`, `--mode`, `--write-repo-config` or `--force`. It used to write the detected stacks, which turned detection off for languages added later. It names the stacks that an existing list leaves out.
+- Every host now reads `mode`, `opinions` and `disabled_rules` from the user config, not only Pi. Claude Code, Codex and dsh also use its `review_model` and `second_look_model` in build sessions, and those checks are billed. Set `MODULATOR_REVIEW_MODEL=` or `MODULATOR_SECOND_LOOK=` (empty) to turn one off for a session. `modulator-harness` reads the config only with `--use-user-config`.
+- Each built-in guard has an ID that `disabled_rules` accepts, such as `http-route-guard`. `modulator explain` lists the guards, the settings in use and where each setting comes from.
+- `MODULATOR_DISABLE_RULES` and a host's own variable, such as `PI_MODULATOR_DISABLE_RULES`, now add up. Before, the host's variable replaced the shared one, so an empty value turned its rules on again.
+- Stack detection looks four folders down instead of three, and also finds nested projects in a folder without Git, up to three folders down.
 - The user config accepts `opinions`, `disabled_rules` and `mode` beside the model settings, and is in `%APPDATA%\modulator` on Windows. `.modulator/config.json` accepts `extra_stacks`, which adds stack packs without turning detection off.
 - Strix adapter (`src/adapters/strix/`): a launcher that adds reminders, refused calls and held finishes to Strix scans of a local folder. `modulator init`, `explain` and `rule validate` accept `strix` (`docs/adapters/strix-adapter.md`).
 - Cline adapter (`src/adapters/cline/`): a plugin for the Cline CLI with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `cline` (`docs/adapters/cline-adapter.md`).

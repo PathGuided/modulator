@@ -46,7 +46,7 @@ import {
 import { citesSource, describeFinding, findingsToAnswer, quotesRequirement, REVIEW_OPT_OUT_REASON, withoutFindingDetails } from './isolated-review.mjs';
 import { reviewFinishFields } from './spawn-review.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
-import { resolveFamilyPolicy } from '../../config/family-policy.mjs';
+import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
@@ -77,6 +77,23 @@ import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
 import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
+
+const MAX_GUARD_NOTES = 4; // In a session, for each guard.
+/** Built-in guards that compare the text before and after an edit, in the order of their notes. */
+const EDIT_GUARDS = Object.entries({
+  'exception-contract-guard': buildExceptionContractNote,
+  'json-wire-guard': buildJsonWireBoundaryNote,
+  'http-route-guard': buildHttpRouteContractNote,
+  'pubsub-contract-guard': buildPubSubContractNote,
+  'retry-idempotency-guard': buildRetrySideEffectNote,
+  'schema-query-guard': buildSchemaQueryCouplingNote,
+  'acquire-release-guard': (cwd, path, _, next) => buildAcquireReleaseExitNote(cwd, path, next),
+  'dimensional-guard': buildDimensionalSeamNote,
+  'hoare-shared-guard': (cwd, path, _, next) => buildHoareSharedMutableNote(cwd, path, next),
+  'sink-taint-guard': buildCrossFileSinkTaintNote,
+  'gray-async-toctou-guard': buildGrayAsyncToctouNote,
+});
+const NOT_AFTER_WRITE = new Set(['exception-contract-guard', 'json-wire-guard']);
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -469,6 +486,7 @@ export function createPiHookController({
   secondLookRunner = null, // Asks another model once where a reviewed build may still be wrong.
   // Runs executable checks by other models: { models, replacesReview, search(params), replay(found, params) }.
   witness = null,
+  disabledRules = [], // Also turns off built-in guards, see `config/builtin-guards.mjs`.
   onReviewSkipped = (message) => process.stderr.write(`modulator: ${message}\n`),
   onWarning = onReviewSkipped,
 } = {}) {
@@ -552,71 +570,9 @@ export function createPiHookController({
   // $0-LLM partial-read state coherence radar state (universal in active build mode).
   const readDirectory = new Map();
   const storedReads = new Map();
-  const unreadCoherenceKeysSeen = new Set();
-  let unreadCoherenceDeliveries = 0;
 
-  // $0-LLM Cardelli Node ESM linker fact slice state (universal in active build mode).
-  const esmLinkerKeysSeen = new Set();
-  let esmLinkerDeliveries = 0;
-
-  // $0-LLM Dolstra generated-artifact provenance guard state (universal in active build mode).
-  const codegenProvenanceKeysSeen = new Set();
-  let codegenProvenanceDeliveries = 0;
-
-  // $0-LLM Khanna-Pierce Stage-1 Git conflict slicer state (universal in active build mode).
-  const diff3ConflictKeysSeen = new Set();
-  let diff3ConflictDeliveries = 0;
-
-  // $0-LLM Popper/Mayo non-vacuous & unmasked test verification guard state (universal in active build mode).
-  const nonVacuousKeysSeen = new Set();
-  let nonVacuousDeliveries = 0;
-
-  // $0-LLM Goodenough exception-contract post-edit guard state (universal in active build mode).
-  const exceptionGuardKeysSeen = new Set();
-  let exceptionGuardDeliveries = 0;
-
-  // $0-LLM Furnas fisheye outline deduplication state (once per file rev in active build mode).
-  const fisheyeOutlinesSeen = new Set();
-
-  // $0-LLM Herlihy-Liskov JSON wire-boundary guard state (universal in active build mode).
-  const jsonWireKeysSeen = new Set();
-  let jsonWireDeliveries = 0;
-
-  // $0-LLM Fielding HTTP route-to-consumer contract guard state (universal in active build mode).
-  const httpRouteKeysSeen = new Set();
-  let httpRouteDeliveries = 0;
-
-  // $0-LLM Eugster pub/sub event-contract guard state (universal in active build mode).
-  const pubsubKeysSeen = new Set();
-  let pubsubDeliveries = 0;
-
-  // $0-LLM Helland retry side-effect amplification guard state (universal in active build mode).
-  const retryGuardKeysSeen = new Set();
-  let retryGuardDeliveries = 0;
-
-  // $0-LLM Codd SQL schema-query coupling guard state (universal in active build mode).
-  const schemaQueryKeysSeen = new Set();
-  let schemaQueryDeliveries = 0;
-
-  // $0-LLM Dijkstra acquire-release exit-symmetry guard state (universal in active build mode).
-  const acquireReleaseKeysSeen = new Set();
-  let acquireReleaseDeliveries = 0;
-
-  // $0-LLM Bridgman dimensional unit-seam guard state (universal in active build mode).
-  const dimensionalKeysSeen = new Set();
-  let dimensionalDeliveries = 0;
-
-  // $0-LLM Hoare shared-mutable-export representation-exposure guard state (family-policy gated).
-  const hoareSharedKeysSeen = new Set();
-  let hoareSharedDeliveries = 0;
-
-  // $0-LLM Denning cross-file source-to-sink taint guard state (universal in active build mode).
-  const sinkTaintKeysSeen = new Set();
-  let sinkTaintDeliveries = 0;
-
-  // $0-LLM Gray async TOCTOU / lost-update guard state (family-policy gated).
-  const grayToctouKeysSeen = new Set();
-  let grayToctouDeliveries = 0;
+  const fisheyeOutlinesSeen = new Set(); // Once per file revision.
+  const guardKeysSeen = new Map(); // What each built-in guard already reported.
 
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
@@ -624,6 +580,18 @@ export function createPiHookController({
   const rothermelLastCheckedContent = new Map();
   const rothermelVerifiedTests = new Set();
   let rothermelRefusals = 0;
+
+  const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
+
+  /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
+  function addGuardNote(notes, id, build) {
+    const seen = guardKeysSeen.get(id) ?? new Set();
+    if (seen.size >= MAX_GUARD_NOTES || !guardOn(id)) return;
+    const hit = build();
+    if (!hit || seen.has(hit.key)) return;
+    guardKeysSeen.set(id, seen.add(hit.key));
+    notes.push(hit.text);
+  }
 
   function stopCapture(error) {
     eventSink = null;
@@ -923,39 +891,8 @@ export function createPiHookController({
     lastTabuTurn = -10;
     readDirectory.clear();
     storedReads.clear();
-    unreadCoherenceKeysSeen.clear();
-    unreadCoherenceDeliveries = 0;
-    esmLinkerKeysSeen.clear();
-    esmLinkerDeliveries = 0;
-    codegenProvenanceKeysSeen.clear();
-    codegenProvenanceDeliveries = 0;
-    diff3ConflictKeysSeen.clear();
-    diff3ConflictDeliveries = 0;
-    nonVacuousKeysSeen.clear();
-    nonVacuousDeliveries = 0;
-    exceptionGuardKeysSeen.clear();
-    exceptionGuardDeliveries = 0;
     fisheyeOutlinesSeen.clear();
-    jsonWireKeysSeen.clear();
-    jsonWireDeliveries = 0;
-    httpRouteKeysSeen.clear();
-    httpRouteDeliveries = 0;
-    pubsubKeysSeen.clear();
-    pubsubDeliveries = 0;
-    retryGuardKeysSeen.clear();
-    retryGuardDeliveries = 0;
-    schemaQueryKeysSeen.clear();
-    schemaQueryDeliveries = 0;
-    acquireReleaseKeysSeen.clear();
-    acquireReleaseDeliveries = 0;
-    dimensionalKeysSeen.clear();
-    dimensionalDeliveries = 0;
-    hoareSharedKeysSeen.clear();
-    hoareSharedDeliveries = 0;
-    sinkTaintKeysSeen.clear();
-    sinkTaintDeliveries = 0;
-    grayToctouKeysSeen.clear();
-    grayToctouDeliveries = 0;
+    guardKeysSeen.clear();
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
@@ -1004,6 +941,7 @@ export function createPiHookController({
     const observations = captureObservationsForEvent({
       cwd: sessionCwd,
       eventType: 'start',
+      disabledRules,
       role,
       elapsedMs: elapsedMs(),
       maxElapsedMs,
@@ -1362,22 +1300,12 @@ export function createPiHookController({
     const readable = readableCommand(hostTool, rawCommand);
     const commandVal = readable ?? rawCommand;
 
-    const unreadCoherenceEnabled = process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0';
-    const codegenProvenanceEnabled = process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0';
-    const exceptionGuardEnabled = process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0';
-    const jsonWireEnabled = process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0';
-    const httpRouteEnabled = process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0';
-    const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
-    const retryGuardEnabled = process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0';
-    const schemaQueryEnabled = process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0';
-    const dimensionalEnabled = process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0';
-    const sinkTaintEnabled = process.env.PI_MODULATOR_SINK_TAINT_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled || dimensionalEnabled || sinkTaintEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
-      Boolean(pathVal)
+      Boolean(pathVal) &&
+      ['unread-coherence', 'codegen-provenance', ...EDIT_GUARDS.map(([id]) => id)].some(guardOn)
         ? readBoundedCheckoutText(sessionCwd, pathVal)
         : null;
 
@@ -1451,7 +1379,7 @@ export function createPiHookController({
     }
 
     if (
-      process.env.PI_MODULATOR_FISHEYE_READ !== '0' &&
+      guardOn('fisheye-read') &&
       role === 'build' &&
       currentMode === 'active' &&
       toolName === 'read' &&
@@ -1617,7 +1545,7 @@ export function createPiHookController({
       currentMode === 'active' &&
       !cancelled &&
       !timedOut &&
-      resolveFamilyPolicy(model).settings.stuck_repair_tabu_ledger === true
+      guardOn('stuck-repair-tabu-ledger')
     ) {
       if ((toolName === 'edit' || toolName === 'write') && !isError && pathVal) {
         editedFilesSinceLastVerify.add(pathVal);
@@ -1679,7 +1607,6 @@ export function createPiHookController({
     }
 
     if (
-      process.env.PI_MODULATOR_UNREAD_COHERENCE !== '0' &&
       role === 'build' &&
       currentMode === 'active' &&
       !cancelled &&
@@ -1693,269 +1620,71 @@ export function createPiHookController({
           cwd: sessionCwd, path: pathVal, startLine, limit: inputObj.limit, rawText,
           truncation: event.details?.truncation, result: deliveryCtx.toolResult,
         });
-        if (returnedLines > 0) {
-          if (process.env.PI_MODULATOR_FISHEYE_READ !== '0') {
-            const outline = buildFisheyeOutlineNote(
-              sessionCwd,
-              pathVal,
-              startLine,
-              startLine + returnedLines - 1,
-              fisheyeOutlinesSeen,
-            );
-            if (outline) allNotes.push(outline);
-          }
+        if (returnedLines > 0 && guardOn('fisheye-read')) {
+          const outline = buildFisheyeOutlineNote(
+            sessionCwd,
+            pathVal,
+            startLine,
+            startLine + returnedLines - 1,
+            fisheyeOutlinesSeen,
+          );
+          if (outline) allNotes.push(outline);
         }
-        if (
-          process.env.PI_MODULATOR_DIFF3_CONFLICT !== '0' &&
-          rawText &&
-          diff3ConflictDeliveries < 4
-        ) {
-          const diff3Hit = buildStage1ConflictNote(sessionCwd, pathVal, rawText);
-          if (diff3Hit && !diff3ConflictKeysSeen.has(diff3Hit.key)) {
-            diff3ConflictKeysSeen.add(diff3Hit.key);
-            diff3ConflictDeliveries += 1;
-            allNotes.push(diff3Hit.text);
-          }
-        }
-      } else if (toolName === 'edit' && tracked?.prevEditContent != null) {
+        if (rawText) addGuardNote(allNotes, 'diff3-conflict', () => buildStage1ConflictNote(sessionCwd, pathVal, rawText));
+      } else if ((toolName === 'edit' || toolName === 'write') && tracked?.prevEditContent != null) {
+        const before = tracked.prevEditContent;
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
         if (nextText != null) {
-          adjustReadWindowsAfterEdit(readDirectory, pathVal, tracked.prevEditContent, nextText);
-          if (unreadCoherenceDeliveries < 4) {
-            const hit = buildUnreadCoherenceNote(pathVal, tracked.prevEditContent, nextText, readDirectory);
-            if (hit && !unreadCoherenceKeysSeen.has(hit.key)) {
-              unreadCoherenceKeysSeen.add(hit.key);
-              unreadCoherenceDeliveries += 1;
-              allNotes.push(hit.text);
-            }
+          if (toolName === 'edit') {
+            adjustReadWindowsAfterEdit(readDirectory, pathVal, before, nextText);
+            addGuardNote(allNotes, 'unread-coherence', () => buildUnreadCoherenceNote(pathVal, before, nextText, readDirectory));
           }
-          if (process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0' && exceptionGuardDeliveries < 4) {
-            const exHit = buildExceptionContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (exHit && !exceptionGuardKeysSeen.has(exHit.key)) {
-              exceptionGuardKeysSeen.add(exHit.key);
-              exceptionGuardDeliveries += 1;
-              allNotes.push(exHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0' && jsonWireDeliveries < 4) {
-            const wireHit = buildJsonWireBoundaryNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (wireHit && !jsonWireKeysSeen.has(wireHit.key)) {
-              jsonWireKeysSeen.add(wireHit.key);
-              jsonWireDeliveries += 1;
-              allNotes.push(wireHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
-            const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
-              httpRouteKeysSeen.add(routeHit.key);
-              httpRouteDeliveries += 1;
-              allNotes.push(routeHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0' && pubsubDeliveries < 4) {
-            const pubHit = buildPubSubContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (pubHit && !pubsubKeysSeen.has(pubHit.key)) {
-              pubsubKeysSeen.add(pubHit.key);
-              pubsubDeliveries += 1;
-              allNotes.push(pubHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0' && retryGuardDeliveries < 4) {
-            const retryHit = buildRetrySideEffectNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (retryHit && !retryGuardKeysSeen.has(retryHit.key)) {
-              retryGuardKeysSeen.add(retryHit.key);
-              retryGuardDeliveries += 1;
-              allNotes.push(retryHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0' && schemaQueryDeliveries < 4) {
-            const schemaHit = buildSchemaQueryCouplingNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (schemaHit && !schemaQueryKeysSeen.has(schemaHit.key)) {
-              schemaQueryKeysSeen.add(schemaHit.key);
-              schemaQueryDeliveries += 1;
-              allNotes.push(schemaHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
-            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
-            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
-              acquireReleaseKeysSeen.add(arHit.key);
-              acquireReleaseDeliveries += 1;
-              allNotes.push(arHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0' && dimensionalDeliveries < 4) {
-            const dimHit = buildDimensionalSeamNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (dimHit && !dimensionalKeysSeen.has(dimHit.key)) {
-              dimensionalKeysSeen.add(dimHit.key);
-              dimensionalDeliveries += 1;
-              allNotes.push(dimHit.text);
-            }
-          }
-          if (resolveFamilyPolicy(model).settings.hoare_shared_mutable_guard === true && hoareSharedDeliveries < 4) {
-            const hoareHit = buildHoareSharedMutableNote(sessionCwd, pathVal, nextText);
-            if (hoareHit && !hoareSharedKeysSeen.has(hoareHit.key)) {
-              hoareSharedKeysSeen.add(hoareHit.key);
-              hoareSharedDeliveries += 1;
-              allNotes.push(hoareHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_SINK_TAINT_GUARD !== '0' && sinkTaintDeliveries < 4) {
-            const taintHit = buildCrossFileSinkTaintNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (taintHit && !sinkTaintKeysSeen.has(taintHit.key)) {
-              sinkTaintKeysSeen.add(taintHit.key);
-              sinkTaintDeliveries += 1;
-              allNotes.push(taintHit.text);
-            }
-          }
-          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
-            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
-              grayToctouKeysSeen.add(toctouHit.key);
-              grayToctouDeliveries += 1;
-              allNotes.push(toctouHit.text);
-            }
-          }
-        }
-      } else if (toolName === 'write' && tracked?.prevEditContent != null) {
-        const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
-        if (nextText != null) {
-          if (process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
-            const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
-              httpRouteKeysSeen.add(routeHit.key);
-              httpRouteDeliveries += 1;
-              allNotes.push(routeHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0' && pubsubDeliveries < 4) {
-            const pubHit = buildPubSubContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (pubHit && !pubsubKeysSeen.has(pubHit.key)) {
-              pubsubKeysSeen.add(pubHit.key);
-              pubsubDeliveries += 1;
-              allNotes.push(pubHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0' && retryGuardDeliveries < 4) {
-            const retryHit = buildRetrySideEffectNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (retryHit && !retryGuardKeysSeen.has(retryHit.key)) {
-              retryGuardKeysSeen.add(retryHit.key);
-              retryGuardDeliveries += 1;
-              allNotes.push(retryHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0' && schemaQueryDeliveries < 4) {
-            const schemaHit = buildSchemaQueryCouplingNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (schemaHit && !schemaQueryKeysSeen.has(schemaHit.key)) {
-              schemaQueryKeysSeen.add(schemaHit.key);
-              schemaQueryDeliveries += 1;
-              allNotes.push(schemaHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
-            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
-            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
-              acquireReleaseKeysSeen.add(arHit.key);
-              acquireReleaseDeliveries += 1;
-              allNotes.push(arHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0' && dimensionalDeliveries < 4) {
-            const dimHit = buildDimensionalSeamNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (dimHit && !dimensionalKeysSeen.has(dimHit.key)) {
-              dimensionalKeysSeen.add(dimHit.key);
-              dimensionalDeliveries += 1;
-              allNotes.push(dimHit.text);
-            }
-          }
-          if (resolveFamilyPolicy(model).settings.hoare_shared_mutable_guard === true && hoareSharedDeliveries < 4) {
-            const hoareHit = buildHoareSharedMutableNote(sessionCwd, pathVal, nextText);
-            if (hoareHit && !hoareSharedKeysSeen.has(hoareHit.key)) {
-              hoareSharedKeysSeen.add(hoareHit.key);
-              hoareSharedDeliveries += 1;
-              allNotes.push(hoareHit.text);
-            }
-          }
-          if (process.env.PI_MODULATOR_SINK_TAINT_GUARD !== '0' && sinkTaintDeliveries < 4) {
-            const taintHit = buildCrossFileSinkTaintNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (taintHit && !sinkTaintKeysSeen.has(taintHit.key)) {
-              sinkTaintKeysSeen.add(taintHit.key);
-              sinkTaintDeliveries += 1;
-              allNotes.push(taintHit.text);
-            }
-          }
-          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
-            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
-              grayToctouKeysSeen.add(toctouHit.key);
-              grayToctouDeliveries += 1;
-              allNotes.push(toctouHit.text);
-            }
+          for (const [id, build] of EDIT_GUARDS) {
+            if (toolName === 'write' && NOT_AFTER_WRITE.has(id)) continue;
+            addGuardNote(allNotes, id, () => build(sessionCwd, pathVal, before, nextText));
           }
         }
       }
     }
 
     if (
-      process.env.PI_MODULATOR_ESM_LINKER_FACTS !== '0' &&
       role === 'build' &&
       currentMode === 'active' &&
       SHELL_TOOLS.has(toolName) &&
       isError &&
       !cancelled &&
       !timedOut &&
-      rawText &&
-      esmLinkerDeliveries < 4
+      rawText
     ) {
-      const esmHit = buildEsmLinkerFactsNote(sessionCwd, rawText);
-      if (esmHit && !esmLinkerKeysSeen.has(esmHit.key)) {
-        esmLinkerKeysSeen.add(esmHit.key);
-        esmLinkerDeliveries += 1;
-        allNotes.push(esmHit.text);
-      }
+      addGuardNote(allNotes, 'esm-linker-facts', () => buildEsmLinkerFactsNote(sessionCwd, rawText));
     }
 
     if (
-      process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0' &&
       role === 'build' &&
       currentMode === 'active' &&
       !cancelled &&
       !timedOut &&
       !isError &&
       (toolName === 'edit' || toolName === 'write') &&
-      pathVal &&
-      codegenProvenanceDeliveries < 4
+      pathVal
     ) {
-      const provHit = resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null);
-      if (provHit && !codegenProvenanceKeysSeen.has(provHit.key)) {
-        codegenProvenanceKeysSeen.add(provHit.key);
-        codegenProvenanceDeliveries += 1;
-        allNotes.push(provHit.text);
-      }
+      addGuardNote(allNotes, 'codegen-provenance', () => resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null));
     }
 
     if (
-      process.env.PI_MODULATOR_NONVACUOUS_TEST_GUARD !== '0' &&
       role === 'build' &&
       currentMode === 'active' &&
       SHELL_TOOLS.has(toolName) &&
       !isError &&
       !cancelled &&
       !timedOut &&
-      commandVal &&
-      nonVacuousDeliveries < 4
+      commandVal
     ) {
-      const nvHit = buildNonVacuousTestNote(commandVal, rawText);
-      if (nvHit && !nonVacuousKeysSeen.has(nvHit.key)) {
-        nonVacuousKeysSeen.add(nvHit.key);
-        nonVacuousDeliveries += 1;
-        allNotes.push(nvHit.text);
-      }
+      addGuardNote(allNotes, 'nonvacuous-test-guard', () => buildNonVacuousTestNote(commandVal, rawText));
     }
 
     if (
-      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      guardOn('rothermel-verify') &&
       role === 'build' &&
       currentMode === 'active' &&
       !cancelled &&
@@ -2101,7 +1830,7 @@ export function createPiHookController({
     // attempt only, while still evaluating the ordinary finish gates first.
     let rothermelReason;
     if (
-      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      guardOn('rothermel-verify') &&
       role === 'build' &&
       currentMode === 'active' &&
       finishKind !== 'review_verdict' &&
@@ -2200,7 +1929,7 @@ export function createPiHookController({
     if (deliveryCtx.finishRefusal?.refused) {
       let refusalReason = deliveryCtx.finishRefusal.reason;
       if (
-        process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER !== '0' &&
+        guardOn('trace-test-flaw-slicer') &&
         role === 'review' &&
         currentMode === 'active' &&
         Array.isArray(deliveryCtx.finishRefusal.ruleIds) &&
@@ -2299,7 +2028,7 @@ export function createPiHookController({
         updateUiStatus(ctx);
         let verdictRefusalReason = verdictCtx.finishRefusal?.reason;
         if (
-          process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER !== '0' &&
+          guardOn('trace-test-flaw-slicer') &&
           currentMode === 'active' &&
           Array.isArray(verdictCtx.finishRefusal?.ruleIds) &&
           verdictCtx.finishRefusal.ruleIds.includes('trace-test-flaw')

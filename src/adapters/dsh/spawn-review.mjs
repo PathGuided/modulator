@@ -10,7 +10,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { clipText, createIsolatedWorkspace } from '../pi/isolated-review.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
-import { parseModelJson, parseReviewVerdict, THINKING_PREFIX } from '../pi/spawn-review.mjs';
+import { parseModelJson, parseReviewVerdict, splitThinking, THINKING_PREFIX } from '../pi/spawn-review.mjs';
 import { editableCopyPaths } from '../pi/witness.mjs';
 
 export const DSH_REVIEW_TIMEOUT_MS = 15 * 60_000;
@@ -32,10 +32,11 @@ export const REVIEW_AUDIT_GUIDE = [
 
 /** Split `provider/model`. A model without a provider uses the provider of the build. */
 export function parseDshModel(value, builder = null) {
-  const text = String(value ?? '').trim();
+  const { model: text, thinking } = splitThinking(String(value ?? '').trim());
+  const effort = thinking ? { reasoningEffort: thinking } : {};
   const slash = text.indexOf('/');
-  if (slash > 0 && slash < text.length - 1) return { provider: text.slice(0, slash), model: text.slice(slash + 1) };
-  return text && builder?.provider ? { provider: builder.provider, model: text } : null;
+  if (slash > 0 && slash < text.length - 1) return { provider: text.slice(0, slash), model: text.slice(slash + 1), ...effort };
+  return text && builder?.provider ? { provider: builder.provider, model: text, ...effort } : null;
 }
 
 /** What the user asked for: the attached spec and the user's own messages. */

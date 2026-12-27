@@ -29,12 +29,11 @@ function noteQueue(conversationId, env) {
       try { names = readdirSync(dir).filter((name) => name.startsWith(prefix)).sort(); } catch { /* No session yet. */ }
       if (!names.length || typeof cwd !== 'string' || !isAbsolute(cwd)) return [];
       // Notes can outlive a change of mode. Leave them queued until the conversation is active.
-      const [{ resolveHookConfig }, { AGY_HOST }, { checkoutRoot }, { loadRepoConfig }] = await Promise.all([
-        import('../claude-code/hook.mjs'), import('./index.mjs'), import('../pi/observations.mjs'), import('../../packs/loader.mjs'),
+      const [{ resolveSessionConfig }, { checkoutRoot }] = await Promise.all([
+        import('../../config/resolve-config.mjs'), import('../pi/observations.mjs'),
       ]);
-      const { mode } = resolveHookConfig(env, AGY_HOST);
-      const effectiveMode = mode ?? loadRepoConfig(checkoutRoot(realpathSync.native(cwd))).config?.mode ?? 'active';
-      if (effectiveMode !== 'active') return [];
+      const { mode } = resolveSessionConfig({ adapterId: 'agy', cwd: checkoutRoot(realpathSync.native(cwd)), env });
+      if (mode !== 'active') return [];
       return names.map((name) => {
         const text = readFileSync(join(dir, name), 'utf8');
         rmSync(join(dir, name), { force: true });

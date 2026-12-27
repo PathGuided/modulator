@@ -464,7 +464,7 @@ PATH="\${PATH#*:}" exec git "$@"
     session.write('.env', 'CLAUDE_MODULATOR_WITNESS=evil/one\nMODULATOR_WITNESS=evil/one\n');
     mkdirSync(join(session.outer, 'xdg/modulator'), { recursive: true });
     writeFileSync(join(session.outer, 'xdg/modulator/config.json'), JSON.stringify({ witness_models: ['mine/one'], review_model: 7 }));
-    assert.equal((await session.begin()).systemMessage, undefined);
+    assert.match((await session.begin()).systemMessage, /^modulator: "review_model" in .* is ignored[^\n]*$/);
     await session.edit(BUGGY);
     assert.match((await session.stop()).reason, /mine\/one/);
     assert.deepEqual(session.launches().map(({ model }) => model), ['mine/one']);

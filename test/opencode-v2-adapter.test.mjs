@@ -59,6 +59,7 @@ async function startPlugin(t, { repo, stateDir }, options = {}, host = {}) {
     delete process.env[name];
     t.after(() => { process.env[name] = value; });
   }
+  process.env.MODULATOR_USER_CONFIG = ''; // Not the developer's own.
   t.mock.method(process.stderr, 'write', () => true);
   return createOpenCode2Host({ directory: repo, options: { stateDir, role: 'build', ...options }, ...host });
 }

@@ -194,7 +194,7 @@ The witness check replaces a `claude`, `codex` or `pi` review for which you set 
 
 ### Choose the models
 
-The first of these that is set applies: `CLAUDE_MODULATOR_WITNESS`, `MODULATOR_WITNESS`, `witness_models` in `~/.config/modulator/config.json`. That file takes only `provider/model` names, or `self` for the session's own model. [Its other settings](../cli-and-configuration.md#your-own-defaults-for-pi) do not apply to Claude Code. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`.
+The first of these that is set applies: `CLAUDE_MODULATOR_WITNESS`, `MODULATOR_WITNESS`, `witness_models` in `~/.config/modulator/config.json`. That file takes only `provider/model` names, or `self` for the session's own model. The file's `review_model` and `second_look_model` turn on the [review and the second look](#isolated-review-and-second-look) in `build`, unless a `CLAUDE_MODULATOR_*` variable names a reviewer. An `anthropic/` model runs in `claude`, and any other in Pi. A model can end with a thinking level, such as `openai/gpt-5:high`. `xhigh` and `max` are lowered to `high`.
 
 The models cost money and receive your code, so Modulator never reads them from `.modulator/config.json` or `.env`. An unusable setting turns the check off, with a message at the session start.
 

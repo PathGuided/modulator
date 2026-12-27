@@ -57,8 +57,8 @@ npm run demo
 Run `npm link` once in the checkout to get the `modulator` command. Then, in your project:
 
 ```sh
-modulator init --dry-run                           # preview the config
-modulator init                                     # write .modulator/config.json and print start commands
+modulator init                                     # print start commands; no config file needed
+modulator config set opinions minimal-changes      # optional: save a preference for every project
 modulator init --witness auto --write-user-config  # optional: save a witness for builds
 modulator summary                                  # after a session: held finishes, reviews and spend
 ```
@@ -158,7 +158,7 @@ Start with the **witness check**: one or two models try to break a finished `bui
 pi --modulator-role build --modulator-witness provider/model-a,other-provider/model-b
 ```
 
-Set `witness_models` in `~/.config/modulator/config.json` or run `modulator init --witness auto --write-user-config` to enable witness checks for builds in Pi, `dsh`, and Claude Code. With one model family, `init` saves `self`, which uses the build model. Standalone `modulator witness` can reuse saved model names, but if you saved `self`, pass `--model provider/model` or `--model auto`.
+Run `modulator config set witness_models <provider/model>` or `modulator init --witness auto --write-user-config` to enable witness checks for builds in Pi, `dsh`, and Claude Code. With one model family, `init` saves `self`, which uses the build model. Standalone `modulator witness` can reuse saved model names, but if you saved `self`, pass `--model provider/model` or `--model auto`.
 
 You can also choose a separate model for isolated review (`--modulator-review-model`) or add a post-review requirement check (`--modulator-second-look`). See **[per-agent review settings, `self` fallback, cost, and safety](docs/roles-and-reviews.md#review-by-another-model)**.
 
