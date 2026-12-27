@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
+import { rankMissingPathCandidates } from './adapters/missing-path-resolver.mjs';
 
 export const SHELL_PATCH_GUARD_TEXT =
   '[tool-guard] Shell heredoc/script file mutation detected. Do NOT write or patch repository source/test files through bash (cat >, python3 <<, sed -i, perl -i); use the built-in edit({ path, edits: [{ oldText, newText }] }) or write({ path, content }) tool directly for your next change.';
@@ -523,26 +524,36 @@ export function collectCheckoutInventory(checkoutDir) {
   return { allFiles: files, testFiles };
 }
 
-export function selectNearbyCheckoutFiles(allFiles, rawTarget, maxNearby = 30) {
+export function selectNearbyCheckoutFiles(allFiles, rawTarget, maxNearby = 30, checkoutDir = null) {
   if (!Array.isArray(allFiles) || allFiles.length === 0) return [];
   const targetStr = typeof rawTarget === 'string' ? rawTarget.trim().replace(/\\/g, '/') : '';
+  const ranked = rankMissingPathCandidates(allFiles, targetStr, {
+    cwd: checkoutDir,
+    maxResults: maxNearby,
+  });
+  const picked = ranked.map(r => r.file);
+  if (picked.length >= maxNearby) return picked.slice(0, maxNearby);
+
+  const seen = new Set(picked);
   const cleanRel = sanitizeCheckoutRelativePath(targetStr);
   const targetDir = cleanRel ? (dirname(cleanRel) === '.' ? '' : dirname(cleanRel)) : '';
   const topSeg = cleanRel ? cleanRel.split('/')[0] : '';
   const rawBase = targetStr ? targetStr.split('/').filter(Boolean).pop() ?? '' : '';
   const stem = rawBase.replace(/\.(?:test|spec)\.[A-Za-z0-9]+$|\.[A-Za-z0-9]+$/, '').toLowerCase();
 
-  const scored = allFiles.map(file => {
-    let score = 0;
-    const fDir = dirname(file) === '.' ? '' : dirname(file);
-    if (targetDir && fDir === targetDir) score += 100;
-    else if (targetDir && (fDir.startsWith(`${targetDir}/`) || targetDir.startsWith(`${fDir}/`))) score += 60;
-    if (topSeg && file.startsWith(`${topSeg}/`)) score += 30;
-    if (stem && stem.length >= 3 && file.toLowerCase().includes(stem)) score += 40;
-    return { file, score };
-  });
-  scored.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
-  return scored.slice(0, maxNearby).map(s => s.file);
+  const remainder = allFiles
+    .filter(file => !seen.has(file))
+    .map(file => {
+      let score = 0;
+      const fDir = dirname(file) === '.' ? '' : dirname(file);
+      if (targetDir && fDir === targetDir) score += 100;
+      else if (targetDir && (fDir.startsWith(`${targetDir}/`) || targetDir.startsWith(`${fDir}/`))) score += 60;
+      if (topSeg && file.startsWith(`${topSeg}/`)) score += 10;
+      if (stem && stem.length >= 3 && file.toLowerCase().includes(stem)) score += 40;
+      return { file, score };
+    });
+  remainder.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  return [...picked, ...remainder.map(s => s.file)].slice(0, maxNearby);
 }
 
 export function formatMissingPathInventoryGuard({ testFiles = [], nearbyFiles = [] } = {}) {
@@ -641,7 +652,7 @@ export function createHabitGuards({ cwd = null, declaredWrites = [] } = {}) {
       if (!isError || !['read', 'edit', 'bash'].includes(norm) || !ENOENT_RE.test(text)) return null;
       const inv = getInventory(turn);
       const missingPath = extractMissingTargetHint(norm, input, text) || '(unknown path)';
-      const nearby = selectNearbyCheckoutFiles(inv.allFiles, missingPath, 30);
+      const nearby = selectNearbyCheckoutFiles(inv.allFiles, missingPath, 30, cwd);
       return {
         missingPath,
         nearbyFiles: nearby,

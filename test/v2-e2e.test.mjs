@@ -19,7 +19,6 @@ import fs, {
   statSync,
   symlinkSync,
   utimesSync,
-  watch,
   writeFileSync,
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -1795,23 +1794,32 @@ test('review cancellation stops a running child even when it ignores SIGTERM', {
   writeFileSync(executable, `#!/usr/bin/env node
 const fs = require('node:fs');
 process.on('SIGTERM', () => {});
-fs.writeFileSync('pid', String(process.pid));
-fs.renameSync('pid', 'ready');
+fs.writeFileSync('ready', String(process.pid));
+for (const [stopReason, total] of [['error', 0.12], ['toolUse', 0.05]]) {
+  console.log(JSON.stringify({ type: 'message_end', message: {
+    role: 'assistant', stopReason, content: [], usage: { input: 10, output: 1, cost: { total } },
+  } }));
+}
 setTimeout(() => process.exit(1), 4000);
 `, { mode: 0o755 });
   const controller = new AbortController();
-  const watcher = watch(ws.dir, () => {
-    if (existsSync(ready)) controller.abort();
-  });
-  t.after(() => watcher.close());
+  const charges = [];
   const originalPath = process.env.PATH;
   process.env.PATH = ws.outer + delimiter + originalPath;
   try {
     const result = await runPiSubsessionReview({
       workspacePath: ws.dir, projectRoot: ws.dir, stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
       model: 'fixture/model', reviewDepth: 1, signal: controller.signal,
+      onUsage(usage) {
+        charges.push(Math.round(usage.spend_usd * 100));
+        if (charges.length === 1) throw new Error('Observer unavailable');
+        if (charges.length === 2) controller.abort();
+      },
     });
     assert.equal(result.verdict, 'cancelled');
+    assert.deepEqual(charges, [12, 17]);
+    assert.equal(result.usage.input_tokens, 20);
+    assert.equal(Math.round(result.usage.spend_usd * 100), 17);
     const pid = Number(readFileSync(ready, 'utf8'));
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   } finally {
