@@ -1,0 +1,48 @@
+{
+  "id": "multiturn-discovery-vs-synthesis-effort-control",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Control Theory & Dual-Process Cognitive Resource Allocation (Otto Schmitt 1938 Schmitt-Trigger Hysteresis; Pontryagin Bang-Bang Effort Control)",
+  "source": "Otto Schmitt (1938), 'A Thermionic Trigger', Journal of Scientific Instruments 15(1):24-26; Daniel Kahneman (2011), Thinking, Fast and Slow; PathGuided Modulator src/config/family-policy.mjs (#455, #488, #499) & src/harness/session.mjs",
+  "mechanism": "A $0-LLM deterministic host controller inside src/harness/session.mjs + src/config/family-policy.mjs that schedules per-turn reasoning.effort between model-specific { floor, elevated } bounds using only repo-agnostic host telemetry: keeping floor effort (none on HY4.1/DeepSeek V4.1, minimal on Mistral 5 Nano) during initial recon/discovery (distinctSourceReads < 2 with 0 errors) and post-green verified cooldown (hasEdited && lastCheckExitCode === 0 && !dirtySinceGreen), while elevating effort (high on HY4.1, low on DeepSeek V4.1 & Mistral 5 Nano) with a 2-turn Schmitt hold during cross-module synthesis and failing-test repair.",
+  "hypothesis": "On 9-to-10-file multi-turn repository debugging builds (<= 8 tool turns), static-floor-effort fails cross-module invariant synthesis, whereas static-elevated-effort pays reasoning latency and tokens even on pure file-listing/initial-read and post-green finish turns. Schmitt-trigger phase-adaptive effort recovers multi-file synthesis accuracy over static-floor-effort while compressing discovery/cooldown reasoning tokens and latency relative to static-elevated-effort.",
+  "trigger": "Every multi-turn build session in src/harness/session.mjs before each send() API call, reading only host-observable tool telemetry (distinct non-test read_file count, edit_file dirty flag, run_tests exitCode, and tool error flags).",
+  "tasks": [
+    "saas-proration-credit-ledger",
+    "vaccine-coldchain-excursion-tracker",
+    "multi-warehouse-backorder-allocator",
+    "oauth-token-rotation-session-guard",
+    "distributed-rate-quota-circuit-breaker",
+    "payroll-overtime-retro-adjustment-engine",
+    "gitops-canary-rollout-auto-rollback",
+    "marketplace-escrow-dispute-settlement"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 202612271,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider attribution (tencent/hy4.1-flash -> tencent/fp8 'Tencent' {floor:'none', elevated:'high'}; deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference' {floor:'none', elevated:'low'}; mistralai/mistral-5-nano -> mistral/contributor 'Mistral' {floor:'minimal', elevated:'low'}). Multi-turn tool loop (maxTurns=8, temperature=0.2, maxTokens=16384 per turn) with identical system prompt, issue prompt, and 7 workspace tools across all 3 arms.",
+  "arms": {
+    "static-floor-effort": "Static lowest valid build reasoning effort on every turn (none on HY4.1 and DeepSeek V4.1; minimal on Mistral 5 Nano).",
+    "static-elevated-effort": "Active session-wide elevated control: static family-policy build reasoning effort on every turn including discovery and post-green finish turns (high on HY4.1 matching #455; low on DeepSeek V4.1 matching #488 and Mistral 5 Nano matching #499).",
+    "schmitt-phase-adaptive-effort": "$0-LLM Schmitt-trigger host controller: floor effort during initial recon (<2 source reads, 0 errors) and post-green verified cooldown, elevating to family-policy build effort during multi-file synthesis (>=2 source reads, dirty edits, or test/tool failure) with 2-turn Schmitt hold."
+  },
+  "primary": [
+    "static-floor-effort",
+    "schmitt-phase-adaptive-effort"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 60000
+  },
+  "outcome": "Binary multi-file repository pass mark P/F/I/C graded inside a single-realm IIFE-isolated node:vm harness (timeout=1500ms) requiring immutable public test/*.test.js AND hidden multi-module invariant audit tests to pass (audited against 24/24 failing multi-file mutant patches), alongside total session USD cost, reasoning tokens, and wall-clock latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against static-floor-effort (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=60s extra mean latency) AND non-inferior pass count against the static-elevated-effort active control; hold when neutral, ceiling-tied with token/cost savings, or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 8 self-contained 9-to-10-file CommonJS service repositories under an 8-turn budget; very large 100-file monorepos requiring >=10 discovery turns before editing may benefit from a higher minReadsForSynthesis threshold (e.g. first write intent or >=4 reads)."
+}
