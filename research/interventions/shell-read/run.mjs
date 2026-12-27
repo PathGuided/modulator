@@ -76,6 +76,12 @@ function project(cwd, id, kind) {
     if (kind === 'unchanged-refresh') refresh = [read(file, { offset: 1, limit: 1 })];
     if (kind === 'repeat') initial = [read(file), read(file)];
     if (kind === 'partial') initial = [page(file), read(sibling)];
+    if (kind === 'literal') {
+      // Unscored counterexample. The actual function changes, but the
+      // identical text in a raw string is intentionally left untouched.
+      put(file, messy + '\nconst Sample = `\n' + loose + '\n`\n');
+      initial = [page(file), read(sibling)];
+    }
     if (kind === 'header') initial = [read(file, { offset: 1, limit: 1 }), read(sibling)];
     if (kind === 'pair' || kind === 'mixed') {
       put(sibling, code + other + '\n');
@@ -113,7 +119,7 @@ export async function run(id, kind) {
       if (turn === 1) {
         assert.equal(results.length, initial.length);
         if (kind === 'header') assert(!results[0].content[0].text.includes(loose));
-        if (kind === 'partial') assert(results[0].content[0].text.includes(loose));
+        if (kind === 'partial' || kind === 'literal') assert(results[0].content[0].text.includes(loose));
         if (kind === 'tidy-header') assert(!results[0].content[0].text.includes('require '));
         if (large) {
           assert(results[0].details?.storedArtifactPath);
@@ -129,10 +135,25 @@ export async function run(id, kind) {
         assert.equal(bash.details.exitCode, 0);
         assert.equal(bash.content[0].text, '(no output)');
         const after = inventory();
+        if (kind === 'literal') {
+          assert.equal(after[0].split('\n')[2], bare);
+          assert(after[0].split('\n').slice(3).includes(loose));
+        }
         if (kind === 'page-refresh') assert(results.at(-1).content[0].text.includes(bare));
         if (kind === 'unchanged-refresh') assert(!results.at(-1).content[0].text.includes(bare));
         assert.deepEqual(['quote.go', 'discount.go', 'go.mod', 'go.sum'].filter((_, i) => original[i] !== after[i]), changed);
         findings = detect(cwd, recent, messages, bash.toolCallId);
+        if (kind === 'cal-change') {
+          // A transcript can be shortened before delivery. A vanished read,
+          // a duplicate result or a non-silent command cannot justify a name.
+          const first = results[0];
+          const removed = messages.filter(m => m !== first);
+          const extra = [...messages, first];
+          const noisy = messages.map(m => m === bash ? { ...m, content: [{ type: 'text', text: 'Updated' }] } : m);
+          for (const copy of [removed, extra, noisy]) {
+            assert.equal(detect(cwd, recent, copy, bash.toolCallId).visible.size, 0);
+          }
+        }
         for (const files of Object.values(findings)) {
           const copy = structuredClone(bash);
           copy.content[0].text += suffix(files);

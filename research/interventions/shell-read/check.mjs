@@ -13,3 +13,9 @@ for (const [arm, marks] of [['stock', 'FP'], ['visible', 'PP']]) {
   assert.equal(grade([...changed[arm]], key) + grade([...clean[arm]], []), marks);
   console.log(arm, marks);
 }
+
+// Post-registration falsification, excluded from the frozen panel.
+const literal = await run('literal', 'literal');
+assert.deepEqual([...literal.changed], ['quote.go']);
+assert.equal(grade([...literal.visible], ['quote.go']), 'F');
+console.log('Confirmed separate limitation: identical text in a raw string masks the changed line.');
