@@ -1,0 +1,21 @@
+{
+  "id":"draft-lint",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Rule specificity",
+  "mechanism":"Reject a deterministic draft that replaces a known mined response with another expectation. Compare with requiring interpolated evidence.",
+  "hypothesis":"A structural check catches irrelevant verification instructions and retains useful concrete tool guidance even when the message lacks placeholders.",
+  "trigger":"After producing a deterministic detector-failure draft and before accepting it for review.",
+  "arms":{"template":"Use the current template as produced.","placeholder":"Keep only tell rules with a fact placeholder.","response":"Require the mined expectation when one is present."},
+  "primary":["template","response"],
+  "tasks":["lookup","unread","probe","batch","native","mismatch","path","hygiene"],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":27541,
+  "budgetUsd":0,
+  "settings":"Offline trusted registry and deterministic draft constructor. No model, no time limit. Fixed synthetic follow-up actions. No changes to existing pack contents.",
+  "source":"9f0d7ba7. Prior inspection of all detector mappings identified missing templates. A separate grep and write calibration yielded 1/2 stock and a passing reference. Three faulty policies failed calibration.",
+  "outcome":"Keep the specific detector with a registered expectation that accepts the intended action and does not accept one plain read. Abstain when no matching template exists. Fail if an available correct draft is dropped.",
+  "decision":"Advance with at least two recovered mismatches and no lost correct drafts. Reject on any loss. No inference about patch acceptance.",
+  "limits":"Directed contract checks with known gaps, not a random sample. Calibration uses other tools on two of the same detector classes. Excludes team-written and model-supplied drafts."
+}

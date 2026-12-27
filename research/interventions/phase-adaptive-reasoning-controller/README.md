@@ -82,3 +82,104 @@ node research/interventions/phase-adaptive-reasoning-controller/check.mjs
 node research/interventions/phase-adaptive-reasoning-controller/analyze.mjs
 node research/trials/registry.mjs
 ```
+
+## Does lower discovery effort transfer to Pi?
+
+The earlier suite saturated even with thinking disabled where supported.
+The [black-box follow-up](../blackbox-sprt-effort-escalator/README.md)
+had headroom, but it used a custom tool loop and compared Hy to low.
+Test the cheaper first turn and post-green cooldown in Pi against high
+for Hy and low for DeepSeek, Mistral and Ember. Ember has no automatic
+build policy here, so low is a study setting.
+
+Use the build request in `extensions/modulator.ts`, with bounds from
+`src/config/family-policy.mjs`. A corresponding harness policy would apply
+in `src/harness/session.mjs`. The experiment changes only the reasoning
+field before each request, using prior tool results, errors, source reads,
+edits and passing test commands. No user thinking override is supplied.
+A first turn spent finding files may gain time. A first turn planning the
+whole repair, or a partial test pass followed by more work, can lose it.
+
+Use real Pi tools on multi-module CommonJS incidents with a visible
+reproduction and a separate cross-module audit. Run the existing reference
+and three distinct mutants per incident before registration. Keep the
+production build extension active with self-review disabled in both arms.
+Exclude above-low DeepSeek and Mistral, the easier suite and unchanging
+floor arms. Compare acceptance and total cost per pass independently
+for each family. No changes to any defaults during the trial.
+
+### Live Pi calibration
+
+All four routes passed the insurance audit and missed the warehouse audit
+in both arms. Each built **two distinct incidents** per arm from the earlier
+black-box study. All 16 passed the visible test. Inspecting only that test
+would have hidden every failure. The two-task comparison cost $0.023172
+across 149 requests. The table gives totals per arm in
+[plan order](trials/pi-calibration/plan.json), with static first.
+There were no invalid runs or cutoffs.
+
+| Route | Passes | USD per pass | Calls | Seconds | Decision for this schedule |
+| --- | --- | --- | --- | --- | --- |
+| DeepSeek | 1 → 1 | .001501 → .001624 | 8 → 12 | 25.62 → 27.27 | Reject |
+| Mistral | 1 → 1 | .003554 → .002482 | 20 → 17 | 52.31 → 34.80 | Replicate cost |
+| Hy | 1 → 1 | .003763 → .003569 | 31 → 29 | 163.30 → 133.72 | Reject |
+| Ember | 1 → 1 | .003318 → .003361 | 18 → 14 | 29.32 → 18.07 | Reject |
+
+The smallest reasoning trace did not guarantee savings. On DeepSeek
+reasoning tokens fell from 1,496 to 138 while total billed cost rose 8%.
+Neither adaptive build used a native file edit. The insurance build
+remained at the discovery floor for all six calls. Shell reads and writes
+can bypass this controller. A fast passing test can also precede a failed
+independent audit. Preserve existing floors and ceilings.
+
+### Measurement and reproduction
+
+- Run `node trials/pi-calibration/check.mjs` from this directory to check
+  the eight native reference solutions, eight broken starts and 24 mutants.
+  The fixture imports Node's test runner and strict assertions. Only the
+  customer incident is visible to the builder.
+- Use the frozen assignments with Pi 1.10.0, the build extension at
+  `b17f51b1`, and [the effort extension](trials/pi-calibration/effort.mjs).
+  Set `TRIAL_ARM` for each isolated workspace. Each session starts with a
+  fresh agent directory at low, no other extensions, no skills, no review
+  and no explicit thinking override. The extension sets request effort
+  directly. This tests request behavior, not interactive override handling.
+- The private transport checked the model and single pin with no fallback,
+  charged each call from reported usage and verified the returned provider.
+  The Linux sandbox exposed a local relay without provider credentials.
+  Streaming replies were buffered for verification in both arms. Build time
+  includes tool execution and excludes grading. The session ran without
+  a wall-clock or turn limit.
+- Grade the changed source in isolation with the original public test and
+  the separate audit using Node 24. Require both exit codes to be zero
+  and confirm tests actually ran. A preliminary collector assumed TAP
+  while Node printed its default reporter. All calibration patches were
+  regraded with explicit TAP and checked against the original summaries
+  before scoring. No model sessions were repeated. Authentication errors
+  were checked separately.
+- Run `node trials/pi-calibration/analyze.mjs` to verify the two schedules
+  and recalculate the [calibration](trials/pi-calibration/result.json)
+  and [replication](trials/pi-cost/result.json) separately. In the saved
+  outcomes, flags denote public and audit passes in that order. Calls count
+  requests, including completion. Reasoning is reported output reasoning
+  tokens. No raw replies, private paths or credentials are included.
+
+### Mistral cost replication
+
+**Reject this schedule for rollout.** The 30% saving in calibration
+reversed on six separate incidents. Both policies passed 6/6 with no
+invalid sessions or cutoffs. Adaptive effort was cheaper on one task,
+against four required. Its cost per pass rose **34.1%**. These are the
+other six incidents from the earlier study, independent of calibration
+but from the same fixture family.
+
+| Mistral | USD | USD per pass | Calls | Reasoning tokens | Total seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Static low | .009671 | .001612 | 57 | 21,677 | 165.03 |
+| Adaptive | .012969 | .002162 | 71 | 32,680 | 217.04 |
+
+The [replication](trials/pi-cost/plan.json) cost $0.022640. Although
+32 of 71 adaptive calls used minimal effort, the adaptive builds used
+14 more calls overall. The panel has one sample per condition and no
+accuracy headroom. It supports keeping the defaults, without establishing
+which phase caused the additional work.

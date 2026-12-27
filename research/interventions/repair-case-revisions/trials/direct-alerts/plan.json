@@ -1,0 +1,25 @@
+{
+  "id": "direct-alerts",
+  "follows": "repair-case-revisions/mixed-history",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Delivery limits",
+  "mechanism": "The prior-pass recovery from mixed-history uses the normal two-turn cooldown and three-message limit.",
+  "hypothesis": "An additional correct message can displace a subsequent direct alert even when direct keys are unchanged.",
+  "trigger": "A newly broken target after a previous recovery, with varying turn spacing and number of intervening failures.",
+  "arms": {
+    "shipped": "Unchanged Pi build hook.",
+    "recovery": "Unchanged prior-pass recovery from mixed-history."
+  },
+  "primary": ["shipped", "recovery"],
+  "tasks": ["spaced", "cooldown", "session-cap"],
+  "models": ["mistralai/mistral-5-nano", "deepseek/deepseek-v4.1-flash-1214"],
+  "repeats": 1,
+  "seed": 274025,
+  "settings": "Reuse the Node 24 and POSIX shell fixture and both Pi policies. No provider, model calls or time caps. The observed pairs were collected in control-first order.",
+  "budgetUsd": 0,
+  "source": "Safety check after mixed-history at b19adb67 using delivery-limits.mjs. Reuse its hook, fixtures and mutants. The three traces share one prefix.",
+  "outcome": "P if the final failing check produces a direct warning on that turn with the audit file and regressed audit case. Ignore all earlier alerts for the score. Stop on fixture errors.",
+  "decision": "Retire on any lost direct warning per policy. Otherwise retain the preceding pilot recommendation.",
+  "limits": "Counterexamples selected to exercise both limits. No prevalence, total utility or patch acceptance estimate. The recovery can be useful even when a later direct alert is lost."
+}

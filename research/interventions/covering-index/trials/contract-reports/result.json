@@ -1,0 +1,198 @@
+{
+  "planHash": "be88253b1c6c6db982babf71cf4f5c2f9364b0d8c3b828546dfafc8b517663f4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFFFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "shape",
+      "marks": "PPPFFPFFPFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "forward",
+      "marks": "FPFFFPFFPPPFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "edges",
+      "marks": "FFPFFFFFPPPFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "middle",
+      "marks": "PFFPPFFFFFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "literal",
+      "marks": "FPFFFPFFPPPFFP",
+      "usd": 0
+    }
+  ],
+  "added": {
+    "stock": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "shape": [
+      208,
+      201,
+      207,
+      969,
+      54,
+      1010,
+      0,
+      0,
+      1001,
+      160,
+      75,
+      0,
+      0,
+      98
+    ],
+    "forward": [
+      958,
+      1017,
+      957,
+      969,
+      952,
+      1010,
+      0,
+      0,
+      1001,
+      1002,
+      982,
+      0,
+      0,
+      261
+    ],
+    "edges": [
+      961,
+      954,
+      957,
+      969,
+      958,
+      1014,
+      0,
+      0,
+      999,
+      1000,
+      980,
+      0,
+      0,
+      261
+    ],
+    "middle": [
+      968,
+      954,
+      957,
+      969,
+      952,
+      1021,
+      0,
+      0,
+      1000,
+      1000,
+      987,
+      0,
+      0,
+      261
+    ],
+    "literal": [
+      958,
+      1017,
+      957,
+      969,
+      952,
+      1010,
+      0,
+      0,
+      1001,
+      1002,
+      982,
+      0,
+      0,
+      261
+    ]
+  },
+  "against": {
+    "stock": {
+      "gains": [
+        "dev-js-01",
+        "dev-js-02",
+        "dev-js-03",
+        "dev-js-06",
+        "dev-js-09"
+      ],
+      "losses": []
+    },
+    "forward": {
+      "gains": [
+        "dev-js-01",
+        "dev-js-03"
+      ],
+      "losses": [
+        "dev-js-10",
+        "dev-js-11"
+      ]
+    },
+    "edges": {
+      "gains": [
+        "dev-js-01",
+        "dev-js-02",
+        "dev-js-06"
+      ],
+      "losses": [
+        "dev-js-10",
+        "dev-js-11"
+      ]
+    },
+    "middle": {
+      "gains": [
+        "dev-js-02",
+        "dev-js-03",
+        "dev-js-06",
+        "dev-js-09"
+      ],
+      "losses": [
+        "dev-js-04",
+        "dev-js-05"
+      ]
+    },
+    "literal": {
+      "gains": [
+        "dev-js-01",
+        "dev-js-03"
+      ],
+      "losses": [
+        "dev-js-10",
+        "dev-js-11"
+      ]
+    }
+  },
+  "decision": "retire",
+  "finding": "Both singleton digit-normalized lines and a forward excerpt delivered both sides of every change in 6/14 reports, versus 1/14 stock. The candidate added 3,983 bytes against 9,109 forward. It gained two diff cases but lost two repeated comparison cases against forward.",
+  "next": "Retire the generic filter. Preserve adjacent comparisons in any future selection study and test them on independent report formats before measuring builder behavior."
+}
