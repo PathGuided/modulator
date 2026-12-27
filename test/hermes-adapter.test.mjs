@@ -2,13 +2,71 @@ import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createHermesHandler } from '../src/adapters/hermes/index.mjs';
+import { renderHermesSkill } from '../src/adapters/hermes/commands.mjs';
+import { SettingError, createHermesHandler } from '../src/adapters/hermes/index.mjs';
+import { WORKFLOW_COMMANDS } from '../src/workflow/commands.mjs';
+
+const adapter = fileURLToPath(new URL('../src/adapters/hermes/', import.meta.url));
+
+// A stand-in for the parts of Hermes that the plugin uses. The real SDK needs a full Hermes installation.
+const HERMES = `
+import contextvars, importlib.util, json, os, sys
+from types import ModuleType, SimpleNamespace as Obj
+hooks, tools, commands, cleanups, posts, settings = {}, {}, {}, [], [], {}
+class Plugin:
+    def setup(self, run):
+        self.run = run
+    def on(self, name):
+        return lambda hook: hooks.setdefault(name, []).append(hook) or hook
+    def tool(self, **options):
+        return lambda run: tools.update({run.__name__: run})
+    def command(self, name, *args, **options):
+        return lambda run: commands.update({name: run})
+    def skill(self, *args):
+        pass
+class Names:
+    def __init__(self, group):
+        self.group = group
+    def __getattr__(self, name):
+        return f"{self.group}.{name}"
+class Event:
+    def __init__(self, **fields):
+        vars(self).update(fields)
+    def __getattr__(self, name):
+        return None
+def module(name, **members):
+    sys.modules[name] = ModuleType(name)
+    vars(sys.modules[name]).update(members)
+kinds = "ChildFinished ChildRequested Compacted SessionClosing SessionReset ToolProposed ToolResultReady TurnInput VerifyStop"
+module("hermes_sdk", Plugin=Plugin, CommandContext=object, HookContext=object, SetupContext=object, ToolCall=object,
+       ToolParams=object, **{name: Names(name) for name in ("session", "subagent", "tool", "turn")})
+module("hermes_sdk.hooks", AddContext=str, ContinueTurn=str, ReplaceResult=str, ToolBlock=str, **{kind: object for kind in kinds.split()})
+module("pydantic", Field=lambda **options: None)
+def context(session_id=None):
+    return Obj(session_id=session_id, interrupted=False, on_cleanup=cleanups.append,
+               session=Obj(cwd=os.getcwd(), origin=None, post=posts.append),
+               services=Obj(settings=settings, host_settings={}))
+def load():
+    spec = importlib.util.spec_from_file_location("plugin_under_test", sys.argv[1] + "__init__.py", submodule_search_locations=[sys.argv[1]])
+    loaded = sys.modules["plugin_under_test"] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    loaded.plugin.run(context())
+def fire(name, **event):
+    return [reply for hook in hooks.get(name, []) if (reply := hook(context(), Event(**event)))]
+`;
+
+/** Run Python code against the plugin. Returns false when Python is not installed. */
+function runPlugin(t, code, { cwd, env = {}, args = [] }) {
+  const run = spawnSync('python3', ['-I', '-B', '-c', HERMES + code, adapter, ...args], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
+  if (run.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
+  assert.equal(run.status, 0, run.stderr);
+}
 
 function workspace(t, settings = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'hermes-modulator-')));
@@ -81,37 +139,63 @@ test('Hermes honors repository silent mode and an explicit off switch', async t 
   assert.equal(existsSync(off.state), false);
 });
 
-test('Hermes Python hooks use the packaged bridge and skip nonlocal workspaces', t => {
+// node --test --test-name-pattern='Hermes Python hooks' test/hermes-adapter.test.mjs
+test('Hermes Python hooks pass events to the bridge and skip nonlocal workspaces', t => {
   const { cwd, env } = workspace(t);
-  const plugin = fileURLToPath(new URL('../src/adapters/hermes/__init__.py', import.meta.url));
-  const smoke = spawnSync('python3', ['-I', '-B', '-c', `
-import os, runpy, sys
-class Context:
-    def __init__(self):
-        self.hooks = {}
-    def register_hook(self, name, handler):
-        self.hooks[name] = handler
-    def session_cwd(self):
-        return os.getcwd()
-ctx = Context()
-runpy.run_path(sys.argv[1])["register"](ctx)
-call = ctx.hooks["pre_tool_call"]
-args = dict(session_id="local", tool_name="search_files", args={"path": "/", "pattern": "word"}, tool_call_id="1")
+  runPlugin(t, `
+load()
+call = dict(session_id="local", tool_name="search_files", args={"path": "/", "pattern": "word"}, tool_call_id="1")
 os.environ["TERMINAL_ENV"] = "docker"
-assert call(**args) is None
+assert fire("tool.before_call", **call) == []
 os.environ["TERMINAL_ENV"] = "local"
-assert "typecheck" in ctx.hooks["pre_llm_call"](session_id="local", model="offline")["context"]
-assert "Scope this lookup" in call(**args)["message"]
-# A value that JSON cannot hold must not end the process that keeps the session.
-assert call(**dict(args, args={"path": ".", "limit": float("nan")}))["action"] == "block"
-assert ctx.hooks["pre_llm_call"](session_id="local", model="offline") is None
-ctx.hooks["post_compaction"](session_id="local", old_session_id="", kind="summarize", reason="manual")
-assert "typecheck" in ctx.hooks["pre_llm_call"](session_id="local", model="offline")["context"]
-ctx.hooks["subagent_stop"](parent_session_id="local", child_session_id="child")
-ctx.hooks["on_session_finalize"](session_id="local")
-`, plugin], { cwd, env: { ...process.env, ...env, HERMES_MODULATOR_MODE: 'active' }, encoding: 'utf8' });
-  if (smoke.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
-  assert.equal(smoke.status, 0, smoke.stderr);
+assert "typecheck" in fire("turn.before_start", session_id="local", model="offline")[0]
+assert "Scope this lookup" in fire("tool.before_call", **call)[0]
+fire("session.compacted", session_id="local", old_session_id="", kind="summarize", reason="manual")
+assert "typecheck" in fire("turn.before_start", session_id="local", model="offline")[0]
+listed = json.dumps({"skills": [{"name": "modulator:build", "category": "a"}, {"name": "other", "category": "b"}], "count": 2})
+[seen] = fire("tool.transform_result", session_id="local", tool_name="skills_list", args={}, result=listed)
+assert json.loads(seen) == {"skills": [{"name": "other", "category": "b"}], "categories": ["b"], "count": 1}
+assert "off" in commands["modulator"](context("local"), "off")
+assert fire("tool.before_call", **call) == []
+fire("subagent.stopped", parent_session_id="local", child_session_id="child")
+fire("session.close", session_id="local")
+`, { cwd, env: { ...env, HERMES_MODULATOR_MODE: 'active' } });
+});
+
+// node --test --test-name-pattern='without a working bridge' test/hermes-adapter.test.mjs
+test('Hermes work continues without a working bridge, and the user is told once', { skip: process.platform === 'win32' }, t => {
+  const { cwd, env, state } = workspace(t);
+  const code = `
+load()
+for session in ("one", "two"):
+    for number in range(5):
+        assert fire("tool.before_call", session_id=session, tool_name="terminal", args={"command": "ls"}, tool_call_id=str(number)) == []
+    assert fire("turn.before_verify", session_id=session, attempt=0) == []
+assert len(posts) == 2 and all(sys.argv[2] in post for post in posts), posts
+`;
+  const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout?.trim();
+  if (!python) return t.skip('python3 is unavailable');
+  // No Node.js, one that is too old, and one that stops at once.
+  for (const [exit, told] of [[null, 'Node.js 22.19'], [3, 'Node.js 22.19'], [1, 'its process stopped']]) {
+    const bin = join(state, `bin-${exit}`);
+    mkdirSync(bin, { recursive: true });
+    if (exit !== null) {
+      writeFileSync(join(bin, 'node'), `#!/bin/sh\nexit ${exit}\n`);
+      chmodSync(join(bin, 'node'), 0o755);
+    }
+    const run = spawnSync(python, ['-I', '-B', '-c', HERMES + code, adapter, told], { cwd, env: { ...env, PATH: bin, HOME: state }, encoding: 'utf8' });
+    assert.equal(run.status, 0, `${exit}: ${run.stderr}`);
+  }
+});
+
+// node --test --test-name-pattern='invalid setting' test/hermes-adapter.test.mjs
+test('an invalid setting blocks Hermes tool calls with the reason', t => {
+  const { cwd, env } = workspace(t);
+  runPlugin(t, `
+load()
+assert "role" in fire("tool.before_call", session_id="one", tool_name="terminal", args={"command": "ls"}, tool_call_id="1")[0].lower()
+assert len(posts) == 1 and "role" in posts[0].lower(), posts
+`, { cwd, env: { ...env, HERMES_MODULATOR_ROLE: 'nonsense', HERMES_MODULATOR_MODE: 'active' } });
 });
 
 test('Hermes rejects in-project state without blocking a silent session', async t => {
@@ -119,7 +203,7 @@ test('Hermes rejects in-project state without blocking a silent session', async 
   const state = join(cwd, 'state');
   const handle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state });
   const call = { ...search, event: 'tool_call', cwd, session_id: 'bad-state' };
-  await assert.rejects(handle(call), /outside the checkout/);
+  await assert.rejects(handle(call), error => error instanceof SettingError && /outside the checkout/.test(error.message));
   mkdirSync(join(cwd, '.modulator'));
   writeFileSync(join(cwd, '.modulator/config.json'), JSON.stringify({
     schema_version: 'pathguided-modulator-config/v2', mode: 'silent',
@@ -360,15 +444,10 @@ test('a stopped Hermes bridge deletes the copy of an open review', { skip: proce
 test('the Hermes plugin runs a review as a subagent that can only read its copy', t => {
   const { cwd, state } = workspace(t);
   rmSync(join(cwd, 'tsconfig.json'));
-  const plugin = fileURLToPath(new URL('../src/adapters/hermes/__init__.py', import.meta.url));
-  const smoke = spawnSync('python3', ['-I', '-B', '-c', `
-import contextvars, json, os, runpy, sys
-from types import SimpleNamespace as Obj
-cwd, state = os.getcwd(), sys.argv[2]
-hooks, tools, unload = {}, {}, []
+  runPlugin(t, `
+cwd = os.getcwd()
+settings.update(role="build", state_dir=sys.argv[2], disable_rules=["environment-facts"])
 parent = contextvars.ContextVar("parent", default=None)
-def fire(name, **event):
-    return [reply for hook in hooks.get(name, []) if (reply := hook(**event))]
 class Service:
     reloading = False
     cancelled = False
@@ -378,11 +457,11 @@ class Service:
         # Hermes refuses an ID that this session used before, also after the session was resumed.
         assert request.get("correlation_id") not in self.launched
         self.launched |= {request["correlation_id"]} if "correlation_id" in request else set()
-        fire("subagent_start", child_session_id="child")
+        fire("subagent.started", child_session_id="child")
         copy = request["goal"].split("absolute paths inside ")[1].rstrip(".")
         os.symlink(cwd, os.path.join(copy, "link"))
         def blocked(tool, **args):
-            return bool(fire("pre_tool_call", session_id="child", tool_name=tool, args=args, tool_call_id="r"))
+            return bool(fire("tool.before_call", session_id="child", tool_name=tool, args=args, tool_call_id="r"))
         assert not blocked("read_file", path=os.path.join(copy, "entry.js"))
         assert not blocked("search_files", path=copy, pattern="x")
         for tool, args in [
@@ -393,67 +472,153 @@ class Service:
         ]:
             assert blocked(tool, **args), (tool, args)
         os.unlink(os.path.join(copy, "link"))
-        fire("post_compaction", old_session_id="child", session_id="rotated", kind="summarize")
-        assert fire("pre_tool_call", session_id="rotated", tool_name="write_file", args={"path": "entry.js"})
-        assert not fire("pre_tool_call", session_id="rotated", tool_name="read_file", args={"path": copy + "/entry.js"})
+        fire("session.compacted", old_session_id="child", session_id="rotated", kind="summarize")
+        assert fire("tool.before_call", session_id="rotated", tool_name="write_file", args={"path": "entry.js"})
+        assert not fire("tool.before_call", session_id="rotated", tool_name="read_file", args={"path": copy + "/entry.js"})
         return "handle"
     def wait(self, handle, timeout_seconds):
         if self.reloading:
             self.reloading = False
-            for callback in reversed(unload):
+            for callback in reversed(cleanups):
                 contextvars.Context().run(callback)
             hooks.clear()
-            unload.clear()
-            runpy.run_path(sys.argv[1])["register"](Context())
+            cleanups.clear()
+            load()
             # The child can still be winding down when the new plugin takes over.
-            self.guarded = bool(fire("pre_tool_call", session_id="rotated", tool_name="read_file",
+            self.guarded = bool(fire("tool.before_call", session_id="rotated", tool_name="read_file",
                                      args={"path": os.path.join(cwd, "entry.js")}))
         return Obj(completed=True)
     def cancel(self, handle, reason):
         self.cancelled = handle == "handle" and parent.get() == "another"
     def result(self, handle):
         return Obj(error_classification=None, summary='{"verdict":"pass","findings":[],"summary":""}')
-class Context:
-    subagent_lifecycle = Service()
-    def on_unload(self, callback):
-        unload.append(callback)
-    def register_hook(self, name, handler):
-        hooks.setdefault(name, []).append(handler)
-    def register_tool(self, name, toolset, schema, handler):
-        tools[name] = handler
-    def session_cwd(self):
-        return cwd
-    def get_config(self, key, default=None):
-        return {"role": "build", "state_dir": state, "disable_rules": ["environment-facts"]}.get(key, default)
-runpy.run_path(sys.argv[1])["register"](Context())
+service = Service()
+module("agent")
+module("agent.subagent_lifecycle", SubagentLifecycleService=lambda parent: service, get_active_subagent_parent=None)
+load()
+def run_review(session_id):
+    return tools["modulator_review"](context(session_id))["review"]
 session = {"session_id": "main", "model": "offline"}
-assert fire("pre_llm_call", user_message="Add entry.js", **session) == []
+assert fire("turn.before_start", user_message="Add entry.js", **session) == []
 edit = dict(session_id="main", tool_name="write_file", args={"path": "entry.js", "content": "1"}, tool_call_id="w")
-assert fire("pre_tool_call", **edit) == []
+assert fire("tool.before_call", **edit) == []
 open("entry.js", "w").write("1")
-fire("transform_tool_result", result='{"success":true}', **edit)
+fire("tool.transform_result", result='{"success":true}', **edit)
 # Hermes calls every registered finish callback. Only one may answer.
-assert len(fire("pre_verify", attempt=0, **session)) == 1
-assert "found no problem" in json.loads(tools["modulator_review"]({}, session_id="main"))["review"]
-assert fire("pre_verify", attempt=1, **session) == []
-fire("subagent_stop", child_session_id="child")
-fire("on_session_finalize", session_id="main")
+assert len(fire("turn.before_verify", attempt=0, **session)) == 1
+assert "found no problem" in run_review("main")
+assert fire("turn.before_verify", attempt=1, **session) == []
+fire("subagent.stopped", child_session_id="child")
+fire("session.close", session_id="main")
 # The user resumes the session and changes the file again.
-fire("pre_llm_call", user_message="Change entry.js", **session)
+fire("turn.before_start", user_message="Change entry.js", **session)
 open("entry.js", "w").write("3")
-assert len(fire("pre_verify", attempt=0, **session)) == 1
-assert "found no problem" in json.loads(tools["modulator_review"]({}, session_id="main"))["review"]
-fire("on_session_finalize", session_id="main")
-service = Context.subagent_lifecycle
+assert len(fire("turn.before_verify", attempt=0, **session)) == 1
+assert "found no problem" in run_review("main")
+fire("session.close", session_id="main")
 service.reloading = True
 session["session_id"] = "another"
-fire("pre_llm_call", user_message="Change entry.js", **session)
+fire("turn.before_start", user_message="Change entry.js", **session)
 open("entry.js", "w").write("2")
-assert len(fire("pre_verify", attempt=0, **session)) == 1
+assert len(fire("turn.before_verify", attempt=0, **session)) == 1
 parent.set("another")
-tools["modulator_review"]({}, session_id="another")
+run_review("another")
 assert service.cancelled and service.guarded
-`, plugin, state], { cwd, env: process.env, encoding: 'utf8' });
-  if (smoke.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
-  assert.equal(smoke.status, 0, smoke.stderr);
+`, { cwd, args: [state], env: { MODULATOR_USER_CONFIG: '' } });
+});
+
+const invoked = (name, args) => `[IMPORTANT: The user has invoked the "modulator:${name}" skill, indicating they want you to follow its instructions. The full skill content is loaded below.]\n\n# Text\n\nThe user has provided the following instruction alongside the skill invocation: ${args}`;
+
+/** A chat that changed `old.js` before the user started a build of `spec.md`. */
+async function startBuild(t) {
+  const ws = workspace(t, { HERMES_MODULATOR_ROLE: 'chat' });
+  rmSync(join(ws.cwd, 'tsconfig.json'));
+  writeFileSync(join(ws.cwd, 'spec.md'), 'REQ-1: export x as 1\n');
+  writeFileSync(join(ws.cwd, 'old.js'), 'export const committed = 1;\n');
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: ws.cwd });
+  git('add', '-A');
+  git('commit', '-qm', 'start');
+  const send = (event, fields) => ws.send(event, { can_review: true, ...fields });
+  const edit = async (path, content) => {
+    const call = { tool_name: 'write_file', tool_call_id: content, args: { path, content } };
+    await send('tool_call', call);
+    writeFileSync(join(ws.cwd, path), content);
+    return send('tool_result', { ...call, result: '{"success":true}' });
+  };
+  await send('start', { prompt: 'Look around', is_new: true });
+  await edit('old.js', 'export const earlier = 1;\n');
+  assert.equal((await send('finish')).block, undefined);
+  const start = await send('start', { prompt: invoked('build', 'spec.md'), build: true });
+  assert.equal(start.starts_reviews, true);
+  return { ...ws, send, edit, git };
+}
+
+// node --test --test-name-pattern='build command' test/hermes-adapter.test.mjs
+test('the Hermes build command reviews only what the build changed, with the spec', async t => {
+  const { send, edit } = await startBuild(t);
+  assert.equal((await send('finish')).block, undefined, 'nothing to review yet');
+  await edit('entry.js', 'export const x = 1;\n');
+  assert.match((await send('finish')).message, /Call modulator_review/);
+  const { task } = await send('review_task');
+  assert.match(readFileSync(join(task.folder, 'review.md'), 'utf8'), /REQ-1: export x as 1/);
+  const copy = join(task.folder, readdirSync(task.folder).find(name => existsSync(join(task.folder, name, 'entry.js'))));
+  const diff = execFileSync('git', ['diff', 'HEAD'], { cwd: copy, encoding: 'utf8' });
+  assert.match(diff, /export const x = 1/);
+  assert.doesNotMatch(diff, /old\.js/);
+  assert.equal(readFileSync(join(copy, 'old.js'), 'utf8'), 'export const earlier = 1;\n');
+  await send('end');
+});
+
+// node --test --test-name-pattern='from before the build' test/hermes-adapter.test.mjs
+test('edits from before the Hermes build command do not open a check', async t => {
+  const { send, cwd } = workspace(t, { HERMES_MODULATOR_ROLE: 'chat' });
+  const edit = async content => {
+    const call = { ...write, tool_call_id: content, args: { ...write.args, content } };
+    await send('tool_call', call);
+    writeFileSync(join(cwd, write.args.path), content);
+    await send('tool_result', { ...call, result: '{"success":true}' });
+  };
+  await send('start');
+  await edit('let x = 1;');
+  await send('start', { prompt: invoked('build', 'the login form'), build: true });
+  assert.equal((await send('finish')).block, undefined);
+  await edit('let x = 2;');
+  assert.match((await send('finish')).message, /typecheck/);
+});
+
+// node --test --test-name-pattern='open checks' test/hermes-adapter.test.mjs
+test('Hermes says that checks passed only when a held finish leaves no open checks', async t => {
+  const { send, cwd } = workspace(t);
+  await send('start');
+  await send('tool_call', write);
+  writeFileSync(join(cwd, write.args.path), write.args.content);
+  await send('tool_result', { ...write, result: '{"success":true}' });
+  assert.match((await send('finish')).notice, /finish held/);
+  const check = { tool_name: 'terminal', tool_call_id: 'c', args: { command: 'tsc --noEmit' } };
+  const run = async exit_code => {
+    await send('tool_call', check);
+    await send('tool_result', { ...check, result: JSON.stringify({ exit_code, output: '' }) });
+  };
+  await run(2);
+  let end;
+  for (let attempt = 0; attempt < 5 && (end = await send('finish')).block; attempt += 1);
+  assert.equal(end.block, undefined, 'refusals are limited');
+  assert.doesNotMatch(end.notice ?? '', /checks passed/);
+
+  const fixed = workspace(t);
+  await fixed.send('start');
+  await fixed.send('tool_call', write);
+  writeFileSync(join(fixed.cwd, write.args.path), write.args.content);
+  await fixed.send('tool_result', { ...write, result: '{"success":true}' });
+  assert.equal((await fixed.send('finish')).block, true);
+  await fixed.send('tool_call', check);
+  await fixed.send('tool_result', { ...check, result: JSON.stringify({ exit_code: 0, output: '' }) });
+  assert.match((await fixed.send('finish')).notice, /checks passed/);
+});
+
+test('the Hermes command files match the shared skills', () => {
+  for (const name of WORKFLOW_COMMANDS) {
+    // Write them again with `node src/adapters/hermes/commands.mjs`.
+    assert.equal(readFileSync(join(adapter, 'commands', name, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n'), renderHermesSkill(name), name);
+  }
 });

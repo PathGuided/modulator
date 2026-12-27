@@ -133,7 +133,7 @@ See the [`dsh` adapter guide](./adapters/dsh-adapter.md) for YAML config keys an
 
 ### Hermes Agent
 
-Follow the [Hermes plugin setup](adapters/hermes-adapter.md#setup) once, which also turns on the `build` role. Hermes can then request another turn after file edits, and start one [review](adapters/hermes-adapter.md#review-of-a-build) of the change. Your provider bills the review.
+Follow the [Hermes plugin setup](adapters/hermes-adapter.md#setup) once. Then use `/modulator:spec <goal>` and `/modulator:build spec.md` in a session. A build can request another turn after file edits, and start one [review](adapters/hermes-adapter.md#review-of-a-build) of the change. Your provider bills the review.
 
 ### Claude Code (`3/7` capabilities, `4/7` with a reviewer)
 
