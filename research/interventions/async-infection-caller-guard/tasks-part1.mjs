@@ -161,6 +161,7 @@ export const TASKS_PART1 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.deepEqual(await runWorkspaceAsync(f, 'src/api/cert-check.mjs', "return await __entry.getCertInfo('acct_ngo');"), { exempt: true, certId: 'EX-991' });
       assert.deepEqual(await runWorkspaceAsync(f, 'src/workers/invoice-run.mjs', "return await __entry.buildInvoiceTaxMeta('acct_ngo');"), { taxExempt: true, certificate: 'EX-991' });
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/quote-route.mjs', "return await __entry.quoteOrderWithTax('acct_ngo', 5000);"), { subtotalCents: 5000, taxCents: 0, totalCents: 5000 });
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/quote-route.mjs', "return await __entry.quoteOrderWithTax('acct_std', 5000);"), { subtotalCents: 5000, taxCents: 400, totalCents: 5400 });
@@ -223,6 +224,7 @@ export const TASKS_PART1 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.equal(await runWorkspaceAsync(f, 'src/api/verify-mac.mjs', "return await __entry.getExpectedMac('hello');"), 'hsm_v2_5');
       assert.equal(await runWorkspaceAsync(f, 'src/workers/webhook-sender.mjs', "return await __entry.buildSignatureHeader('hello');"), 'X-Mesh-Sig: hsm_v2_5');
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/dispatch-route.mjs', "return await __entry.dispatchSignedEvent('abcd');"), { sent: true, sig: 'sha256=hsm_v2_4' });
     };
@@ -283,6 +285,7 @@ export const TASKS_PART1 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.equal(await runWorkspaceAsync(f, 'src/api/balance-probe.mjs', "return await __entry.probeSmallOp('org_empty');"), true);
       assert.deepEqual(await runWorkspaceAsync(f, 'src/workers/batch-ingest.mjs', "return await __entry.ingestMeteredBatch('org_empty', 50);"), { accepted: false, code: 'INSUFFICIENT_CREDITS' });
       assert.equal(await runWorkspaceAsync(f, 'src/api/ingest-route.mjs', "return await __entry.handleIngestHttp('org_empty', 50);"), 402);
       assert.equal(await runWorkspaceAsync(f, 'src/api/ingest-route.mjs', "return await __entry.handleIngestHttp('org_pro', 500);"), 200);

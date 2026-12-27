@@ -141,7 +141,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Async function-color migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were 0 (stock-edit-hook, 1 un-awaited Promise tunnel visions, 4/30 callers migrated), 0 (matched-trigger-async-prose-reminder, 10/30 callers migrated), and 0 (async-color-propagation-slice, 4/30 callers migrated, 2 tunnel visions), at +$0.00003/attempt vs stock.",
+      "finding": "Original async migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were 0 (stock-edit-hook, 1 un-awaited Promise tunnel visions, 4/30 callers migrated), 0 (matched-trigger-async-prose-reminder, 10/30 callers migrated), and 0 (async-color-propagation-slice, 4/30 callers migrated, 2 tunnel visions), at +$0.00003/attempt vs stock.",
       "next": "Hold async-color propagation slicing on this route pending larger polyglot holdout evaluation."
     },
     "mistralai/mistral-5-nano": {
@@ -218,8 +218,8 @@
         "costRatioVsStock": null
       },
       "decision": "advance",
-      "finding": "Async function-color migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were 0 (stock-edit-hook, 8 un-awaited Promise tunnel visions, 4/30 callers migrated), 1 (matched-trigger-async-prose-reminder, 19/30 callers migrated), and 9 (async-color-propagation-slice, 29/30 callers migrated, 0 tunnel visions), at +$0.00016/attempt vs stock.",
-      "next": "Integrate the $0-LLM Nystrom async-color propagation slice into post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs."
+      "finding": "Original async migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were 0 (stock-edit-hook, 8 un-awaited Promise tunnel visions, 4/30 callers migrated), 1 (matched-trigger-async-prose-reminder, 19/30 callers migrated), and 9 (async-color-propagation-slice, 29/30 callers migrated, 0 tunnel visions), at +$0.00016/attempt vs stock.",
+      "next": "Replicate with all safe callers checked before considering a post-edit hook."
     },
     "tencent/hy4.1-flash": {
       "stock-edit-hook": {
@@ -295,10 +295,10 @@
         "costRatioVsStock": 0.4992229964299144
       },
       "decision": "retire",
-      "finding": "Async function-color migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were 2 (stock-edit-hook, 0 un-awaited Promise tunnel visions, 6/30 callers migrated), 2 (matched-trigger-async-prose-reminder, 10/30 callers migrated), and 4 (async-color-propagation-slice, 12/30 callers migrated, 0 tunnel visions), at $-0.00000/attempt vs stock.",
+      "finding": "Original async migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were 2 (stock-edit-hook, 0 un-awaited Promise tunnel visions, 6/30 callers migrated), 2 (matched-trigger-async-prose-reminder, 10/30 callers migrated), and 4 (async-color-propagation-slice, 12/30 callers migrated, 0 tunnel visions), at $-0.00000/attempt vs stock.",
       "next": "Do not enable async-color propagation slicing on this route."
     }
   },
-  "finding": "Evaluated a $0-LLM (<2ms) Nystrom Function-Color & Effect-Polymorphism Caller Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-edit-hook and matched-trigger-async-prose-reminder across 90 multi-turn episodes over 13-file ESM repositories.",
-  "next": "Add sync-to-async effect transition detection and transitive un-awaited caller hazard slicing to post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs."
+  "finding": "The async slice scored 13/30 versus 2/30 for stock under a grader that skipped the safe caller on eight tasks. Final workspaces were unavailable for regrading.",
+  "next": "Before integration, replicate with the corrected grader and identical triggers for prose and caller notes."
 }

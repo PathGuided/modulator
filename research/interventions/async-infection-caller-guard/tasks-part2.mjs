@@ -34,6 +34,7 @@ export const TASKS_PART2 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.equal(await runWorkspaceAsync(f, 'src/api/iban-check.mjs', "return await __entry.checkSingleIban('IBAN-SDN-4');"), false);
       const kept = await runWorkspaceAsync(f, 'src/workers/swift-batch.mjs', "return await __entry.filterClearedWires(['IBAN-OK-1', 'IBAN-SDN-4', 'IBAN-OK-2']);");
       assert.deepEqual(kept, ['IBAN-OK-1', 'IBAN-OK-2']);
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/wire-route.mjs', "return await __entry.submitWireRoute('IBAN-SDN-4');"), { iban: 'IBAN-SDN-4', action: 'FREEZE' });
@@ -96,6 +97,7 @@ export const TASKS_PART2 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.deepEqual(await runWorkspaceAsync(f, 'src/api/flag-debug.mjs', "return await __entry.debugFlag('new-editor', 'org_beta');"), { enabled: true, variant: 'pro-v2' });
       assert.equal(await runWorkspaceAsync(f, 'src/workers/digest-mailer.mjs', "return await __entry.buildDigestSubject('org_beta');"), 'TRY:pro-v2');
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/page-route.mjs', "return await __entry.getLandingRedirect('org_beta');"), { redirect: '/app/pro-v2' });
     };
@@ -157,6 +159,7 @@ export const TASKS_PART2 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.equal(await runWorkspaceAsync(f, 'src/api/risk-check.mjs', "return await __entry.inspectCard('card_stolen');"), false);
       assert.deepEqual(await runWorkspaceAsync(f, 'src/workers/recurring-charge.mjs', "return await __entry.chargeSubscription('card_stolen', 9900);"), { charged: false, declineCode: 'VELOCITY_BLOCK' });
       assert.equal(await runWorkspaceAsync(f, 'src/api/charge-route.mjs', "return await __entry.postCardAuth('card_stolen');"), 'DECLINED');
       assert.equal(await runWorkspaceAsync(f, 'src/api/charge-route.mjs', "return await __entry.postCardAuth('card_normal');"), 'AUTH_OK');
@@ -219,6 +222,7 @@ export const TASKS_PART2 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.equal(await runWorkspaceAsync(f, 'src/api/slug-only.mjs', "return await __entry.createSlugOnly('https://shop.io/item42');"), 's_item42');
       assert.equal(await runWorkspaceAsync(f, 'src/workers/sms-campaign.mjs', "return await __entry.composeCampaignSms('https://shop.io/item42');"), 'Deal link: https://sho.rt/s_item42');
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/share-route.mjs', "return await __entry.postShareCard('Promo', 'https://shop.io/item42');"), { status: 201, href: 'https://sho.rt/s_item42' });
     };
@@ -278,6 +282,7 @@ export const TASKS_PART2 = [
     };
 
     const verifyHiddenOracle = async (f) => {
+      assert.equal(await runWorkspaceAsync(f, 'src/api/window-probe.mjs', "return await __entry.checkDeployNow('us-east', 180);"), false);
       assert.deepEqual(await runWorkspaceAsync(f, 'src/workers/canary-roller.mjs', "return await __entry.advanceCanaryStep('us-east', 180);"), { advanced: false, state: 'PAUSED_BLACKOUT' });
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/deploy-route.mjs', "return await __entry.postReleaseStart('us-east', 180);"), { status: 409 });
       assert.deepEqual(await runWorkspaceAsync(f, 'src/api/deploy-route.mjs', "return await __entry.postReleaseStart('ap-south', 180);"), { status: 202 });

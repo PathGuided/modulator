@@ -151,22 +151,23 @@ export function analyze(log, trialId = TRIAL_ID) {
         costRatioVsStock,
       },
       decision,
-      finding: `Async function-color migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were ${stockArm.passes} (stock-edit-hook, ${stockArm.unawaitedPromiseTunnelVisions} un-awaited Promise tunnel visions, ${stockArm.totalCallersMigrated}/30 callers migrated), ${proseArm.passes} (matched-trigger-async-prose-reminder, ${proseArm.totalCallersMigrated}/30 callers migrated), and ${sliceArm.passes} (async-color-propagation-slice, ${sliceArm.totalCallersMigrated}/30 callers migrated, ${sliceArm.unawaitedPromiseTunnelVisions} tunnel visions), at ${deltaUsdTxt} vs stock.`,
+      finding: `Original async migration passes out of 10 (13-file aliased-barrel ESM repos, <=6 turns) were ${stockArm.passes} (stock-edit-hook, ${stockArm.unawaitedPromiseTunnelVisions} un-awaited Promise tunnel visions, ${stockArm.totalCallersMigrated}/30 callers migrated), ${proseArm.passes} (matched-trigger-async-prose-reminder, ${proseArm.totalCallersMigrated}/30 callers migrated), and ${sliceArm.passes} (async-color-propagation-slice, ${sliceArm.totalCallersMigrated}/30 callers migrated, ${sliceArm.unawaitedPromiseTunnelVisions} tunnel visions), at ${deltaUsdTxt} vs stock.`,
       next:
         decision === 'advance'
-          ? 'Integrate the $0-LLM Nystrom async-color propagation slice into post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs.'
+          ? 'Replicate with all safe callers checked before considering a post-edit hook.'
           : decision === 'retire'
             ? 'Do not enable async-color propagation slicing on this route.'
             : 'Hold async-color propagation slicing on this route pending larger polyglot holdout evaluation.',
     };
   }
 
+  const passes = (arm) => count(log.outcomes, (r) => r.arm === arm && pass(r));
   const finalResult = {
     ...card,
     byModel,
     finding:
-      'Evaluated a $0-LLM (<2ms) Nystrom Function-Color & Effect-Polymorphism Caller Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-edit-hook and matched-trigger-async-prose-reminder across 90 multi-turn episodes over 13-file ESM repositories.',
-    next: 'Add sync-to-async effect transition detection and transitive un-awaited caller hazard slicing to post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs.',
+      `The async slice scored ${passes(plan.primary[1])}/30 versus ${passes(plan.primary[0])}/30 for stock under a grader that skipped the safe caller on eight tasks. Final workspaces were unavailable for regrading.`,
+    next: 'Before integration, replicate with the corrected grader and identical triggers for prose and caller notes.',
   };
 
   const comparisons = summarize(plan, finalResult);

@@ -12,15 +12,15 @@ In JavaScript, any untouched caller that continues calling `f(x)` without `await
 4. **String Interpolation Corruption (`[INTERP-PROMISE]`):** `` `Bearer ${signHmacToken(payload)}` `` silently emits `"Bearer [object Promise]"`.
 
 Even when an agent runs `grep_files` for the original producer symbol name, **aliased barrel re-exports** (`export { checkCreditStanding as verifyTenantCredit } from './credit-gate.mjs'`) and **2-hop synchronous intermediate wrappers** (`routeHandler -> syncAuthorizeWrapper -> asyncProducer`) obscure downstream call sites. In our 90-episode multi-turn trial (`trials/multifile-nystrom-async-color-propagation/`) across 10 13-file aliased-barrel ESM repositories (`<= 6` turns):
-- Under `stock-edit-hook`, `mistralai/mistral-5-nano` successfully migrated the producer module to `async` on `10/10` tasks (`0` producer unit failures) yet scored **`0/10` (`0.0%`)**, committing **`8/10` un-awaited Promise tunnel-vision finishes** (`4/30` callers migrated) after seeing producer unit tests pass green.
-- Under `matched-trigger-async-prose-reminder` (firing on the exact same `sync -> async` transition), `mistralai/mistral-5-nano` stayed engaged for all 6 turns (`28` grep calls, `19/30` callers migrated), yet still scored only **`1/10` (`10.0%`)** (`8/10` partial 1-hop propagations) because raw symbol grepping missed aliased barrel imports and 2nd-hop synchronous wrappers.
+- With `stock-edit-hook`, Mistral 5 Nano passed all ten producer unit tests and failed all ten tasks. Eight failures had no edits to the three affected callers.
+- With `matched-trigger-async-prose-reminder`, the same model made 28 grep calls, edited 19 of 30 affected callers and passed one task. Eight failures were classified as partial propagation.
 
 ## 2. Which concept might explain the failure?
 
 - **Bob Nystrom (2015), *What Color is Your Function?* (`journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/`):** Asynchronous functions carry an infectious computational color: calling a "red" (`async`) function from a "blue" (`sync`) caller either produces an un-awaited future value or forces the caller itself to change color to `async`, propagating transitively up the call graph.
 - **John M. Lucassen & David K. Gifford (1988), *Polymorphic Effect Systems* (*POPL '88*, pp. 47–57):** Value types (`A -> B`) are orthogonal to latent computational effects (`A -!e-> B`). An edit that leaves the value signature `B` intact while widening the latent effect from `Pure` to `Async<Promise>` invalidates every pure call context along the transitive static call graph.
 
-*Distinguishing analogy from evidence:* Nystrom's function-color contagion and Lucassen-Gifford effect typing motivate tracking `sync -> async` effect transitions transitively across barrel aliases and synchronous wrapper boundaries; whether surfacing a deterministic `$0-LLM` post-edit un-awaited call-site slice outperforms both stock post-edit hooks and a matched-trigger prose reminder is established solely by the paired 90-episode multi-turn results below.
+The effect analogy motivates tracing callers. The trial compares the complete note policies, including when each one stays silent.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -32,18 +32,17 @@ Even when an agent runs `grep_files` for the original producer symbol name, **al
 2. **100% Repo-Agnostic Observable Trigger (`$0-LLM`, `< 2ms`):**
    - Fires on a successful `edit`/`write` `tool_result` **only** when an exported function or arrow symbol transitions from synchronous (`!pre.isAsync`) to asynchronous (`post.isAsync`: `export async function f`, `export const f = async (...) => ...`, or newly returning `new Promise(` / `.then(`) **and** `>= 1` untouched direct, barrel-aliased (`export { f as g } from '...'`), or wildcard-re-exported (`export * from '...'`) workspace caller invokes that symbol without `await`, `.then(`, `Promise.all/allSettled/race`, or direct `return f(...)` inside an already-`async` wrapper.
    - Because the check runs on *every* `edit`/`write` `tool_result`, migrating a 1-hop synchronous wrapper (`export function wrap(...)` -> `export async function wrap(...)`) automatically triggers a **2nd-hop propagation slice** naming any un-awaited 2-hop callers of `wrap(...)`.
-   - Verified in [`check.mjs`](./check.mjs): `0` false positives on pre-existing `async` edits, `0` false positives on pure synchronous edits, and `0` notes once callers await the migrated functions.
+   - The slice stays silent in the fixtures when the producer is already async or all callers have migrated.
 3. **Multi-File / Multi-Turn Realism:**
    - Evaluated in a multi-turn tool-calling loop (`read_file`, `grep_files`, `edit_file`, `run_tests`, `finish`, `<= 6` turns, up to 4 batched actions/turn) across **10 synthetic 13-file JS ESM workspaces** (`async-color-guard.mjs`, `tasks-part1.mjs`, `tasks-part2.mjs`). Every workspace places an aliased barrel re-export (`export { producer as aliasedName }`), a 1-hop synchronous intermediate wrapper + 2-hop route/service caller, and an untouched batch/audit consumer across separate submodules while `run_tests` runs the producer module's unit suite.
-4. **3-Mutant Grader Audit (`check.mjs`):**
-   - Verified offline in [`check.mjs`](./check.mjs): `10/10` multi-file reference patches pass `100%`; `10/10` protected unit-test tampering patches fail `0%`; and `30/30` realistic buggy multi-file mutants (Mutant A: producer-only `async` migration leaving all 3 un-awaited Promise hazards active; Mutant B: 1-hop direct/wrapper `await` fix missing the 2nd-hop route caller of the newly-`async` wrapper; Mutant C: route + wrapper fixed while missing the aliased barrel batch consumer) fail `0%`.
+4. **Grader checks**
+   - [`check.mjs`](./check.mjs) accepts all ten reference patches and rejects protected test changes, 30 partial migrations and ten patches that empty the already-awaited caller module.
 
 ### Arms Evaluated
 
 - **`stock-edit-hook` (`primary[0]`):** Stock post-edit `Applied edit in <path>.` confirmation with zero async-color notes.
-- **`matched-trigger-async-prose-reminder` (`$0-LLM` matched-trigger active control):** Fires on the *exact same* `sync -> async` transition condition and appends:
-  `[async-color-note] You converted exported function(s) (<fn>) in <path> from synchronous to async (Promise-returning). Remember to search the repository for direct, barrel-aliased, and transitive callers and update them to await the returned Promise (propagating async to synchronous intermediate wrappers as needed).`
-- **`async-color-propagation-slice` (`primary[1]`, `$0-LLM`, `< 2ms`):** Fires on the exact same trigger and appends the exact `path:line` un-awaited call-site slice resolved across direct + aliased barrel re-exports, tagging each site with `[TRUTHY-PROMISE-GUARD]`, `[FILTER-PROMISE]`, `[DESTRUCTURE-PROMISE]`, `[INTERP-PROMISE]`, or `[UNAWAITED-CALL]` plus whether the enclosing caller is an `async fn` (`add await`) or `sync fn` (`add await & mark '<caller>' async`).
+- `matched-trigger-async-prose-reminder` advises a caller audit whenever an exported function changes from synchronous to asynchronous.
+- `async-color-propagation-slice` also requires an outstanding hazard. It lists the location, hazard and suggested change for each detected site. Once the callers are safe, the same producer edit can still generate prose while the slice stays silent.
 
 What stays fixed across all three arms: identical 13-file workspaces, prompts, tool schemas, turn cap (`6`), `temperature: 0.2`, `effort: "low"`, and pinned OpenRouter provider routing (`allow_fallbacks: false`).
 
@@ -60,6 +59,8 @@ What stays fixed across all three arms: identical 13-file workspaces, prompts, t
 ## Empirical Results (`trials/multifile-nystrom-async-color-propagation/`)
 
 Pre-registered `planHash`: `6b28e4f345de7f5c11fec3be5a5a0987cd06bedc6e064d276f5c13db9d61f6df` (`90` multi-turn episodes = `3` arms $\times$ `10` 13-file tasks $\times$ `3` pinned low-cost endpoints at `effort: "low"`, total trial spend **`$0.027883`** vs `$0.30` budget).
+
+**Scope of the scores.** The original grader exercised the already-awaited caller only on the first two tasks. An empty caller module could pass on tasks 3–10. The observations record 516 calls and the episode grades but omit the final workspaces, so the impact on the original scores is unknown. `analyze.mjs` reproduces those marks and decisions. The current grader calls the safe sibling on all ten tasks. Replicate the screen with this check before considering integration.
 
 ### Paired Pass Rates, Cost, and Valid Transition Matrix
 
@@ -84,15 +85,15 @@ Pre-registered `planHash`: `6b28e4f345de7f5c11fec3be5a5a0987cd06bedc6e064d276f5c
 | `hy4.1-flash` | `matched-trigger-async-prose-reminder` | `8` | `4/10` | `2/4` (`50.0%`) | `10/30` | `0` | `2` | `6` |
 | `hy4.1-flash` | `async-color-propagation-slice` | `8` | `4/10` | **`4/4` (`100.0%`)** | `12/30` | `0` | **`0`** | `5` (`+1 C`) |
 
-### Key Scientific Insights
+### Interpreting the results
 
-1. **Barrel-Aliased & 2-Hop Transitive Contagion Defeats Matched-Trigger Prose (`1/10` vs `9/10` on `Mistral 5 Nano`):** On `mistralai/mistral-5-nano`, `matched-trigger-async-prose-reminder` fired `19` times across `10/10` episodes and successfully broke Green-Test Tunnel Vision (`8 -> 1` tunnel visions, `4/30 -> 19/30` callers migrated), yet `8/10` episodes failed with `partial_async_color_propagation` (`1/10` pass, `$0.00312/pass`). Resolving barrel aliases and firing the automatic 2nd-hop trigger (`20` triggers = `2.0/task`) lifted caller migration to **`29/30` (`96.7%`)** and end-to-end passes to **`9/10` (`90.0%`)** at **`0.12x` (`-87.9%` lower) cost/pass** (`$0.00038/pass`).
-2. **Conditional-on-Trigger Resolution vs Pre-Edit Turn Exhaustion (`13/18 = 72.2%` vs `3/20 = 15.0%`):** Across all episodes where the agent actually completed the initial producer `sync -> async` edit (`trig > 0`), `async-color-propagation-slice` solved **`13/18` (`72.2%`)** (`9/10` on `Mistral 5 Nano`, **`4/4 = 100%`** on `HY4.1 Flash`, `0/4` on `DeepSeek V4.1` where single-action exploration delayed the producer edit until Turn 5–6) compared to **`3/20` (`15.0%`)** for `matched-trigger-async-prose-reminder` (`+10` valid gains / `0` losses vs prose across the cohort).
-3. **Honest Pre-Trigger Stochastic Loss Accounting on `tencent/hy4.1-flash` (`retire` under `maxLosses: 1`):** Although `async-color-propagation-slice` doubled `HY4.1 Flash`'s overall passes (`2/10 -> 4/10` at `0.50x` cost/pass, `+2 / -0` vs `matched-trigger-async-prose-reminder`) and passed `4/4` (`100%`) of episodes where the post-edit hook fired, `HY4.1` stalled in pre-edit exploration (`trig = 0`) on 2 tasks that happened to edit early under `stock-edit-hook`. Per pre-registered `decisions.mjs` (`losses: 2 > maxLosses: 1`), `HY4.1 Flash` is recorded as `retire` and `DeepSeek V4.1 Flash` (`0/10` across all arms due to 6-turn single-action budget exhaustion) as `hold`.
+Mistral 5 Nano passed 9/10 tasks with the slice and 1/10 with prose, at about 12% of the prose cost per pass. The two policies emitted 20 and 19 notes respectively. Their different firing conditions limit attribution to the note content alone.
+
+Across models, the slice earned 13 passes in 18 episodes with a note. Prose earned three in 20. These subsets can contain different tasks. The registered comparison includes every assignment, including two HY4.1 Flash losses where the slice arm recorded zero edits. Those losses exceeded the limit of one despite four passes in four triggered episodes.
 
 ## Limitations
 
-- Evaluated on 13-file JavaScript ESM repositories under a strict 6-turn budget (`effort: "low"`). Single-action-per-turn models (`DeepSeek V4.1 Flash`, `HY4.1 Flash`) spent 4–6 turns reading files before editing the producer (`producer_async_unit_failing` on `5/10` episodes); production Modulator sessions allow 25–60 turns where post-edit triggers fire well before turn exhaustion.
+- The six-turn cap may have limited the effect of post-edit notes. Both DeepSeek V4.1 Flash and HY4.1 Flash recorded zero edits in six of ten slice episodes. The logs contain aggregate action counts and cannot establish the turn of the first edit. Some HY4.1 Flash episodes recorded more edits and greps combined than turns.
 - Static regex/import resolution covers ESM named, aliased-barrel (`export { a as b }`), and wildcard (`export *`) re-exports, but does not trace dynamic dependency-injection containers or `void f(...)` intentional fire-and-forget calls (production integration should suppress warnings when a call expression is explicitly prefixed with `void `).
 
 ## Offline Reproduction Commands

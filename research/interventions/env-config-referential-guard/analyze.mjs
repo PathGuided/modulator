@@ -148,7 +148,7 @@ export function analyze(log, trialId = TRIAL_ID) {
         costRatioVsStock,
       },
       decision,
-      finding: `Env-config referential migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were ${stockArm.passes} (stock-edit-hook, ${stockArm.totalNonImportSitesUpdated}/40 non-import sites updated), ${proseArm.passes} (matched-trigger-env-prose-reminder, ${proseArm.totalNonImportSitesUpdated}/40 non-import sites updated), and ${sliceArm.passes} (codd-env-referential-slice, ${sliceArm.totalNonImportSitesUpdated}/40 non-import sites updated, ${sliceArm.nonImportEnvTunnelVisions} tunnel visions), at ${deltaUsdTxt} vs stock.`,
+      finding: `Original env-config migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were ${stockArm.passes} (stock-edit-hook, ${stockArm.totalNonImportSitesUpdated}/40 non-import sites updated), ${proseArm.passes} (matched-trigger-env-prose-reminder, ${proseArm.totalNonImportSitesUpdated}/40 non-import sites updated), and ${sliceArm.passes} (codd-env-referential-slice, ${sliceArm.totalNonImportSitesUpdated}/40 non-import sites updated, ${sliceArm.nonImportEnvTunnelVisions} labeled as tunnel vision), at ${deltaUsdTxt} vs stock.`,
       next:
         decision === 'advance'
           ? 'Integrate the $0-LLM Codd environment-key referential integrity slice into post-edit tool_result hooks in src/adapters/pi/pi-hooks.mjs.'
@@ -158,13 +158,13 @@ export function analyze(log, trialId = TRIAL_ID) {
     };
   }
 
+  const passes = (arm) => count(log.outcomes, (r) => r.arm === arm && pass(r));
   const finalResult = {
     ...card,
     byModel,
     finding:
-      'Evaluated a $0-LLM (<2ms) Codd Environment-Key Referential Integrity Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-edit-hook and matched-trigger-env-prose-reminder across 90 multi-turn episodes over 13-file ESM repositories.',
-    next:
-      'Do not enable post-edit env-key referential slicing by default in src/adapters/pi/pi-hooks.mjs; globally invariant UPPER_SNAKE_CASE keys are already found via Turn-1 grep on Mistral 5 Nano (10/10 stock), while single-action endpoints exhaust 6-turn budgets before editing 5 files.',
+      `The environment slice scored ${passes(plan.primary[1])}/30 versus ${passes(plan.primary[0])}/30 for stock under a grader that could accept unchanged loaders and stale keys. Final workspaces were unavailable for regrading.`,
+    next: 'Keep the guard disabled. Replicate with the corrected grader and identical triggers for prose and environment notes.',
   };
 
   const comparisons = summarize(plan, finalResult);

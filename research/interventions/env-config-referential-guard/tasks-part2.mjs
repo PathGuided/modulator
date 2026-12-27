@@ -98,6 +98,9 @@ export const TASKS_PART2 = [
         `const { createSeedEnv } = __require('../../tests/helpers/test-env.mjs', 'src/bootstrap/boot.mjs'); return __entry.bootBreaker(createSeedEnv());`,
       );
       assert.equal(booted.cooldownMs, 30000);
+      const custom = await runWorkspaceAsync(f, 'src/config/resilience-config.mjs',
+        "return __entry.loadBreakerPolicy({ BREAKER_COOLDOWN_MS: '1250' });");
+      assert.equal(custom.cooldownMs, 1250);
       const next = await runWorkspaceAsync(
         f,
         'src/workers/probe-scheduler.mjs',
@@ -211,6 +214,9 @@ export const TASKS_PART2 = [
         `const { createSeedEnv } = __require('../../tests/helpers/test-env.mjs', 'src/bootstrap/boot.mjs'); return __entry.bootAuditService(createSeedEnv());`,
       );
       assert.equal(booted.retentionDays, 84);
+      const custom = await runWorkspaceAsync(f, 'src/config/audit-config.mjs',
+        "return __entry.loadAuditRetention({ AUDIT_RETENTION_DAYS: '19' });");
+      assert.equal(custom.retentionDays, 19);
       const pr = await runWorkspaceAsync(
         f,
         'src/workers/archive-pruner.mjs',

@@ -141,7 +141,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Env-config referential migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were 0 (stock-edit-hook, 3/40 non-import sites updated), 0 (matched-trigger-env-prose-reminder, 3/40 non-import sites updated), and 0 (codd-env-referential-slice, 3/40 non-import sites updated, 2 tunnel visions), at $-0.00003/attempt vs stock.",
+      "finding": "Original env-config migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were 0 (stock-edit-hook, 3/40 non-import sites updated), 0 (matched-trigger-env-prose-reminder, 3/40 non-import sites updated), and 0 (codd-env-referential-slice, 3/40 non-import sites updated, 2 labeled as tunnel vision), at $-0.00003/attempt vs stock.",
       "next": "Hold env-key referential slicing on this route pending larger polyglot holdout evaluation."
     },
     "mistralai/mistral-5-nano": {
@@ -218,7 +218,7 @@
         "costRatioVsStock": 1.1942264165212648
       },
       "decision": "retire",
-      "finding": "Env-config referential migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were 10 (stock-edit-hook, 40/40 non-import sites updated), 9 (matched-trigger-env-prose-reminder, 40/40 non-import sites updated), and 9 (codd-env-referential-slice, 40/40 non-import sites updated, 0 tunnel visions), at +$0.00003/attempt vs stock.",
+      "finding": "Original env-config migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were 10 (stock-edit-hook, 40/40 non-import sites updated), 9 (matched-trigger-env-prose-reminder, 40/40 non-import sites updated), and 9 (codd-env-referential-slice, 40/40 non-import sites updated, 0 labeled as tunnel vision), at +$0.00003/attempt vs stock.",
       "next": "Do not enable env-key referential slicing on this route."
     },
     "tencent/hy4.1-flash": {
@@ -295,10 +295,10 @@
         "costRatioVsStock": 0.7532590287988106
       },
       "decision": "hold",
-      "finding": "Env-config referential migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were 1 (stock-edit-hook, 10/40 non-import sites updated), 2 (matched-trigger-env-prose-reminder, 14/40 non-import sites updated), and 1 (codd-env-referential-slice, 7/40 non-import sites updated, 2 tunnel visions), at $-0.00005/attempt vs stock.",
+      "finding": "Original env-config migration passes out of 10 (13-file zero-import-edge ESM repos, <=6 turns) were 1 (stock-edit-hook, 10/40 non-import sites updated), 2 (matched-trigger-env-prose-reminder, 14/40 non-import sites updated), and 1 (codd-env-referential-slice, 7/40 non-import sites updated, 2 labeled as tunnel vision), at $-0.00005/attempt vs stock.",
       "next": "Hold env-key referential slicing on this route pending larger polyglot holdout evaluation."
     }
   },
-  "finding": "Evaluated a $0-LLM (<2ms) Codd Environment-Key Referential Integrity Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-edit-hook and matched-trigger-env-prose-reminder across 90 multi-turn episodes over 13-file ESM repositories.",
-  "next": "Do not enable post-edit env-key referential slicing by default in src/adapters/pi/pi-hooks.mjs; globally invariant UPPER_SNAKE_CASE keys are already found via Turn-1 grep on Mistral 5 Nano (10/10 stock), while single-action endpoints exhaust 6-turn budgets before editing 5 files."
+  "finding": "The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale keys. Final workspaces were unavailable for regrading.",
+  "next": "Keep the guard disabled. Replicate with the corrected grader and identical triggers for prose and environment notes."
 }

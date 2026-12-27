@@ -41,6 +41,9 @@ export const TASKS_PART1 = [
         `const { createSeedEnv } = __require('../../tests/helpers/test-env.mjs', 'src/bootstrap/boot.mjs'); return __entry.bootLeaseService(createSeedEnv());`,
       );
       assert.equal(booted.leaseTtlMs, 45000);
+      const custom = await runWorkspaceAsync(f, 'src/config/lease-config.mjs',
+        "return __entry.loadLeaseConfig({ LEASE_TTL_MS: '12345' });");
+      assert.equal(custom.leaseTtlMs, 12345);
       const lead = await runWorkspaceAsync(
         f,
         'src/workers/lease-renewer.mjs',
@@ -169,6 +172,9 @@ export const TASKS_PART1 = [
         `const { createSeedEnv } = __require('../../tests/helpers/test-env.mjs', 'src/bootstrap/boot.mjs'); return __entry.bootUploadService(createSeedEnv());`,
       );
       assert.equal(booted.maxBytes, 10485760);
+      const custom = await runWorkspaceAsync(f, 'src/config/upload-config.mjs',
+        "return __entry.loadUploadLimits({ MAX_UPLOAD_BYTES: '50001' });");
+      assert.equal(custom.maxBytes, 50001);
       const ok = await runWorkspaceAsync(
         f,
         'src/middleware/body-limiter.mjs',
@@ -282,6 +288,9 @@ export const TASKS_PART1 = [
         `const { createSeedEnv } = __require('../../tests/helpers/test-env.mjs', 'src/bootstrap/boot.mjs'); return __entry.bootThrottleService(createSeedEnv());`,
       );
       assert.equal(booted.windowSec, 300);
+      const custom = await runWorkspaceAsync(f, 'src/config/throttle-config.mjs',
+        "return __entry.loadThrottleWindow({ RATE_WINDOW_SEC: '91' });");
+      assert.equal(custom.windowSec, 91);
       const ms = await runWorkspaceAsync(
         f,
         'src/workers/quota-flusher.mjs',

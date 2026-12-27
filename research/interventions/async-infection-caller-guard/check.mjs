@@ -134,6 +134,10 @@ for (const task of TASKS) {
   };
   assert.equal((await gradeAsyncInfectionWorkspace(task, tampered)).pass, false);
 
+  const missingSafeCaller = { ...task.referenceFiles, [task.safeCallerPath]: '' };
+  assert.equal((await gradeAsyncInfectionWorkspace(task, missingSafeCaller)).pass, false,
+    `Missing awaited caller passed on ${task.id}`);
+
   for (const mutant of task.mutants) {
     const mGrade = await gradeAsyncInfectionWorkspace(task, mutant.files);
     assert.equal(mGrade.pass, false, `Mutant '${mutant.name}' unexpectedly passed on ${task.id}`);

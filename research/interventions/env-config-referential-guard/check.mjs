@@ -26,7 +26,9 @@ for (const task of TASKS) {
   assert.ok(Array.isArray(task.mutants) && task.mutants.length >= 3, `Expected >=3 mutants in ${task.id}`);
 
   // 1. Initial unmodified workspace must fail
-  assert.equal((await gradeEnvReferentialWorkspace(task, task.files)).pass, false, `Initial workspace must fail on ${task.id}`);
+  const initial = await gradeEnvReferentialWorkspace(task, task.files);
+  assert.equal(initial.pass, false, `Initial workspace must fail on ${task.id}`);
+  assert.notEqual(initial.failureKind, 'non_import_env_tunnel_vision', `No edits on ${task.id}`);
 
   // 2. Verify zero import edge between configPath and nonImportCoupledPaths
   for (const nonImp of task.nonImportCoupledPaths) {
@@ -122,6 +124,21 @@ for (const task of TASKS) {
     [task.unitEntry]: `export async function runUnitTests() { return 'PASS'; }\n`,
   };
   assert.equal((await gradeEnvReferentialWorkspace(task, tampered)).pass, false);
+
+  const staleInputs = {
+    'old loader': { [task.configPath]: task.files[task.configPath] },
+    'old seed and schema': {
+      'tests/helpers/test-env.mjs': task.files['tests/helpers/test-env.mjs'],
+      'src/bootstrap/env-schema.mjs': task.files['src/bootstrap/env-schema.mjs'],
+    },
+    'obsolete manifest key': {
+      '.env.example': task.referenceFiles['.env.example'] + task.files['.env.example'],
+    },
+  };
+  for (const [name, stale] of Object.entries(staleInputs)) {
+    const grade = await gradeEnvReferentialWorkspace(task, { ...task.referenceFiles, ...stale });
+    assert.equal(grade.pass, false, `${name} passed on ${task.id}`);
+  }
 
   for (const mutant of task.mutants) {
     const mGrade = await gradeEnvReferentialWorkspace(task, mutant.files);

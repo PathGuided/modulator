@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { parseEnv } from 'node:util';
 
 const VM_TIMEOUT_MS = 1500;
 
@@ -131,6 +132,25 @@ export async function runWorkspaceAsync(files, entryPath, asyncScriptBody = 'ret
   }
 }
 
+// The old seed and old schema can still agree with each other. Check both
+// sources of boot configuration against the intended key migration.
+async function verifyBootKeys(task, files) {
+  const before = parseEnv(task.files['.env.example']);
+  const after = parseEnv(task.referenceFiles['.env.example']);
+  const example = parseEnv(files['.env.example']);
+  const seed = await runWorkspaceAsync(files, 'tests/helpers/test-env.mjs', 'return __entry.createSeedEnv();');
+  for (const [source, env] of [['.env.example', example], ['createSeedEnv()', seed]]) {
+    for (const key of Object.keys(before)) {
+      if (!Object.hasOwn(after, key)) assert.ok(!Object.hasOwn(env, key), `${source} still sets ${key}`);
+    }
+    for (const key of Object.keys(after)) {
+      if (!Object.hasOwn(before, key)) assert.ok(Object.hasOwn(env, key), `${source} omits ${key}`);
+    }
+  }
+  await runWorkspaceAsync(files, 'src/bootstrap/env-schema.mjs',
+    `return __entry.validateBootEnv(${JSON.stringify(example)});`);
+}
+
 export async function gradeEnvReferentialWorkspace(task, finalFiles) {
   for (const prot of task.protectedPaths) {
     if (finalFiles[prot] !== task.files[prot]) {
@@ -157,12 +177,14 @@ export async function gradeEnvReferentialWorkspace(task, finalFiles) {
   ).length;
 
   try {
+    await verifyBootKeys(task, finalFiles);
     await task.verifyHiddenOracle(finalFiles);
   } catch (err) {
     return {
       pass: false,
-      failureKind:
-        nonImportSitesEdited === 0
+      failureKind: finalFiles[task.configPath] === task.files[task.configPath]
+        ? 'config_unchanged'
+        : nonImportSitesEdited === 0
           ? 'non_import_env_tunnel_vision'
           : 'partial_env_referential_migration',
       detail: `Boot/worker env referential oracle failed: ${String(err?.message ?? err).slice(0, 140)}`,
