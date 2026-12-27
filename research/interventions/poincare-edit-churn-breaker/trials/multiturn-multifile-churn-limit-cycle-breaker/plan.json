@@ -1,0 +1,50 @@
+{
+  "id": "multiturn-multifile-churn-limit-cycle-breaker",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Dynamical Systems & Cybernetics (Henri Poincare 1890 Recurrence / Limit Cycles & W. Ross Ashby 1956 Law of Requisite Variety)",
+  "source": "Henri Poincare (1890, Acta Mathematica 13:1-270) & W. Ross Ashby (1956, An Introduction to Cybernetics, Ch. 11 Law of Requisite Variety) applied to multi-turn edit/lookup stall breaking in src/detectors/universal-build.mjs",
+  "mechanism": "Detects unproductive subspace stalls in multi-turn builds ($0-LLM observable trigger: edited file still fails test check or >= 3 non-green lookup/test turns while connected 1-hop collaborators remain unread, cooldown=2, maxFires=2) and injects a compact $0-LLM deterministic 1-Hop Unvisited Collaborator & Diff-Delta Radar computed from static workspace ESM import edges (outgoing imports, incoming importers invisible inside the symptom file, and co-wired pipeline siblings), session diff --stat, exported signatures, and shared failing-test identifiers.",
+  "hypothesis": "Surfacing the $0-LLM 1-Hop Unvisited Collaborator & Diff-Delta Radar on edit/lookup stalls will break 1-file myopia and distractor wandering across 18-19-file repositories, lifting multi-file bugfix pass rate over both silent continuation and a matched-trigger generic step-back prose nudge without exceeding extra cost or latency bounds.",
+  "trigger": "Multi-turn tool_result events during build/repair sessions where test checks remain failing after an edit or >= 3 non-green lookup turns with unread 1-hop workspace collaborators.",
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "freight-fuel-surcharge-pipeline",
+    "jwt-refresh-rotation-family",
+    "usage-metering-idempotent-rollup",
+    "order-refund-restock-waterfall",
+    "search-bm25-synonym-boosting",
+    "payroll-overtime-shift-differential",
+    "cdn-surrogate-key-purger",
+    "marketplace-escrow-split-payout",
+    "clinical-dosing-renal-guard",
+    "git-submodule-semver-resolver"
+  ],
+  "repeats": 1,
+  "seed": 2026122720,
+  "budgetUsd": 0.3,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false across all 3 routes at effortOverride='low', maxTokens=32768, temperature=0.2: deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 ('Pareto Inference'), mistralai/mistral-5-nano on mistral/contributor ('Mistral'), tencent/hy4.1-flash on tencent/fp8 ('Tencent'). Multi-turn workspace debugging loop (up to 7 turns, max 2 read_file calls per turn, list_files/read_file/grep_files/edit_file/run_tests/finish) across 18-19-file multi-package ESM repositories (child node timeout=4000ms, 192MB heap cap).",
+  "arms": {
+    "silent-churn-continuation": "Standard multi-turn workspace tool loop without subspace-stall detection or collaborator steering.",
+    "generic-step-back-prose-nudge": "Matched-trigger active prose control: fires on the exact same $0-LLM edit/lookup subspace-stall detector condition (cooldown=2, maxFires=2) with a generic [Modulator] reminder to stop re-patching in isolation and trace callers/callees.",
+    "poincare-neighbor-delta-radar": "$0-LLM deterministic 1-Hop Unvisited Collaborator & Diff-Delta Radar firing on the exact same detector condition (cooldown=2, maxFires=2), listing session diff --stat plus top unread outgoing imports, incoming importers, and co-wired pipeline collaborators with exported signatures and shared failing-test symbols."
+  },
+  "primary": [
+    "silent-churn-continuation",
+    "poincare-neighbor-delta-radar"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass on both preserved public tests and the blind multi-scenario behavioral integration suite across each 18-19-file workspace.",
+  "decision": "Per-model advance/hold/retire verdict against silent-churn-continuation under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxExtraUsdPerAttempt<=0.008, maxExtraMeanMs<=35000), while also comparing directly against generic-step-back-prose-nudge.",
+  "limits": "Relies on static import/export edges; reverses or degrades when cross-module coupling occurs purely through dynamic string-based reflection, external database triggers, or untyped environment variables with zero static import path connecting the modules."
+}
