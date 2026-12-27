@@ -108,7 +108,7 @@ test${skipped ? '.skip' : ''}('total', () => { record('T'); assert.equal(cost(3)
     assert.equal(rerun.includes('T'), !skipped);
     assert.equal(verify.status, broken && !skipped ? 1 : 0, verify.stderr);
     if (verify.status) assert.match(verify.stdout, /ERR_ASSERTION/);
-    return { exercised: callbacks.includes('T'), failed: verify.status === 1, decisions, turn };
+    return { runnable: rerun.includes('T'), exercised: callbacks.includes('T'), failed: verify.status === 1, decisions, turn };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
