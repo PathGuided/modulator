@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **308** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 138 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **309** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 139 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 129 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **476** | 88 offline · 193 decision · 164 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$54.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **480** | 89 offline · 193 decision · 167 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$54.15** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (138)
+## Advancing / Showing Promise (139)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -47,6 +47,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [liskov-return-shape-consumer-guard](interventions/liskov-return-shape-consumer-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Liskov Return-Record Width-Subtyping Consumer Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-heade… |
 | [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
 | [resume-boundary](interventions/resume-boundary/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-27 | The file list recovered two of four first-turn field losses across two schemas. |
+| [resume-read](interventions/resume-read/README.md) | build | 4 (1/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; pi-1.10.0: advance | 2026-12-27 | The nested comparison blocked 11/13 destructive writes with 2/13 unnecessary refusals. |
 | [second-look-interface-cone](interventions/second-look-interface-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored… |
 | [shamir-modular-field-lagrange](interventions/shamir-modular-field-lagrange/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
 | [shannon-runtime-syndrome-compact-output](interventions/shannon-runtime-syndrome-compact-output/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 13-file multi-turn debugging episodes per arm (90 total, $0.04581 total spend), stock-outer-edge-compact-output (max_lines=120) scor… |
