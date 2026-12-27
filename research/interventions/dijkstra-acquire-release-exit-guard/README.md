@@ -1,5 +1,7 @@
 # Dijkstra Acquire-Release Early-Exit Guard
 
+This study evaluated the acquire-release guard before [the production implementation in #685](https://github.com/PathGuided/modulator/pull/685). The baseline represents the earlier post-edit behavior.
+
 ## 1. What failure did you observe, and where is the evidence?
 
 Across multi-file Node.js/TypeScript backend repositories, infrastructure collaborators (`src/infra/lease-lock.mjs`, `src/infra/tx-session.mjs`, `src/infra/conn-pool.mjs`, `src/infra/concurrency-gate.mjs`, `src/infra/inflight-tracker.mjs`) expose paired **acquire / release** lifecycles (`acquireLease` / `releaseLease`, `beginTx` / `commitTx` + `rollbackTx`, `checkoutClient` / `releaseClient`, `enterSlot` / `leaveSlot`, `markInflight` / `clearInflight`).
@@ -8,9 +10,9 @@ When a feature ticket asks a builder to wire an early-return short-circuit (idem
 
 1. **Single-Call Unit Suites Pass `100%` Green:** Both happy-path tests and single-call early-return / `assert.rejects(...)` assertions in `test/unit.test.mjs` run on fresh test contexts and pass without making a subsequent call against the same lock key, transaction session, pool slot, or inflight tracker.
 2. **Immediate Cross-Call Deadlock / Capacity Exhaustion:** On the very next operation for that resource, the untouched collaborator throws `LEASE_ALREADY_HELD`, `TX_ALREADY_ACTIVE`, `POOL_EXHAUSTED`, `CONCURRENCY_CAP_REACHED`, or `INFLIGHT_OPERATION_ACTIVE` because the early `return`, `throw`, or rejected `await` bypassed `release*` / `rollback*`.
-3. **100% Silence of Existing Modulator Post-Edit Guards:** Inspecting [`src/adapters/pi/pi-hooks.mjs`](../../../src/adapters/pi/pi-hooks.mjs) (`lines 1632–1674`) confirms that `buildUnreadCoherenceNote` (arity/return-key/async coherence), `buildExceptionContractNote` (swallowed catch blocks), `buildJsonWireBoundaryNote`, and `resolveCodegenProvenance` all remain completely silent because function signatures, return shapes, `async` modifiers, and propagated error types match the ticket.
+3. **Earlier Modulator Post-Edit Guards:** Before #685, `buildUnreadCoherenceNote` (arity/return-key/async coherence), `buildExceptionContractNote` (swallowed catch blocks), `buildJsonWireBoundaryNote`, and `resolveCodegenProvenance` did not report this pattern because function signatures, return shapes, `async` modifiers, and propagated error types match the ticket.
 
-In our 90-episode prospective trial (`trials/multifile-acquire-release-early-exit-guard/`, 10 synthetic 14-file Node.js ESM workspaces spanning 5 resource lifecycle families), unguided `stock-edit-hook` passed only **`11/30` (`36.7%`)**—suffering **`19/30` (`63.3%`)** cross-call resource deadlocks/leaks, including **`0/10` (`10/10` leaks)** on `Mistral 5 Nano` (`meanReadCalls = 2.80`, stopping at line 120 above the unguarded cleanup) and **`2/10` (`8/10` leaks)** on `DeepSeek V4.1`.
+In our 90-episode prospective trial (`trials/multifile-acquire-release-early-exit-guard/`, 10 synthetic 14-file Node.js ESM workspaces spanning 5 resource lifecycle families), unguided `stock-edit-hook` passed only **`11/30` (`36.7%`)** with **`19/30` (`63.3%`)** lifecycle-oracle failures, including **`0/10` passes** on `Mistral 5 Nano` (`meanReadCalls = 2.80`, stopping at line 120 above the unguarded cleanup) and **`2/10` (`8/10` leaks)** on `DeepSeek V4.1`.
 
 ## 2. Which concept might explain the failure?
 
@@ -40,24 +42,26 @@ In our 90-episode prospective trial (`trials/multifile-acquire-release-early-exi
 
 ### Pooled Summary (`30` episodes / arm)
 
-| Arm | Total Passes | `DeepSeek + Mistral` Passes | Lease (`6`) | DB Tx (`6`) | Conn Pool (`6`) | Semaphore (`6`) | Inflight/Stage (`6`) | Resource Leaks | Total USD |
+| Arm | Total Passes | `DeepSeek + Mistral` Passes | Lease (`6`) | DB Tx (`6`) | Conn Pool (`6`) | Semaphore (`6`) | Inflight/Stage (`6`) | Lifecycle Oracle Failures | Total USD |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `stock-edit-hook` (`primary[0]`) | `11/30` (`36.7%`) | `2/20` (`10.0%`) | `2/6` | `2/6` | `2/6` | `2/6` | `3/6` | `19/30` | `$0.025216` |
 | `matched-trigger-finally-cleanup-prose` | `25/30` (`83.3%`) | `17/20` (`85.0%`) | `5/6` | `6/6` | `6/6` | `4/6` | `4/6` | `1/30` | `$0.037436` |
 | `dijkstra-acquire-release-bypass-slice` (`primary[1]`) | **`28/30` (`93.3%`)** | **`19/20` (`95.0%`)** | **`6/6`** | **`6/6`** | **`6/6`** | **`5/6`** | **`5/6`** | **`0/30` (`-100%`)** | **`$0.035563`** |
 
+The oracle checks functional outputs and subsequent operations on the same resource. The treatment recorded zero oracle failures and two incomplete grades, one turn exhaustion and one cutoff.
+
 ### Per-Model Paired Outcomes (`2 ADVANCE, 1 HOLD, 0 RETIRE`)
 
 | Model (`provider pin`, `effort: low`) | `stock-edit-hook` | `matched-trigger-finally-cleanup-prose` | `dijkstra-acquire-release-bypass-slice` | Valid `F->P` / Losses vs Stock | vs Prose | Cost / Pass (Stock $\to$ Prose $\to$ Dijkstra) | Mean Time | Decision |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `2/10` (leaks:`8`) | `8/10` (leaks:`0`, turnExh:`2`) | **`9/10`** (leaks:**`0`**, turnExh:`1`) | **`+7` / `0`** (`+7` net) | **`+1` / `0`** | `$0.003009` $\to$ `$0.000978` $\to$ **`$0.000734` (`-75.6%`)** | `19.0s` $\to$ `19.2s` (`+0.2s`, **`-3.0s` vs prose**) | **`advance`** |
-| `mistralai/mistral-5-nano` (`mistral/contributor`) | `0/10` (leaks:`10`) | `9/10` (leaks:`1`) | **`10/10`** (leaks:**`0`**) | **`+10` / `0`** (`+10` net!) | **`+1` / `0`** | `null` (`0/10`) $\to$ `$0.000753` $\to$ **`$0.000674` (`-10.4%` vs prose)** | `7.5s` $\to$ `11.1s` (`+3.6s`) | **`advance`** |
-| `tencent/hy4.1-flash` (`tencent/fp8`) | `9/10` (leaks:`1`, `0C`) | `8/10` (leaks:`0`, `2C`) | **`9/10`** (leaks:**`0`**, `1C` at `d=0`) | `+1` / `-1` (`P->C` at `d=0`) | **`+1` / `0`** | `$0.001636` $\to$ `$0.002855` $\to$ `$0.002468` | `58.5s` $\to$ `75.8s` (`-1.8s` vs prose) | **`hold`** |
+| `deepseek/deepseek-v4.1-flash-1214` (`pareto-inference/fp8`) | `2/10` (oracle failures:`8`) | `8/10` (oracle failures:`0`, turnExh:`2`) | **`9/10`** (oracle failures:**`0`**, turnExh:`1`) | **`+7` / `0`** (`+7` net) | **`+1` / `0`** | `$0.003009` $\to$ `$0.000978` $\to$ **`$0.000734` (`-75.6%`)** | `19.0s` $\to$ `19.2s` (`+0.2s`, **`-3.0s` vs prose**) | **`advance`** |
+| `mistralai/mistral-5-nano` (`mistral/contributor`) | `0/10` (oracle failures:`10`) | `9/10` (oracle failures:`1`) | **`10/10`** (oracle failures:**`0`**) | **`+10` / `0`** (`+10` net!) | **`+1` / `0`** | `null` (`0/10`) $\to$ `$0.000753` $\to$ **`$0.000674` (`-10.4%` vs prose)** | `7.5s` $\to$ `11.1s` (`+3.6s`) | **`advance`** |
+| `tencent/hy4.1-flash` (`tencent/fp8`) | `9/10` (oracle failures:`1`, `0C`) | `8/10` (oracle failures:`0`, `2C`) | **`9/10`** (oracle failures:**`0`**, `1C` at `d=0`) | `+1` / `-1` (`P->C` at `d=0`) | **`+1` / `0`** | `$0.001636` $\to$ `$0.002855` $\to$ `$0.002468` | `58.5s` $\to$ `75.8s` (`-1.8s` vs prose) | **`hold`** |
 
 ### Key Mechanism Findings
 
-1. **`19/30 -> 0/30` (`-100%`) Eradication of Cross-Call Resource Leaks — Including a `0/10 -> 10/10` (`+10/0`) Sweep on `Mistral 5 Nano`:** Under `stock-edit-hook`, `Mistral 5 Nano` averaged `2.80` `read_file` calls per episode—reading `1..120` of `src/services/*.mjs`, inserting the early return and policy collaborator call around line 110, passing single-call `npm test` on all 10 workspaces, and leaking the below-the-fold resource on **`10/10` (`100%`)** workspaces. `dijkstra-acquire-release-bypass-slice` rescued **`10/10` (`+10 valid / 0 losses`)** on `Mistral 5 Nano`, **`2/10 -> 9/10` (`+7 valid / 0 losses`, `-75.6%` cost/pass)** on `DeepSeek V4.1`, and **`1/1 -> 0` leaks** on `HY4.1 Flash` (`0/30` leaks across the entire cohort).
-2. **Strict Dominance Over Matched-Trigger `try/finally` Prose on `DeepSeek V4.1` and `Mistral 5 Nano` (Higher Accuracy AT Lower Total Spend):** Because `matched-trigger-finally-cleanup-prose` gave no line coordinates for the below-the-fold `release*`/`commit*` site or collaborator `rollback*` export, `DeepSeek V4.1` burned extra `read_file` calls (`5.20 -> 6.30`) and hit `turn_exhausted` twice (`8/10`, `$0.007823`, `22.2s`), while `Mistral 5 Nano` still leaked `1/10` (`9/10`, `$0.006774`). Naming the exact below-the-fold cleanup line and collaborator lock invariant beat `prose` on **every single model** (`9 vs 8` DeepSeek, `10 vs 9` Mistral, `9 vs 8` HY4.1) while spending **less total USD than `prose` across all three models** (`$0.035563` vs `$0.037436`).
+1. **Observed Lifecycle-Oracle Failures Fell From 19 to 0.** The treatment passed 28 of 30 episodes, including all ten on Mistral 5 Nano. The two incomplete treatment episodes did not yield a lifecycle-oracle grade.
+2. **Strict Dominance Over Matched-Trigger `try/finally` Prose on `DeepSeek V4.1` and `Mistral 5 Nano` (Higher Accuracy AT Lower Total Spend):** Because `matched-trigger-finally-cleanup-prose` gave no line coordinates for the below-the-fold `release*`/`commit*` site or collaborator `rollback*` export, `DeepSeek V4.1` burned extra `read_file` calls (`5.20 -> 6.30`) and hit `turn_exhausted` twice (`8/10`, `$0.007823`, `22.2s`), while `Mistral 5 Nano` still failed the lifecycle oracle in one episode (`9/10`, `$0.006774`). Naming the exact below-the-fold cleanup line and collaborator lock invariant beat `prose` on **every single model** (`9 vs 8` DeepSeek, `10 vs 9` Mistral, `9 vs 8` HY4.1) while spending **less total USD than `prose` across all three models** (`$0.035563` vs `$0.037436`).
 
 ## 6. Offline Verification
 
@@ -66,3 +70,5 @@ node research/interventions/dijkstra-acquire-release-exit-guard/check.mjs
 node research/interventions/dijkstra-acquire-release-exit-guard/analyze.mjs
 node research/trials/registry.mjs
 ```
+
+To replay model-written workspaces, pass a synchronous `runIsolated(filesMap, command)` executor to `stepCa2JsonActions` and as the second argument to `gradeRepository`. It must return `{ exitCode, output }` and run in a disposable OS sandbox with filesystem access limited to the synthetic workspace and runtime, bounded processes and time, and networking disabled. Keep provider credentials and host files outside that sandbox. The offline commands above execute only checked-in fixtures and replay saved scores.

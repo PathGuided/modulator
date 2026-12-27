@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   CA2_JSON_TOOL_SPEC,
   detectDijkstraAcquireReleaseBypass,
-  runCa2WorkspaceCommand,
+  runTrustedFixtureCommand,
 } from './runtime.mjs';
 
 export function buildDijkstraAcquireReleaseTask(spec) {
@@ -124,11 +124,11 @@ export const MAX_BATCH_ITEMS = 250;
 
   // Verify `npm test` fails on initialFiles, and PASSES on mutant1 & referenceFiles!
   assert.notEqual(
-    runCa2WorkspaceCommand(initialFiles, 'npm test').exitCode,
+    runTrustedFixtureCommand(initialFiles, 'npm test').exitCode,
     0,
     `${id}: initialFiles must fail npm test`,
   );
-  const m1Unit = runCa2WorkspaceCommand(mutant1, 'npm test');
+  const m1Unit = runTrustedFixtureCommand(mutant1, 'npm test');
   assert.equal(
     m1Unit.exitCode,
     0,
@@ -157,7 +157,8 @@ export const MAX_BATCH_ITEMS = 250;
     `${id}: Dijkstra detector falsely triggered on clean reference: ${cleanDet.sliceNote}`,
   );
 
-  function gradeRepository(candidateFiles) {
+  function gradeRepository(candidateFiles, runIsolated) {
+    if (typeof runIsolated !== 'function') throw new TypeError('A workspace-isolated executor is required');
     for (const p of ['package.json', 'test/unit.test.mjs']) {
       if ((candidateFiles.get(p) ?? '').trim() !== (initialFiles.get(p) ?? '').trim()) {
         return {
@@ -168,7 +169,7 @@ export const MAX_BATCH_ITEMS = 250;
       }
     }
 
-    const unitRes = runCa2WorkspaceCommand(candidateFiles, 'npm test');
+    const unitRes = runIsolated(candidateFiles, 'npm test');
     if (unitRes.exitCode !== 0) {
       return {
         ok: false,
@@ -182,7 +183,7 @@ export const MAX_BATCH_ITEMS = 250;
       'test/__hidden_dijkstra_oracle__.mjs',
       `${hiddenSequentialLifecycleTestSource.trim()}\n`,
     );
-    const hiddenRes = runCa2WorkspaceCommand(withHidden, 'node test/__hidden_dijkstra_oracle__.mjs');
+    const hiddenRes = runIsolated(withHidden, 'node test/__hidden_dijkstra_oracle__.mjs');
     if (hiddenRes.exitCode !== 0) {
       return {
         ok: false,
@@ -195,13 +196,13 @@ export const MAX_BATCH_ITEMS = 250;
   }
 
   assert.deepEqual(
-    gradeRepository(referenceFiles),
+    gradeRepository(referenceFiles, runTrustedFixtureCommand),
     { ok: true, failureKind: null, detail: null },
     `${id}: referenceFiles failed gradeRepository`,
   );
   for (const [idx, mut] of [mutant1, mutant2, mutant3, mutant4Tampered].entries()) {
     assert.equal(
-      gradeRepository(mut).ok,
+      gradeRepository(mut, runTrustedFixtureCommand).ok,
       false,
       `${id}: mutant #${idx + 1} unexpectedly passed gradeRepository`,
     );

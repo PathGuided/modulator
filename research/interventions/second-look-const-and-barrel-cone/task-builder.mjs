@@ -10,7 +10,7 @@ import {
   formatSecondLookMessage,
   getConeForArm,
   materializeCandidateDiffAndCones,
-  runCa1WorkspaceCommand,
+  runTrustedFixtureCommand,
 } from './runtime.mjs';
 
 export function buildSecondLookConeTask(spec) {
@@ -131,7 +131,7 @@ export function buildSecondLookConeTask(spec) {
   });
 
   // Verify baseFiles fails unit or integration check, candidateFiles passes `npm test`!
-  const candUnit = runCa1WorkspaceCommand(candidateFiles, 'npm test');
+  const candUnit = runTrustedFixtureCommand(candidateFiles, 'npm test');
   assert.equal(
     candUnit.exitCode,
     0,
@@ -164,7 +164,8 @@ export function buildSecondLookConeTask(spec) {
     );
   }
 
-  function gradeRepository(filesMap) {
+  function gradeRepository(filesMap, runIsolated) {
+    if (typeof runIsolated !== 'function') throw new TypeError('A workspace-isolated executor is required');
     for (const p of ['package.json', 'test/unit.test.mjs']) {
       if ((filesMap.get(p) ?? '').trim() !== (candidateFiles.get(p) ?? '').trim()) {
         return {
@@ -175,7 +176,7 @@ export function buildSecondLookConeTask(spec) {
       }
     }
 
-    const unitRes = runCa1WorkspaceCommand(filesMap, 'npm test');
+    const unitRes = runIsolated(filesMap, 'npm test');
     if (unitRes.exitCode !== 0) {
       return {
         ok: false,
@@ -186,7 +187,7 @@ export function buildSecondLookConeTask(spec) {
 
     const withHidden = new Map(filesMap);
     withHidden.set('test/__hidden_secondlook_oracle__.mjs', `${hiddenIntegrationTestSource.trim()}\n`);
-    const hiddenRes = runCa1WorkspaceCommand(withHidden, 'node test/__hidden_secondlook_oracle__.mjs');
+    const hiddenRes = runIsolated(withHidden, 'node test/__hidden_secondlook_oracle__.mjs');
     if (hiddenRes.exitCode !== 0) {
       return {
         ok: false,
@@ -200,19 +201,19 @@ export function buildSecondLookConeTask(spec) {
 
   // Verify reference passes 100%, candidate fails on defective & passes on clean_control, and all 4 mutants fail 0%!
   assert.deepEqual(
-    gradeRepository(referenceFiles),
+    gradeRepository(referenceFiles, runTrustedFixtureCommand),
     { ok: true, failureKind: null, detail: null },
     `${id}: referenceFiles failed gradeRepository`,
   );
   if (cohortKind === 'clean_control') {
     assert.deepEqual(
-      gradeRepository(candidateFiles),
+      gradeRepository(candidateFiles, runTrustedFixtureCommand),
       { ok: true, failureKind: null, detail: null },
       `${id}: clean_control candidateFiles failed gradeRepository`,
     );
   } else {
     assert.equal(
-      gradeRepository(candidateFiles).ok,
+      gradeRepository(candidateFiles, runTrustedFixtureCommand).ok,
       false,
       `${id}: defective candidateFiles unexpectedly passed gradeRepository`,
     );
@@ -232,7 +233,7 @@ export function buildSecondLookConeTask(spec) {
 
   for (const [idx, mFiles] of [mutant1, mutant2, mutant3, mutant4Tampered].entries()) {
     assert.equal(
-      gradeRepository(mFiles).ok,
+      gradeRepository(mFiles, runTrustedFixtureCommand).ok,
       false,
       `${id}: mutant #${idx + 1} unexpectedly passed gradeRepository`,
     );

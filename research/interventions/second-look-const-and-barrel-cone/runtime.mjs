@@ -3,10 +3,8 @@
  * and $0-LLM (< 2ms) `extractTransitiveConstAndBarrelCone` (`maxLines: 55`) for Study CA-1
  * (`second-look-const-and-barrel-cone`).
  *
- * Imports `extractInterfaceCone`, `buildSecondLookPrompt`, `parseSecondLookPicks`, and
- * `formatSecondLookMessage` directly from `../../../src/harness/second-look.mjs` (`lines 93-458`)
- * so both control arms (`stock-1hop-function-only-cone` at `maxLines: 55` and
- * `wider-95line-1hop-cone` at `maxLines: 95`) execute the exact shipped production bytes.
+ * The control arms use the historical cone extractor. Prompt construction and
+ * response parsing are shared with the production second-look implementation.
  */
 
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,11 +13,11 @@ import { dirname, extname, join, posix } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
   buildSecondLookPrompt,
-  extractInterfaceCone,
   formatSecondLookMessage,
   parseSecondLookPicks,
 } from '../../../src/harness/second-look.mjs';
 import { isTestFilePath } from '../../../src/habit-guards.mjs';
+import { extractInterfaceCone } from './historical-cone.mjs';
 
 export {
   buildSecondLookPrompt,
@@ -588,7 +586,9 @@ export function getConeForArm(arm, cones) {
   throw new Error(`Unknown Study CA-1 arm: ${arm}`);
 }
 
-export function runCa1WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 3000 } = {}) {
+// Executes only checked-in fixture code on the host. The watchdog allows for
+// slow process startup during offline checks and is separate from live trial limits.
+export function runTrustedFixtureCommand(filesMap, rawCommand) {
   const cmd = String(rawCommand ?? '').trim();
   const pkg = JSON.parse(filesMap.get('package.json') ?? '{}');
   const scripts = pkg.scripts ?? {};
@@ -633,12 +633,15 @@ export function runCa1WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 3000 
     const res = spawnSync(process.execPath, args, {
       cwd: dir,
       env: {},
-      timeout: timeoutMs,
+      timeout: 60_000,
       encoding: 'utf8',
     });
+    if (res.error || res.status === null) {
+      throw new Error(`Could not run trusted fixture command "${cmd}": ${res.error?.message ?? res.signal}`);
+    }
     return {
-      exitCode: res.status ?? 1,
-      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || 'OK (exit 0)',
+      exitCode: res.status,
+      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || `Exit ${res.status}`,
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -655,7 +658,8 @@ Respond on each turn with a fenced \`\`\`json\`\`\` array containing 1 to 3 tool
 - \`{"action": "run_tests"}\` (runs \`npm test\`)
 - \`{"action": "finish"}\` (completes verification/repair; do not modify \`package.json\` or \`test/unit.test.mjs\`)`;
 
-export function stepCa1BuilderActions({ filesMap, actionCalls }) {
+export function stepCa1BuilderActions({ filesMap, actionCalls, runIsolated }) {
+  if (typeof runIsolated !== 'function') throw new TypeError('A workspace-isolated executor is required');
   let finished = false;
   let readCalls = 0;
   let grepCalls = 0;
@@ -752,7 +756,7 @@ export function stepCa1BuilderActions({ filesMap, actionCalls }) {
       }
     } else if (kind === 'run_tests') {
       testRuns += 1;
-      const res = runCa1WorkspaceCommand(filesMap, 'npm test');
+      const res = runIsolated(filesMap, 'npm test');
       results.push({
         action: 'run_tests',
         ok: res.exitCode === 0,

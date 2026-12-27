@@ -3,13 +3,27 @@ import { existsSync } from 'node:fs';
 import { assignments } from '../../trials/paired.mjs';
 import { digest, sumUsd } from '../../trials/registry.mjs';
 import { TRIAL_ID, analyze, readTrialJson } from './analyze.mjs';
-import { detectDijkstraAcquireReleaseBypass } from './runtime.mjs';
+import { stepCa2JsonActions, runTrustedFixtureCommand, detectDijkstraAcquireReleaseBypass } from './runtime.mjs';
 import { TASKS, TASK_IDS } from './tasks.mjs';
 
 const plan = readTrialJson('plan', TRIAL_ID);
 const planHash = digest(plan);
 assert.deepEqual(plan.tasks, TASK_IDS);
 assert.equal(TASKS.length, 10);
+assert.throws(() => stepCa2JsonActions({}), /workspace-isolated executor/);
+assert.throws(() => TASKS[0].gradeRepository(new Map()), /workspace-isolated executor/);
+
+const actionsWorkspace = new Map();
+const actions = stepCa2JsonActions({
+  arm: 'stock-edit-hook', filesMap: actionsWorkspace,
+  actionCalls: [{ action: 'run_tests' }],
+  runIsolated: (files, command) => {
+    assert.equal(files, actionsWorkspace);
+    assert.equal(command, 'npm test');
+    return { exitCode: 0, output: 'isolated test result' };
+  },
+});
+assert.equal(JSON.parse(actions.observationJson).results[0].output, 'isolated test result');
 
 let mutantChecks = 0;
 let dijkstraSliceChecks = 0;
@@ -20,10 +34,10 @@ for (const task of TASKS) {
   assert.equal(initFiles.size, 14, `${task.id}: expected 14 files`);
 
   // 1. Unpatched repository fails
-  assert.equal(task.gradeRepository(initFiles).ok, false, `${task.id}: initial files unexpectedly passed`);
+  assert.equal(task.gradeRepository(initFiles, runTrustedFixtureCommand).ok, false, `${task.id}: initial files unexpectedly passed`);
 
   // 2. Clean 14-file reference repository passes 100% and emits 0 false Dijkstra triggers
-  assert.deepEqual(task.gradeRepository(refFiles), { ok: true, failureKind: null, detail: null });
+  assert.deepEqual(task.gradeRepository(refFiles, runTrustedFixtureCommand), { ok: true, failureKind: null, detail: null });
   const cleanDet = detectDijkstraAcquireReleaseBypass(
     refFiles.get(task.targetPath),
     task.targetPath,
@@ -35,7 +49,7 @@ for (const task of TASKS) {
   const mutants = task.createMutantFilesList();
   assert.ok(mutants.length >= 4);
   for (const [idx, mutFiles] of mutants.entries()) {
-    assert.equal(task.gradeRepository(mutFiles).ok, false, `${task.id}: mutant #${idx + 1} unexpectedly passed`);
+    assert.equal(task.gradeRepository(mutFiles, runTrustedFixtureCommand).ok, false, `${task.id}: mutant #${idx + 1} unexpectedly passed`);
     mutantChecks += 1;
   }
   for (const mIdx of [0, 1]) {

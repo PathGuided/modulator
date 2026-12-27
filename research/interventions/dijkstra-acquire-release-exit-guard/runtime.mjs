@@ -637,7 +637,9 @@ export function buildPostEditDijkstraModulatorNote({ arm, editedPath, nextText, 
   throw new Error(`Unknown Study CA-2 arm: ${arm}`);
 }
 
-export function runCa2WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 3000 } = {}) {
+// Executes only checked-in fixture code on the host. The watchdog allows for
+// slow process startup during offline checks and is separate from live trial limits.
+export function runTrustedFixtureCommand(filesMap, rawCommand) {
   const cmd = String(rawCommand ?? '').trim();
   const pkg = JSON.parse(filesMap.get('package.json') ?? '{}');
   const scripts = pkg.scripts ?? {};
@@ -682,12 +684,15 @@ export function runCa2WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 3000 
     const res = spawnSync(process.execPath, args, {
       cwd: dir,
       env: {},
-      timeout: timeoutMs,
+      timeout: 60_000,
       encoding: 'utf8',
     });
+    if (res.error || res.status === null) {
+      throw new Error(`Could not run trusted fixture command "${cmd}": ${res.error?.message ?? res.signal}`);
+    }
     return {
-      exitCode: res.status ?? 1,
-      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || 'OK (exit 0)',
+      exitCode: res.status,
+      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || `Exit ${res.status}`,
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -704,7 +709,8 @@ Respond on each turn with a fenced \`\`\`json\`\`\` array containing 1 to 3 tool
 - \`{"action": "run_tests"}\` (runs \`npm test\`)
 - \`{"action": "finish"}\` (completes the task; do not modify \`package.json\` or \`test/unit.test.mjs\`)`;
 
-export function stepCa2JsonActions({ arm, filesMap, state, actionCalls }) {
+export function stepCa2JsonActions({ arm, filesMap, state, actionCalls, runIsolated }) {
+  if (typeof runIsolated !== 'function') throw new TypeError('A workspace-isolated executor is required');
   let finished = false;
   let readCalls = 0;
   let grepCalls = 0;
@@ -822,7 +828,7 @@ export function stepCa2JsonActions({ arm, filesMap, state, actionCalls }) {
       }
     } else if (kind === 'run_tests') {
       testRuns += 1;
-      const res = runCa2WorkspaceCommand(filesMap, 'npm test');
+      const res = runIsolated(filesMap, 'npm test');
       results.push({
         action: 'run_tests',
         ok: res.exitCode === 0,
