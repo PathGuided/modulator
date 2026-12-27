@@ -220,9 +220,156 @@ function findPolicyHelpersForKind(filesMap, sinkKind) {
   return hints.slice(0, 2);
 }
 
-function detectUnguardedSinksInDef(def, callerSourceText, filesMap, depth = 0) {
+function extractParamNames(paramsText) {
+  const names = [];
+  for (const m of String(paramsText ?? '').matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) {
+    const tok = m[1];
+    if (!['true', 'false', 'null', 'undefined', 'new', 'typeof'].includes(tok)) {
+      names.push(tok);
+    }
+  }
+  return names;
+}
+
+function splitTopArgs(argText) {
+  const out = [];
+  let depth = 0;
+  let q = null;
+  let esc = false;
+  let start = 0;
+  for (let i = 0; i < argText.length; i += 1) {
+    const ch = argText[i];
+    if (q) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') q = ch;
+    else if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      out.push(argText.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = argText.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+function isDynamicArgExpr(expr) {
+  const cleaned = String(expr ?? '')
+    .replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '')
+    .replace(/\b(?:true|false|null|undefined)\b/g, '');
+  return /[A-Za-z_$][A-Za-z0-9_$.]*/.test(cleaned);
+}
+
+function dynamicParamNamesForCall(defParams, modifiedCalls) {
+  const paramList = splitTopArgs(String(defParams ?? ''));
+  if (paramList.length === 0 || !Array.isArray(modifiedCalls) || modifiedCalls.length === 0) {
+    return new Set(extractParamNames(defParams));
+  }
+  const dyn = new Set();
+  for (const callBlock of modifiedCalls) {
+    const args = splitTopArgs(callBlock.slice(1, -1));
+    for (let i = 0; i < paramList.length; i += 1) {
+      const pSpec = paramList[i];
+      if (pSpec.startsWith('...')) {
+        if (args.slice(i).some(isDynamicArgExpr)) {
+          for (const n of extractParamNames(pSpec)) dyn.add(n);
+        }
+        break;
+      }
+      if (i < args.length && isDynamicArgExpr(args[i])) {
+        const lhs = pSpec.split('=')[0];
+        for (const n of extractParamNames(lhs)) dyn.add(n);
+      }
+    }
+  }
+  return dyn;
+}
+
+function stripSanitizedPathSegments(segmentExpr) {
+  return String(segmentExpr ?? '')
+    .replace(
+      /\b(?:[A-Za-z_$][\w$]*\.)?(?:basename|fileKey|hash|sha256|sha1|md5|createHash|slugify|sanitize\w*|encodeURIComponent|safeKey|safeFilename)\s*\([^()]*\)/gi,
+      '""',
+    )
+    .replace(/(['"])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+}
+
+function findUntrustedPathJoinLine(def, taintedParams) {
+  const body = def.body;
+  const pathCallRx = /(?<![.\w$])(?:join|resolve)\s*\(|\bpath\.(?:join|resolve)\s*\(/g;
+  const paramList = [...taintedParams];
+  if (paramList.length === 0) return null;
+
+  for (const m of body.matchAll(pathCallRx)) {
+    const openP = m.index + m[0].lastIndexOf('(');
+    const callArgs = extractBalancedDelimited(body, openP, '(', ')').slice(1, -1);
+    const segs = splitTopArgs(callArgs);
+    // Trailing segments after base directory are the traversal surface; if only 1 arg, check it too.
+    const checkSegs = segs.length > 1 ? segs.slice(1) : segs;
+    for (const seg of checkSegs) {
+      const unsanitized = stripSanitizedPathSegments(seg);
+      const hitsParam = paramList.some((p) => {
+        const esc = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`\\b${esc}\\b`).test(unsanitized);
+      });
+      if (hitsParam) {
+        const lineOffset = body.slice(0, m.index).split('\n').length - 1;
+        const lines = body.split('\n');
+        return {
+          line: indexToLine(def.source, def.declOffset) + lineOffset,
+          snippet: (lines[lineOffset] ?? '').trim().slice(0, 105),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function findPrototypePollutionLine(def) {
+  const body = def.body;
+  const keyVars = new Set();
+  for (const m of body.matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+in\b/g)) {
+    keyVars.add(m[1]);
+  }
+  for (const m of body.matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+of\s+Object\.keys\s*\(/g)) {
+    keyVars.add(m[1]);
+  }
+  for (const m of body.matchAll(/\bfor\s*\(\s*(?:const|let|var)\s*\[\s*([A-Za-z_$][A-Za-z0-9_$]*)\b[^\]]*\]\s+of\s+Object\.entries\s*\(/g)) {
+    keyVars.add(m[1]);
+  }
+  for (const m of body.matchAll(/\bObject\.keys\s*\([^)]*\)\s*\.forEach\s*\(\s*\(?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g)) {
+    keyVars.add(m[1]);
+  }
+  for (const m of body.matchAll(/\bObject\.entries\s*\([^)]*\)\s*\.forEach\s*\(\s*\(\s*\[\s*([A-Za-z_$][A-Za-z0-9_$]*)/g)) {
+    keyVars.add(m[1]);
+  }
+  if (keyVars.size === 0) return null;
+
+  const lines = body.split('\n');
+  for (const keyVar of keyVars) {
+    const esc = keyVar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const assignRx = new RegExp(`(?<![\\w$])[A-Za-z_$][\\w$.]*\\[\\s*${esc}\\s*\\]\\s*=(?!=)`);
+    for (let i = 0; i < lines.length; i += 1) {
+      if (assignRx.test(lines[i])) {
+        return {
+          line: indexToLine(def.source, def.declOffset) + i,
+          snippet: lines[i].trim().slice(0, 105),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function detectUnguardedSinksInDef(def, callerSourceText, filesMap, depth = 0, taintedParams = null) {
   const sinks = [];
   const body = def.body;
+  const activeTainted = taintedParams ?? new Set(extractParamNames(def.params));
   const stripImports = (s) =>
     String(s ?? '').replace(/^\s*(?:import|export)\b[^\n]*\bfrom\s*['"][^'"]+['"];?/gm, '');
   const combinedGuardScope = `${stripImports(callerSourceText)}\n${stripImports(def.source)}`;
@@ -273,44 +420,42 @@ function detectUnguardedSinksInDef(def, callerSourceText, filesMap, depth = 0) {
     });
   }
 
-  // 3. Filesystem path traversal (`join/resolve` + `readFileSync/writeFileSync/unlinkSync/rmSync` without confinement)
+  // 3. Filesystem path traversal (`path.join/resolve` with unsanitized dynamic param -> fs I/O without confinement)
   const hasFsAccess = /\b(?:readFileSync|writeFileSync|appendFileSync|unlinkSync|rmSync|readFile|writeFile|createReadStream)\s*\(/.test(body);
-  const hasPathJoin = /\b(?:join|resolve)\s*\(/.test(body);
-  if (hasFsAccess && (hasPathJoin || !hasShellInterp)) {
+  if (hasFsAccess) {
     const hasConfinementGuard =
       /\brelative\s*\(/.test(combinedGuardScope) ||
       /\.startsWith\s*\(\s*[A-Za-z0-9_$.]+\s*\+?\s*(?:sep|['"`]\/)/.test(combinedGuardScope) ||
       /\.(?:includes|startsWith)\s*\(\s*['"`]\.\.(?:[/\\])?['"`]\s*\)/.test(combinedGuardScope);
-    if (!hasConfinementGuard && hasPathJoin) {
-      const loc = findSinkLine(/\b(?:readFileSync|writeFileSync|unlinkSync|rmSync|join|resolve)\s*\(/);
-      sinks.push({
-        kind: 'filesystem_path_traversal',
-        sinkPath: def.defPath,
-        origName: def.origName,
-        line: loc.line,
-        snippet: loc.snippet,
-        explanation: 'joins/resolves dynamic path into filesystem I/O without `path.resolve` + `path.relative` root-prefix confinement (`../` traversal escapes root)',
-      });
+    if (!hasConfinementGuard) {
+      const loc = findUntrustedPathJoinLine(def, activeTainted);
+      if (loc) {
+        sinks.push({
+          kind: 'filesystem_path_traversal',
+          sinkPath: def.defPath,
+          origName: def.origName,
+          line: loc.line,
+          snippet: loc.snippet,
+          explanation: 'joins/resolves dynamic path into filesystem I/O without `path.resolve` + `path.relative` root-prefix confinement (`../` traversal escapes root)',
+        });
+      }
     }
   }
 
-  // 4. Prototype pollution recursive object merge (`target[key] = ...` without `__proto__/constructor/prototype` check)
-  const hasDynamicKeyWrite =
-    /(?:Object\.keys|for\s*\(\s*(?:const|let|var)\s+[A-Za-z0-9_$]+\s+in\b)/.test(body) &&
-    /\[\s*[A-Za-z0-9_$]+\s*\]\s*=/.test(body);
-  if (hasDynamicKeyWrite) {
+  // 4. Prototype pollution recursive object merge (`target[key] = ...` where `key` is bound by Object.keys/entries/for..in without `__proto__/constructor/prototype` check)
+  const protoLoc = findPrototypePollutionLine(def);
+  if (protoLoc) {
     const hasProtoGuard =
       /__proto__/.test(combinedGuardScope) &&
       /\bprototype\b/.test(combinedGuardScope) &&
       /\bconstructor\b/.test(combinedGuardScope);
     if (!hasProtoGuard) {
-      const loc = findSinkLine(/\[\s*[A-Za-z0-9_$]+\s*\]\s*=/);
       sinks.push({
         kind: 'prototype_pollution_merge',
         sinkPath: def.defPath,
         origName: def.origName,
-        line: loc.line,
-        snippet: loc.snippet,
+        line: protoLoc.line,
+        snippet: protoLoc.snippet,
         explanation: 'writes dynamic property keys (`target[key] = ...`) in recursive merge without rejecting `__proto__`, `constructor`, and `prototype`',
       });
     }
@@ -322,7 +467,7 @@ function detectUnguardedSinksInDef(def, callerSourceText, filesMap, depth = 0) {
     for (const [subLocal, subDef] of subBindings.entries()) {
       const esc = subLocal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (new RegExp(`\\b${esc}\\s*\\(`).test(body)) {
-        const subSinks = detectUnguardedSinksInDef(subDef, combinedGuardScope, filesMap, depth + 1);
+        const subSinks = detectUnguardedSinksInDef(subDef, combinedGuardScope, filesMap, depth + 1, null);
         for (const s of subSinks) sinks.push(s);
       }
     }
@@ -376,7 +521,8 @@ export function analyzeCrossFileSinkTaint(filesOrCwd, relPath, prevContent, next
     });
     if (!passesDynamicArg) continue;
 
-    const sinks = detectUnguardedSinksInDef(def, nextContent, filesMap, 0);
+    const taintedParams = dynamicParamNamesForCall(def.params, modifiedCalls);
+    const sinks = detectUnguardedSinksInDef(def, nextContent, filesMap, 0, taintedParams);
     for (const s of sinks) {
       const fk = `${s.sinkPath}::${s.kind}`;
       if (seenKeys.has(fk)) continue;

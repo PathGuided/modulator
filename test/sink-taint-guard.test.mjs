@@ -57,4 +57,78 @@ export function listOrders(db, sortBy) {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('ignores comparison expressions (arr[0] === x) and sanitized/literal join segments while still catching real traversal and merge sinks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-taint-fp-'));
+    try {
+      mkdirSync(join(dir, 'src/lib'), { recursive: true });
+      mkdirSync(join(dir, 'src/routes'), { recursive: true });
+
+      writeFileSync(
+        join(dir, 'src/lib/helpers.mjs'),
+        `import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export function inspectPolicy(original, mapObj) {
+  const keys = Object.keys(mapObj);
+  const isAbs = original[0] === '/';
+  return { keys, isAbs };
+}
+
+export function loadBucketRecord(ctx, kind, key) {
+  const dest = join(ctx.directory, kind, \`\${fileKey(key)}.json\`);
+  return readFileSync(dest, 'utf8');
+}
+
+export function readRawUserFile(rootDir, userPath) {
+  const dest = join(rootDir, userPath);
+  return readFileSync(dest, 'utf8');
+}
+
+export function unsafeMerge(target, patch) {
+  for (const key of Object.keys(patch)) {
+    target[key] = patch[key];
+  }
+  return target;
+}
+`,
+      );
+
+      const before = `import { inspectPolicy, loadBucketRecord, readRawUserFile, unsafeMerge } from '../lib/helpers.mjs';
+export function handler() { return null; }
+`;
+      const safeCalls = `import { inspectPolicy, loadBucketRecord, readRawUserFile, unsafeMerge } from '../lib/helpers.mjs';
+export function handler(ctx, id, pathStr, mapObj) {
+  inspectPolicy(pathStr, mapObj);
+  return loadBucketRecord(ctx, 'batches', id);
+}
+`;
+      writeFileSync(join(dir, 'src/routes/safe.mjs'), safeCalls);
+      assert.equal(
+        buildCrossFileSinkTaintNote(dir, 'src/routes/safe.mjs', before, safeCalls),
+        null,
+        'must not false-alarm on original[0] === "/" or literal kind + fileKey(key) join',
+      );
+
+      const unsafeTraversal = `import { readRawUserFile } from '../lib/helpers.mjs';
+export function handler(rootDir, req) {
+  return readRawUserFile(rootDir, req.query.path);
+}
+`;
+      const traversalHit = buildCrossFileSinkTaintNote(dir, 'src/routes/safe.mjs', before, unsafeTraversal);
+      assert.ok(traversalHit, 'must still catch unsanitized dynamic param flowing into path.join -> readFileSync');
+      assert.match(traversalHit.text, /filesystem_path_traversal/);
+
+      const unsafeProto = `import { unsafeMerge } from '../lib/helpers.mjs';
+export function handler(target, req) {
+  return unsafeMerge(target, req.body);
+}
+`;
+      const protoHit = buildCrossFileSinkTaintNote(dir, 'src/routes/safe.mjs', before, unsafeProto);
+      assert.ok(protoHit, 'must still catch unguarded dynamic target[key] = patch[key] merge');
+      assert.match(protoHit.text, /prototype_pollution_merge/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **407** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **408** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 187 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 175 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 30 | All current verdicts are `retire` |
-| Planned / incomplete only | 1 | Active queue without scored trials yet |
+| Planned / incomplete only | 2 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **591** | 143 offline · 195 decision · 222 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$58.14** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **592** | 143 offline · 196 decision · 222 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$59.26** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (187)
 
@@ -216,11 +216,12 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [row-authority](interventions/row-authority/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | Checking the selected resource generations and current holds prevented all 36 injected authority violations with no rejection of the 60 legal batches. |
 | [source-collisions](interventions/source-collisions/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-26 | A fixed label recovered all pack and documentation tuples but left three distinct pairs indistinguishable. |
 
-## Planned / In Progress (1)
+## Planned / In Progress (2)
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
+| [casework-contract-checks](interventions/casework-contract-checks/README.md) | decision | 1 (0/0/0) | in progress | 2026-12-27 | The operator stopped the trial after all 72 HY4.1 Flash checks (both repeats, both arms) and before any of the 72 Muse Ember 1.1 checks, so the Ember… |
 
 ## Held / Mixed / Needs Follow-Up (175)
 

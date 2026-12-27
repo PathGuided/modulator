@@ -231,15 +231,31 @@ export function extractRetryScopes(sourceText) {
   return scopes;
 }
 
+function collectFreshLocalVars(fnBody) {
+  const locals = new Set();
+  for (const m of String(fnBody ?? '').matchAll(
+    /\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:new\s+(?:Set|Map|WeakSet|WeakMap|Array)\s*\(|\[|\{|Object\.create\s*\(|Array\.from\s*\(|\d|['"`])/g,
+  )) {
+    locals.add(m[1]);
+  }
+  return locals;
+}
+
 function inspectCollaboratorSideEffects(def, filesMap = null, depth = 0) {
   const lines = def.body.split('\n');
+  const freshLocals = collectFreshLocalVars(def.body);
   const mutations = [];
   for (let i = 0; i < lines.length; i += 1) {
     const t = lines[i].trim();
     if (!t || t.startsWith('//')) continue;
     if (/^for\s*\(/.test(t)) continue;
-    const hasCollectionMut = /\.(?:push|unshift|splice|set|add|delete)\s*\(/.test(t);
-    const hasArithMut = /\b[A-Za-z0-9_$]+\.[A-Za-z0-9_$.[\]]+\s*(?:\+=|-=|\+\+|--)|(?:\+=|-=)/.test(t);
+
+    const collMatch = /\b([A-Za-z_$][A-Za-z0-9_$]*)(?:\.[A-Za-z0-9_$]+)*\.(?:push|unshift|splice|set|add|delete)\s*\(/.exec(t);
+    const hasCollectionMut = Boolean(collMatch) && !freshLocals.has(collMatch[1]);
+
+    const arithMatch = /\b([A-Za-z_$][A-Za-z0-9_$]*)(?:\.[A-Za-z0-9_$.[\]]+)?\s*(?:\+=|-=|\+\+|--)/.exec(t);
+    const hasArithMut = Boolean(arithMatch) && !freshLocals.has(arithMatch[1]);
+
     if (hasCollectionMut || hasArithMut) {
       const absLine = indexToLine(def.source, def.declOffset) + i;
       mutations.push({ path: def.defPath, line: absLine, snippet: t.slice(0, 96) });

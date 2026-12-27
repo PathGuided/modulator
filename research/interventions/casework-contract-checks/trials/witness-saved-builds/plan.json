@@ -1,0 +1,49 @@
+{
+  "id": "witness-saved-builds",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Combinatorial and property-based input variation in software testing",
+  "mechanism": "Give the witness the casework CLI and a three-line note naming its checks, so it can search boundaries, absent inputs and combinations before saving a probe.",
+  "hypothesis": "With Casework, the witness flags more saved failing builds whose hidden failure is a limit, an absent input, an isolated failure or a rule combination, without flagging more passing builds.",
+  "trigger": "A standalone witness check of a finished build.",
+  "arms": {
+    "plain": "modulator witness at revision e8b1f9d7 without TRIAL_WITNESS_CASEWORK and without casework on PATH.",
+    "casework": "The same with TRIAL_WITNESS_CASEWORK=1 and casework (PathGuided/casework 0082dd7) on PATH."
+  },
+  "primary": [
+    "plain",
+    "casework"
+  ],
+  "tasks": [
+    "cw-01",
+    "cw-02",
+    "cw-03",
+    "cw-04",
+    "cw-05",
+    "cw-06",
+    "cw-07",
+    "cw-08",
+    "cw-09",
+    "cw-10",
+    "cw-11",
+    "cw-12",
+    "cw-13",
+    "cw-14",
+    "cw-15",
+    "cw-16",
+    "cw-17",
+    "cw-20"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 2,
+  "seed": 271228,
+  "settings": "modulator witness --spec <task spec> --model <selector>:high --timeout-ms 2147483647 --json, on an uncommitted saved patch over the task's base commit, each check in a fresh copy of the item. Selectors openrouter-tencent/tencent/hy4.1-flash (pin tencent/fp8) and openrouter-meta/meta/muse-ember-1.1 (pin meta), allow_fallbacks false. The whole check runs under the macOS Seatbelt read-deny list used for builds, which hides the hidden graders. No time limit is set; the timeout value only removes the witness's own ten-minute search limit, so that Casework runs are not cut short. Up to four checks at once.",
+  "budgetUsd": 3.0,
+  "source": "Items cw-01 to cw-12 are saved failing builds (11 by HY4.1 or Ember from saved starting points, 1 by DeepSeek from scratch) on three private development tasks, each failing a hidden check of one of the kinds above. cw-13 to cw-17 and cw-20 are passing builds of the same tasks. Every item was rebuilt from its saved patch and regraded before this plan: all failing builds failed the same checks again and the six passing builds passed. Two other passing builds were left out because they failed when regraded (one in one of three runs, one in all). Two smoke checks on cw-01 (Ember with Casework, HY4.1 without) are not counted; the Ember check read casework's help and flagged three defects that the hidden grader does not test.",
+  "outcome": "Per check: P if the verdict is right (status fail on cw-01 to cw-12, status pass on the passing builds), F if it is wrong, I if the check ends in error. Also recorded: cost, elapsed time, the casework commands the witness ran and their reported status, and for each confirmed probe on a failing build whether it also fails on a passing build of the same task (cw-13, cw-16 or cw-20), with a ten-minute limit per probe run.",
+  "decision": "Advance Casework for the witness to a build trial with repair if, for at least one witness model, the casework arm flags more failing-build checks than plain, flags no more passing-build checks, and runs at least one casework check command (not only help) in at least half of its checks. Retire it if the casework arm flags no more failing-build checks than plain on both models. Otherwise hold. Every response id is looked up on OpenRouter; stop on any provider other than Tencent for HY4.1 or Meta for Ember.",
+  "limits": "Saved builds from three private tasks, mostly from a few saved starting points, so failing builds of one task share their hidden failure. A flag on a failing build may name a different real defect. A flag on a passing build may also be a real defect that the hidden grader does not test. Detection only: no repair, so no claim about accepted builds."
+}
