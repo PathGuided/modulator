@@ -29,4 +29,12 @@ Harm: tasks whose first edit needs a careful design may fail more often at low e
 
 ## Trials
 
-- [ds-plan-low-screen](trials/ds-plan-low-screen/plan.json): DeepSeek V4.1 Flash, five private development tasks, `max` against `low` until the first edit, with static `low` as a third arm.
+- [ds-plan-low-screen](trials/ds-plan-low-screen/plan.json): DeepSeek V4.1 Flash, five private development tasks, `max` against `low` until the first edit, with static `low` as a third arm. [Result](trials/ds-plan-low-screen/result.json): advance to a replication.
+
+| Arm | Passed | Cost | Wall time |
+| --- | ---: | ---: | ---: |
+| `max` | 3 of 5 | $0.63 | 216 min |
+| `low` until the first edit, then `max` | 4 of 5 | $0.52 | 182 min |
+| `low` | 3 of 5 | $0.34 | 122 min |
+
+Each difference in passes is one task, with one attempt per arm. Long turns did not go away at `low`: the longest turn of each `low` session still produced 18,600 to 41,200 output tokens. The replication keeps all three arms, because static `low` also met the advance rule at about half the cost.
