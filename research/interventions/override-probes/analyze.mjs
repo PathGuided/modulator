@@ -36,3 +36,13 @@ else {
   assert.deepEqual(actual, saved);
   console.log(decision, finding, next);
 }
+
+// Exploratory only. All subsets use the same observed comparisons.
+for (const size of [1, 2, 3]) {
+  const panelsOfSize = Array.from({ length: 2 ** panels.grid.length }, (_, mask) =>
+    panels.grid.filter((_, i) => (mask & (1 << i)) !== 0)).filter(rows => rows.length === size);
+  const counts = panelsOfSize.map(rows => plan.tasks.filter(task =>
+    rows.some(key => changed[task].includes(key))).length);
+  const best = Math.max(...counts);
+  console.log('Post hoc', size, best, panelsOfSize.filter((_, i) => counts[i] === best));
+}
