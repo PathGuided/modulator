@@ -4,6 +4,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import { goImports, goModuleList, listSources, localImportReader, pythonImports, RE_PY_NOT_CODE, rustUsePaths } from '../adapters/hub-topology.mjs';
 import { closingIndex, indexLangDecls, langTokens, rustItem } from '../adapters/lang-decls.mjs';
+import { isTestFilePath } from '../habit-guards.mjs';
 
 const MAX_LINES_PER_FILE = 10;
 const MAX_SIGNATURE_LINES = 4;
@@ -412,7 +413,7 @@ function goUses(rel, added, reader, goModules, declarations, report) {
   }
 }
 
-// --- Java, Kotlin and Rust ---
+// --- Java, Kotlin, Rust and C# ---
 
 const RE_NAME = /^[\p{L}_]/u;
 const RE_TYPE_NAME = /^\p{Lu}/u;
@@ -420,11 +421,14 @@ const RE_TYPE_WORD = /^(?:class|interface|enum|record|object|struct|trait|union)
 // A type's header goes on to the next line after or before one of these.
 const RE_HEADER_JOINS = /^(?:[:,.<&=+(]|extends|implements|permits|where|constructor)$/;
 const MAX_HEADER_TOKENS = 200;
+const RE_CS_VISIBLE = /^(?:public|internal|protected)$/;
 
 /** The code tokens, the types and Rust `impl` blocks, and the other declarations of one file. */
 function typedFile(ext, src) {
   const raw = src.split('\n');
-  const tokens = langTokens(ext, raw);
+  let tokens = langTokens(ext, raw);
+  // C#: read `a?.b` and `a!.b` as `a.b`.
+  if (ext === '.cs') tokens = tokens.filter(({ t }, i) => !((t === '?' || t === '!') && tokens[i + 1]?.t === '.'));
   const closer = new Map();
   const open = [];
   tokens.forEach(({ t }, i) => {
@@ -440,6 +444,8 @@ function typedFile(ext, src) {
     const prev = tokens[i - 1]?.t ?? '';
     const impl = ext === '.rs' && t === 'impl' && !/^(?:[:(,<&=+]|->)$/.test(prev);
     if (!impl && !(RE_TYPE_WORD.test(t) && RE_NAME.test(tokens[i + 1]?.t ?? '') && !/^(?:\.|::)$/.test(prev))) return;
+    // `object` is a type name in C#, and `where T : class where U` and `record struct X` declare no type here.
+    if (ext === '.cs' && (t === 'object' || /^(?:where|class|struct)$/.test(tokens[i + 1]?.t))) return;
     let end = i;
     let depth = 0;
     for (let j = i + 1; j < tokens.length && j < i + MAX_HEADER_TOKENS; j += 1) {
@@ -454,7 +460,7 @@ function typedFile(ext, src) {
     const name = impl ? rustItem(tokens.slice(i, end))?.name : tokens[i + 1].t;
     const last = tokens[closer.get(end) ?? end].line;
     const traitImpl = impl && tokens.slice(i, end).some((token) => token.t === 'for');
-    types.push({ name, impl, traitImpl, from: line, headerTo: tokens[end].line, to: last });
+    types.push({ name, kind: t, impl, traitImpl, from: line, headerTo: tokens[end].line, to: last });
   });
 
   // A type that holds another has members, so that only the innermost types list their bodies.
@@ -472,11 +478,13 @@ function typedFile(ext, src) {
     if (decl.owner) decl.owner.hasMembers = true;
   }
   const code = new Set(tokens.map((token) => token.line));
-  return { raw, tokens, firstOnLine, types, decls, source: raw.map((line, i) => (code.has(i + 1) ? line : '')) };
+  // A brace on a line of its own says nothing.
+  const source = raw.map((line, i) => (code.has(i + 1) && line.trim() !== '{' ? line : ''));
+  return { ext, raw, tokens, firstOnLine, types, decls, source };
 }
 
 /** The signature of a declaration, or null when other files cannot use it. */
-function declarationLines({ tokens, firstOnLine, source }, decl) {
+function declarationLines({ ext, tokens, firstOnLine, source }, decl) {
   let i = firstOnLine.get(decl.startLine);
   if (i === undefined) return null;
   const words = new Set();
@@ -487,15 +495,18 @@ function declarationLines({ tokens, firstOnLine, source }, decl) {
     else if (t === ')') depth -= 1;
     else if (!depth && (t === '{' || t === '=')) break;
   }
+  // A C# member without an access modifier is private, except in an interface.
+  if (ext === '.cs' && decl.owner?.kind !== 'interface' && ![...words].some((word) => RE_CS_VISIBLE.test(word))) return null;
   if (words.has('private') || (decl.owner?.impl && !decl.owner.traitImpl && !words.has('pub'))) return null;
   return entryLines(source, decl.startLine - 1, tokens[i].line - 1, MAX_SIGNATURE_LINES);
 }
 
 /** A type's header, followed by its fields or variants when it declares nothing else. */
-function typeLines({ source }, type, accessed) {
+function typeLines({ ext, source }, type, accessed) {
   const header = entryLines(source, type.from - 1, type.headerTo - 1, MAX_SIGNATURE_LINES);
   if (type.hasMembers) return header;
-  const body = entryLines(source, type.headerTo, type.to - 1, Infinity).filter(([, text]) => !/^private\b/.test(text));
+  const shared = ext === '.cs' && /^(?:class|struct)$/.test(type.kind) ? /^(?:public|internal|protected)\b/ : /^(?!private\b)/;
+  const body = entryLines(source, type.headerTo, type.to - 1, Infinity).filter(([, text]) => shared.test(text));
   const read = ([, text]) => Number((text.match(/\w+/g) ?? []).some((word) => accessed.has(word)));
   return byLine([...header, ...body.sort((a, b) => read(b) - read(a))].slice(0, MAX_ENTRY_LINES));
 }
@@ -571,10 +582,49 @@ function importBindings(rel, { raw, tokens }, imports, publicOnly = false) {
   return { bindings, lines };
 }
 
+// Read only namespace declarations and unaliased namespace imports from code tokens.
+function csharpDirectives(tokens) {
+  const directives = [];
+  tokens.forEach(({ t, line }, i) => {
+    if ((t !== 'using' && t !== 'namespace') || !RE_NAME.test(tokens[i + 1]?.t ?? '')) return;
+    const parts = [tokens[i + 1].t];
+    let end = i + 2;
+    while (tokens[end]?.t === '.' && RE_NAME.test(tokens[end + 1]?.t ?? '')) {
+      parts.push(tokens[end + 1].t);
+      end += 2;
+    }
+    const terminator = tokens[end]?.t;
+    if (terminator === ';' || (t === 'namespace' && terminator === '{')) {
+      directives.push({ kind: t, parts, from: line, to: tokens[end].line });
+    }
+  });
+  return directives;
+}
+
+// A C# `using` binds no names. A type is looked up in the files named after it, and bound when
+// those that declare it do so in one namespace that this file sees.
+function bindNamespaces(rel, { tokens }, named, own, parsed) {
+  const visible = new Set(['']);
+  const lines = new Set();
+  for (const { kind, parts, from, to } of csharpDirectives(tokens)) {
+    if (kind === 'using') visible.add(parts.join('.'));
+    else parts.slice(0, 16).forEach((part, i) => visible.add(parts.slice(0, i + 1).join('.')));
+    for (let line = from; line <= to; line += 1) lines.add(line);
+  }
+  const bindings = new Map();
+  for (const name of new Set(tokens.map((token) => token.t))) {
+    const files = named.get(name);
+    if (!files || own.has(name)) continue;
+    const declaring = files.filter((path) => path !== rel && parsed(path)?.types.has(name) && visible.has(parsed(path).space));
+    if (new Set(declaring.map((path) => parsed(path).space)).size === 1) bindings.set(name, declaring.map((path) => ({ path, name })));
+  }
+  return { bindings, lines };
+}
+
 // Java and Kotlin need no import for a type of the same package, so each other type name is
 // resolved as if the file imported it from there.
 function bindSamePackage(rel, src, { tokens }, imports, own, bindings) {
-  const here = /^[^\S\n]*package[^\S\n]+([\w.]+)/m.exec(src)?.[1];
+  const here = /^[ \t\uFEFF]*package[^\S\n]+([\w.]+)/m.exec(src)?.[1];
   if (!here) return;
   for (const name of new Set(tokens.map((token) => token.t))) {
     if (!RE_TYPE_NAME.test(name) || bindings.has(name) || own.has(name)) continue;
@@ -605,14 +655,16 @@ function receiverTypes(ext, { tokens, decls }) {
   // What the token at `i` declares its name as: a type, null when unknown, or undefined.
   const declaredAt = (i) => {
     if (at(i + 1) === '->' || at(i - 1) === '|') return null;
-    if (ext === '.java') {
+    if (ext === '.java' || ext === '.cs') {
       let j = i - 1;
-      while (j >= i - 40 && (at(j) === '[' || at(j) === ']')) j -= 1;
+      // `Name?` is a nullable type, unless it is the condition of `a ? b : c`.
+      while (j >= i - 40 && (at(j) === '[' || at(j) === ']' || (ext === '.cs' && at(j) === '?' && at(i + 1) !== ':'))) j -= 1;
       if (at(j) === '>') for (let angles = 0; j >= i - 40; j -= 1) {
         angles += at(j) === '>' ? 1 : at(j) === '<' ? -1 : 0;
         if (!angles) { j -= 1; break; }
       }
-      if (!/^(?:[=;,):])$/.test(at(i + 1)) || !RE_NAME.test(at(j))) return undefined;
+      const ends = ext === '.cs' ? /^(?:[=;,):{]|=>|in)$/ : /^(?:[=;,):])$/;
+      if (!ends.test(at(i + 1)) || !RE_NAME.test(at(j))) return undefined;
       if (at(j) === 'var') return at(i + 1) === '=' && at(i + 2) === 'new' ? named(i + 2) : null;
       return RE_TYPE_NAME.test(at(j)) ? at(j) : undefined;
     }
@@ -640,16 +692,17 @@ function receiverTypes(ext, { tokens, decls }) {
   };
 }
 
-function typedUses(rel, added, reader, imports, parsed, report) {
+function typedUses(rel, added, reader, imports, parsed, named, report) {
   const ext = extname(rel).toLowerCase();
   const src = reader.read(rel);
   if (src === null) return;
   const file = typedFile(ext, src);
   const { tokens } = file;
-  const { bindings, lines } = importBindings(rel, file, imports);
+  const csharp = ext === '.cs';
   const ownTypes = new Set(file.types.filter((type) => !type.impl).map((type) => type.name));
   const own = new Set([...ownTypes, ...file.decls.map((decl) => decl.name)]);
-  if (ext !== '.rs') bindSamePackage(rel, src, file, imports, own, bindings);
+  const { bindings, lines } = csharp ? bindNamespaces(rel, file, named, own, parsed) : importBindings(rel, file, imports);
+  if (ext === '.java' || ext === '.kt') bindSamePackage(rel, src, file, imports, own, bindings);
   if (!bindings.size) return;
   const receiver = receiverTypes(ext, file);
 
@@ -688,7 +741,9 @@ function typedUses(rel, added, reader, imports, parsed, report) {
     const after = tokens[i + 2];
     if ((next === '.' || next === '::') && after && added.has(after.line) && RE_NAME.test(after.t)) {
       const ownReceiver = dotted && /^(?:this|self)$/.test(tokens[i - 2]?.t);
-      if (!dotted && bindings.has(t) && !ownTypes.has(t)) report(member(t, after.t));
+      // In C# a property often bears the name of a type, so a declared type wins over the name.
+      const isProperty = csharp && (receiver(t, line) ?? t) !== t;
+      if (!dotted && bindings.has(t) && !ownTypes.has(t) && !isProperty) report(member(t, after.t));
       else if ((!dotted || ownReceiver) && tokens[i + 3]?.t === '(') {
         const type = receiver(t, line);
         if (type && bindings.has(type) && !ownTypes.has(type)) report(member(type, after.t));
@@ -711,7 +766,7 @@ function typedUses(rel, added, reader, imports, parsed, report) {
  * ordered by path and then by use count. `lines` holds [line number, text] pairs.
  */
 export function findConeDependencies(cwd, diff, { changedPaths, fileMap, maxFileBytes }) {
-  const sources = changedPaths.filter((path) => /\.(?:py|go|java|kt|rs)$/i.test(path));
+  const sources = changedPaths.filter((path) => /\.(?:py|go|java|kt|rs|cs)$/i.test(path));
   if (!sources.length) return [];
   const reader = checkoutReader(cwd, fileMap, maxFileBytes);
   const changed = new Set(changedPaths);
@@ -738,13 +793,30 @@ export function findConeDependencies(cwd, diff, { changedPaths, fileMap, maxFile
   const typed = memo((path) => {
     const src = reader.read(path);
     if (src === null) return null;
-    const file = typedFile(extname(path).toLowerCase(), src);
+    const ext = extname(path).toLowerCase();
+    const file = typedFile(ext, src);
+    const namespace = ext === '.cs'
+      ? csharpDirectives(file.tokens).find(({ kind }) => kind === 'namespace')
+      : undefined;
     let reexports;
     return {
+      types: new Set(file.types.map((type) => type.name)),
+      space: namespace?.parts.join('.') ?? '',
       definitions: definitionsOf(file, accessed),
       reexports: () => (reexports ??= importBindings(path, file, imports, true).bindings),
     };
   });
+
+  // C#: the files under each name, without test files. `Name.Part.cs` holds a part of `Name`.
+  const named = new Map();
+  if (sources.some((path) => /\.cs$/i.test(path))) {
+    for (const path of listSources(cwd, new Set(['.cs'])).paths) {
+      if (isTestFilePath(path)) continue;
+      const name = posix.basename(path).split('.')[0];
+      if (!named.has(name)) named.set(name, []);
+      named.get(name).push(path);
+    }
+  }
 
   const wanted = new Map();
   const report = (definition) => {
@@ -756,7 +828,7 @@ export function findConeDependencies(cwd, diff, { changedPaths, fileMap, maxFile
   for (const rel of sources) {
     if (!added.get(rel)?.size) continue;
     if (rel.endsWith('.go')) goUses(rel, added.get(rel), reader, goModules, go, report);
-    else if (/\.(?:java|kt|rs)$/i.test(rel)) typedUses(rel, added.get(rel), reader, imports, typed, report);
+    else if (/\.(?:java|kt|rs|cs)$/i.test(rel)) typedUses(rel, added.get(rel), reader, imports, typed, named, report);
     else pythonUses(rel, added.get(rel), reader, python, words, report);
   }
   return [...wanted.values()].sort((a, b) =>

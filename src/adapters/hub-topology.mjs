@@ -110,7 +110,7 @@ function readSource(abs) {
 const readModuleLine = (abs) => RE_EX_DEFMODULE.exec(readHead(abs, 4096))?.[0] ?? '';
 
 // Breadth-first, so the directory limit drops the deepest directories.
-export function listSources(cwd) {
+export function listSources(cwd, extensions = SOURCE_EXTS) {
   const paths = [];
   const goMods = [];
   const manifests = [];
@@ -132,7 +132,7 @@ export function listSources(cwd) {
       const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
       if (ent.isDirectory()) {
         if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) dirs.push(rel);
-      } else if (ent.isFile() && SOURCE_EXTS.has(extname(ent.name).toLowerCase())) {
+      } else if (ent.isFile() && extensions.has(extname(ent.name).toLowerCase())) {
         paths.push(rel);
       } else if (ent.isFile() && MANIFESTS.has(ent.name)) {
         (ent.name === 'go.mod' ? goMods : manifests).push(rel);
