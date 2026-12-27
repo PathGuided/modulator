@@ -1,0 +1,1806 @@
+{
+  "planHash": "b83bf74d87fb90077effa4dc69b0a2e4dc3943c2262e5555b836b28c6dd6e038",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000208274,
+      "elapsedMs": 7798,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000208274,
+        "input": 419,
+        "output": 1378,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 1,
+      "failureKind": "greedy_bridge_trap_false_unreachability",
+      "usd": 0.0002294855,
+      "elapsedMs": 6051,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002294855,
+        "input": 451,
+        "output": 1521,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "suboptimal_greedy_pair_or_node_split_leak",
+      "usd": 0.000432157,
+      "elapsedMs": 12007,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000432157,
+        "input": 730,
+        "output": 2894,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "suboptimal_greedy_pair_or_node_split_leak",
+      "usd": 0.000585728,
+      "elapsedMs": 15347,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000585728,
+        "input": 694,
+        "output": 3996,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000280355,
+      "elapsedMs": 9694,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000280355,
+        "input": 383,
+        "output": 1900,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0005154375,
+      "elapsedMs": 13285,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005154375,
+        "input": 737,
+        "output": 3485,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "infinite_loop_or_timeout",
+      "usd": 0.0003173675,
+      "elapsedMs": 8829,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003173675,
+        "input": 457,
+        "output": 2145,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0004480375,
+      "elapsedMs": 11804,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004480375,
+        "input": 698,
+        "output": 3015,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0004533795,
+      "elapsedMs": 16058,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004533795,
+        "input": 674,
+        "output": 3059,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0003064445,
+      "elapsedMs": 9928,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003064445,
+        "input": 450,
+        "output": 2069,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 1,
+      "failureKind": "greedy_bridge_trap_false_unreachability",
+      "usd": 0.0001995245,
+      "elapsedMs": 6268,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001995245,
+        "input": 446,
+        "output": 1309,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 2,
+      "failureKind": "suboptimal_greedy_pair_or_node_split_leak",
+      "usd": 0.0003145285,
+      "elapsedMs": 9383,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003145285,
+        "input": 408,
+        "output": 2137,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0002813315,
+      "elapsedMs": 8366,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002813315,
+        "input": 439,
+        "output": 1893,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000436059,
+      "elapsedMs": 10766,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000436059,
+        "input": 705,
+        "output": 2928,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000183374,
+      "elapsedMs": 5216,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000183374,
+        "input": 671,
+        "output": 1138,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0003885715,
+      "elapsedMs": 13259,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003885715,
+        "input": 412,
+        "output": 2663,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000319795,
+      "elapsedMs": 10146,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000319795,
+        "input": 426,
+        "output": 2170,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0002705545,
+      "elapsedMs": 9300,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002705545,
+        "input": 388,
+        "output": 1829,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0004031795,
+      "elapsedMs": 14632,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004031795,
+        "input": 444,
+        "output": 2759,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 1,
+      "failureKind": "greedy_bridge_trap_false_unreachability",
+      "usd": 0.000357548,
+      "elapsedMs": 10930,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000357548,
+        "input": 477,
+        "output": 2426,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000314562,
+      "elapsedMs": 9310,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000314562,
+        "input": 421,
+        "output": 2134,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0003413595,
+      "elapsedMs": 10528,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003413595,
+        "input": 725,
+        "output": 2249,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000265238,
+      "elapsedMs": 8307,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000265238,
+        "input": 489,
+        "output": 1766,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000181157,
+      "elapsedMs": 8726,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000181157,
+        "input": 423,
+        "output": 1184,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0004862805,
+      "elapsedMs": 15447,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004862805,
+        "input": 482,
+        "output": 3341,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000396583,
+      "elapsedMs": 10887,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000396583,
+        "input": 669,
+        "output": 2656,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0002186215,
+      "elapsedMs": 6023,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002186215,
+        "input": 534,
+        "output": 1423,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000247499,
+      "elapsedMs": 12252,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000247499,
+        "input": 496,
+        "output": 1638,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0004543495,
+      "elapsedMs": 13390,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004543495,
+        "input": 782,
+        "output": 3039,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0004070155,
+      "elapsedMs": 12813,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004070155,
+        "input": 385,
+        "output": 2801,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000881145,
+      "elapsedMs": 35407,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000881145,
+        "input": 662,
+        "output": 3847,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 3,
+      "failureKind": "high_scale_timeout_or_large_graph_drift",
+      "usd": 0.0004505643,
+      "elapsedMs": 22556,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004505643,
+        "input": 495,
+        "output": 1928,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0005594859,
+      "elapsedMs": 23763,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005594859,
+        "input": 723,
+        "output": 2367,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0007057944,
+      "elapsedMs": 29284,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007057944,
+        "input": 408,
+        "output": 3112,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0010340415,
+      "elapsedMs": 36517,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0010340415,
+        "input": 687,
+        "output": 4537,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000509472,
+      "elapsedMs": 20361,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000509472,
+        "input": 396,
+        "output": 2221,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0003345057,
+      "elapsedMs": 10477,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003345057,
+        "input": 425,
+        "output": 1417,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0005339025,
+      "elapsedMs": 17209,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005339025,
+        "input": 533,
+        "output": 2298,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0009079362,
+      "elapsedMs": 30620,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009079362,
+        "input": 698,
+        "output": 3960,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0009087048,
+      "elapsedMs": 39002,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009087048,
+        "input": 688,
+        "output": 3966,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0006767523,
+      "elapsedMs": 32910,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006767523,
+        "input": 431,
+        "output": 2974,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0006145506,
+      "elapsedMs": 23557,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006145506,
+        "input": 406,
+        "output": 2697,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "infinite_loop_or_timeout",
+      "usd": 0.0005570154,
+      "elapsedMs": 17184,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005570154,
+        "input": 434,
+        "output": 2428,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0006375537,
+      "elapsedMs": 22599,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006375537,
+        "input": 717,
+        "output": 2724,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0004256946,
+      "elapsedMs": 16483,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004256946,
+        "input": 370,
+        "output": 1846,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0004848219,
+      "elapsedMs": 15094,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004848219,
+        "input": 463,
+        "output": 2092,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0007006887,
+      "elapsedMs": 24682,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007006887,
+        "input": 663,
+        "output": 3025,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "infinite_loop_or_timeout",
+      "usd": 0.0003407643,
+      "elapsedMs": 14381,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003407643,
+        "input": 415,
+        "output": 1448,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000981612,
+      "elapsedMs": 46404,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000981612,
+        "input": 444,
+        "output": 4359,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0006603921,
+      "elapsedMs": 28826,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006603921,
+        "input": 377,
+        "output": 2913,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0004758183,
+      "elapsedMs": 16491,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004758183,
+        "input": 371,
+        "output": 2074,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000701073,
+      "elapsedMs": 23838,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000701073,
+        "input": 478,
+        "output": 3073,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0006081273,
+      "elapsedMs": 19378,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006081273,
+        "input": 409,
+        "output": 2667,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000437888988,
+      "elapsedMs": 17989,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000437888988,
+        "input": 395,
+        "output": 1958,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0004159773,
+      "elapsedMs": 16577,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004159773,
+        "input": 433,
+        "output": 1786,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0005990139,
+      "elapsedMs": 19683,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005990139,
+        "input": 787,
+        "output": 2531,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0014467797,
+      "elapsedMs": 65331,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0014467797,
+        "input": 669,
+        "output": 6421,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0016801596,
+      "elapsedMs": 73889,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0016801596,
+        "input": 732,
+        "output": 7468,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 3,
+      "failureKind": "high_scale_timeout_or_large_graph_drift",
+      "usd": 0.000301712832,
+      "elapsedMs": 10802,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000301712832,
+        "input": 440,
+        "output": 1358,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.0003298941,
+      "elapsedMs": 10269,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003298941,
+        "input": 469,
+        "output": 1385,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000937458,
+      "elapsedMs": 21172,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000937458,
+        "input": 469,
+        "output": 7648,
+        "reasoningTokens": 6436
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001272642,
+      "elapsedMs": 32217,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001272642,
+        "input": 441,
+        "output": 10451,
+        "reasoningTokens": 9093
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001218606,
+      "elapsedMs": 28134,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001218606,
+        "input": 443,
+        "output": 10000,
+        "reasoningTokens": 8366
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "direct",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.00091176,
+      "elapsedMs": 22706,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00091176,
+        "input": 380,
+        "output": 7465,
+        "reasoningTokens": 6244
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000733752,
+      "elapsedMs": 17110,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000733752,
+        "input": 456,
+        "output": 5955,
+        "reasoningTokens": 4558
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00108969,
+      "elapsedMs": 24948,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00108969,
+        "input": 425,
+        "output": 8932,
+        "reasoningTokens": 7421
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001496802,
+      "elapsedMs": 39680,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001496802,
+        "input": 481,
+        "output": 12305,
+        "reasoningTokens": 10979
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000834828,
+      "elapsedMs": 18403,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000834828,
+        "input": 494,
+        "output": 6784,
+        "reasoningTokens": 5347
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001930668,
+      "elapsedMs": 46038,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001930668,
+        "input": 674,
+        "output": 15853,
+        "reasoningTokens": 13937
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000628356,
+      "elapsedMs": 16582,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000628356,
+        "input": 418,
+        "output": 5090,
+        "reasoningTokens": 3831
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000725286,
+      "elapsedMs": 17028,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000725286,
+        "input": 723,
+        "output": 5791,
+        "reasoningTokens": 4284
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.0029295,
+      "elapsedMs": 74831,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0029295,
+        "input": 710,
+        "output": 24164,
+        "reasoningTokens": 22542
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000844302,
+      "elapsedMs": 21471,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000844302,
+        "input": 451,
+        "output": 6878,
+        "reasoningTokens": 5700
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00180339,
+      "elapsedMs": 43813,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00180339,
+        "input": 695,
+        "output": 14785,
+        "reasoningTokens": 12853
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000974712,
+      "elapsedMs": 23728,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000974712,
+        "input": 476,
+        "output": 7956,
+        "reasoningTokens": 6566
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001696644,
+      "elapsedMs": 46423,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001696644,
+        "input": 382,
+        "output": 14005,
+        "reasoningTokens": 12271
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "optical-dwdm-span-diversity-router",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000848742,
+      "elapsedMs": 22914,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000848742,
+        "input": 431,
+        "output": 6922,
+        "reasoningTokens": 5776
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autonomous-agv-aisle-corridor-pair",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001266996,
+      "elapsedMs": 35373,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001266996,
+        "input": 418,
+        "output": 10412,
+        "reasoningTokens": 8832
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "hvdc-grid-substation-redundancy-planner",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001137966,
+      "elapsedMs": 30166,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001137966,
+        "input": 403,
+        "output": 9342,
+        "reasoningTokens": 7848
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-homed-anycast-egress-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00107307,
+      "elapsedMs": 28414,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00107307,
+        "input": 735,
+        "output": 8685,
+        "reasoningTokens": 6957
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "payment-channel-atomic-split-router",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "F",
+      "gatesPassed": 0,
+      "failureKind": "basic_disjointness_or_cut_soundness_error",
+      "usd": 0.000869184,
+      "elapsedMs": 40690,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000869184,
+        "input": 672,
+        "output": 7008,
+        "reasoningTokens": 5508
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000847704,
+      "elapsedMs": 20615,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000847704,
+        "input": 532,
+        "output": 6878,
+        "reasoningTokens": 5340
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "C",
+      "gatesPassed": 0,
+      "failureKind": "length_cutoff",
+      "usd": 0.003960678,
+      "elapsedMs": 105902,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003960678,
+        "input": 679,
+        "output": 32768,
+        "reasoningTokens": 32767
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00242994,
+      "elapsedMs": 60804,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00242994,
+        "input": 730,
+        "output": 19994,
+        "reasoningTokens": 18301
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "datacenter-spine-leaf-maintenance-router",
+      "arm": "disjoint-backup-routing-advice",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00090636,
+      "elapsedMs": 21665,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00090636,
+        "input": 420,
+        "output": 7406,
+        "reasoningTokens": 5803
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000998826,
+      "elapsedMs": 26344,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000998826,
+        "input": 413,
+        "output": 8179,
+        "reasoningTokens": 6536
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sdwan-asymmetric-tunnel-diversity",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.00160653,
+      "elapsedMs": 42303,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00160653,
+        "input": 705,
+        "output": 13141,
+        "reasoningTokens": 11332
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "metro-ring-repeater-node-disjoint",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000929814,
+      "elapsedMs": 22911,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000929814,
+        "input": 387,
+        "output": 7613,
+        "reasoningTokens": 6237
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "dual-ingress-egress-gateway-pair",
+      "arm": "suurballe-reduced-cost-augmentation",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.001981812,
+      "elapsedMs": 51666,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001981812,
+        "input": 786,
+        "output": 16240,
+        "reasoningTokens": 14677
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "bgp-peering-transit-fee-diversity",
+      "arm": "direct",
+      "mark": "P",
+      "gatesPassed": 4,
+      "failureKind": null,
+      "usd": 0.000972516,
+      "elapsedMs": 27667,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000972516,
+        "input": 438,
+        "output": 7951,
+        "reasoningTokens": 6623
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "reduced-cost-survivable-disjoint-routing",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Survivable telecommunications network routing & combinatorial optimization (J. W. Suurballe, Networks 4(2):125-145, 1974 [Disjoint Paths in a Network]; J. W. Suurballe & R. E. Tarjan, Networks 14(2):325-336, 1984 [Reduced-Cost Non-Negative Residual Augmentation & Opposite-Arc Cancellation])",
+  "mechanism": "Instruct the agent to replace sequential Greedy Shortest-Then-Delete routing with Suurballe's unified <=190-word Reduced-Cost Residual Augmentation Invariant: reduce internal node-disjointness (v_in -> v_out), bidirectional links, and multi-endpoint pairings (supersource/supersink) to non-negative directed arcs; run full single-source binary-heap Dijkstra from S (without early stop at T) to compute shortest-path potentials d[u] and P1; form the non-negative reduced-cost residual graph w_red(u, v) = w(u, v) + d[u] - d[v] >= 0 with reversed P1 arcs (v -> u) of cost 0; run a second binary-heap Dijkstra for P2; cancel opposite P1/P2 arcs; and extract two disjoint S -> T paths via BFS/DFS.",
+  "hypothesis": "Across 10 survivable optical, BGP, metro-ring, HVDC grid, SD-WAN, payment-channel, dual-egress, border-gateway, spine-leaf, and AGV disjoint-path routing tasks containing Suurballe bridge-trap topologies and 3,000-4,000-node scale networks, explicit Suurballe reduced-cost augmentation guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming matched 1-sentence residual-routing advice.",
+  "trigger": "An implementation task requires finding an active + backup pair of edge-disjoint or internal-node-disjoint paths (or disjoint dual-endpoint routes) with minimum combined latency/cost in a weighted graph.",
+  "arms": {
+    "direct": "Exact task specification, disjointness constraint, unreachability null contract, and minimum combined path cost contract only.",
+    "disjoint-backup-routing-advice": "Same specification plus a 1-sentence (~31-word) salience reminder that greedily deleting the single shortest path can block or suboptimally bias the backup path, so compute both disjoint paths jointly via residual shortest-path augmentation.",
+    "suurballe-reduced-cost-augmentation": "Same specification plus Suurballe's unified <=190-word Reduced-Cost Residual Augmentation & Opposite-Arc Cancellation invariant (schema-neutral to preserve exact task method names and return fields)."
+  },
+  "primary": [
+    "direct",
+    "suurballe-reduced-cost-augmentation"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "optical-dwdm-span-diversity-router",
+    "metro-ring-repeater-node-disjoint",
+    "bgp-peering-transit-fee-diversity",
+    "dual-homed-anycast-egress-router",
+    "payment-channel-atomic-split-router",
+    "datacenter-spine-leaf-maintenance-router",
+    "hvdc-grid-substation-redundancy-planner",
+    "dual-ingress-egress-gateway-pair",
+    "sdwan-asymmetric-tunnel-diversity",
+    "autonomous-agv-aisle-corridor-pair"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19740602,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort and max_tokens: effort none with max_tokens 16384 for Tencent HY4.1 Flash and DeepSeek V4.1 Flash; mandatory effort minimal with max_tokens 32768 for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective survivable disjoint-path routing tasks spanning optical DWDM fiber spans, undirected metro repeater rings, BGP AS-surcharge transit peerings, dual-homed anycast egress PoPs, atomic payment-channel splits, draining spine-leaf fabrics, HVDC transmission corridors, dual-ingress/dual-egress border gateways, hybrid unidirectional/bidirectional SD-WAN circuits, and AGV warehouse aisles, strictly disjoint from scratch calibration tasks (SubseaCablePairPlanner, SatelliteRelayDisjointRouter).",
+  "outcome": "A pass (P) requires valid plain JavaScript passing all 4 isolated node:vm verification gates (timeout 1,500ms/gate): Gate 1 (Benign Routing, Single-Cut/Articulation Null Soundness & Direct-Link Non-Reuse), Gate 2 (Suurballe Bridge-Trap False-Unreachability Rescue), Gate 3 (Multi-Rung Interlacing & Endpoint-Matching Global Cost Optimality), and Gate 4 (2,400-3,600-Node Chained Bridge-Block High-Scale Throughput). Grading checks exact reachability, valid original-graph walks summing to oracle optimal cost, and strict edge/node disjointness without order-sensitive tie-breaking. Track P/F/I/C marks, failure taxonomy, gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate suurballe-reduced-cost-augmentation against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against disjoint-backup-routing-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript survivable path-pair routers over non-negative edge/node weights (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Arbitrary non-local Shared Risk Link Group (SRLG) disjointness (where distant non-incident fibers across the network share a physical disaster group ID) or min-max-latency (min(max(cost(P1), cost(P2)))) path pairs, both of which are NP-complete (Hu 2003) and cannot be solved by 2-unit min-cost flow / Suurballe augmentation."
+}

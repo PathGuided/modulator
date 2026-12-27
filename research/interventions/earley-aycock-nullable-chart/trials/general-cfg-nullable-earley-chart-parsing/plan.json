@@ -1,0 +1,49 @@
+{
+  "id": "general-cfg-nullable-earley-chart-parsing",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Formal language theory & general context-free grammar parsing (Jay Earley, Commun. ACM 13(2):94-102, 1970 [An Efficient Context-Free Parsing Algorithm]; John Aycock & R. Nigel Horspool, The Computer Journal 45(6):620-630, 2002 [Practical Earley Parsing / Nullable-Advance Closure])",
+  "mechanism": "Instruct the agent to evaluate runtime data-driven Context-Free Grammars with one unified <=190-word Aycock-Horspool Nullable Earley Chart Invariant: precompute the fixed-point nullable nonterminal set; maintain chart[0..N] seeded with synthetic root (GAMMA -> start, dot = 0, origin = 0) where each column stores a FIFO worklist, an O(1) (ruleId, dot, origin) deduplication set, and waiting[X] buckets; in Predict, immediately advance (ruleId, dot + 1, origin) inside chart[k] whenever nullable.has(X); in Scan, advance matching terminals to chart[k + 1]; and in Complete, propagate only strictly positive-width completions (origin < k), eliminating Earley's late-predicted epsilon bug and zero-width unit-cycle loops.",
+  "hypothesis": "Across 10 runtime CFG recognition, syntax-error localization, IDE lookahead autocomplete, streaming rollback, multi-intent routing, structured-token matching, greedy sentence segmentation, nonterminal span extraction, case-folded policy validation, and batch corpus filtering tasks containing direct/hidden-nullable left recursion, chained epsilon rules, unit cycles, and ambiguous cubic parse forests, explicit Aycock-Horspool chart guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming 1-sentence dynamic-programming chart advice.",
+  "trigger": "An implementation task evaluates, validates, segments, or computes valid-prefix lookahead over arbitrary runtime user-supplied Context-Free Grammar rules that may include left recursion, empty epsilon productions, unit cycles, or grammatical ambiguity.",
+  "arms": {
+    "direct": "Exact runtime CFG format, terminal matching rules, valid-prefix/recognition semantics, and return schema only.",
+    "general-cfg-chart-parsing-advice": "Same specification plus a 1-sentence (~31-word) salience reminder to use dynamic-programming chart parsing with deduplicated states rather than recursive descent so left-recursive, ambiguous, cyclic, and nullable CFG productions terminate cleanly in polynomial time.",
+    "aycock-horspool-earley-chart": "Same specification plus the unified <=190-word Aycock-Horspool Nullable-Precomputed Earley Chart & origin < k Completion Invariant (schema-neutral to preserve exact task method signatures and return fields)."
+  },
+  "primary": [
+    "direct",
+    "aycock-horspool-earley-chart"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "sql-dialect-grammar-validator",
+    "ide-grammar-autocomplete-predictor",
+    "incremental-stream-cfg-session",
+    "multi-intent-command-grammar-router",
+    "typed-token-lexer-cfg-matcher",
+    "log-record-statement-segmenter",
+    "nonterminal-phrase-span-extractor",
+    "case-folded-policy-dsl-checker",
+    "wildcard-hole-pattern-cfg-matcher",
+    "batch-corpus-grammar-filter"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 20020601,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort and max_tokens: effort none with max_tokens 16384 for Tencent HY4.1 Flash and DeepSeek V4.1 Flash; mandatory effort minimal with max_tokens 32768 for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective runtime Context-Free Grammar engines spanning SQL-dialect query validators, IDE next-token autocomplete predictors, incremental streaming/rollback chart sessions, multi-intent command routers, typed-lexer CFG parsers, greedy statement segmenters, top-down nonterminal span extractors, case-folded policy DSL checkers, 1-token wildcard template matchers, and precompiled batch corpus filters, strictly disjoint from scratch calibration tasks (RuntimeCfgRecognizer, CfgSyntaxDiagnosticEngine).",
+  "outcome": "A pass (P) requires valid plain JavaScript passing all 4 isolated node:vm verification gates (timeout 1,500ms/gate): Gate 1 (Direct & Mutual Left-Recursion Soundness), Gate 2 (Aycock-Horspool Repeated/Late-Predicted & Chained Epsilon Nullability + Empty-Input Acceptance), Gate 3 (Hidden-Nullable Left-Recursion, Unit Cycles U <-> V, & Task Diagnostic/Prefix Contract), and Gate 4 (Highly Ambiguous S -> S S Cubic Chart Scale Gate over 42-50 tokens without exponential backtracking). Track P/F/I/C marks, failure taxonomy, gatesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate aycock-horspool-earley-chart against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against general-cfg-chart-parsing-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript runtime CFG recognizers and valid-prefix chart engines (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Fixed, deterministic LL(1) / operator-precedence expression grammars known statically at compile time (e.g. JSON or arithmetic formulas, where Pratt TDOP or hand-rolled recursive descent runs in O(N) with zero chart allocation overhead), OR context-sensitive backreference/indentation languages outside Context-Free Grammars."
+}
