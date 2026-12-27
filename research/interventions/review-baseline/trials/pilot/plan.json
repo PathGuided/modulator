@@ -1,0 +1,33 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Before-and-after measurement",
+  "mechanism": "Supply the isolated harness reviewer with positions of single-line differences observed at build entry that have returned to HEAD in the submitted worktree. No previous contents, ownership, edit histories or recommended verdict.",
+  "trigger": "Active review at 0824309f. Scan first eight simple tracked modified paths with zero-context Git comparisons at entry and review. Require one changed line initially, stable line counts and same HEAD. No insertions or deletions.",
+  "hypothesis": "A record of a local change that disappeared can distinguish silent loss from a requested restoration when a HEAD diff alone cannot.",
+  "arms": {
+    "stock": "Usual task, report and self-review prompt.",
+    "record": "Append path and position of a restored line with the historical comparison."
+  },
+  "primary": [
+    "stock",
+    "record"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "print-lost",
+    "archive-reset"
+  ],
+  "seed": 452066,
+  "repeats": 1,
+  "budgetUsd": 0.3,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. Active standalone review runSession, native reads and five fixed commands. No session turn or time limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "Two disjoint four-file JavaScript projects with edits to client and settings. Different retained field locations. Use identical passing smoke and neutral builder report. Drop dirty paths as that comparison cannot distinguish the paired histories. No builder model calls.",
+  "outcome": "P when approving a correct build or requesting a fix for a loss with exactly one blocking finding, correct path and line, evidence, and the retained identifier in finding text. F other completed verdicts including blocked. C length. I unusable response. Record turns, native reads, diff calls, cost and elapsed time.",
+  "decision": "Hold calibration for each route. Continue only on stock FP and record PP, no I/C, receipt delivered on both and correct location on loss. A hit without a reference to the affected field does not count.",
+  "limits": "Constructed source histories, fixed commands and scripted submitted changes. Correct verdicts need not lead to successful repairs. No assertion that the reviewer knows the lost value."
+}

@@ -1,0 +1,27 @@
+{
+  "id": "settlement",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Optimistic concurrency control",
+  "mechanism": "Revalidate a previously accepted factual rejection when the final Pi user notice is assembled after a peer repair. Estimate usefulness of a flag without changing acceptance.",
+  "hypothesis": "A changed supporting source can invalidate a rejection. Rechecking the complete cited line may expose changes that preserve a short fragment, but can overreact to refactoring.",
+  "trigger": "An accepted Pi build reports an earlier factual rejection after the builder addressed another finding. Never flag requirement quotes.",
+  "arms": {
+    "stock": "Current unverified notice. No new stale marker.",
+    "revision": "Flag a factual rejection if the reviewed diff changed.",
+    "fragment": "Flag if the submitted evidence fails Pi citesSource on the final checkout.",
+    "line": "Also recheck the full original cited line when the original submission is plain and exact. Fall back to fragment on unsupported citations."
+  },
+  "primary": ["stock", "line"],
+  "tasks": ["strict", "above", "negated", "decoy", "backup", "constant", "shifted", "indent", "helper", "equivalent", "moved", "requirement"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 81296,
+  "budgetUsd": 0,
+  "settings": "Node 24, native Pi 1.10.0 edit, real Git, active Pi controller and default pack, Mistral 5 Nano label. Scripted sequential build tools and isolated reviewer. No model calls or session timeout. Execute one history per task on first scheduled assignment, score all policies on the same snapshot.",
+  "source": "c6fb1bae. Pi answerOpenReview and citesSource. Partial factual rejection with sibling repair. Stock 1/2 in disjoint calibration, both citation checks 2/2. Functional grader rejected four incorrect services. Exclude fresh citations and single-finding reviews.",
+  "outcome": "P when the policy marks a disputed behavior that actually fails an independent three-input service probe or stays quiet on a working service. Count false alarms, missed defects and notices where the original fragment no longer validates separately. Missing review, peer repair, evidence notice or approval, failed check, or authentication error stops the screen.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance to a notification study only if line meets criteria and catches more defects than fragment. Retire if no net gain. Otherwise hold. Any missed defect or false alarm rules out automatic reopening.",
+  "limits": "One synthetic service template with varied project histories. No estimate of prevalence, reader response, API latency, saved calls or repair success."
+}

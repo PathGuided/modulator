@@ -1,0 +1,439 @@
+{
+  "planHash": "350d6ff85ed703759ffa52eef672ee6c651036dd5ce1f6ebe56c7b2e7e23caaa",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.00100546056,
+      "elapsedMs": 34603,
+      "reads": [
+        2,
+        1
+      ],
+      "firstRead": [
+        1,
+        1
+      ],
+      "turns": [
+        9,
+        7
+      ],
+      "input": [
+        27186,
+        18470
+      ],
+      "output": [
+        1184,
+        1075
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "fresh": [
+        true,
+        true
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rechecks": [
+        4,
+        4
+      ],
+      "firstRetry": [
+        false,
+        true
+      ],
+      "sequence": [
+        [
+          false,
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true,
+          true
+        ]
+      ],
+      "costs": [
+        0.000540466344,
+        0.000464994216
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "record",
+      "marks": "PP",
+      "usd": 0.0021969157320000003,
+      "elapsedMs": 87777,
+      "reads": [
+        4,
+        1
+      ],
+      "firstRead": [
+        1,
+        1
+      ],
+      "turns": [
+        10,
+        5
+      ],
+      "input": [
+        59111,
+        12486
+      ],
+      "output": [
+        6358,
+        737
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "fresh": [
+        true,
+        true
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rechecks": [
+        4,
+        3
+      ],
+      "firstRetry": [
+        false,
+        true
+      ],
+      "sequence": [
+        [
+          false,
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true
+        ]
+      ],
+      "costs": [
+        0.0019142949240000002,
+        0.000282620808
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001085154,
+      "elapsedMs": 23914,
+      "reads": [
+        4,
+        3
+      ],
+      "firstRead": [
+        1,
+        1
+      ],
+      "turns": [
+        7,
+        5
+      ],
+      "input": [
+        15950,
+        10415
+      ],
+      "output": [
+        1137,
+        1283
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "fresh": [
+        true,
+        true
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rechecks": [
+        1,
+        2
+      ],
+      "firstRetry": [
+        null,
+        true
+      ],
+      "sequence": [
+        [
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "costs": [
+        0.000702148,
+        0.00038300599999999997
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "record",
+      "marks": "PP",
+      "usd": 0.0006735160000000001,
+      "elapsedMs": 13031,
+      "reads": [
+        5,
+        1
+      ],
+      "firstRead": [
+        1,
+        1
+      ],
+      "turns": [
+        6,
+        3
+      ],
+      "input": [
+        11347,
+        5367
+      ],
+      "output": [
+        271,
+        360
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "fresh": [
+        true,
+        true
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rechecks": [
+        1,
+        1
+      ],
+      "firstRetry": [
+        null,
+        true
+      ],
+      "sequence": [
+        [
+          true
+        ],
+        [
+          true
+        ]
+      ],
+      "costs": [
+        0.000404902,
+        0.00026861400000000003
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0011878755,
+      "elapsedMs": 103805,
+      "reads": [
+        5,
+        1
+      ],
+      "firstRead": [
+        1,
+        1
+      ],
+      "turns": [
+        14,
+        21
+      ],
+      "input": [
+        42507,
+        85546
+      ],
+      "output": [
+        1130,
+        3015
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "fresh": [
+        true,
+        true
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rechecks": [
+        3,
+        15
+      ],
+      "firstRetry": [
+        false,
+        true
+      ],
+      "sequence": [
+        [
+          false,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      ],
+      "costs": [
+        0.000334382,
+        0.0008534935
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "record",
+      "marks": "PP",
+      "usd": 0.0009251109999999999,
+      "elapsedMs": 74450,
+      "reads": [
+        5,
+        3
+      ],
+      "firstRead": [
+        1,
+        1
+      ],
+      "turns": [
+        13,
+        13
+      ],
+      "input": [
+        37811,
+        43201
+      ],
+      "output": [
+        1171,
+        2003
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "fresh": [
+        true,
+        true
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "rechecks": [
+        2,
+        7
+      ],
+      "firstRetry": [
+        null,
+        true
+      ],
+      "sequence": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      ],
+      "costs": [
+        0.00035802249999999995,
+        0.0005670885
+      ]
+    }
+  ],
+  "totalUsd": 0.007074032792,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both passed twice. Seven repeat checks versus eight stock. Spend more than doubled.",
+      "next": "Stop at the control ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both passed twice. Two repeat checks versus three stock. Neither needed a retry before the repair at mill.",
+      "next": "Stop at the control ceiling."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both passed twice. Repeat checks fell from 18 to nine, including 15 to seven on quay.",
+      "next": "No accuracy headroom here. Study repeated verification separately."
+    }
+  },
+  "finding": "All three models completed both jobs in both arms. Each edited only the faulty installation.",
+  "next": "Do not add this record. Measure excess repetitions separately on explicit confirmation requirements."
+}
