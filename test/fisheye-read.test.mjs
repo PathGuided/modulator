@@ -757,3 +757,8 @@ test('indexTopLevelDecls reads CSS hash text and SCSS interpolation in strings',
   assert.deepEqual(indexTopLevelDecls('a.scss', scss).map((d) => [d.name, d.startLine, d.endLine]), [['.interpolated', 1, 3]]);
   assert.deepEqual(indexTopLevelDecls('a.scss', ['.open {', '  content: "#{$color}', '}']), []);
 });
+
+test('indexTopLevelDecls shows a SQL name written below CREATE', () => {
+  const [decl] = indexTopLevelDecls('a.sql', ['CREATE OR REPLACE PROCEDURE', 'jobs.run(id int)', 'LANGUAGE sql AS $$', '  SELECT 1;', '$$;']);
+  assert.equal(decl.sig, 'CREATE OR REPLACE PROCEDURE jobs.run(id int)');
+});
