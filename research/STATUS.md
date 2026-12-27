@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **379** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 178 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **380** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 179 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 158 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **560** | 119 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **561** | 120 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (178)
+## Advancing / Showing Promise (179)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -187,6 +187,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [restored-census](interventions/restored-census/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. |
 | [resume-coverage](interventions/resume-coverage/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching existing native events tied new fingerprints at 18/20 and avoided a false label on a redacted transcript. |
 | [resume-pointer](interventions/resume-pointer/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All 15 resumed native requests for previous stored paths were denied. |
+| [review-eligibility](interventions/review-eligibility/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The default allowance was consumed on seven refused attempts. |
 | [review-patch](interventions/review-patch/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 18 selected stationary multi-file Git ranges, scripted Pi cursor requests returned 18 exact patches in 55 tool calls. |
 | [review-snapshot](interventions/review-snapshot/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 12 prepared CLI reviews, the bound cursor matched all 12 full returns of a larger Bash buffer with 36 tool calls versus 53 and 2.35% fewer normali… |
 | [ruff-scope](interventions/ruff-scope/README.md) | offline | 1 (1/0/0) | ruff-0.14.10: advance; ruff-0.15.13: advance; ruff-0.17.8: advance | 2026-12-27 | All three tested versions agreed on the same eighteen invocations. |
