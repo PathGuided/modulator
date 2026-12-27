@@ -169,3 +169,35 @@ test('the start facts stay within 640 bytes, and past the time limit no check is
   };
   assert.equal(describeChecks(dir, slowRead, { maxBytes: 600, timeLimitMs: 400 }), '');
 });
+
+test('workspace root lists sub-package check scripts and transitive reverse dependencies', (t) => {
+  const dir = checkout(t, {
+    'package.json': JSON.stringify({
+      name: 'monorepo',
+      private: true,
+      workspaces: ['packages/*', '../outside/*', 'apps/cli'],
+      scripts: { test: 'npm run test --workspaces' },
+    }),
+    'pnpm-lock.yaml': '',
+    'packages/core/package.json': JSON.stringify({
+      name: '@acme/core',
+      scripts: { test: 'node --test', typecheck: 'tsc --noEmit' },
+    }),
+    'packages/api/package.json': JSON.stringify({
+      name: '@acme/api',
+      dependencies: { '@acme/core': 'workspace:*' },
+      scripts: { test: 'node --test' },
+    }),
+    'apps/cli/package.json': JSON.stringify({
+      name: '@acme/cli',
+      dependencies: { '@acme/api': 'workspace:*' },
+      scripts: { test: 'node --test', lint: 'eslint .' },
+    }),
+  });
+  assert.deepEqual(lines(dir), [
+    'package.json scripts (pnpm): test',
+    'apps/cli scripts: test, lint',
+    'packages/api scripts: test (rdeps: apps/cli)',
+    'packages/core scripts: test, typecheck (rdeps: apps/cli, packages/api)',
+  ]);
+});

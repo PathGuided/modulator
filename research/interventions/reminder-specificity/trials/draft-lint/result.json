@@ -1,0 +1,27 @@
+{
+  "planHash": "eca0630385a1123a70412aa2ad617f8b26efba0dd42252cbc09d7164770fff65",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "template",
+      "marks": "FFFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "placeholder",
+      "marks": "PPPFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "response",
+      "marks": "PPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "Matching the recommended response recovered all three mismatches without losing any of five useful drafts. The placeholder filter lost two. Before supplying detector origin and using an unrelated read, the counts were 4, 5 and 7 instead of 5, 6 and 8.",
+  "next": "Reject unrelated deterministic detector-failure drafts during validation. No basis for pruning live reminders or overriding explicit preferences."
+}

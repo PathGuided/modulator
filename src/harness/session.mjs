@@ -10,7 +10,7 @@ import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
-import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest } from './compaction.mjs';
+import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger } from './compaction.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { REVIEW_PROMPT, splitReport } from './review.mjs';
@@ -194,6 +194,7 @@ export async function runSession({
     const complete = unanswered ? messages.slice(0, -1) : messages;
     writeFileSync(join(runDir, 'session.json'), JSON.stringify({
       version: SESSION_VERSION, startCommit: baseSha, task, messages: complete, ...(events && { events }),
+      ledger: savedLedger(complete[1]),
       ...(Object.keys(reminderCalls).length && { reminderCalls }),
       ...(events && compactedTurns && { compactedTurns }),
     }), { mode: 0o600 });
@@ -270,7 +271,7 @@ export async function runSession({
     const content = [{ type: 'text', text: run.text }];
     const changed = await controller.onToolResult({
       ...event, content, isError, exitCode: run.exitCode, timedOut: run.timedOut, cancelled: run.cancelled,
-      details: { truncation: { truncated: run.truncated } },
+      details: { truncation: { truncated: run.truncated }, retainedFailures: run.retainedFailures },
       // The protocol credits only a diff that the builder saw in full.
       keepText: Boolean(protocol && !isError && !run.truncated && isGitDiffCommand(input.command)),
     });
@@ -304,6 +305,7 @@ export async function runSession({
         const edited = JSON.parse(text);
         const problem = transcriptProblem(edited, calls.map(call => call.id));
         if (problem) throw new Error(problem);
+        restoreLedger(edited[1], savedLedger(messages[1]));
         messages = edited;
         context = estimateTokens(messages);
         note = ' | transcript edit applied';

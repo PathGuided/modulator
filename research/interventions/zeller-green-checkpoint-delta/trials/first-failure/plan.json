@@ -1,0 +1,26 @@
+{
+  "id":"first-failure",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Regression localization",
+  "mechanism":"Compare the last globally passing tree with a checkpoint tied to the passing case in the same command. Test the provenance shared by stat and hunk previews before assessing presentation.",
+  "hypothesis":"The global checkpoint will miss regressions under partial passes and misidentify the transition after a passing sibling. Per-case snapshots should avoid both.",
+  "trigger":"First failed rerun after an edit in a Git checkout. Use trusted Node TAP observations.",
+  "arms":{
+    "stock":"Shipped universal Pi detector at two failures. No first-cycle delta.",
+    "global":"One-cycle green tracker on the latest passing command.",
+    "gated":"Global tree only when the one-cycle v2 detector also fires.",
+    "paired":"One-cycle detector plus a single unambiguous tree shared by the regressing named cases in that check."
+  },
+  "primary":["stock","global"],
+  "tasks":["2-direct","3-partial","4-interleaved","5-sibling-only","6-new","7-direct","8-partial","9-interleaved","2-sibling-only","3-new"],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":53927,
+  "budgetUsd":0,
+  "settings":"Native node --test and Git, no model or session limits. Retain internal snapshot helper guards. Use zero-based #539 workspace indices. No DeepSeek behavior change. Do not repeat simulated model choices on a provided tree.",
+  "source":"9f0d7ba7. Original 10 references passed and 30 mutants failed. Disjoint direct and new-only calibration histories on indices 0 and 1 gave stock 1/2.",
+  "outcome":"P for selecting the pre-edit tree for direct, partial or interleaved regressions with a verified two-file transition, or silence if only an unrelated suite passed or only new tests failed. A wrong base fails even if it produces a syntactically valid diff.",
+  "decision":"Retire a source on any wrong tree or new false alert. Advance to a safety screen with at least two recoveries and no loss, otherwise hold. A model test needs correct source selection before changing timing.",
+  "limits":"Eight related repositories and ten histories. Measures checkpoint identity only, excluding finish behavior, latency, retention cost and model outcomes. No additional model trials on an unsafe source."
+}

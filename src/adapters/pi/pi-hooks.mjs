@@ -1417,6 +1417,10 @@ export function createPiHookController({
         content: originalContent,
         isError,
         keepText: event.keepText === true,
+        // The test observer above sees only the original shell capture.
+        retainedFailures: toolName === 'bash' && isError && exitCode > 0 && !cancelled && !timedOut &&
+          event.details?.truncation?.truncated
+          ? event.details.retainedFailures : undefined,
       },
     });
 
