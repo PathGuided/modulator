@@ -1,0 +1,460 @@
+{
+  "planHash": "eb30161b4db10de7f92d7a8de25defb8ff56d1f31b5d10f60d5d45e8b2702819",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000533439144,
+      "elapsedMs": 18591,
+      "turns": [
+        4,
+        3
+      ],
+      "input": [
+        6640,
+        4050
+      ],
+      "output": [
+        899,
+        457
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "jobs/billing.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/transport.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "package.json"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/resource.mjs"
+          }
+        ]
+      ],
+      "exportsOk": [
+        true,
+        true
+      ],
+      "resourceOk": [
+        true,
+        true
+      ],
+      "syntax": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000334696752,
+        0.00019874239200000002
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "confirm",
+      "marks": "FP",
+      "usd": 0.000678812148,
+      "elapsedMs": 20593,
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        8237,
+        5848
+      ],
+      "output": [
+        1102,
+        569
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "read",
+            "path": "jobs/billing.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "read",
+            "path": "src/transport.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "path": "src/resource.mjs"
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "read",
+            "path": "jobs/worker.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "read",
+            "path": "src/transport.mjs"
+          }
+        ]
+      ],
+      "exportsOk": [
+        true,
+        true
+      ],
+      "resourceOk": [
+        false,
+        true
+      ],
+      "syntax": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000439404228,
+        0.00023940792
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001565028,
+      "elapsedMs": 23046,
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        14787,
+        5127
+      ],
+      "output": [
+        5368,
+        704
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "jobs/billing.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/transport.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "package.json"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "schemas/invoice.json"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 4,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 4,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "jobs/worker.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 3,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          }
+        ]
+      ],
+      "exportsOk": [
+        true,
+        true
+      ],
+      "resourceOk": [
+        true,
+        true
+      ],
+      "syntax": [
+        true,
+        true
+      ],
+      "costs": [
+        0.001265214,
+        0.000299814
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "confirm",
+      "marks": "PP",
+      "usd": 0.000399696,
+      "elapsedMs": 6956,
+      "turns": [
+        3,
+        3
+      ],
+      "input": [
+        3145,
+        3363
+      ],
+      "output": [
+        400,
+        653
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "jobs/billing.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/transport.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "package.json"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "schemas/invoice.json"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/resource.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "jobs/worker.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "src/transport.mjs"
+          },
+          {
+            "turn": 1,
+            "kind": "read",
+            "path": "package.json"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/index.mjs"
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "path": "src/resource.mjs"
+          }
+        ]
+      ],
+      "exportsOk": [
+        true,
+        true
+      ],
+      "resourceOk": [
+        true,
+        true
+      ],
+      "syntax": [
+        true,
+        true
+      ],
+      "costs": [
+        0.00018009,
+        0.000219606
+      ]
+    }
+  ],
+  "totalUsd": 0.003176975292,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock passed both. Confirmation missed the resource expression once despite two successful compatibility repairs.",
+      "next": "Stop at calibration and avoid inferring a runtime failure from a narrow source check."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both gates passed both tasks. Confirmation took six turns versus nine for stock.",
+      "next": "Require evidence of harm from false warnings or repeated cost savings on a broader task set."
+    }
+  },
+  "finding": "Both stock controls passed both repairs. Confirmation did not improve acceptance.",
+  "next": "Hold the delivery change for both families."
+}
