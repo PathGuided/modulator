@@ -1,0 +1,88 @@
+{
+  "planHash": "eac0b6b24fe4124677bf379792d3884fbf91244da1e5e2869f77537964c71de5",
+  "date": "2026-12-27",
+  "finding": "The original timeout diagnostic raised passes from 18/30 to 24/30 against stock, with six fewer unedited reruns and 4.07 versus 5.57 files visited per session. DeepSeek improved from 8/10 to 10/10 and HY from 2/10 to 8/10. Mistral fell from 8/10 to 6/10. The original import matcher included unrelated barrel exports. The faulty file appeared among the top two candidates in all ten fixtures. These scores predate the symbol filtering and missing-progress fixes.",
+  "next": "Compare corrected triage against stock and the prose warning on fresh timeout traces before changing any live build profile.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Advances 8/10 -> 10/10 (+2 gains on bi2-02 and bi2-05, 0 losses) against stock-timeout-tail at 0.92x cost/pass ($0.00041 -> $0.00038/pass, -311ms mean latency) and outperforms timeout-anti-rerun-prose (9/10 -> 10/10, +1/-0) while cutting spend by 68.6% ($0.0120 -> $0.0038) and latency by 54.0% (19.29s -> 8.88s mean).",
+      "next": "Validate the corrected diagnostic for DeepSeek on multi-repository holdout traces."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Mistral dropped from 8/10 to 6/10 against stock while reducing spend by 17.5% and eliminating two unedited reruns. On bi2-06 the session ended after one turn without edits. On bi2-07 the builder edited inflight-gate.mjs but the test still timed out. The 12-line preview omitted abort() at lines 29–34. The role of clipping remains uncertain.",
+      "next": "Retire the truncated 12-line hunk excerpt on mistralai/mistral-5-nano; if revisited, emit all changed hunks in the suspect file or file:line range pointers without clipped previews."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Quadruples pass rate 2/10 -> 8/10 (+6 gains, 0 losses; 95% CI [+23.1%, +96.9%]) against stock-timeout-tail while cutting total spend -16.6% ($0.0300 -> $0.0250, 0.21x cost/pass from $0.0150 to $0.0031/pass), cutting mean latency -18.3% (61.7s -> 50.4s), halving cutoffs (2 -> 1), eliminating unedited reruns (3 -> 0), and beating timeout-anti-rerun-prose (5/10 -> 8/10, +4/-1 at -29.7% spend).",
+      "next": "Validate the corrected diagnostic for HY on fresh timeout traces before testing other runners."
+    }
+  },
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-timeout-tail",
+      "marks": "PFPPFPPPPP",
+      "usd": 0.003264318864,
+      "elapsedMs": 91887
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "timeout-anti-rerun-prose",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.012019318488,
+      "elapsedMs": 192871
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inflight-span-liveness-hunk-triage",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00377048808,
+      "elapsedMs": 88782
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-timeout-tail",
+      "marks": "PPPPFPPPPF",
+      "usd": 0.003703922,
+      "elapsedMs": 71835
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "timeout-anti-rerun-prose",
+      "marks": "PPPPFPPPPF",
+      "usd": 0.003456212,
+      "elapsedMs": 84779
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inflight-span-liveness-hunk-triage",
+      "marks": "PPPPFFFPPF",
+      "usd": 0.0030564999999999998,
+      "elapsedMs": 67315
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-timeout-tail",
+      "marks": "FFFFFPFCCP",
+      "usd": 0.029961152,
+      "elapsedMs": 617185
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "timeout-anti-rerun-prose",
+      "marks": "CCFPFPPPPF",
+      "usd": 0.035535088,
+      "elapsedMs": 730674
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "inflight-span-liveness-hunk-triage",
+      "marks": "PPPPFPCPPP",
+      "usd": 0.0249765565,
+      "elapsedMs": 504177
+    }
+  ]
+}
