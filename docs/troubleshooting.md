@@ -36,7 +36,7 @@ Limits:
 
 - Codex runs only the hooks that you trust. The command cannot know which ones you trust. Open `/hooks` in Codex.
 - Strix keeps no setup. There is nothing to check.
-- A setup that you give on the command line, such as `omp -e` or a settings file in another place, is not found. The files that `modulator init` prints for your home folder are found.
+- A setup that you give on the command line, such as `omp -e` or a settings file in another place, is not found.
 - The command does not start a coding agent. To see that the hooks run, do some work in it, and then run `modulator status`.
 
 ## Show what applies here

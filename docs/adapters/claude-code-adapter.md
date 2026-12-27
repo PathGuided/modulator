@@ -1,9 +1,16 @@
-# Claude Code Adapter
+# Modulator for Claude Code
 
-The Claude Code adapter in [`src/adapters/claude-code/`](../../src/adapters/claude-code/index.mjs) runs the Modulator engine from Claude Code's [lifecycle hooks](https://code.claude.com/docs/en/hooks). Claude Code starts [`hook.mjs`](../../src/adapters/claude-code/hook.mjs) once per event, sends the event as JSON on stdin and reads the answer as JSON from stdout. The adapter uses only Node.js built-in modules. It needs Node.js 22.19 or later.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while Claude Code does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
 **Contents**
-- [Setup](#setup)
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [Set up with a settings file](#set-up-with-a-settings-file)
+- [How the adapter works](#how-the-adapter-works)
 - [Capabilities](#capabilities)
 - [Events and tools](#events-and-tools)
 - [Configuration](#configuration)
@@ -13,11 +20,89 @@ The Claude Code adapter in [`src/adapters/claude-code/`](../../src/adapters/clau
 - [Storage](#storage)
 - [What is verified](#what-is-verified)
 
-## Setup
+## Install
 
-`modulator init` prints the commands that save these settings to a file in your home folder and start Claude Code with it (`claude --settings`). That turns the hooks on only for the sessions you start this way.
+You need Node.js 22.19 or later on your `PATH`.
 
-To turn them on in every session, merge this into `.claude/settings.json` of your project, or into `~/.claude/settings.json` for all projects. Replace `/path/to/modulator` in all six places:
+No plugin is published yet. Build it from a checkout of Modulator, into a new folder:
+
+```sh
+git clone https://github.com/PathGuided/modulator.git
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
+```
+
+Then install it in Claude Code:
+
+```sh
+claude plugin marketplace add ~/modulator-plugins
+claude plugin install modulator@pathguided
+```
+
+Claude Code copies the plugin, so you can move or delete both folders afterwards. If you added Modulator's hooks to a settings file earlier, remove them first, or both run.
+
+Until you start a build, a session has only the safety and recovery rules, such as help after a failed tool call.
+
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
+
+```text
+/modulator:spec Add rate-limit headers to /api/search
+```
+
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session.
+
+```text
+/modulator:build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator:review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+## What you see
+
+When Modulator does something, one short line in the chat says what. There is nothing to confirm, and the model does not get the lines.
+
+```text
+Modulator · checks are on. A finish is held until they pass
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
+
+`modulator summary` lists what Modulator did in the last session.
+
+## Cost
+
+A held finish makes the model continue, which uses your plan or API credit like any other turn. No other model runs until you choose one: see [the review and second look](#isolated-review-and-second-look) and [the witness check](#witness-check).
+
+## Build without a spec
+
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Claude Code with `CLAUDE_MODULATOR_ROLE=build claude`.
+
+## Turn off or remove
+
+`MODULATOR_MODE=off claude` turns Modulator off for one session.
+
+```sh
+claude plugin uninstall modulator@pathguided
+```
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## Set up with a settings file
+
+Without the plugin, the hooks can come from a settings file, for example in CI. This setup has no `/modulator:` commands, so it sets the role. Merge this into `.claude/settings.json` of your project, or into `~/.claude/settings.json` for all projects, or pass it with `claude --settings <file>`. Replace `/path/to/modulator` in all six places:
 
 ```json
 {
@@ -57,17 +142,9 @@ console.log(JSON.stringify(buildClaudeSettingsSnippet({ role: 'build' }), null, 
 
 Register all six events. Without `PostToolUseFailure`, Modulator never sees a failing command, because Claude Code sends every nonzero exit code there.
 
-### As a plugin
+## How the adapter works
 
-No plugin is published yet. You can build one from a checkout of Modulator and install it from that folder, which must be new:
-
-```sh
-node scripts/build-plugin.mjs ~/modulator-plugins
-claude plugin marketplace add ~/modulator-plugins
-claude plugin install modulator@pathguided
-```
-
-The plugin adds `/modulator:spec`, `/modulator:build` and `/modulator:review`. `/modulator:build spec.md` turns the finish checks on for that session, so you need no role variable. Claude Code copies the plugin, so you can move or delete both folders. Remove the hooks above from your settings first, or both run. `claude plugin uninstall modulator@pathguided` removes the plugin.
+The adapter in [`src/adapters/claude-code/`](../../src/adapters/claude-code/index.mjs) runs the Modulator engine from Claude Code's [lifecycle hooks](https://code.claude.com/docs/en/hooks). Claude Code starts [`hook.mjs`](../../src/adapters/claude-code/hook.mjs) once per event, sends the event as JSON on stdin and reads the answer as JSON from stdout. The adapter uses only Node.js built-in modules.
 
 ## Capabilities
 

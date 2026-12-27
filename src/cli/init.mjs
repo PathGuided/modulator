@@ -19,6 +19,14 @@ import { chooseWitness, listPiProviders } from './witness-auto.mjs';
 
 const HARNESSES = Object.freeze({ pi: 'Pi', dsh: 'DeepSeek Harness', opencode: 'OpenCode', kilo: 'Kilo Code', claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', omp: 'omp', cursor: 'Cursor', cline: 'Cline', strix: 'Strix', hermes: 'Hermes Agent' });
 const sourcePath = (path) => fileURLToPath(new URL(path, import.meta.url));
+const REPOSITORY = 'https://github.com/PathGuided/modulator.git';
+/** The folder in the home folder where the user builds the plugins, and the harnesses that install theirs from it. */
+const PLUGINS = 'modulator-plugins';
+const USE_PLUGINS = ['claude', 'codex', 'agy', 'cursor', 'dsh', 'hermes'];
+
+/** The way to work with every harness. */
+const workflow = (prefix, place = 'In a session') =>
+  `${place}, type ${prefix}spec <goal>, then ${prefix}build <spec.md>.`;
 
 /** Check the values that `init` prints inside shell commands. */
 export function checkInitFlags(flags) {
@@ -66,9 +74,8 @@ function rulesOpenCodeCannotRun(stacks) {
     .map((rule) => rule.id);
 }
 
-function piBuildArgs({ reviewModel, secondLook, witness }, sh) {
+function piReviewArgs({ reviewModel, secondLook, witness }, sh) {
   return [
-    '--modulator-role build',
     reviewModel && `--modulator-review-model ${sh.quote(reviewModel)}`,
     secondLook && `--modulator-second-look ${sh.quote(secondLook)}`,
     witness && `--modulator-witness ${sh.quote(witness.join(','))}`,
@@ -92,47 +99,39 @@ const adapterUrl = (path) => pathToFileURL(sourcePath(`../adapters/${path}`)).hr
  * user config need no option, so `inline` has only the ones that the command must name.
  */
 function nextSteps(id, { config, reviewModel, secondLook, witness, inline, savesModels, env, sh, shell }) {
-  const task = '"Implement and verify the change"';
+  const active = config.mode === 'active';
+  const plugin = (host) => sh.home(`${PLUGINS}/${host}`);
   if (id === 'pi') {
-    const checks = describeChecks({ reviewModel, secondLook, witness });
     return {
-      commands: [
-        'pi install git:github.com/PathGuided/modulator',
-        `pi ${piBuildArgs(inline, sh)}`,
-      ],
-      note: `Install once. The build role turns on finish checks${config.mode === 'active' ? ` and may start ${checks}, billed by your provider` : ''}.`,
+      commands: ['pi install git:github.com/PathGuided/modulator', ['pi', piReviewArgs(inline, sh)].filter(Boolean).join(' ')],
+      note: `${workflow('/skill:modulator-')}${active ? ` A build may start ${describeChecks({ reviewModel, secondLook, witness })}, billed by your provider.` : ''}`,
     };
   }
   if (id === 'hermes') {
     return {
       commands: [
         'plugins="${HERMES_HOME:-$HOME/.hermes}/plugins"',
-        'mkdir -p "$plugins"',
-        `test -e "$plugins/modulator" || ln -s ${SHELLS.posix.quote(sourcePath('../adapters/hermes'))} "$plugins/modulator"`,
-        'hermes plugins enable modulator',
-        'hermes config set plugins.entries.modulator.settings.role build',
-        'hermes gateway stop',
+        `mkdir -p "$plugins" && mkdir "$plugins/modulator" && cp -R ${SHELLS.posix.home(`${PLUGINS}/hermes/.`)} "$plugins/modulator" && hermes plugins enable modulator`,
         'hermes',
       ],
-      note: `${shell === 'posix' ? '' : 'Run these commands in Git Bash or WSL. '}Set this up once, from a permanent installation. Stopping the gateway applies the role. Hermes asks before it interrupts work in progress. `
-        + `Hermes can request another turn after edits${config.mode === 'active' ? ' and may start one review, billed by your provider' : ''}.`,
+      note: `${shell === 'posix' ? '' : 'Run these commands in Git Bash or WSL. '}${workflow('/modulator:')}`
+        + ' If "$plugins/modulator" already exists, move it aside before installing.'
+        + (active ? ' A build may start one review, billed by your provider.' : ''),
     };
   }
   if (id === 'dsh') {
     const settings = {
-      MODULATOR_ROLE: 'build',
       ...(inline.reviewModel && { DSH_MODULATOR_REVIEW_MODEL: inline.reviewModel }),
       ...(inline.secondLook && { DSH_MODULATOR_SECOND_LOOK: inline.secondLook }),
       ...(inline.witness && { DSH_MODULATOR_WITNESS: inline.witness.join(',') }),
     };
-    const patch = sh.home('modulator-patch.yml');
-    const write = (text) => `import(${text(adapterUrl('dsh/index.mjs'))}).then(m => m.writeDshPatch(process.argv[1]))`;
     return {
       commands: [
-        nodeCommand(sh, write, patch),
-        `${sh.env(settings)}dsh --profile headless --patch ${patch} ${task}`,
+        `dsh plugin --profile web add ${plugin('dsh')}`,
+        `dsh plugin --profile headless add ${plugin('dsh')}`,
+        `${sh.env(settings)}dsh --profile headless "/modulator-build spec.md"`,
       ],
-      note: `Create the patch file once. In active mode, a build with changes may start ${describeChecks({ reviewModel, secondLook, witness })}.`
+      note: `${workflow('/modulator-', 'On the web page')} In active mode, a build with changes may start ${describeChecks({ reviewModel, secondLook, witness })}.`
         + ' Each provider bills its requests and receives your changes, messages and any attached spec.'
         // Without a review by the build's own model, that rule has nothing to turn off.
         + (reviewModel || !witness ? ' Set DSH_MODULATOR_DISABLE_RULES=fresh-self-review to skip automatic review and any second look.' : '')
@@ -142,12 +141,12 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
   if (id === 'opencode' || id === 'kilo') {
     const kilo = id === 'kilo';
     const off = rulesOpenCodeCannotRun([...new Set([...(config.stacks ?? []), ...(config.extra_stacks ?? [])])]);
-    const plugin = adapterUrl(`${id}/plugin.mjs`);
-    const settings = { ...(off.length && { [`${id.toUpperCase()}_MODULATOR_DISABLE_RULES`]: off.join(',') }), MODULATOR_ROLE: 'build' };
+    const settings = off.length ? { [`${id.toUpperCase()}_MODULATOR_DISABLE_RULES`]: off.join(',') } : {};
+    const source = kilo ? 'git:github.com/PathGuided/modulator#src/adapters/kilo' : `git+${REPOSITORY}`;
     return {
-      commands: [`${sh.env(settings)}${id} run ${task}`],
-      note: `First add to ${id}.json: "plugin": [${JSON.stringify(plugin)}].${kilo ? '' : ' OpenCode 2.x: see docs/adapters/opencode-adapter.md.'}${
-        off.length ? ` ${kilo ? 'Kilo Code' : 'OpenCode 1.x'} cannot hold a finish, so it needs those stack checks off to start.${kilo ? '' : ' Leave the variable out on 2.x.'}` : ''}`,
+      commands: [`${id} plugin ${sh.quote(source)} --global`, `${sh.env(settings)}${id}`],
+      note: `${workflow('/modulator-')}${kilo ? '' : ` On OpenCode 2.x, install with "opencode plugin add ${source}".`} ${
+        kilo ? 'Kilo Code' : 'OpenCode 1.x'} cannot hold a finish${off.length ? `, so it needs those stack checks off to start.${kilo ? '' : ' Leave the variable out on 2.x.'}` : '.'}`,
     };
   }
   if (id === 'claude' || id === 'codex') {
@@ -162,60 +161,59 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
     const throughPi = [...new Set([...[reviewModel, secondLook].filter((name) => name && reviewer(name)[0] === 'pi'), ...(witnesses ?? []).filter((name) => !isSelfReference(name))])];
     const hasChecks = Boolean(reviewModel || secondLook || witnesses);
     const settings = {
-      ...(!claude && { CODEX_MODULATOR_ROLE: 'build' }),
       ...(inline.reviewModel && { [`${prefix}_REVIEW_CMD`]: program, [`${prefix}_REVIEW_MODEL`]: model }),
       ...(inline.secondLook && { [`${prefix}_SECOND_LOOK`]: reviewer(secondLook).join(':') }),
       ...(claude && inline.witness && { [`${prefix}_WITNESS`]: witnesses.join(',') }),
     };
-    const file = sh.home(`modulator-${claude ? 'claude.json' : 'codex.toml'}`);
-    const adapter = adapterUrl(`${claude ? 'claude-code' : 'codex'}/index.mjs`);
-    const write = (text) => `import(${text(adapter)}).then(m => m.${claude ? 'writeClaudeSettings' : 'writeCodexHooks'}(process.argv[1]))`;
-    // The hooks contain double quotes, which Windows shells do not pass on.
-    const windowsCodex = !claude && shell !== 'posix';
     return {
       commands: [
-        nodeCommand(sh, write, file),
-        claude ? `${sh.env(settings)}claude --settings ${file}` : `${sh.env(settings)}codex${windowsCodex ? '' : ` -c "hooks=$(cat ${file})"`}`,
+        `${id} plugin marketplace add ${sh.home(PLUGINS)}`,
+        `${id} plugin ${claude ? 'install' : 'add'} modulator@pathguided`,
+        `${sh.env(settings)}${id}`,
       ],
-      note: (windowsCodex ? 'Run the first command once, then add a line to the top of config.toml in your Codex folder: hooks = followed by the text of that file. It adds hooks to every Codex session. '
-        : 'Create the settings file once. It adds hooks for the sessions you start with it. ')
-        + (claude ? '' : 'Codex asks you to trust them at the first start. Trust them before you use codex exec, which skips untrusted hooks without a message. ')
-        + (!hasChecks ? `Reviews are off. Add ${claude ? '--review-model, --second-look or --witness' : '--review-model or --second-look'} to let a model check each build.`
-          : config.mode === 'active' ? 'Each check by a model is billed by its provider, which receives your changes and messages.'
-            : `Checks by a model do not run in ${config.mode} mode.`)
+      note: workflow(claude ? '/modulator:' : '$modulator:')
+        + (claude ? '' : ' Codex asks you to trust the hooks at the next start. Trust them before you use codex exec, which skips untrusted hooks without a message.')
+        + (!hasChecks ? ` Reviews are off. Add ${claude ? '--review-model, --second-look or --witness' : '--review-model or --second-look'} to let a model check each build.`
+          : active ? ' Each check by a model is billed by its provider, which receives your changes and messages.'
+            : ` Checks by a model do not run in ${config.mode} mode.`)
         + (throughPi.length && !findCommand('pi', env) ? ` ${throughPi.join(' and ')} would run through Pi, which is not on PATH, so install Pi first.` : ''),
     };
   }
   if (id === 'agy') {
-    const write = (text) => `import(${text(adapterUrl('agy/index.mjs'))}).then(m => m.writeAgyPlugin(process.argv[1]))`;
     return {
-      commands: [nodeCommand(sh, write, sh.home('.gemini/config/plugins/modulator')), `${sh.env({ AGY_MODULATOR_ROLE: 'build' })}agy`],
-      note: 'Run the first command once. It adds an agy plugin, which runs in every agy session. Without the variable, a session gets only '
-        + 'the safety and recovery rules. "agy plugin disable modulator" turns the plugin off. '
+      commands: [`agy plugin install ${plugin('agy')}`, 'agy'],
+      note: `${workflow('/modulator:')} To see what Modulator does, type this once in agy: /statusline node ~/.gemini/config/plugins/modulator/src/adapters/agy/status.mjs. `
         + 'The Antigravity CLI has no model review through Modulator.',
     };
   }
   if (id === 'omp') {
     return {
-      commands: [`${sh.env({ OMP_MODULATOR_ROLE: 'build' })}omp -e ${sh.quote(sourcePath('../adapters/omp/extension.mjs'))}`],
-      note: 'The extension runs in this session only. It needs Node.js 22.19 or later as "node", or its path in OMP_MODULATOR_NODE. '
-        + 'omp has no model review through Modulator.',
+      commands: ['omp plugin install github:PathGuided/modulator', 'omp'],
+      note: `${workflow('/modulator-')} It needs Node.js 22.19 or later as "node", or its path in OMP_MODULATOR_NODE. omp has no model review through Modulator.`,
     };
   }
   if (id === 'cursor') {
+    const copy = (text) => [
+      `const { cpSync, mkdirSync } = require(${text('fs')})`,
+      'const [source, target] = process.argv.slice(1)',
+      `mkdirSync(require(${text('path')}).dirname(target), { recursive: true })`,
+      'mkdirSync(target)',
+      'cpSync(source, target, { recursive: true })',
+    ].join('; ');
     const write = (text) => `import(${text(adapterUrl('cursor/index.mjs'))}).then(m => m.writeCursorHooks(process.argv[1]))`;
     return {
-      commands: [nodeCommand(sh, write, sh.cwd('.cursor/hooks.json'))],
-      note: 'Run this once in the project folder, then start Cursor or its CLI there. It adds hooks with the path of this installation, '
-        + 'so do not commit them. The print mode of the CLI (-p) does not hold a finish. Cursor has no model review through Modulator.',
+      commands: [
+        nodeCommand(sh, copy, plugin('cursor'), sh.home('.cursor/plugins/local/modulator')),
+        nodeCommand(sh, write, sh.cwd('.cursor/hooks.json')),
+      ],
+      note: `If ~/.cursor/plugins/local/modulator already exists, move it aside before installing. Restart Cursor after the first command. ${workflow('/modulator-')} The Cursor CLI ignores the finish hook of a plugin, so for the CLI also run the second command in the project folder. `
+        + 'It writes hooks with the path of this installation, so do not commit them. The print mode of the CLI (-p) does not hold a finish. Cursor has no model review through Modulator.',
     };
   }
   if (id === 'cline') {
-    const write = (text) => `import(${text(adapterUrl('cline/index.mjs'))}).then(m => m.writeClinePlugin(process.argv[1]))`;
     return {
-      commands: [nodeCommand(sh, write, sh.cwd()), `${sh.env({ CLINE_MODULATOR_ROLE: 'build' })}cline`],
-      note: 'Run the first command once in the project folder. It writes a plugin file with the path of this installation, so do not commit it. '
-        + 'Only the Cline CLI runs plugins, not the editor extensions. Cline has no model review through Modulator.',
+      commands: [`cline plugin install ${REPOSITORY}`, 'cline'],
+      note: `${workflow('/modulator-')} Tested in the Cline CLI only, not in the editor extensions. Cline has no model review through Modulator.`,
     };
   }
   if (id === 'strix') {
@@ -304,6 +302,10 @@ export async function cmdInit(flags, io, env = process.env) {
       reviewModel, secondLook, witness, inline, savesModels: Boolean(userConfig), env, sh, shell,
     }),
   }));
+  const pluginUsers = found.filter(({ id }) => USE_PLUGINS.includes(id)).map(({ name }) => name);
+  const plugins = pluginUsers.length ? {
+    command: `node ${sh.quote(sourcePath('../../scripts/build-plugin.mjs'))} ${sh.home(PLUGINS)}`, harnesses: pluginUsers,
+  } : null;
   const providers = hasPi ? listPiProviders(env) : [];
 
   const notes = [];
@@ -348,14 +350,14 @@ export async function cmdInit(flags, io, env = process.env) {
 
   // Loads the extension from this checkout, so it also works before `pi install`.
   const witnessCommand = witness
-    && `pi -e ${sh.quote(sourcePath('../../extensions/modulator.ts'))} ${piBuildArgs(inline, sh)}`;
+    && `pi -e ${sh.quote(sourcePath('../../extensions/modulator.ts'))} --modulator-role build ${piReviewArgs(inline, sh)}`.trimEnd();
   const userPath = userConfig?.path ?? userConfigPath(env);
   const userStatus = userConfig && (dryRun && userConfig.text ? 'preview' : userConfig.status);
 
   if (flags.json) {
     io.stdout(`${JSON.stringify({
       ok: true, status, dry_run: dryRun, repo_path: root, config_path: configPath, config,
-      detected_stacks: stacks, shell, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null,
+      detected_stacks: stacks, shell, plugins, harnesses, pi_providers: providers, review_model: reviewModel ?? null, second_look: secondLook ?? null,
       witness: witness ? { models: witness, command: witnessCommand } : null,
       witness_auto: auto,
       user_config: witness || userConfig ? {
@@ -396,8 +398,11 @@ export async function cmdInit(flags, io, env = process.env) {
     project.stacks ? `Stacks (from the project config): ${project.stacks.join(', ') || 'none'}`
       : `Detected stacks (automatic): ${stacks.map(({ stack, file }) => `${stack} (${file})`).join(', ') || 'none yet, so the general rules apply'} — updates as languages are added`,
     `Mode:   ${config.mode}`,
+    ...(plugins ? ['', `First, build the plugins for ${plugins.harnesses.join(', ')}`, `  ${plugins.command}`,
+      '  # Build into a new or empty folder. When updating, follow the instructions for your agent below.'] : []),
     ...harnesses.flatMap(({ name, commands, note }) => ['', name, ...commands.map((command) => `  ${command}`), `  # ${note}`]),
     ...(harnesses.length ? [] : ['', 'No harness found on PATH (looked for pi, dsh, opencode, kilo, claude, codex, agy, omp, cursor, cline, strix, hermes). Install one, then run init again.']),
+    ...(harnesses.length && config.mode === 'active' ? ['', `Install once. The build command turns the finish checks on for its session. To turn them on in every session, run: ${cli} config set role build`] : []),
     ...setup,
     ...(saved.length ? ['', ...saved] : []),
     ...(notes.length ? ['', ...notes.map((note) => `Note: ${note}`)] : []),

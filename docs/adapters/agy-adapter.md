@@ -1,70 +1,112 @@
-# Antigravity CLI Adapter
+# Modulator for the Antigravity CLI
 
-The adapter for the Antigravity CLI (`agy`) in [`src/adapters/agy/`](../../src/adapters/agy/index.mjs) runs the Modulator engine from `agy`'s [lifecycle hooks](https://antigravity.google/docs/hooks). It holds a `build` open until its checks pass, refuses calls that a rule forbids, and adds reminders. `agy` starts [`hook.mjs`](../../src/adapters/agy/hook.mjs) once per event. The adapter translates the event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It needs Node.js 22.19 or later and has no other dependencies.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while `agy` does it. For example, it holds a finish while the typecheck has not passed since the last edit.
 
-## Setup
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [Capabilities](#capabilities)
+- [Tools and finishes](#tools-and-finishes)
+- [Configuration](#configuration)
+- [Limits on held finishes](#limits-on-held-finishes)
+- [Storage](#storage)
+- [What is verified](#what-is-verified)
 
-`modulator init` prints two commands. The first adds a plugin with the hooks to `agy`. Run it once, and again if you move the Modulator folder:
+## Install
+
+You need Node.js 22.19 or later on your `PATH`.
+
+No plugin is published yet. Build it from a checkout of Modulator, into a new folder:
 
 ```sh
-node -e 'import("file:///path/to/modulator/src/adapters/agy/index.mjs").then(m => m.writeAgyPlugin(process.argv[1]))' "$HOME/.gemini/config/plugins/modulator"
+git clone https://github.com/PathGuided/modulator.git
+node modulator/scripts/build-plugin.mjs ~/modulator-plugins
 ```
 
-The second starts a build:
+Then install it in `agy`:
 
 ```sh
-AGY_MODULATOR_ROLE=build agy
-```
-
-`agy` has no option that adds hooks to one session, so the plugin runs in every `agy` session. Without the variable, a session has the `chat` role, with only the safety and recovery rules. `agy plugin disable modulator` turns the plugin off, and `agy plugin uninstall modulator` removes it.
-
-To use it in one project only, write the plugin to `.agents/plugins/modulator` in that project instead. Its files contain the path of your Modulator folder, so do not commit them.
-
-`agy`'s own permission prompts stay as they are. Modulator can deny a call, but never approves one.
-
-### As a plugin with skills
-
-The plugin above runs the hooks from your Modulator folder. To get one that contains all its files, build it from a checkout into a new folder:
-
-```sh
-node scripts/build-plugin.mjs ~/modulator-plugins
 agy plugin install ~/modulator-plugins/agy
 ```
 
-This installs the plugin in your home directory and replaces any Modulator plugin already installed there. If you used the project-local setup above, remove that project's `.agents/plugins/modulator` folder when switching to the home-directory plugin.
+This replaces a Modulator plugin that is already in your home folder. If a project has its own `.agents/plugins/modulator`, remove that folder.
 
-The bundled plugin adds three commands. `agy` puts the name of the plugin before the name of each skill:
+Until you start a build, a session has only the safety and recovery rules. `agy`'s own permission prompts stay as they are: Modulator can deny a call, but never approves one.
 
-| Command | Purpose |
-| --- | --- |
-| `/modulator:spec <goal>` | Write a spec |
-| `/modulator:build <spec.md>` | Turn the finish checks on for this session, and build the spec |
-| `/modulator:review <spec.md>` | Review the result |
+## Work from a spec
 
-You need no variable. Edits from before the build command do not open a check. The command must be at the start of your message.
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
 
-### See what Modulator did
+```text
+/modulator:spec Add rate-limit headers to /api/search
+```
 
-The status line of `agy` can show the last thing that Modulator did. Type this once in `agy`:
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the checks on for the session. It must be at the start of your message.
+
+```text
+/modulator:build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Which checks run depends on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator:review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+## What you see
+
+`agy` gives the text of hooks only to the model, so Modulator uses the status line. Type this once in `agy`:
 
 ```text
 /statusline node ~/.gemini/config/plugins/modulator/src/adapters/agy/status.mjs
 ```
 
-It then shows, for example:
+It then shows the last thing that Modulator did, for example:
 
 ```text
+Modulator · checks are on. A finish is held until they pass
 Modulator · finish held: typecheck has not passed since the last edit
 Modulator · checks passed, finish allowed
 ```
 
-The model does not get these lines. This replaces the built-in status line. To see both, add `"stack_with_default": true` to `statusLine` in `~/.gemini/antigravity-cli/settings.json`. `/statusline delete` removes it. Delete it before you uninstall the plugin. The `notices` setting also hides the lines.
+This replaces the built-in status line. To see both, add `"stack_with_default": true` to `statusLine` in `~/.gemini/antigravity-cli/settings.json`.
 
-[`modulator summary --follow`](../troubleshooting.md) prints the lines in a second terminal and needs no status line.
+[`modulator summary --follow`](../troubleshooting.md) prints the lines in a second terminal and needs no status line. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
 
-### Role in an app
+## Cost
 
-The Antigravity app may not get the variables of your shell. The build command needs none. To set the role for every session, run `modulator config set role build`. Role variables take precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
+A held finish makes the model continue, which uses your quota like any other turn. Modulator starts no other model in `agy`.
+
+## Build without a spec
+
+`modulator config set role build` turns the checks on in every session, also without a build command. That also works in the Antigravity app, which may not get the variables of your shell. For one session, start `AGY_MODULATOR_ROLE=build agy`.
+
+Role variables take precedence over the saved setting, which in turn takes precedence over any role argument in the plugin's `hooks.json`.
+
+## Turn off or remove
+
+`agy plugin disable modulator` turns the plugin off, and `agy plugin enable modulator` turns it on again. To remove it, type `/statusline delete` in `agy` first, and then run:
+
+```sh
+agy plugin uninstall modulator
+```
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
+
+The adapter in [`src/adapters/agy/`](../../src/adapters/agy/index.mjs) runs the Modulator engine from `agy`'s [lifecycle hooks](https://antigravity.google/docs/hooks). `agy` starts [`hook.mjs`](../../src/adapters/agy/hook.mjs) once per event. The adapter translates the event and uses the hook code of the [Claude Code adapter](./claude-code-adapter.md). It has no other dependencies.
 
 ## Capabilities
 
@@ -94,7 +136,7 @@ The adapter observes `run_command`, `read_file`, `edit_file` and `write_file`. I
 - **Commands in the background** count when they end, with their exit code. While one runs, `agy` waits for it, and Modulator decides at the finish after that. A server that the model starts as a daemon does not delay the decision.
 - **Subagents** count toward the session that started them. A subagent's own finish is never held.
 - **A turn that you cancel** is not held.
-- **Messages from Modulator** go to the model only, because `agy` shows no text of a hook to you. The [status line](#see-what-modulator-did) can show you what happened. If the turn ends with an open check, the model gets the message at your next request.
+- **Messages from Modulator** go to the model only, because `agy` shows no text of a hook to you. The [status line](#what-you-see) can show you what happened. If the turn ends with an open check, the model gets the message at your next request.
 
 `agy` does not tell hooks about a compaction, so the start text is not repeated after one.
 
@@ -126,7 +168,7 @@ Nothing is written inside the checkout. `agy-sessions/` in the state folder hold
 ## What is verified
 
 - [`test/agy-adapter.test.mjs`](../../test/agy-adapter.test.mjs) starts the real `hook.mjs` in Git checkouts with payloads in the format of `agy` 1.6.4.
-- `agy plugin` lists, disables and enables the plugin in the folder that `init` uses.
+- `agy plugin` lists, disables and enables the plugin.
 - One live `agy -p` build on macOS with a Gemini model and the plugin in the project: a finish was held, the type check then failed, and the build ended after it passed.
 - In the terminal UI of 1.6.4, with a test hook: the variables reach the hooks, and the model gets the text from `SessionStart` and `PreInvocation`.
 - In the terminal UI of 1.6.4 on macOS, with the built plugin in a new home folder and a local stand-in for the model: an edit in a chat opened no check. After `/modulator:build spec.md`, a finish was held until the type check passed. The status line showed each step, and no request to the model contained one of its lines.

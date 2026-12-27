@@ -1,4 +1,82 @@
-# Kilo Code Adapter
+# Modulator for Kilo Code
+
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while Kilo Code does it. Kilo Code has no way to hold a finish, so Modulator gives reminders and refuses calls. After a build, look at the checks yourself.
+
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [What it can do](#what-it-can-do)
+- [Not verified](#not-verified)
+- [Tests](#tests)
+
+## Install
+
+You need Kilo Code CLI 7 and Node.js 22.19 or later.
+
+```sh
+kilo plugin "git:github.com/PathGuided/modulator#src/adapters/kilo" --global
+```
+
+**Load one Modulator plugin.** Kilo Code also reads `opencode.json`. If that file already loads the OpenCode plugin, a second entry in `kilo.json` runs every rule twice. Keep one of them for each project.
+
+Until you start a build, a session has only the safety and recovery rules.
+
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
+
+```text
+/modulator-spec Add rate-limit headers to /api/search
+```
+
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the `build` role on for the session.
+
+```text
+/modulator-build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+The session can end while a typecheck or a test still fails, so run them yourself before you commit.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator-review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+Without the terminal UI:
+
+```sh
+kilo run --command modulator-build spec.md
+```
+
+## What you see
+
+The terminal UI shows a short notification when Modulator does something, for example `Modulator · blocked a search outside the project`. There is nothing to confirm, and the model does not get the lines. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The rules stay on.
+
+## Cost
+
+Modulator starts no other model in Kilo Code and holds no finish, so it adds no requests. The build command and the reminders add text to your prompts.
+
+## Build without a spec
+
+The build command also takes a task in place of a spec. `modulator config set role build` turns the role on in every session.
+
+## Turn off or remove
+
+`MODULATOR_MODE=off kilo` turns Modulator off for one session. To remove the plugin, delete its entry from `plugin` in `~/.config/kilo/`, in `opencode.json` or `kilo.json`.
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
 
 The adapter in [`src/adapters/kilo/`](../../src/adapters/kilo/index.mjs) runs the Modulator engine as a plugin of the [Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli) (`kilo`). It has no npm dependencies. It is verified on Kilo Code `7.11.3` in `kilo run` and in the terminal UI.
 
@@ -11,37 +89,7 @@ The Kilo Code CLI is built on OpenCode 1.x and keeps its plugin interface. The a
 | Variables | `OPENCODE_MODULATOR_*` | `KILO_MODULATOR_*` |
 | Adapter name in the CLI | `opencode` | `kilo` |
 
-## Setup
-
-Install the plugin for every project:
-
-```bash
-kilo plugin "git:github.com/PathGuided/modulator#src/adapters/kilo" --global
-```
-
-From a checkout, use the folder: `kilo plugin /path/to/modulator/src/adapters/kilo --global`. You can also add the file to `plugin` in `kilo.json` yourself:
-
-```json
-{
-  "plugin": ["file:///absolute/path/to/modulator/src/adapters/kilo/plugin.mjs"]
-}
-```
-
-In Kilo Code, use `/modulator-spec <goal>`, `/modulator-build <spec.md or task>` and `/modulator-review <spec.md> <git range>`. They work as in [OpenCode 1.x](./opencode-adapter.md#install-and-build-a-spec): the build command turns on the `build` role for that session, but Kilo Code cannot hold a finish. The terminal UI also shows [the same lines](./opencode-adapter.md#lines-in-the-terminal-ui).
-
-Without the terminal UI:
-
-```bash
-kilo run --command modulator-build SPEC.md
-```
-
-`MODULATOR_ROLE=build` still turns on the role for every session.
-
-To remove the plugin, delete its entry from `plugin` in `~/.config/kilo/`, in `opencode.json` or `kilo.json`.
-
-`modulator init` prints the file entry and a build command with the path of your installation when `kilo` is on `PATH`.
-
-**Load one Modulator plugin.** Kilo Code also reads `opencode.json`. If that file already loads the OpenCode plugin, a second entry in `kilo.json` runs every rule twice. Keep one of them for each project.
+From a checkout, install the folder: `kilo plugin /path/to/modulator/src/adapters/kilo --global`. You can also add the file to `plugin` in `kilo.json` yourself, as `"file:///absolute/path/to/modulator/src/adapters/kilo/plugin.mjs"`.
 
 ## What it can do
 

@@ -1,6 +1,101 @@
-# OpenCode Adapter and Plugin
+# Modulator for OpenCode
 
-The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode using only Node.js built-in modules and zero external npm dependencies. It works on OpenCode 1.x and 2.x. It supports `tell` and `refuse_call`, and on 2.x also `change_output` and `refuse_finish`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
+Modulator is for implementing a spec. You write down what should change, start the build with one command, and Modulator checks the work while OpenCode does it. On OpenCode 2.x, for example, it holds a finish while the typecheck has not passed since the last edit. OpenCode 1.x has no way to hold a finish, so there Modulator gives reminders and refuses calls only.
+
+**Contents**
+- [Install](#install)
+- [Work from a spec](#work-from-a-spec)
+- [What you see](#what-you-see)
+- [Cost](#cost)
+- [Build without a spec](#build-without-a-spec)
+- [Turn off or remove](#turn-off-or-remove)
+- [How the adapter works](#how-the-adapter-works)
+- [Declared capabilities and scope](#declared-capabilities-and-scope)
+- [After a compaction](#after-a-compaction)
+- [Load the plugin from a checkout](#load-the-plugin-from-a-checkout)
+- [Compatible subset configuration](#compatible-subset-configuration)
+- [OpenCode 2.x](#opencode-2x)
+- [Repository `.modulator/` trust and local records](#repository-modulator-trust-and-local-records)
+- [Verification](#verification)
+
+## Install
+
+You need Node.js 22.19 or later. For OpenCode 1.x:
+
+```sh
+opencode plugin git+https://github.com/PathGuided/modulator.git --global
+```
+
+For OpenCode 2.x, `2.6.7` or later:
+
+```sh
+opencode plugin add git+https://github.com/PathGuided/modulator.git
+```
+
+The first start can take a minute, because OpenCode installs its own packages. The plugin adds the commands below, so there is nothing else to install. If you have your own command with one of these names, OpenCode uses yours.
+
+Until you start a build, a session has only the safety and recovery rules.
+
+## Work from a spec
+
+**1. Write the spec.** Name the goal. The agent reads your code and writes `spec.md`, and is told to change no other file.
+
+```text
+/modulator-spec Add rate-limit headers to /api/search
+```
+
+The spec goes to `.modulator/specs/<name>/spec.md`, or to the `.md` path that you name in the request.
+
+**2. Read the spec and correct it.** The build follows this file, so a wrong requirement is cheaper to fix now than after the build.
+
+**3. Build it.** This command turns the `build` role on for the session. Subagents of the session get the same role.
+
+```text
+/modulator-build .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+On 2.x, the checks depend on your project. In a TypeScript project, for example, a typecheck has to pass after the last edit. Modulator [detects the stack](../cli-and-configuration.md#automatic-stack-packs) by itself. Edits from before the command do not open a check. On 1.x, the session can end while a typecheck or a test still fails, so run them yourself before you commit.
+
+**4. Review it, if you want to.** The agent reviews the uncommitted changes against the spec. For changes that you already committed, add the Git range, such as `main..HEAD`.
+
+```text
+/modulator-review .modulator/specs/add-rate-limit-headers/spec.md
+```
+
+The role is not saved. After you restart OpenCode, or its server on 2.x, run the build command again. On 1.x, `opencode run --command modulator-build "spec.md"` works without the terminal UI.
+
+## What you see
+
+The terminal UI shows a short notification when Modulator does something. There is nothing to confirm, and the model does not get the lines. On 2.x, for example:
+
+```text
+Modulator · checks are on. Open checks can hold a finish
+Modulator · finish held: typecheck has not passed since the last edit
+```
+
+They do not appear in `opencode run` or in `silent` mode. OpenCode shows one notification at a time, so a new one repeats the lines that are still new. On 2.x, a small terminal UI part (`./tui` in the package) shows the lines, and OpenCode loads it with the plugin.
+
+To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on. The list of rules that are off still appears.
+
+## Cost
+
+A held finish on 2.x makes the model continue, which your provider bills like any other turn. Modulator starts no other model in OpenCode.
+
+## Build without a spec
+
+The build command also takes a task in place of a spec. `modulator config set role build` turns the checks on in every session, also without a build command.
+
+## Turn off or remove
+
+`MODULATOR_MODE=off opencode` turns Modulator off for one session.
+
+To remove the plugin on 2.x, run `opencode plugin remove` with the address that you installed. On 1.x, delete its entry from `plugin` in `~/.config/opencode/opencode.json`.
+
+Records of earlier sessions stay in the [state folder](../cli-and-configuration.md#local-storage-and-privacy) until you delete them.
+
+## How the adapter works
+
+The adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/index.mjs) runs the Modulator engine inside OpenCode, using only Node.js built-in modules. It supports `tell` and `refuse_call`, and on 2.x also `change_output` and `refuse_finish`. Bundled rules that require any other capability are off, and activation fails closed if a rule you asked for requires one.
 
 | OpenCode | Verified on | Config | Adapter name in the CLI |
 | --- | --- | --- | --- |
@@ -8,42 +103,6 @@ The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/i
 | 2.x | `2.6.7` | Plugin folder only | `opencode2` |
 
 The sections below describe 1.x. [OpenCode 2.x](#opencode-2x) lists what differs there.
-
-## Install and build a spec
-
-For 1.x, install the plugin for every project:
-
-```sh
-opencode plugin git+https://github.com/PathGuided/modulator.git --global
-```
-
-For 2.x:
-
-```sh
-opencode plugin add git+https://github.com/PathGuided/modulator.git
-```
-
-The first start can take a minute, because OpenCode installs its own packages. Then use these commands in OpenCode. The plugin adds them, so there is nothing else to install.
-
-| Command | What it does |
-| --- | --- |
-| `/modulator-spec <goal>` | Writes a spec for the goal. |
-| `/modulator-build <spec.md or task>` | Turns on the `build` role for this session, then builds the spec. |
-| `/modulator-review <spec.md> <git range>` | Reviews changes against the spec. |
-
-- **1.x cannot hold a finish.** The build command turns on the reminders and refusals of the `build` role, but the session can end with open checks. 2.x holds the finish from `2.6.7`.
-- Only the build command changes the role. Subagents of that session get the same role. Edits from before the command are not part of the build.
-- The role is not saved. After you restart OpenCode, or its server on 2.x, run the build command again.
-- If you have your own command with one of these names, OpenCode uses yours.
-- `opencode run --command modulator-build "spec.md"` works on 1.x without the terminal UI.
-
-To remove the plugin on 2.x, run `opencode plugin remove` with the same address. On 1.x, delete its entry from `plugin` in `~/.config/opencode/opencode.json`.
-
-## Lines in the terminal UI
-
-The terminal UI shows a short notification when Modulator does something, for example `Modulator · blocked a search outside the project`. The model never gets these lines. They do not appear in `opencode run` or in `silent` mode. `modulator config set notices off` or `MODULATOR_NOTICES=off` turns them off. The list of rules that are off still appears.
-
-OpenCode shows one notification at a time, so a new one repeats the lines that are still new. On 2.x, a small terminal UI part (`./tui` in the package) shows the lines. OpenCode loads it with the plugin.
 
 ## Declared capabilities and scope
 
@@ -78,7 +137,7 @@ When OpenCode compacts a session, a summary replaces earlier tool results, inclu
 - **1.x** keeps some recent messages. Before each model request, the plugin sees which tool results are in it, so a reminder that is still there does not repeat. The same check covers old tool outputs that OpenCode clears when you set `compaction.prune`.
 - **2.x** can keep the text of recent tool results beside the summary, and the plugin does not check for it. It treats all earlier reminders as removed, so the model can see one twice. This follows the `2.6.7` source; it was not tried in a live 2.x session.
 
-## Setup
+## Load the plugin from a checkout
 
 Load [`src/adapters/opencode/plugin.mjs`](../../src/adapters/opencode/plugin.mjs) in `opencode.json` using a `file://` URL pointing to your checkout, or re-export `PiModulatorPlugin` (also exported as `ModulatorPlugin` from `@pathguided/modulator/adapters/opencode`) from `.opencode/plugins/` inside the target project:
 

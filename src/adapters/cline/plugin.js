@@ -1,4 +1,4 @@
-// Cline plugin of Modulator, for `cline plugin install` and for the file that `writeClinePlugin` in index.mjs writes.
+// Cline plugin of Modulator, for `cline plugin install`.
 // It has the extension .js because Cline accepts only .js and .ts.
 // Cline runs plugins in Bun, and the checks of the engine need Node.js. So each event starts `hook.mjs` with
 // `node`, as Claude Code, Codex and the Antigravity CLI do with theirs.
