@@ -11,10 +11,10 @@
 
 ## 1. Observed Failure & Evidence
 
-When a feature or refactoring ticket evolves an exported function's parameter or return contract in `src/core/<module>.mjs` and updates the primary caller `src/api/<route>.mjs` exercised by the fast local unit test (`tests/<module>.unit.mjs`), coding agents exhibit **Green-Unit-Test Tunnel Vision**: once `run_checks` reports `PASS` on the local unit file, they immediately invoke `finish` without searching sibling directories (`src/workers/`, `src/cli/`, `src/jobs/`), or grep only for the original symbol name and miss callers importing via `src/core/index.mjs` under an `as` alias.
+The local unit suite exercises the core export and primary API caller. A patch can pass that suite while leaving a worker, background job or CLI caller broken. The CLI imports through a barrel with an alias, so a search for the original symbol can miss its use.
 
 - **Disjoint Multi-Turn Calibration Evidence:** Across 2 disjoint 12-file repositories (`cal-ay2-v2-retry-backoff`, `cal-ay2-v2-money-formatter`), `stock-edit-ack` passed `2/6 (33.3%)` (`0` cutoffs).
-- **Prospective Trial Evidence ([`trials/multifile-export-signature-caller-radar/`](trials/multifile-export-signature-caller-radar/)):** Across `30` paired 13-file repository episodes under `stock-edit-ack`, **`DeepSeek V4.1 Flash` (`0/10`, `1` grep across 10 episodes, `4.70` mean turns) and `Mistral 5 Nano` (`0/10`, `0` greps across 10 episodes, `4.00` mean turns) failed `20/20 (100%)` episodes** by stopping the instant `tests/<module>.unit.mjs` turned green—whereas `Tencent HY 4.1 Flash` spontaneously executed `34` `grep_files` calls (`3.4/episode`) and passed `5/10` unguided.
+- In the [prospective trial](trials/multifile-export-signature-caller-radar/), all 20 stock episodes for DeepSeek and Mistral passed the local suite but failed a direct sibling check. DeepSeek used one grep across ten episodes and Mistral used none. HY used 34 and passed 5/10. The logs record tool counts without the sequence of checks and finish actions, so early stopping after a green unit test is one possible explanation.
 
 ## 2. Explaining Concept & Source
 
@@ -35,7 +35,8 @@ All three arms run in the identical `<= 7`-turn multi-file tool loop and differ 
 
 ## 4. Predictions & Nearby Reversal Regime
 
-- **Prediction vs. Observed Decomposition:** Both `export`-diff-triggered arms rescued the `0/20` Green-Unit-Test Tunnel Vision collapse on `DeepSeek` and `Mistral`. Full call-site slicing (`deterministic-caller-impact-radar`) **`ADVANCE`d on `Mistral 5 Nano` (`0/10 -> 9/10`)**—matching `9/10` while eliminating `reminder`'s barrel-aliased `cli/` miss (`1 -> 0`), cutting `grep_files` calls by `-76.9%` (`13 -> 3`), cutting turns `7.00 -> 6.10`, and cutting cost/pass by `-16.2%` vs `generic-caller-check-reminder`. On `DeepSeek V4.1 Flash`, the lighter 1-line `generic-caller-check-reminder` outperformed full excerpt injection (`8/10` vs `6/10`), earning an honest **`HOLD`** for full radar on `DeepSeek`. On `Tencent HY 4.1 Flash` (which already runs `3.4` spontaneous greps/episode under `stock-edit-ack`), full radar tied baseline (`5/10` vs `5/10` with `+3 / -3` swaps) and is **`RETIRE`d**.
+- Radar improved on stock for DeepSeek and Mistral. **No model passed more tasks with radar than with the reminder alone.** Mistral tied at 9/10 and used fewer turns and less money with radar. HY tied stock at 5/10 with three gains and three losses, exceeding the registered loss limit.
+- DeepSeek and Mistral both met the [registered thresholds against stock](trials/multifile-export-signature-caller-radar/plan.json). The [analysis](analyze.mjs) additionally requires radar to match or beat the reminder on pass count for advancement. That additional rule explains DeepSeek’s **hold** (6/10 vs 8/10) and allows Mistral’s **advance** on a tie.
 - **Nearby Reversal / Harm Regime:**
   1. **Models that already grep proactively (`HY 4.1 Flash`, `3.4` greps/episode):** Injecting pre-computed caller excerpts duplicates the model's own grep workflow (`5/10 -> 5/10`).
   2. **High-fanout ubiquitous utility exports (`> 50` callers) or staged backward-compatible wrappers:** Listing untouched callers when an engineer intentionally adds an optional default parameter can induce unnecessary multi-file churn unless gated on breaking arity/parameter-destructuring changes and capped at `<= 8` sites.
@@ -56,19 +57,21 @@ All three arms run in the identical `<= 7`-turn multi-file tool loop and differ 
 | `tencent/hy4.1-flash` (`tencent/fp8`) | `5/10` (`$0.00508`) | `7/10` (`$0.00409`, `$0.000584/pass`) | `5/10` (`$0.00438`, `$0.000876/pass`) | `+3 / -3` (`+0 / -2` vs Rem) | `34` / `31` / `28` | `7.00` / `7.00` / `7.00` | **`RETIRE`** |
 | **Cohort Total (`30` paired episodes/arm)** | **`5/30` (`16.7%`, `$0.01088`)** | **`24/30` (`80.0%`, `$0.01442`)** | **`20/30` (`66.7%`, `$0.01342`)** | **`+18 / -3` vs Base** | `35` / `54` / **`34`** | `5.23` / `7.00` / **`6.63`** | **`1 ADVANCE, 1 HOLD, 1 RETIRE`** |
 
-### Mechanistic Decomposition: Why the Matched-Trigger Control Separates Trigger Value from Slice Value
+### First failed check by arm
 
-| Failure Mode Across `30` Paired Episodes | `stock-edit-ack` | `generic-caller-check-reminder` | `deterministic-caller-impact-radar` |
+[The grader](evaluator.mjs) stops at the first failure. It checks the unit suite and core contract before the worker, job and finally the CLI. Each failed episode contributes to one row. Later checks have unknown outcomes.
+
+| Outcome across 30 episodes per arm | `stock-edit-ack` | `generic-caller-check-reminder` | `deterministic-caller-impact-radar` |
 | :--- | :---: | :---: | :---: |
 | **Full 13-File Caller-Consistent Pass (`P`)** | `5/30` (`16.7%`) | **`24/30` (`80.0%`)** | **`20/30` (`66.7%`)** |
 | **Missed Direct Sibling Callers (`src/workers/`, `src/jobs/`)** | `23` (`10` DeepSeek, `10` Mistral, `3` HY4.1) | `3` (`2` DeepSeek, `0` Mistral, `1` HY4.1) | `6` (`2` DeepSeek, `1` Mistral, `3` HY4.1) |
-| **Missed Barrel-Aliased Caller (`src/cli/` via `src/core/index.mjs` `as` alias)** | `1` *(masked on 23 tasks failing direct worker first)* | `1` (`Mistral` on `quota-lease-options-contract`) | **`0/30` (`0` across all 3 models)** |
-| **Core / Primary Unit Test Failure** | `1` | `2` | `4` |
+| **Barrel-aliased CLI failure** | 1 | 1 | 0 |
+| **Core contract or primary unit failure** | 1 | 2 | 4 |
 
-1. **The `$0-LLM` `export`-Header Diff Trigger Is Universally High-Leverage (`5/30 -> 24/30`):** Detecting when an `edit_file` call modifies an `export` declaration line (`detectModifiedExportSymbols`) and emitting even a 1-sentence reminder eliminates premature Turn-4 `finish` calls on `DeepSeek` (`0/10 -> 8/10`) and `Mistral` (`0/10 -> 9/10`) and lifts `HY 4.1 Flash` (`5/10 -> 7/10`), while producing **`0` noise on ordinary body edits**.
-2. **Model-Specific Prescription Split (`Mistral 5 Nano` vs `DeepSeek V4.1 Flash`):**
-   - On `Mistral 5 Nano`, attaching the pre-computed 1-hop lexical + barrel-alias call-site list (`deterministic-caller-impact-radar`) saves an entire `grep_files` turn (`meanTurns: 7.00 -> 6.10`, `inputTokens: 116,740 -> 91,748` [`-21.4%`], `cost/pass: -16.2%`) and catches barrel-aliased `import { allocateQuota as grantUnits } from '../core/index.mjs'` call sites that `Mistral`'s symbol-name `grep_files` missed (`ADVANCE`).
-   - On `DeepSeek V4.1 Flash` and `HY 4.1 Flash`, the 1-sentence `export`-diff trigger (`generic-caller-check-reminder`, `8/10` and `7/10`) outperforms multi-line call-site injection (`6/10` and `5/10`), showing that Modulator's per-model profile architecture should bind the full call-site slice specifically to `mistralai/mistral-5-nano` and use the lightweight 1-line `export`-diff trigger elsewhere.
+The CLI failed in **1 of 6** stock episodes that reached it, **1 of 25** reminder episodes and **0 of 20** radar episodes. The other 10 radar episodes failed earlier (4 core, 6 direct). Those episodes tell us nothing about CLI correctness.
+
+On Mistral, radar passed the quota task where the reminder failed the CLI check, but failed a direct sibling check on the webhook task that the reminder passed. With both arms at 9/10, radar reduced grep calls from 13 to 3, mean turns from 7.00 to 6.10, input tokens from 116,740 to 91,748 and cost per pass by 16.2%.
+The reminder had two more passes than radar on each of DeepSeek and HY.
 
 ### Limitations
 
