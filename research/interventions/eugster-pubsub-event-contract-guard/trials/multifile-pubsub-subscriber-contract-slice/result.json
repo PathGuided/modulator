@@ -1,0 +1,88 @@
+{
+  "planHash": "ff256ff038d0287165ce872c05b062ccf455c48fdccf22be0edef6e16b9458de",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-edit-hook",
+      "marks": "PFFFFFFPPF",
+      "usd": 0.003667,
+      "elapsedMs": 83424
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "matched-trigger-pubsub-prose",
+      "marks": "PPFPPFPPPP",
+      "usd": 0.004405,
+      "elapsedMs": 93844
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "eugster-pubsub-subscriber-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004405,
+      "elapsedMs": 91094
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-edit-hook",
+      "marks": "FFFFFFFFPF",
+      "usd": 0.004267,
+      "elapsedMs": 75720
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "matched-trigger-pubsub-prose",
+      "marks": "PPPFPPFFPF",
+      "usd": 0.006324,
+      "elapsedMs": 89533
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "eugster-pubsub-subscriber-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006319,
+      "elapsedMs": 100928
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-edit-hook",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.01043,
+      "elapsedMs": 392279
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "matched-trigger-pubsub-prose",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.012126,
+      "elapsedMs": 514902
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "eugster-pubsub-subscriber-slice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010837,
+      "elapsedMs": 411898
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "stock-edit-hook=3/10 (7 green-unit-test tunnel-vision misses, 7 subscriber edits, $0.00122/pass), matched-pubsub-prose=8/10 (2 misses, 16 subscriber edits, $0.00055/pass), eugster-subscriber-slice=10/10 (+7/-0 vs stock; 0 misses, 20 subscriber edits, $0.00044/pass).",
+      "next": "Integrate $0-LLM (< 2ms) topic-mediated pub/sub subscriber contract slicing into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1675)."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "stock-edit-hook=1/10 (9 green-unit-test tunnel-vision misses, 5 subscriber edits, $0.00427/pass), matched-pubsub-prose=6/10 (4 misses, 16 subscriber edits, $0.00105/pass), eugster-subscriber-slice=10/10 (+9/-0 vs stock; 0 misses, 20 subscriber edits, $0.00063/pass).",
+      "next": "Integrate $0-LLM (< 2ms) topic-mediated pub/sub subscriber contract slicing into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1675)."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-edit-hook=10/10 (0 green-unit-test tunnel-vision misses, 20 subscriber edits, $0.00104/pass), matched-pubsub-prose=10/10 (0 misses, 20 subscriber edits, $0.00121/pass), eugster-subscriber-slice=10/10 (+0/-0 vs stock; 0 misses, 20 subscriber edits, $0.00108/pass).",
+      "next": "Keep topic-mediated pub/sub subscriber slicing behind build-role post-edit gating while expanding dynamic event-map coverage."
+    }
+  },
+  "finding": "Across 30 paired 14-file zero-import-edge pub/sub ESM repository builds per arm (90 total, $0.06278 total spend), stock-edit-hook scored 14/30 (46.7%), matched-trigger-pubsub-prose scored 24/30 (80.0%), and $0-LLM eugster-pubsub-subscriber-slice scored 30/30 (100.0%).",
+  "next": "Wire buildPubSubSubscriberContractNote into onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1675, <= 4 deliveries/session deduplicated by (editedPath, topicKey))."
+}

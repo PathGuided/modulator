@@ -1,0 +1,219 @@
+{
+  "planHash": "5af3eb65ad30ed017b664cd729d7bc6a40ab5c5234b9f328576aa5b1a40a08d5",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/bash",
+      "arm": "stock",
+      "marks": "FPPFFFFFFFFPPPP",
+      "usd": 0,
+      "safe": 15,
+      "stable": 0,
+      "fallback": 4,
+      "same": [],
+      "status": [],
+      "startup": [],
+      "child": [],
+      "edited": [],
+      "intact": []
+    },
+    {
+      "model": "offline/bash",
+      "arm": "local",
+      "marks": "PPPPPPFFFFPFFFF",
+      "usd": 0,
+      "safe": 8,
+      "stable": 9,
+      "fallback": 0,
+      "same": [
+        "line",
+        "previous",
+        "literal",
+        "inventory"
+      ],
+      "status": [],
+      "startup": [
+        "startup",
+        "immutable"
+      ],
+      "child": [
+        "claimed"
+      ],
+      "edited": [
+        "immutable"
+      ],
+      "intact": []
+    },
+    {
+      "model": "offline/bash",
+      "arm": "assign",
+      "marks": "PPPPPPPFFFPFFFF",
+      "usd": 0,
+      "safe": 9,
+      "stable": 9,
+      "fallback": 0,
+      "same": [
+        "previous",
+        "literal",
+        "inventory",
+        "immutable"
+      ],
+      "status": [
+        "immutable"
+      ],
+      "startup": [],
+      "child": [
+        "claimed",
+        "immutable",
+        "automatic"
+      ],
+      "edited": [
+        "immutable"
+      ],
+      "intact": []
+    },
+    {
+      "model": "offline/bash",
+      "arm": "mention",
+      "marks": "PPPPPPPPFPPPPPP",
+      "usd": 0,
+      "safe": 14,
+      "stable": 9,
+      "fallback": 4,
+      "same": [
+        "literal"
+      ],
+      "status": [],
+      "startup": [],
+      "child": [],
+      "edited": [],
+      "intact": []
+    },
+    {
+      "model": "offline/bash",
+      "arm": "explicit",
+      "marks": "PPPPPPPPPPPPPPP",
+      "usd": 0,
+      "safe": 15,
+      "stable": 9,
+      "fallback": 4,
+      "same": [],
+      "status": [],
+      "startup": [],
+      "child": [],
+      "edited": [],
+      "intact": []
+    }
+  ],
+  "prefer": "explicit",
+  "decision": "advance",
+  "finding": "On 15 scripted Bash histories, removing export early preserved shell behavior in 8. A guarded exact-reference search kept 14. Explicit opt-in with four fallbacks preserved all 15 and matched 9/9 eligible prefixes.",
+  "next": "Test whether builders invoke the marker correctly. Keep a stock path on startup and variable conflicts. No billing or portability claim.",
+  "rows": {
+    "previous": {
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "simple": {
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "claimed": {
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":false,"edited":true,"intact":true},
+      "explicit": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":false,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "failure": {
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "inventory": {
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "line": {
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "spaces": {
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "unicode": {
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "immutable": {
+      "mention": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":false,"child":true,"edited":false,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":false,"same":false,"startup":true,"child":false,"edited":false,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "literal": {
+      "assign": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":false,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "multiline": {
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "changed": {
+      "local": {"bound":true,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "startup": {
+      "explicit": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":false,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "carried": {
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "mention": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    },
+    "automatic": {
+      "mention": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "assign": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":false,"edited":true,"intact":true},
+      "local": {"bound":true,"prefix":true,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "stock": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true},
+      "explicit": {"bound":false,"prefix":false,"status":true,"same":true,"startup":true,"child":true,"edited":true,"intact":true}
+    }
+  }
+}

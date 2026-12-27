@@ -1,0 +1,27 @@
+{
+  "id": "default-parallel",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Diagnostic testing and positive controls",
+  "mechanism": "Retract a caller from an already queued exception warning only after a narrow source transformation preserves its fallback under a matching typed catch.",
+  "hypothesis": "Positive evidence will remove stale warnings while preserving already visible reports of broken callers that a detector refresh might suppress.",
+  "trigger": "A new Pi exception warning after a successful producer edit under default parallel execution. Keep quiet observations quiet. Filter only paths in the observed note.",
+  "arms": {
+    "stock": "Unmodified delivered paths.",
+    "refresh": "Keep only delivered paths still reported by the shipped detector at batch end.",
+    "typed": "Remove delivered paths containing an instanceof check for the new class.",
+    "positive": "Require direct named import identity, identical lookup, typed catch preserving the old literal fallback and rethrow. Keep ambiguous cases."
+  },
+  "primary": ["stock", "positive"],
+  "tasks": ["dispatch", "alias", "option", "bundle", "search", "reminder", "theme", "checkout", "event", "message", "report", "grant", "archive"],
+  "models": ["offline/deterministic"],
+  "repeats": 3,
+  "seed": 86913,
+  "budgetUsd": 0,
+  "settings": "Node 24, Pi SDK 1.10.0, active Mistral 5 Nano label at low, default parallel and steering, no review. One fixed native edit batch followed by observation of the next input with scripted replies. No paid calls, no time limit or artificial delays. Run once per task and repeat on first encounter in the schedule. Replay all filters on the identical trace. Keep all sessions including non-fires.",
+  "source": "9667793d. Shipped src/adapters/pi/exception-contract-guard.mjs and pi-hooks.mjs. New two-consumer services, split imports and catch changes. Prior ordered replay #694 motivated the race. Exclude sequential replays. Disjoint calibration stock 1/2, positive 2/2 and five rejected mutants.",
+  "outcome": "P only if the set of caller paths precisely matches remaining behavioral defects. Independently execute authored success, missing-record and unexpected-error probes. Unexpected edits, provider errors or unrecognized notes halt the screen. Report newly hidden broken paths separately from existing omissions.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to a fresh delivery study if criteria pass, no delivered defective path is newly suppressed, and positive beats both simpler filters. Retire for any newly suppressed defective path or zero stock stale locations. Otherwise hold.",
+  "limits": "One input race per task and repeat. Repeats are not distinct tasks. Related fixtures and one narrow grammar. No production hook or effect on model behavior or cost tested."
+}

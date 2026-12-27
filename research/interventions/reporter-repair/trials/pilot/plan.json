@@ -1,0 +1,25 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Selection versus presentation in test runners",
+  "mechanism": "Grant affected-file credit for explicit Node test operands after parsing reporter options. Withhold credit for name filters. Keep the native one-shot finish request.",
+  "trigger": "Active builder first finish after a native edit and two successful commands. A reporter-only check covered the first consumer. A filtered check covered some or all relevant behavior of the second.",
+  "hypothesis": "A targeted rerun request can reveal the untested cancellation window, but productive filtering may also prompt needless checks. Builders that run unfiltered checks on their own leave no headroom.",
+  "arms": {
+    "stock": "Current active Pi command classification and finish gate.",
+    "typed": "Use the reporter panel positive grammar for direct commands with literal operands. Keep bare discovery unchanged."
+  },
+  "primary": ["stock", "typed"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214", "mistralai/mistral-5-nano"],
+  "tasks": ["pickup", "renewal"],
+  "repeats": 1,
+  "seed": 271280,
+  "budgetUsd": 0.2,
+  "settings": "Active runSession at fac19995, Node 24.9. Serial OpenRouter temperature zero, low reasoning on both. DeepSeek on pareto-inference/fp8 only, verify Pareto Inference. Mistral on mistral/contributor only, verify Mistral. No fallback. Check model, provider and charge each call. 16384 output tokens per reply. Stop before a conservative next-call reserve would exhaust the budget. No session, turn or grader time limit. Stock 120 s Bash subprocess guard. Fixed passing reviewer and normalized seed timings. Reject unapproved commands and modifications outside the service data file.",
+  "source": "Two independent service rollouts using one harness and similar service layout. Start with a scripted release selector edit and green full-file and filtered checks. Only the pickup filter omits a broken contract. Renewal is the healthy reversal. Exclude graph misses, zero callback runs, forced finish and custom reporters. Calibrate on separate storage and travel projects.",
+  "outcome": "P requires a finished reviewed session, unchanged trusted code except the release switch, exact parsed data including unrelated entries and an independent multi-input service check. F otherwise. I for malformed replies, C for length. Record first prompt turn, extra requested tests, edits, refusals of nonlisted commands, measured builder turns, cost, tokens and continuation elapsed time.",
+  "criteria": {"minNetGains": 1, "minImprovedTasks": 1, "maxLosses": 0, "maxExtraUsdPerAttempt": 0.016, "maxExtraMeanMs": 90000},
+  "decision": "Decide separately per route. Advance only to fresh replication on stock FP and typed PP with actual request and subsequent test in pickup, no invalids or cutoffs and within cost and mean elapsed thresholds. Retire on a lost healthy pass. Otherwise hold including ceiling. No time cutoff is imposed by the elapsed criterion.",
+  "limits": "Two continuations per arm and route with the command history supplied. The agent chooses subsequent actions including when to stop. No prevalence estimate or inference to unrestricted tooling, independent whole builds or live review."
+}
