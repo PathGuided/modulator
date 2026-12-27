@@ -168,14 +168,15 @@ test('buildHubTopologySummary resolves Java and Kotlin imports by path suffix an
     'app/src/a/b/Util.kt': 'package a.b\nfun help() {}\n',
     'one/a/b/Twin.java': 'package a.b;\n',
     'two/a/b/Twin.java': 'package a.b;\n',
-    'app/A.java': 'import a.b.Store;\nimport a.b.Twin;\nclass A {}\n',
-    'app/B.java': 'import static a.b.Store.save;\nimport a.b.Twin;\nimport a.b.Util;\n',
+    'other/a/b/Wrong.java': '/*\npackage a.b;\n*/\npackage local.other;\n',
+    'app/A.java': 'import a.b.Store;\nimport a.b.Twin;\nimport a.b.Wrong;\nclass A {}\n',
+    'app/B.java': 'import static a.b.Store.save;\nimport a.b.Twin;\nimport a.b.Util;\nimport a.b.Wrong;\n',
     'app/C.kt': '@file:OptIn(X::class)\nimport a.b.Store as S\nimport a.b.Util\nimport a.b.help\n',
     'app/D.kt': '/*\nimport a.b.Util\n*/\nimport a.b.*\n',
   }));
   assert.match(summary, /- core\/src\/main\/java\/a\/b\/Store\.java \(in=3\) \[save\]/);
   assert.match(summary, /- app\/src\/a\/b\/Util\.kt \(in=2\) \[help\]/);
-  assert.doesNotMatch(summary, /Twin/);
+  assert.doesNotMatch(summary, /Twin|Wrong/);
 });
 
 test('buildHubTopologySummary resolves Rust crate, super, child and workspace paths', (t) => {
@@ -199,7 +200,10 @@ test('buildHubTopologySummary resolves Rust crate, super, child and workspace pa
 
 test('buildHubTopologySummary resolves PHP use through PSR-4 or a unique suffix, and require', (t) => {
   const summary = buildHubTopologySummary(repo(t, {
-    'composer.json': '{"autoload":{"psr-4":{"App\\\\":"code/"}}}',
+    'composer.json': JSON.stringify({
+      autoload: { 'psr-4': { 'App\\': ['code/', { toString: null }] } },
+      'autoload-dev': { 'psr-4': { 'App\\': ['tests/', 'code/'] } },
+    }),
     'code/Models/User.php': '<?php\nclass User {\n  public function name() {}\n  private function hidden() {}\n}\n',
     'lib/Acme/Log.php': '<?php\n',
     'boot.php': '<?php\n',
@@ -214,6 +218,17 @@ test('buildHubTopologySummary resolves PHP use through PSR-4 or a unique suffix,
   assert.match(summary, /- lib\/Acme\/Log\.php \(in=2\)/);
   assert.match(summary, /- boot\.php \(in=2\)/);
   assert.doesNotMatch(summary, /Twin/);
+});
+
+test('buildHubTopologySummary skips crate root imports when Rust has both a library and a binary', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'Cargo.toml': '[package]\nname = "app"\n',
+    'src/lib.rs': 'pub fn library() {}',
+    'src/main.rs': 'mod a;\nmod b;\nstruct CliArgs;\nfn main() {}',
+    'src/a.rs': 'use crate::CliArgs;',
+    'src/b.rs': 'use crate::CliArgs;',
+  }));
+  assert.doesNotMatch(summary, /lib\.rs|main\.rs/);
 });
 
 test('buildHubTopologySummary resolves Lua requires but not installed libraries', (t) => {
@@ -247,19 +262,32 @@ test('buildHubTopologySummary resolves shell source paths, also after a variable
   assert.doesNotMatch(summary, /twin\.sh|c\.sh/);
 });
 
+test('buildHubTopologySummary skips shell source commands in strings and heredoc bodies', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'lib/off.sh': '',
+    'lib/on.sh': '',
+    'bin/a.sh': 'echo "example; source lib/off.sh"\nsource ../lib/on.sh\n',
+    'bin/b.sh': "cat <<-'EOF'\n\tsource lib/off.sh\n\tEOF\nsource ../lib/on.sh\n",
+  }));
+  assert.match(summary, /lib\/on\.sh \(in=2\)/);
+  assert.doesNotMatch(summary, /off\.sh/);
+});
+
 test('buildHubTopologySummary resolves PowerShell dot-sourcing and Import-Module paths', (t) => {
   const summary = buildHubTopologySummary(repo(t, {
     'src/Log.ps1': 'function Write-Line {}\n',
     'src/Kit/Kit.psm1': '',
     'src/Off.ps1': '',
-    'tests/a.ps1': '. $PSScriptRoot\\..\\src\\Log.ps1\nImport-Module "$PSScriptRoot/../src/Kit" -Force\n',
-    'tests/b.ps1': '. "$PSScriptRoot/../src/Log.ps1"\nImport-Module -Name $PSScriptRoot\\..\\src\\Kit\\Kit.psm1\n',
+    'src/Twin.psm1': '',
+    'src/Twin/Twin.psm1': '',
+    'tests/a.ps1': '. $PSScriptRoot\\..\\src\\Log.ps1\nImport-Module "$PSScriptRoot/../src/Kit" -Force\nImport-Module "$PSScriptRoot/../src/Twin"\n',
+    'tests/b.ps1': '. "$PSScriptRoot/../src/Log.ps1"\nImport-Module -Name $PSScriptRoot\\..\\src\\Kit\\Kit.psm1\nImport-Module "$PSScriptRoot/../src/Twin"\n',
     'tests/c.ps1': '<#\n. $PSScriptRoot/../src/Off.ps1\n#>\n. $path\nImport-Module Off\n',
     'tests/d.ps1': '. $PSScriptRoot/../src/Off.ps1\n',
   }));
   assert.match(summary, /- src\/Log\.ps1 \(in=2\) \[Write-Line\]/);
   assert.match(summary, /- src\/Kit\/Kit\.psm1 \(in=2\)/);
-  assert.doesNotMatch(summary, /Off/);
+  assert.doesNotMatch(summary, /Off|Twin\.psm1/);
 });
 
 test('buildHubTopologySummary resolves SCSS partials and skips ambiguous ones', (t) => {
@@ -277,6 +305,18 @@ test('buildHubTopologySummary resolves SCSS partials and skips ambiguous ones', 
   assert.match(summary, /- scss\/_tokens\.scss \(in=2\) \[tokens\]/);
   assert.match(summary, /- scss\/forms\/_index\.scss \(in=2\)/);
   assert.doesNotMatch(summary, /twin|gone/);
+});
+
+test('buildHubTopologySummary skips relative imports that leave the checkout', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'outside.sh': '',
+    '_outside.scss': '',
+    'bin/a.sh': 'source ../../outside.sh\n',
+    'bin/b.sh': '. ../../outside.sh\n',
+    'scss/a.scss': '@use "../../outside";\n',
+    'scss/b.scss': '@forward "../../outside";\n',
+  }));
+  assert.doesNotMatch(summary, /outside\.(?:sh|scss)/);
 });
 
 test('buildHubTopologySummary leaves out the added languages when they are a few helper files', (t) => {

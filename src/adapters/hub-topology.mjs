@@ -2,7 +2,7 @@
 // in-degree hub-centrality topology summary for multi-file repositories.
 
 import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { extname, join, posix } from 'node:path';
 import { isTestFilePath } from '../habit-guards.mjs';
 
 const SKIP_DIRS = new Set([
@@ -53,8 +53,7 @@ const RE_C_INCLUDE =
 // an unclosed one runs on, so no text is scanned twice.
 // Java and Kotlin imports come before the first declaration, where the scan stops.
 const RE_JVM_HEADER =
-  /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|^[^\S\n]*package\b[^\n]*|^[^\S\n]*import[^\S\n]+(?:static[^\S\n]+)?([\w.]+)(\.\*)?|(?<![:.\w])(class|interface|enum|record|object|fun|va[lr]|typealias)\b/gm;
-const RE_PACKAGE = /^[^\S\n]*package[^\S\n]+([\w.]+)/m;
+  /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|^[^\S\n]*package[^\S\n]+(\w+(?:\.\w+)*)[^\n]*|^[^\S\n]*import[^\S\n]+(?:static[^\S\n]+)?(\w+(?:\.\w+)*)(\.\*)?|(?<![:.\w])(class|interface|enum|record|object|fun|va[lr]|typealias)\b/gm;
 const RE_RS_NOT_CODE =
   /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|\br(#*)"[\s\S]*?(?:"\1|(?![\s\S]))|"[^"\\]*(?:\\[\s\S][^"\\]*)*"?|'(?:\\[^'\n]*|[^'\\\n])'/g;
 const RE_RS_STATEMENT = /^([^\S\n]*)(?:pub(?:\([^)\n]*\))?[^\S\n]+)?(?:use\s|mod[^\S\n]+(\w+)[^\S\n]*;)/gm;
@@ -65,7 +64,7 @@ const RE_LUA_REQUIRE =
 // `require "table"` names the built-in library, not a local table.lua.
 const RE_LUA_BUILTIN = /^(?:bit|coroutine|debug|ffi|io|jit|math|os|package|string|table|utf8)$/;
 const RE_SH_SOURCE =
-  /(?:^|[;&|{(]|\b(?:then|do|else)\b)[^\S\n]*(?:source|\.)[^\S\n]+(?:"((?:\$\((?:[^()\n]|\([^()\n]*\))*\)|[^"\n$]|\$(?!\())*)"|'([^'\n]*)'|((?:\$\{[^}\n]*\}|\$\([^()\n]*\)|[^\s;&|()<>"'])+))/gm;
+  /(?:^|(?<=[\s;&|()]))#[^\n]*|(?<!<)<<-?[^\S\n]*["']?([A-Za-z_]\w*)["']?[^\n]*\n[\s\S]*?^\t*\1(?=\r?$)|(?:^|[;&|{(]|\b(?:then|do|else)\b)[^\S\n]*(?:source|\.)[^\S\n]+(?:"((?:\$\((?:[^()\n]|\([^()\n]*\))*\)|[^"\n$]|\$(?!\())*)"|'([^'\n]*)'|((?:\$\{[^}\n]*\}|\$\([^()\n]*\)|[^\s;&|()<>"'])+))|\\.|"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?/gm;
 const RE_SH_VARIABLES = /^(?:(?:\$\{[^}]*\}|\$\((?:[^()]|\([^()]*\))*\)|\$\w+)\/+)+/;
 const RE_PS_IMPORT =
   /<#[\s\S]*?(?:#>|(?![\s\S]))|#[^\n]*|(?:^|[;{(|])[^\S\n]*(?:\.(?=[^\S\n])|Import-Module\b(?:[^\S\n]+-\w+)*)[^\S\n]+["']?((?:\$PSScriptRoot|\.\.?)[\\/][^\s"';|(){}]+)/gim;
@@ -178,6 +177,12 @@ function joinPath(base, spec) {
     else parts.push(seg);
   }
   return parts.join('/');
+}
+
+function localPath(base, spec) {
+  if (posix.isAbsolute(spec)) return;
+  const path = posix.normalize(base ? `${base}/${spec}` : spec).replace(/\/$/, '');
+  if (path !== '..' && !path.startsWith('../')) return path === '.' ? '' : path;
 }
 
 const pythonCode = (src) => src.replace(RE_PY_NOT_CODE, ' ').replace(/\\\r?\n/g, ' ');
@@ -332,9 +337,9 @@ function cImports(path, src, { fileSet, byName }) {
   return targets;
 }
 
-function jvmImports(path, src, { byName, head }) {
+function jvmImports(path, src, { byName, jvmPackage }) {
   const targets = [];
-  for (const [, spec, wildcard, declaration] of src.matchAll(RE_JVM_HEADER)) {
+  for (const [, , spec, wildcard, declaration] of src.matchAll(RE_JVM_HEADER)) {
     if (declaration) break;
     if (!spec || wildcard) continue;
     const parts = spec.split('.');
@@ -342,9 +347,10 @@ function jvmImports(path, src, { byName, head }) {
     do {
       hits = ['java', 'kt'].flatMap((ext) => pathsEnding(byName, `${parts.join('/')}.${ext}`));
       parts.pop();
+      const packageName = parts.join('.');
+      hits = hits.filter((p) => jvmPackage(p) === packageName);
       // A static member or nested type has no file of its own: try the type that holds it.
     } while (!hits.length && /^[A-Z]/.test(parts.at(-1) ?? ''));
-    if (hits.length > 1) hits = hits.filter((p) => RE_PACKAGE.exec(head(p))?.[1] === parts.join('.'));
     if (hits.length === 1) targets.push(hits[0]);
   }
   return targets;
@@ -373,10 +379,12 @@ function rustUsePaths(tree) {
 function rustModuleFile(base, segs, fileSet) {
   for (let n = Math.min(segs.length, 8); n > 0; n--) {
     const stem = joinPath(base, segs.slice(0, n).join('/'));
-    const file = [`${stem}.rs`, `${stem}/mod.rs`].find((f) => fileSet.has(f));
-    if (file) return file;
+    const hits = [`${stem}.rs`, `${stem}/mod.rs`].filter((f) => fileSet.has(f));
+    if (hits.length) return hits.length === 1 ? hits[0] : undefined;
   }
-  return [`${base}.rs`, ...['mod.rs', 'lib.rs', 'main.rs'].map((f) => joinPath(base, f))].find((f) => fileSet.has(f));
+  const roots = [`${base}.rs`, ...['mod.rs', 'lib.rs', 'main.rs'].map((f) => joinPath(base, f))]
+    .filter((f) => fileSet.has(f));
+  if (roots.length === 1) return roots[0];
 }
 
 function rustImports(path, src, { fileSet, crates, head }) {
@@ -426,7 +434,10 @@ function phpImports(path, src, { fileSet, byName, composers }) {
   };
   for (const [, , name, group, fromDir, single, double] of src.matchAll(RE_PHP_IMPORT)) {
     const file = single ?? double;
-    if (file !== undefined && (fromDir || !file.startsWith('/'))) targets.push(joinPath(dirOf(path), file));
+    if (file !== undefined) {
+      const target = localPath(dirOf(path), fromDir ? file.replace(/^\/+/, '') : file);
+      if (target) targets.push(target);
+    }
     if (name === undefined) continue;
     const items = group === undefined ? [''] : group.split(',').map((s) => s.trim().replace(/^(?:function|const)\s+|\s+as\s[\s\S]*$/g, ''));
     for (const item of items) if (group === undefined || item) addClass(`${name}${item}`.replace(/^\\/, ''));
@@ -450,14 +461,14 @@ function luaImports(path, src, { byName }) {
 
 function shellImports(path, src, { fileSet, byName }) {
   const targets = [];
-  const code = src.replace(/(^|\s)#[^\n]*/g, '$1');
-  for (const [, double, single, bare] of code.matchAll(RE_SH_SOURCE)) {
+  for (const [, , double, single, bare] of src.matchAll(RE_SH_SOURCE)) {
     const spec = double ?? single ?? bare;
-    const rest = spec.replace(RE_SH_VARIABLES, '');
+    if (spec === undefined) continue;
+    const rest = single === undefined ? spec.replace(RE_SH_VARIABLES, '') : spec;
     if (/^[/~]|\$/.test(rest)) continue;
     // What a variable holds is unknown, so only the rest of the path can name the file.
     const hits = rest === spec
-      ? [...new Set([joinPath(dirOf(path), spec), joinPath('', spec)])].filter((f) => fileSet.has(f))
+      ? [...new Set([localPath(dirOf(path), spec), localPath('', spec)])].filter((f) => fileSet.has(f))
       : pathsEnding(byName, rest.replace(/^(?:\.\.?\/)+/, ''));
     if (hits.length === 1) targets.push(hits[0]);
   }
@@ -468,9 +479,11 @@ function powershellImports(path, src, { fileSet }) {
   const targets = [];
   for (const [, spec] of src.matchAll(RE_PS_IMPORT)) {
     if (!spec) continue;
-    const target = joinPath(dirOf(path), spec.replaceAll('\\', '/').replace(/^\$PSScriptRoot/i, '.'));
+    const target = localPath(dirOf(path), spec.replaceAll('\\', '/').replace(/^\$PSScriptRoot/i, '.'));
+    if (!target) continue;
     const name = target.slice(target.lastIndexOf('/') + 1);
-    targets.push([target, `${target}.psm1`, `${target}.ps1`, `${target}/${name}.psm1`].find((f) => fileSet.has(f)));
+    const hits = [target, `${target}.psm1`, `${target}.ps1`, `${target}/${name}.psm1`].filter((f) => fileSet.has(f));
+    if (hits.length === 1) targets.push(hits[0]);
   }
   return targets;
 }
@@ -480,7 +493,8 @@ function scssImports(path, src, { fileSet }) {
   for (const [, list = ''] of src.matchAll(RE_SCSS_IMPORT)) {
     for (const [, spec] of list.matchAll(/["']([^"'\n]*)["']/g)) {
       if (/^(?:~|[a-z]+:|\/)|\.css$/.test(spec)) continue;
-      const target = joinPath(dirOf(path), spec.replace(/\.scss$/, ''));
+      const target = localPath(dirOf(path), spec.replace(/\.scss$/, ''));
+      if (!target) continue;
       const name = target.slice(target.lastIndexOf('/') + 1);
       const hits = [`${target}.scss`, joinPath(dirOf(target), `_${name}.scss`), `${target}/_index.scss`, `${target}/index.scss`]
         .filter((f) => fileSet.has(f));
@@ -532,10 +546,15 @@ function composerList(cwd, manifests) {
       } catch {
         // not JSON
       }
-      const map = { ...json?.autoload?.['psr-4'], ...json?.['autoload-dev']?.['psr-4'] };
-      const psr4 = Object.entries(map)
-        .map(([prefix, dirs]) => [prefix, [dirs].flat().map((d) => joinPath(dirOf(p), String(d)))])
-        .sort((a, b) => b[0].length - a[0].length);
+      const prefixes = new Map();
+      for (const map of [json?.autoload?.['psr-4'], json?.['autoload-dev']?.['psr-4']]) {
+        for (const [prefix, dirs] of Object.entries(map ?? {})) {
+          const paths = [dirs].flat().filter((d) => typeof d === 'string')
+            .map((d) => localPath(dirOf(p), d)).filter((d) => d !== undefined);
+          prefixes.set(prefix, [...new Set([...(prefixes.get(prefix) ?? []), ...paths])]);
+        }
+      }
+      const psr4 = [...prefixes].sort((a, b) => b[0].length - a[0].length);
       return { dir: dirOf(p), psr4 };
     })
     .sort((a, b) => b.dir.length - a.dir.length);
@@ -582,6 +601,21 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   }
   for (const dir of goPackages.keys()) inDegree.set(dir, 0);
   const head = (p) => files.get(p) || readHead(join(cwd, p), 4096);
+  const jvmPackages = new Map();
+  const jvmPackage = (p) => {
+    if (!jvmPackages.has(p)) {
+      let packageName = '';
+      for (const [, declaredPackage, , , declaration] of head(p).matchAll(RE_JVM_HEADER)) {
+        if (declaration) break;
+        if (declaredPackage) {
+          packageName = declaredPackage;
+          break;
+        }
+      }
+      jvmPackages.set(p, packageName);
+    }
+    return jvmPackages.get(p);
+  };
   const goModules = goModuleList(cwd, goMods);
 
   const byName = new Map();
@@ -592,7 +626,7 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   }
 
   const index = {
-    fileSet, byName, elixirModules, goModules, head,
+    fileSet, byName, elixirModules, goModules, head, jvmPackage,
     crates: crateList(cwd, manifests), composers: composerList(cwd, manifests),
   };
   for (const p of allPaths) {
