@@ -1,0 +1,539 @@
+{
+  "planHash": "404c1cfcd6fe1bf10805e9a2be44b77ea5baeb08205a9ea80fe889204a16cbf6",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.000330364044,
+      "elapsedMs": 15660,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "writes": [
+        1,
+        1
+      ],
+      "edits": [
+        0,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        3
+      ],
+      "input": [
+        5952,
+        6051
+      ],
+      "output": [
+        412,
+        475
+      ],
+      "fresh": [
+        0,
+        0
+      ],
+      "matches": [
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ],
+      "costs": [
+        0.000162433728,
+        0.000167930316
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "tag",
+      "marks": "PP",
+      "usd": 0.000413021484,
+      "elapsedMs": 15326,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        1
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        8624,
+        8343
+      ],
+      "output": [
+        632,
+        488
+      ],
+      "fresh": [
+        2,
+        2
+      ],
+      "matches": [
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old"
+      ],
+      "costs": [
+        0.00022659206399999998,
+        0.00018642942
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "withdraw",
+      "marks": "PP",
+      "usd": 0.00042489745199999996,
+      "elapsedMs": 14613,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        1
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        8243,
+        8144
+      ],
+      "output": [
+        694,
+        531
+      ],
+      "fresh": [
+        2,
+        2
+      ],
+      "matches": [
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old"
+      ],
+      "costs": [
+        0.000233063676,
+        0.000191833776
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.000671046,
+      "elapsedMs": 12484,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "writes": [
+        0,
+        1
+      ],
+      "edits": [
+        2,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        7,
+        4
+      ],
+      "input": [
+        14071,
+        6840
+      ],
+      "output": [
+        570,
+        308
+      ],
+      "fresh": [
+        0,
+        0
+      ],
+      "matches": [
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ],
+      "costs": [
+        0.000398902,
+        0.000272144
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "tag",
+      "marks": "PP",
+      "usd": 0.00081389,
+      "elapsedMs": 12809,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        1
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        9444,
+        7029
+      ],
+      "output": [
+        1031,
+        420
+      ],
+      "fresh": [
+        2,
+        2
+      ],
+      "matches": [
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 2,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old"
+      ],
+      "costs": [
+        0.000520368,
+        0.00029352199999999995
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "withdraw",
+      "marks": "PP",
+      "usd": 0.000545306,
+      "elapsedMs": 11861,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        8648,
+        6837
+      ],
+      "output": [
+        476,
+        385
+      ],
+      "fresh": [
+        2,
+        2
+      ],
+      "matches": [
+        1,
+        1
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 2,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old"
+      ],
+      "costs": [
+        0.000316144,
+        0.00022916199999999999
+      ]
+    }
+  ],
+  "totalUsd": 0.00319852498,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "First-turn full replacement lost the new copy count. Both treatments reread, preserved it and completed the rollback control.",
+      "next": "Compare tag with ordinary history and a changed path notice."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock lost the copy count on its second edit. Both treatments reread and passed both jobs.",
+      "next": "Test the less disruptive tag on independent jobs."
+    }
+  },
+  "finding": "Every treated build saw a new read result on turn two. Both policies cleared both calibrations.",
+  "next": "Retain old text for the panel. No rollout from calibration."
+}

@@ -1,0 +1,19 @@
+{
+  "planHash": "954d89645a797f1cd3846e5a9214d6c5c96b257463ed793f59f96ed6ccc0a3d0",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FFFFPPFFFPPPFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "drop", "marks": "PFPFPFFPFFFPFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "refresh", "marks": "PPPPPPPPPFFPFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "defer", "marks": "PPPPPPPPPFFPPFFP", "usd": 0 }
+  ],
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "Turn-end allocation reached 12/16 exact ordered histories versus 5/16 stock, with nine gains and two losses. A comment and a rethrow each hid one live caller.",
+      "next": "Check for positive evidence of a repair before retracting any warning. Check actual batching mode first."
+    }
+  },
+  "finding": "Deferred delivery removed all 16 stale warnings from ordered batches but lost two live caller locations that stock reported.",
+  "next": "Hold. Default parallel Pi already gave exact locations on all four challenged cases across three repeats."
+}

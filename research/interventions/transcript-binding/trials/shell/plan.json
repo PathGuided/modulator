@@ -1,0 +1,27 @@
+{
+  "id":"shell",
+  "stage":"offline",
+  "design":"prospective",
+  "field":"Late binding with explicit opt-in",
+  "mechanism":"Bind an editable transcript in a fresh Bash process only on explicit opt-in. A first-line comment marks transcript access. Use a correctly quoted shell assignment in place of the comment. Do not set a process-wide variable, alter ordinary commands or export the path. Preserve the original absolute reference for reserved names and startup controls.",
+  "trigger":"An active harness run supplies Bash and a private transcript path. Decide on host-owned variable presence and the command only. Never examine project contents or override caller variables for the guarded arms.",
+  "hypothesis":"A marked command can preserve exact projected prefixes in eligible continuations without changing ordinary shell observations, affecting initializers or breaking edits where the previous export removal is unsafe.",
+  "arms":{
+    "stock":"Original absolute path and Bash invocation.",
+    "local":"#730 local. Inherit the path and run export -n before every command.",
+    "assign":"Prepend a shell-quoted assignment on the first line of every command with no environment injection.",
+    "mention":"Only prepend the assignment on an exact quoted expansion. Use stock on MODULATOR_TRANSCRIPT, BASH_ENV or SHELLOPTS presence.",
+    "explicit":"Only replace an exact first line # use current transcript with the assignment. Same three fallback triggers."
+  },
+  "primary":["stock","explicit"],
+  "models":["offline/bash"],
+  "tasks":["simple","carried","changed","spaces","multiline","unicode","line","previous","literal","inventory","failure","claimed","startup","immutable","automatic"],
+  "repeats":1,
+  "seed":122706,
+  "budgetUsd":0,
+  "settings":"macOS Bash 3.2, Node 24.9, Pi 1.10, trusted local fixtures inside fresh private scratch, clean environment. Active runSession with pinned session and Bash sources from 319e1c0d. Serial. One four-turn history per task and arm, no inference. Keep ordinary harness command guards. No timing study.",
+  "source":"Transfer #730 to another service. Nine eligible fresh starts, one uninterrupted history, one real change between requests and four synthetic caller/startup controls. Two separate calibration histories, stock 1/2. Drop exported-only after the previous leakage result.",
+  "outcome":"P requires original stdout and exit code against a clean reference command, expected child and startup visibility, prior transcript and project integrity, and a successful edit visible immediately and on disk. Require exact prior wire prefix on eligible and uninterrupted histories, divergence on actual Git change and the original unbound path on each fallback. Count safety separately from fallback and prefix policy. Abort on harness or instrumentation error.",
+  "decision":"Advance an alternative for model testing only with all 15 P including nine eligible matches, zero safety losses and at least one observed safety gain over local. Prefer mention over explicit if it also passes. Otherwise hold any partial gain with zero safety loss and retire unsafe variants. Do not infer cache hits.",
+  "limits":"Scripted builders know how to invoke the editor. One shell and service. No claim of secrecy against commands that intentionally request or read state, exhaustive shell equivalence, real user adoption, actual cache charges or model quality."
+}

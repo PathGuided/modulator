@@ -1,0 +1,41 @@
+{
+  "id": "binding",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Late binding",
+  "mechanism": "Swap the per-run absolute transcript path in the active harness system message for a stable quoted Bash variable and bind the path in a fresh child environment. Clear its export flag before running the command.",
+  "trigger": "The harness assigns a new run directory while continuing a build in the same working tree with the same task and tools.",
+  "hypothesis": "A non-exported shell reference permits a stable request prefix across resume while preserving edits and hiding the new path from an ordinary child environment.",
+  "arms": {
+    "stock": "Current absolute path.",
+    "local": "Quoted Bash variable, export flag removed before the command.",
+    "exported": "Quoted inherited variable without removing its export flag."
+  },
+  "primary": [
+    "stock",
+    "local"
+  ],
+  "models": [
+    "offline/node"
+  ],
+  "tasks": [
+    "short",
+    "long",
+    "spaced",
+    "apostrophe",
+    "unicode",
+    "changes",
+    "checked",
+    "plan",
+    "control",
+    "controlEdit"
+  ],
+  "seed": 803162,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "source": "70e8804a. Ten scripted service histories, two uninterrupted controls and eight with a new run directory, including a working tree edit, smoke check, long catalog and planning protocol. Two distinct calibration histories with a smaller catalog. Drop static paths after the stale-copy mutant.",
+  "settings": "Node 24.9 Pi 1.10.0 on macOS with Bash. Four scripted turns to force the continuation boundary after two and inspect the edit on the fourth. No time limit on sessions. Host shell guard 120 seconds. Trusted fixed commands only, no model or API. Use the same path redaction and message projection as review-repair-effort. Serialize tools followed by messages through the earlier request, with no provider metadata.",
+  "outcome": "P for every byte through the earlier messages preserved, current transcript edit applied and still visible, earlier transcript and project state intact, child environment clean and final check succeeds. F otherwise. Record common bytes and all dimensions separately. Abort on infrastructure failure, missing calls or unexpected stop.",
+  "decision": "Advance only to a billed cache pilot for at least six additional full prefix matches over stock with zero lost matches, no transcript, environment, state or command failures in any candidate history and two passing uninterrupted controls. Reject any added export to an ordinary child. Otherwise hold.",
+  "limits": "Replays use scripted commands and do not demonstrate provider cache hits, model use, production formatting, credential isolation, shell portability or actual monetary savings."
+}

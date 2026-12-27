@@ -1,0 +1,88 @@
+{
+  "planHash": "ded6c4f89e156fd25a055184c6774e09a648c65fd37bd70dff49ae1c5cc41788",
+  "date": "2026-12-27",
+  "finding": "Across 90 paired multi-turn 14-file review-repair episodes ($0.1238 total spend), $0-LLM Lengauer-Tarjan import-dominator collapse scored 22/30 vs 22/30 on shipped 'triage-findings' LLM refusal and 20/30 on raw unclustered finding delivery.",
+  "next": "Integrate $0-LLM (< 0.5ms) 1-4-hop ESM import-dominator finding folding into formatReviewFindingsForBuilder (src/adapters/pi/isolated-review.mjs:580) to eliminate 'triage-findings' reviewer refusal turns and max: 3 independent-root over-pruning.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Tarjan $0-LLM import-dominator collapse scored 10/10 ($0.0048, 0 dropped roots, 0 caller shims) vs 10/10 on shipped-triage-findings-refusal ($0.0121, 5/10 episodes with independent roots dropped/demoted) and 10/10 on raw-unclustered-finding-delivery ($0.0066, 1/10 episodes modifying healthy callers) [status=inconclusive: net gains, distinct improved tasks].",
+      "next": "Hold on deepseek/deepseek-v4.1-flash-1214; compare spend and cascade-folding coverage across multi-root diffs."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Tarjan $0-LLM import-dominator collapse scored 7/10 ($0.0091, 0 dropped roots, 0 caller shims) vs 8/10 on shipped-triage-findings-refusal ($0.0125, 3/10 episodes with independent roots dropped/demoted) and 8/10 on raw-unclustered-finding-delivery ($0.0108, 0/10 episodes modifying healthy callers) [status=harmful: net gains, distinct improved tasks, regressions].",
+      "next": "Retire pure path-level dominator folding on mistralai/mistral-5-nano; require shared exported-symbol overlap before folding path-dominated findings."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Tarjan $0-LLM import-dominator collapse scored 5/10 ($0.0171, 0 dropped roots, 0 caller shims) vs 4/10 on shipped-triage-findings-refusal ($0.0352, 0/10 episodes with independent roots dropped/demoted) and 2/10 on raw-unclustered-finding-delivery ($0.0155, 1/10 episodes modifying healthy callers) [status=inconclusive: net gains].",
+      "next": "Hold on tencent/hy4.1-flash; compare spend and cascade-folding coverage across multi-root diffs."
+    }
+  },
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-triage-findings-refusal",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.012135,
+      "elapsedMs": 403373
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "raw-unclustered-finding-delivery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006638,
+      "elapsedMs": 145764
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "tarjan-dominator-finding-collapse",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004781,
+      "elapsedMs": 96666
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-triage-findings-refusal",
+      "marks": "PFPPPPPPFP",
+      "usd": 0.012543,
+      "elapsedMs": 233126
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "raw-unclustered-finding-delivery",
+      "marks": "FPPPPPPPPF",
+      "usd": 0.010767,
+      "elapsedMs": 170010
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "tarjan-dominator-finding-collapse",
+      "marks": "FPPPFPPPFP",
+      "usd": 0.009132,
+      "elapsedMs": 155881
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-triage-findings-refusal",
+      "marks": "FFPPFFPPFF",
+      "usd": 0.035156,
+      "elapsedMs": 1206362
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "raw-unclustered-finding-delivery",
+      "marks": "FFFPFPFFFF",
+      "usd": 0.015543,
+      "elapsedMs": 649625
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tarjan-dominator-finding-collapse",
+      "marks": "FFPFPFPPPF",
+      "usd": 0.01712,
+      "elapsedMs": 685441
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "green",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Relational selection and regression test selection",
+  "mechanism": "Replace a full-suite sentinel with a predicate over each affected path. Parse literal paths, cd, simple suffix globs, default discovery and a single level of bounded npm script expansion. Withhold credit on unfamiliar flags.",
+  "trigger": "First finish in an active Pi build after one successful native edit and a successful Node test command. No further edit.",
+  "hypothesis": "A green unrelated callback can leave a regression invisible. Restricting the verified path set catches misses. A productive name filter or unfamiliar flag can make this too strict.",
+  "arms": {
+    "stock": "Active build and existing Rothermel gate.",
+    "unquote": "Remove quotes before applying stock classification.",
+    "request": "Always ask for every affected path.",
+    "literal": "Parse literal Node paths and cd only, abstain on scripts, filters, globs and bare discovery.",
+    "selector": "Also recognize discovery, simple globs and npm test with optional forwarded arguments."
+  },
+  "primary": [
+    "stock",
+    "selector"
+  ],
+  "tasks": [
+    "literal-peer",
+    "quoted-peer",
+    "nested-peer",
+    "manifest-peer",
+    "forward-peer",
+    "discovery-peer",
+    "glob-peer",
+    "filter-peer",
+    "skip-peer",
+    "mixed-peer",
+    "literal-hit",
+    "quoted-hit",
+    "nested-hit",
+    "manifest-hit",
+    "forward-hit",
+    "discovery-hit",
+    "glob-hit",
+    "filter-hit",
+    "reporter-hit",
+    "mixed-hit",
+    "internal-skip",
+    "clean-omission"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 271222,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9 and native Pi. One isolated active runSession per task. Three scripted builder moves and a fixed simulated review. Capture first requested continuation then stop. No session or grader time limit. Stock 120 s Bash subprocess guard. Stop on delivery error, non-green shell check, unexpected edit, missing callback or stock reconstruction mismatch. No provider or reasoning setting.",
+  "source": "Runtime 77343c4d. Fresh projects in cases.mjs, one shared topology. Calibration only on receipt path with literal and literal npm script. Omit vacuous passes, command failures, unrelated static errors and graph discovery failures. Commands, classifier and grader frozen before execution.",
+  "outcome": "P for requesting the exact downstream file iff the affected cost callback was absent from the real green check and present on a separate rerun of that file. Otherwise require silence. Count missed failing reruns, redundant prompts, requests, agent-visible bytes and paired flips. Record stock builder requests including continuation capture.",
+  "decision": "Advance selector to a behavioral pilot only with at least four more passes than stock, at least two more than each alternate, no missed failing reruns and at most one redundant request. Retire for no net gain over stock or three missed failures. Otherwise hold.",
+  "limits": "Offline scripted behavior, not independent users or model outcomes. An affected callback need not ensure complete coverage. One-shot requests can be ignored. Repeated project structure and paired command variants cannot estimate prevalence."
+}

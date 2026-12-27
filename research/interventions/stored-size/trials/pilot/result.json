@@ -1,0 +1,891 @@
+{
+  "planHash": "6ad945ac6374f8d72b6932bea5858c26b59b8a361740c7a773b07c38791e43c8",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001442400876,
+      "elapsedMs": 24274,
+      "turns": [
+        6,
+        5
+      ],
+      "input": [
+        14426,
+        25621
+      ],
+      "output": [
+        805,
+        2149
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 2123,
+            "offset": 1,
+            "limit": 120,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 738,
+            "offset": 295,
+            "limit": 40,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 68,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 79,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 77,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 3524,
+            "offset": 1,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 69,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 3535,
+            "offset": 201,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 3541,
+            "offset": 401,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 2005,
+            "offset": 601,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 4,
+            "kind": "target",
+            "bytes": 138,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "target",
+            "bytes": 118,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ]
+      ],
+      "costs": [
+        0.000438492888,
+        0.001003907988
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "neutral",
+      "marks": "PP",
+      "usd": 0.00124999614,
+      "elapsedMs": 25278,
+      "turns": [
+        6,
+        8
+      ],
+      "input": [
+        14256,
+        39975
+      ],
+      "output": [
+        751,
+        1889
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 2123,
+            "offset": 1,
+            "limit": 120,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 738,
+            "offset": 295,
+            "limit": 40,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 68,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 79,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 77,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 3524,
+            "offset": 1,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 3535,
+            "offset": 201,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "source",
+            "bytes": 3541,
+            "offset": 401,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "source",
+            "bytes": 2005,
+            "offset": 601,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 69,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 6,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 6,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 7,
+            "kind": "target",
+            "bytes": 138,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 7,
+            "kind": "target",
+            "bytes": 118,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ]
+      ],
+      "costs": [
+        0.00032777496000000004,
+        0.00092222118
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fit",
+      "marks": "PP",
+      "usd": 0.00132702084,
+      "elapsedMs": 29926,
+      "turns": [
+        6,
+        8
+      ],
+      "input": [
+        21119,
+        38831
+      ],
+      "output": [
+        1048,
+        1297
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 3512,
+            "offset": 1,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 3522,
+            "offset": 201,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 68,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 79,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 77,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 3524,
+            "offset": 1,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 3535,
+            "offset": 201,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "source",
+            "bytes": 3541,
+            "offset": 401,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "source",
+            "bytes": 2005,
+            "offset": 601,
+            "limit": 200,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "target",
+            "bytes": 69,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 6,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 6,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 7,
+            "kind": "target",
+            "bytes": 138,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 7,
+            "kind": "target",
+            "bytes": 118,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ]
+      ],
+      "costs": [
+        0.0005287419,
+        0.0007982789400000001
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0008997720000000001,
+      "elapsedMs": 6928,
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        17255,
+        12743
+      ],
+      "output": [
+        509,
+        397
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "copy",
+            "bytes": 12396,
+            "offset": 1,
+            "limit": null,
+            "whole": true
+          },
+          {
+            "turn": 2,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "target",
+            "bytes": 68,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "bytes": 55
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 69,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "copy",
+            "bytes": 12495,
+            "offset": 1,
+            "limit": 716,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 3,
+            "kind": "edit",
+            "bytes": 55
+          }
+        ]
+      ],
+      "costs": [
+        0.000473214,
+        0.000426558
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "neutral",
+      "marks": "PP",
+      "usd": 0.000994146,
+      "elapsedMs": 9697,
+      "turns": [
+        5,
+        7
+      ],
+      "input": [
+        15708,
+        27669
+      ],
+      "output": [
+        332,
+        585
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 4383,
+            "offset": 1,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "source",
+            "bytes": 4379,
+            "offset": 251,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 68,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 4,
+            "kind": "edit",
+            "bytes": 55
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "pointer",
+            "bytes": 962,
+            "offset": 1,
+            "limit": 716,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "copy",
+            "bytes": 4398,
+            "offset": 1,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "copy",
+            "bytes": 4398,
+            "offset": 251,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 69,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 4,
+            "kind": "copy",
+            "bytes": 3807,
+            "offset": 501,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 5,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 5,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 6,
+            "kind": "target",
+            "bytes": 138,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 6,
+            "kind": "target",
+            "bytes": 118,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ]
+      ],
+      "costs": [
+        0.000439096,
+        0.00055505
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fit",
+      "marks": "PP",
+      "usd": 0.000884382,
+      "elapsedMs": 8096,
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        18306,
+        17765
+      ],
+      "output": [
+        742,
+        515
+      ],
+      "actions": [
+        [
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 68,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "copy",
+            "bytes": 12448,
+            "offset": 1,
+            "limit": 716,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 79,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 77,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ],
+        [
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 4398,
+            "offset": 1,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 4398,
+            "offset": 251,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "source",
+            "bytes": 3755,
+            "offset": 501,
+            "limit": 250,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 70,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 1,
+            "kind": "target",
+            "bytes": 69,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "bytes": 52
+          },
+          {
+            "turn": 2,
+            "kind": "edit",
+            "bytes": 55
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 138,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          },
+          {
+            "turn": 3,
+            "kind": "target",
+            "bytes": 118,
+            "offset": 1,
+            "limit": null,
+            "whole": false
+          }
+        ]
+      ],
+      "costs": [
+        0.000441124,
+        0.000443258
+      ]
+    }
+  ],
+  "totalUsd": 0.006797717856,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "The cue increased read turns from seven to ten. Stock batched three requests into a single turn on renew.",
+      "next": "Keep the pointer unchanged. Require an observed stock miss before expanding."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "The cue left read turns at four and increased bytes. Only removal of advice produced a repeat pointer.",
+      "next": "Keep the pointer unchanged. Require an observed stock miss before expanding."
+    }
+  },
+  "finding": "All 12 builds passed. Paging advice did not predict action batching. Distinguish source ranges and stored copies from model turns.",
+  "next": "Hold for both models. Do not infer saved turns from fewer pages."
+}

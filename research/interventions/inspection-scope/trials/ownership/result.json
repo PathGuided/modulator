@@ -1,0 +1,152 @@
+{
+  "planHash": "ca5ae358d96607d8d7c16a5475e25d94b9783ca5c852575e75955816f1128042",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/scripted",
+      "arm": "relative",
+      "marks": "PPPPPFFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "marked",
+      "marks": "PPPPPPPPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "flat",
+      "marks": "PFFFFPPPPF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "totals": {
+    "relative": {
+      "correct": 6,
+      "unsafe": 4,
+      "missed": 0
+    },
+    "marked": {
+      "correct": 9,
+      "unsafe": 0,
+      "missed": 1
+    },
+    "flat": {
+      "correct": 5,
+      "unsafe": 0,
+      "missed": 5
+    }
+  },
+  "cost": {
+    "queries": 10,
+    "probes": 29,
+    "bytes": 0,
+    "ms": 198
+  },
+  "traces": {
+    "flat": {
+      "owner": true,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 20,
+      "flat": true,
+      "marked": true,
+      "relative": true,
+      "probes": 1
+    },
+    "source": {
+      "owner": true,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 19,
+      "flat": false,
+      "marked": true,
+      "relative": true,
+      "probes": 3
+    },
+    "packages": {
+      "owner": true,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 16,
+      "flat": false,
+      "marked": true,
+      "relative": true,
+      "probes": 7
+    },
+    "spaced": {
+      "owner": true,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 19,
+      "flat": false,
+      "marked": true,
+      "relative": true,
+      "probes": 3
+    },
+    "neighbor": {
+      "owner": true,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 17,
+      "flat": false,
+      "marked": true,
+      "relative": true,
+      "probes": 5
+    },
+    "embedded": {
+      "owner": false,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 16,
+      "flat": false,
+      "marked": false,
+      "relative": true,
+      "probes": 2
+    },
+    "descendant": {
+      "owner": false,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 24,
+      "flat": false,
+      "marked": false,
+      "relative": true,
+      "probes": 2
+    },
+    "separate": {
+      "owner": false,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 25,
+      "flat": false,
+      "marked": false,
+      "relative": true,
+      "probes": 2
+    },
+    "linked": {
+      "owner": false,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 18,
+      "flat": false,
+      "marked": false,
+      "relative": true,
+      "probes": 2
+    },
+    "placeholder": {
+      "owner": true,
+      "queries": 1,
+      "bytes": 0,
+      "ms": 24,
+      "flat": false,
+      "marked": false,
+      "relative": true,
+      "probes": 2
+    }
+  },
+  "finding": "The ancestor marker check correctly classified nine of ten tracked paths. It excluded four files owned by nested checkouts but also refused a valid parent path under an empty .git marker.",
+  "next": "Hold. Treat an ambiguous marker as unavailable evidence, never as a reason to block ordinary work. Test incomplete and changing directory metadata before integration."
+}

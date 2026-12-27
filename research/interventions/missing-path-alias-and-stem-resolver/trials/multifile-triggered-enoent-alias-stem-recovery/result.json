@@ -1,0 +1,88 @@
+{
+  "planHash": "42bd0b68dad218f450432363703eb62f42411bc1af3ea2971f3f3bf5f075422d",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-dirname-missing-path",
+      "marks": "PFPPFPFPFF",
+      "usd": 0.00197,
+      "elapsedMs": 52574
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-habit-nearby-inventory",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002356,
+      "elapsedMs": 53451
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "alias-and-decompounded-stem-path-resolver",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002187,
+      "elapsedMs": 44161
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-dirname-missing-path",
+      "marks": "FFFFPFFFFF",
+      "usd": 0.001271,
+      "elapsedMs": 33181
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-habit-nearby-inventory",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002267,
+      "elapsedMs": 31946
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "alias-and-decompounded-stem-path-resolver",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.001925,
+      "elapsedMs": 34557
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-dirname-missing-path",
+      "marks": "FFFPFFPFFF",
+      "usd": 0.001035,
+      "elapsedMs": 96760
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-habit-nearby-inventory",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001676,
+      "elapsedMs": 100668
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "alias-and-decompounded-stem-path-resolver",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001406,
+      "elapsedMs": 94928
+    }
+  ],
+  "finding": "In multifile-triggered-enoent-alias-stem-recovery across 30 paired 18-file monorepo repairs per arm (90 episodes, $0.0161 total), the simulated dirname-only control passed 8/30, the simulated 20-file inventory control passed 30/30, and alias-and-decompounded-stem-path-resolver passed 29/30 (2 advance, 1 hold, 0 retire).",
+  "next": "Compare the prototype with the shipped Pi missing-path resolver to measure any remaining effect on recovery and prompt cost.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "The simulated dirname-only control passed 5/10 ($0.0020, Turn+1 ENOENT recovery 0/21), the simulated inventory control passed 10/10 ($0.0024, recovery 20/20), and alias+decompounded-stem resolver passed 10/10 ($0.0022, recovery 20/20; gains=5, losses=0, triggeredGains=5, triggeredLosses=0).",
+      "next": "Compare the prototype with the shipped Pi missing-path resolver on this model before proposing runtime changes."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "The simulated dirname-only control passed 1/10 ($0.0013, Turn+1 ENOENT recovery 0/20), the simulated inventory control passed 10/10 ($0.0023, recovery 20/20), and alias+decompounded-stem resolver passed 9/10 ($0.0019, recovery 18/20; gains=8, losses=0, triggeredGains=8, triggeredLosses=0).",
+      "next": "Keep under observation; positive/neutral navigation efficiency or ceiling baseline did not clear the >=2 net-gain advancement gate over active control."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "The simulated dirname-only control passed 2/10 ($0.0010, Turn+1 ENOENT recovery 0/22), the simulated inventory control passed 10/10 ($0.0017, recovery 20/20), and alias+decompounded-stem resolver passed 10/10 ($0.0014, recovery 20/20; gains=8, losses=0, triggeredGains=8, triggeredLosses=0).",
+      "next": "Compare the prototype with the shipped Pi missing-path resolver on this model before proposing runtime changes."
+    }
+  }
+}
