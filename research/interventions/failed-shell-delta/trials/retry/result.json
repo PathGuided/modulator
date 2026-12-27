@@ -1,0 +1,109 @@
+{
+  "planHash": "f92d51f9d9b1cecd9b487c6170fa6d503dddfc609171395744006965874c5fc1",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FFPFP",
+      "usd": 0.00045205800000000003,
+      "elapsedMs": 8117,
+      "taskTurns": [1, 1, 2, 1, 2],
+      "taskReads": [
+        [],
+        [],
+        [0, 1, 2],
+        [],
+        [0, 1, 2]
+      ],
+      "taskIndices": [
+        [0, 1, 2, 3, 4],
+        [0, 1, 2, 3],
+        [2],
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [2, 1, 0, 3, 0],
+      "taskMissing": [0, 0, 0, 0, 0],
+      "taskOutside": [0, 0, 0, 0, 0],
+      "taskLost": [false, false, false, false, false],
+      "taskInput": [539, 519, 2879, 513, 3159],
+      "taskOutput": [144, 138, 576, 111, 135],
+      "taskProviderMs": [1544, 943, 3215, 881, 1249],
+      "taskElapsedMs": [1606, 1000, 3271, 934, 1306],
+      "taskUsd": [3.9918e-05, 3.8358e-05, 0.000190038, 3.4866e-05, 0.000148878]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "mentioned",
+      "marks": "FFPFP",
+      "usd": 0.000214818,
+      "elapsedMs": 10893,
+      "taskTurns": [1, 1, 1, 1, 1],
+      "taskReads": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "taskIndices": [
+        [0, 1, 2, 3, 4],
+        [0, 1, 2, 3],
+        [2],
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [2, 1, 0, 3, 0],
+      "taskMissing": [0, 0, 0, 0, 0],
+      "taskOutside": [0, 0, 0, 0, 0],
+      "taskLost": [false, false, false, false, false],
+      "taskInput": [594, 565, 558, 556, 536],
+      "taskOutput": [112, 151, 273, 143, 128],
+      "taskProviderMs": [1234, 4883, 1721, 786, 1996],
+      "taskElapsedMs": [1301, 4941, 1769, 841, 2041],
+      "taskUsd": [3.8388e-05, 4.185e-05, 5.6196e-05, 4.0512e-05, 3.7872e-05]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "content",
+      "marks": "FFFFP",
+      "usd": 0.00018498,
+      "elapsedMs": 7209,
+      "taskTurns": [1, 1, 1, 1, 1],
+      "taskReads": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "taskIndices": [
+        [0, 1, 2, 3, 4],
+        [0, 1, 2, 3],
+        [0, 1, 2],
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [2, 1, 2, 3, 0],
+      "taskMissing": [0, 0, 0, 0, 0],
+      "taskOutside": [0, 0, 0, 0, 0],
+      "taskLost": [false, false, false, false, false],
+      "taskInput": [566, 547, 550, 548, 499],
+      "taskOutput": [150, 138, 100, 115, 90],
+      "taskProviderMs": [2000, 1467, 700, 1949, 811],
+      "taskElapsedMs": [2063, 1526, 750, 2007, 863],
+      "taskUsd": [4.1772e-05, 3.9534e-05, 3.51e-05, 3.6816e-05, 3.1758e-05]
+    }
+  ],
+  "totalUsd": 0.000851856,
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Mistral got 1/5 exact retries with verified paths against 2/5 stock and 2/5 mentioned. It repeated eight completed insertions against six in either control, including two repeats despite explicit progress. All arms preserved the concurrent owner change and applied the required edit on that file.",
+      "next": "Retire the changed-path notice for this retry setting. Any future guard must distinguish a completed insertion from unrelated changes and preserve subsequent edits."
+    }
+  },
+  "finding": "Mistral got 1/5 exact retries with verified paths against 2/5 stock and 2/5 mentioned. It repeated eight completed insertions against six in either control, including two repeats despite explicit progress. All arms preserved the concurrent owner change and applied the required edit on that file.",
+  "next": "Retire the changed-path notice for this retry setting. Any future guard must distinguish a completed insertion from unrelated changes and preserve subsequent edits."
+}

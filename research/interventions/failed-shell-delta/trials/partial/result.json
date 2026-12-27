@@ -1,0 +1,89 @@
+{
+  "planHash": "f43ac3428b1e87b16c82196d991e2a1bc228d0f5d22fe6a87301e40b7a9d0ab7",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFPPFFPPFFFF",
+      "usd": 0,
+      "missed": [2, 1, 1, 1, 2, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1],
+      "extra": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "bytes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "mentioned",
+      "marks": "FFFFFFFFFFPFFFF",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+      "extra": [1, 2, 2, 1, 1, 2, 2, 2, 1, 3, 0, 1, 2, 2, 2],
+      "bytes": [133, 136, 125, 123, 139, 114, 118, 145, 114, 141, 0, 88, 133, 132, 141]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "dirty",
+      "marks": "PPFPPPFPFFPFFPP",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0],
+      "extra": [0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0],
+      "bytes": [111, 80, 99, 87, 116, 0, 92, 82, 0, 112, 0, 0, 111, 82, 85]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "newly",
+      "marks": "PFFPPPPPFPPFFPP",
+      "usd": 0,
+      "missed": [0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0],
+      "extra": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "bytes": [111, 0, 0, 87, 116, 0, 0, 82, 0, 0, 0, 0, 0, 82, 85]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "size",
+      "marks": "PPPPPPPPPPPFPPF",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1],
+      "extra": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "bytes": [111, 80, 76, 87, 116, 0, 0, 82, 80, 0, 0, 0, 82, 82, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "metadata",
+      "marks": "PPPPPPFFPPPFPFP",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+      "extra": [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0],
+      "bytes": [111, 80, 76, 87, 116, 0, 92, 116, 80, 0, 0, 0, 82, 103, 85]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "content",
+      "marks": "PPPPPPPPPPPFPPP",
+      "usd": 0,
+      "missed": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+      "extra": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "bytes": [111, 80, 76, 87, 116, 0, 0, 82, 80, 0, 0, 0, 82, 82, 85]
+    }
+  ],
+  "expected": [
+    ["src/adapters/pi/adapter.mjs", "src/adapters/pi/pi-hooks.mjs"],
+    ["src/harness/compaction.mjs"],
+    ["src/cli/check-spec.mjs"],
+    ["src/transforms/compact-output.mjs"],
+    ["src/adapters/dsh/spawn-review.mjs", "src/adapters/pi/witness.mjs"],
+    [],
+    [],
+    ["src/adapters/pi/pi-hooks.mjs"],
+    ["src/harness/compaction.mjs"],
+    [],
+    [],
+    ["src/transforms/compact-output.mjs"],
+    ["src/config/family-policy.mjs"],
+    ["src/config/family-policy.mjs"],
+    ["src/adapters/mobile-signals.mjs"]
+  ],
+  "decision": "advance",
+  "finding": "The detector advanced at 14/15 exact sets but the later Mistral retry study retired the notice. Stock gave 4/15 and size alone 13/15 here. Both missed a computed path. The one extra gain over size was the deliberately selected equal-length edit. No spurious names for either.",
+  "next": "Test whether an observed path list improves safe retries over silence and a generic reminder in a non-executable simulation. Include redundant notices after explicit progress, a concurrent writer and an untouched later file. No runtime change."
+}

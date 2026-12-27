@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **278** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 121 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **279** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 122 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 119 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 23 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **434** | 69 offline · 189 decision · 145 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$53.33** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **437** | 70 offline · 191 decision · 145 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$53.34** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (121)
+## Advancing / Showing Promise (122)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -72,6 +72,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [diff-wiring-finish-gate](interventions/diff-wiring-finish-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 13-file multi-turn build passes across 30 episodes/arm: 5/30 stock-finish-attempt, 9/30 prose-prefinish-wiring-checklist, and 8/30 determinist… |
 | [dolstra-codegen-provenance-guard](interventions/dolstra-codegen-provenance-guard/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file codegen repository passes across 30 episodes/arm: 10/30 stock-no-universal-codegen-guard, 13/30 shipped-prose-codegen-ownership-tell,… |
 | [edit-batch-freshness](interventions/edit-batch-freshness/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deterministic: advance; Mistral 5 Nano: hold | 2026-12-27 | Refreshing the shared excerpt passed 16/16 batches versus 11/16 invalidating, 9/16 splitting snapshots and 3/16 shipped. |
+| [failed-shell-delta](interventions/failed-shell-delta/README.md) | decision | 3 (1/1/1) | DeepSeek V4.1: hold; deterministic: advance; Mistral 5 Nano: hold/retire | 2026-12-27 | The detector advanced at 14/15 exact sets but the later Mistral retry study retired the notice. |
 | [fuzzy-anchor-edit-recovery](interventions/fuzzy-anchor-edit-recovery/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 9-file multi-turn recovery passes across 30 episodes/arm: 12/30 bare-mismatch-error, 7/30 prose-reread-recovery-reminder, and 29/30 shingle-an… |
 | [go-report-retrieval](interventions/go-report-retrieval/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | On ten development histories, restoring access accounted for all eight additional successes per route. |
 | [gotoh-affine-gap-alignment](interventions/gotoh-affine-gap-alignment/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 global, local, dovetail, glocal, banded, asymmetric, spliced-intron, quality-weighted, and piecewise-concave affine-gap alignment evaluatio… |

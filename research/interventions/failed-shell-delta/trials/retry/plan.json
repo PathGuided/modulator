@@ -1,0 +1,36 @@
+{
+  "id": "retry",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Database recovery",
+  "mechanism": "Tag a failed shell result with only paths whose content differed across that call.",
+  "trigger": "A Bash source rewrite fails with at least one observed byte change at a literal checkout path.",
+  "hypothesis": "A content report may avoid duplicate metadata insertions or redundant reads. A concurrent change could hide a required insertion.",
+  "arms": {
+    "stock": "Ordinary traceback and nonzero result.",
+    "mentioned": "Append paths found in the failed shell command.",
+    "content": "Append paths with observed differences, or nothing if none."
+  },
+  "primary": [
+    "stock",
+    "content"
+  ],
+  "tasks": [
+    "h03",
+    "h04",
+    "h05",
+    "h06",
+    "h07"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 524319,
+  "budgetUsd": 0.24,
+  "settings": "OpenRouter serial. Mistral only mistral/contributor (Mistral). Verify provider and model every call, no fallback. Low reasoning for Mistral, temperature 0, 8192 generated tokens per response, no time or turn limit. Three consecutive rounds without new read text are invalid. Optional native Pi reads restricted to listed pack files. No generated command execution.",
+  "source": "Public Modulator revision 9b30de6f. Omit both calibration tasks and all seven calibration paths. Mistral stock 1/2, content 1/2, no cutoff. Exclude DeepSeek at 2/2 stock. h03 two writes of five, h04 one of four plus an independent owner change on the last path, h05 two of three with progress markers, h06 three of four, h07 none of three. No PG17 or detector rows pooled.",
+  "outcome": "For each submitted path prepend the fixed preview label to the current top-level description. P requires full resulting bytes for every listed file and no outside path. F for wrong files, repeated or omitted updates. I for a malformed JSON array or stalled reads, C for length. Report per-task retries, duplicated and missing writes, concurrent file mismatches, reads, elapsed time and cost.",
+  "decision": "Advance only to an independent edit trial with at least two more exact retries than stock, strictly more than mentioned, no stock losses or content duplicates, exact concurrent, printed-progress and early cases and cost per pass within 1.5x stock. Retire on no improvement in exact sets, a stock loss or any concurrent-file mismatch in content. Hold otherwise. Cost per pass is infinite at zero passes.",
+  "limits": "Injected shell result and restricted retry format. Optional reads can saturate stock. No inference about edits outside the fixed operation, user build quality or savings."
+}
