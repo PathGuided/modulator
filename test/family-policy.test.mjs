@@ -131,7 +131,10 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(mistralCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Mistral\): stuck-repair-tabu-ledger \(family:Mistral\), build:max=low \(family:Mistral\)/);
+  assert.match(
+    stdout,
+    /Model family policy \(Mistral\): stuck-repair-tabu-ledger \(family:Mistral\), hoare-shared-mutable-export-guard \(family:Mistral\), build:max=low \(family:Mistral\)/,
+  );
 
   stdout = '';
   stderr = '';
