@@ -220,6 +220,98 @@ catch (...)
     ].join('\n'),
     expected: [['A', 8, 10], ['operator', 12, 17], ['Visitor', 19, 21], ['Side', 23, 28], ['Range', 31, 32]],
   },
+  {
+    file: 'a.ts',
+    source: [
+      'export function scan(text: string): { at: number } {',
+      '  if (text) /[}]/.test(text)',
+      '  {',
+      '  }',
+      '  /}/.test(text)',
+      '  const half = text! / 2 // }',
+      '  /* } */',
+      "  const mark = `${half ? `{${'}'}` : { close: '`' }.close} }`",
+      '  return { at: mark.toString().length }',
+      '}',
+      'export function pick(a: string): string',
+      'export function pick(a: any): { a: any } {',
+      '  return { a }',
+      '}',
+      'let seen: Set<string>',
+      'export const load = async (id: string) => {',
+      '  return id',
+      '}',
+      'export type Mode =',
+      "  | 'a'",
+      "  | 'b'",
+      'export const kind = mode',
+      '  instanceof Map',
+      '  ? 1 : 2',
+      'export interface Box<T = string>',
+      '  extends Base<{ value: T }> {',
+      '}',
+      'export declare const make: <T extends object = {}>(',
+      '  x: T,',
+      ') => T',
+      'export let boot = function () {',
+      '  return 1',
+      '}()',
+      'export const table = [1,',
+      '] as const',
+      'export enum Side {',
+      '  Left,',
+      '}',
+      'namespace Geo.Flat {',
+      '  export const zero = 0',
+      '}',
+      "@Injectable({ scope: '}' }) export abstract class Store<T extends { id: T }> implements Iterable<{ id: T }> {",
+      '}',
+      'class Long {',
+      ...Array.from({ length: 60 }, (_, i) => `  field${i}: string`),
+      '  get size(): number {',
+      '    return 1',
+      '  }',
+      '  static make = (): Long => new Long()',
+      '  @Log()',
+      '  run() {}',
+      '}',
+      'function* walk(): Generator<{ n: number }> {',
+      '}',
+      'export default defineConfig({',
+      '  strict: true,',
+      '})',
+    ].join('\n'),
+    expected: [
+      ['scan', 1, 10], ['pick', 12, 14], ['load', 16, 18], ['Mode', 19, 21], ['kind', 22, 24], ['Box', 25, 27],
+      ['Side', 36, 38], ['Geo.Flat', 39, 41], ['Store', 42, 43], ['size', 105, 107], ['make', 108, 108], ['run', 110, 110],
+      ['walk', 112, 113], ['default', 114, 116],
+    ],
+  },
+  {
+    file: 'a.tsx',
+    source: [
+      'export const id = <T,>(value: T) => value',
+      'type Get = <T>(value: T) => T',
+      'export function Panel({ items }: { items: string[] }) {',
+      '  return (',
+      '    <>',
+      "      <Select<string> title='}' onPick={(x) => { pick(x) }} {...rest}>can't {'}'} </Select>",
+      '      <ui.p data-a="{">',
+      "        Can't stop // {items.length} {`}`}",
+      '      </ui.p>',
+      '    </>',
+      '  )',
+      '}',
+      'export const Row = React.memo<Props>(({ n }) => {',
+      "  return <li>{n > 1 && <b>isn't {'{'}</b>}</li>",
+      '})',
+      'export default function () {',
+      '  return <div />',
+      '}',
+      'const cached = React.cache((id: string) => id)',
+    ].join('\n'),
+    expected: [['id', 1, 1], ['Panel', 3, 12], ['Row', 13, 15], ['default', 16, 18], ['cached', 19, 19]],
+  },
 ];
 
 for (const { file, source, expected } of DECL_CASES) {
@@ -232,6 +324,33 @@ for (const { file, source, expected } of DECL_CASES) {
 test('indexTopLevelDecls gives no entries when a block is unterminated or over-closed', () => {
   assert.deepEqual(indexTopLevelDecls('a.rs', ['fn closed() {}', 'fn open() {', '    let x = 1;']), []);
   assert.deepEqual(indexTopLevelDecls('a.go', ['func f() {', '}', '}']), []);
+});
+
+test('indexTopLevelDecls gives no entries for a decorator without a declaration', () => {
+  const complete = 'function first() {}';
+  for (const decorator of ['@', '@sealed', '@tools.sealed()']) {
+    assert.deepEqual(indexTopLevelDecls('a.ts', [complete, decorator]), [], decorator);
+  }
+  const members = Array.from({ length: 60 }, (_, i) => `field${i}: string;`);
+  const longClass = [complete, 'class Store {', ...members, '@sealed', '}'];
+  assert.deepEqual(indexTopLevelDecls('a.ts', longClass), []);
+});
+
+test('buildFisheyeOutlineNote drops data and type entries before functions, keeping file order', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mod-fisheye-minor-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const data = (i) => [`export interface Shape${i} {`, '  side: number', '}'];
+  const code = (i) => [`export function handler${i}() {`, ...Array(30).fill('  run()'), '}'];
+  const listed = (functions) => {
+    const body = [...[0, 1, 2].flatMap(data), ...Array.from({ length: functions }, (_, i) => code(i)).flat()];
+    writeFileSync(join(root, 'a.ts'), `${body.join('\n')}\n`);
+    const note = buildFisheyeOutlineNote(root, 'a.ts', 9000, 9000);
+    return [...note.matchAll(/(?:interface|function) (\w+)/g)].map((m) => m[1]);
+  };
+  const handlers = (n) => Array.from({ length: n }, (_, i) => `handler${i}`);
+
+  assert.deepEqual(listed(10), handlers(10));
+  assert.deepEqual(listed(9), ['Shape0', ...handlers(9)]);
 });
 
 test('computeFisheyeReadSnap snaps partial reads on a >250-line Rust file', (t) => {
@@ -247,4 +366,9 @@ test('computeFisheyeReadSnap snaps partial reads on a >250-line Rust file', (t) 
 
   // Lines 10-49 widen to the whole of the first two 27-line functions.
   assert.deepEqual(computeFisheyeReadSnap(root, 'big.rs', 10, 40), { offset: 1, limit: 54, totalLines: 324 });
+});
+
+test('indexTopLevelDecls gives no entries for JSX or templates nested past its limit', () => {
+  const source = (unit) => ['function first() {}', `const x = ${unit.repeat(40000)}`];
+  for (const unit of ['`${', '<a>', '<a b={<c d=']) assert.deepEqual(indexTopLevelDecls('a.tsx', source(unit)), []);
 });
