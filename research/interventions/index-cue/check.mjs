@@ -17,3 +17,12 @@ for (const scenario of ['complete', 'mismatch']) {
   }
 }
 console.log('Clean reference and five mutations checked. Direct 1/2 in separate environment fixtures.');
+
+// Same-size partial staging keeps the original coordinate usable.
+for (const kind of ['ini', 'sql']) {
+  const { observed, expected } = await observe([kind, 'partial-edit']);
+  assert(expected);
+  assert.equal(grade(observed.adjacent, expected), 'P');
+  assert.equal(observed.index, null);
+  assert.equal(observed.file, null);
+}

@@ -46,6 +46,10 @@ export async function observe([kind, scenario]) {
         entry += intro + ' draft\n';
         current += intro + ' draft\n';
         break;
+      case 'partial-edit': // Separate sensitivity check after scoring.
+        entry = entry.replace('v1', 'v2');
+        current = current.replace('v1', 'v2');
+        break;
       case 'unstaged': staged = base; break;
       case 'mismatch': staged = source(30); break;
       case 'near': staged = source(20, 'north', 8); break;
@@ -72,7 +76,9 @@ export async function observe([kind, scenario]) {
     add();
     save(file, entry);
     const state = enter(cwd, file);
-    assert(state);
+    // An extra unstaged line violates the entry line-count precondition.
+    if (scenario === 'partial') assert.equal(state, null);
+    else assert(state);
     save('consumer.mjs', 'export const format = 2;\n');
     if (scenario === 'late' || scenario === 'replaced') {
       if (scenario === 'replaced') staged = source(30);
