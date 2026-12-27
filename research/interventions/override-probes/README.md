@@ -1,0 +1,12 @@
+# Which two checks should a reviewer run on a configuration override?
+
+A CLI and its host chose different storage directories when both shared and host variables were set. The CLI [fix](https://github.com/PathGuided/modulator/pull/89) also covered the case where the host variable was present but empty. A check that sets one source at a time cannot expose an ordering error.
+
+Builders also missed a priority rule in all eight [Go build trials](../executable-witness/trials/large-oss-go-compound/result.json). In a [separate deployment of repeated probes](../repeated-and-crossover-panels/trials/saved-builds-replay/history.md), the repeated measurements flagged one of 17 rejected TypeScript builds. The report identifies failures to use supplied runtime methods. These are related examples of a choice between behaviors. Neither count estimates how often a configuration override fails.
+
+## Transfer gate
+
+- [Metamorphic testing](../executed-metamorphic-fuzz/README.md) compares related executions. Here a **documented** priority rule predicts that adding a lower-priority value leaves the selected result unchanged. An explicit empty value can be distinct from an absent one. Try one conflicting pair and one empty override, holding the fallback constant.
+- At witness selection in `src/adapters/pi/witness.mjs`, before `runProbe`, a trusted project check can supply two safe setting values, the winning channel, the documented empty behavior and one observable output. Return a reproducible difference to the builder only when the unchanged contract requires it. Never infer priority from a variable name. This requires project fixtures and a runner already authorized for those checks. No scanning the user's environment, generated commands or automatic finish block.
+- Use the same public multi-file source, isolated calls, settings and comparison oracle across probes. Compare singles, a conflicting pair in both directions, an ordinary conflict with shared fallback alone, and the mixed pair. Include a larger diagnostic grid. This tests execution, distinct from the [prose reminder](../contrastive-cases/README.md) and the [renamed key search](../env-config-referential-guard/README.md).
+- The mixed pair could find empty-value mistakes without adding a third check. It can miss a missing fallback. A channel that intentionally merges lists or changes the winning source in review mode invalidates this rule. Measure both forms of harm before deciding whether to test on builders.
