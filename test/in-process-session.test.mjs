@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import * as piAi from '@earendil-works/pi-ai';
-import * as piAgent from '@earendil-works/pi-coding-agent';
+import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../src/adapters/pi/in-process-session.mjs';
+
+const { piAgent, piAi } = await loadHostPi();
 
 // node --test test/in-process-session.test.mjs
 async function setup(t, responses) {
@@ -23,7 +24,7 @@ async function setup(t, responses) {
     authPath: join(dir, 'auth.json'), modelsPath: null, allowModelNetwork: false,
   });
   modelRuntime.registerNativeProvider(faux.provider);
-  t.after(() => modelRuntime.dispose());
+  t.after(() => modelRuntime.dispose?.());
   return { dir, session: { piAgent, modelRuntime, cwd: dir, model: modelRuntime.getModel('fixture', 'model'), input: 'Look at it' } };
 }
 
@@ -92,9 +93,15 @@ test('uses the model runtime of the calling session, and disposes only one that 
   const shared = await openModelRuntime(piAgent, { runtime: modelRuntime });
   assert.equal(shared.modelRuntime, modelRuntime);
   await shared.close();
-  assert.equal(modelRuntime.lifetime.signal.aborted, false);
+  if (modelRuntime.dispose) assert.equal(modelRuntime.lifetime.signal.aborted, false);
   const own = await openModelRuntime(piAgent, {});
   assert.notEqual(own.modelRuntime, modelRuntime);
   await own.close();
-  assert.equal(own.modelRuntime.lifetime.signal.aborted, true);
+  if (own.modelRuntime.dispose) assert.equal(own.modelRuntime.lifetime.signal.aborted, true);
+});
+
+test('a fallback runtime from Pi before 1.11 can close without dispose', async () => {
+  const agent = { ...piAgent, ModelRuntime: { create: () => ({}) } };
+  const own = await openModelRuntime(agent, {});
+  await own.close();
 });

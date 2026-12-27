@@ -27,6 +27,7 @@ import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { loadPiExtension } from './load-pi-extension.mjs';
 import { loadHostPi } from '../demo/run-demo.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { REVIEW_TOOLS, parseReviewVerdict, readChange, reviewDiff, runPiSecondLook, runPiSubsessionReview } from '../src/adapters/pi/spawn-review.mjs';
@@ -374,11 +375,11 @@ async function scriptedHost(t, ws, reviewers) {
   const main = piAi.fauxProvider({ provider: 'fixture', models: [{ id: 'model', reasoning: true }] });
   for (const provider of scriptedProviders(reviewers, main)) modelRuntime.registerNativeProvider(provider);
   t.after(async () => {
-    await modelRuntime.dispose();
+    await modelRuntime.dispose?.();
     if (before === undefined) delete process.env.PI_CODING_AGENT_DIR;
     else process.env.PI_CODING_AGENT_DIR = before;
   });
-  const { createModulatorExtension } = await import(pathToFileURL(EXTENSION).href);
+  const { createModulatorExtension } = await loadPiExtension(piAgent);
   return {
     piAgent, modelRegistry: { runtime: modelRuntime }, currentModel: modelRuntime.getModel('fixture', 'model'),
     createExtension: (env) => createModulatorExtension({ env }),

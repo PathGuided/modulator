@@ -9,12 +9,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import * as piAi from '@earendil-works/pi-ai';
-import * as piAgent from '@earendil-works/pi-coding-agent';
-import { createModulatorExtension } from '../extensions/modulator.ts';
+import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
+import { loadPiExtension } from './load-pi-extension.mjs';
 import { gitEnv } from '../src/adapters/env.mjs';
 import { runInProcessSession } from '../src/adapters/pi/in-process-session.mjs';
 import { REVIEW_TOOLS } from '../src/adapters/pi/spawn-review.mjs';
+
+const { piAgent, piAi } = await loadHostPi();
+const { createModulatorExtension } = await loadPiExtension(piAgent);
 
 function makeRepo(dir, branch) {
   mkdirSync(dir, { recursive: true });
@@ -49,7 +51,7 @@ async function setup(t, { provider = 'fixture', id = 'model', responses }) {
     authPath: join(outer, 'auth.json'), modelsPath: null, allowModelNetwork: false,
   });
   modelRuntime.registerNativeProvider(faux.provider);
-  t.after(() => modelRuntime.dispose());
+  t.after(() => modelRuntime.dispose?.());
   return { outer, session: { piAgent, modelRuntime, model: modelRuntime.getModel(provider, id) } };
 }
 
@@ -68,6 +70,9 @@ test('a session with its own env reviews its own folder, whatever the build proc
   const reviewState = join(outer, 'review-state');
   const events = join(outer, 'review-events');
   makeRepo(copy, 'review-copy');
+  // Start below the root. Status and diff run one directory above the session.
+  const cwd = join(copy, 'src');
+  mkdirSync(cwd);
   writeFileSync(join(copy, 'new.mjs'), 'export const one = 1;\n');
   makeRepo(builders, 'builders');
   mkdirSync(buildState);
@@ -86,7 +91,7 @@ test('a session with its own env reviews its own folder, whatever the build proc
 
   const messages = [];
   const result = await runInProcessSession({
-    ...session, cwd: copy, tools: REVIEW_TOOLS, input: 'Review the change',
+    ...session, cwd, tools: REVIEW_TOOLS, input: 'Review the change',
     extensionFactories: [createModulatorExtension({ env: reviewEnv })], onMessage: message => messages.push(message),
   });
 
@@ -106,6 +111,7 @@ test('a session with its own env reviews its own folder, whatever the build proc
   assert.ok(isDeepStrictEqual({ ...process.env }, parent), 'process.env changed');
   // The session ended, so Git in its folder follows the process again.
   assert.ok(gitEnv(copy) === process.env);
+  assert.ok(gitEnv(cwd) === process.env);
 });
 
 test('a session with its own env ignores the thinking level on the build command line', async t => {

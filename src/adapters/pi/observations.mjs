@@ -407,20 +407,24 @@ export function captureDirectoryListing(cwd, targetPath, options = {}) {
   }
 }
 
-export function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, env = {}) {
+function gitOutput(cwd, args, timeoutMs, env) {
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
-    env: { ...gitEnv(cwd), GIT_OPTIONAL_LOCKS: '0', ...env },
+    env,
     maxBuffer: DEFAULT_GIT_MAX_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
-export function checkoutRoot(cwd) {
+export function runGit(cwd, args, timeoutMs = DEFAULT_GIT_TIMEOUT_MS, env = {}) {
+  return gitOutput(cwd, args, timeoutMs, { ...gitEnv(cwd), GIT_OPTIONAL_LOCKS: '0', ...env });
+}
+
+export function checkoutRoot(cwd, env = gitEnv(cwd)) {
   try {
-    return runGit(cwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '');
+    return gitOutput(cwd, ['rev-parse', '--show-toplevel'], DEFAULT_GIT_TIMEOUT_MS, { ...env, GIT_OPTIONAL_LOCKS: '0' }).replace(/\n$/, '');
   } catch {
     return resolve(cwd);
   }

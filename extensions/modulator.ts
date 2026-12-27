@@ -1882,9 +1882,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
-			// The user's Git variables stay in this process, so this session's folder gets its own.
+			// Git probes also run at the checkout root when the review starts in a subfolder.
+			// Locate that root with the review's environment before registering it.
 			releaseGitEnv?.();
-			releaseGitEnv = options.env ? isolateGitEnv(ctx.cwd, options.env) : null;
+			releaseGitEnv = options.env ? isolateGitEnv(checkoutRoot(ctx.cwd, env), env) : null;
 			activity.reset(ctx.sessionManager.getEntries().flatMap((entry) => {
 				if (entry.type !== "custom" || entry.customType !== ACTIVITY_ENTRY) return [];
 				const keys = (entry.data as { onceKeys?: string[] })?.onceKeys;
