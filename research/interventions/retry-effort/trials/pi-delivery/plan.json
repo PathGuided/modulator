@@ -1,0 +1,28 @@
+{
+  "id": "pi-delivery",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Event-triggered control",
+  "mechanism": "Raise inherited low to high on one request after receiving a retry guard about at least two distinct collaborators. Preserve all notes.",
+  "hypothesis": "Counting names targets concurrent quota and journal errors more precisely than the first successful edit or any guard and avoids spending on safe retries.",
+  "trigger": "After a successful native edit or write in a fresh active DeepSeek Pi build with a new call-linked guard in serialized input. Once per isolated session.",
+  "arms": {
+    "low": "Keep inherited low.",
+    "first": "Spend once on the request after the first successful change.",
+    "any": "Spend once after any matching delivered retry note.",
+    "sites": "Spend once after a matching note with at least two displayed findings.",
+    "distinct": "Spend once after a matching note with at least two displayed original names."
+  },
+  "primary": ["low", "distinct"],
+  "tasks": ["report", "booking", "shipment", "import", "index", "warehouse", "render", "digest", "preview", "publish", "export", "sync", "batch", "artwork"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 93079,
+  "settings": "Installed Pi 1.10.0, Node 24, active Modulator build, no review. Scripted read, optional limit change, retry edit or write, trailing read and conclusion. OpenRouter-compatible DeepSeek V4.1 Flash low/high with Pareto fp8 pin, transport intercepted in memory, zero network calls. No time or turn cap. Two disjoint calibration services yielded 1/2 under low.",
+  "budgetUsd": 0,
+  "source": "2f27f024, extensions/modulator.ts, src/adapters/pi/retry-guard.mjs, study fixtures and Pi extension. Prior bounded direct-vs-wrapper builds motivate only. No paid high trial, static high would always fail the one-turn targeting metric.",
+  "outcome": "P for exact effort sequence on the wire. Require high only on the request immediately after the workflow change if both effects are wrong across zero to three gateway failures. F otherwise. Include absent guards, single defects, a failed edit and safe retries. Stop on any unexpected tool outcome, file mismatch or transport failure.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance distinct only to live calibration if criteria met, if it beats first and any and if no worse than sites. Retire on no net gain or no serialized high request on dual failures. Otherwise hold. Keep all alternative schedules exploratory.",
+  "limits": "Targeting two broken effects is a proxy. These related cases use one job contract and scripted replies. No measurement of coding ability, prevalence or provider behavior."
+}

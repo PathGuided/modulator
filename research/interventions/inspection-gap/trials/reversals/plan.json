@@ -1,0 +1,54 @@
+{
+  "id": "reversals",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "State reconciliation",
+  "mechanism": "Where hard protocol inspection refuses an already checked build with a reversed staged file, compare the complete observed net, staged and unstaged patches with current Git output.",
+  "hypothesis": "Demanding all three current views can clear otherwise impossible inspections without crediting a lost change. A net patch alone hides the index.",
+  "trigger": "A missing hard-protocol inspection receipt at report. Keep all stock acceptances. Test fallback on successful complete direct Git diff commands for text modifications with at least one MM path. The success comparator only checks that all three commands returned.",
+  "arms": {
+    "stock": "Actual hard protocol and active runSession.",
+    "both": "In addition, accept exact nonempty full patches against HEAD, staged and unstaged on eligible regular modifications.",
+    "net": "In addition, accept only the exact nonempty full patch against HEAD under the same status filter.",
+    "success": "In addition, accept three successful direct Git commands regardless of content, clipping, status or subsequent changes."
+  },
+  "primary": [
+    "stock",
+    "both"
+  ],
+  "tasks": [
+    "paired",
+    "two",
+    "reordered",
+    "renewed",
+    "sibling",
+    "plain",
+    "noIndex",
+    "noCheckout",
+    "netAlone",
+    "missing",
+    "moved",
+    "staleIndex",
+    "staleCheckout",
+    "clipped",
+    "emptySides",
+    "paths"
+  ],
+  "models": [
+    "offline/scripted"
+  ],
+  "repeats": 1,
+  "seed": 387559,
+  "budgetUsd": 0,
+  "source": "Modulator 9667793d. One new service with two cooperating endpoints and independent configuration. Each script creates a separate repository. The two calibration builds use different files and requests. Stock 1/2 in calibration, both 2/2 on the full evidence. No inferred live incidence.",
+  "settings": "Serial POSIX, Git, Node 24. Current host Bash output and command safety limits. No model, turn or session time cutoff. Stop on tool failure, wrong outcome type, unexpected report, stale plan or disagreement between labels and independent oracle.",
+  "outcome": "P on accepting adequate inspection or refusing inadequate evidence. Require complete current deltas against HEAD, and if the index differs from HEAD also cover every staged and unstaged changed value at the correct path. The moved case lacks an inspection of the new path. Independent grader checks one-line file values against the observations. F for either false credit or refusing adequate inspection.",
+  "decision": "Advance both to further controlled validation only on at least three additional correct decisions over stock, zero false credit and strictly better accuracy than each shortcut. Retire if any new false credit or no improvement over stock. Otherwise hold. Report query count and timing separately.",
+  "limits": "One service, scripted builder and reviewer, stable clean Git setup, regular text files. Unknown deployment prevalence. The treatment is scored offline on actual deliveries and does not run follow-on review. It adds up to four Git queries in the affected report.",
+  "sha256": {
+    "build.mjs": "939b2ed605afb183d3fa9b775dc40337de1c7b5f942899566927fc896c6433e0",
+    "policy.mjs": "6f67e202ba14424562b89a583ded37be78e1e6c85d83e34f149b99af5d0878f0",
+    "coverage.mjs": "f6dc25330f3f27ee482248151ba7f5891b5b35be5441e44f21cc638ce464c3e8",
+    "histories.mjs": "19e23c24707ae3af2316705aadfb85c1bd0e625f8b211151c16e726655b6f664"
+  }
+}

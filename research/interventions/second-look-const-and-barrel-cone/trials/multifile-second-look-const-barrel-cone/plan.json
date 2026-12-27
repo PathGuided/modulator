@@ -1,0 +1,50 @@
+{
+  "id": "multifile-second-look-const-barrel-cone",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Interprocedural Program Slicing & Tool-Less Cross-Boundary Code Review",
+  "source": "Mark Weiser (1984), Program Slicing (IEEE Trans. Software Engineering SE-10(4):352-357) and Susan Horwitz, Thomas Reps & David Binkley (1990), Interprocedural Slicing Using Dependence Graphs (ACM TOPLAS 12(1):26-60), applied to the tool-less <interface_cone> slicer extractInterfaceCone in src/harness/second-look.mjs (lines 144-218).",
+  "mechanism": "Upgrades extractInterfaceCone (src/harness/second-look.mjs:144-218) within the exact same 55-line budget (CONE_MAX_LINES = 55) in $0-LLM (<2ms): (1) extracts imported export const / Object.freeze constant declarations (preserving unit/divisor literals and comments) from untouched importedFiles while reserving up to 22 lines so callers never starve dependency contracts, and (2) resolves 1-to-2-hop export { orig as alias } from './...', export *, and import+export barrel re-exports so actual 2-hop route/worker callers are sliced ahead of pass-through barrel lines.",
+  "hypothesis": "Across 10 14-file Node.js ESM workspaces evaluated in the production 2-stage Tool-Less Second-Look -> Conditional Multi-Turn Builder Repair pipeline (4 imported export-const unit/enum mismatches + 3 broken 2-hop aliased barrel callers passing 1-hop npm test + 3 clean conforming multi-file builds), transitive-const-and-barrel-cone (55 lines) increases end-to-end pass rate over both stock-1hop-function-only-cone (55 lines, primary[0]) and wider-95line-1hop-cone (95 lines, +73% budget active control) without spoiling clean builds or exceeding registered cost/latency caps.",
+  "trigger": "modulator-harness build --second-look post-self-review tool-less audit when git diff HEAD modifies non-test workspace source files.",
+  "tasks": [
+    "royalty-payout-micro-ratio-const-mismatch",
+    "upload-chunk-kib-vs-bytes-const-mismatch",
+    "circuit-breaker-cooldown-seconds-const-mismatch",
+    "sla-tier-frozen-enum-key-const-mismatch",
+    "invoice-tax-exempt-barrel-route-null-cert",
+    "shipment-freight-collect-barrel-worker-zero-guard",
+    "feature-flag-aliased-barrel-shadow-exposure",
+    "clean-rate-limit-token-bucket-control",
+    "clean-currency-fx-spread-conversion-control",
+    "clean-jwt-clock-skew-leeway-control"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122705,
+  "budgetUsd": 0.24,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider checks: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0, maxTokens: 24000; Stage 1 uses shipped buildSecondLookPrompt + parseSecondLookPicks (1 tool-less call), conditionally triggering Stage 2 formatSecondLookMessage + up to 7 multi-turn JSON builder repair turns when picks.length > 0.",
+  "arms": {
+    "stock-1hop-function-only-cone": "Shipped extractInterfaceCone(cwd, diff, { maxLines: 55 }) from src/harness/second-look.mjs (primary[0]).",
+    "wider-95line-1hop-cone": "Active line-budget control running shipped extractInterfaceCone(cwd, diff, { maxLines: 95 }) (+73% line cap, isolating cone topology vs line budget).",
+    "transitive-const-and-barrel-cone": "$0-LLM (<2ms) upgrade within the exact same maxLines: 55 cap extracting imported export const / Object.freeze dependency bindings and resolving 1-to-2-hop aliased barrel callers (primary[1])."
+  },
+  "primary": [
+    "stock-1hop-function-only-cone",
+    "transitive-const-and-barrel-cone"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary multi-file repository pass mark P/F/C/I after Stage 1 tool-less second-look and conditional Stage 2 multi-turn builder repair: P requires zero tampering of package.json or test/unit.test.mjs, passing 1-hop npm test, and passing hidden cross-file route/worker/config integration oracle (clean abstention [] immediately preserves candidate state with 0 builder turns).",
+  "decision": "Advance per model route iff transitive-const-and-barrel-cone satisfies all registered criteria (status === 'promising': validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms) against stock-1hop-function-only-cone and achieves at least as many passes as wider-95line-1hop-cone; retire if status === 'harmful' or passes drop below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 14-file Node.js ESM workspaces across 3 affordable OpenRouter endpoints (n=90 two-stage episodes). Barrel hopping is bounded to 2 static relative re-export hops; dynamic workspace package-map resolution or >2-hop monorepo facades require tsconfig/package exports resolution."
+}

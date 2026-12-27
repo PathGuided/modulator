@@ -1,0 +1,46 @@
+{
+  "id": "panel",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Cache revalidation",
+  "mechanism": "For a resumed whole-file read verified equal to a small HEAD blob and different from disk, qualify its text or replace it with the same label in a model-visible copy only.",
+  "trigger": "First request after resume. Look at up to eight ordinary whole reads, only simple root paths with exact tracked content, single text with optional harness footer and file at most 8192 bytes. Abstain on ambiguity.",
+  "hypothesis": "Removing an outdated template should avert first-write losses better than marking it stale. History removal may lose requested rollbacks or require more calls.",
+  "arms": {
+    "stock": "Unmodified history.",
+    "names": "One historical message giving the changed path from resume-boundary.",
+    "tag": "Label obsolete read at the tool result, retaining text."
+  },
+  "primary": [
+    "stock",
+    "tag"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "routes-scalar",
+    "routes-key",
+    "routes-restore",
+    "routes-supersede",
+    "themes-scalar",
+    "themes-key",
+    "themes-restore",
+    "themes-supersede"
+  ],
+  "seed": 165853,
+  "repeats": 1,
+  "budgetUsd": 1,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. One fixed reading turn, no resumed turn or time limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "New two-file upgrades with five-file context. Active harness 0824309f. Same one-turn pause and constrained shell. Scripted passing reviewer. Both models stock FP, both interventions PP with rereads on press in disjoint pilot. Drop withdrawal as tied and remove no history. Compare with the path marker from dd41a88a. Restore jobs refer to prior value without spelling it out.",
+  "outcome": "P for exact tree, reviewed finish and smoke after final mutation. F otherwise. I unusable, C length. Record matches, fresh read result visible turn (0 absent), field state before and after each mutation, cost, tokens and duration. Grade service and client independently of smoke. Audit includes path. Gains count only FP. For jobs ending scalar or key, a local loss is any transition away from current. The two other suffixes require old and third respectively.",
+  "decision": "Per model advance tag to replication only if criteria pass, every planned job is PF with one stale match and every names marker delivered, no new local losses vs stock, >=2 preservation gains across distinct schemas where stock ended old, tag saw a fresh read before or on its first service mutation and never lost the local field, plus strictly more passes than names without losing any names pass. Retire on no net gain vs stock on a complete clean route. Otherwise hold. Measure cost, turns and time relative to both controls.",
+  "limits": "Two related synthetic deployment families with an injected concurrent edit. Calibration required only one modified file. Both files must change here. A saved text match does not certify authorship or protect against races. No pooling across models or pilot.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  }
+}
