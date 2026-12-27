@@ -1,0 +1,26 @@
+{
+  "id": "handoff",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Approximate matching and information retrieval",
+  "mechanism": "Capture the nearby directory when the harness itself returns File not found on a failed read. Rank up to 100 existing observed names by edit distance to the first unresolved component. Deliver six labels through the existing missing-path rule.",
+  "trigger": "Active headless build with Pi file tools, exact missing-read error and a path inside the checkout. Keep directory listing cap and reminder budgets unchanged.",
+  "hypothesis": "A useful nearby entry will reach the next provider request more often than with error recognition alone. Distant renames can displace a correct alphabetic hit. Targets beyond the listing cap remain absent.",
+  "arms": {
+    "stock": "Shipped active harness, observer and rule. Needed to verify the original delivery gap.",
+    "signal": "Recognize exact missing-read error. Keep shipped alphabetical selection up to twenty names.",
+    "alphabetical": "Recognize the error and show six names around the insertion point of the first missing component.",
+    "distance": "Recognize the error and show six observed names with lowest Levenshtein distance on the first 128 code units of the component. Stable ties."
+  },
+  "primary": ["signal","distance"],
+  "tasks": ["swapped","suffix","parent","split","near","command","initial","punctuation","middle","alternate","plural","integration","stale","truncated","nested","known","beyond","dotted"],
+  "models": ["offline/deterministic"],
+  "seed": 71234,
+  "repeats": 1,
+  "settings": "Zero provider calls. Isolated active runSession workers on Node 24.9 and Pi 1.10. One missing read, then observe the next scripted turn. No time limit. Verify error and directory evidence against the pinned snapshot. Use no generated source execution.",
+  "budgetUsd": 0,
+  "source": "Project names from git ls-tree at 3aadd232. Materialize immediate siblings only, synthetic empty directories and placeholder modules. Exclude both calibration misses and the pilot. Stock calibration 0/2, error recognition 1/2, six alphabetical and six distance 2/2. Three substitutions rejected and missing target detected.",
+  "outcome": "P for the exact intended filename or first missing directory component with trailing slash in the actual reminder on turn two. F if absent. Count ranks, top-one hits, total message bytes, gains and losses. Unexpected contents, invented names, incorrect listing or changed tool error abort the run. Do not use the path_found detector as a label.",
+  "decision": "Advance distance only to a model navigation study with at least two net gains, zero losses and fewer total reminder bytes than signal, at least as many passes as alphabetical and strictly more top-one hits. Retire on net quality loss to signal. Hold otherwise. Report stock and every reversal separately.",
+  "limits": "Deliberate missing reads using one project layout. Size skew toward test. The experiment does not establish incidence, whether the model picks a useful entry, or correctness of a resulting patch. Includes one case outside the 100 entry cap."
+}

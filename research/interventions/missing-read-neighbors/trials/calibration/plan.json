@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Approximate matching and information retrieval",
+  "mechanism": "Rank six names by Levenshtein distance after recognizing the exact missing read error in the Pi observer.",
+  "hypothesis": "An existing module can be inspected without a separate directory listing. A close sibling can mislead a builder.",
+  "trigger": "Failed read in the active harness following a stale module reference.",
+  "arms": {
+    "signal": "Match the harness missing read error. Use shipped listing order.",
+    "distance": "Same recognition with six lowest edit distances to the missing component."
+  },
+  "primary": ["signal","distance"],
+  "tasks": ["receipt","throttle"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 415123,
+  "settings": "OpenRouter. DeepSeek low via pareto-inference/fp8 (Pareto Inference), Mistral low via mistral/contributor (Mistral). No fallbacks. Temperature 0, 4096 tokens for one next inspection, Pi read and harness Bash declarations, no time cap. Serial dispatch. Abort on unexpected billing, provider, model or infrastructure error.",
+  "budgetUsd": 0.15,
+  "source": "Two fresh generated multi-file workspaces, one small and one dense. Active observer replay following the initial read with scripted prefix. Reject sibling, stale name, wrong line, discovery and compound command. Defer stock and alphabetical comparator until scoring.",
+  "outcome": "P for first tool call reading the first line of the intended file via Pi read or literal single-file cat. F for another path, range or other Bash request including search. I for invalid or absent action. C for cutoff. Count wrong existing siblings. No model command execution.",
+  "decision": "Calibration only. Hold each route. Qualify for a new screen with one signal pass, one signal miss, at least one distance pass, zero distance sibling errors, no invalid action or cutoff.",
+  "limits": "Measures direct action after a deliberate error. Another Bash command may be productive. No claim of task acceptance or cost savings."
+}
