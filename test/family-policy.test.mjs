@@ -1,8 +1,11 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createPiAdapter, createPiHookController } from '../src/adapters/pi/index.mjs';
 import { modelFamily } from '../src/config/model-family.mjs';
 import {
   DEFAULT_FAMILY_POLICIES,
@@ -128,7 +131,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(mistralCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Mistral\): build:max=low \(family:Mistral\)/);
+  assert.match(stdout, /Model family policy \(Mistral\): stuck-repair-tabu-ledger \(family:Mistral\), build:max=low \(family:Mistral\)/);
 
   stdout = '';
   stderr = '';
@@ -138,6 +141,78 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   });
   assert.equal(qwenCode, 0, stderr);
   assert.match(stdout, /Model family policy \(Qwen\): none/);
+});
+
+test('stuck-repair-tabu-ledger activates automatically for Mistral and DeepSeek on oscillation/stuck cycles and respects opt-outs', async (t) => {
+  assert.ok(DEFAULT_FAMILY_POLICIES.some((p) => p.id === 'stuck-repair-tabu-ledger'));
+  assert.equal(resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano', { env: {} }).settings.stuck_repair_tabu_ledger, true);
+  assert.equal(resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', { env: {} }).settings.stuck_repair_tabu_ledger, true);
+  assert.equal(resolveFamilyPolicy('openrouter-meta/meta/muse-ember-1.1', { env: {} }).settings.stuck_repair_tabu_ledger, undefined);
+
+  const runOscillation = async (model) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'tabu-policy-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    writeFileSync(join(cwd, 'app.mjs'), 'export const x = 1;\n');
+    execFileSync('git', ['init', '-q'], { cwd });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd });
+    execFileSync('git', ['add', '.'], { cwd });
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd });
+
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ mode: 'active', cwd, scratchDir: join(cwd, '.scratch') });
+    const engine = createEngine({ packs: [], registry, capabilities: adapter.getCapabilities() });
+    const steers = [];
+    const controller = createPiHookController({
+      engine,
+      adapter,
+      cwd,
+      role: 'build',
+      onUserSteer: (content) => steers.push(content),
+    });
+    await controller.onSessionStart({ model });
+    await controller.onBeforeAgentStart({});
+
+    controller.onTurnStart({ turnIndex: 1 });
+    await controller.onToolCall({ toolCallId: 'c1', toolName: 'bash', input: { command: 'node --test' } });
+    await controller.onToolResult({
+      toolCallId: 'c1', toolName: 'bash', input: { command: 'node --test' }, isError: true,
+      details: { exitCode: 1 },
+      content: [{ type: 'text', text: '✔ case B (1ms)\n✖ case A (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n' }],
+    });
+    controller.onTurnEnd();
+    assert.equal(steers.length, 0, 'must never fire on first failed run');
+
+    controller.onTurnStart({ turnIndex: 2 });
+    await controller.onToolCall({ toolCallId: 'c2', toolName: 'edit', input: { path: 'app.mjs', oldText: '1', newText: '2' } });
+    await controller.onToolResult({ toolCallId: 'c2', toolName: 'edit', input: { path: 'app.mjs', oldText: '1', newText: '2' }, isError: false, content: [{ type: 'text', text: 'ok' }] });
+    await controller.onToolCall({ toolCallId: 'c3', toolName: 'bash', input: { command: 'node --test' } });
+    await controller.onToolResult({
+      toolCallId: 'c3', toolName: 'bash', input: { command: 'node --test' }, isError: true,
+      details: { exitCode: 1 },
+      content: [{ type: 'text', text: '✔ case A (1ms)\n✖ case B (2ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n' }],
+    });
+    controller.onTurnEnd();
+    return steers;
+  };
+
+  const mistralSteers = await runOscillation('openrouter-mistral-contributor/mistralai/mistral-5-nano');
+  assert.equal(mistralSteers.length, 1);
+  assert.match(mistralSteers[0], /Stuck-repair tabu ledger/);
+  assert.match(mistralSteers[0], /REGRESSED: case B/);
+
+  const emberSteers = await runOscillation('openrouter-meta/meta/muse-ember-1.1');
+  assert.equal(emberSteers.length, 0);
+
+  const prevOff = process.env.MODULATOR_TABU_LEDGER;
+  try {
+    process.env.MODULATOR_TABU_LEDGER = '0';
+    const disabledSteers = await runOscillation('openrouter-mistral-contributor/mistralai/mistral-5-nano');
+    assert.equal(disabledSteers.length, 0);
+  } finally {
+    if (prevOff === undefined) delete process.env.MODULATOR_TABU_LEDGER;
+    else process.env.MODULATOR_TABU_LEDGER = prevOff;
+  }
 });
 
 test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Meta while preserving overrides and opt-outs', () => {
