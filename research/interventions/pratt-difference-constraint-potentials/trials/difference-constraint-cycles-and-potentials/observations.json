@@ -1,0 +1,1716 @@
+{
+  "planHash": "8971e9bc42428787db7eeed6fa889a11156ad32fd89f15044f5be82f26dc3e56",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11568,
+      "usd": 0.000237038,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000237038,
+        "input": 446,
+        "output": 1576,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 9527,
+      "usd": 0.00020954,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00020954,
+        "input": 407,
+        "output": 1390,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 10347,
+      "usd": 0.000286177,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000286177,
+        "input": 1296,
+        "output": 1714,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18552,
+      "usd": 0.0004023485,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004023485,
+        "input": 348,
+        "output": 2777,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7201,
+      "usd": 0.0002886095,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002886095,
+        "input": 1225,
+        "output": 1749,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 6658,
+      "usd": 0.0001985435,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001985435,
+        "input": 426,
+        "output": 1307,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 7621,
+      "usd": 0.0002499735,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002499735,
+        "input": 370,
+        "output": 1687,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 7260,
+      "usd": 0.0002489085,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002489085,
+        "input": 1303,
+        "output": 1447,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 15928,
+      "usd": 0.0001785175,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001785175,
+        "input": 464,
+        "output": 1155,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8012,
+      "usd": 0.000230584,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000230584,
+        "input": 374,
+        "output": 1548,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 6621,
+      "usd": 0.0002121415,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002121415,
+        "input": 389,
+        "output": 1413,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5227,
+      "usd": 0.0001975955,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001975955,
+        "input": 1266,
+        "output": 1091,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 8217,
+      "usd": 0.0003113615,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003113615,
+        "input": 1297,
+        "output": 1893,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 5512,
+      "usd": 0.0002050425,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002050425,
+        "input": 419,
+        "output": 1355,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 7214,
+      "usd": 0.000160754,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000160754,
+        "input": 386,
+        "output": 1048,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 12422,
+      "usd": 0.000376067,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000376067,
+        "input": 412,
+        "output": 2574,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 8027,
+      "usd": 0.0001673885,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001673885,
+        "input": 419,
+        "output": 1087,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 5417,
+      "usd": 0.000149751,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000149751,
+        "input": 457,
+        "output": 952,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 8689,
+      "usd": 0.000288881,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000288881,
+        "input": 458,
+        "output": 1942,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 11620,
+      "usd": 0.000345928,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000345928,
+        "input": 1269,
+        "output": 2146,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 6113,
+      "usd": 0.0002011755,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002011755,
+        "input": 445,
+        "output": 1321,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 3626,
+      "usd": 0.0001481765,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001481765,
+        "input": 408,
+        "output": 953,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8583,
+      "usd": 0.0002325425,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002325425,
+        "input": 1285,
+        "output": 1335,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5101,
+      "usd": 0.000222717,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000222717,
+        "input": 1209,
+        "output": 1284,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 4728,
+      "usd": 0.0001827395,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001827395,
+        "input": 1251,
+        "output": 989,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 6473,
+      "usd": 0.000250351,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000250351,
+        "input": 1284,
+        "output": 1462,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 19051,
+      "usd": 0.0006219445,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006219445,
+        "input": 392,
+        "output": 4329,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 6921,
+      "usd": 0.000201634,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000201634,
+        "input": 430,
+        "output": 1328,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 15080,
+      "usd": 0.0004202875,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004202875,
+        "input": 427,
+        "output": 2885,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "false_infeasible_on_valid_cycle",
+      "elapsedMs": 4170,
+      "usd": 0.000162236,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000162236,
+        "input": 332,
+        "output": 1072,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 12415,
+      "usd": 0.0005043663,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005043663,
+        "input": 383,
+        "output": 2201,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 11207,
+      "usd": 0.0004774653,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004774653,
+        "input": 405,
+        "output": 2073,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "missed_contradictory_negative_cycle",
+      "elapsedMs": 16333,
+      "usd": 0.0005933592,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005933592,
+        "input": 376,
+        "output": 2608,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 8455,
+      "usd": 0.0004208634,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004208634,
+        "input": 1234,
+        "output": 1608,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "missed_contradictory_negative_cycle",
+      "elapsedMs": 10610,
+      "usd": 0.0004678029,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004678029,
+        "input": 417,
+        "output": 2026,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 10530,
+      "usd": 0.0003897351,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003897351,
+        "input": 455,
+        "output": 1661,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7942,
+      "usd": 0.0004077423,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004077423,
+        "input": 1215,
+        "output": 1553,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9954,
+      "usd": 0.000487512,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000487512,
+        "input": 1292,
+        "output": 1897,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6826,
+      "usd": 0.0003725514,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003725514,
+        "input": 1294,
+        "output": 1373,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 10137,
+      "usd": 0.0004616541,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004616541,
+        "input": 413,
+        "output": 1999,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7645,
+      "usd": 0.0003586617,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003586617,
+        "input": 397,
+        "output": 1534,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6685,
+      "usd": 0.0002760372,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002760372,
+        "input": 368,
+        "output": 1165,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 11734,
+      "usd": 0.000506727,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000506727,
+        "input": 422,
+        "output": 2202,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9776,
+      "usd": 0.0003978603,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003978603,
+        "input": 407,
+        "output": 1710,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 26641,
+      "usd": 0.0004374432,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004374432,
+        "input": 452,
+        "output": 1879,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6836,
+      "usd": 0.0003657438,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003657438,
+        "input": 1310,
+        "output": 1338,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 11731,
+      "usd": 0.0005040918,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005040918,
+        "input": 378,
+        "output": 2201,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 6774,
+      "usd": 0.0003808413,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003808413,
+        "input": 1265,
+        "output": 1418,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "constraint-feasibility-advice",
+      "mark": "C",
+      "failureKind": "cutoff",
+      "elapsedMs": 146852,
+      "usd": 0.0070510266,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0070510266,
+        "input": 434,
+        "output": 32000,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8380,
+      "usd": 0.0003278628,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003278628,
+        "input": 436,
+        "output": 1384,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 7007,
+      "usd": 0.0002758725,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002758725,
+        "input": 357,
+        "output": 1167,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9891,
+      "usd": 0.0003896802,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003896802,
+        "input": 318,
+        "output": 1695,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 17952,
+      "usd": 0.0008877879,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008877879,
+        "input": 1275,
+        "output": 3724,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13114,
+      "usd": 0.0005508117,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005508117,
+        "input": 1313,
+        "output": 2180,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "missed_contradictory_negative_cycle",
+      "elapsedMs": 47110,
+      "usd": 0.0009762867,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009762867,
+        "input": 395,
+        "output": 4347,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 16755,
+      "usd": 0.0007224291,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007224291,
+        "input": 443,
+        "output": 3179,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "direct",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 4685,
+      "usd": 0.0002266821,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002266821,
+        "input": 337,
+        "output": 948,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 9987,
+      "usd": 0.0005384592,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005384592,
+        "input": 1280,
+        "output": 2132,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 5208,
+      "usd": 0.0002395836,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002395836,
+        "input": 416,
+        "output": 987,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 8839,
+      "usd": 0.0004623129,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004623129,
+        "input": 1301,
+        "output": 1780,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 30667,
+      "usd": 0.001209252,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001209252,
+        "input": 1286,
+        "output": 9627,
+        "reasoningTokens": 8598
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 40093,
+      "usd": 0.00152352,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00152352,
+        "input": 400,
+        "output": 12556,
+        "reasoningTokens": 11540
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 27650,
+      "usd": 0.001074972,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001074972,
+        "input": 446,
+        "output": 8802,
+        "reasoningTokens": 7800
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 35667,
+      "usd": 0.001346028,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001346028,
+        "input": 414,
+        "output": 11072,
+        "reasoningTokens": 10280
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 24090,
+      "usd": 0.000916182,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000916182,
+        "input": 371,
+        "output": 7505,
+        "reasoningTokens": 6484
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 21738,
+      "usd": 0.000838872,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000838872,
+        "input": 356,
+        "output": 6866,
+        "reasoningTokens": 6002
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 41502,
+      "usd": 0.001447116,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001447116,
+        "input": 1278,
+        "output": 11612,
+        "reasoningTokens": 10628
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14311,
+      "usd": 0.000609576,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000609576,
+        "input": 1228,
+        "output": 4650,
+        "reasoningTokens": 3652
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 29681,
+      "usd": 0.000857952,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000857952,
+        "input": 1276,
+        "output": 6703,
+        "reasoningTokens": 5764
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mvcc-commit-timestamp-staleness-assigner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 32289,
+      "usd": 0.001234428,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001234428,
+        "input": 454,
+        "output": 10128,
+        "reasoningTokens": 9427
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "airline-turnaround-duty-leg-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 20029,
+      "usd": 0.000798612,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000798612,
+        "input": 406,
+        "output": 6513,
+        "reasoningTokens": 5690
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 45043,
+      "usd": 0.0016152,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0016152,
+        "input": 440,
+        "output": 13306,
+        "reasoningTokens": 12085
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19698,
+      "usd": 0.000776028,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000776028,
+        "input": 1214,
+        "output": 6042,
+        "reasoningTokens": 5149
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 13378,
+      "usd": 0.000513204,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000513204,
+        "input": 382,
+        "output": 4143,
+        "reasoningTokens": 3439
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "runtime_or_api_error",
+      "elapsedMs": 37260,
+      "usd": 0.001457058,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001457058,
+        "input": 1269,
+        "output": 11698,
+        "reasoningTokens": 10595
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "coldchain-curing-and-dwell-planner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 59549,
+      "usd": 0.002244804,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002244804,
+        "input": 342,
+        "output": 18587,
+        "reasoningTokens": 17843
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 57429,
+      "usd": 0.002255688,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002255688,
+        "input": 444,
+        "output": 18642,
+        "reasoningTokens": 17789
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 23773,
+      "usd": 0.00085407,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00085407,
+        "input": 315,
+        "output": 7007,
+        "reasoningTokens": 6196
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 42452,
+      "usd": 0.001520148,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001520148,
+        "input": 374,
+        "output": 12537,
+        "reasoningTokens": 11572
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "ui-anchor-flexbox-strip-layout",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 25041,
+      "usd": 0.000949872,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000949872,
+        "input": 396,
+        "output": 7777,
+        "reasoningTokens": 6762
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 22714,
+      "usd": 0.000941766,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000941766,
+        "input": 1243,
+        "output": 7413,
+        "reasoningTokens": 6303
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 19010,
+      "usd": 0.000644814,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000644814,
+        "input": 1187,
+        "output": 4958,
+        "reasoningTokens": 3878
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "pert-bidirectional-lag-scheduler",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 29208,
+      "usd": 0.001102248,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001102248,
+        "input": 404,
+        "output": 9044,
+        "reasoningTokens": 8278
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 18401,
+      "usd": 0.000705492,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000705492,
+        "input": 1246,
+        "output": 5443,
+        "reasoningTokens": 4317
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "av-multitrack-lipsync-drift-solver",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 34927,
+      "usd": 0.001314342,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001314342,
+        "input": 411,
+        "output": 10809,
+        "reasoningTokens": 9484
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 14484,
+      "usd": 0.000544314,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000544314,
+        "input": 437,
+        "output": 4383,
+        "reasoningTokens": 3621
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "vlsi-useful-clock-skew-verifier",
+      "arm": "pratt-supersource-bellman-potentials",
+      "mark": "F",
+      "failureKind": "inequality_or_optimum_violation",
+      "elapsedMs": 15114,
+      "usd": 0.000638544,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000638544,
+        "input": 1272,
+        "output": 4876,
+        "reasoningTokens": 3709
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "distributed-sensor-clock-offset-reconciler",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 27949,
+      "usd": 0.00118431,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00118431,
+        "input": 355,
+        "output": 9745,
+        "reasoningTokens": 8794
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "fx-log-arbitrage-cycle-detector",
+      "arm": "direct",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 31323,
+      "usd": 0.001215234,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001215234,
+        "input": 397,
+        "output": 9988,
+        "reasoningTokens": 9175
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-multidose-protocol-planner",
+      "arm": "constraint-feasibility-advice",
+      "mark": "P",
+      "failureKind": null,
+      "elapsedMs": 27035,
+      "usd": 0.001092828,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001092828,
+        "input": 414,
+        "output": 8962,
+        "reasoningTokens": 7819
+      }
+    }
+  ]
+}

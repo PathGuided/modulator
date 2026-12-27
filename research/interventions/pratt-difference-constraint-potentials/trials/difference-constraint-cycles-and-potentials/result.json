@@ -1,0 +1,253 @@
+{
+  "planHash": "8971e9bc42428787db7eeed6fa889a11156ad32fd89f15044f5be82f26dc3e56",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFFFFFFPF",
+      "usd": 0.0025579455,
+      "elapsedMs": 89756
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "constraint-feasibility-advice",
+      "marks": "FPPFFFFFFF",
+      "usd": 0.002464079,
+      "elapsedMs": 96973
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "pratt-supersource-bellman-potentials",
+      "marks": "FPPFPFPPPF",
+      "usd": 0.0025669300000000003,
+      "elapsedMs": 74757
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPPFPPFFFP",
+      "usd": 0.004414509,
+      "elapsedMs": 126714
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "constraint-feasibility-advice",
+      "marks": "PPPCPPFFFF",
+      "usd": 0.0111701187,
+      "elapsedMs": 264618
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "pratt-supersource-bellman-potentials",
+      "marks": "PPPPPPPPFP",
+      "usd": 0.0048746259,
+      "elapsedMs": 96679
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.012359717999999999,
+      "elapsedMs": 327922
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "constraint-feasibility-advice",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.011779158,
+      "elapsedMs": 305225
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "pratt-supersource-bellman-potentials",
+      "marks": "FPFFPPPPPP",
+      "usd": 0.009287598,
+      "elapsedMs": 248358
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 2,
+        "usd": 0.0025579455,
+        "perPass": 0.00127897275,
+        "meanElapsedMs": 8975.6,
+        "falseInfeasibleOnValidCycles": 3,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 2,
+        "runtimeOrApiErrors": 3,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3914,
+        "outputTokens": 17231,
+        "reasoningTokens": 0
+      },
+      "constraint-feasibility-advice": {
+        "passes": 2,
+        "usd": 0.002464079,
+        "perPass": 0.0012320395,
+        "meanElapsedMs": 9697.3,
+        "falseInfeasibleOnValidCycles": 5,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 3,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4295,
+        "outputTokens": 16468,
+        "reasoningTokens": 0
+      },
+      "pratt-supersource-bellman-potentials": {
+        "passes": 6,
+        "usd": 0.0025669300000000003,
+        "perPass": 0.0004278216666666667,
+        "meanElapsedMs": 7475.7,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 4,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12685,
+        "outputTokens": 15110,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 4,
+        "costRatioVsDirect": 0.3345041297139964,
+        "costRatioVsAdvice": 0.34724671300446674,
+        "extraUsdPerAttempt": 8.984500000000246e-7,
+        "extraMeanMs": -1499.9000000000005
+      },
+      "decision": "advance",
+      "finding": "Difference-constraint potential passes out of 10 were 2 (direct), 2 (constraint-feasibility-advice), and 6 (pratt-supersource-bellman-potentials), with net valid gains +4 vs direct and +4 vs advice (0.33x cost/pass vs direct).",
+      "next": "Inject the Pratt difference-constraint canonicalization (x[v] - x[u] <= w -> u -> v), universal super-source negative-cycle check, and forward/reversed anchored potential solver on coupled relative-timing, layout, clock-skew, and arbitrage tasks."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 5,
+        "usd": 0.004414509,
+        "perPass": 0.0008829017999999999,
+        "meanElapsedMs": 12671.4,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 1,
+        "inequalityOrOptimumViolations": 3,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3810,
+        "outputTokens": 19150,
+        "reasoningTokens": 0
+      },
+      "constraint-feasibility-advice": {
+        "passes": 5,
+        "usd": 0.0111701187,
+        "perPass": 0.00223402374,
+        "meanElapsedMs": 26461.8,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 2,
+        "inequalityOrOptimumViolations": 1,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 1,
+        "invalid": 0,
+        "inputTokens": 4199,
+        "outputTokens": 49816,
+        "reasoningTokens": 0
+      },
+      "pratt-supersource-bellman-potentials": {
+        "passes": 9,
+        "usd": 0.0048746259,
+        "perPass": 0.0005416251,
+        "meanElapsedMs": 9667.9,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 1,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12779,
+        "outputTokens": 19003,
+        "reasoningTokens": 0,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "validNetGainsVsDirect": 4,
+        "validGainsVsAdvice": 3,
+        "lossesVsAdvice": 0,
+        "validNetGainsVsAdvice": 3,
+        "costRatioVsDirect": 0.6134601832276252,
+        "costRatioVsAdvice": 0.24244375308205096,
+        "extraUsdPerAttempt": 0.00004601169000000007,
+        "extraMeanMs": -3003.5
+      },
+      "decision": "advance",
+      "finding": "Difference-constraint potential passes out of 10 were 5 (direct), 5 (constraint-feasibility-advice), and 9 (pratt-supersource-bellman-potentials), with net valid gains +4 vs direct and +3 vs advice (0.61x cost/pass vs direct).",
+      "next": "Inject the Pratt difference-constraint canonicalization (x[v] - x[u] <= w -> u -> v), universal super-source negative-cycle check, and forward/reversed anchored potential solver on coupled relative-timing, layout, clock-skew, and arbitrage tasks."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 10,
+        "usd": 0.012359718,
+        "perPass": 0.0012359718,
+        "meanElapsedMs": 32792.2,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 0,
+        "runtimeOrApiErrors": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 3779,
+        "outputTokens": 101675,
+        "reasoningTokens": 93060
+      },
+      "constraint-feasibility-advice": {
+        "passes": 9,
+        "usd": 0.011779158,
+        "perPass": 0.0013087953333333333,
+        "meanElapsedMs": 30522.5,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 0,
+        "runtimeOrApiErrors": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 4179,
+        "outputTokens": 96697,
+        "reasoningTokens": 87020
+      },
+      "pratt-supersource-bellman-potentials": {
+        "passes": 7,
+        "usd": 0.009287598,
+        "perPass": 0.0013267997142857142,
+        "meanElapsedMs": 24835.8,
+        "falseInfeasibleOnValidCycles": 0,
+        "missedContradictoryNegativeCycles": 0,
+        "inequalityOrOptimumViolations": 1,
+        "runtimeOrApiErrors": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 12499,
+        "outputTokens": 73022,
+        "reasoningTokens": 62593,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 3,
+        "validNetGainsVsDirect": -3,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 3,
+        "validNetGainsVsAdvice": -2,
+        "costRatioVsDirect": 1.07348704419123,
+        "costRatioVsAdvice": 1.0137564525895169,
+        "extraUsdPerAttempt": -0.0003072120000000001,
+        "extraMeanMs": -7956.399999999998
+      },
+      "decision": "retire",
+      "finding": "Difference-constraint potential passes out of 10 were 10 (direct), 9 (constraint-feasibility-advice), and 7 (pratt-supersource-bellman-potentials), with net valid gains -3 vs direct and -2 vs advice (1.07x cost/pass vs direct).",
+      "next": "Do not apply pratt-supersource-bellman-potentials guidance on this route."
+    }
+  },
+  "finding": "Across 30 coupled difference-constraint evaluations, Pratt super-source Bellman-Ford potentials scored 22/30 vs 17/30 on direct and 16/30 on constraint-feasibility-advice.",
+  "next": "Apply Pratt canonicalization and universal super-source Bellman-Ford relaxation on unimodular difference-constraint systems (x[v] - x[u] <= w); route non-difference linear inequalities (a*x[v] + b*x[u] <= w with coeff != +-1) to TVPI or LP Simplex solvers."
+}
