@@ -119,7 +119,7 @@ const show = (value) => value === null || value === undefined || value.length ==
 function effectiveSettings(root, adapterId, env) {
   const checkout = checkoutRoot(root);
   const cwd = adapterId === 'pi' ? root : checkout;
-  const { mode, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =
+  const { mode, notices, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =
     resolveSessionConfig({ adapterId, cwd, checkout, env });
   const project = loadRepoConfig(cwd).config ?? {};
   const namedStacks = [...(project.stacks ?? []), ...(stacks ?? []), ...(project.extra_stacks ?? [])];
@@ -130,6 +130,7 @@ function effectiveSettings(root, adapterId, env) {
     path, warnings, notes,
     settings: {
       mode: entry(mode, sources.mode),
+      notices: entry(notices, sources.notices),
       opinions: entry(opinions, sources.opinions),
       review_model: entry(models.review, sources.models.review),
       second_look_model: entry(models.secondLook, sources.models.secondLook),

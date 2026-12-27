@@ -210,6 +210,7 @@ All settings are optional:
 | Setting | Meaning | Read by |
 | --- | --- | --- |
 | `mode` | `active`, `silent` or `off` | Every harness |
+| `notices` | `off` hides the lines in the chat about what Modulator does. The default is `on`. | Every harness that shows them |
 | `opinions` | [Style preferences](../packs/opinion/README.md) for builds | Every harness |
 | `disabled_rules` | IDs of rules and [built-in guards](#built-in-guards) to turn off. They add to the project's list. | Every harness |
 | `review_model` | Another model for the review of a build | Pi, `dsh`, Claude Code, Codex |
@@ -347,6 +348,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `MODULATOR_STATE_DIR` | `--state-dir` *(CLI)* | `$XDG_STATE_HOME/modulator` or `~/.local/state/modulator` *(falls back to existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, `records/`, and `scratch/`. |
 | `MODULATOR_WITNESS` | `--modulator-witness <model[,model]>` | `witness_models` in [your own config](#your-own-config), otherwise off | Let one or two other models, each `provider/model[:thinking]` or `self[:thinking]` for the build's own model, test a finished `build` and report only failures that Modulator reproduced. See [the guide for each harness](#witness-check-in-pi). `modulator-harness` reads the shared variable or `--witness`, not your own config. [`modulator witness`](#standalone-witness-check-modulator-witness) reads the shared variable and your own config, and does not accept `self`. |
 | `MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
+| `MODULATOR_NOTICES` | *(env only)* | `notices` in [your own config](#your-own-config) | `off` hides the lines in the chat about what Modulator does. The checks stay on. |
 | `MODULATOR_OPINIONS` | *(env only)* | `opinions` in [your own config](#your-own-config) | Turn on comma-separated [style preferences](../packs/opinion/README.md). An empty value turns them off. |
 | `MODULATOR_USER_CONFIG` | *(env only)* | [depends on the system](#your-own-config) | Use another file for your own config. An empty value uses none. |
 | `MODULATOR_FAMILY_POLICY` | *(env only)* | `on` | Set to `off` to disable automatic per-family runtime policies and per-workload reasoning bounds (inspect active policies with `modulator explain --model <provider/model>`). |
