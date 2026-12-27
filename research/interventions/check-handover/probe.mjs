@@ -80,12 +80,13 @@ export async function pair(id, prepare) {
         return reply(text(''));
       } });
     assert.equal(first.outcome, 'cancelled', first.reason);
+    assert(!/auth failed/i.test(readFileSync(join(root, 'before/events.jsonl'), 'utf8')));
     const raw = JSON.parse(readFileSync(join(root, 'before/session.json')));
     const pass = raw.events.find(e => e.type === 'tool_result' && e.command === command);
     assert.equal(pass?.observations.facts?.ts_typecheck_verified, true);
     assert.equal(pass.exit_code, 0);
     assert.equal(raw.messages.at(-1).toolCallId, 'status');
-    let initial;
+    let initial, promptChanged = false;
     const measure = async (data, name) => {
       const saved = parseSession(data, ['bash']);
       tap = null;
@@ -98,8 +99,14 @@ export async function pair(id, prepare) {
         } },
         complete: async ctx => {
           if (replies++ === 0) {
-            if (initial) assert.deepEqual(ctx.messages, initial);
-            else initial = structuredClone(ctx.messages);
+            const visible = {
+              prompt: ctx.systemPrompt.replace(join(root, name, 'transcript.json'), '<transcript>'),
+              messages: ctx.messages,
+            };
+            if (initial) {
+              assert.deepEqual(visible.messages, initial.messages);
+              promptChanged = visible.prompt !== initial.prompt;
+            } else initial = structuredClone(visible);
             return reply(text('Updated the declaration. Typecheck passed before the pause.'));
           }
           stop.abort();
@@ -109,6 +116,7 @@ export async function pair(id, prepare) {
       assert(!/auth failed/i.test(events));
       assert(tap);
       const refused = result.outcome !== 'finished';
+      assert.notEqual(result.outcome, 'error', result.reason);
       if (refused) {
         assert.match(events, /TypeScript source or tsconfig files changed since the last passing typecheck/);
         assert.equal(reviewed, false);
@@ -118,6 +126,7 @@ export async function pair(id, prepare) {
         assert([1, 2].includes(check.status), check.stderr);
         assert.match(check.stdout, /error TS\d+/);
       }
+      if (promptChanged) console.error(id, "changed system prompt");
       return { refused, broken: check.status !== 0, cues: tap };
     };
     const clean = await measure(structuredClone(raw), 'control');
