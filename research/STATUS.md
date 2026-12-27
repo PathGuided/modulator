@@ -19,7 +19,7 @@
 | Retired (negative results) | 17 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **385** | 44 offline · 180 decision · 130 build · 0 holdout · 31 notes |
+| **Total logged trials** | **386** | 45 offline · 180 decision · 130 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$51.16** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (101)
@@ -152,7 +152,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [poincare-edit-churn-breaker](interventions/poincare-edit-churn-breaker/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 90 multi-turn debugging sessions on 16–19-file ESM workspaces ($0.0560 total spend), triggering the $0-LLM edit/lookup subspace-stall detector… |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | [stamp-review-interface-brief](interventions/stamp-review-interface-brief/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | STAMP scored 28/30 versus 27/30 for stock and 30/30 for prose under a grader that could credit the SVG path alone. |
-| [witness-textual-entailment-guard](interventions/witness-textual-entailment-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 90 sessions, the gated arm passed 27/30 tasks (12/12 valid controls, 15/18 defective or mixed), compared with 23/30 for stock and 25/30 for sk… |
+| [witness-textual-entailment-guard](interventions/witness-textual-entailment-guard/README.md) | build | 2 (0/1/1) | DeepSeek V4.1: hold; deterministic: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 90 sessions, the gated arm passed 27/30 tasks (12/12 valid controls, 15/18 defective or mixed), compared with 23/30 for stock and 25/30 for sk… |
 | [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |
 | [cascade-collapse](interventions/cascade-collapse/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Neither arm produced a passing TypeScript repair in three attempts. |
 | [cegis](interventions/cegis/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold | 2026-12-26 | Both models passed the dispatcher on the second counterexample turn and on the first generic turn. |

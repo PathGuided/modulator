@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   buildAmbiguityPrompt,
   cmdCheckSpec,
+  extractRepositoryContracts,
   formatSettledReadingsSection,
   parseAmbiguityList,
   prependSettledReadings,
@@ -243,4 +244,51 @@ console.log(JSON.stringify({
     cmdCheckSpec([specPath], {}, { stdout: () => {}, stderr: () => {} }, { env: { MODULATOR_REVIEW_DEPTH: '1' } }),
     /cannot start check-spec/,
   );
+});
+
+test('extractRepositoryContracts grounds check-spec prompts in existing repository exports and conventions', async (t) => {
+  const dir = makeTempDir(t);
+  mkdirSync(join(dir, 'src', 'errors'), { recursive: true });
+  mkdirSync(join(dir, 'src', 'billing'), { recursive: true });
+  writeFileSync(join(dir, 'src', 'errors', 'domain.mjs'), [
+    '// @settled-convention: monetary amounts are stored in integer minor cents.',
+    'export class QuotaExceededError extends Error {',
+    '  constructor(accountId, limit) { super("quota"); }',
+    '}',
+  ].join('\n'));
+  writeFileSync(join(dir, 'src', 'billing', 'ledger.mjs'), [
+    'export const LEDGER_LIMITS = {',
+    '  maxRetries: 3,',
+    '  currency: "USD",',
+    '};',
+    'export function chargeAccount(accountId, amount) {',
+    '  if (amount > 1000) throw new QuotaExceededError(accountId, 1000);',
+    '  return { accountId, charged: amount, status: "ok" };',
+    '}',
+  ].join('\n'));
+  const specText = '# Billing Quota Spec\n\nReject charges that exceed the account quota and return ledger status.\n';
+  const contracts = extractRepositoryContracts(dir, specText);
+  assert.match(contracts, /\[src\/errors\/domain\.mjs\]/);
+  assert.match(contracts, /@settled-convention: monetary amounts/);
+  assert.match(contracts, /export class QuotaExceededError extends Error \[constructor\(accountId, limit\)\]/);
+  assert.match(contracts, /\[src\/billing\/ledger\.mjs\]/);
+  assert.match(contracts, /throws QuotaExceededError; returns \{accountId, charged, status\}/);
+
+  const prompt = buildAmbiguityPrompt(specText, { repositoryContracts: contracts });
+  assert.match(prompt, /<repository_contracts>/);
+  assert.match(prompt, /QuotaExceededError/);
+
+  // Passes extracted contracts through cmdCheckSpec when --cwd is supplied.
+  const specPath = join(dir, 'spec.md');
+  writeFileSync(specPath, specText);
+  let captured = '';
+  await cmdCheckSpec([specPath], { cwd: dir, model: 'openai/gpt-5' }, { stdout: () => {} }, {
+    env: {},
+    runModel: async ({ repositoryContracts }) => {
+      captured = repositoryContracts;
+      return { items: [], usage: null };
+    },
+  });
+  assert.match(captured, /QuotaExceededError/);
+  assert.equal(extractRepositoryContracts(makeTempDir(t), specText), '');
 });

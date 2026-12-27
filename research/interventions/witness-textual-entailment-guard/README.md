@@ -86,3 +86,62 @@ node research/interventions/witness-textual-entailment-guard/check.mjs
 node research/interventions/witness-textual-entailment-guard/analyze.mjs
 node research/trials/registry.mjs
 ```
+
+## Can quotation alone justify withholding a failing probe?
+
+The first trial counted filter reasons without independent labels. A builder can
+lose a genuine defect if the verifier quotes an example that also demonstrates
+a requirement, or checks an exception correctly. The same sentence can support
+two different assertions. Test that risk before spending on more repairs.
+
+At the delivery point in `src/adapters/pi/witness.mjs` used by
+`src/harness/witness.mjs`, compare stock delivery, the published gate, and
+narrow checks on example-only quotes, an exercised inline exception or a
+multi-word example literal absent from requirements and tests. All use only
+the task, probe and repository test text already available to the host.
+Keep the failing execution and source fixed. Use paired assertions on a
+two-module service with an actual public contract. Predict fewer unsupported
+demands, with a reversal when a quote omits the rule the probe actually checks.
+Check the delivery grader with a reference policy and three faulty policies
+before registration. Separately replay the quote stage against saved Pi build
+deliveries. These observations measure exposure to suppression, not the
+correctness of every probe or the outcome of a subsequent repair.
+
+### Delivery safety result
+
+**Retire both suppression policies.** In the [paired replay](trials/quote-safety/result.json),
+stock delivered all seven required checks plus five unsupported demands.
+The published gate sent two required checks (`echo` and `control`) and two
+unsupported demands (`literal` and `unsupported`).
+The narrower gate sent three required checks and one unsupported demand.
+The privacy check correctly expected redaction under an exception. Both gates
+hid it because the quote ended just before that exception. A literal can also
+be a required echo of user input even when it appears only in an example.
+These are counterexamples on one API, with no estimate of field frequency.
+
+Run `node trials/quote-safety/analyze.mjs` from this directory to execute
+the calibration, reference and mutant checks and regenerate the scores.
+
+### Saved Pi deliveries
+
+The [archive reader](trials/quote-safety/archive.mjs) takes the private M44
+evidence and task directories. It checks the initial delivery against the
+supplied spec, excluding replays. Of 28 builds on five distinct tasks, 14
+delivered a total of 29 probes. Neither of the two timed-out builds delivered
+one. No authentication errors or quotes at the display limit were found.
+
+| Source | Family | Builds | Deliveries | Quotes | Blocked at quote stage |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Stock | DeepSeek | 5 | 1 | 1 | 0 |
+| Stock | Mistral | 5 | 3 | 9 | 0 |
+| Stock | Ember | 4 | 3 | 4 | 0 |
+| Alternate witness | DeepSeek | 5 | 1 | 3 | 0 |
+| Alternate witness | Mistral | 5 | 3 | 6 | 1 |
+| Alternate witness | Ember | 4 | 3 | 6 | 0 |
+
+The sole rejection joined a parent bullet to its child. Both clauses occur
+in the spec. The intervening list marker defeated normalized substring
+matching. That is one false rejection of a citation among 29 displayed
+quotes. The archive does not independently establish whether that probe
+correctly exercised the cited condition. No example-only quotes were rejected.
+There is no evidence here for a safe live suppression trial.

@@ -47,7 +47,9 @@ No provider, model-generated commands or runtime changes are involved.
 sessions, `cat` returned a second pointer. Following that pointer with
 `cat` returned a third. The stored content matched the original at every
 step. A builder can use the absolute file path with a shell command that
-prints just the lines it needs.
+prints just the lines it needs. Each zero in `metrics.full.nested`
+means the third pointer lacked a complete finding. All twelve third
+pointers were delivered.
 
 | First retrieval | Complete findings | New pointers | Delivered bytes |
 | --- | ---: | ---: | ---: |
