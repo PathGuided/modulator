@@ -87,9 +87,14 @@ package-root imports through the package entry file. The second pick
 alone hit 5/18 with that resolution. We froze that more specific outcome
 and kept pair coverage before scoring the separate 72 fixes.
 
-Only first-parent nonmerge commits with subjects matching `^fix`
-case-insensitively and scoped JavaScript changes qualify. Sources are
-`lib/` plus Fastify's `fastify.js` or Axios's `index.js`. Candidate paths
+We count a first-parent nonmerge commit as a fix if it changes a scoped
+JavaScript source and any line of its commit message starts with `fix`
+(case-insensitive). The selector uses `git log -i --grep=^fix`. Three
+of the 72 scored commits matched only on a `Fixes` line in the body
+(`eslint-07`, `eslint-10` and `eslint-19`). All 18 calibration commits
+matched on the subject.
+
+Sources are `lib/` plus Fastify's `fastify.js` or Axios's `index.js`. Candidate paths
 come from the parent tree. Fastify uses `test/` and Axios `tests/` with
 a `.test.js`, `.test.mjs` or `.test.cjs` suffix. ESLint uses `tests/lib/**/*.js`.
 Count only modifications to these existing paths, with rename detection
