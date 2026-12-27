@@ -1,0 +1,27 @@
+{
+  "id":"default",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Dependency graph invalidation",
+  "mechanism":"Use a default incremental build record to compare local compiler member metadata and direct sibling names across a pause. No extra command or source inspection by the signal.",
+  "trigger":"A successful recognized project check with an unchanged TypeScript input digest at resumption. If a usable prior observation disappears, request a fresh check. If there never was one, fall back to stock.",
+  "hypothesis":"Combining member metadata and direct sibling names will catch generated replacements and additions to existing directories without forcing checks on every continuation. Fresh directories and unsupported names may be invisible.",
+  "arms":{
+    "stock":"Existing TypeScript input digest.",
+    "always":"Always recheck after a pause.",
+    "listed":"File name, size, modification and change times, and inode of safe listed TypeScript members.",
+    "siblings":"Names of direct TypeScript siblings in the listed files' parent directories.",
+    "combined":"Request a recheck on either listed metadata or sibling inventory change."
+  },
+  "primary":["stock","combined"],
+  "tasks":["hidden-route","dev-page","large-generated","env-declaration","nested-build","ambient-module","route-group","remove-import","sibling","dev-sibling","new-directory","new-dev-output","first-generated","stable-file","restored-cache","healthy-replacement","exclude-helper","outside-types","temporary-text","healthy-sibling","ignored-sibling","cache-removed","disabled","disabled-clean"],
+  "models":["offline/ts5","offline/ts7"],
+  "seed":271198,
+  "repeats":1,
+  "budgetUsd":0,
+  "settings":"Node 24.9 and Git with TypeScript 5.9.3 and 7.1.2 on matching settings. Compiler command tsc --noEmit. No model or time limits. Stop on bad reference, check rejection, changed stock digest or unexpected compiler status. Share the same snapshots across all signals.",
+  "source":"Commit 9667793d. Fresh synthetic projects derived from public create-next-app configuration cc5ee160. One four-part application scaffold including generated sources. Do not run third-party project code. The earlier inventory comparison already shows the hidden-directory blind spot of the topology walker and is not repeated.",
+  "outcome":"P for requesting a fresh check exactly when a clean compiler run after the pause fails. Record misses, unnecessary requests on healthy trees, eligibility before and after, and timing-independent bits per transition. Healthy but changed inputs count as extra work on this endpoint.",
+  "decision":"Per compiler advance only to further offline testing with six or more gains net over stock, at least two net over listed, no missed failures on initially eligible histories and at most two unnecessary checks. Retire for no net gain over stock. Otherwise hold.",
+  "limits":"Two toolchains on the same scripted cases, no natural frequency, no agent acceptance measure, untrusted metadata cannot authorize a pass. Settings target default root incremental records only."
+}
