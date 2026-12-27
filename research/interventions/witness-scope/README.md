@@ -55,3 +55,63 @@ The [grader check](check.mjs) accepts both allowed prices below the
 threshold, rejects three faulty price pairs and checks the direction
 of an unnecessary alert and a missed regression. Neither calibration
 was cut off.
+
+## Results
+
+**Hold alerts based on a changed revision.** Of 12 scripted builds,
+nine finished with two recorded passes. Five of those nine now failed
+the first requirement. In `restored`, the second repair fixed a
+previously recorded failure. All six reversals changed the Git diff.
+Five other changes left the first outcome correct, exceeding the
+[plan](trials/sequential/plan.json)'s limit of one false alarm.
+
+| Signal for a reversed first outcome | Correct / 12 | Misses | False alarms | Extra probes under policy |
+| --- | ---: | ---: | ---: | ---: |
+| Stock, no new signal | 6 | 6 | 0 | 0 |
+| Git diff changed | 7 | 0 | 5 | 0 |
+| Later edit touched a file in the earlier diff | 6 | 3 | 3 | 0 |
+| Trusted first probe changed verdict on overlapping edits | 8 | 3 | 1 | 6 |
+| Trusted first probe changed verdict on any diff change | 11 | 0 | 1 | 11 |
+
+Each row uses the same [12 histories](trials/sequential/result.json).
+Stock records each outcome at its own revision. We measure whether
+a consumer would notice if that outcome ceased to apply. We queried
+the public shipping API at each revision. The first requirement was
+free standard shipping at 50 and a fee of 5 or 6 at 49. Separately,
+express shipping at 50 had to cost 12. File overlap missed a regional
+override, a surcharge and a new seasonal file. Each changed standard
+shipping without editing the original profile.
+
+We collected one extra observation per build for the last two rows
+using a trusted copy of the first probe on a fresh final checkout.
+The table counts how many each policy would use. In `alternative`,
+the stricter probe rejected a fee of 6 even though the user allowed it.
+A new check can make the evidence current and still be wrong.
+A disposable copy cannot contain arbitrary commands. This study only
+runs fixed, hand-authored scripts. Never infer permission to repeat
+a model's commands from these results.
+
+A smaller follow-up could attach the observed revision to each witness
+record and report unknown scope if unavailable. No alerts, automatic
+rechecks or build gates ship here. These deliberately chosen variants
+of one application do not establish frequency or model effectiveness.
+There were no invalid runs, cutoffs or provider calls. Spend was $0.
+
+## Reproduce
+
+Use Node 24, Git and a POSIX shell with Pi 1.10.0 installed for native
+file tools. Use a disposable temporary directory and a clean environment
+without credentials. The runner substitutes a local scripted search for
+Pi under a temporary PATH. Run from the repository root.
+
+```sh
+D=research/interventions/witness-scope
+node "$D/check.mjs"
+node research/trials/paired.mjs schedule "$D/trials/sequential/plan.json"
+node "$D/analyze.mjs"
+```
+
+The last command verifies the registered hashes and recomputes scores
+from saved observations. To run all 12 builds again, use
+`node "$D/analyze.mjs" --run`. It prints the observations and scores
+without the written interpretation.
