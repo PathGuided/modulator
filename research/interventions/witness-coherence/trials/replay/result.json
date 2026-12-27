@@ -1,0 +1,85 @@
+{
+  "planHash": "cf2d82537cb282039d3b6b1d12a42b2c91fb0c15a7d3d37cfccef5d420b67bc6",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFFFFFFFPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "endpoints",
+      "marks": "PPFPFFFPFFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "perCopy",
+      "marks": "PPPPPFFPFFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "content",
+      "marks": "PPPPPPPPFFFP",
+      "usd": 0
+    }
+  ],
+  "counts": {
+    "endpoints": {
+      "missed": [
+        "dependencyReturn",
+        "trackedReturn",
+        "newFileReturn",
+        "dependency"
+      ],
+      "unnecessary": [
+        "note",
+        "committed",
+        "equivalent"
+      ]
+    },
+    "perCopy": {
+      "missed": [
+        "dependency",
+        "dependencyReturn"
+      ],
+      "unnecessary": [
+        "committed",
+        "note",
+        "equivalent"
+      ]
+    },
+    "stock": {
+      "missed": [
+        "dependencyReturn",
+        "tracked",
+        "newFile",
+        "afterLast",
+        "newFileReturn",
+        "trackedReturn",
+        "dependency"
+      ],
+      "unnecessary": []
+    },
+    "content": {
+      "missed": [],
+      "unnecessary": [
+        "equivalent",
+        "sameRate",
+        "note"
+      ]
+    }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "Content matched the final service in 9/12 decisions versus stock 5/12, endpoint Git 5/12 and per-copy Git 7/12. It recovered all seven misses but discarded three valid passes.",
+      "next": "Preserve the scope of individual results. Do not automatically invalidate a pass or repeat a probe on content drift."
+    }
+  },
+  "finding": "All 36 probes passed on replay. Six forced between-probe changes and one late write left a broken checkout. Even per-copy Git observations missed both ignored dependency changes.",
+  "next": "Hold. A consistent snapshot would still need a separate statement about whether it represents the final checkout."
+}

@@ -174,6 +174,50 @@ test('probes that pass or cannot load do not interrupt the build', { skip }, asy
   assert.deepEqual(warnings, []);
 });
 
+test('a frozen probe that can no longer import the function leaves the result unknown', { skip }, async t => {
+  const { result, checks, events, warnings } = await build(t, {
+    searches: [{ probes: [EMPTY] }],
+    steps: [write(BUGGY), text('Done.'), write('export default items => items.reduce((a, b) => a + b, 0);\n'), text('Fixed.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].outcome, 'unknown');
+  assert.deepEqual(checks[0].replays, [{ still_failing: 0, invalid: 1 }]);
+  assert.deepEqual(checks[0].still_failing, []);
+  assert.equal(events.find(event => event.phase === 'replay').invalid, 1);
+  assert.match(warnings.join('\n'), /1 invalid probe/);
+});
+
+// One probe relies on a default export which the first repair drops. The named export still works.
+const DEFAULT = probe('default', '', {
+  code: "import total from './total.mjs';\nimport assert from 'node:assert/strict';\nassert.equal(total([]), 0);\n",
+});
+const withDefault = source => source + 'export default total;\n';
+
+test('an invalid probe does not hide a failure when the builder keeps the repair', { skip }, async t => {
+  const { result, checks, warnings, script } = await build(t, {
+    searches: [{ probes: [DEFAULT, MISSING] }],
+    steps: [write(withDefault(BUGGY)), text('Done.'), write(FIXED), text('Fixed.'), text('Keeping it.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].outcome, 'failing');
+  assert.deepEqual(checks[0].replays, [{ still_failing: 1, invalid: 1 }]);
+  assert.deepEqual(checks[0].still_failing.map(p => p.summary), ['missing is wrong']);
+  assert.match(lastUser(script.contexts[4]), /missing is wrong/);
+  assert.doesNotMatch(lastUser(script.contexts[4]), /default is wrong/);
+  assert.match(warnings.join('\n'), /1 invalid probe/);
+});
+
+test('a new replay can pass after a repair restores the invalid probe and fixes the failure', { skip }, async t => {
+  const { result, checks, warnings } = await build(t, {
+    searches: [{ probes: [DEFAULT, MISSING] }],
+    steps: [write(withDefault(BUGGY)), text('Done.'), write(FIXED), text('Fixed.'), write(withDefault(FIXED_ALL)), text('Fixed both.')],
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(checks[0].outcome, 'passed');
+  assert.deepEqual(checks[0].replays, [{ still_failing: 1, invalid: 1 }, { still_failing: 0 }]);
+  assert.deepEqual(warnings, []);
+});
+
 test('a partial repair is held once more, and never a third time', { skip }, async t => {
   const { result, script, checks, warnings } = await build(t, {
     searches: [{ probes: [EMPTY, MISSING] }],
