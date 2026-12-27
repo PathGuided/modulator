@@ -1,0 +1,229 @@
+{
+  "planHash": "570ea222077c7eaa5088ad36938f0c05e4ae5d6a29e532796063e6f243eee3f4",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPFPPPFPP",
+      "usd": 0.0008834509999999999,
+      "elapsedMs": 37627
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "numerical-stability-advice",
+      "marks": "PPPFFPFPPF",
+      "usd": 0.002460659,
+      "elapsedMs": 76989
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "kahan-welford-lse-conditioning",
+      "marks": "PFFPPPPFPF",
+      "usd": 0.001407014,
+      "elapsedMs": 43707
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPFPFPPPP",
+      "usd": 0.0016830693,
+      "elapsedMs": 36086
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "numerical-stability-advice",
+      "marks": "FPPPPPFPPP",
+      "usd": 0.0021986901,
+      "elapsedMs": 51394
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "kahan-welford-lse-conditioning",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0021105207,
+      "elapsedMs": 34868
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.0043194240000000005,
+      "elapsedMs": 110324
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "numerical-stability-advice",
+      "marks": "CPPPPPPPPP",
+      "usd": 0.02080269,
+      "elapsedMs": 546345
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "kahan-welford-lse-conditioning",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00591927,
+      "elapsedMs": 150651
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.0008834509999999999,
+        "perPass": 0.00014724183333333332,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "catastrophic_cancellation": 3,
+          "runtime_or_api_error": 1
+        },
+        "inputTokens": 3476,
+        "outputTokens": 5422,
+        "reasoningTokens": 0
+      },
+      "numerical-stability-advice": {
+        "passes": 6,
+        "usd": 0.002460659,
+        "perPass": 0.00041010983333333336,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "catastrophic_cancellation": 3,
+          "nan_or_infinity": 1
+        },
+        "inputTokens": 3836,
+        "outputTokens": 16558,
+        "reasoningTokens": 0
+      },
+      "kahan-welford-lse-conditioning": {
+        "passes": 6,
+        "usd": 0.001407014,
+        "perPass": 0.00023450233333333333,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "runtime_or_api_error": 1,
+          "catastrophic_cancellation": 3
+        },
+        "inputTokens": 11426,
+        "outputTokens": 7168,
+        "reasoningTokens": 0,
+        "validGainsVsPrimary": 3,
+        "lossesVsPrimary": 3,
+        "validNetGainsVsPrimary": 0,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 2,
+        "validGainsVsAdvice": 3,
+        "lossesVsAdvice": 3,
+        "costRatioVsPrimary": 0.5718037322522137
+      },
+      "decision": "retire",
+      "finding": "Passing IEEE-754 continuous numerical modules out of 10 were 6 (direct), 6 (numerical-stability-advice), and 6 (kahan-welford-lse-conditioning), at 0.57x cost per pass vs numerical-stability-advice.",
+      "next": "Do not inject the 4-transform IEEE-754 conditioning basis on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.0016830693,
+        "perPass": 0.00028051155,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "catastrophic_cancellation": 3,
+          "precision_drift": 1
+        },
+        "inputTokens": 3385,
+        "outputTokens": 6818,
+        "reasoningTokens": 0
+      },
+      "numerical-stability-advice": {
+        "passes": 8,
+        "usd": 0.0021986901,
+        "perPass": 0.0002748362625,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "precision_drift": 2
+        },
+        "inputTokens": 3745,
+        "outputTokens": 9076,
+        "reasoningTokens": 0
+      },
+      "kahan-welford-lse-conditioning": {
+        "passes": 10,
+        "usd": 0.0021105207,
+        "perPass": 0.00021105207,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {},
+        "inputTokens": 11455,
+        "outputTokens": 6747,
+        "reasoningTokens": 0,
+        "validGainsVsPrimary": 2,
+        "lossesVsPrimary": 0,
+        "validNetGainsVsPrimary": 2,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 0,
+        "validGainsVsAdvice": 2,
+        "lossesVsAdvice": 0,
+        "costRatioVsPrimary": 0.7679192988588978
+      },
+      "decision": "advance",
+      "finding": "Passing IEEE-754 continuous numerical modules out of 10 were 6 (direct), 8 (numerical-stability-advice), and 10 (kahan-welford-lse-conditioning), at 0.77x cost per pass vs numerical-stability-advice.",
+      "next": "Prescribe the 4-transform Kahan/Neumaier, Welford/Chan, max-shifted log-domain LSE, and Citardauq/log1p/expm1 conditioning basis on continuous Float64 statistical and scientific tasks."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 9,
+        "usd": 0.0043194240000000005,
+        "perPass": 0.00047993600000000003,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "catastrophic_cancellation": 1
+        },
+        "inputTokens": 3432,
+        "outputTokens": 34794,
+        "reasoningTokens": 30099
+      },
+      "numerical-stability-advice": {
+        "passes": 9,
+        "usd": 0.02080269,
+        "perPass": 0.00231141,
+        "cutoffs": 1,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "length_cutoff": 1
+        },
+        "inputTokens": 3805,
+        "outputTokens": 172024,
+        "reasoningTokens": 160458
+      },
+      "kahan-welford-lse-conditioning": {
+        "passes": 10,
+        "usd": 0.00591927,
+        "perPass": 0.000591927,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {},
+        "inputTokens": 11255,
+        "outputTokens": 45388,
+        "reasoningTokens": 39301,
+        "validGainsVsPrimary": 0,
+        "lossesVsPrimary": 0,
+        "validNetGainsVsPrimary": 0,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0,
+        "costRatioVsPrimary": 0.25608914039482394
+      },
+      "decision": "hold",
+      "finding": "Passing IEEE-754 continuous numerical modules out of 10 were 9 (direct), 9 (numerical-stability-advice), and 10 (kahan-welford-lse-conditioning), at 0.26x cost per pass vs numerical-stability-advice.",
+      "next": "Replicate on multi-file scientific simulation or automatic-differentiation kernels."
+    }
+  },
+  "finding": "IEEE-754 numerical conditioning (Kahan 1965; Welford 1962; Higham 2002) tests whether explicit centered recurrences, Neumaier compensated summation, log-domain LSE divergences, and Citardauq/scale-normalized primitives prevent catastrophic cancellation and overflow/underflow NaN on continuous Float64 modules.",
+  "next": "Pair continuous Float64 conditioning with discrete BigInt rational guidance via domain classification (transcendental/streaming real floats vs exact decimal currency/apportionment)."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "blocking-pair-free-quota-matching",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Game Theory & Matching Market Design — David Gale & Lloyd S. Shapley (1962, Amer. Math. Monthly, College Admissions and the Stability of Marriage) and Alvin E. Roth (1984, J. Political Economy, Many-to-One Deferred Acceptance with Capacity Quotas & Individual Rationality)",
+  "mechanism": "Replaces greedy 1-pass or global-pair-score locking and last-added incumbent eviction with a 3-part Many-to-One Deferred Acceptance architecture: (1) symmetric pre-filtering of mutual individual rationality and strict total integer rank indexing receptorRank[r] (incorporating deterministic tie-breakers and deduplicating proposer preference lists), (2) a proposer-proposing free-queue tentative engagement loop that evicts the exact argmax worst-ranked incumbent held[r][worstIdx] when quota[r] is full and re-queues displaced proposers in <= |P|*|R| proposals, and (3) canonical sorted roster assembly.",
+  "hypothesis": "On 10 many-to-one two-sided preference and capacity matching tasks with mutual eligibility constraints, multi-seat quotas, and multi-hop displacement chains, deferred-acceptance-eviction-loop increases exact proposer-optimal blocking-pair-free pass rates over both matched-attention matching-stability-advice and direct without material extra cost or latency.",
+  "trigger": "Synthesis or repair of two-sided preference, capacity-quota, triage, reviewer-assignment, pod-placement, residency, or waitlist matching engines requiring mutual eligibility and blocking-pair-free stability.",
+  "tasks": [
+    "medical-residency-program-match",
+    "oncall-shift-rotation-matcher",
+    "university-course-waitlist-clearing",
+    "cloud-pod-node-affinity-placer",
+    "pr-reviewer-load-capped-assigner",
+    "clinical-trial-cohort-matcher",
+    "mentorship-capacity-pairing",
+    "organ-donor-recipient-allocator",
+    "disaster-crew-station-dispatcher",
+    "conference-paper-ac-matcher"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "arms": {
+    "direct": "Declarative matching specification and exported JavaScript function signature only.",
+    "matching-stability-advice": "Specification plus matched-attention prose reminder to respect mutual eligibility, capacity quotas, deterministic tie-breaking, and blocking-pair-free stability.",
+    "deferred-acceptance-eviction-loop": "Specification plus explicit 3-part Gale-Shapley-Roth mutual-IR rank pre-indexing, proposer-proposing argmax worst-incumbent displacement loop, and canonical sorted roster assembly."
+  },
+  "primary": [
+    "matching-stability-advice",
+    "deferred-acceptance-eviction-loop"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.002,
+    "maxExtraMeanMs": 25000
+  },
+  "repeats": 1,
+  "seed": 2026122695,
+  "budgetUsd": 0.14,
+  "settings": "Single-turn JavaScript synthesis in fenced ```js``` code blocks; temperature=0.2; maxTokens=32000; allow_fallbacks=false across the 3 lower-cost pinned OpenRouter endpoints (tencent/hy4.1-flash @ tencent/fp8 with effort=none, deepseek/deepseek-v4.1-flash-1214 @ pareto-inference/fp8 with effort=none, mistralai/mistral-5-nano @ mistral/contributor with mandatory effort=minimal). Graded inside single-realm IIFE-isolated node:vm (timeout=500ms).",
+  "source": "10 purpose-built many-to-one stable matching tasks calibrated against 2 strictly disjoint reserved tasks (cal-gs-judicial-clerkships, cal-gs-maritime-berths; baseline direct=4/6=66.7%, matching-stability-advice=3/6=50.0%, 0 cutoffs).",
+  "outcome": "Binary task pass (mark='P') requiring 100% satisfaction of mutual individual rationality, capacity quotas, zero blocking pairs across all |P|x|R| pairs, unique proposer-optimal fixed-point agreement, and sorted receptor rosters.",
+  "decision": "Per-model advance requires status='promising' against matching-stability-advice (>=2 net valid F->P gains on >=2 distinct tasks, <=1 loss, <=$0.002 extra USD/attempt, <=25000ms extra mean latency) and passes >= direct; retire on >1 loss or net regression; otherwise hold.",
+  "limits": "Single-unit proposer demand with responsive integer receptor quotas; nearby reversal regime is coupled multi-seat bundle demand ('Couples Problem', Roth & Peranson 1999) where stable matchings may not exist and standard Deferred Acceptance can cycle."
+}

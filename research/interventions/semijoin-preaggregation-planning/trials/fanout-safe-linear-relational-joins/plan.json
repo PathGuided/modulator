@@ -1,0 +1,49 @@
+{
+  "id": "fanout-safe-linear-relational-joins",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Relational algebra and database query optimization (Philip A. Bernstein & Dah-Ming Chiu, J. ACM 1981: Using Semi-Joins to Solve Relational Queries; Weipeng P. Yan & Per-Åke Larson, VLDB 1995: Eager Aggregation and Lazy Aggregation)",
+  "mechanism": "Replace ad-hoc multi-table loop joins and generic accuracy/performance reminders with an explicit three-stage relational execution plan: (1) one-pass constructor CDC max-seq compaction into Map<PrimaryId, LatestRow>, (2) O(N) Bernstein-Chiu positive semijoin (R \\ltimes S+) and anti-semijoin (R \\triangleright S-) key sets forbidding nested .filter()/.find()/.some() scans, and (3) Yan-Larson grain-by-grain eager Group-By pushdown pre-aggregating each leaf table independently to the mid-entity grain before projecting summed M:N basis-point bridges and independent root side-tables onto ASCII-sorted qualifying root keys.",
+  "hypothesis": "Enforcing Bernstein-Chiu semijoin reduction and Yan-Larson eager per-grain pre-aggregation increases dual-gate (FanOutExactness ∧ LinearScaleGate) pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming matched-attention query correctness and scale advice.",
+  "trigger": "Synthesizing in-memory multi-table analytical, financial reconciliation, cost-attribution, and CDC reporting pipelines joining 1:N sibling child collections, existence/anti-existence filters, and M:N attribution bridges across tens of thousands of rows.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the multi-table reconciliation engine directly from the specification.",
+    "query-correctness-scale-advice": "Matched-attention prose control: reminds the model to ensure accurate totals when parents have zero or multiple child records across several tables without double-counting or missing unmatched parents, and to keep performance fast on tens of thousands of rows.",
+    "eager-preagg-hash-semijoin": "Bernstein-Chiu semijoin & Yan-Larson eager pre-aggregation plan (primary[1]): enforces constructor max-seq Map compaction, explicit positive-semijoin and anti-semijoin Set gates without nested array scans, and grain-by-grain eager pre-aggregation (Leaf -> Mid -> M:N Bridge -> Root + Root Side-Table)."
+  },
+  "primary": [
+    "direct",
+    "eager-preagg-hash-semijoin"
+  ],
+  "tasks": [
+    "merchant-order-payout-reconciler",
+    "saas-account-invoice-reconciler",
+    "adtech-campaign-roas-reconciler",
+    "healthcare-claim-encounter-reconciler",
+    "ci-pipeline-compute-reconciler",
+    "marketplace-royalty-pool-reconciler",
+    "telemetry-slo-credit-reconciler",
+    "payroll-project-cost-reconciler",
+    "logistics-customs-manifest-reconciler",
+    "subscription-cohort-ltv-reconciler"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 638205,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective 8-table CDC multi-grain reconciliation and M:N attribution engines strictly disjoint from the scratch calibration tasks (compileDepartmentTuitionReport, reconcileDepotFleetCosts, compileFacultyFiscalReport, reconcileDepotMonthlyLedger, ResearchGrantReconciler, FleetZoneReconciler) and from codd-normalization-state. Verified deterministically in check.mjs against an OracleClass, 10 CartesianFanOutBugClass mutants, and 10 QuadraticNestedScanBugClass mutants.",
+  "outcome": "Grade extracted class inside single-realm node:vm (deserializing all JSON snapshots inside VM) across two orthogonal gates: FanOutExactness (multi-child m x k Cartesian traps, multi-event positive semijoin existence, partial-history anti-semijoin exclusion, CDC seq superseding, duplicate M:N bridge rows, negative truncation, and 0-child outer preservation) and LinearScaleGate (8 parameterized window queries over ~34,000 CDC rows within <=220ms). Mark P iff both gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against query-correctness-scale-advice to advance; retire if losses > validGains against direct or semijoin.passes < Math.min(direct.passes, query-correctness-scale-advice.passes); otherwise hold.",
+  "limits": "Ten single-class in-memory JavaScript analytical engines (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on non-decomposable cross-child predicates (such as counting (item, shipment) pairs satisfying shipment.shippedAt <= item.promisedBy + 24h && shipment.warehouse === item.originWarehouse), where independent pre-aggregation before joining destroys tuple-pair correlation."
+}

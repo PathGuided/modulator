@@ -1,0 +1,253 @@
+{
+  "planHash": "80bd8db66051848ef58af507f503021b3db7fee1ebe148a26034d1e4c564cf45",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPPPFFFFFP",
+      "usd": 0.0033965235,
+      "elapsedMs": 98570
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "floating-point-caution",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.0035457659999999997,
+      "elapsedMs": 99139
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "goldberg-bigint-hamilton-basis",
+      "marks": "PPFPPPFPPF",
+      "usd": 0.0034106945,
+      "elapsedMs": 81794
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPFPPPPFF",
+      "usd": 0.0046553553000000004,
+      "elapsedMs": 122139
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "floating-point-caution",
+      "marks": "IPPFPPPPPP",
+      "usd": 0.006224160132,
+      "elapsedMs": 202048
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "goldberg-bigint-hamilton-basis",
+      "marks": "PFPPPPFPPP",
+      "usd": 0.0054638127,
+      "elapsedMs": 109825
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFPPPPFPP",
+      "usd": 0.008511588,
+      "elapsedMs": 219119
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "floating-point-caution",
+      "marks": "FFPFPFPPPF",
+      "usd": 0.007228308,
+      "elapsedMs": 181411
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "goldberg-bigint-hamilton-basis",
+      "marks": "PFPFPPPPFP",
+      "usd": 0.007226148,
+      "elapsedMs": 177228
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 4,
+        "totalVectorsPassed": 483,
+        "vectorsAttempted": 489,
+        "numericalDriftFails": 4,
+        "bigintTypeMixFails": 2,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0033965235,
+        "perPass": 0.000849130875
+      },
+      "floating-point-caution": {
+        "passes": 0,
+        "totalVectorsPassed": 2,
+        "vectorsAttempted": 12,
+        "numericalDriftFails": 4,
+        "bigintTypeMixFails": 3,
+        "runtimeThrows": 3,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0035457659999999997,
+        "perPass": null
+      },
+      "goldberg-bigint-hamilton-basis": {
+        "passes": 7,
+        "totalVectorsPassed": 848,
+        "vectorsAttempted": 851,
+        "numericalDriftFails": 3,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0034106945,
+        "perPass": 0.0004872420714285714,
+        "gainsVsCaution": 7,
+        "validGainsVsCaution": 7,
+        "lossesVsCaution": 0,
+        "gainsVsDirect": 5,
+        "validGainsVsDirect": 5,
+        "lossesVsDirect": 2
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 7,
+        "losses": 0,
+        "improvedTasks": 7,
+        "costPerPassRatioVsCaution": null,
+        "reasons": [
+          "cost per pass"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Direct passed 4/10 tasks (483 consecutive passes summed across tasks, 489 vectors attempted, 4 output mismatches, 10 builds with BigInt markers). Caution passed 0/10 tasks (2 consecutive passes summed across tasks, 12 vectors attempted, 4 output mismatches, 10 builds with BigInt markers). Rational guidance passed 7/10 tasks (848 consecutive passes summed across tasks, 851 vectors attempted, 3 output mismatches, 10 builds with BigInt markers). Rational guidance had +7 valid / -0 vs caution and +5/-2 vs direct. Cost per pass relative to caution was n/a.",
+      "next": "Hold exact BigInt rational basis prompting on this route; evaluate multi-file TypeScript ledger modules."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 5,
+        "totalVectorsPassed": 624,
+        "vectorsAttempted": 629,
+        "numericalDriftFails": 5,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 5,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0046553553000000004,
+        "perPass": 0.0009310710600000001
+      },
+      "floating-point-caution": {
+        "passes": 8,
+        "totalVectorsPassed": 960,
+        "vectorsAttempted": 961,
+        "numericalDriftFails": 1,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 1,
+        "usd": 0.006224160132,
+        "perPass": 0.0007780200165
+      },
+      "goldberg-bigint-hamilton-basis": {
+        "passes": 8,
+        "totalVectorsPassed": 963,
+        "vectorsAttempted": 965,
+        "numericalDriftFails": 2,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0054638127,
+        "perPass": 0.0006829765875,
+        "gainsVsCaution": 2,
+        "validGainsVsCaution": 1,
+        "lossesVsCaution": 2,
+        "gainsVsDirect": 4,
+        "validGainsVsDirect": 4,
+        "lossesVsDirect": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 1,
+        "losses": 2,
+        "improvedTasks": 1,
+        "costPerPassRatioVsCaution": 0.8778393524789218,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Direct passed 5/10 tasks (624 consecutive passes summed across tasks, 629 vectors attempted, 5 output mismatches, 5 builds with BigInt markers). Caution passed 8/10 tasks (960 consecutive passes summed across tasks, 961 vectors attempted, 1 output mismatch, 10 builds with BigInt markers). Rational guidance passed 8/10 tasks (963 consecutive passes summed across tasks, 965 vectors attempted, 2 output mismatches, 10 builds with BigInt markers). Rational guidance had +1 valid / -2 vs caution and +4/-1 vs direct. Cost per pass relative to caution was 0.88x.",
+      "next": "Retire exact BigInt rational basis prompting on this route due to regressions below control."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "totalVectorsPassed": 960,
+        "vectorsAttempted": 962,
+        "numericalDriftFails": 0,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 2,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.008511588,
+        "perPass": 0.0010639485
+      },
+      "floating-point-caution": {
+        "passes": 5,
+        "totalVectorsPassed": 601,
+        "vectorsAttempted": 606,
+        "numericalDriftFails": 3,
+        "bigintTypeMixFails": 2,
+        "runtimeThrows": 0,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007228308,
+        "perPass": 0.0014456616
+      },
+      "goldberg-bigint-hamilton-basis": {
+        "passes": 7,
+        "totalVectorsPassed": 840,
+        "vectorsAttempted": 843,
+        "numericalDriftFails": 2,
+        "bigintTypeMixFails": 0,
+        "runtimeThrows": 1,
+        "bigIntAdoptions": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.007226148,
+        "perPass": 0.001032306857142857,
+        "gainsVsCaution": 3,
+        "validGainsVsCaution": 3,
+        "lossesVsCaution": 1,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 3
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 3,
+        "losses": 1,
+        "improvedTasks": 3,
+        "costPerPassRatioVsCaution": 0.7140722677719717,
+        "reasons": []
+      },
+      "decision": "hold",
+      "finding": "Direct passed 8/10 tasks (960 consecutive passes summed across tasks, 962 vectors attempted, 0 output mismatches, 10 builds with BigInt markers). Caution passed 5/10 tasks (601 consecutive passes summed across tasks, 606 vectors attempted, 3 output mismatches, 10 builds with BigInt markers). Rational guidance passed 7/10 tasks (840 consecutive passes summed across tasks, 843 vectors attempted, 2 output mismatches, 10 builds with BigInt markers). Rational guidance had +3 valid / -1 vs caution and +2/-3 vs direct. Cost per pass relative to caution was 0.71x.",
+      "next": "Hold exact BigInt rational basis prompting on this route; evaluate multi-file TypeScript ledger modules."
+    }
+  },
+  "finding": "Across 90 builds ($0.0497), rational guidance passed 22/30 tasks, compared with 17/30 for direct and 13/30 for caution. The grader stops at the first failure in each build. Exceptions mentioning BigInt occurred in 0 rational, 2 direct and 5 caution builds. HY4.1 Flash passed 7/10 with rational guidance but had no caution passes for a cost comparison. DeepSeek tied caution at 8/10 with one valid gain and two losses. Mistral passed 7/10, below 8/10 for direct.",
+  "next": "Compare rational guidance with direct as the primary control on HY4.1 Flash. Retain caution on DeepSeek and direct on Mistral for follow-up comparisons."
+}

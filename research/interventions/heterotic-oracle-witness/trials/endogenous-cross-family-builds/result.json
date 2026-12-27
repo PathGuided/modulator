@@ -1,0 +1,114 @@
+{
+  "planHash": "a97018e7c5777cf54e85cb1ee013a1ea97db7b5d7ed62a5d9e717ac5f3b54e16",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "inbred-self-3probe",
+      "marks": "PPPPPFPPFP",
+      "usd": 0.024529079999999998,
+      "elapsedMs": 162753
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "heterotic-cross-3probe",
+      "marks": "PPPPFPPPFP",
+      "usd": 0.02061333,
+      "elapsedMs": 224667
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "heterotic-oracle-fuzz",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.01247802,
+      "elapsedMs": 161474
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "inbred-self-3probe",
+      "marks": "FPFFFFFFPF",
+      "usd": 0.00854069,
+      "elapsedMs": 208885
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "heterotic-cross-3probe",
+      "marks": "FPFFFFFFPF",
+      "usd": 0.01356665,
+      "elapsedMs": 330570
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "heterotic-oracle-fuzz",
+      "marks": "FFFFFFPFPF",
+      "usd": 0.01646275,
+      "elapsedMs": 372725
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inbred-self-3probe",
+      "marks": "PPFPFPPFPF",
+      "usd": 0.01166018,
+      "elapsedMs": 272526
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "heterotic-cross-3probe",
+      "marks": "FPFFFFPFFF",
+      "usd": 0.01597094,
+      "elapsedMs": 228792
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "heterotic-oracle-fuzz",
+      "marks": "PPFFFPPFPF",
+      "usd": 0.01475981,
+      "elapsedMs": 185372
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inbred-self-3probe",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.02441794,
+      "elapsedMs": 617669
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "heterotic-cross-3probe",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.02339409,
+      "elapsedMs": 611726
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "heterotic-oracle-fuzz",
+      "marks": "PPPPPCPPPP",
+      "usd": 0.01620236,
+      "elapsedMs": 443175
+    }
+  ],
+  "finding": "The cross-family oracle arm passed 26/40 builds versus 25/40 for same-model probes and 22/40 for cross-family probes. False alarms on passing drafts were 1/22, 6/19 and 15/20 respectively. The oracle arm triggered on all 13 functional failures with a loaded witness. One cutoff triggered repair before the witness loaded. Three unflagged failures exceeded the scale timeout. Muse passed 10/10 versus 8/10 for both controls.",
+  "next": "Advance heterotic-oracle-fuzz (partnered with deepseek/deepseek-v4.1-flash-1214) to a shared-Turn-1 holdout trial on meta/muse-ember-1.1 to separate post-build rescue from Turn-1 provider variance; hold on mistralai/mistral-5-nano (33.6% cost cut, ceiling-limited at 9/10) and tencent/hy4.1-flash (repair-capacity-limited at 2/10); retire on deepseek/deepseek-v4.1-flash-1214 unless paired with a large-N asymptotic timing probe inside verifyOracle.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "advance",
+      "finding": "Lifted final score from 8/10 (inbred-self-3probe, $0.0245) and 8/10 (heterotic-cross-3probe, $0.0206, 4/9 false alarms, 1 spoil) to 10/10 ($0.0125, -49.1% USD, 0.41x cost-per-pass) with 0/9 false alarms and 1/1 Turn-2 verifyOracle rescue on lfu-pinned-aging-vault (note: Turn-1 baseline varied 5/10 on inbred vs 9/10 on cross3/oracle at temperature 0.0).",
+      "next": "Replicate on a frozen shared-Turn-1 holdout corpus before promoting to the default meta/muse-ember-1.1 greenfield data-structure profile."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Tied at 2/10 (+1/-1 vs inbred-self-3probe, $0.0165 vs $0.0085): partner mistralai/mistral-5-nano detected 8/8 functional Turn-1 bugs with 0/1 false alarms and rescued windowed-blacklist-topfreq (F->P), but builder Turn-2 repair converted only 1/8 complex structural counterexamples.",
+      "next": "Hold witness changes on tencent/hy4.1-flash until Turn-1/Turn-2 algorithmic synthesis capacity improves."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Scored 5/10 vs 6/10 on inbred-self-3probe (+0/-1, $0.0148 vs $0.0117), while recovering +3 over heterotic-cross-3probe (2/10 -> 5/10, 0 spoils) and rescuing range-xor-lock-segtree (F->P); 2 Turn-1 failures (lfu-pinned-aging-vault, persistent-branch-array) passed the functional traces but exceeded the scale timeout without triggering a repair.",
+      "next": "Retire small-domain-only cross-family oracle witnessing for deepseek/deepseek-v4.1-flash-1214 unless combined with a wall-clock asymptotic scaling probe."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Tied inbred-self-3probe at 9/10 (+0/-0) while cutting spend 33.6% ($0.0244 -> $0.0162, 22 calls) and eliminating 100% of partner tencent/hy4.1-flash cross-family false alarms (8/8 in heterotic-cross-3probe -> 0/8 in heterotic-oracle-fuzz) plus rescuing lfu-pinned-aging-vault (F->P), capped by 1 24k-token reasoning cutoff on range-xor-lock-segtree.",
+      "next": "Hold near-ceiling 9/10 result; evaluate as a lower-cost greenfield witness gate on harder tasks where mistralai/mistral-5-nano Turn-1 pass rate is <= 65%."
+    }
+  }
+}

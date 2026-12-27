@@ -1,0 +1,49 @@
+{
+  "id": "hy41-deepseek-retained",
+  "design": "retrospective",
+  "stage": "decision",
+  "follows": "head-differential-witness/brownfield-v2-extensions",
+  "field": "Change-blindness psychophysics and change-impact differential regression analysis (Rensink, O'Regan & Clark 1997 Psychological Science; Ryder & Tip OOPSLA 2001 Chianti)",
+  "mechanism": "Decoupled 2-to-3-call brownfield finish gate using pre-edit git HEAD as a free live executable legacy oracle: Call 1 extends v1_HEAD into a cross-cutting v2 module; Call 2 synthesizes verifyDifferential(v1Head, v2Impl) running (a) a 120-input seeded legacy-domain generator asserting live deepEqual(v2Impl(x), v1Head(x)) with zero hand-computed legacy expectations plus (b) 5 targeted v2-delta assertions in node:vm (800ms timeout); Call 3 repairs v2Impl with the exact (input, v1HeadOutput, v2ActualOutput) trace only when verifyDifferential throws.",
+  "hypothesis": "When extending an ~85-120 line v1_HEAD module with a cross-cutting v2 capability that requires refactoring core helpers, change blindness causes builders to silently drop subtle v1 legacy edge conventions while hand-written static regression tests suffer both omissions and hand-computed oracle hallucinations; live scope-partitioned differential fuzzing against compiled v1_HEAD catches legacy regressions automatically without hand-computed legacy expectations.",
+  "trigger": "At the post-edit finish gate on brownfield feature extensions in git repositories where pre-edit HEAD exists on disk and backward compatibility on legacy inputs is required.",
+  "arms": {
+    "v2-unit-gate": "Standard decoupled finish gate (2-3 calls): Call 1 builds v2Impl from (v1_HEAD, v2Ticket); Call 2 inspects (v2Ticket, v2Impl) and writes verifyV2(v2Impl) unit assertions; Call 3 repairs v2Impl only if verifyV2 throws in node:vm (800ms timeout).",
+    "static-diff-preservation-gate": "Primary v1_HEAD-visible static-diff control (2-3 calls): Call 1 builds v2Impl; Call 2 inspects (v1_HEAD, v2Ticket, v2Impl) and writes verifyStatic(v2Impl) with 7 hand-computed legacy v1_HEAD preservation assertions plus 5 v2 feature assertions (without invoking live v1Head); Call 3 repairs v2Impl only if verifyStatic throws.",
+    "chianti-head-differential-gate": "Live git-HEAD scope-partitioned differential witness (2-3 calls): Call 1 builds v2Impl; Call 2 inspects (v1_HEAD, v2Ticket, v2Impl) and writes verifyDifferential(v1Head, v2Impl) combining (a) a 120-input seeded legacy-domain live differential fuzzer asserting deepEqual(v2Impl(x), v1Head(x)) (0 hand-computed legacy expectations) and (b) 5 targeted v2-delta assertions; host compiles isolated live v1Head and v2Impl in node:vm and runs Call 3 repair on throw."
+  },
+  "primary": [
+    "static-diff-preservation-gate",
+    "chianti-head-differential-gate"
+  ],
+  "tasks": [
+    "config-env-interpolator",
+    "tiered-commission-splitter",
+    "cron-window-coalescer",
+    "webhook-signature-router",
+    "ledger-hold-capture",
+    "semver-constraint-resolver",
+    "markdown-frontmatter-extractor",
+    "rate-limit-quota-script",
+    "csv-schema-coercer",
+    "cart-coupon-stacker"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 682913,
+  "budgetUsd": 0.30,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (tencent/fp8, pareto-inference/fp8) and strict provider attribution check. Temperature 0.2, max_tokens 24000, fenced js output only. Reasoning effort: none for Tencent HY4.1 Flash, low for DeepSeek V4.1. Replay of the 60 complete HY4.1 Flash and DeepSeek V4.1 job receipts from brownfield-v2-extensions.",
+  "source": "Retains the two 100%-complete route blocks (all 30 tencent/hy4.1-flash and all 30 deepseek/deepseek-v4.1-flash-1214 assignments, identical seed 682913 prefix schedule) from prospective trial brownfield-v2-extensions (plan 738aefb037135a9124e4240e8b1a301b750e78ec4b9b721e69c71b9268fa1021) after the pre-call $0.36 budget guard stopped at job 88/90 in the subsequent Mistral block. Selected strictly by route completeness; all $0.268814 in charges are already counted in brownfield-v2-extensions (newUsd: 0).",
+  "outcome": "P requires the final accepted v2 module to pass 60/60 seeded legacy v1_HEAD equivalence checks AND 40/40 seeded v2 feature delta checks in node:vm (800ms timeout). C if any call hits finish_reason === 'length'; I if Call 1 or triggered Call 3 lacks extractable fenced js; F otherwise. Sum all calls in the job into usd.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against static-diff-preservation-gate under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x active control) while also reporting legacy regression elimination, false alarms, and net rescues against v2-unit-gate. Advance models achieving promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Evaluates 10 self-contained pure-function JavaScript brownfield v1_HEAD -> v2 extensions (repeats: 1, max 1 repair turn) across the two completed routes from brownfield-v2-extensions; Mistral 5 Nano is evaluated separately in prospective trial mistral-brownfield-v2."
+}

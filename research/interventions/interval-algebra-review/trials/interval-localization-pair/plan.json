@@ -1,0 +1,63 @@
+{
+  "id": "interval-localization-pair",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Temporal interval algebra and computational geometry (James F. Allen 1983 interval relations; Dijkstra half-open [lo, hi) convention; Bentley & Ottmann 1979 sweep-line events)",
+  "mechanism": "Append an interval-algebra canonicalization review block to a single-call static review of an interval-processing implementation and one input trace: convert endpoints to half-open [start, end), apply Allen overlap/touch relations with Math.max end extension, process sweep-line removals before additions at a timestamp with latched started/ended sets, clip to the horizon, and never emit zero-length gaps; then write an event-by-event trace and locate the first diverging output index.",
+  "hypothesis": "Compared with a length-matched generic specification clause-and-trace checklist, the interval-algebra review block increases exact verdict plus first-mismatch-index accuracy by >=2 net cases per model at <=1.35x cost per pass while remaining non-inferior to unguided trace review.",
+  "trigger": "After an interval-processing implementation and one concrete input trace exist, before accepting the implementation.",
+  "arms": {
+    "direct-trace": "Unguided review: asks whether the implementation produces exactly the specified snapshots for the given input and requires a trace line per input index plus a final JSON verdict and first-mismatch index.",
+    "spec-trace-checklist": "Length-matched active control (primary[0]): adds a generic specification clause-and-trace checklist (input/snapshot fields, comparison bounds, order of operations, resets, event-by-event walk, boundary equality check) before the same trace-and-JSON format.",
+    "interval-algebra-review": "Treatment (primary[1]): adds an interval-algebra canonicalization review checklist (half-open endpoint conversion, Allen overlap/touch merge, sweep-line remove-before-add order with latched sets, horizon clamp and non-empty gap rule) and walks boundary state to the first divergent output."
+  },
+  "primary": [
+    "spec-trace-checklist",
+    "interval-algebra-review"
+  ],
+  "tasks": [
+    "sliding-window-limiter-clean",
+    "sliding-window-limiter-bug1",
+    "sliding-window-limiter-bug2",
+    "interval-merge-progress-clean",
+    "interval-merge-progress-bug1",
+    "interval-merge-progress-bug2",
+    "shift-coverage-sweep-clean",
+    "shift-coverage-sweep-bug1",
+    "shift-coverage-sweep-bug2",
+    "sla-gap-intervals-clean",
+    "sla-gap-intervals-bug1",
+    "sla-gap-intervals-bug2",
+    "billing-window-proration-clean",
+    "billing-window-proration-bug1",
+    "billing-window-proration-bug2",
+    "reservation-hold-expiry-clean",
+    "reservation-hold-expiry-bug1",
+    "reservation-hold-expiry-bug2",
+    "coverage-diff-days-clean",
+    "coverage-diff-days-bug1",
+    "coverage-diff-days-bug2",
+    "sweep-line-endpoint-order-clean",
+    "sweep-line-endpoint-order-bug1",
+    "sweep-line-endpoint-order-bug2"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 842615,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum-supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per case at temperature 0, max_tokens 24000, bounded concurrency 3.",
+  "budgetUsd": 0.25,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Twenty-four prospective review cases across eight comment-free JavaScript interval families (sliding rate window, interval merge progress, shift coverage sweep, SLO gap intervals, billing-window proration, reservation hold expiry, coverage difference days, sweep-line endpoint order), one clean plus two single-mutation implementations each, strictly disjoint from the scratch calibration tasks (calib-session-ledger, calib-slot-merge) and from prior controller/permit studies. Truth is computed deterministically in cases.mjs and verified in check.mjs by executing reference and case code on the case input.",
+  "outcome": "Mark P iff the parsed final JSON verdict and firstMismatchIndex exactly match deterministic reference-vs-implementation execution on the case input; mark C on finish_reason === \"length\" cutoff; mark I on missing or invalid JSON; mark F otherwise (false_alarm, missed_bug, wrong_index).",
+  "decision": "Evaluate per model route against spec-trace-checklist under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against direct-trace to advance; retire if losses > validGains against spec-trace-checklist or interval-algebra-review passes < Math.min(direct-trace.passes, spec-trace-checklist.passes); otherwise hold.",
+  "limits": "Twenty-four single-call frozen review cases (repeats: 1, 216 cells across three lower-cost pinned OpenRouter endpoints). The reviewer has no execution tools, so output-index localization depends on mental simulation and reasoning setting; case complexity is limited to 2-4 snapshot fields."
+}

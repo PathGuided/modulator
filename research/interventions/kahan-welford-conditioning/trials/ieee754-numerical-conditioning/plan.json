@@ -1,0 +1,49 @@
+{
+  "id": "ieee754-numerical-conditioning",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Floating-point numerical conditioning and computational statistics (William Kahan, Commun. ACM 1965: compensated summation; B. P. Welford, Technometrics 1962: centered variance recurrence; Nicholas J. Higham, Accuracy and Stability of Numerical Algorithms 2002)",
+  "mechanism": "Prescribe a 4-transform IEEE-754 Float64 conditioning basis before generation: (1) Welford/Chan/Pebay centered streaming and parallel-chunk variance/covariance/EWMA recurrences instead of uncentered `sumSq - n * mean^2`, (2) Neumaier compensated summation (`|sum| >= |x|` branch) for running totals, inner products, and residuals, (3) max-shifted Log-Sum-Exp with direct log-domain cross-entropy/KL/BCE evaluation (skipping `p_i === 0` terms), and (4) `maxAbs` vector/quadratic pre-scaling, `Math.log1p` / `Math.expm1` small-rate forms, and the Citardauq cancellation-free quadratic root formula.",
+  "hypothesis": "Across 10 continuous real-valued and transcendental Float64 statistical, machine-learning, and geometric modules (where discrete BigInt rationals cannot represent exp, log, sqrt, or streaming sensor floats), explicit 4-transform IEEE-754 conditioning improves high-precision numerical pass rates by >=2 net gains at <=1.25x cost per pass over generic numerical-stability warnings while matching or beating direct generation.",
+  "trigger": "An agent implements or refactors continuous Float64 statistical moments, streaming sensor/EWMA anomaly detectors, log-likelihood/softmax/divergence scorers, inner-product residuals, or geometric norm/root solvers.",
+  "arms": {
+    "direct": "Exact mathematical specification and exported JavaScript API without numerical conditioning guidance.",
+    "numerical-stability-advice": "Matched-attention active control appending a prose warning against IEEE-754 overflow, underflow, catastrophic cancellation, NaN/Infinity, and precision loss on extreme magnitudes or large constant offsets.",
+    "kahan-welford-lse-conditioning": "Explicit 4-transform IEEE-754 conditioning basis prescribing Welford/Chan/Pebay centered recurrences, Neumaier compensated summation, max-shifted log-domain LSE divergences, and scale-normalized Citardauq / `log1p` / `expm1` primitives."
+  },
+  "primary": [
+    "numerical-stability-advice",
+    "kahan-welford-lse-conditioning"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "online-sensor-zscore-detector",
+    "weighted-pebay-covariance-ols",
+    "masked-categorical-lse-kl",
+    "compensated-dot-residual",
+    "citardauq-quadratic-and-norm",
+    "continuous-rate-tail-logprob",
+    "parallel-chan-moments-merger",
+    "ewma-bollinger-band-scorer",
+    "log-gaussian-mixture-responsibilities",
+    "extreme-scale-cosine-euclidean"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 971588,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest) for Mistral 5 Nano. Fresh single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective continuous Float64 numerical/statistical JavaScript modules (shifted online z-score & compensated sum, weighted Pebay covariance/OLS, masked log-domain categorical LSE/CE/KL, ill-conditioned dot-product residual, Citardauq quadratic & extreme vector normalization, small-rate `log1p`/`expm1` & logistic loss, parallel Chan moments merger, shifted EWMA Bollinger anomaly scorer, 300-D diagonal GMM posterior, and extreme-scale `1e-260`..`1e260` cosine/Euclidean metrics), strictly disjoint from calibration domains (barometric altimeter and Boltzmann ensemble) and orthogonal to discrete BigInt settlement.",
+  "outcome": "A pass (P) requires valid fenced JS passing an IIFE-isolated node:vm analytical reference oracle verifying tight relative error bounds (`1e-13` to `1e-5` matching condition number), zero NaN/Infinity contamination, and shift/scale invariance. Report P/F/I/C marks, failure taxonomy (`nan_or_infinity`, `catastrophic_cancellation`, `precision_drift`), token counts, USD spend, and cost per pass.",
+  "decision": "Evaluate kahan-welford-lse-conditioning against numerical-stability-advice using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.25) and require non-inferiority against direct (passes >= direct.passes) to advance. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file Float64 JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse routes). Compensated summation adds ~4x FLOPs over SIMD-vectorized summation on benign well-conditioned inputs, and discrete penny/share apportionment requires exact BigInt rationals (`goldberg-exact-integer-basis`) rather than conditioned IEEE-754 floats."
+}

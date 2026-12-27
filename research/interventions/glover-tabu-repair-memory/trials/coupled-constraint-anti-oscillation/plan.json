@@ -1,0 +1,49 @@
+{
+  "id": "coupled-constraint-anti-oscillation",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Combinatorial optimization and metaheuristics (Fred Glover 1986 Computers & Operations Research; Glover 1989 ORSA Journal on Computing Tabu Search Part I — Short-Term Tabu Move Memory & Pareto Aspiration Criterion)",
+  "mechanism": "Zero-LLM host context transform for multi-turn fail-fast bug repair: after Turn 1 repairs initial failure Probe_A on C0 but fails coupled constraint Probe_B on Patch_1, wipe 100% of prior assistant CoT/prose while injecting a compact deterministic Glover Tabu Syndrome Ledger (Attempt 0 vs Attempt 1 boolean pass/fail matrix across all previously triggered probes, compact LCS line-diff fingerprint, and explicit Tabu Anti-Oscillation & Pareto Aspiration constraint forbidding reversion to states that fail Probe_A).",
+  "hypothesis": "While memoryless Charnov context resets excel on single-fault repair (PR #420), under fail-fast sequential test suites on coupled constraints they erase memory of Attempt 0's Probe_A failure and expose Turn 2 to 2-cycle oscillation (fixing Probe_B by reverting Probe_A); carrying forward a $0-LLM Glover Tabu Syndrome Ledger eliminates 2-cycle oscillation and beats memoryless resets while keeping input/reasoning tokens leaner than full chat history.",
+  "trigger": "At Turn >= 2 of an iterative edit-test repair loop whenever a candidate patch clears an earlier failing test probe while triggering a new failure in a fail-fast test suite.",
+  "arms": {
+    "full-history-failfast": "Standard multi-turn repair thread (up to 2 calls): Turn 1 sees (Spec, C0, fail-fast Probe_A failure); if Patch_1 fails on the fail-fast public suite, Turn 2 appends the full Turn-1 assistant response plus the new fail-fast failure.",
+    "memoryless-charnov-failfast": "Primary memoryless reset control (up to 2 calls): Turn 1 sees (Spec, C0, fail-fast Probe_A failure); if Patch_1 fails on the fail-fast suite, Turn 2 starts a fresh single-turn prompt containing ONLY (Spec, Patch_1, current fail-fast failure) with zero prior assistant prose or prior probe memory.",
+    "glover-tabu-syndrome-reset": "Glover Tabu Syndrome Reset (up to 2 calls): Turn 1 sees (Spec, C0, fail-fast Probe_A failure); if Patch_1 fails on the fail-fast suite, Turn 2 starts a fresh single-turn prompt (0 prior assistant prose) augmented with a $0-LLM host Glover Tabu Syndrome Ledger (watched probe inputs, Attempt 0 -> Attempt 1 pass/fail syndrome vector, compact line-diff fingerprint, and Tabu anti-reversion rule)."
+  },
+  "primary": [
+    "memoryless-charnov-failfast",
+    "glover-tabu-syndrome-reset"
+  ],
+  "tasks": [
+    "hierarchical-quota-transfer",
+    "mvcc-snapshot-isolation",
+    "gitignore-negation-anchoring",
+    "rbac-deny-delegation-eval",
+    "http-range-coalesce-parser",
+    "wfq-idle-virtual-clock",
+    "interval-tax-wash-sale",
+    "dag-hammock-critical-slack",
+    "lru-ttl-negative-cache",
+    "circuit-breaker-halfopen-probing"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 841903,
+  "budgetUsd": 0.16,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check (meta/muse-ember-1.1 excluded beforehand per cost-allocation policy). Temperature 0.2, max_tokens 24000, single fenced js block output. Reasoning effort: none for Tencent HY4.1 Flash, low for DeepSeek V4.1, minimal for Mistral 5 Nano. Up to 2 calls per cell (Turn 2 invoked only when Patch_1 fails the 6-probe fail-fast public runner in single-realm IIFE-isolated node:vm, 400ms timeout), 2 concurrent workers.",
+  "source": "Prospective nearby-reversal and extension study following charnov-context-reset (PR #420). Calibrated beforehand on 2 strictly disjoint scratch tasks (cal-aa1-markdown-table-aligner and cal-aa1-sliding-percentile-alert; 3/6 = 50.0% baseline passes on memoryless-charnov-failfast with live 2-cycle Probe_A <-> Probe_B oscillation observed on HY4.1 Flash, 0 cutoffs). All 10 tasks, C0 fail-fast triggers, oscillatingPatch1 coupling decoys, and 106-vector reference oracles are verified offline in check.mjs.",
+  "outcome": "P requires the final accepted module (Patch_1 if all 6 public probes pass on Turn 1, else Patch_2) to match the reference oracle across all 6 public probes AND all 100 seeded multi-constraint hidden behavioral vectors in single-realm node:vm (400ms timeout). C if any call hits finish_reason === 'length'; I if required fenced js is missing; F otherwise. Sum Turn 1 and (if triggered) Turn 2 charges into usd. Track turn1FixedABrokeB and oscillated2Cycle (Turn 1 fixed Probe_A & broke Probe_B -> Turn 2 re-broke Probe_A).",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against memoryless-charnov-failfast under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x primary control) while also reporting 2-cycle oscillation elimination, token savings, and accuracy against full-history-failfast. Advance models achieving promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Evaluates 10 self-contained single-file JavaScript systems modules (repeats: 1, up to 2 repair turns) under a 6-probe fail-fast public suite and 100-vector blind behavioral oracle. Nearby reversal regime: when every failing test in the full regression suite is already run and reported simultaneously on every turn (non-fail-fast exhaustive runner), the latest test report already contains Probe_A alongside Probe_B without a host syndrome ledger."
+}

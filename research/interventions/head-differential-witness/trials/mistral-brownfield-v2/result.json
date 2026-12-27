@@ -1,0 +1,36 @@
+{
+  "planHash": "b7e3a30655790f117586e61f1a2c64037077bc8bae691f08913273783ae47a1f",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "v2-unit-gate",
+      "marks": "PCPPPPCPPP",
+      "usd": 0.032472374,
+      "elapsedMs": 840044
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static-diff-preservation-gate",
+      "marks": "CPPPPPPPPP",
+      "usd": 0.031404268,
+      "elapsedMs": 736533
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "chianti-head-differential-gate",
+      "marks": "CPPPPPCPPP",
+      "usd": 0.029569062,
+      "elapsedMs": 724741
+    }
+  ],
+  "finding": "Mistral 5 Nano passed 27 of 28 completed Call 1 drafts across the three arms. The differential draft for markdown-frontmatter-extractor failed 54 legacy and 40 feature checks before the verifier reached its token limit. The cutoff counted as a loss against the static gate. Retaining that draft would still yield 8/10 and would accept a legacy regression.",
+  "next": "Retire the differential gate on Mistral 5 Nano for these single-file edits. Evaluate independent validation before accepting any draft after a verifier cutoff.",
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "The differential gate passed 8/10 ($0.0296, two cutoffs) versus 9/10 ($0.0314, one cutoff) for static preservation and 8/10 ($0.0325, two cutoffs) for the unit gate. All eight non-cutoff differential submissions passed. The failed frontmatter draft preceded the sole verifier cutoff in the differential arm. There were no valid gains and one loss against static preservation.",
+      "next": "Retire on Mistral 5 Nano for single-file inline-HEAD edits; reserve live git-HEAD differential fuzzing for non-reasoning endpoints like Tencent HY4.1 Flash where static-diff assertions cause severe oracle-hallucination spoilage."
+    }
+  }
+}

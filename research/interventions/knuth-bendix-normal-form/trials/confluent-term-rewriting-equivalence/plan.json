@@ -1,0 +1,49 @@
+{
+  "id": "confluent-term-rewriting-equivalence",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Universal algebra and term rewriting systems (Donald E. Knuth & Peter B. Bendix, Simple Word Problems in Universal Algebras 1970: Confluent & Terminating Normal-Form Reduction)",
+  "mechanism": "Replace ad-hoc pairwise structural comparisons and top-down heuristic passes with a single confluent bottom-up fixed-point normal-form reducer toNormalForm(node): (1) normalize all child subtrees post-order first so child reductions immediately unlock parent rules, (2) push involutions/negations inward, orient directional comparisons, flatten associative spines, and prune identity/annihilator/zero/absorbed terms, (3) sort commutative children lexicographically by serialized normal-form key and re-apply local collapse until fixed point, and (4) derive canonicalKey, areEquivalent, and deduplicate strictly from the serialized normal form.",
+  "hypothesis": "Enforcing Knuth-Bendix bottom-up fixed-point normal-form rewriting increases two-sided semantic equivalence and soundness pass rates by >=2 net valid tasks per model over unguided direct synthesis at <=1.35x cost per pass while outperforming matched-attention equivalence edge-case advice.",
+  "trigger": "Synthesizing semantic equivalence checkers, canonical cache-key compilers, policy/query AST deduplicators, algebraic/dimensional unit normalizers, SemVer/cron constraint canonicalizers, and command-journal coalescers.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the canonicalizer class directly from the specification.",
+    "equivalence-edge-case-advice": "Matched-attention prose control: reminds the model to handle nested associativity, operand ordering, duplicate/redundant terms, identity/empty elements, and operator inversions carefully so semantically equivalent inputs always produce identical canonical keys.",
+    "knuth-bendix-bottom-up-nf": "Knuth-Bendix bottom-up fixed-point normal-form architecture (primary[1]): enforces a single post-order toNormalForm reducer with involution pushdown, orientation, associative flattening, annihilator/absorption pruning, lexicographic commutative sorting with local fixed-point collapse, and canonicalKey delegation."
+  },
+  "primary": [
+    "direct",
+    "knuth-bendix-bottom-up-nf"
+  ],
+  "tasks": [
+    "boolean-acl-lattice-normalizer",
+    "rfc3986-url-filter-cache-keyer",
+    "multivariate-integer-polynomial-ring",
+    "sql-where-predicate-normalizer",
+    "si-dimensional-unit-normalizer",
+    "cron-schedule-set-normalizer",
+    "semver-interval-union-normalizer",
+    "permission-scope-trie-normalizer",
+    "json-override-patch-coalescer",
+    "charclass-regex-union-normalizer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 914628,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective semantic-equivalence and canonical-cache-key modules strictly disjoint from the two scratch calibration tasks (IteDecisionCanonicalizer, ModularPolyCanonicalizer). Verified deterministically in check.mjs against an OracleClass, 10 UnderNormalizingBugClass mutants (failing completeness), and 10 OverCoarseningBugClass mutants (failing soundness).",
+  "outcome": "Grade extracted class inside single-realm node:vm (deserializing all probe inputs inside VM) across two orthogonal gates: CompletenessOnEquivalentPairs (nf(a) === nf(b) across interacting multi-rule equivalences) and SoundnessOnNearMissDistinctPairs (nf(a) !== nf(c) on near-miss non-equivalent pairs plus order-preserving deduplicate). Mark P iff both gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against equivalence-edge-case-advice to advance; retire if losses > validGains against direct or kb.passes < Math.min(direct.passes, equivalence-edge-case-advice.passes); otherwise hold.",
+  "limits": "Ten single-class synchronous JavaScript canonicalizers (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on equational theories without a polynomial-size normal form—such as distributive expansion of deep CNF formulas (A1 || B1) && ... && (A30 || B30) into DNF, which blows up O(2^n) instead of ROBDD/SAT equivalence checking."
+}

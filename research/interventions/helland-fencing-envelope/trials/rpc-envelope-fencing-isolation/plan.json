@@ -1,0 +1,49 @@
+{
+  "id": "rpc-envelope-fencing-isolation",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Distributed transaction and messaging architecture (Pat Helland, CIDR 2007: Life Beyond Distributed Transactions / Idempotency Receipts & Fingerprints; Martin Kleppmann 2016: Monotonic Fencing Tokens)",
+  "mechanism": "Replace per-method distributed retry reminders with a universal 4-stage outer RPC envelope middleware (`this._executeRpc(methodName, env, touchedIds, req, handlerFn)`): (1) Stage 1 computes a recursive key-sorted canonical JSON fingerprint over `{ method: methodName, req }` (excluding mutable retry transport headers `env.traceId`, `env.sentAtMs`, `env.epoch` while including `methodName`) and serves sealed replays (`replayed: true`, preserving `originalTraceId` and `seq`) or `CONFLICT` BEFORE any entity, lock, or fencing check; (2) Stage 2 enforces multi-entity monotonic fencing (`env.epoch >= entity.fencingEpoch`) atomically across all touched entities; (3) Stage 3 executes business logic on a `structuredClone` copy-on-write state snapshot, committing state, advancing `fencingEpoch`, and appending outbox events ONLY on `APPLIED` (`++seq` on `APPLIED` and `TERMINAL_REJECT`); and (4) Stage 4 selectively seals `APPLIED` and `TERMINAL_REJECT` receipts (leaving `TRANSIENT_RETRY` and `STALE_EPOCH` unsealed) with `structuredClone` egress detachment.",
+  "hypothesis": "Factoring delivery, replay correlation, conflict, multi-entity fencing, copy-on-write rollback, and selective receipt sealing into Pat Helland's 4-stage outer RPC middleware (`helland-envelope-middleware`, primary[1]) increases four-probe distributed reliability pass rates by >=2 net valid tasks per model over generic distributed-systems advice (`distributed-retry-advice`, primary[0]) at <=1.35x cost per pass while outperforming unguided `direct` synthesis.",
+  "trigger": "Synthesizing stateful distributed RPC/webhook services exposing multiple mutation methods under at-least-once delivery with varying retry transport headers, conflicting key reuse, multi-entity monotonic fencing tokens, transactional outboxes, and retriable vs permanent rejections.",
+  "arms": {
+    "direct": "Unguided baseline: implement the 6-method distributed RPC service directly from the specification.",
+    "distributed-retry-advice": "Standard distributed-reliability active control (primary[0]): reminds the model to carefully handle duplicate idempotency keys across retries, payload conflicts, stale fencing epochs, all-or-nothing batch validation, outbox deduplication, detached snapshots, and retriable vs terminal errors consistently across all RPC methods.",
+    "helland-envelope-middleware": "Pat Helland 4-Stage Outer RPC Envelope Middleware (primary[1]): routes all 6 mutation RPCs through one shared `_executeRpc` pipeline enforcing (1) transport-header-independent `{ method, req }` canonical fingerprinting and replay/conflict precedence first, (2) multi-entity monotonic fencing second, (3) `structuredClone` copy-on-write transactional execution third, and (4) selective `APPLIED`/`TERMINAL_REJECT` receipt sealing + detached egress fourth."
+  },
+  "primary": [
+    "distributed-retry-advice",
+    "helland-envelope-middleware"
+  ],
+  "tasks": [
+    "api-key-rate-vault-rpc",
+    "cloud-subnet-ipam-rpc",
+    "clinical-specimen-custody-rpc",
+    "ad-campaign-budget-pacing-rpc",
+    "kafka-partition-lease-rpc",
+    "feature-rollout-cohort-rpc",
+    "rail-freight-yard-siding-rpc",
+    "margin-collateral-pledge-rpc",
+    "cdn-origin-shield-cache-rpc",
+    "build-artifact-signing-hsm-rpc"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 619049,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per portfolio cost-allocation gate). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214; minimal on Mistral 5 Nano). Single independent call per cell at temperature 0, max_tokens 24000, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.2,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective 6-method distributed RPC services with transport envelopes `{ idempotencyKey, epoch, traceId, sentAtMs }`, nested Set/Map entity state, cross-entity transfers, and transactional outboxes, strictly disjoint from scratch calibration probes (EscrowMilestoneGateway, GpuClusterLeaseProcessor, WalletClearingBus, WarehouseRebalanceEngine, SeatTicketingHub, RoyaltySplitVault, ContainerSlotBroker, PaymentLedgerRpcService, MeshQuotaRpcService). Verified deterministically in check.mjs across 40 orthogonal probes.",
+  "outcome": "Execute extracted service class inside an IIFE-isolated node:vm realm across four probes: (1) benign 6-method functional workflow + outbox emission, (2) idempotent replay correlation (`replayed: true`, preserved `originalTraceId` and `seq`, 0 outbox duplicates) across changed retry headers (`traceId`, `sentAtMs`, stale `epoch`), locked/halted states, permuted nested object keys, and hostile post-call `env`/`req`/receipt mutations, (3) cross-method identical-argument key-conflict detection, and (4) multi-entity atomic `STALE_EPOCH` non-sealing + nested `Set`/`Map` batch rollback on `TRANSIENT_RETRY`. Mark P iff all four probes pass; mark C on finish_reason === 'length' cutoff; mark I on missing JS or compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against distributed-retry-advice under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against unguided direct to advance; retire if losses > validGains against distributed-retry-advice or helland.passes < Math.min(direct.passes, advice.passes); otherwise hold.",
+  "limits": "Ten single-process in-memory JavaScript RPC service simulations (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Full `structuredClone(this.entities)` copy-on-write staging guarantees atomic in-memory rollback for bounded entity maps, whereas database-backed services must map Stage 3 and Stage 4 onto ACID SQL transactions (`INSERT INTO receipts` + `INSERT INTO outbox` in the same DB commit)."
+}

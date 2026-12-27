@@ -1,0 +1,50 @@
+{
+  "id": "progressive-capped-fair-allocation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Network Information Theory & Fair-Division Mechanism Design — Bertsekas & Gallager (1987, Data Networks, Weighted Max-Min Fair Progressive Water-Filling) and Moulin (2003, Fair Division and Collective Welfare, Constrained Equal Awards / Weighted Rationing with Floors & Ceilings)",
+  "mechanism": "Replaces 1-pass or 2-pass Math.min(cap_i, share_i) clamping and unconstrained Hamilton remainder addition with a 3-part progressive water-filling architecture: (1) effective bound normalization and two-regime floor initialization (sub-floor unit-weight rationing vs above-floor weighted headroom), (2) a parametric bottleneck-ratio freezing loop (alpha = min(rem/sumW, min(indRem_i/w_i), min(grpRem_g/sumW_g))) terminating in <= N + |G| exact waves with zero stranded supply and zero cap overflow, and (3) integer rounding that snaps 1e-9 float artifacts and distributes largest-remainder +1 units strictly among still-unsaturated (intX_i < indCeil_i and grpInt_g < groupCap_g) participants.",
+  "hypothesis": "On 10 multi-wave constrained rationing and quota-allocation tasks with minimum floors, individual ceilings, hierarchical group ceilings, and integer conservation, progressive-waterfilling-loop increases exact axiom-and-oracle pass rates over both direct and matched-attention allocation-invariants-advice without material extra cost or latency.",
+  "trigger": "Synthesis or repair of resource-allocation, quota-scheduling, creditor-waterfall, tax-rebate, inventory-rationing, or load-balancing functions dividing finite supply across participants subject to floors, individual ceilings, or group ceilings.",
+  "tasks": [
+    "cloud-gpu-quota-allocator",
+    "bankruptcy-creditor-waterfall",
+    "flash-sale-regional-stock",
+    "hierarchical-qos-bandwidth",
+    "emissions-cap-hardship-abatement",
+    "tax-rebate-pool-distributor",
+    "microgrid-inverter-dispatch",
+    "api-burst-headroom-redistributor",
+    "vaccine-coldchain-regional-doses",
+    "airfreight-pallet-load-balancer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "arms": {
+    "direct": "Specification and exported JavaScript function signature only.",
+    "allocation-invariants-advice": "Specification plus matched-attention prose reminder to conserve supply up to total capacity without stranding budget, respect all individual/group caps and floors, and break remainder ties deterministically.",
+    "progressive-waterfilling-loop": "Specification plus explicit 3-part Bertsekas-Gallager / Moulin progressive bottleneck-freezing loop and unsaturated-only largest-remainder integer rounding architecture."
+  },
+  "primary": [
+    "direct",
+    "progressive-waterfilling-loop"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.002,
+    "maxExtraMeanMs": 25000
+  },
+  "repeats": 1,
+  "seed": 2026122692,
+  "budgetUsd": 0.14,
+  "settings": "Single-turn JavaScript synthesis in fenced ```js``` code blocks; temperature=0.2; maxTokens=32000; allow_fallbacks=false across the 3 lower-cost pinned OpenRouter endpoints (tencent/hy4.1-flash @ tencent/fp8 with effort=none, deepseek/deepseek-v4.1-flash-1214 @ pareto-inference/fp8 with effort=none, mistralai/mistral-5-nano @ mistral/contributor with mandatory effort=minimal). Graded inside single-realm IIFE-isolated node:vm (timeout=500ms).",
+  "source": "10 purpose-built constrained fair-allocation and rationing tasks calibrated against 2 strictly disjoint reserved tasks (cal-wf-irrigation-canals-v2, cal-wf-conference-grants-v2; baseline direct=4/6=66.7%, allocation-invariants-advice=1/6=16.7%).",
+  "outcome": "Binary task pass (mark='P') requiring 100% satisfaction of conservation, floor/individual-cap/group-cap feasibility, resource monotonicity, and exact multi-wave cascade water levels + tie-breaking across all hidden test vectors.",
+  "decision": "Per-model advance requires status='promising' against direct (>=2 net valid F->P gains on >=2 distinct tasks, <=1 loss, <=$0.002 extra USD/attempt, <=25000ms extra mean latency) and passes >= allocation-invariants-advice; retire on >1 loss or net regression; otherwise hold.",
+  "limits": "Single-turn synthesis over N <= 20 participants per call; nearby reversal regime is non-divisible 0/1 knapsack or all-or-nothing atomic bundle allocation where partial shares below demand yield zero utility."
+}

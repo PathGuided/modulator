@@ -1,0 +1,231 @@
+{
+  "planHash": "d44543effb95ca4db7037002a7b99c23e6ba7dfb1c1445772779889f2a422d94",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFPPPPPPFP",
+      "usd": 0.0039001960000000003,
+      "elapsedMs": 98949
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "eventual-consistency-advice",
+      "marks": "FPPPPPFFFP",
+      "usd": 0.004208477,
+      "elapsedMs": 108369
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cvrdt-join-semilattice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0032124955,
+      "elapsedMs": 79018
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPFPFFPPP",
+      "usd": 0.0054663446880000004,
+      "elapsedMs": 117232
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "eventual-consistency-advice",
+      "marks": "PPPPPFFFFP",
+      "usd": 0.0051117038640000004,
+      "elapsedMs": 120726
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cvrdt-join-semilattice",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.004939774632,
+      "elapsedMs": 109060
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPFFPPPPP",
+      "usd": 0.017549082,
+      "elapsedMs": 464801
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "eventual-consistency-advice",
+      "marks": "CPPPPPPPPP",
+      "usd": 0.023223702,
+      "elapsedMs": 652728
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cvrdt-join-semilattice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.018915582,
+      "elapsedMs": 496302
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 7,
+        "usd": 0.003900196,
+        "perPass": 0.0005571708571428571,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "runtime_or_api_error": 1,
+          "zombie_resurrection": 1,
+          "counter_double_count": 1
+        },
+        "inputTokens": 4044,
+        "outputTokens": 26752,
+        "reasoningTokens": 0
+      },
+      "eventual-consistency-advice": {
+        "passes": 6,
+        "usd": 0.004208477,
+        "perPass": 0.0007014128333333334,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "zombie_resurrection": 2,
+          "runtime_or_api_error": 1,
+          "counter_double_count": 1
+        },
+        "inputTokens": 4414,
+        "outputTokens": 28854,
+        "reasoningTokens": 0
+      },
+      "cvrdt-join-semilattice": {
+        "passes": 10,
+        "usd": 0.0032124955,
+        "perPass": 0.00032124955,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {},
+        "inputTokens": 8164,
+        "outputTokens": 20831,
+        "reasoningTokens": 0,
+        "validGainsVsPrimary": 4,
+        "lossesVsPrimary": 0,
+        "validNetGainsVsPrimary": 4,
+        "validGainsVsDirect": 3,
+        "lossesVsDirect": 0,
+        "validGainsVsAdvice": 4,
+        "lossesVsAdvice": 0,
+        "costRatioVsPrimary": 0.45800352479055956
+      },
+      "decision": "advance",
+      "finding": "Passing 4-replica CvRDT stores out of 10 were 7 (direct), 6 (eventual-consistency-advice), and 10 (cvrdt-join-semilattice), at 0.46x cost per pass vs eventual-consistency-advice.",
+      "next": "Prescribe Shapiro et al. (2011) product join-semilattice decomposition on monotonic offline-first and gossip synchronization tasks, gated off on non-monotonic CALM-violating escrow invariants."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 6,
+        "usd": 0.0054663446880000004,
+        "perPass": 0.0009110574480000001,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "zombie_resurrection": 3,
+          "order_dependent_divergence": 1
+        },
+        "inputTokens": 4044,
+        "outputTokens": 23944,
+        "reasoningTokens": 0
+      },
+      "eventual-consistency-advice": {
+        "passes": 6,
+        "usd": 0.0051117038640000004,
+        "perPass": 0.0008519506440000001,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "zombie_resurrection": 4
+        },
+        "inputTokens": 4434,
+        "outputTokens": 22357,
+        "reasoningTokens": 0
+      },
+      "cvrdt-join-semilattice": {
+        "passes": 9,
+        "usd": 0.004939774632,
+        "perPass": 0.000548863848,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "runtime_or_api_error": 1
+        },
+        "inputTokens": 8294,
+        "outputTokens": 20515,
+        "reasoningTokens": 0,
+        "validGainsVsPrimary": 3,
+        "lossesVsPrimary": 0,
+        "validNetGainsVsPrimary": 3,
+        "validGainsVsDirect": 3,
+        "lossesVsDirect": 0,
+        "validGainsVsAdvice": 3,
+        "lossesVsAdvice": 0,
+        "costRatioVsPrimary": 0.6442437151323991
+      },
+      "decision": "advance",
+      "finding": "Passing 4-replica CvRDT stores out of 10 were 6 (direct), 6 (eventual-consistency-advice), and 9 (cvrdt-join-semilattice), at 0.64x cost per pass vs eventual-consistency-advice.",
+      "next": "Prescribe Shapiro et al. (2011) product join-semilattice decomposition on monotonic offline-first and gossip synchronization tasks, gated off on non-monotonic CALM-violating escrow invariants."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "usd": 0.017549082,
+        "perPass": 0.00219363525,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "add_wins_violation": 1,
+          "runtime_or_api_error": 1
+        },
+        "inputTokens": 4021,
+        "outputTokens": 144835,
+        "reasoningTokens": 126701
+      },
+      "eventual-consistency-advice": {
+        "passes": 9,
+        "usd": 0.023223702,
+        "perPass": 0.002580411333333333,
+        "cutoffs": 1,
+        "invalid": 0,
+        "failureTaxonomy": {
+          "length_cutoff": 1
+        },
+        "inputTokens": 4391,
+        "outputTokens": 191994,
+        "reasoningTokens": 171630
+      },
+      "cvrdt-join-semilattice": {
+        "passes": 10,
+        "usd": 0.018915582,
+        "perPass": 0.0018915582,
+        "cutoffs": 0,
+        "invalid": 0,
+        "failureTaxonomy": {},
+        "inputTokens": 8111,
+        "outputTokens": 154791,
+        "reasoningTokens": 135854,
+        "validGainsVsPrimary": 0,
+        "lossesVsPrimary": 0,
+        "validNetGainsVsPrimary": 0,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0,
+        "costRatioVsPrimary": 0.7330452225058693
+      },
+      "decision": "hold",
+      "finding": "Passing 4-replica CvRDT stores out of 10 were 8 (direct), 9 (eventual-consistency-advice), and 10 (cvrdt-join-semilattice), at 0.73x cost per pass vs eventual-consistency-advice.",
+      "next": "Replicate on multi-file sync stores or delta-state CRDT compaction workloads."
+    }
+  },
+  "finding": "State-based CvRDT product join-semilattice decomposition (Shapiro et al. 2011) tests whether explicit monotonic atoms (G/PN-Counter, tagged OR-Set tombstones, and total-order LWW registers) eliminate zombie resurrections, non-idempotent counter drift, and tie-break divergence across 24-permutation 4-replica gossip schedules.",
+  "next": "Scope CvRDT join-semilattice guidance to CALM-monotonic replicated state stores while excluding serializable non-negative balance invariants."
+}

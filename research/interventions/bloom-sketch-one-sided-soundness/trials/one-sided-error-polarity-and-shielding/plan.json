@@ -1,0 +1,50 @@
+{
+  "id": "one-sided-error-polarity-and-shielding",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Probabilistic Data Structures & Streaming Sketch Theory — Burton H. Bloom (1970, Commun. ACM), Graham Cormode & S. Muthukrishnan (2005, J. Algorithms, Count-Min Sketch One-Sided Overestimation), and Adam Kirsch & Michael Mitzenmacher (2006, ESA, Independent Double Hashing)",
+  "mechanism": "Replaces 1-bit deletion clearing, single-buffer epoch wiping, correlated single-seed hashes, and unverified sketch-positive actions with a 3-part one-sided polarity architecture: (1) Kirsch-Mitzenmacher 32-bit double hashing ((h1 + i*h2) >>> 0) % M serialized completely inside a <= maxSketchBytes Uint8Array, (2) mutation- and window-safe non-negative sketch backing (16-bit Counting Bloom decrementing only on confirmed backing-store deletions, 4-row Count-Min upper-bound min_r estimator, and 4-slot Ring-Epoch sliding bitsets covering [now - W, now]), and (3) strict one-sided polarity routing (sketch negative => immediate return with 0 backing-store I/O; sketch positive => mandatory authoritative backing-store confirmation).",
+  "hypothesis": "Across 10 memory-bounded probabilistic shielding, heavy-hitter doorkeeper, and sliding-window deduplication tasks verified across two isolated VM realms via <= 16 KiB exportSketch() rehydration, kirsch-one-sided-polarity-shield increases exact zero-error & <= 15%-I/O pass rates over both direct and matched-attention probabilistic-filter-advice without material extra cost or latency.",
+  "trigger": "Synthesis or repair of Bloom filters, Counting Bloom filters, Count-Min heavy-hitter doorkeepers, cache-penetration shields, semi-join pushdown filters, or sliding-window deduplication shields backed by an authoritative store.",
+  "tasks": [
+    "lsm-sstable-counting-bloom-shield",
+    "jwt-revocation-counting-filter",
+    "count-min-heavy-hitter-doorkeeper",
+    "dual-epoch-chat-spam-shield",
+    "negative-key-cache-penetration-shield",
+    "database-semijoin-bloom-pushdown",
+    "cdn-two-hit-promotion-doorkeeper",
+    "ip-subnet-ddos-sketch-detector",
+    "sliding-ratelimit-violation-shield",
+    "document-shingle-dedup-prefilter"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "arms": {
+    "direct": "Module specification (including 16 KiB exportSketch() rehydration contract and <= 15% negative-lookup backing-store I/O cap) and exported JavaScript API only.",
+    "probabilistic-filter-advice": "Specification plus matched-attention prose reminder to balance false-positive rates, memory limits, deletions/expiration, and backing-store verification carefully.",
+    "kirsch-one-sided-polarity-shield": "Specification plus explicit 3-part Kirsch-Mitzenmacher double hashing, mutation/window-safe TypedArray sketch backing (Counting Bloom / 4-row Count-Min / 4-slot Ring-Epoch), and strict one-sided authoritative confirmation routing."
+  },
+  "primary": [
+    "direct",
+    "kirsch-one-sided-polarity-shield"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.002,
+    "maxExtraMeanMs": 25000
+  },
+  "repeats": 1,
+  "seed": 2026122696,
+  "budgetUsd": 0.14,
+  "settings": "Single-turn JavaScript synthesis in fenced ```js``` code blocks; temperature=0.2; maxTokens=32000; allow_fallbacks=false across the 3 lower-cost pinned OpenRouter endpoints (tencent/hy4.1-flash @ tencent/fp8 with effort=none, deepseek/deepseek-v4.1-flash-1214 @ pareto-inference/fp8 with effort=none, mistralai/mistral-5-nano @ mistral/contributor with mandatory effort=minimal). Graded across two isolated node:vm realms separated by exportSketch() <= 16384 bytes (timeout=500ms/phase).",
+  "source": "10 purpose-built probabilistic shielding and streaming sketch tasks calibrated against 2 strictly disjoint reserved tasks (cal-bloom-smtp-bounce-shield, cal-bloom-nonce-window-guard; baseline direct=2/6=33.3%, probabilistic-filter-advice=2/6=33.3%).",
+  "outcome": "Binary task pass (mark='P') requiring 0 false negatives across colliding deletions/epoch rotations, 0 unverified false-positive actions, <= 15% backing-store I/O rate across 1,600-2,000 negative lookups, and <= 16384-byte Uint8Array sketch rehydration across isolated VM realms.",
+  "decision": "Per-model advance requires status='promising' against direct (>=2 net valid F->P gains on >=2 distinct tasks, <=1 loss, <=$0.002 extra USD/attempt, <=25000ms extra mean latency) and passes >= probabilistic-filter-advice; retire on >1 loss or net regression; otherwise hold.",
+  "limits": "Two-tier architectures where an authoritative backing store exists to confirm sketch positives; nearby reversal regime is zero-retention / differential-privacy telemetry sketches (e.g. RAPPOR cohorts) where storing or querying an authoritative raw-identifier table is forbidden."
+}

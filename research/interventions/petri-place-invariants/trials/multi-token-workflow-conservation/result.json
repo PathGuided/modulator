@@ -1,0 +1,88 @@
+{
+  "planHash": "7391cd21d19335a5e8cb3002451b1b5022726b2601ca37cb2dd30d07bac61035",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPFPFPFPPF",
+      "usd": 0.0027572555,
+      "elapsedMs": 57319
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "workflow-consistency-advice",
+      "marks": "PPFPFPFPPF",
+      "usd": 0.0031070720000000002,
+      "elapsedMs": 65039
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "petri-incidence-firing",
+      "marks": "PFFFFFPPPF",
+      "usd": 0.004619852,
+      "elapsedMs": 99592
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPPPPFPPP",
+      "usd": 0.011883614472,
+      "elapsedMs": 371470
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "workflow-consistency-advice",
+      "marks": "PPPPPPFPPP",
+      "usd": 0.014083497,
+      "elapsedMs": 401587
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "petri-incidence-firing",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.032496184008,
+      "elapsedMs": 1035742
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.00363429,
+      "elapsedMs": 84522
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "workflow-consistency-advice",
+      "marks": "PPPPPPPFPP",
+      "usd": 0.00413835,
+      "elapsedMs": 98947
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "petri-incidence-firing",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.01471173,
+      "elapsedMs": 388484
+    }
+  ],
+  "finding": "Consistency advice passed 24/30 vs 22/30 for Petri firing at $0.0213 vs $0.0518. Across 90 submissions and 7,200 trace evaluations ($0.0914 total, zero cutoffs), no Petri submission had a negative place or invariant violation as its first fault. Four HY4.1 Flash submissions had a runtime_throw label. The records do not identify the cause or classify subsequent faults.",
+  "next": "Retire the Petri prompt on HY4.1 Flash and hold on DeepSeek and Mistral. Test external conservation checks separately.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Petri firing passed 4/10 vs 6/10 for both controls, with one gain and three losses vs advice. Four first failures were classified as runtime_throw, which covers execution errors and missing or malformed state. The cause is unknown.",
+      "next": "Retire this prompt on HY4.1 Flash. Compare inline and external conservation checks in a separate study."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Petri firing tied advice at 9/10, gaining rideshare and losing CI matrix. Direct passed 8/10. Petri firing used 115,169 reasoning tokens vs 43,195 for advice and cost 2.31 times as much per pass. Its only primary fault was a transition mismatch.",
+      "next": "Hold full Petri incidence refactoring on DeepSeek V4.1; retain lightweight pre-mutation atomicity reminders which reached 9/10 at $0.0141."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Petri firing passed interlibrary transit where advice recorded a negative place, but lost the shard lease task to a transition mismatch. Both passed 9/10 vs 8/10 direct. Petri firing cost 3.55 times as much per pass as advice.",
+      "next": "Hold full Petri incidence refactoring on Mistral 5 Nano; test extracting only the pre-aggregated Pre-Set check rule without requiring a generic flat marking kernel."
+    }
+  }
+}

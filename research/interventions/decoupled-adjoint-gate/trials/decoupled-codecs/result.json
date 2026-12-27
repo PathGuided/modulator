@@ -1,0 +1,114 @@
+{
+  "planHash": "244f50708c88c86a2ef28c9f1486310672e1c1361b11da13d6e626809e4e2561",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "decoupled-smoke-only",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.00974842,
+      "elapsedMs": 61751
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "decoupled-corner-harness",
+      "marks": "PPPPPPFFPP",
+      "usd": 0.0275648,
+      "elapsedMs": 168631
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "decoupled-pure-adjoint",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.02611197,
+      "elapsedMs": 178375
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "decoupled-smoke-only",
+      "marks": "PFFFPFFFPF",
+      "usd": 0.00458264,
+      "elapsedMs": 110768
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "decoupled-corner-harness",
+      "marks": "PFFPPFPPPF",
+      "usd": 0.01011407,
+      "elapsedMs": 256633
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "decoupled-pure-adjoint",
+      "marks": "FFFPPFFFPF",
+      "usd": 0.01002043,
+      "elapsedMs": 235041
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "decoupled-smoke-only",
+      "marks": "FFPPPPPFPF",
+      "usd": 0.00578264,
+      "elapsedMs": 130454
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "decoupled-corner-harness",
+      "marks": "PFPPPPPFPF",
+      "usd": 0.02052201,
+      "elapsedMs": 445334
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "decoupled-pure-adjoint",
+      "marks": "FFPPPPPFPP",
+      "usd": 0.01724781,
+      "elapsedMs": 348737
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "decoupled-smoke-only",
+      "marks": "PCPPPCPPPP",
+      "usd": 0.021071529999999998,
+      "elapsedMs": 632729
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "decoupled-corner-harness",
+      "marks": "PCFPPPPPPP",
+      "usd": 0.04161706,
+      "elapsedMs": 1095609
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "decoupled-pure-adjoint",
+      "marks": "PCCPPPPPPP",
+      "usd": 0.042675290000000005,
+      "elapsedMs": 1123433
+    }
+  ],
+  "finding": "The adjoint arm passed 28/40 builds versus 29/40 for corner tests. None of its 24 passing drafts regressed, compared with 3 of 28 for corner tests. All four adjoint recoveries had already failed smoke, so the results do not isolate an added repair from the verifier. The audit passed 39/40 outputs and 35 verifiers loaded. The gate fired on 13/24 passing drafts.",
+  "next": "Hold on Muse, DeepSeek and Mistral. Retire on HY4.1 Flash. Compare verifiers on shared first drafts and record which checks trigger repairs.",
+  "byModel": {
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Muse passed 10/10 against 8/10 for corner tests. All ten drafts already passed before repair, so the required verifier rescue was absent.",
+      "next": "Hold until re-evaluated on a harder multi-layer protocol suite where meta/muse-ember-1.1 Turn-1 pass rate is <= 65%."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "HY4.1 Flash passed 3/10 against 6/10 for corner tests. Its first drafts passed 2/10 against 6/10. The token editor passed after a smoke failure and repair.",
+      "next": "Retire standalone post-build adjoint repair on tencent/hy4.1-flash; evaluate only on shared frozen Turn-1 artifacts if revisited."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "DeepSeek tied corner tests at 7/10 and spent 16% less. The token editor and SQL predicate codec passed after smoke failures and repairs.",
+      "next": "Hold and test whether generating canonical inputs reduces the five false alarms."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Mistral tied both controls at 8/10 with two first-call cutoffs. The time-series frame passed after a smoke failure and repair.",
+      "next": "Hold; reduce Turn-1 specification/AST verbosity or raise reasoning token budget before re-testing on mistralai/mistral-5-nano."
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "write-buffer-hazard-forwarding",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Computer architecture & out-of-order pipeline hazard resolution (Robert M. Tomasulo, IBM J. Res. Dev. 1967: Store-Buffer RAW Store-to-Load Forwarding, WAW Coalescing, Tombstone Shadowing, and Precise Exception Squash)",
+  "mechanism": "Instruct the agent to structure buffered storage, ORM, LSM, and overlay sessions around an explicit Tomasulo Store-Buffer Forwarding & Precise Undo-Log Squash architecture: keep the indexed backing store immutable until commit(), coalesce uncommitted mutations in a primary-key storeBuffer Map<PK, { tag: 'PUT'|'TOMBSTONE', record }> paired with a per-savepoint undo stack of { pk, prevEntry }, shadow every storeBuffer key out of backing-store unique lookups and secondary/range scans before merging buffered PUT records, and reconcile O(1) committed base aggregates via single-pass storeBuffer old-vs-new delta accounting.",
+  "hypothesis": "On 10 buffered storage/overlay classes wrapping indexed backing stores (no full-table scan method, O(1) committed base aggregates with 5,000 committed rows) across interleaved writes, secondary range/topK queries, conditional unique constraints, live aggregates, and nested savepoints, explicit Tomasulo store-buffer forwarding raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic cache-coherence reminders.",
+  "trigger": "An implementation task builds a buffered transaction, unit-of-work, memtable, optimistic client cache, or VFS overlay that serves secondary queries, unique checks, aggregates, and nested savepoints prior to commit.",
+  "arms": {
+    "direct": "Exact functional class specification and indexed backing-store API contract only.",
+    "cache-coherence-advice": "Same specification plus a matched-attention prose reminder to keep uncommitted writes, updates, deletes, secondary queries, unique checks, aggregates, and savepoint rollbacks consistent with no stale reads or double-counting.",
+    "tomasulo-forwarding-view": "Same specification plus explicit Tomasulo (1967) Store-Buffer Forwarding, Tombstone Shadowing, O(1) Base-Delta Reconciliation, and Per-Savepoint Undo-Log Squash architecture."
+  },
+  "primary": [
+    "direct",
+    "tomasulo-forwarding-view"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "lsm-memtable-range-scanner",
+    "orm-subscription-unique-uow",
+    "savepoint-orderbook-overlay",
+    "graphql-optimistic-feed-store",
+    "timeseries-late-correction-window",
+    "rbac-policy-draft-overlay",
+    "spatial-parcel-zone-staging",
+    "writebehind-leaderboard-topk",
+    "vfs-inode-quota-overlay",
+    "hospital-bed-ward-buffer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 19670111,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective buffered storage/overlay tasks wrapping indexed read-only backing stores across LSM memtables, SaaS subscription ORMs, exchange limit order books, optimistic GraphQL cursor caches, time-series telemetry windows, staged RBAC bindings, municipal parcel cadastres, esports leaderboards, VFS inode overlays, and hospital ward bed buffers, strictly disjoint from scratch calibration tasks (customer account ledgers, warehouse SKU bin sessions, recursive directory trees) and prior commit/aliasing interventions.",
+  "outcome": "A pass (P) requires valid fenced JS passing all 80 seeded 36-operation multi-transaction stress traces (2,880 operations per task checking every return value, exception throw/no-throw, and post-commit backing store state) in single-realm IIFE-isolated node:vm (timeout 350ms/trace). Track P/F/I/C marks, hazard failure taxonomy (unique_constraint_ghost_hazard, secondary_query_forwarding_hazard, aggregate_delta_incoherence, savepoint_squash_hazard, commit_flush_mismatch), token usage, and USD cost per pass.",
+  "decision": "Evaluate tomasulo-forwarding-view against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against cache-coherence-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous in-memory JavaScript overlay sessions over indexed backing stores (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Snapshot-Isolation / MVCC historical readers (`AS OF SYSTEM TIME` or explicit read-committed historical queries) specified to observe the frozen pre-transaction snapshot without forwarding uncommitted self-writes."
+}

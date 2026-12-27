@@ -1,0 +1,36 @@
+{
+  "id": "unit-decomposition",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Compositional reasoning / assume-guarantee reasoning — decompose complex specs into independently verifiable units with explicit contracts",
+  "mechanism": "Instead of one monolithic generation for a complex spec, decompose into units. Model generates each unit separately (simpler prompts), then a composition step combines them with an explicit composition contract. Host verifies the final composed output. Process intervention: changes the generation process (multiple calls), not just prompt text.",
+  "hypothesis": "Compositional generation improves pass rates on specs with interacting rules by reducing per-call complexity. Each unit prompt is simpler, reducing cognitive load. The composition step explicitly addresses rule interactions. Trade-off: 3x more calls (2 units + 1 compose vs 1 monolithic).",
+  "trigger": "Code generation from a spec with interacting rules (e.g., priority ordering + cancellation).",
+  "arms": {
+    "monolithic": "One call with the full spec. Baseline (1 call).",
+    "compositional": "Separate call for each unit (2 calls) + composition call (1 call) = 3 calls total. Candidate."
+  },
+  "primary": ["monolithic", "compositional"],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 3.0
+  },
+  "tasks": [
+    "event-dispatcher-compositional",
+    "lease-manager-compositional"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 517394,
+  "settings": "Monolithic: 1 call with full spec. Compositional: 2 unit calls + 1 composition call = 3 calls. Temperature 0.2, max_tokens 24000. OpenRouter pinned providers, allow_fallbacks: false. Reasoning: none on Tencent, low on DeepSeek. Cost ratio threshold 3.0 accounts for 3x call overhead.",
+  "budgetUsd": 0.35,
+  "source": "From main at 347542cf. Two original tasks with decomposable specs (event-dispatcher: priority+cancellation; lease-manager: acquire+renew). Unit specs and composition contracts in services.mjs. Distinct from #460 (SCC grouping) which was prompt-level; this is process-level (separate generation calls).",
+  "outcome": "P if final code passes all test scenarios in node:vm. F if any scenario fails. I if invalid output. C if cutoff. Cost includes all calls (1 for monolithic, 3 for compositional).",
+  "decision": "Advance compositional if pass rate improves (>=1 net gain) at <=3.0x cost per pass (accounting for 3x call overhead). The key question: does decomposition improve quality enough to justify 3x cost?",
+  "limits": "Two tasks only. Manual unit decomposition (automated decomposition is hard). 3x call overhead is significant. Composition step may introduce errors not present in units. Small sample."
+}

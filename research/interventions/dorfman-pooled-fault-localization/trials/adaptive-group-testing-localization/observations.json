@@ -1,0 +1,2235 @@
+{
+  "planHash": "c888e81802f30225ed2cf96f42c260703833a378987a7df1d7a0a5b367b3a635",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_3"
+      ],
+      "usd": 0.0006122935,
+      "elapsedMs": 9700,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006122935,
+        "input": 4821,
+        "output": 3157,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_4",
+        "U_8"
+      ],
+      "usd": 0.0006291455,
+      "elapsedMs": 11838,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006291455,
+        "input": 4885,
+        "output": 3261,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_8"
+      ],
+      "unfixedUnits": [
+        "U_2"
+      ],
+      "usd": 0.000624823,
+      "elapsedMs": 9837,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000624823,
+        "input": 4340,
+        "output": 3366,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000641671,
+      "elapsedMs": 8462,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000641671,
+        "input": 4998,
+        "output": 3322,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_12"
+      ],
+      "unfixedUnits": [
+        "U_5",
+        "U_14"
+      ],
+      "usd": 0.000738263,
+      "elapsedMs": 10580,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000738263,
+        "input": 8384,
+        "output": 3166,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 4,
+      "collateralUnits": [
+        "U_3",
+        "U_7",
+        "U_10",
+        "U_14"
+      ],
+      "unfixedUnits": [
+        "U_6"
+      ],
+      "usd": 0.0007813355,
+      "elapsedMs": 9093,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0007813355,
+        "input": 8872,
+        "output": 3351,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.00062633,
+      "elapsedMs": 10335,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00062633,
+        "input": 4929,
+        "output": 3230,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 3,
+      "collateralUnits": [
+        "U_2",
+        "U_3",
+        "U_6"
+      ],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.0007529935,
+      "elapsedMs": 9753,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0007529935,
+        "input": 8841,
+        "output": 3157,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0007218975,
+      "elapsedMs": 9394,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0007218975,
+        "input": 8362,
+        "output": 3055,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_12"
+      ],
+      "usd": 0.0006054835,
+      "elapsedMs": 7693,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006054835,
+        "input": 4225,
+        "output": 3257,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_8"
+      ],
+      "usd": 0.0006005615,
+      "elapsedMs": 8550,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006005615,
+        "input": 4261,
+        "output": 3213,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_14"
+      ],
+      "usd": 0.000606052,
+      "elapsedMs": 9709,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000606052,
+        "input": 4735,
+        "output": 3134,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2",
+        "U_14"
+      ],
+      "usd": 0.000601452,
+      "elapsedMs": 9500,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000601452,
+        "input": 4724,
+        "output": 3104,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_5"
+      ],
+      "unfixedUnits": [],
+      "usd": 0.000709526,
+      "elapsedMs": 13848,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000709526,
+        "input": 8422,
+        "output": 2952,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 4,
+      "collateralUnits": [
+        "U_2",
+        "U_3",
+        "U_6",
+        "U_15"
+      ],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.0006011205,
+      "elapsedMs": 7411,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006011205,
+        "input": 4285,
+        "output": 3211,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_3",
+        "U_15"
+      ],
+      "usd": 0.000597375,
+      "elapsedMs": 10270,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000597375,
+        "input": 4182,
+        "output": 3210,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_2"
+      ],
+      "unfixedUnits": [
+        "U_8"
+      ],
+      "usd": 0.000754283,
+      "elapsedMs": 10213,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000754283,
+        "input": 8641,
+        "output": 3216,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_7"
+      ],
+      "unfixedUnits": [],
+      "usd": 0.000586811,
+      "elapsedMs": 9350,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000586811,
+        "input": 4113,
+        "output": 3152,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2",
+        "U_14"
+      ],
+      "usd": 0.000580103,
+      "elapsedMs": 10529,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000580103,
+        "input": 4106,
+        "output": 3106,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2",
+        "U_14"
+      ],
+      "usd": 0.00072973,
+      "elapsedMs": 9681,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00072973,
+        "input": 8365,
+        "output": 3110,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0005896635,
+      "elapsedMs": 9468,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005896635,
+        "input": 4616,
+        "output": 3047,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_5"
+      ],
+      "unfixedUnits": [],
+      "usd": 0.0005547265,
+      "elapsedMs": 8556,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005547265,
+        "input": 3955,
+        "output": 2963,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_8"
+      ],
+      "unfixedUnits": [
+        "U_2",
+        "U_11"
+      ],
+      "usd": 0.000786836,
+      "elapsedMs": 11451,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000786836,
+        "input": 8985,
+        "output": 3362,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_7",
+        "U_12"
+      ],
+      "usd": 0.0006167155,
+      "elapsedMs": 10914,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006167155,
+        "input": 4851,
+        "output": 3181,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000577831,
+      "elapsedMs": 9656,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000577831,
+        "input": 4579,
+        "output": 2972,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 12,
+      "collateralUnits": [
+        "U_2",
+        "U_4",
+        "U_5",
+        "U_6",
+        "U_7",
+        "U_8",
+        "U_9",
+        "U_10",
+        "U_11",
+        "U_12",
+        "U_13",
+        "U_14"
+      ],
+      "unfixedUnits": [
+        "U_3",
+        "U_15"
+      ],
+      "usd": 0.0007522125,
+      "elapsedMs": 10577,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0007522125,
+        "input": 8626,
+        "output": 3205,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 3,
+      "collateralUnits": [
+        "U_3",
+        "U_10",
+        "U_14"
+      ],
+      "unfixedUnits": [
+        "U_6"
+      ],
+      "usd": 0.0006226445,
+      "elapsedMs": 9807,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0006226445,
+        "input": 4346,
+        "output": 3349,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_2"
+      ],
+      "unfixedUnits": [
+        "U_7",
+        "U_12"
+      ],
+      "usd": 0.000743792,
+      "elapsedMs": 13940,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000743792,
+        "input": 8550,
+        "output": 3164,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0005677165,
+      "elapsedMs": 8368,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0005677165,
+        "input": 4005,
+        "output": 3043,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2",
+        "U_11"
+      ],
+      "usd": 0.000644411,
+      "elapsedMs": 13594,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000644411,
+        "input": 4996,
+        "output": 3342,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.00087291,
+      "elapsedMs": 13711,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00087291,
+        "input": 4008,
+        "output": 2973,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 1,
+      "collateralUnits": [
+        "U_4"
+      ],
+      "unfixedUnits": [],
+      "usd": 0.0012447477,
+      "elapsedMs": 18337,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0012447477,
+        "input": 9149,
+        "output": 3381,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2"
+      ],
+      "usd": 0.0009057951,
+      "elapsedMs": 14330,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009057951,
+        "input": 4135,
+        "output": 3091,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_7",
+        "U_12"
+      ],
+      "usd": 0.0009287982,
+      "elapsedMs": 15711,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009287982,
+        "input": 4226,
+        "output": 3173,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2"
+      ],
+      "usd": 0.0011426337,
+      "elapsedMs": 16068,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011426337,
+        "input": 8449,
+        "output": 3091,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0009611343,
+      "elapsedMs": 19721,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009611343,
+        "input": 4819,
+        "output": 3172,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0010231164,
+      "elapsedMs": 21118,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0010231164,
+        "input": 5116,
+        "output": 3380,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000918477,
+      "elapsedMs": 17938,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000918477,
+        "input": 4646,
+        "output": 3021,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.000927261,
+      "elapsedMs": 20642,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000927261,
+        "input": 4190,
+        "output": 3175,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.001126548,
+      "elapsedMs": 14011,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001126548,
+        "input": 8436,
+        "output": 3021,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_7",
+        "U_12"
+      ],
+      "usd": 0.0011667897,
+      "elapsedMs": 14689,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011667897,
+        "input": 8561,
+        "output": 3173,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_6"
+      ],
+      "usd": 0.0012233367,
+      "elapsedMs": 19488,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0012233367,
+        "input": 8983,
+        "output": 3325,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.0011667348,
+      "elapsedMs": 27641,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011667348,
+        "input": 8552,
+        "output": 3175,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_3"
+      ],
+      "usd": 0.0011697543,
+      "elapsedMs": 14712,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011697543,
+        "input": 8711,
+        "output": 3149,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0009071127,
+      "elapsedMs": 13308,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009071127,
+        "input": 4631,
+        "output": 2973,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.0009586638,
+      "elapsedMs": 14733,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009586638,
+        "input": 4318,
+        "output": 3286,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 2,
+      "collateralUnits": [
+        "U_2",
+        "U_11"
+      ],
+      "unfixedUnits": [
+        "U_8"
+      ],
+      "usd": 0.0009361548,
+      "elapsedMs": 14192,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009361548,
+        "input": 4308,
+        "output": 3186,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0011191914,
+      "elapsedMs": 13115,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011191914,
+        "input": 8494,
+        "output": 2973,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_6"
+      ],
+      "usd": 0.0010082385,
+      "elapsedMs": 18057,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0010082385,
+        "input": 5065,
+        "output": 3325,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_6"
+      ],
+      "usd": 0.0009723339,
+      "elapsedMs": 15754,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009723339,
+        "input": 4411,
+        "output": 3325,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0008848233,
+      "elapsedMs": 13282,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0008848233,
+        "input": 4033,
+        "output": 3021,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_2"
+      ],
+      "usd": 0.000918569232,
+      "elapsedMs": 13744,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000918569232,
+        "input": 4756,
+        "output": 3088,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_3"
+      ],
+      "usd": 0.0009237474,
+      "elapsedMs": 14477,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009237474,
+        "input": 4230,
+        "output": 3149,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_8"
+      ],
+      "usd": 0.001166003532,
+      "elapsedMs": 14322,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001166003532,
+        "input": 8779,
+        "output": 3209,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_7",
+        "U_12"
+      ],
+      "usd": 0.0009632754,
+      "elapsedMs": 14128,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009632754,
+        "input": 4850,
+        "output": 3174,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0009869922,
+      "elapsedMs": 14873,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009869922,
+        "input": 4458,
+        "output": 3380,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_5"
+      ],
+      "usd": 0.000975024,
+      "elapsedMs": 13838,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000975024,
+        "input": 4964,
+        "output": 3199,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "F",
+      "failureKind": "collateral_clean_unit_corruption",
+      "defectiveFixedCount": 0,
+      "collateralUnitCount": 7,
+      "collateralUnits": [
+        "U_2",
+        "U_3",
+        "U_4",
+        "U_6",
+        "U_7",
+        "U_10",
+        "U_15"
+      ],
+      "unfixedUnits": [
+        "U_5",
+        "U_11"
+      ],
+      "usd": 0.0011785932,
+      "elapsedMs": 13874,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0011785932,
+        "input": 8920,
+        "output": 3137,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0009773847,
+      "elapsedMs": 14627,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009773847,
+        "input": 4939,
+        "output": 3216,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0009597618,
+      "elapsedMs": 13844,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0009597618,
+        "input": 4870,
+        "output": 3153,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000785466,
+      "elapsedMs": 13344,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000785466,
+        "input": 4013,
+        "output": 5141,
+        "reasoningTokens": 2164
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000808698,
+      "elapsedMs": 15018,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000808698,
+        "input": 3989,
+        "output": 5343,
+        "reasoningTokens": 2401
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000863442,
+      "elapsedMs": 10621,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000863442,
+        "input": 8541,
+        "output": 4206,
+        "reasoningTokens": 1141
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.00072762,
+      "elapsedMs": 10736,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00072762,
+        "input": 4110,
+        "output": 4625,
+        "reasoningTokens": 1560
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000800544,
+      "elapsedMs": 8690,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000800544,
+        "input": 8192,
+        "output": 3804,
+        "reasoningTokens": 827
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_8"
+      ],
+      "usd": 0.00066972,
+      "elapsedMs": 10409,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00066972,
+        "input": 4780,
+        "output": 3908,
+        "reasoningTokens": 795
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000785508,
+      "elapsedMs": 12528,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000785508,
+        "input": 4114,
+        "output": 5106,
+        "reasoningTokens": 2009
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000765894,
+      "elapsedMs": 12704,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000765894,
+        "input": 4267,
+        "output": 4889,
+        "reasoningTokens": 1681
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000648906,
+      "elapsedMs": 9103,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000648906,
+        "input": 4913,
+        "output": 3688,
+        "reasoningTokens": 480
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000747744,
+      "elapsedMs": 7598,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000747744,
+        "input": 8272,
+        "output": 3336,
+        "reasoningTokens": 491
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000658986,
+      "elapsedMs": 9730,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000658986,
+        "input": 4733,
+        "output": 3835,
+        "reasoningTokens": 738
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "music-royalty-mechanical-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000667638,
+      "elapsedMs": 7773,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000667638,
+        "input": 4739,
+        "output": 3905,
+        "reasoningTokens": 840
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000772098,
+      "elapsedMs": 11172,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000772098,
+        "input": 4269,
+        "output": 4940,
+        "reasoningTokens": 1745
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000692634,
+      "elapsedMs": 9606,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000692634,
+        "input": 3917,
+        "output": 4401,
+        "reasoningTokens": 1497
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.0006429,
+      "elapsedMs": 8349,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.0006429,
+        "input": 4610,
+        "output": 3744,
+        "reasoningTokens": 802
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-gpu-prepaid-credits-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.001065816,
+      "elapsedMs": 13787,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001065816,
+        "input": 8368,
+        "output": 5953,
+        "reasoningTokens": 2856
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.00063543,
+      "elapsedMs": 7182,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00063543,
+        "input": 4915,
+        "output": 3575,
+        "reasoningTokens": 380
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "card-acquirer-chargeback-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000742722,
+      "elapsedMs": 10802,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000742722,
+        "input": 4621,
+        "output": 4572,
+        "reasoningTokens": 1595
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "freight-ocean-demurrage-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000910944,
+      "elapsedMs": 11105,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000910944,
+        "input": 8832,
+        "output": 4500,
+        "reasoningTokens": 1292
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "F",
+      "failureKind": "incomplete_defect_repair",
+      "defectiveFixedCount": 1,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [
+        "U_12"
+      ],
+      "usd": 0.000636504,
+      "elapsedMs": 10587,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000636504,
+        "input": 4192,
+        "output": 3837,
+        "reasoningTokens": 688
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000804576,
+      "elapsedMs": 14067,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000804576,
+        "input": 4168,
+        "output": 5246,
+        "reasoningTokens": 2145
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.00100803,
+      "elapsedMs": 16444,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00100803,
+        "input": 8455,
+        "output": 5441,
+        "reasoningTokens": 2295
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "mortgage-servicing-impound-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000943602,
+      "elapsedMs": 12712,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000943602,
+        "input": 8281,
+        "output": 4965,
+        "reasoningTokens": 2014
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "adtech-escrow-pacing-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.00069822,
+      "elapsedMs": 9438,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00069822,
+        "input": 4810,
+        "output": 4135,
+        "reasoningTokens": 989
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000569022,
+      "elapsedMs": 7681,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000569022,
+        "input": 4491,
+        "output": 3170,
+        "reasoningTokens": 325
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000823158,
+      "elapsedMs": 9624,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000823158,
+        "input": 8239,
+        "output": 3976,
+        "reasoningTokens": 1072
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-claim-adjudication-16stage",
+      "arm": "dorfman-binary-splitting-certificate",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000610566,
+      "elapsedMs": 7099,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000610566,
+        "input": 4523,
+        "output": 3505,
+        "reasoningTokens": 601
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "reinsurance-treaty-bordereaux-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.001139382,
+      "elapsedMs": 16870,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001139382,
+        "input": 8751,
+        "output": 6432,
+        "reasoningTokens": 3237
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "microgrid-carbon-rec-16stage",
+      "arm": "end-to-end-composite-failure",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.000795072,
+      "elapsedMs": 15387,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000795072,
+        "input": 3876,
+        "output": 5269,
+        "reasoningTokens": 2424
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "airline-miles-interline-16stage",
+      "arm": "unpooled-subbatch-failures",
+      "mark": "P",
+      "failureKind": null,
+      "defectiveFixedCount": 2,
+      "collateralUnitCount": 0,
+      "collateralUnits": [],
+      "unfixedUnits": [],
+      "usd": 0.00102018,
+      "elapsedMs": 14423,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00102018,
+        "input": 8450,
+        "output": 5544,
+        "reasoningTokens": 2443
+      }
+    }
+  ]
+}

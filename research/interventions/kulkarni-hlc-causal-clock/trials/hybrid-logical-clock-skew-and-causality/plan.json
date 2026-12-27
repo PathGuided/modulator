@@ -1,0 +1,49 @@
+{
+  "id": "hybrid-logical-clock-skew-and-causality",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Distributed causal time & consistent global snapshots (Leslie Lamport, Commun. ACM 1978; Sandeep S. Kulkarni, Murat Demirbas, Deepak Madeppa, Bharadwaj Avva & Marcelo Leone, OPODIS 2014: 4-Case Hybrid Logical Clock Algebra & Bounded-Offset Guard)",
+  "mechanism": "Instruct the agent to implement distributed causal-physical timestamps around Kulkarni et al. (2014)'s Hybrid Logical Clock 3-tuple (pt, lc, nodeId) ordered lexicographically by (pt, lc, nodeId): keep physical ceiling pt strictly decoupled from sub-millisecond counter lc (never adding +1 to pt during bursts), enforce pre-mutation bounded physical drift rejection (mPt - nowMs > maxDriftMs, atomically across batches), update (pt, lc) on remote receives via the exact 4-case ceiling partition (tie max(lc, mLc)+1, local-lead lc+1, peer-lead mLc+1, fresh-physical reset 0), and evaluate physical snapshots/TTLs/windows strictly against pt.",
+  "hypothesis": "Across 10 distributed causal-clock, MVCC snapshot, fencing-lease, pub-sub retention, trace-span, settlement-ledger, feature-flag, IoT gateway, presence-mesh, and KV watermark modules under +350ms ahead-peer skew, -500ms NTP backward steps, 4,000-event 1ms bursts, and rogue future drift, explicit Kulkarni 4-case HLC guidance raises verified pass rates by >=2 net gains at <=1.35x cost per pass over direct synthesis while outperforming generic clock-skew reminders.",
+  "trigger": "An implementation task orders distributed events, MVCC snapshots, leases, traces, or replicated state across nodes with imperfectly synchronized physical clocks, sub-millisecond bursts, and physical time/TTL queries.",
+  "arms": {
+    "direct": "Exact functional class specification and distributed consistency/physical-time contract only.",
+    "clock-skew-causality-advice": "Same specification plus a matched-attention prose reminder to preserve happens-before ordering across ahead peers and NTP backward jumps, avoid artificial physical timestamp inflation during bursts, and reject excessive clock drift before mutating state.",
+    "kulkarni-hlc-four-case": "Same specification plus explicit Kulkarni et al. (2014) 4-Case Hybrid Logical Clock (pt, lc, nodeId) Update Algebra, Pre-Mutation Batch Drift Shield, and Physical-Ceiling Snapshot Invariant."
+  },
+  "primary": [
+    "direct",
+    "kulkarni-hlc-four-case"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "tasks": [
+    "distributed-wal-log-replicator",
+    "mvcc-document-tombstone-store",
+    "fencing-lease-ttl-coordinator",
+    "causal-pubsub-retention-broker",
+    "distributed-trace-tree-collector",
+    "multiregion-ledger-eod-cutoff",
+    "feature-flag-scheduled-replicator",
+    "iot-edge-telemetry-sequencer",
+    "session-presence-idle-tracker",
+    "causal-kv-watch-watermark-node"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 20141216,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints (omitting meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash to eliminate reasoning-length cutoffs, and minimal (mandatory) for Mistral 5 Nano. Fresh single-turn synthesis calls at temperature 0.2, max_tokens 24000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.14,
+  "source": "Ten prospective distributed causal-clock and consistent-snapshot tasks spanning replicated WAL journals, MVCC tombstone document stores, fencing-lease TTL coordinators, pub-sub retention brokers, distributed RPC trace-tree collectors, multi-region EOD settlement ledgers, scheduled feature-flag replicators, IoT edge telemetry aggregators, multi-POP user presence meshes, and KV change-feed watermark replicas, strictly disjoint from scratch calibration tasks (CausalLwwStore, CausalAuditLog, DistributedMvccReplica, CausalTopicBroker, DistributedCartReplica, DistributedSpanCoordinator).",
+  "outcome": "A pass (P) requires valid fenced JS passing all 4 isolated node:vm adversarial distributed-schedule probes (timeout 400ms/probe): Probe 1 (4,000-Event 1ms Burst Zero Physical Runaway & Snapshot/TTL Exactness), Probe 2 (+350ms Ahead-Peer & -500ms NTP Backward-Step Strict Happens-Before Causality), Probe 3 (Exact 4-Case Equal-pt Tie & Cross-Epoch Counter Isolation), and Probe 4 (Atomic Pre-Mutation Rogue Future Clock Shield). Track P/F/I/C marks, failure taxonomy (physical_time_runaway_hazard, causal_monotonicity_or_ahead_peer_hazard, four_case_lc_tie_or_epoch_leak_hazard, unbounded_future_drift_hazard), probesPassed, token usage, and USD cost per pass.",
+  "decision": "Evaluate kulkarni-hlc-four-case against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35) and report active-control separation against clock-skew-causality-advice. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Single-file synchronous JavaScript distributed replica and causal-clock state machines (10 tasks, repeats: 1, 90 calls across 3 lower-cost pinned endpoints). Nearby reversal regime: Exact concurrent conflict vs. causal-independence detection (`did A happen-before B, or are A and B truly concurrent A || B?`): per Kulkarni Theorem 1 and Mattern (1989), O(1)-sized HLC provides one-way causal implication (`A -> B => hlc(A) < hlc(B)`), NOT the converse (`hlc(A) < hlc(B)` does not imply `A -> B`), which requires O(N)-sized Fidge/Mattern Vector Clocks."
+}

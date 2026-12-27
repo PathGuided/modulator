@@ -1,0 +1,50 @@
+{
+  "id": "code-only-turn2-oscillation",
+  "design": "prospective",
+  "stage": "decision",
+  "follows": "glover-tabu-repair-memory/coupled-constraint-anti-oscillation",
+  "field": "Combinatorial optimization and metaheuristics (Fred Glover 1986 Computers & Operations Research; Glover 1989 ORSA Journal on Computing Tabu Search Part I — Short-Term Tabu Move Memory & Pareto Aspiration Criterion)",
+  "mechanism": "Controlled Turn-2 post-trap evaluation of the $0-LLM Glover Tabu Syndrome Ledger in brownfield code-plus-tests repair (no inline specification cheat-sheet): starting after Attempt 0 (C0) failed Probe_A and Attempt 1 (oscillatingPatch1) cleared Probe_A while failing coupled Probe_B1 on a fail-fast runner, wipe 100% of Turn-1 assistant prose while injecting the deterministic Attempt 0 -> Attempt 1 boolean probe syndrome matrix ([Probe_A: FAIL | Probe_B1: PASS] -> [Probe_A: PASS | Probe_B1: FAIL]), compact line-diff fingerprint, and Tabu anti-reversion invariant.",
+  "hypothesis": "In brownfield code-plus-tests debugging without an inline specification cheat-sheet, a memoryless Charnov fail-fast reset loses Attempt 0's Probe_A falsifier and frequently oscillates in a 2-cycle (fixing Probe_B1 by reverting Probe_A); the $0-LLM Glover Tabu Syndrome Ledger eliminates 2-cycle oscillation and lifts full 106-vector repair accuracy over memoryless resets while using fewer input tokens than full multi-turn chat history.",
+  "trigger": "At Turn >= 2 of a code-plus-tests repair loop whenever a candidate patch clears an earlier fail-fast failure while triggering a newly exposed fail-fast test failure.",
+  "arms": {
+    "full-history-failfast": "3-message multi-turn repair history [user(API brief + Smoke_1..2 + C0 + FAIL Probe_A), assistant(Turn-1 rationale + oscillatingPatch1), user(FAIL Probe_B1)], 1 Turn-2 repair call.",
+    "memoryless-charnov-failfast": "Primary memoryless reset control: fresh 1-message Turn-2 prompt containing ONLY (API brief + Smoke_1..2 + CurrentModule = oscillatingPatch1 + FAIL Probe_B1) with zero prior assistant prose and zero memory of Attempt 0 or Probe_A.",
+    "glover-tabu-syndrome-reset": "Glover Tabu Syndrome Reset: fresh 1-message Turn-2 prompt (0 prior assistant prose) augmented with the $0-LLM host Glover Tabu Syndrome Ledger (watched inputs Probe_A & Probe_B1, Attempt 0 -> Attempt 1 pass/fail syndrome matrix, compact LCS diff fingerprint, and Tabu anti-oscillation rule)."
+  },
+  "primary": [
+    "memoryless-charnov-failfast",
+    "glover-tabu-syndrome-reset"
+  ],
+  "tasks": [
+    "hierarchical-quota-transfer",
+    "mvcc-snapshot-isolation",
+    "gitignore-negation-anchoring",
+    "rbac-deny-delegation-eval",
+    "http-range-coalesce-parser",
+    "wfq-idle-virtual-clock",
+    "interval-tax-wash-sale",
+    "dag-hammock-critical-slack",
+    "lru-ttl-negative-cache",
+    "circuit-breaker-halfopen-probing"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 618204,
+  "budgetUsd": 0.09,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check. Temperature 0.2, max_tokens 24000, single fenced js block output. Reasoning effort: none for Tencent HY4.1 Flash, low for DeepSeek V4.1, minimal for Mistral 5 Nano. 1 Turn-2 repair call per cell across 90 assignments, 2 concurrent workers.",
+  "source": "Prospective follow-up to coupled-constraint-anti-oscillation ($0.0563 spend, where full inline specs solved 84/90 cells in Turn 1 so Turn 2 fired only 2/90 times), matching charnov-context-reset's controlled post-trap entry design. Calibrated beforehand on 2 strictly disjoint scratch tasks (calA formatPipeRows and calB trackBreaches in calibration-aa1-turn2.json: 2/6 = 33.3% baseline passes and 3/6 = 50.0% pure 2-cycle oscillations on memoryless-charnov-failfast, 0 cutoffs). Combined budget across both Study AA-1 trials ($0.0563 + $0.09 <= $0.1463) stays strictly within the $0.16 study cap.",
+  "outcome": "P requires the Turn-2 repaired module to match the reference oracle across all 6 public probes AND all 100 seeded multi-constraint hidden vectors in single-realm node:vm (400ms timeout). C if finish_reason === 'length'; I if fenced js is missing; F otherwise. Record oscillated2Cycle (!passProbeA) and pure2CycleFlip (!passProbeA && passProbeB1).",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against memoryless-charnov-failfast under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x primary control) while also reporting 2-cycle oscillation elimination, Turn-2 input token savings, and accuracy against full-history-failfast. Advance models achieving promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Controlled Turn-2 entry state on 10 single-file JavaScript systems modules (repeats: 1, 106 behavioral vectors per task) under code-plus-tests fail-fast debugging where no prose specification spells out the hidden edge-case coupling."
+}

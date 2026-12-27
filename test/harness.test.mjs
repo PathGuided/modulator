@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { main, prepareReview } from '../src/cli/harness.mjs';
+import { resolveWorkloadThinking } from '../src/config/family-policy.mjs';
 import { buildProtocol } from '../src/harness/behavior-protocol.mjs';
 import { killGroups, runBash } from '../src/harness/bash.mjs';
 import { openPiFileTools } from '../src/harness/pi-model.mjs';
@@ -466,6 +467,34 @@ async function runCli(cwd, state, argv, openModel) {
 }
 
 // node --test --test-name-pattern='harness workload levels' test/harness.test.mjs
+test('harness workload levels raise Hy build thinking only in active mode and preserve overrides', async t => {
+  const { outer, cwd } = setup(t);
+  const spec = join(outer, 'spec.md');
+  writeFileSync(spec, 'Make add() add.');
+  const previous = process.env;
+  t.after(() => { process.env = previous; });
+  process.env = {
+    ...previous, PI_MODULATOR_FAMILY_POLICY: 'on', MODULATOR_WITNESS: '',
+    PI_MODULATOR_BUILD_THINKING: '', MODULATOR_BUILD_THINKING: '',
+  };
+  const label = 'openrouter-tencent/tencent/hy4.1-flash';
+  const levelFor = async mode => {
+    const stop = new Error('stop before the first request');
+    let level;
+    await assert.rejects(runCli(cwd, join(outer, 'state'), ['build', spec, '--mode', mode, '--model', label],
+      (model, root, { workload, env }) => {
+        level = resolveWorkloadThinking(model, workload, 'low', { env }).thinking;
+        throw stop;
+      }), stop);
+    return level;
+  };
+  assert.equal(await levelFor('active'), 'high');
+  assert.equal(await levelFor('silent'), 'low');
+  assert.equal(await levelFor('off'), 'low');
+  process.env.MODULATOR_BUILD_THINKING = 'off';
+  assert.equal(await levelFor('silent'), 'off');
+});
+
 test('harness workload levels keep repairs separate from both reviews', async t => {
   const { outer, cwd } = setup(t);
   const spec = join(outer, 'spec.md');

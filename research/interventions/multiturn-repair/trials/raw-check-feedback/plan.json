@@ -1,0 +1,42 @@
+{
+  "id": "raw-check-feedback",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Technical communication / information retrieval — raw diagnostic feedback vs generic repair prompts in multi-turn code repair",
+  "mechanism": "Two-turn repair: Turn 1 model implements from spec, host grades and identifies failed checks. Turn 2 model sees its own code plus grader feedback in one of three formats: generic ('some checks failed'), raw check IDs ('CHK-2, CHK-4'), or check IDs with expected/actual values. Tests whether specific diagnostic feedback improves repair success over generic prompts.",
+  "hypothesis": "Raw check ID feedback and check-with-values feedback improve Turn-2 repair success over generic 'review and fix' prompts, by directing model attention to specific failures. Prior Finding 46 (E9) showed section naming achieves 12/22 vs 0/22 for generic; prior trial #466 showed raw check IDs (50%) outperform section-mapped feedback (37.5%) in single-turn synthesis.",
+  "trigger": "Turn 2 of a multi-turn repair where Turn 1 implementation failed one or more acceptance checks.",
+  "arms": {
+    "no-feedback": "Generic: 'Some checks failed. Review the specification carefully and fix the issues.' No specific checks named.",
+    "raw-check-ids": "Specific: lists failed check IDs with descriptions (e.g., 'CHK-refill: Tokens refill based on elapsed time'). No expected/actual values.",
+    "check-with-values": "Most specific: lists failed check IDs with expected vs actual values (e.g., 'CHK-refill: expected true, got false')."
+  },
+  "primary": [
+    "no-feedback",
+    "raw-check-ids"
+  ],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.5
+  },
+  "tasks": [
+    "token-bucket-limiter",
+    "sliding-window-counter",
+    "lease-manager",
+    "event-dispatcher"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 639271,
+  "settings": "Two-turn repair trial. Turn 1: model implements from spec (temperature 0.2, max_tokens 24000). Host grades Turn 1 code, identifies failed checks. Turn 2: model sees spec + own Turn 1 code + arm-specific grader feedback, produces repaired code (temperature 0.2, max_tokens 24000). Host grades Turn 2 code. Final mark = Turn 2 grade. OpenRouter pinned providers, allow_fallbacks: false. Reasoning: none on Tencent, low on DeepSeek.",
+  "budgetUsd": 0.35,
+  "source": "From main at 347542cf. Four original JavaScript modules with named acceptance checks and hidden oracle graders in services.mjs. Informed by prior Findings 46 (E9) and trial #466 (check-to-section). Verified offline by check.mjs.",
+  "outcome": "P if Turn 2 code passes all acceptance checks in node:vm. F if Turn 2 code fails any check. I if Turn 2 output is invalid/unparseable. C if Turn 2 cuts off. Turn 1 results are recorded but not scored — the intervention targets Turn 2 repair effectiveness.",
+  "decision": "Advance raw-check-ids (and secondarily check-with-values) over no-feedback if Turn 2 repair success improves (>=1 net gain, >=1 improved task, <=1 loss) at <=1.5x cost per pass. Retire if specific feedback causes harm (>1 loss or losses > gains). Otherwise hold.",
+  "limits": "Four self-contained single-file JavaScript modules; real repository repairs may involve multi-file changes. Two turns only; longer repair chains may show different dynamics. Turn 1 always uses the same prompt — variation in Turn 1 quality affects Turn 2 difficulty. Two models tested (cheapest tiers); stronger models may benefit differently from specific feedback."
+}

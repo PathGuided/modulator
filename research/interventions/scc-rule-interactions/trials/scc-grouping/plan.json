@@ -1,0 +1,43 @@
+{
+  "id": "scc-grouping",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Graph theory — Tarjan's strongly connected components algorithm (1972) applied to spec rule interaction graphs",
+  "mechanism": "Host-side $0-LLM analysis: parse spec rules, build an interaction graph where edges connect rules sharing a trigger situation, compute SCCs to find rule clusters that must be satisfied simultaneously. Present interacting rules as explicit groups in the prompt.",
+  "hypothesis": "When interacting spec rules are explicitly grouped by SCC analysis with simultaneous-satisfaction language, models are more likely to implement all rules in the cluster correctly, reducing the partial-satisfaction failure mode where one rule is kept and another in the same cluster is broken.",
+  "trigger": "Single-turn code synthesis from a spec containing multiple rules where some rules share trigger situations (can apply simultaneously).",
+  "arms": {
+    "flat-rules": "Control: all spec rules listed individually without interaction grouping.",
+    "scc-grouped": "Candidate: rules grouped by Tarjan SCC analysis. Interacting rules (sharing triggers) are presented as explicit groups with language stating they must be satisfied simultaneously."
+  },
+  "primary": [
+    "flat-rules",
+    "scc-grouped"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "workflow-state-store",
+    "cache-ttl-invalidation",
+    "rate-limiter-quota-interaction",
+    "event-dispatcher-cancellation"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 728194,
+  "settings": "OpenRouter pinned to tencent/fp8, pareto-inference/fp8, mistral/contributor, and meta in model order with allow_fallbacks: false. Reasoning effort: none on Tencent, low on DeepSeek, minimal on Mistral and Meta. Temperature 0.2, max_tokens 24000, single-turn fenced JS output parsed via extractJsCode, seeded assignment order via paired.mjs, bounded concurrency 3, no retries on graded outputs. Stop on provider mismatch, transport error, or budget overrun.",
+  "budgetUsd": 0.35,
+  "source": "From main at 347542cf. Four newly authored original JavaScript modules with interacting spec rules and hidden oracle graders in services.mjs. SCC analysis in scc.mjs. Verified offline by check.mjs. Task design informed by prior findings on interacting spec rules (private agent-eval-benchmarks FINDINGS.md #13, #14, #46) without copying private benchmark content.",
+  "outcome": "P requires the candidate createModule() to match the reference oracle across all verification steps in node:vm (3s timeout per step). F = value mismatch or throw mismatch. I = invalid/unparseable output. C = token cutoff.",
+  "decision": "Advance scc-grouped per model only when it meets registered primary criteria against flat-rules (>=2 net F->P gains across >=2 tasks, <=1 lost pass, <=1.25x cost per pass). Retire on harmful net regression (>1 lost pass or losses > validGains). Otherwise hold.",
+  "limits": "Four self-contained single-file JavaScript modules; multi-file repository specs with hundreds of rules may have different interaction graph topology. SCC clustering is based on manually annotated triggers — automated trigger extraction from natural language specs is not tested. Single-turn synthesis; multi-turn repair with SCC grouping is a separate question."
+}

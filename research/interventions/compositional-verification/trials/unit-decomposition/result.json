@@ -1,0 +1,24 @@
+{
+  "planHash": "bf406d97e84657ab7df86edc73e463d4ac42af36eb92db32f2f386a57700f0a2",
+  "date": "2026-12-26",
+  "scores": [
+    { "model": "tencent/hy4.1-flash", "arm": "monolithic", "usd": 0.0000766405, "marks": "PP" },
+    { "model": "tencent/hy4.1-flash", "arm": "compositional", "usd": 0.0001998075, "marks": "PI" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "monolithic", "usd": 0.0004154832, "marks": "PP" },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "compositional", "usd": 0.0010346454, "marks": "PP" }
+  ],
+  "finding": "Composition cost 3.3× as much per pass overall, with 3/4 passes versus 4/4 for single-call generation. These marks cover the recorded scenarios only. They can miss cancellation persisting across emits and incorrect intermediate lease return values.",
+  "next": "Retire for these two tasks. Consider a new study with stronger scenarios on specifications where single-call generation regularly fails.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "Composition cost 5.2× as much per pass, with 1/2 passes versus 2/2. The compositional lease-manager result was invalid. The observations do not identify which call failed.",
+      "next": "Retire. Composition lost one pass and exceeded the cost threshold."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Both arms passed 2/2. Composition cost 2.5× as much per pass and used three times as many calls.",
+      "next": "Retire. No benefit observed."
+    }
+  }
+}

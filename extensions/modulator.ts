@@ -834,7 +834,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// A review child already received the parent's final choice via --thinking.
 		const applyV2WorkloadThinking = (ctx: ExtensionContext | null, workload: "build" | "review" | "repair") => {
 			if (!ctx?.model || v2ReviewDepth > 0 || v2Mode !== "active" || typeof pi.setThinkingLevel !== "function") return null;
-			if (workload === explicitModelRole) return null;
+			// The direct model suffix also governs builds entered after startup, e.g. from chat.
+			if (workload === explicitModelRole || (workload === "build" && explicitModelRole !== null)) return null;
 			const current = pi.getThinkingLevel();
 			const resolved = resolveWorkloadThinking(formatModelLabel(ctx.model), workload, current);
 			if (!resolved.changed || !resolved.thinking) return null;

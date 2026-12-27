@@ -1,0 +1,78 @@
+{
+  "planHash": "dfe4441ccb0a141ac181f2a50e8e074191c37f9126f33c1c8545c7768c0a7ed1",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "flat-rules",
+      "usd": 0.00016126,
+      "marks": "FPPP"
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "scc-grouped",
+      "usd": 0.000197667,
+      "marks": "FPPP"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "flat-rules",
+      "usd": 0.002167397,
+      "marks": "FPPP"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "scc-grouped",
+      "usd": 0.002966522,
+      "marks": "FPPF"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "flat-rules",
+      "usd": 0.00089364,
+      "marks": "FPPP"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "scc-grouped",
+      "usd": 0.00066897,
+      "marks": "FPPF"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "flat-rules",
+      "usd": 0.00123109,
+      "marks": "FPPF"
+    },
+    {
+      "model": "meta/muse-ember-1.1",
+      "arm": "scc-grouped",
+      "usd": 0.00108297,
+      "marks": "FPPF"
+    }
+  ],
+  "finding": "Grouped rules gained no passes and lost two across 16 pairs. Both losses were dispatcher throws before the same-priority check. All eight workflow runs failed on the unspecified initial state before listener checks.",
+  "next": "Keep the registered decisions. Specify the initial state and handler signature and verify that the intended interactions are reached before drawing conclusions about rule grouping.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both arms passed 3/4. Only workflow failed, on the initial getState() value in both arms.",
+      "next": "Hold pending a comparison with an explicit initial state."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Flat rules passed 3/4 and grouped rules passed 2/4. The only loss was a dispatcher throw at step 1, before the same-priority check. The prompt left the handler signature unspecified.",
+      "next": "Retire this variant under the registered rule of one loss exceeding zero gains. The cause of the throw is unknown."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Flat rules passed 3/4 and grouped rules passed 2/4. The only loss was a dispatcher throw at step 1, before the same-priority check. The prompt left the handler signature unspecified.",
+      "next": "Retire this variant under the registered rule of one loss exceeding zero gains. The cause of the throw is unknown."
+    },
+    "meta/muse-ember-1.1": {
+      "decision": "hold",
+      "finding": "Both arms passed cache and rate limiter and failed workflow at step 0. Dispatcher failed on a value mismatch at step 0 with flat rules and a throw mismatch at step 1 with grouped rules.",
+      "next": "Hold pending a comparison with explicit interfaces."
+    }
+  }
+}

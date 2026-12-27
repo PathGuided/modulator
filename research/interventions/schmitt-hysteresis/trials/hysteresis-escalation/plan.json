@@ -1,0 +1,43 @@
+{
+  "id": "hysteresis-escalation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Control theory — Schmitt trigger hysteresis (dual-threshold escalation) applied to model routing cost optimization",
+  "mechanism": "Dual-threshold model escalation from a fixed starting model (hy4.1-flash): require N=2 consecutive failures at a tier before escalating (upper threshold), de-escalate after M=1 success (lower threshold, M<N). Prevents rapid oscillation between cheap and expensive models.",
+  "hypothesis": "Hysteresis-based escalation improves pass rate over fixed-cheap (by retrying before giving up) at acceptable cost, and achieves equivalent pass rate to immediate-escalate at lower cost (by avoiding premature upgrades).",
+  "trigger": "Multi-attempt coding task (up to 3 attempts) where the starting model (hy4.1-flash) may fail and the escalation policy determines whether to retry at the same tier or escalate.",
+  "arms": {
+    "fixed-cheap": "Always use hy4.1-flash ($4.66/1B) for all attempts. Baseline cost floor.",
+    "immediate-escalate": "Escalate on every failure: hy4.1 → deepseek ($6.10/1B) → ember ($9.36/1B). Baseline cost ceiling.",
+    "hysteresis": "Schmitt-trigger: escalate after 2 consecutive failures at a tier, de-escalate after 1 success. Candidate."
+  },
+  "primary": [
+    "fixed-cheap",
+    "hysteresis"
+  ],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 2.0
+  },
+  "tasks": [
+    "easy-string-reverse-words",
+    "easy-array-chunk",
+    "medium-token-bucket-boundary",
+    "medium-sliding-window-boundary",
+    "hard-lease-renewal-interaction",
+    "hard-event-dispatcher-cancellation"
+  ],
+  "models": [
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 829146,
+  "settings": "Multi-attempt trial from starting model tencent/hy4.1-flash. Each task gets up to 3 attempts. Temperature 0.5 for variation between attempts. The escalation policy (arm) determines which model is used for each attempt after the first. OpenRouter pinned providers with allow_fallbacks: false. Reasoning: none on Tencent, low on DeepSeek, minimal on Meta. max_tokens 24000. Stop early on pass. Marks record final task outcome: P if any attempt passed, F if all failed, C if cutoff on final attempt, I if invalid on final attempt.",
+  "budgetUsd": 0.50,
+  "source": "From main at 347542cf. Six original JavaScript modules across 3 difficulty tiers (2 easy, 2 medium, 2 hard) with hidden oracle graders in services.mjs. Escalation policies in services.mjs (POLICIES). Verified offline by check.mjs.",
+  "outcome": "P if any attempt passes the hidden oracle grader in node:vm. F if all attempts fail. C if the final attempt cuts off. I if the final attempt produces invalid/unparseable output. Cost = sum of all attempt costs across all model tiers used.",
+  "decision": "Advance hysteresis over fixed-cheap if it improves pass rate (>=1 net gain, >=1 improved task, 0 losses) at <=2.0x cost per pass. Secondary finding: hysteresis vs immediate-escalate for cost optimization at equivalent pass rate.",
+  "limits": "Six self-contained single-file JavaScript modules; real repository tasks may have different difficulty distributions. Temperature 0.5 introduces attempt-to-attempt variation that may not reflect production (typically temperature 0). Three attempts maximum. Only 3 model tiers tested. Single starting model (hy4.1-flash); other starting models may show different dynamics."
+}

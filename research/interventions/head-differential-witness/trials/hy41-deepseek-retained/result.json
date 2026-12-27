@@ -1,0 +1,63 @@
+{
+  "planHash": "498bbf1ce9c417529e000f67ebf010edcc5c9875c5ece5727e19a0598f93c1c1",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "v2-unit-gate",
+      "marks": "FPPPPCPPPP",
+      "usd": 0.020945924,
+      "elapsedMs": 433801
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static-diff-preservation-gate",
+      "marks": "FPFPPFPFFP",
+      "usd": 0.0145096015,
+      "elapsedMs": 289987
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "chianti-head-differential-gate",
+      "marks": "FPPPPCPPFP",
+      "usd": 0.0171144935,
+      "elapsedMs": 354832
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "v2-unit-gate",
+      "marks": "CCPCCPCPCC",
+      "usd": 0.080694587124,
+      "elapsedMs": 2753172
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "static-diff-preservation-gate",
+      "marks": "CCCPPPCPPC",
+      "usd": 0.070202435112,
+      "elapsedMs": 2159532
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "chianti-head-differential-gate",
+      "marks": "CPPPPCCPCP",
+      "usd": 0.065347410708,
+      "elapsedMs": 2319956
+    }
+  ],
+  "newUsd": 0,
+  "finding": "On HY4.1 Flash, the differential gate passed 7/10 versus 5/10 for static preservation. It spoiled zero passing drafts versus three for the static gate. Non-cutoff submissions had zero legacy regressions versus four. On DeepSeek V4.1 the differential gate passed 6/10 versus 5/10 for static preservation and 3/10 for the unit gate. All three gains over static preservation came from control cutoffs. The two losses were a Call 1 CSV cutoff and a Call 2 semver cutoff.",
+  "next": "Advance the differential gate on HY4.1 Flash and retire it on DeepSeek V4.1. Evaluate independently validated drafts as a fallback on verifier cutoffs. The DeepSeek unit gate had a verifier cutoff after a frontmatter draft that failed both suites.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "The differential gate passed 7/10 versus 5/10 for static preservation, gaining cron-window-coalescer and rate-limit-quota-script with no losses. Cost per pass was $0.00244 versus $0.00290 (0.84x). The unit gate scored 8/10 at $0.0209 total with one legacy regression. The differential gate had none among nine non-cutoff submissions.",
+      "next": "Advance live differential testing on HY4.1 Flash. The semver draft passed before the verifier cutoff, so retaining that validated draft would have yielded 8/10."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Differential verification had one Call 2 cutoff versus four for static preservation and six for the unit gate. It cost $0.0653 versus $0.0702 and $0.0807 respectively. The CSV build and semver verifier cutoffs produced two losses against static preservation, exceeding the limit of one. No gains qualified under the registered criteria.",
+      "next": "Retire this configuration on DeepSeek V4.1. Keeping the passing semver draft would yield 7/10, but an unconditional fallback would also accept the broken frontmatter draft in the unit arm."
+    }
+  }
+}

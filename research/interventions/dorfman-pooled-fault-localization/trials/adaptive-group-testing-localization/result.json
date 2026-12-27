@@ -1,0 +1,259 @@
+{
+  "planHash": "c888e81802f30225ed2cf96f42c260703833a378987a7df1d7a0a5b367b3a635",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "end-to-end-composite-failure",
+      "marks": "FFPFFFFFFF",
+      "usd": 0.005941365,
+      "elapsedMs": 90371
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "unpooled-subbatch-failures",
+      "marks": "FFPFFFFFFF",
+      "usd": 0.007470869,
+      "elapsedMs": 108530
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "dorfman-binary-splitting-certificate",
+      "marks": "FFPFFPPFFF",
+      "usd": 0.006145565,
+      "elapsedMs": 103176
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "end-to-end-composite-failure",
+      "marks": "PFPFFPFFFF",
+      "usd": 0.0092974797,
+      "elapsedMs": 151705
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "unpooled-subbatch-failures",
+      "marks": "FFPFFPFFFF",
+      "usd": 0.011704333032,
+      "elapsedMs": 166257
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "dorfman-binary-splitting-certificate",
+      "marks": "PPPFPPFPFF",
+      "usd": 0.009612094032,
+      "elapsedMs": 160323
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "end-to-end-composite-failure",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.00757407,
+      "elapsedMs": 125149
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "unpooled-subbatch-failures",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.009322842,
+      "elapsedMs": 121874
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "dorfman-binary-splitting-certificate",
+      "marks": "PPPPPPPFPP",
+      "usd": 0.00654411,
+      "elapsedMs": 87566
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "end-to-end-composite-failure": {
+        "passes": 1,
+        "usd": 0.005941365,
+        "perPass": 0.005941365,
+        "collateralCorruptions": 5,
+        "incompleteRepairs": 4,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 11,
+        "totalCollateralUnitsBroken": 10,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 41818,
+        "outputTokens": 31870,
+        "reasoningTokens": 0,
+        "elapsedMs": 90371
+      },
+      "unpooled-subbatch-failures": {
+        "passes": 1,
+        "usd": 0.007470869,
+        "perPass": 0.007470869,
+        "collateralCorruptions": 8,
+        "incompleteRepairs": 1,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 7,
+        "totalCollateralUnitsBroken": 24,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 86048,
+        "outputTokens": 31738,
+        "reasoningTokens": 0,
+        "elapsedMs": 108530
+      },
+      "dorfman-binary-splitting-certificate": {
+        "passes": 3,
+        "usd": 0.006145565,
+        "perPass": 0.002048521666666667,
+        "collateralCorruptions": 0,
+        "incompleteRepairs": 7,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 9,
+        "totalCollateralUnitsBroken": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 48134,
+        "outputTokens": 31750,
+        "reasoningTokens": 0,
+        "elapsedMs": 103176,
+        "validGainsVsUnpooled": 2,
+        "allGainsVsUnpooled": 2,
+        "lossesVsUnpooled": 0,
+        "validNetGainsVsUnpooled": 2,
+        "validGainsVsE2e": 2,
+        "lossesVsE2e": 0,
+        "costRatioVsUnpooled": 0.2742012564624901
+      },
+      "decision": "advance",
+      "finding": "Verified 16-stage repairs out of 10 were 1 (end-to-end-composite-failure, 10 healthy units broken), 1 (unpooled-subbatch-failures, 24 healthy units broken), and 3 (dorfman-binary-splitting-certificate, 0 healthy units broken), at 0.27x cost per pass vs unpooled-subbatch-failures.",
+      "next": "Prepend zero-LLM Dorfman-Hwang adaptive binary-splitting pool certificates when modular multi-stage pipelines fail composable batch invariants."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "end-to-end-composite-failure": {
+        "passes": 3,
+        "usd": 0.0092974797,
+        "perPass": 0.0030991599,
+        "collateralCorruptions": 1,
+        "incompleteRepairs": 6,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 12,
+        "totalCollateralUnitsBroken": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 42317,
+        "outputTokens": 31759,
+        "reasoningTokens": 0,
+        "elapsedMs": 151705
+      },
+      "unpooled-subbatch-failures": {
+        "passes": 2,
+        "usd": 0.011704333032,
+        "perPass": 0.005852166516,
+        "collateralCorruptions": 2,
+        "incompleteRepairs": 6,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 11,
+        "totalCollateralUnitsBroken": 8,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 87034,
+        "outputTokens": 31634,
+        "reasoningTokens": 0,
+        "elapsedMs": 166257
+      },
+      "dorfman-binary-splitting-certificate": {
+        "passes": 6,
+        "usd": 0.009612094032,
+        "perPass": 0.001602015672,
+        "collateralCorruptions": 0,
+        "incompleteRepairs": 4,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 15,
+        "totalCollateralUnitsBroken": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 48656,
+        "outputTokens": 31701,
+        "reasoningTokens": 0,
+        "elapsedMs": 160323,
+        "validGainsVsUnpooled": 4,
+        "allGainsVsUnpooled": 4,
+        "lossesVsUnpooled": 0,
+        "validNetGainsVsUnpooled": 4,
+        "validGainsVsE2e": 3,
+        "lossesVsE2e": 0,
+        "costRatioVsUnpooled": 0.27374745192571687
+      },
+      "decision": "advance",
+      "finding": "Verified 16-stage repairs out of 10 were 3 (end-to-end-composite-failure, 2 healthy units broken), 2 (unpooled-subbatch-failures, 8 healthy units broken), and 6 (dorfman-binary-splitting-certificate, 0 healthy units broken), at 0.27x cost per pass vs unpooled-subbatch-failures.",
+      "next": "Prepend zero-LLM Dorfman-Hwang adaptive binary-splitting pool certificates when modular multi-stage pipelines fail composable batch invariants."
+    },
+    "mistralai/mistral-5-nano": {
+      "end-to-end-composite-failure": {
+        "passes": 9,
+        "usd": 0.00757407,
+        "perPass": 0.0008415633333333333,
+        "collateralCorruptions": 0,
+        "incompleteRepairs": 1,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 19,
+        "totalCollateralUnitsBroken": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 40915,
+        "outputTokens": 48797,
+        "reasoningTokens": 18314,
+        "elapsedMs": 125149
+      },
+      "unpooled-subbatch-failures": {
+        "passes": 10,
+        "usd": 0.009322842,
+        "perPass": 0.0009322842,
+        "collateralCorruptions": 0,
+        "incompleteRepairs": 0,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 20,
+        "totalCollateralUnitsBroken": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 84381,
+        "outputTokens": 48157,
+        "reasoningTokens": 17668,
+        "elapsedMs": 121874
+      },
+      "dorfman-binary-splitting-certificate": {
+        "passes": 9,
+        "usd": 0.00654411,
+        "perPass": 0.0007271233333333333,
+        "collateralCorruptions": 0,
+        "incompleteRepairs": 1,
+        "comboMismatches": 0,
+        "totalDefectiveUnitsFixed": 19,
+        "totalCollateralUnitsBroken": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "inputTokens": 47135,
+        "outputTokens": 38037,
+        "reasoningTokens": 7545,
+        "elapsedMs": 87566,
+        "validGainsVsUnpooled": 0,
+        "allGainsVsUnpooled": 0,
+        "lossesVsUnpooled": 1,
+        "validNetGainsVsUnpooled": -1,
+        "validGainsVsE2e": 1,
+        "lossesVsE2e": 1,
+        "costRatioVsUnpooled": 0.7799374196552223
+      },
+      "decision": "retire",
+      "finding": "Verified 16-stage repairs out of 10 were 9 (end-to-end-composite-failure, 0 healthy units broken), 10 (unpooled-subbatch-failures, 0 healthy units broken), and 9 (dorfman-binary-splitting-certificate, 0 healthy units broken), at 0.78x cost per pass vs unpooled-subbatch-failures.",
+      "next": "Do not enable Dorfman-Hwang pool localization on this route."
+    }
+  },
+  "dorfmanAssaySummary": {
+    "meanProbesUsed": 9.3,
+    "maxProbesUsed": 10,
+    "certifiedCleanPerTask": 14,
+    "isolatedDefectsPerTask": 2
+  },
+  "finding": "Zero-LLM Dorfman-Hwang adaptive binary-splitting isolated all 20 defective stages across 10 16-stage modules in 9.3 mean pooled VM probes (max 10/10, zero reference-code access) while certifying all 14 healthy stages per module CLEAN.",
+  "next": "Evaluate Dorfman-Hwang binary-splitting certificates on K=32-64 plugin/middleware registries and pair with epistatic pairwise fallback when disjoint half-pools both test negative."
+}

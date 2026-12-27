@@ -1,0 +1,49 @@
+{
+  "id": "multi-token-workflow-conservation",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Concurrency and workflow Petri net theory (Carl Adam Petri 1962 Kommunikation mit Automaten; Tadao Murata 1989 Proc. IEEE Petri Nets: Properties, Analysis and Applications; Kurt Jensen 1992 Coloured Petri Nets — Incidence Matrix C = Post - Pre, Atomic Pre-Set Enabling M >= Pre(., t), and Linear P-Invariants w^T * M = const + Delta_ext)",
+  "mechanism": "Single-turn structural representation prompt directing the builder to implement multi-resource fork/join workflow engines as a Coloured Petri Net: (1) store all conserved discrete quantities in one non-negative integer place-marking vector M >= 0 plus monotonic token-lineage records for active leases/groups, (2) aggregate duplicate Pre-Set demands and validate all Pre-Set inequalities M[p] >= consume[p] inside a single atomic fire(consume, produce) kernel BEFORE mutating any counter or metadata, and (3) preserve closed linear/weighted P-invariants w^T * M === supply across every transition.",
+  "hypothesis": "On multi-place concurrent resource and workflow engines with multi-line reservations, weighted bulk-to-unit conversions, fail-fast barrier sibling aborts, and lease-timeout reclamation against tardy callbacks, explicit Petri Net Pre-Set/Post-Set atomic incidence firing eliminates partial-grab siphon leaks, negative place markings, and conservation drift relative to both matched prose consistency advice and unguided direct synthesis.",
+  "trigger": "Before synthesizing stateful multi-pool resource allocators, inventory fulfillment engines, gang/matrix schedulers, or lease-based workflow coordinators managing conserved discrete entities across >= 6 lifecycle places.",
+  "arms": {
+    "direct": "Unguided single-turn synthesis from the declarative workflow specification and public API.",
+    "workflow-consistency-advice": "Primary matched-attention control: same workflow specification plus an explicit prose reminder to maintain strict resource/item count consistency across multi-part requests, partial splits/cancellations, failed operations, retries, and expired leases without negative counts, leaks, or double-releases.",
+    "petri-incidence-firing": "Petri Net atomic incidence firing treatment: same workflow specification plus explicit Coloured Petri Net architecture (single mutable non-negative place-marking vector M, pre-aggregated Pre-Set enabling validation inside an atomic fire(consume, produce) kernel prior to any mutation, monotonic lease-token lineage invalidation, and closed linear/weighted P-invariant conservation w^T * M === supply)."
+  },
+  "primary": [
+    "workflow-consistency-advice",
+    "petri-incidence-firing"
+  ],
+  "tasks": [
+    "warehouse-split-fulfillment",
+    "gpu-cluster-gang-scheduler",
+    "mapreduce-shard-lease-coordinator",
+    "clinical-trial-kit-supply",
+    "ci-matrix-fanout-pool",
+    "airline-disruption-rebooker",
+    "rideshare-surge-escrow-pool",
+    "interlibrary-transit-ledger",
+    "wafer-lot-split-rework",
+    "kitchen-expediter-inventory"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 932107,
+  "budgetUsd": 0.16,
+  "settings": "OpenRouter pinned single-provider routes with allow_fallbacks: false (tencent/fp8, pareto-inference/fp8, mistral/contributor) and strict provider attribution check (meta/muse-ember-1.1 excluded beforehand per cost-allocation policy). Temperature 0.2, max_tokens 24000, single fenced js block output. Reasoning effort: none for Tencent HY4.1 Flash, low for DeepSeek V4.1, minimal for Mistral 5 Nano. 1 call per cell across 90 assignments, 2 concurrent workers.",
+  "source": "New prospective concurrency/workflow conservation study orthogonal to harel-hierarchical-statecharts (single-mode actuator controllers) and double-entry-contracts (monetary debit/credit ledgers). Calibrated beforehand on 2 strictly disjoint scratch workflow tasks (cal-aa2-blood-bank-crossmatch-pool and cal-aa2-drone-battery-locker-fleet; 2/6 = 33.3% unguided baseline passes across the 3 endpoints, 0 cutoffs). All 10 workflow oracles and closed linear P-invariants across 800 seeded multi-step traces are verified offline in check.mjs.",
+  "outcome": "P requires the synthesized module to match the reference oracle across all 80 seeded 24-step multi-resource workflow traces (responses and final place state) in single-realm IIFE-isolated node:vm (400ms timeout). C if finish_reason === 'length'; I if fenced js is missing; F otherwise. Record primary fault classification (p_invariant_violation, negative_place, runtime_throw, transition_mismatch).",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "decision": "Evaluate per model against workflow-consistency-advice under registered criteria (net valid gains >= 2 across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.45x active control) while also reporting gains, P-invariant violation elimination, and cost against unguided direct. Advance models achieving promising status; hold models with inconclusive status; retire models with harmful status.",
+  "limits": "Evaluates 10 single-file synchronous JavaScript multi-place workflow engines (repeats: 1, 80 traces x ~24 operations per task = 800 traces/arm/model). Nearby reversal regime: open lossy or probabilistic streaming pipelines (e.g. UDP packet sampling or lossy cache eviction without an explicit dropped/evicted sink place) intentionally discard tokens without sink accounting, so enforcing a closed P-invariant without an explicit sink place would falsely reject valid drops."
+}

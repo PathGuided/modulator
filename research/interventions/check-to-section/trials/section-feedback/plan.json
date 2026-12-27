@@ -1,0 +1,45 @@
+{
+  "id": "section-feedback",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Information retrieval / technical communication — deterministic check-to-section mapping as $0-LLM alternative to model-based fault localization (prior Findings 46, 48)",
+  "mechanism": "Host-side $0-LLM mapping from acceptance check IDs to spec sections. When a prior attempt fails specific checks, the host deterministically translates check IDs into section references (e.g., 'CHK-2 → Section 2: Page Boundaries') and presents this mapped feedback to the model.",
+  "hypothesis": "Section-mapped feedback (check ID → spec section) improves synthesis accuracy over generic feedback, raw check IDs, or no feedback, by directing model attention to the specific spec sections where prior attempts failed. This automates at $0-LLM cost what prior work (Finding 46/E9) did manually and what Finding 48/E11a does at $0.013/call with a model.",
+  "trigger": "Single-turn code synthesis from a multi-section spec where a simulated prior attempt failed specific acceptance checks.",
+  "arms": {
+    "no-feedback": "Control: spec only, no prior attempt information.",
+    "generic-feedback": "Spec + 'A previous attempt failed N checks. Review all sections carefully.' No specific check IDs or sections named.",
+    "check-ids": "Spec + raw failed check IDs (e.g., 'CHK-2, CHK-4') without section mapping.",
+    "section-map": "Spec + failed check IDs mapped to spec sections (e.g., 'CHK-2 → Section 2 (Page Boundaries)'). Candidate arm testing the $0-LLM mapping intervention."
+  },
+  "primary": [
+    "no-feedback",
+    "section-map"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.25
+  },
+  "tasks": [
+    "cursor-pagination",
+    "config-merger",
+    "debounce-control",
+    "lru-cache-ttl"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "meta/muse-ember-1.1"
+  ],
+  "repeats": 1,
+  "seed": 451903,
+  "settings": "OpenRouter pinned to tencent/fp8, pareto-inference/fp8, mistral/contributor, and meta in model order with allow_fallbacks: false. Reasoning effort explicitly set: none on Tencent, low on DeepSeek, minimal on Mistral and Meta. Temperature 0.2, max_tokens 24000, single-turn fenced JS output parsed via extractJsCode, seeded assignment order via paired.mjs, bounded concurrency 3, no retries on graded outputs. Stop on provider mismatch, transport error, or budget overrun.",
+  "budgetUsd": 0.35,
+  "source": "From main at 347542cf. Four newly authored original JavaScript modules with numbered spec sections, deterministic check-to-section mappings, and hidden oracle graders in services.mjs. Verified offline by check.mjs. Informed by prior Findings 46 (E9: section naming 12/22 vs 0/22) and 48 (E11a: Ember section picking 19/22 at $0.013/call) from private agent-eval-benchmarks, without copying private content.",
+  "outcome": "P requires the candidate createModule() to match the reference oracle across all verification steps in node:vm (3s timeout per step). F = value mismatch or throw mismatch. I = invalid/unparseable output. C = token cutoff.",
+  "decision": "Advance section-map per model only when it meets registered primary criteria against no-feedback (>=2 net F->P gains across >=2 tasks, <=1 lost pass, <=1.25x cost per pass). Secondary comparisons: section-map vs generic-feedback and section-map vs check-ids. Retire on harmful net regression (>1 lost pass or losses > validGains). Otherwise hold.",
+  "limits": "Four self-contained single-file JavaScript modules with simulated prior-attempt feedback; real multi-turn repair with live grader integration is a separate question. Check-to-section mapping is manually authored per task — automated mapping from natural language specs is not tested. Single-turn synthesis; the E9/E11a results were in multi-turn repair contexts."
+}

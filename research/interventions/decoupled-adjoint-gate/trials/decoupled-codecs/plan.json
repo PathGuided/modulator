@@ -1,0 +1,50 @@
+{
+  "id": "decoupled-codecs",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Category Theory Adjointness & Galois Connections (Lawvere 1969; Cousot & Cousot 1977), Algebraic Property-Based Testing (Claessen & Hughes 2000), & Non-Invasive Post-Build Diagnostic Separation (Lions et al. 1996)",
+  "mechanism": "Decouples Turn-1 production dual-codec synthesis (0 inline test code) from Call-2 external verification and replaces 12 hand-crafted wire/corner assertions (verifyCorners) with a 150-input seeded structural domain generator (verifyAdjoint) obeying a strict zero-wire-literal rule (testing only round-trip retraction, canonical re-encoding idempotence, groupoid inversion, and corruption rejection), granting 1 repair call only on executable counterexamples with a non-regression smoke fallback.",
+  "hypothesis": "Across 10 fresh dual-operation codec and diff/patch groupoid tasks (100% disjoint from PR #434), decoupled-pure-adjoint eliminates Turn-1 co-synthesis cutoffs, reduces false-alarm spoilage on valid Turn-1 builds, and achieves higher exact hidden-grader pass rates than matched post-build decoupled-corner-harness (primary active control) and decoupled-smoke-only.",
+  "trigger": "Post-build finish gate on dual or invertible operations (encode/decode, parse/format, pack/unpack, diff/apply/invert) where no cheap brute-force reference oracle exists.",
+  "tasks": [
+    "cbor-canonical-map-codec",
+    "markdown-inline-span-codec",
+    "rfc8941-structured-dict-codec",
+    "myers-token-edit-groupoid",
+    "zigzag-timeseries-frame-codec",
+    "ini-scoped-config-codec",
+    "cron-recurrence-canon-codec",
+    "bitpack-nullable-rowpage-codec",
+    "microxml-canonical-dom-codec",
+    "sql-where-predicate-codec"
+  ],
+  "models": [
+    "meta/muse-ember-1.1",
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 2026122622,
+  "budgetUsd": 0.42,
+  "arms": {
+    "decoupled-smoke-only": "1-to-2 calls: Call 1 synthesizes ONLY the production dual functions; host runs 2 basic public smoke checks in node:vm and issues 1 repair call only if Call 1 fails compile or smoke.",
+    "decoupled-corner-harness": "2-to-3 calls (primary active control): Call 1 synthesizes ONLY the production dual functions; Call 2 synthesizes standalone external verifyCorners(mod) with 12 hand-crafted escaping, delimiter, boundary, and malformed-input assertions; Call 3 repairs the module only if smoke or verifyCorners throws (retaining Call 1 if Call 1 passed smoke and Call 3 breaks smoke).",
+    "decoupled-pure-adjoint": "2-to-3 calls (treatment): Call 1 synthesizes ONLY the production dual functions; Call 2 synthesizes standalone external verifyAdjoint(mod) with a 150-input seeded structural domain generator enforcing a strict zero-wire-literal rule (asserting only round-trip invertibility, canonical re-encoding idempotence, groupoid inversion, and corruption rejection); Call 3 repairs the module only if smoke or verifyAdjoint throws (with smoke non-regression fallback)."
+  },
+  "primary": [
+    "decoupled-corner-harness",
+    "decoupled-pure-adjoint"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "settings": "Pinned single-provider OpenRouter routes (allow_fallbacks: false): meta/muse-ember-1.1 -> meta (Meta, reasoning: minimal), tencent/hy4.1-flash -> tencent/fp8 (Tencent, reasoning: none), deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 (Pareto Inference, reasoning: none), mistralai/mistral-5-nano -> mistral/contributor (Mistral, reasoning: minimal). All calls use temperature 0.0, maxTokens 24000, fenced js extraction, and lexical-IIFE node:vm sandbox (600ms gate timeout, 1800ms grader timeout).",
+  "source": "Frozen decoupled gate & zero-wire-literal auditor in research/interventions/decoupled-adjoint-gate/gate.mjs (sha256 6a727d663ac274fcea18991081fb75fcefea6c89e18901d8daabd582939fe4b7) and 10 disjoint dual-codec tasks + reference implementations in tasks-part1.mjs (sha256 21eadac86c390308e87cc5ed9029db120f8e18f9413bf560c021c66e99126c2b), tasks-part2.mjs (sha256 6824b74d267a82f4cd17fe41c5dd6de4c429ce3373cd786e994385a51786f680), and tasks.mjs (sha256 c50550902f53ae270d35a66e41d88231fa15e23f97de929b7d3f10b39dfc3ee6), calibrated beforehand on disjoint scratch codecs (50.0% Turn-1 baseline).",
+  "outcome": "Binary pass (P) across 150-160 seeded bidirectional round-trip, canonical wire equivalence, immutability, compactness, and malformed-rejection checks in node:vm; otherwise wrong output/law failure (F), compile/missing-export invalid (I), or max_tokens cutoff (C), plus live OpenRouter USD spend and elapsed latency.",
+  "decision": "Per-model verdict in result.byModel against primary active control decoupled-corner-harness: advance iff status is promising (>= +2 net valid F->P gains across >= 2 distinct tasks, <= 1 regression, cost-per-pass <= 1.35x decoupled-corner-harness) AND >= 1 Turn-2 rescue fires via verifyAdjoint; hold if non-negative or positive over smoke-only below threshold; retire if net harmful.",
+  "limits": "Single-module dual-operation codecs and diff/patch groupoids; pure adjoint laws cannot catch symmetric deviations where both encoder and decoder share an identical non-standard wire convention."
+}

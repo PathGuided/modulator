@@ -1,0 +1,3318 @@
+{
+  "planHash": "4f87db8544d8e0e292a6ee2c8834b46c333f0d6d839defe2436f77260eda9932",
+  "date": "2026-12-26",
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 5
+      },
+      "usd": 0.0000965691,
+      "elapsedMs": 1826,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000965691,
+        "input": 775,
+        "output": 246,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0002089494,
+      "elapsedMs": 4088,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002089494,
+        "input": 774,
+        "output": 758,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 5
+      },
+      "usd": 0.000067698288,
+      "elapsedMs": 1467,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000067698288,
+        "input": 600,
+        "output": 221,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000083729088,
+      "elapsedMs": 1863,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000083729088,
+        "input": 748,
+        "output": 257,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.0000908595,
+      "elapsedMs": 1437,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000908595,
+        "input": 747,
+        "output": 227,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.0000813069,
+      "elapsedMs": 1743,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000813069,
+        "input": 573,
+        "output": 227,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000080386776,
+      "elapsedMs": 2020,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000080386776,
+        "input": 754,
+        "output": 303,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001555317,
+      "elapsedMs": 2857,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001555317,
+        "input": 753,
+        "output": 520,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000054309276,
+      "elapsedMs": 1290,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000054309276,
+        "input": 579,
+        "output": 228,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.0001347246,
+      "elapsedMs": 2473,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001347246,
+        "input": 714,
+        "output": 435,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.000086120532,
+      "elapsedMs": 1955,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000086120532,
+        "input": 713,
+        "output": 308,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.000050294988,
+      "elapsedMs": 1274,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000050294988,
+        "input": 539,
+        "output": 157,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000043133832,
+      "elapsedMs": 1302,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000043133832,
+        "input": 710,
+        "output": 113,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000077116932,
+      "elapsedMs": 1891,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000077116932,
+        "input": 709,
+        "output": 268,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.0000471591,
+      "elapsedMs": 830,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000471591,
+        "input": 535,
+        "output": 81,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000712602,
+      "elapsedMs": 2216,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000712602,
+        "input": 698,
+        "output": 150,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000712053,
+      "elapsedMs": 1299,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000712053,
+        "input": 697,
+        "output": 150,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "having-threshold-timing-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000616527,
+      "elapsedMs": 1121,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000616527,
+        "input": 523,
+        "output": 150,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 15
+      },
+      "usd": 0.000146034,
+      "elapsedMs": 2381,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000146034,
+        "input": 860,
+        "output": 450,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001446615,
+      "elapsedMs": 2901,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001446615,
+        "input": 859,
+        "output": 444,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 15
+      },
+      "usd": 0.0000876753,
+      "elapsedMs": 1417,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000876753,
+        "input": 685,
+        "output": 228,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.0002176785,
+      "elapsedMs": 4150,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002176785,
+        "input": 837,
+        "output": 782,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.00013176,
+      "elapsedMs": 2090,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00013176,
+        "input": 836,
+        "output": 391,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug2",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000813618,
+      "elapsedMs": 4129,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000813618,
+        "input": 662,
+        "output": 205,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001199565,
+      "elapsedMs": 1856,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001199565,
+        "input": 849,
+        "output": 334,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000092732688,
+      "elapsedMs": 2170,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000092732688,
+        "input": 848,
+        "output": 273,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "left-join-coalesce-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000064514088,
+      "elapsedMs": 1172,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000064514088,
+        "input": 674,
+        "output": 188,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug1",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.0000909693,
+      "elapsedMs": 1298,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000909693,
+        "input": 789,
+        "output": 217,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000063367776,
+      "elapsedMs": 1519,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000063367776,
+        "input": 788,
+        "output": 217,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug1",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 2
+      },
+      "usd": 0.0000901458,
+      "elapsedMs": 1464,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000901458,
+        "input": 614,
+        "output": 257,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug2",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000097173,
+      "elapsedMs": 1462,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000097173,
+        "input": 822,
+        "output": 237,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000100315476,
+      "elapsedMs": 2296,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000100315476,
+        "input": 821,
+        "output": 377,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug2",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0000972279,
+      "elapsedMs": 1506,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000972279,
+        "input": 647,
+        "output": 281,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000828441,
+      "elapsedMs": 1193,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000828441,
+        "input": 757,
+        "output": 188,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001572336,
+      "elapsedMs": 2766,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001572336,
+        "input": 756,
+        "output": 527,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "null-safe-filtering-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000080703,
+      "elapsedMs": 3386,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000080703,
+        "input": 582,
+        "output": 222,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 7
+      },
+      "usd": 0.0000850401,
+      "elapsedMs": 1887,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000850401,
+        "input": 737,
+        "output": 203,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 7
+      },
+      "usd": 0.0001868796,
+      "elapsedMs": 3772,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001868796,
+        "input": 736,
+        "output": 667,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 7
+      },
+      "usd": 0.000059603832,
+      "elapsedMs": 1441,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000059603832,
+        "input": 562,
+        "output": 225,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 9
+      },
+      "usd": 0.0001044198,
+      "elapsedMs": 2052,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001044198,
+        "input": 782,
+        "output": 280,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 9
+      },
+      "usd": 0.0001414773,
+      "elapsedMs": 2431,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001414773,
+        "input": 781,
+        "output": 449,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 9
+      },
+      "usd": 0.0000634095,
+      "elapsedMs": 1258,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000634095,
+        "input": 607,
+        "output": 137,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000071047188,
+      "elapsedMs": 1877,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000071047188,
+        "input": 769,
+        "output": 194,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001390068,
+      "elapsedMs": 2842,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001390068,
+        "input": 768,
+        "output": 441,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "self-join-pair-count-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000057645,
+      "elapsedMs": 1332,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000057645,
+        "input": 594,
+        "output": 114,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug1",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001703547,
+      "elapsedMs": 2774,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001703547,
+        "input": 867,
+        "output": 559,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001634922,
+      "elapsedMs": 2796,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001634922,
+        "input": 866,
+        "output": 528,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug1",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.0000931104,
+      "elapsedMs": 1713,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000931104,
+        "input": 692,
+        "output": 251,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 13
+      },
+      "usd": 0.0001863855,
+      "elapsedMs": 3589,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001863855,
+        "input": 855,
+        "output": 635,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001175958,
+      "elapsedMs": 1858,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001175958,
+        "input": 854,
+        "output": 322,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 13
+      },
+      "usd": 0.0000810324,
+      "elapsedMs": 1435,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000810324,
+        "input": 680,
+        "output": 199,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001016748,
+      "elapsedMs": 1714,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001016748,
+        "input": 792,
+        "output": 265,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001303875,
+      "elapsedMs": 2279,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001303875,
+        "input": 791,
+        "output": 396,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "semijoin-active-orders-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000692289,
+      "elapsedMs": 1486,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000692289,
+        "input": 617,
+        "output": 161,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.0001134783,
+      "elapsedMs": 1780,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001134783,
+        "input": 631,
+        "output": 359,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.0001505358,
+      "elapsedMs": 4352,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001505358,
+        "input": 630,
+        "output": 528,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.000090097488,
+      "elapsedMs": 1998,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000090097488,
+        "input": 456,
+        "output": 359,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.00004392,
+      "elapsedMs": 862,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00004392,
+        "input": 624,
+        "output": 44,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000063251388,
+      "elapsedMs": 2012,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000063251388,
+        "input": 623,
+        "output": 195,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000016068132,
+      "elapsedMs": 713,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000016068132,
+        "input": 449,
+        "output": 55,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000868518,
+      "elapsedMs": 1569,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000868518,
+        "input": 630,
+        "output": 238,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000872361,
+      "elapsedMs": 1415,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000872361,
+        "input": 629,
+        "output": 240,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "set-ops-dedup-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000675819,
+      "elapsedMs": 1171,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000675819,
+        "input": 455,
+        "output": 194,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-bug1",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 3
+      },
+      "usd": 0.000055839888,
+      "elapsedMs": 1128,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000055839888,
+        "input": 868,
+        "output": 100,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 3
+      },
+      "usd": 0.0000673623,
+      "elapsedMs": 874,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000673623,
+        "input": 867,
+        "output": 90,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-bug1",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 3
+      },
+      "usd": 0.0000542961,
+      "elapsedMs": 866,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000542961,
+        "input": 693,
+        "output": 74,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0001343952,
+      "elapsedMs": 5657,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0001343952,
+        "input": 820,
+        "output": 407,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000089164188,
+      "elapsedMs": 1954,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000089164188,
+        "input": 819,
+        "output": 264,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0000876753,
+      "elapsedMs": 1632,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000876753,
+        "input": 645,
+        "output": 238,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000975024,
+      "elapsedMs": 1866,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000975024,
+        "input": 820,
+        "output": 239,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000175528476,
+      "elapsedMs": 3261,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000175528476,
+        "input": 819,
+        "output": 720,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "window-running-balance-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000878949,
+      "elapsedMs": 1684,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0000878949,
+        "input": 645,
+        "output": 239,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 5
+      },
+      "usd": 0.000057401,
+      "elapsedMs": 2014,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000057401,
+        "input": 789,
+        "output": 212,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 5
+      },
+      "usd": 0.0000594385,
+      "elapsedMs": 2916,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000594385,
+        "input": 787,
+        "output": 227,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 5
+      },
+      "usd": 0.000050714,
+      "elapsedMs": 2124,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000050714,
+        "input": 614,
+        "output": 208,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug2",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 14
+      },
+      "usd": 0.000099168,
+      "elapsedMs": 2923,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000099168,
+        "input": 762,
+        "output": 516,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 2
+      },
+      "usd": 0.0000407905,
+      "elapsedMs": 3104,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000407905,
+        "input": 760,
+        "output": 101,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-bug2",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000052298,
+      "elapsedMs": 2106,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000052298,
+        "input": 587,
+        "output": 226,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001000805,
+      "elapsedMs": 2391,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001000805,
+        "input": 768,
+        "output": 521,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000766875,
+      "elapsedMs": 2123,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000766875,
+        "input": 766,
+        "output": 355,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grouped-aggregate-ordering-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000588305,
+      "elapsedMs": 2419,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000588305,
+        "input": 593,
+        "output": 271,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.000071213,
+      "elapsedMs": 3341,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000071213,
+        "input": 726,
+        "output": 326,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.000106268,
+      "elapsedMs": 3309,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000106268,
+        "input": 724,
+        "output": 576,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 11
+      },
+      "usd": 0.000069584,
+      "elapsedMs": 2347,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000069584,
+        "input": 551,
+        "output": 358,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.0000346485,
+      "elapsedMs": 3081,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000346485,
+        "input": 721,
+        "output": 67,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000034157,
+      "elapsedMs": 2318,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000034157,
+        "input": 719,
+        "output": 64,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.00002754,
+      "elapsedMs": 1835,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00002754,
+        "input": 546,
+        "output": 60,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000747275,
+      "elapsedMs": 3065,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000747275,
+        "input": 710,
+        "output": 355,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000729715,
+      "elapsedMs": 2306,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000729715,
+        "input": 708,
+        "output": 343,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "having-threshold-timing-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000044577,
+      "elapsedMs": 1942,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000044577,
+        "input": 535,
+        "output": 184,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug1",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000084719,
+      "elapsedMs": 2882,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000084719,
+        "input": 863,
+        "output": 388,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001235675,
+      "elapsedMs": 2653,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001235675,
+        "input": 861,
+        "output": 665,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug1",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000067073,
+      "elapsedMs": 2142,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000067073,
+        "input": 688,
+        "output": 306,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug2",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000824035,
+      "elapsedMs": 3547,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000824035,
+        "input": 841,
+        "output": 377,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000067581,
+      "elapsedMs": 2100,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000067581,
+        "input": 839,
+        "output": 272,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-bug2",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "missed_bug",
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000061526,
+      "elapsedMs": 2374,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000061526,
+        "input": 666,
+        "output": 272,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000075342,
+      "elapsedMs": 2468,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000075342,
+        "input": 852,
+        "output": 324,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000796275,
+      "elapsedMs": 2424,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000796275,
+        "input": 850,
+        "output": 355,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "left-join-coalesce-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000561505,
+      "elapsedMs": 1758,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000561505,
+        "input": 677,
+        "output": 231,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 18
+      },
+      "usd": 0.000068359,
+      "elapsedMs": 2486,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000068359,
+        "input": 797,
+        "output": 288,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 18
+      },
+      "usd": 0.0001088935,
+      "elapsedMs": 6991,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001088935,
+        "input": 795,
+        "output": 577,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 18
+      },
+      "usd": 0.000052118,
+      "elapsedMs": 2357,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000052118,
+        "input": 622,
+        "output": 216,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug2",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0000359345,
+      "elapsedMs": 1273,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000359345,
+        "input": 830,
+        "output": 49,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 20
+      },
+      "usd": 0.0002095225,
+      "elapsedMs": 4308,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002095225,
+        "input": 828,
+        "output": 1285,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-bug2",
+      "arm": "direct-trace",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000027421,
+      "elapsedMs": 1817,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000027421,
+        "input": 655,
+        "output": 32,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000659745,
+      "elapsedMs": 2217,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000659745,
+        "input": 765,
+        "output": 279,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000813595,
+      "elapsedMs": 2706,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000813595,
+        "input": 763,
+        "output": 389,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "null-safe-filtering-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000046783,
+      "elapsedMs": 2076,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000046783,
+        "input": 590,
+        "output": 186,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 7
+      },
+      "usd": 0.000063588,
+      "elapsedMs": 3789,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000063588,
+        "input": 749,
+        "output": 266,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 7
+      },
+      "usd": 0.000076163,
+      "elapsedMs": 2202,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000076163,
+        "input": 747,
+        "output": 356,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 7
+      },
+      "usd": 0.00005381,
+      "elapsedMs": 2085,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00005381,
+        "input": 574,
+        "output": 240,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 9
+      },
+      "usd": 0.000074155,
+      "elapsedMs": 2731,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000074155,
+        "input": 794,
+        "output": 330,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 9
+      },
+      "usd": 0.000137591,
+      "elapsedMs": 3348,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000137591,
+        "input": 792,
+        "output": 782,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 9
+      },
+      "usd": 0.0000633935,
+      "elapsedMs": 2655,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000633935,
+        "input": 619,
+        "output": 297,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000055435,
+      "elapsedMs": 2245,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000055435,
+        "input": 781,
+        "output": 200,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001114245,
+      "elapsedMs": 3463,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001114245,
+        "input": 779,
+        "output": 599,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "self-join-pair-count-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.00003807,
+      "elapsedMs": 1941,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00003807,
+        "input": 606,
+        "output": 120,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 17
+      },
+      "usd": 0.0001099015,
+      "elapsedMs": 2877,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001099015,
+        "input": 880,
+        "output": 563,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 17
+      },
+      "usd": 0.000098451,
+      "elapsedMs": 2574,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000098451,
+        "input": 878,
+        "output": 482,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 17
+      },
+      "usd": 0.0000911315,
+      "elapsedMs": 2208,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000911315,
+        "input": 705,
+        "output": 473,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 13
+      },
+      "usd": 0.000093043,
+      "elapsedMs": 3683,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000093043,
+        "input": 868,
+        "output": 446,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 13
+      },
+      "usd": 0.000124164,
+      "elapsedMs": 3853,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000124164,
+        "input": 866,
+        "output": 668,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 13
+      },
+      "usd": 0.000062752,
+      "elapsedMs": 2544,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000062752,
+        "input": 693,
+        "output": 274,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000533245,
+      "elapsedMs": 2931,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000533245,
+        "input": 805,
+        "output": 179,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000070255,
+      "elapsedMs": 2158,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000070255,
+        "input": 803,
+        "output": 300,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "semijoin-active-orders-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000471995,
+      "elapsedMs": 1693,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000471995,
+        "input": 630,
+        "output": 179,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug1",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.0000656735,
+      "elapsedMs": 1955,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000656735,
+        "input": 644,
+        "output": 307,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.0000703805,
+      "elapsedMs": 3013,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000703805,
+        "input": 642,
+        "output": 341,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 8
+      },
+      "usd": 0.0000398785,
+      "elapsedMs": 1541,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000398785,
+        "input": 469,
+        "output": 167,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000029882,
+      "elapsedMs": 2024,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000029882,
+        "input": 637,
+        "output": 54,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000030374,
+      "elapsedMs": 3315,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000030374,
+        "input": 635,
+        "output": 58,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.000021228,
+      "elapsedMs": 2548,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000021228,
+        "input": 462,
+        "output": 36,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000510265,
+      "elapsedMs": 1744,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000510265,
+        "input": 643,
+        "output": 203,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001037845,
+      "elapsedMs": 2654,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001037845,
+        "input": 641,
+        "output": 579,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "set-ops-dedup-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.000043356,
+      "elapsedMs": 11299,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000043356,
+        "input": 468,
+        "output": 192,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-bug1",
+      "arm": "careful-recheck",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 3
+      },
+      "usd": 0.000048433,
+      "elapsedMs": 1416,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000048433,
+        "input": 878,
+        "output": 126,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-bug1",
+      "arm": "clause-trace-protocol",
+      "mark": "F",
+      "failureKind": "wrong_index",
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 3
+      },
+      "usd": 0.000054545,
+      "elapsedMs": 1841,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000054545,
+        "input": 876,
+        "output": 170,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-bug1",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 1
+      },
+      "usd": 0.000033316,
+      "elapsedMs": 2285,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000033316,
+        "input": 703,
+        "output": 62,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-bug2",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0000353725,
+      "elapsedMs": 2729,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000353725,
+        "input": 830,
+        "output": 45,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-bug2",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0000350215,
+      "elapsedMs": 1351,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000350215,
+        "input": 828,
+        "output": 43,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-bug2",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "BUG",
+        "firstMismatchIndex": 0
+      },
+      "usd": 0.0000275615,
+      "elapsedMs": 1818,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000275615,
+        "input": 655,
+        "output": 33,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-clean",
+      "arm": "careful-recheck",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000623485,
+      "elapsedMs": 2440,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000623485,
+        "input": 830,
+        "output": 237,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-clean",
+      "arm": "clause-trace-protocol",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0001148255,
+      "elapsedMs": 3015,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001148255,
+        "input": 828,
+        "output": 611,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "window-running-balance-clean",
+      "arm": "direct-trace",
+      "mark": "P",
+      "failureKind": null,
+      "answer": {
+        "verdict": "PASS",
+        "firstMismatchIndex": null
+      },
+      "usd": 0.0000562235,
+      "elapsedMs": 1768,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0000562235,
+        "input": 655,
+        "output": 237,
+        "reasoningTokens": 0
+      }
+    }
+  ]
+}

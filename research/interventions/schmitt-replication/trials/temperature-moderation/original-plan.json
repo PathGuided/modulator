@@ -1,0 +1,39 @@
+{
+  "id": "temperature-moderation",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Control theory / experimental design — does sampling temperature moderate the Schmitt-trigger hysteresis benefit for model escalation?",
+  "mechanism": "2×2 factorial: temperature (0 vs 0.7) × escalation policy (immediate vs hysteresis). At temperature 0, retries produce identical output (deterministic), so hysteresis should provide zero benefit and waste one extra call. At temperature 0.7, retries vary, so hysteresis can save cost by retrying before escalating.",
+  "hypothesis": "The hysteresis cost savings observed in trial #469 (42% at temperature 0.5) will NOT replicate at temperature 0 (production setting) because deterministic retries produce identical output. The benefit is an artifact of sampling variation, not a robust process improvement.",
+  "trigger": "Multi-attempt coding task where the escalation policy determines model selection after each failure.",
+  "arms": {
+    "immediate-escalate": "Escalate on every failure: hy4.1 → deepseek → ember.",
+    "hysteresis": "Escalate after 2 consecutive failures, de-escalate after 1 success."
+  },
+  "primary": ["immediate-escalate", "hysteresis"],
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 2.0
+  },
+  "tasks": [
+    "easy-fizzbuzz",
+    "easy-palindrome-check",
+    "easy-array-sum",
+    "medium-binary-search-boundary",
+    "medium-debounce-boundary",
+    "medium-lru-cache",
+    "hard-lease-renewal",
+    "hard-event-cancel-priority"
+  ],
+  "models": ["tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 951733,
+  "settings": "2×2 factorial: temperature (0, 0.7) × policy (immediate-escalate, hysteresis). 8 tasks, up to 3 attempts each. Starting model: hy4.1-flash. OpenRouter pinned providers, allow_fallbacks: false. max_tokens 24000. Stop early on pass.",
+  "budgetUsd": 0.50,
+  "source": "From main at 347542cf. 8 original JavaScript modules (3 easy, 3 medium, 2 hard). Follow-up to trial #469 (schmitt-hysteresis) which showed 42% cost savings at temperature 0.5. Tests whether the benefit replicates at production temperature 0.",
+  "outcome": "Per task-temperature-policy cell: P if any attempt passes, F if all fail. Cost = sum of attempt costs. Primary comparison: hysteresis vs immediate-escalate cost per pass at each temperature.",
+  "decision": "If hysteresis saves cost at temperature 0.7 but NOT at temperature 0, the #469 benefit is a sampling artifact. If hysteresis saves cost at BOTH temperatures, the benefit is robust. Advance if the temperature interaction is clearly demonstrated.",
+  "limits": "8 tasks, 2 temperatures, 2 policies, single starting model. Temperature 0.7 (not 0.5 as in #469) for stronger variation signal. Results may not generalize to other temperature values."
+}
