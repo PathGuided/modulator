@@ -1,0 +1,26 @@
+{
+  "planHash": "16e16eedb069d19a135855de7d456a243710c029f636ae2e85b3857ce0622c11",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "mistralai/mistral-5-nano", "arm": "shipped", "marks": "PFFFPPPPPFP", "usd": 0 },
+    { "model": "mistralai/mistral-5-nano", "arm": "failureOnly", "marks": "PPPPPPFPPPF", "usd": 0 },
+    { "model": "mistralai/mistral-5-nano", "arm": "perSuite", "marks": "PPPPPPPPPPF", "usd": 0 },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "shipped", "marks": "PFFFPPPPPFP", "usd": 0 },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "failureOnly", "marks": "PPPPPPFPPPF", "usd": 0 },
+    { "model": "deepseek/deepseek-v4.1-flash-1214", "arm": "perSuite", "marks": "PPPPPPPPPPF", "usd": 0 }
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Pi reminder delivery improved from 7/11 to 10/11 with four gains and one new false attribution. The failure-only control scored 9/11.",
+      "next": "Separate observation of a regression from crediting it to a particular edit before testing the effect on builders."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Pi reminder delivery improved from 7/11 to 10/11 with four gains and one new false attribution. The failure-only control scored 9/11.",
+      "next": "Separate observation of a regression from crediting it to a particular edit before testing the effect on builders."
+    }
+  },
+  "finding": "Interleaving a successful sibling command can hide a regression from the Pi repair ledger. Tracking edits per command restored four reminders but attached an unrelated edit to an external failure. Both policy labels exercised the same hook offline.",
+  "next": "Keep the shipped policy while checking whether field traces support a regression-only alert when file attribution is uncertain."
+}
