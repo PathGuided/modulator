@@ -10,7 +10,7 @@ import { main } from '../src/cli/harness.mjs';
 import { capThinkingLevel } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
 import {
-  buildSecondLookPrompt, changeSnapshot, formatSecondLookMessage, parseSecondLookPicks, specSections,
+  buildSecondLookPrompt, changeSnapshot, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
 } from '../src/harness/second-look.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../src/harness/review.mjs';
 import { runSession } from '../src/harness/session.mjs';
@@ -106,7 +106,7 @@ test('a spec-free second look runs once after the review passes and reaches the 
   const prompt = asked.messages[0].content;
   assert.match(prompt, /<task>\nMake add\(\) add\.\n<\/task>/);
   assert.match(prompt, /a \+ b/, 'the second look sees the current diff');
-  assert.match(prompt, /1 to 3 requirements/);
+  assert.match(prompt, /0 to 3 requirements/);
 
   const delivered = userTexts(script.contexts[3]).at(-1);
   assert.match(delivered, /^\[modulator second-look\] A separate reviewer \(mock\/other\)/);
@@ -357,4 +357,43 @@ test('the CLI warns when the second look uses the build model and refuses it for
   assert.equal(code, 0, stderr);
   assert.match(stderr, /--second-look uses the build model \(mock\/workhorse\)/);
   assert.equal(builder.steps.length, 0);
+});
+
+test('a second look that abstains with an empty array lets a clean build finish without reopening or warning', async t => {
+  const repo = setup(t);
+  const warnings = [];
+  const look = scripted([text({ requirements: [] })], 0.01);
+  const script = scripted([fix('+'), text('Done.'), text(PASS)]);
+  const result = await build(repo, script.complete, {
+    secondLook: lookAt(look), onWarning: warning => warnings.push(warning),
+  });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.equal(result.reviewed, true);
+  assert.equal(script.steps.length, 0);
+  assert.equal(result.second_look.status, 'abstained');
+  assert.deepEqual(result.second_look.picks, []);
+  assert.equal(warnings.length, 0);
+  assert.deepEqual(parseSecondLookPicks({ role: 'assistant', stopReason: 'stop', content: [text({ sections: [] })] }, 'sections'), []);
+  assert.equal(parseSecondLookPicks({ role: 'assistant', stopReason: 'stop', content: [text({ sections: [{ title: '' }] })] }, 'sections'), null);
+});
+
+test('extractInterfaceCone includes untouched callers and imported helpers in the second-look prompt', async t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'math.mjs'), 'export function scale(n) {\n  return n * 100;\n}\n');
+  writeFileSync(join(repo.cwd, 'caller.mjs'), "import { add } from './add.mjs';\nexport function runTotal(a, b) {\n  return add(a, b) + 1;\n}\n");
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'add caller and helper');
+  writeFileSync(join(repo.cwd, 'add.mjs'), "import { scale } from './math.mjs';\nexport const add = (a, b) => scale(a + b);\n");
+
+  const diff = changeSnapshot(repo.cwd);
+  const cone = extractInterfaceCone(repo.cwd, diff);
+  assert.match(cone, /Untouched workspace caller\/consumer: caller\.mjs/);
+  assert.match(cone, /return add\(a, b\) \+ 1;/);
+  assert.match(cone, /Untouched imported dependency: math\.mjs/);
+  assert.match(cone, /export function scale\(n\)/);
+
+  const built = buildSecondLookPrompt({ task: SPEC, diff, interfaceCone: cone });
+  assert.match(built.prompt, /<interface_cone>/);
+  assert.match(built.prompt, /caller\.mjs/);
+  assert.match(built.prompt, /abstain with \{"sections":\[\]\}/);
 });
