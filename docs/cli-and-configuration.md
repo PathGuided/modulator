@@ -67,6 +67,8 @@ modulator check-spec spec.md --items /tmp/items.json --answers /tmp/answers.json
 - `--answers <path>` requires the `--items` file you reviewed. A new inspection can change the order of the items or swap A and B. Map item numbers to `"A"`, `"B"`, `"skip"`, or custom text.
 - `--out <path>` writes a spec copy with the selected readings prepended under `## Settled readings`. It requires `--answers` and only overwrites an existing file with `--force`.
 
+**Behind a proxy,** set `NODE_USE_ENV_PROXY=1` with `HTTPS_PROXY` or `HTTP_PROXY`, and `NO_PROXY` for hosts to reach directly. This needs Node.js 22.21 or a later 22, or 24 or later. Without `NODE_USE_ENV_PROXY`, requests to most providers go out directly. This also applies to [`modulator witness`](#standalone-witness-check-modulator-witness) and `modulator-harness`. None of the three reads the `httpProxy` setting of Pi.
+
 ## Standalone witness check (`modulator witness`)
 
 `modulator witness` runs the [witness check](#witness-check-in-pi) once on a change in a Git checkout. It needs no session, hook or project setup, so it also works after a build in OpenCode, Hermes Agent, Codex, Cursor or Aider, in a script and in CI. Another model writes probes in a disposable copy of the project. Modulator runs each probe again in a fresh copy and reports only those that fail there too.
@@ -98,7 +100,7 @@ modulator witness --spec spec.md --save-probes /tmp/probes         # keep the fa
 
 **On a branch**, use the merge base as in the example. With `--base main`, commits that `main` got later look like changes that the branch removed. In CI, fetch enough history for the merge base, for example with `fetch-depth: 0` in `actions/checkout`.
 
-The command needs Pi installed, because it uses Pi's library to run the models. It does not start a `pi` program. The [cost, limits and safety notes](#witness-check-in-pi) of the check in Pi apply: each provider bills several requests and receives the task and the files that its model reads, and the copies are not a sandbox. In CI, do not run it on changes from people you do not trust. The checkout and its Git index stay as they are. The failing probes are evidence to compare with the specification, and a pass does not prove that the change is correct.
+The command needs Pi installed, because it uses Pi's library to run the models. It does not start a `pi` program. Behind a proxy, set the [variables named for `check-spec`](#pre-build-ambiguity-check-modulator-check-spec). The [cost, limits and safety notes](#witness-check-in-pi) of the check in Pi apply: each provider bills several requests and receives the task and the files that its model reads, and the copies are not a sandbox. In CI, do not run it on changes from people you do not trust. The checkout and its Git index stay as they are. The failing probes are evidence to compare with the specification, and a pass does not prove that the change is correct.
 
 ## Authoring and validating `.modulator/` rule packs
 

@@ -1,9 +1,14 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import {
   buildAmbiguityPrompt,
   cmdCheckSpec,
@@ -249,6 +254,44 @@ test('check-spec reports a timeout, a model failure and a model of another provi
   const asked = requests.length;
   assert.match(await error('--model', 'acme/demo'), /acme/);
   assert.equal(requests.length, asked, 'another provider with a model of that name is not asked');
+});
+
+const [major, minor] = process.versions.node.split('.').map(Number);
+const noEnvProxy = major < 24 && !(major === 22 && minor >= 21) && 'this Node has no NODE_USE_ENV_PROXY';
+
+// Loading Pi would replace what Node sends requests with, and the proxy with it.
+test('check-spec sends its request through the proxy that NODE_USE_ENV_PROXY names', { skip: noEnvProxy }, async (t) => {
+  const dir = makeTempDir(t);
+  const spec = join(dir, 'spec.md');
+  writeFileSync(spec, 'Retry up to three times.');
+  const stub = await startStub(() => ({ text: '{"items":[]}' }));
+  t.after(() => stub.close());
+  // The host name never resolves, so only the proxy can deliver the request.
+  stub.writeModels(join(dir, 'agent'), { own: ['model'] }, 'stub-key', 'http://model.invalid');
+
+  const proxy = createServer();
+  const tunnels = [];
+  proxy.on('connect', (request, socket) => {
+    tunnels.push(request.url);
+    const server = connect(Number(new URL(stub.url).port), '127.0.0.1', () => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      server.pipe(socket).pipe(server);
+    });
+    server.on('error', () => socket.destroy());
+    socket.on('error', () => server.destroy());
+    t.after(() => socket.destroy());
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  t.after(() => proxy.close());
+
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url)), 'check-spec', spec, '--model', 'own/model', '--cwd', dir, '--json',
+  ], { env: {
+    HOME: dir, PATH: process.env.PATH, PI_CODING_AGENT_DIR: join(dir, 'agent'),
+    HTTP_PROXY: `http://127.0.0.1:${proxy.address().port}`, NODE_USE_ENV_PROXY: '1',
+  } });
+  assert.equal(JSON.parse(stdout).ok, true);
+  assert.deepEqual(tunnels, ['model.invalid:80']);
 });
 
 test('extractRepositoryContracts grounds check-spec prompts in existing repository exports and conventions', async (t) => {

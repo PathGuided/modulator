@@ -62,6 +62,18 @@ function findHostPiRoot() {
 }
 
 export async function loadHostPi() {
+  // Pi brings its own copy of undici, which takes over `fetch` when it loads and so drops the proxy that
+  // NODE_USE_ENV_PROXY set up. Whatever sent the requests before keeps sending them.
+  const dispatcher = Symbol.for('undici.globalDispatcher.1');
+  const before = globalThis[dispatcher];
+  try {
+    return await importPi();
+  } finally {
+    if (before) globalThis[dispatcher] = before;
+  }
+}
+
+async function importPi() {
   try {
     const [piAgent, piAi] = await Promise.all([
       import('@earendil-works/pi-coding-agent'),

@@ -48,12 +48,13 @@ export async function startStub(answer) {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
+    url,
     requests,
-    writeModels(agentDir, providers, apiKey = 'stub-key') {
+    writeModels(agentDir, providers, apiKey = 'stub-key', base = url) {
       mkdirSync(agentDir, { recursive: true });
       writeFileSync(join(agentDir, 'models.json'), JSON.stringify({
         providers: Object.fromEntries(Object.entries(providers).map(([name, ids]) => [name, {
-          baseUrl: `${url}/${name}/v1`, apiKey, api: 'openai-completions',
+          baseUrl: `${base}/${name}/v1`, apiKey, api: 'openai-completions',
           models: ids.map(id => ({ id, reasoning: true, cost: { input: 1000, output: 0, cacheRead: 0, cacheWrite: 0 } })),
         }])),
       }));
