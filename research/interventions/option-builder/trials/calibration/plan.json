@@ -1,0 +1,21 @@
+{
+  "id":"calibration",
+  "design":"prospective",
+  "stage":"build",
+  "field":"Lossless dictionary encoding and build configuration repair",
+  "mechanism":"Replace the first active Pi compact preview with the shorter complete representation from compiler-options. Preserve literal differences around common runs of arguments. No source attribution or diagnosis.",
+  "trigger":"A failed verbose build with repeated options loses the exact failing command in the active preview. Identical recheck access to any unit in each arm.",
+  "hypothesis":"Seeing effective per-unit flags earlier may recover an extra setting or reduce inspection cost. References may also hide shared settings or distract from downstream conflicts.",
+  "arms":{"stock":"Active Pi build preview.","edges":"Shortest complete dictionary encoding from compiler-options."},
+  "primary":["stock","edges"],
+  "tasks":["dev-c-1","dev-c-2"],
+  "models":["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats":1,
+  "seed":620126,
+  "settings":"OpenRouter, no fallback. DeepSeek only pareto-inference/fp8 (Pareto Inference), Mistral only mistral/contributor (Mistral). Low reasoning, temperature zero. Native tools, 8192 output tokens per response, no turn or time cap. Serial calls. Stop on attribution, budget, authentication, infrastructure or billing failure. Trusted cc subprocess guard 30 seconds.",
+  "budgetUsd":0.15,
+  "source":"Base 1eb99d4e with pinned compiler-options encoder f9ece857. Two disjoint C projects, one parser profile mismatch and a simulator migration with independent header and define conflicts. Each includes 18 translation units and two manifests. Both hide the failing command under stock. Leave out stored and ineligible previews where the policy has no effect.",
+  "outcome":"Freeze the first submitted line replacements. P requires an allowlisted patch, ordinary syntax checks, fresh independent checks of both interfaces for every unit, and no unrelated changes. F for a rejected or incorrect patch. I for absent or mixed submission, malformed edits array or three wholly invalid tool batches. C for length cutoff. Record elapsed milliseconds through submission, tokens, turns, reads, searches, rechecks and cost by model. Never execute model code.",
+  "decision":"Hold this calibration. A model may proceed to a new preregistered panel only with 1/2 stock, at least 1/2 edges, no paired loss and no invalid or truncated result. Retire saturated and floor routes for this design. Keep calibration out of subsequent panels.",
+  "limits":"First patch submission against fresh controlled C projects, with an inert active hook over real compiler results. No estimate of full production build transfer, prevalence or significance."
+}

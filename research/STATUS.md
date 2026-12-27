@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **299** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **300** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 132 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 128 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 24 | All current verdicts are `retire` |
+| Retired (negative results) | 25 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **463** | 81 offline · 193 decision · 158 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$54.04** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **464** | 81 offline · 193 decision · 159 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$54.05** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (132)
 
@@ -302,12 +302,13 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (24)
+## Retired / Negative Results (25)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
+| [option-builder](interventions/option-builder/README.md) | build | 1 (0/0/1) | DeepSeek V4.1: retire; Mistral 5 Nano: retire | 2026-12-27 | Both routes reached 2/2 stock. |
 | [compositional-verification](interventions/compositional-verification/README.md) | build | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire | 2026-12-26 | Composition cost 3.3× as much per pass overall, with 3/4 passes versus 4/4 for single-call generation. |
 | [deviation-guide-words](interventions/deviation-guide-words/README.md) | build | 2 (0/0/2) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by req… |
 | [rule-proximity](interventions/rule-proximity/README.md) | build | 3 (0/0/3) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | Worked boundary examples beside the copied lines did not produce more accepted builds, so by the rule set beforehand they are retired as tested. |
