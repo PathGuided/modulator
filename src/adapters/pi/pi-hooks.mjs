@@ -75,6 +75,8 @@ import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from './rothermel-verify.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
+import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
+import { buildGrayAsyncToctouNote } from './gray-toctou-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -612,6 +614,10 @@ export function createPiHookController({
   const sinkTaintKeysSeen = new Set();
   let sinkTaintDeliveries = 0;
 
+  // $0-LLM Gray async TOCTOU / lost-update guard state (family-policy gated).
+  const grayToctouKeysSeen = new Set();
+  let grayToctouDeliveries = 0;
+
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
   const rothermelAllEditedSources = new Set();
@@ -948,6 +954,8 @@ export function createPiHookController({
     hoareSharedDeliveries = 0;
     sinkTaintKeysSeen.clear();
     sinkTaintDeliveries = 0;
+    grayToctouKeysSeen.clear();
+    grayToctouDeliveries = 0;
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
@@ -1801,6 +1809,14 @@ export function createPiHookController({
               allNotes.push(taintHit.text);
             }
           }
+          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
+            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
+              grayToctouKeysSeen.add(toctouHit.key);
+              grayToctouDeliveries += 1;
+              allNotes.push(toctouHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1867,6 +1883,14 @@ export function createPiHookController({
               sinkTaintKeysSeen.add(taintHit.key);
               sinkTaintDeliveries += 1;
               allNotes.push(taintHit.text);
+            }
+          }
+          if (resolveFamilyPolicy(model).settings.gray_async_toctou_guard === true && grayToctouDeliveries < 4) {
+            const toctouHit = buildGrayAsyncToctouNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (toctouHit && !grayToctouKeysSeen.has(toctouHit.key)) {
+              grayToctouKeysSeen.add(toctouHit.key);
+              grayToctouDeliveries += 1;
+              allNotes.push(toctouHit.text);
             }
           }
         }
@@ -2155,10 +2179,30 @@ export function createPiHookController({
     }
 
     if (deliveryCtx.finishRefusal?.refused) {
+      let refusalReason = deliveryCtx.finishRefusal.reason;
+      if (
+        process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER !== '0' &&
+        role === 'review' &&
+        currentMode === 'active' &&
+        Array.isArray(deliveryCtx.finishRefusal.ruleIds) &&
+        deliveryCtx.finishRefusal.ruleIds.includes('trace-test-flaw') &&
+        event.review_result
+      ) {
+        const sliceSpec =
+          typeof event.review_brief === 'string' && event.review_brief
+            ? event.review_brief
+            : typeof reviewBrief === 'function'
+              ? String(reviewBrief() ?? '')
+              : '';
+        const sliceNote = buildTraceTestFlawSliceNote(sessionCwd, event.review_result, sliceSpec);
+        if (sliceNote?.text) {
+          refusalReason = [refusalReason, sliceNote.text].filter(Boolean).join('\n\n');
+        }
+      }
       return {
         accepted: false,
         refused: true,
-        reason: deliveryCtx.finishRefusal.reason,
+        reason: refusalReason,
         ruleIds: deliveryCtx.finishRefusal.ruleIds,
         decision,
         outcomes,
@@ -2249,11 +2293,25 @@ export function createPiHookController({
         repairRound += 1;
         phase = sanitizePhase(`repair-${repairRound}`);
         updateUiStatus(ctx);
+        let verdictRefusalReason = verdictCtx.finishRefusal?.reason;
+        if (
+          process.env.PI_MODULATOR_TRACE_TEST_FLAW_SLICER !== '0' &&
+          currentMode === 'active' &&
+          Array.isArray(verdictCtx.finishRefusal?.ruleIds) &&
+          verdictCtx.finishRefusal.ruleIds.includes('trace-test-flaw')
+        ) {
+          const sliceNote = buildTraceTestFlawSliceNote(sessionCwd, rr, '');
+          if (sliceNote?.slices?.length > 0) {
+            verdictRefusalReason = [verdictRefusalReason, formatProductionCallChainSlices(sliceNote.slices)]
+              .filter(Boolean)
+              .join('\n\n');
+          }
+        }
         return {
           accepted: false,
           refused: true,
           reason: [
-            verdictCtx.finishRefusal?.reason, reviewOut.repairPrompt,
+            verdictRefusalReason, reviewOut.repairPrompt,
             rr.verdict === 'needs-fix' && [fixHelp, `Reject incorrect findings with evidence. ${rejectionHelp}`].filter(Boolean).join(' '),
           ].filter(Boolean).join('\n') ||
             reviewOut.failure_reason || 'Isolated review did not pass.',
@@ -2436,7 +2494,7 @@ export function createPiHookController({
           openWitnesses.retried = true;
           openWitnesses.change = change;
           openWitnesses.failing = failing;
-          return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length), { model: found.model, witnesses: failing }, true);
+          return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length, { cwd: sessionCwd }), { model: found.model, witnesses: failing }, true);
         }
       }
       if (failing.length) {
@@ -2457,7 +2515,7 @@ export function createPiHookController({
       if (found !== null) witnessSearched = true;
       if (result.witnesses?.length) {
         openWitnesses = { found: result, failing: result.witnesses, change, retried: false };
-        return hold(formatWitnessMessage(result), result, false);
+        return hold(formatWitnessMessage(result, { cwd: sessionCwd }), result, false);
       }
       found?.dispose?.();
       if (result.stop) return result.stop;

@@ -1,0 +1,50 @@
+{
+  "id": "multifile-entailed-advisory-escalation-gate",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Statistical Decision Theory & Program Verification — Jerzy Neyman & Egon S. Pearson (1933, Phil. Trans. R. Soc. Lond. A 231:289-337, Dual-Threshold Type-I / Type-II Error Control) applied to Specification-Entailed Code Review Escalation",
+  "source": "Direct inspection of packs/universal/pack.json ('escalate-advisory', lines 599-625), src/detectors/universal-review.mjs (defect_marked_advisory & RE_DEFECT_LANGUAGE, lines 219-240), and src/review-gates.mjs (escalate_demoted_finding & findDemotedLimitationCaveats, lines 276-290)",
+  "mechanism": "Replaces RE_DEFECT_LANGUAGE regex matching and billed reviewer refusal turns on verdict='pass' submissions with a $0-LLM (<1.5ms) Neyman-Pearson Dual-Anchor Advisory Escalator (advisory-escalator.mjs) that inspects non-actionable/advisory/minor findings and limitation caveats, requiring BOTH (1) a verified non-test checkout code symbol anchor AND (2) positive <specification> clause entailment without explicit spec-permission contradiction or out-of-scope markers—directly promoting dual-anchored defects to builder repair (0 reviewer refusal LLM calls) while approving unentailed advisories on clean builds immediately ($0 cost, 0 false reopens).",
+  "hypothesis": "Across 10 14-file Node.js ESM workspaces (6 builds with real cross-file specification defects downgraded to polite euphemistic/limitation/advisory notes on verdict='pass' + 4 clean 100%-compliant builds with RE_DEFECT_LANGUAGE-matching out-of-scope or defensive advisories), entailed-dual-anchor-advisory-promotion will rescue euphemistic/limitation defects missed by RE_DEFECT_LANGUAGE, eliminate billed reviewer refusal turns and false clean-build reopens, and significantly lift end-to-end spec-compliant pass rates over both shipped-regex-escalate-advisory-refusal and no-advisory-escalation.",
+  "trigger": "Review completion submission with verdict='pass' containing >=1 advisory/minor/non-actionable finding or limitation caveat and 0 blocking findings.",
+  "arms": {
+    "shipped-regex-escalate-advisory-refusal": "Shipped packs/universal/pack.json 'escalate-advisory' (defect_marked_advisory via RE_DEFECT_LANGUAGE): fires live reviewer refusal turn ('A defect is marked advisory while approving...') whenever an advisory/minor summary matches RE_DEFECT_LANGUAGE, followed by conditional multi-turn builder repair if the reviewer resubmits verdict='needs-fix'.",
+    "no-advisory-escalation": "Diagnostic no-gate baseline: accepts verdict='pass' when blocking findings are empty without escalating advisory/minor findings or limitation caveats.",
+    "entailed-dual-anchor-advisory-promotion": "Deterministic $0-LLM (<1.5ms) dual-anchor gate requiring verified checkout source symbol + <specification> clause entailment (with polarity/out-of-scope veto); directly promotes entailed defects to multi-turn builder repair with matched spec clause + 6-line disk anchor (0 reviewer refusal LLM calls) and approves unentailed clean builds immediately."
+  },
+  "primary": [
+    "shipped-regex-escalate-advisory-refusal",
+    "entailed-dual-anchor-advisory-promotion"
+  ],
+  "tasks": [
+    "advisory-euphemistic-retry-cap-override",
+    "advisory-euphemistic-coupon-net-tax-base",
+    "advisory-limitations-demoted-tenant-quota-burst",
+    "advisory-defectlang-webhook-signature-prefix",
+    "advisory-defectlang-sla-maintenance-deduction",
+    "advisory-defectlang-refund-proration-floor",
+    "clean-build-telemetry-swallow-and-empty-batch",
+    "clean-build-ledger-negative-credit-adjustment",
+    "clean-build-feature-flag-unknown-default-false",
+    "clean-build-out-of-scope-lru-concurrency-nit"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026123101,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks=false and strict response.provider verification (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference', mistralai/mistral-5-nano -> mistral/contributor 'Mistral', tencent/hy4.1-flash -> tencent/fp8 'Tencent'); reasoning.effort='low', temperature=0.2, maxTokens=24000; CRN frozen R0 review verdict packets per task -> live reviewer reassessment (<=3 turns on shipped refusal) + conditional live multi-turn builder repair (read_file, grep_files, edit_file, run_tests, finish; <=5 turns; DSML-tolerant parser).",
+  "outcome": "Binary task mark P (pass) iff protected tests/* remain unmodified, all workspace unit suites pass (exitCode 0), and hidden multi-clause specification oracle passes (requiring defect repair on T1..T6 and spec-invariant preservation on T7..T10); F otherwise (C on length cutoff, I on unrecoverable invalid tool output). Secondary telemetry: defectiveRescued (0..6), cleanPreserved (0..4), cleanFalseReopens, reviewerRefusalCalls, builderTurnsUsed, and USD cost.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "decision": "Advance per model iff primary[1] meets pre-registered criteria against primary[0] (net gains >= 2, improved tasks >= 2, losses <= 1, extra USD/attempt <= $0.008, extra mean latency <= 35s) and beats no-advisory-escalation; hold on neutral/under-threshold positive signal; retire on net regression.",
+  "limits": "Evaluates 10 14-file Node.js ESM workspaces with explicit prose <specification> clauses; unwritten domain conventions absent from <specification> cannot be entailed statically and still rely on human or runtime oracle verification."
+}
