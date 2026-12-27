@@ -1,0 +1,40 @@
+{
+  "id": "timing",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Cache simulation and payback analysis",
+  "mechanism": "Track removed search tokens toward ordinary reset timing. Cross this change with a profitability gate for partial rewrites.",
+  "trigger": "Same numbered run rewrite candidates as context-inventory/search. Clock counts removed tokens when testing the full reset threshold but charges only retained context. Clear the counter on full reset.",
+  "hypothesis": "Avoiding reset deferral reverses part of the partial rewrite premium. Reload expense can still exceed savings on cheap cache routes or near termination.",
+  "arms": {
+    "stock": "compactAt on a one-million-token window. Initial 800k threshold.",
+    "numbered": "Shorten numbered search runs only. Both partial policies pay for a fully uncached rebuilt prompt, without a note, and restart the economic interval after each rewrite.",
+    "clock": "Numbered trimming with a parallel counter that adds removed tokens back for the capacity decision only.",
+    "payback": "Admit a partial rewrite if expected cached savings reach 125% of reload premium. Forecast remaining calls as floor(tokens until normal reset / mean growth over last 16), capped at 64. No credit for future behavior.",
+    "both": "Apply the clock to both the reset and the payback horizon. Never block a full reset."
+  },
+  "primary": [
+    "stock",
+    "both"
+  ],
+  "models": [
+    "prices-deepseek",
+    "prices-mistral",
+    "prices-tencent",
+    "prices-ember"
+  ],
+  "tasks": [
+    "profiled",
+    "vanilla",
+    "review",
+    "repair"
+  ],
+  "repeats": 1,
+  "seed": 573383,
+  "budgetUsd": 0,
+  "settings": "Offline. No requests. Four price scenarios from docs/current-pinned-providers.md on 2026-12-26, no route behavior inferred. Reprice reported input, cache reads and output, subtract removed tokens from cache first. A reset additionally pays 600 output tokens plus the question and entire rebuilt prefix uncached. No Git diff or real note available. Repeat with rebuilt estimates scaled by 0.9 and with 1500-token notes. Partial rewrites deduct estimated token savings scaled by the same factor and charge the resulting request at fresh rates.",
+  "source": "The four frozen PG17 segments from context-inventory/search. Identical tasks, costs and compactor. A mechanism follow-up on the same data, not independent confirmation.",
+  "outcome": "P for original task, no new lost edit anchor relative to stock, and cost within 2% of the cheapest arm preserving these. Score costs at three settings and report actual reset and partial rewrite turns.",
+  "decision": "Per price schedule advance for independent validation only if both switches save at least 5% aggregate vs stock and beat each single switch, no additional missing anchor vs stock, task intact and worst segment premium <=5% across all settings. Retire if base aggregate >= stock or any extra anchor is lost. Hold otherwise. Record simpler controls without selecting post hoc winners.",
+  "limits": "Recorded turns from an older Pi agent, replayed with harness shortening. Costs are conditional estimates. Source excerpts or paraphrases may substitute for missing literal text. Two histories have no native edits. Repeated price scenarios and role streams are not independent builds."
+}

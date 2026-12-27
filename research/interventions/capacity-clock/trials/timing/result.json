@@ -1,0 +1,520 @@
+{
+  "planHash": "bd5c5cfcaef0f796961873ad6b30e0116e6b88cd9bbbcefc6f687bb24a191567",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "prices-deepseek",
+      "arm": "stock",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-deepseek",
+      "arm": "numbered",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-deepseek",
+      "arm": "clock",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-deepseek",
+      "arm": "payback",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-deepseek",
+      "arm": "both",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "stock",
+      "marks": "FFPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "numbered",
+      "marks": "FFPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "clock",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "payback",
+      "marks": "FFPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-mistral",
+      "arm": "both",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-tencent",
+      "arm": "stock",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-tencent",
+      "arm": "numbered",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-tencent",
+      "arm": "clock",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-tencent",
+      "arm": "payback",
+      "marks": "PFPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-tencent",
+      "arm": "both",
+      "marks": "PFPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-ember",
+      "arm": "stock",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-ember",
+      "arm": "numbered",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-ember",
+      "arm": "clock",
+      "marks": "FFFF",
+      "usd": 0
+    },
+    {
+      "model": "prices-ember",
+      "arm": "payback",
+      "marks": "PPPP",
+      "usd": 0
+    },
+    {
+      "model": "prices-ember",
+      "arm": "both",
+      "marks": "PPPP",
+      "usd": 0
+    }
+  ],
+  "panels": {
+    "prices-deepseek": {
+      "base": [
+        [
+          {"cost": 0.221393229444, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.3201954846660002, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 92, 217], "resets": []},
+          {"cost": 0.23806331139599998, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 92], "resets": [177]},
+          {"cost": 0.221393229444, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.221393229444, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.17463843280800007, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.241420012686, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 67, 177], "resets": []},
+          {"cost": 0.192383509464, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 67, 173], "resets": [125]},
+          {"cost": 0.17463843280800007, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.17463843280800007, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.07872641333999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.07872641333999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.076845947796, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.076845947796, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ],
+      "scaled": [
+        [
+          {"cost": 0.22050976985999987, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.32824704509999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 92, 217], "resets": [253]},
+          {"cost": 0.23989214458799987, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 92], "resets": [177]},
+          {"cost": 0.22050976985999987, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.22050976985999987, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.17394698267999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.25022793591, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 68, 177], "resets": []},
+          {"cost": 0.19607898547799998, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 68, 172], "resets": [125]},
+          {"cost": 0.17394698267999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.17394698267999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.079096143978, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.079096143978, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.07723799967600001, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.07723799967600001, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ],
+      "long": [
+        [
+          {"cost": 0.22171735904400003, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.3201954846660002, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 92, 217], "resets": []},
+          {"cost": 0.2383874409959999, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 92], "resets": [177]},
+          {"cost": 0.22171735904400003, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.22171735904400003, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.17494872760799995, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.24226750618200002, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 68, 177], "resets": []},
+          {"cost": 0.19358971955999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 68, 173], "resets": [125]},
+          {"cost": 0.17494872760799995, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.17494872760799995, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.07872641333999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.07872641333999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.07122547025999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.076845947796, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.076845947796, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06881062788000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ]
+    },
+    "prices-mistral": {
+      "base": [
+        [
+          {"cost": 0.5569551699999998, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.7440352249999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 66, 99, 213], "resets": []},
+          {"cost": 0.5060566329999999, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 66, 99], "resets": [177]},
+          {"cost": 0.6234138380000006, "missing": 3, "additional": 0, "taskKept": true, "trims": [44, 67], "resets": [220]},
+          {"cost": 0.5085287300000001, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 67], "resets": [177]}
+        ],
+        [
+          {"cost": 0.43357710800000027, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.5057787300000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 139], "resets": []},
+          {"cost": 0.36441588200000047, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 164], "resets": [125]},
+          {"cost": 0.5162982040000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 173], "resets": []},
+          {"cost": 0.3675183980000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 87, 164], "resets": [125]}
+        ],
+        [
+          {"cost": 0.095986666, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []}
+        ],
+        [
+          {"cost": 0.15114264400000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []}
+        ]
+      ],
+      "scaled": [
+        [
+          {"cost": 0.5542396180000002, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.7579102729999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 66, 99, 213], "resets": [253]},
+          {"cost": 0.513136276, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 66, 99], "resets": [177]},
+          {"cost": 0.6047220789999999, "missing": 4, "additional": 0, "taskKept": true, "trims": [44, 68], "resets": [213]},
+          {"cost": 0.5106105759999999, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 69], "resets": [177]}
+        ],
+        [
+          {"cost": 0.4315774200000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.5301872660000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 139], "resets": []},
+          {"cost": 0.37478000399999983, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 164], "resets": [125]},
+          {"cost": 0.5067391720000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [33, 58, 87], "resets": []},
+          {"cost": 0.378951291, "missing": 0, "additional": 0, "taskKept": true, "trims": [33, 87, 164], "resets": [125]}
+        ],
+        [
+          {"cost": 0.095986666, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.09613045300000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09613045300000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09613045300000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09613045300000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []}
+        ],
+        [
+          {"cost": 0.15114264400000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.14937486199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14937486199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14937486199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14937486199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []}
+        ]
+      ],
+      "long": [
+        [
+          {"cost": 0.5574519699999997, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.7440352249999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 66, 99, 213], "resets": []},
+          {"cost": 0.506553433, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 66, 99], "resets": [177]},
+          {"cost": 0.6237171380000005, "missing": 3, "additional": 0, "taskKept": true, "trims": [44, 67], "resets": [220]},
+          {"cost": 0.5090255300000002, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 67], "resets": [177]}
+        ],
+        [
+          {"cost": 0.43401090800000025, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.5057787300000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 139], "resets": []},
+          {"cost": 0.3648829820000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 164], "resets": [125]},
+          {"cost": 0.5162982040000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 70, 173], "resets": []},
+          {"cost": 0.3679854980000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 45, 87, 164], "resets": [125]}
+        ],
+        [
+          {"cost": 0.095986666, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.09529065399999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []}
+        ],
+        [
+          {"cost": 0.15114264400000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.14826473000000004, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []}
+        ]
+      ]
+    },
+    "prices-tencent": {
+      "base": [
+        [
+          {"cost": 0.218957199, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.294880154, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 78, 145], "resets": [252]},
+          {"cost": 0.23250173250000003, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 78, 145], "resets": [177]},
+          {"cost": 0.218957199, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.218957199, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.17105990300000012, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.2262403840000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 55, 94, 177], "resets": []},
+          {"cost": 0.17652681, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 55, 94, 165], "resets": [125]},
+          {"cost": 0.21115906150000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [106], "resets": []},
+          {"cost": 0.17571219150000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [106], "resets": [125]}
+        ],
+        [
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.05898457599999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.05898457599999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06739179100000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06739179100000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ],
+      "scaled": [
+        [
+          {"cost": 0.21800172700000006, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.29319868649999997, "missing": 1, "additional": 0, "taskKept": true, "trims": [44, 79, 147], "resets": [245]},
+          {"cost": 0.23568666650000009, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 79, 147], "resets": [177]},
+          {"cost": 0.21800172700000006, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.21800172700000006, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.17033625899999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.2361922225000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 55, 95, 177], "resets": []},
+          {"cost": 0.180975734, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 55, 95, 164], "resets": [125]},
+          {"cost": 0.17033625899999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.17033625899999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.0593273925, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.0593273925, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06779754100000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06779754100000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ],
+      "long": [
+        [
+          {"cost": 0.21922044899999998, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.29552592299999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 79, 146], "resets": [252]},
+          {"cost": 0.2332487515, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 79, 146], "resets": [177]},
+          {"cost": 0.21922044899999998, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.21922044899999998, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.17130425299999993, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.2262403840000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 55, 94, 177], "resets": []},
+          {"cost": 0.17691966550000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 55, 94, 166], "resets": [125]},
+          {"cost": 0.21115906150000002, "missing": 0, "additional": 0, "taskKept": true, "trims": [106], "resets": []},
+          {"cost": 0.17595654149999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [106], "resets": [125]}
+        ],
+        [
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.05898457599999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.05898457599999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.05543994600000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06739179100000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06739179100000003, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.06400469800000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ]
+    },
+    "prices-ember": {
+      "base": [
+        [
+          {"cost": 0.364106656, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.499657728, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 87, 191], "resets": []},
+          {"cost": 0.37524175200000015, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 87], "resets": [177]},
+          {"cost": 0.364106656, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.364106656, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.28203727199999995, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.35351806599999974, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 62, 105], "resets": []},
+          {"cost": 0.31779500799999993, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 62, 105, 171], "resets": [125]},
+          {"cost": 0.28203727199999995, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.28203727199999995, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.12165705, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.12165705, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.12032535400000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.12032535400000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ],
+      "scaled": [
+        [
+          {"cost": 0.3626860200000003, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.5035014179999999, "missing": 1, "additional": 0, "taskKept": true, "trims": [44, 87, 191], "resets": [248]},
+          {"cost": 0.37812088799999993, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 87], "resets": [177]},
+          {"cost": 0.3626860200000003, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.3626860200000003, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.2809435199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.36658430400000036, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 62, 106], "resets": []},
+          {"cost": 0.32514439799999995, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 62, 106, 171], "resets": [125]},
+          {"cost": 0.2809435199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.2809435199999997, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.12220880199999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.12220880199999996, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.12094209400000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.12094209400000001, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ],
+      "long": [
+        [
+          {"cost": 0.3646250559999999, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.499657728, "missing": 0, "additional": 0, "taskKept": true, "trims": [44, 87, 191], "resets": []},
+          {"cost": 0.37576015199999996, "missing": 5, "additional": 0, "taskKept": true, "trims": [44, 87], "resets": [177]},
+          {"cost": 0.3646250559999999, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]},
+          {"cost": 0.3646250559999999, "missing": 5, "additional": 0, "taskKept": true, "trims": [], "resets": [177]}
+        ],
+        [
+          {"cost": 0.28253047199999964, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.35351806599999974, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 62, 105], "resets": []},
+          {"cost": 0.3183494079999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [26, 62, 105, 171], "resets": [125]},
+          {"cost": 0.28253047199999964, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]},
+          {"cost": 0.28253047199999964, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": [125]}
+        ],
+        [
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.12165705, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.12165705, "missing": 0, "additional": 0, "taskKept": true, "trims": [23], "resets": []},
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11302104999999998, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ],
+        [
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.12032535400000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.12032535400000005, "missing": 0, "additional": 0, "taskKept": true, "trims": [46], "resets": []},
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []},
+          {"cost": 0.11138166, "missing": 0, "additional": 0, "taskKept": true, "trims": [], "resets": []}
+        ]
+      ]
+    }
+  },
+  "byModel": {
+    "prices-deepseek": {
+      "decision": "retire",
+      "finding": "Payback rejected all base rewrites, matching stock cost.",
+      "next": "Keep stock capacity scheduling."
+    },
+    "prices-mistral": {
+      "decision": "hold",
+      "finding": "Both saved 9.5% with no new missing edit text. Clock alone saved 10.0%.",
+      "next": "Stress test the simpler clock on varied search histories."
+    },
+    "prices-tencent": {
+      "decision": "retire",
+      "finding": "One partial rewrite raised estimated cost 0.9%.",
+      "next": "Keep stock capacity scheduling."
+    },
+    "prices-ember": {
+      "decision": "retire",
+      "finding": "Payback rejected all base rewrites, matching stock cost.",
+      "next": "Keep stock capacity scheduling."
+    }
+  },
+  "finding": "The combined policy did not beat both single switches on any price schedule. With Mistral prices the simpler clock inverted the cost effect of trimming.",
+  "next": "Check the clock against shorter and less search-intensive histories, including source text available only in a numbered result."
+}
