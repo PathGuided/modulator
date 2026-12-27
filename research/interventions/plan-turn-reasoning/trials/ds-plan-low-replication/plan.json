@@ -1,0 +1,42 @@
+{
+  "id": "ds-plan-low-replication",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Reasoning effort scheduling within a coding session",
+  "mechanism": "Set Pi reasoning to low when a build starts and restore the session level after the first successful edit or write.",
+  "hypothesis": "The screen's result holds with three attempts per task: low until the first edit passes no fewer tasks than max at lower cost. Static low may match it, in which case a ceiling is simpler than a schedule.",
+  "trigger": "Build workload start; the low phase ends at the first edit or write tool result without an error.",
+  "arms": {
+    "max": "Pi --thinking max throughout. Shipped family policy applies (floor low).",
+    "plan-low": "Pi --thinking max with TRIAL_PLAN_THINKING=low: low until the first successful edit or write, then max.",
+    "low": "Pi --thinking low throughout."
+  },
+  "primary": [
+    "max",
+    "plan-low"
+  ],
+  "tasks": [
+    "dsplan-2",
+    "dsplan-3",
+    "dsplan-4",
+    "dsplan-5"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 3,
+  "seed": 271227,
+  "settings": "Pi 1.10.0 through scripts/ab.mjs run, engine v2, arm p2-default-pack, macOS Seatbelt read-deny sandbox, no session or grader time limit. Revision 58215ef6 (origin/main 26882bc0 plus the trial variable TRIAL_PLAN_THINKING). Up to three sessions at once.",
+  "budgetUsd": 4.0,
+  "selector": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+  "provider": {
+    "only": [
+      "pareto-inference/fp8"
+    ],
+    "allow_fallbacks": false
+  },
+  "source": "Follows ds-plan-low-screen (advance: max FPPFP, plan-low FPPPP, low FPFPP on dsplan-1 to dsplan-5). dsplan-1 is left out: every arm failed it in the screen, it was the most expensive task, and saved builds at max passed it 3 of 16 times, so three more attempts per arm would rarely separate the arms. The screen's sessions are not counted here.",
+  "outcome": "Each task's own acceptance grader, run outside the sandbox after the session. P pass, F fail. A session that ends on a provider or credential error is rerun, not scored. Also recorded per session: billed USD, wall minutes, turns, longest turn's reasoning tokens. Also per session: total output tokens, and the turn of the first successful edit or write.",
+  "decision": "Judged on these 12 attempts per arm alone. Recommend the schedule as a DeepSeek family-policy candidate only if plan-low passes at least as many attempts as max, at no more than 0.9 times its total cost, and passes more attempts than low. If low passes at least as many attempts as max at no more than 0.9 times its cost and plan-low does not pass more than low, recommend a static low ceiling for DeepSeek builds instead. Retire the schedule if it passes fewer attempts than both max and low. Otherwise hold. Report where any cost difference comes from: turns, output tokens per turn or longest turns. Every response id is looked up on OpenRouter; stop on any provider other than Pareto Inference.",
+  "limits": "One model, four private development tasks, three attempts per arm. Graders are the task authors' acceptance checks. Saved pass rates came from older Modulator versions. No holdout or production claim."
+}
