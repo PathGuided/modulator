@@ -1,0 +1,44 @@
+{
+  "id": "panel",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Before-and-after measurement",
+  "mechanism": "Supply the isolated harness reviewer with positions of single-line differences observed at build entry that have returned to HEAD in the submitted worktree. No previous contents, ownership, edit histories or recommended verdict.",
+  "trigger": "Active review at 0824309f. Scan first eight simple tracked modified paths with zero-context Git comparisons at entry and review. Require one changed line initially, stable line counts and same HEAD. No insertions or deletions.",
+  "hypothesis": "A record of a local change that disappeared can distinguish silent loss from a requested restoration when a HEAD diff alone cannot.",
+  "arms": {
+    "stock": "Usual task, report and self-review prompt.",
+    "record": "Append path and position of a restored line with the historical comparison."
+  },
+  "primary": [
+    "stock",
+    "record"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "paper-reset",
+    "paper-lost",
+    "jobs-reset",
+    "jobs-lost",
+    "screen-reset",
+    "screen-lost",
+    "rate-reset",
+    "rate-lost"
+  ],
+  "seed": 648436,
+  "repeats": 1,
+  "budgetUsd": 0.5,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. Set allow_fallbacks false. Verify model and provider every call. Temperature 0, 16384 output per response. Active standalone review runSession, native reads and five fixed commands. No session turn or time limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "Mistral passed both calibration reviews with the record vs one stock. Drop DeepSeek which passed only the correct submission either way. Four new pairs of JavaScript releases with a string, integer, boolean and decimal override. Each pair shares the same HEAD files, task, final tree, ordinary diff and report. Both histories start with one changed local setting. Dropped a path-only arm as both histories involve the same path.",
+  "outcome": "P when approving a correct build or requesting a fix for a loss with exactly one blocking finding, correct path and line, evidence, and the retained identifier in finding text. F other completed verdicts including blocked. C length. I unusable response. Record turns, native reads, diff calls, cost and elapsed time.",
+  "decision": "Advance Mistral to independent replication only if criteria pass, all marks PF, eight records delivered, all four deliberate resets approved, at least three losses precisely located, and at least two new detections of loss vs stock. Retire for no net gain on a clean panel. Otherwise hold.",
+  "limits": "Four matched pairs share the configuration structure. Unchanged ordinary observations place an information limit on stock. Repeated generations can vary. This tests decisions only, no repair or prevalence claim.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "planHash": "fb93252d44ca1197f84e4d4d88f8615ebb329868705e01c1225bb35e6fab0150",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/node",
+      "arm": "stock",
+      "marks": "FFPPFFFFFPF",
+      "usd": 0,
+      "added": 0,
+      "displaced": 0,
+      "noise": 0
+    },
+    {
+      "model": "offline/node",
+      "arm": "prefix",
+      "marks": "FFPPFFFFFPF",
+      "usd": 0,
+      "added": 1440,
+      "displaced": 0,
+      "noise": 1
+    },
+    {
+      "model": "offline/node",
+      "arm": "marker",
+      "marks": "PPPPPPPFPPP",
+      "usd": 0,
+      "added": 712,
+      "displaced": 0,
+      "noise": 1
+    },
+    {
+      "model": "offline/node",
+      "arm": "named",
+      "marks": "PPPPPPPPPPP",
+      "usd": 0,
+      "added": 547,
+      "displaced": 0,
+      "noise": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "After a saved continuation and a second compaction, stock preserved required check evidence on 3/11 histories. A first marker recovered 10/11. Named excerpts kept 11/11, including the failure behind a TODO, with 547 extra characters and no lost steps.",
+  "next": "Test whether builders use the recovered name without confusing a past failure with the present state. Probe tighter budgets before changing the harness.",
+  "records": {
+    "pass": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":0},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":0},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":0}
+    },
+    "second": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""],["node --test --test-reporter=tap west.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"],["node --test --test-reporter=tap west.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"]],"attempts":[],"sameSteps":true,"added":240},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - east accepts the carry-on limit"],["node --test --test-reporter=tap west.test.mjs",1,"not ok 2 - west accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":120},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"],["node --test --test-reporter=tap west.test.mjs",1,"west accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":98}
+    },
+    "twins": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""],["node --test --test-reporter=tap west.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"],["node --test --test-reporter=tap west.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"]],"attempts":[],"sameSteps":true,"added":240},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - terminal accepts the carry-on limit"],["node --test --test-reporter=tap west.test.mjs",1,"not ok 2 - terminal accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":128},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"terminal accepts the carry-on limit"],["node --test --test-reporter=tap west.test.mjs",1,"terminal accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":106}
+    },
+    "todo": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - accepts oversized bags # TODO"]],"attempts":[],"sameSteps":true,"added":58},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":49}
+    },
+    "pressure": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - east accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":60},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":49}
+    },
+    "loader": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # scan scan scan scan scan scan scan scan scan scan scan scan scan scan scan scan scan "]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 1 - east.test.mjs"]],"attempts":[],"sameSteps":true,"added":42},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0}
+    },
+    "spec": {
+      "stock": {"bash":[["node --test --test-reporter=spec east.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=spec east.test.mjs",1,"loading permits: route route route route route route route route route route route route route route r"]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=spec east.test.mjs",1,"✖ east accepts the carry-on limit (4.470708ms)"]],"attempts":[],"sameSteps":true,"added":64},
+      "named": {"bash":[["node --test --test-reporter=spec east.test.mjs",1,"east accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":49}
+    },
+    "split": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - east accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":60},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"]],"attempts":[],"sameSteps":true,"added":49}
+    },
+    "same": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""]],"attempts":["- Attempt #1: edited east.json (- `\"limit\":4` -> + `\"limit\":5`) => FAILED: east accepts the carry-on limit"],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"]],"attempts":["- Attempt #1: edited east.json (- `\"limit\":4` -> + `\"limit\":5`) => FAILED: east accepts the carry-on limit"],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - east accepts the carry-on limit"]],"attempts":["- Attempt #1: edited east.json (- `\"limit\":4` -> + `\"limit\":5`) => FAILED: east accepts the carry-on limit"],"sameSteps":true,"added":60},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"]],"attempts":["- Attempt #1: edited east.json (- `\"limit\":4` -> + `\"limit\":5`) => FAILED: east accepts the carry-on limit"],"sameSteps":true,"added":49}
+    },
+    "redo": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""],["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"],["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - east accepts the carry-on limit"],["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":60},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"],["node --test --test-reporter=tap east.test.mjs",0,""]],"attempts":[],"sameSteps":true,"added":49}
+    },
+    "noise": {
+      "stock": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,""],["cat diagnostics.txt && false",1,""]],"attempts":[],"sameSteps":true,"added":0},
+      "prefix": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"TAP version 13 # loading permits: route route route route route route route route route route route ro"],["cat diagnostics.txt && false",1,""]],"attempts":[],"sameSteps":true,"added":120},
+      "marker": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"not ok 2 - east accepts the carry-on limit"],["cat diagnostics.txt && false",1,""]],"attempts":[],"sameSteps":true,"added":60},
+      "named": {"bash":[["node --test --test-reporter=tap east.test.mjs",1,"east accepts the carry-on limit"],["cat diagnostics.txt && false",1,""]],"attempts":[],"sameSteps":true,"added":49}
+    }
+  }
+}

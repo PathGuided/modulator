@@ -1,0 +1,27 @@
+{
+  "id": "parse",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Batch processing and startup cost amortization",
+  "mechanism": "Replace syntax checks for the existing ordered unchecked .mjs snapshots with one parse-only Node child per gate. Do not link, evaluate or pass project paths to the child. Fall back to stock on malformed output, child failure or payload above 1 MiB.",
+  "trigger": "Existing Pi Rothermel finish evaluation finds unchecked semantic edits among the .mjs files it collected.",
+  "hypothesis": "One isolated module parser will recover stock misses after file two at less than 100 ms mean whole-gate latency and preserve import and test diagnostics.",
+  "arms": {
+    "stock": "Unmodified evaluator.",
+    "pair": "Run node --check in module mode on stdin for the first two eligible sources, retain stock after that.",
+    "all": "Apply the same isolated stdin file check to every eligible source.",
+    "batch": "Parse all eligible snapshots with vm.SourceTextModule in a single fresh child."
+  },
+  "primary": ["stock", "batch"],
+  "models": ["offline/node"],
+  "tasks": ["cliEntry", "ordinary", "stale", "cut", "launch", "claimed", "broken", "renamed", "cleaned", "late", "partial", "consumer", "adapters", "split", "currency", "plain"],
+  "repeats": 3,
+  "seed": 125882,
+  "budgetUsd": 0,
+  "settings": "Node 24.9.0 macOS. Serial randomized complete blocks. Wall time inside the whole evaluator including tree scan, parser, imports and formatting. Three repeats for timing only. No model calls, session deadline or graded project execution. Fail on missing jobs, unexpected parser fallback, auth error or inconsistent diagnostics across blocks.",
+  "source": "Pi finish gate at 7d227f19627094030b3fa497768a249b8d9ee5ef. Four fresh layouts with 2, 4, 5 and 8 edited modules after a simulated check. No reuse of the earlier exporter service. Two separate calibration histories, stock 1/2, others 2/2. Cross-checked file syntax and tested altered paths, omitted and invented diagnostics and failure recovery before scheduling.",
+  "outcome": "Exact visible syntax paths, named import edges and downstream test requests in the returned gate reason. Count extra and missed syntax paths, per-task reversals, child launches and whole-gate mean and p95. Count distinct gains once per task.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to a builder pilot if batch gains at least three distinct tasks over stock and two over pair, never loses a passing task vs any control, matches all syntax and other diagnostics, preserves stock import and test requests, uses one process per gate, beats all-files mean and averages under 100 ms. Retire on a lost stock pass or changed independent diagnostics. Otherwise hold.",
+  "limits": "Enriched grammar changes and bounded snapshots. Independent Node file parser uses the same version of V8. No project loading, model effects, real-session incidence, or deployment claim. Timing sensitive to competing workloads. Display overflow and unavailable parser tested separately."
+}

@@ -4,9 +4,9 @@
 // fail there on behavior. After the builder's repair it runs the same frozen probes once more.
 // The copies protect the checkout from ordinary edits. They are not an OS sandbox.
 import { execFile } from 'node:child_process';
-import { constants, existsSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
+import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
 import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
@@ -491,7 +491,8 @@ export async function findWitnesses({
 
 /**
  * Run the frozen probes again on the builder's current changes. Resolves to `{ witnesses }` with those
- * that still fail, or to `{ skipped }`. A probe that can no longer load does not count. Never rejects.
+ * that still fail, or to `{ skipped }`. An optional `invalid` count records inconclusive probes separately
+ * so callers can tell a clean pass from a probe that could no longer load. Never rejects.
  */
 export async function replayWitnesses(found, {
   root, baseSha = null, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
@@ -499,12 +500,14 @@ export async function replayWitnesses(found, {
   const { limit, why } = limitTo(remainingMs, signal);
   try {
     const witnesses = [];
+    let invalid = 0;
     for (const probe of found.witnesses) {
       const scratchDir = dirname(dirname(probe.path));
       const run = await runProbe(probe, { root, baseSha, scratchDir, signal: limit, env, probeTimeoutMs });
-      if (['failed', 'timeout'].includes(run.status)) witnesses.push({ ...probe, run });
+      if (run.status === 'probe-invalid') invalid++;
+      else if (['failed', 'timeout'].includes(run.status)) witnesses.push({ ...probe, run });
     }
-    return { witnesses };
+    return invalid ? { witnesses, invalid } : { witnesses };
   } catch (error) {
     return { skipped: limit.aborted ? why() : String(error?.message ?? error) };
   }
@@ -528,43 +531,314 @@ function codeBlock(text) {
   return `${fence}\n${text}\n${fence}`;
 }
 
-/** The end of the output, where runners print what failed. */
+const RE_NODE_INTERNAL_LINE =
+  /^\s+at\s+.*(?:\(node:internal\/|node:internal\/|\(node:diagnostics_channel|node:async_hooks).*$|^Node\.js v\d+\.\d+/;
+const CONE_SKIP_DIRS = new Set([
+  '.git', 'node_modules', '_build', 'deps', 'dist', 'build', 'out',
+  'target', '.next', '.nuxt', '.cache', 'vendor', 'coverage', 'tmp',
+]);
+const CONE_JS_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx']);
+
+function pruneInternalFrames(rawOutput) {
+  const cleaned = cleanBlock(rawOutput);
+  if (!cleaned) return '';
+  const kept = [];
+  for (const line of cleaned.split('\n')) {
+    if (RE_NODE_INTERNAL_LINE.test(line)) continue;
+    kept.push(line);
+  }
+  return kept.join('\n').trim();
+}
+
+function extractFailingProbeWindow(witness, windowLines = 10) {
+  const code = cleanBlock(witness?.code ?? '');
+  if (!code) return null;
+  const codeLines = code.split('\n');
+  const out = cleanBlock(witness?.run?.output ?? '');
+  const probeBase = witness?.path ? basename(witness.path) : '';
+
+  let failLine = -1;
+  if (probeBase) {
+    const escaped = probeBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`${escaped}:(\\d+)(?::\\d+)?`).exec(out);
+    if (m) failLine = Number(m[1]);
+  }
+  if (failLine < 1) {
+    const m2 = /at\s+[^\n]*?:(\d+):\d+/.exec(pruneInternalFrames(out));
+    if (m2) failLine = Number(m2[1]);
+  }
+  if (failLine < 1 || failLine > codeLines.length) {
+    for (let i = codeLines.length - 1; i >= 0; i -= 1) {
+      if (/\bassert\b/.test(codeLines[i])) {
+        failLine = i + 1;
+        break;
+      }
+    }
+  }
+  if (failLine < 1) failLine = 1;
+
+  const start = Math.max(1, failLine - Math.floor(windowLines * 0.65));
+  const end = Math.min(codeLines.length, start + windowLines - 1);
+  const numbered = codeLines
+    .slice(start - 1, end)
+    .map((ln, idx) => `${start + idx === failLine ? '>' : ' '} ${start + idx}: ${ln}`)
+    .join('\n');
+  return { failLine, start, end, snippet: numbered };
+}
+
+function collectWitnessCheckoutJsFiles(cwd) {
+  if (!cwd || typeof cwd !== 'string') return null;
+  const files = new Map();
+  const stack = [''];
+  while (stack.length > 0 && files.size < 320) {
+    const relDir = stack.pop();
+    const absDir = relDir ? join(cwd, relDir) : cwd;
+    let entries;
+    try {
+      entries = readdirSync(absDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const ent of entries) {
+      if (ent.isSymbolicLink()) continue;
+      const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) {
+        if (!CONE_SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) stack.push(rel);
+        continue;
+      }
+      if (!ent.isFile() || !CONE_JS_EXTS.has(extname(ent.name).toLowerCase())) continue;
+      try {
+        const abs = join(cwd, rel);
+        const st = lstatSync(abs);
+        if (st.size > 160 * 1024) continue;
+        const text = readFileSync(abs, 'utf8');
+        if (!text.includes('\u0000')) files.set(rel, text);
+      } catch {
+        continue;
+      }
+    }
+  }
+  return files;
+}
+
+function indexToLine(source, idx) {
+  let line = 1;
+  for (let i = 0; i < idx && i < source.length; i += 1) {
+    if (source.charCodeAt(i) === 10) line += 1;
+  }
+  return line;
+}
+
+function extractBalancedBraceBlock(text, openIdx) {
+  let depth = 0;
+  let inStr = null;
+  let esc = false;
+  for (let i = openIdx; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      inStr = ch;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(openIdx, i + 1);
+    }
+  }
+  return text.slice(openIdx);
+}
+
+function resolveCheckoutRelPath(fromRelDir, spec, fileSet) {
+  const cleanSpec = spec.replace(/^\.\//, '');
+  const parts = [];
+  const baseSegs = fromRelDir ? `${fromRelDir}/${spec}`.split('/') : cleanSpec.split('/');
+  for (const seg of baseSegs) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  const stem = parts.join('/');
+  const candidates = [stem, `${stem}.mjs`, `${stem}.js`, `${stem}.ts`, `${stem}/index.mjs`, `${stem}/index.js`];
+  return candidates.find((c) => fileSet.has(c)) ?? null;
+}
+
+function resolveExportDef(relPath, symbolName, filesMap, seen = new Set()) {
+  const visitKey = `${relPath}::${symbolName}`;
+  if (seen.has(visitKey)) return null;
+  seen.add(visitKey);
+  const src = filesMap.get(relPath);
+  if (!src) return null;
+  const fileSet = new Set(filesMap.keys());
+  const dir = relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/')) : '';
+
+  const fnRx = new RegExp(
+    `export\\s+(?:async\\s+)?function\\s+${symbolName}\\s*\\([^)]*\\)\\s*\\{|` +
+      `export\\s+const\\s+${symbolName}\\s*=\\s*(?:async\\s*)?\\([^)]*\\)\\s*=>\\s*\\{`,
+  );
+  const m = fnRx.exec(src);
+  if (m) {
+    const braceIdx = m.index + m[0].lastIndexOf('{');
+    return {
+      path: relPath,
+      name: symbolName,
+      line: indexToLine(src, m.index),
+      body: extractBalancedBraceBlock(src, braceIdx),
+      source: src,
+    };
+  }
+  for (const rm of src.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    const nextP = resolveCheckoutRelPath(dir, rm[2], fileSet);
+    if (!nextP) continue;
+    for (const item of rm[1].split(',').map((s) => s.trim()).filter(Boolean)) {
+      const sm = /^([A-Za-z0-9_$]+)(?:\s+as\s+([A-Za-z0-9_$]+))?$/.exec(item);
+      if (sm && (sm[2] || sm[1]) === symbolName) {
+        const hit = resolveExportDef(nextP, sm[1], filesMap, seen);
+        if (hit) return hit;
+      }
+    }
+  }
+  for (const wm of src.matchAll(/export\s*\*\s*from\s*['"]([^'"]+)['"]/g)) {
+    const nextP = resolveCheckoutRelPath(dir, wm[1], fileSet);
+    if (!nextP) continue;
+    const hit = resolveExportDef(nextP, symbolName, filesMap, seen);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function resolveProbeCheckoutCone(probeCode, filesMap) {
+  if (!filesMap || filesMap.size === 0 || !probeCode) return null;
+  const fileSet = new Set(filesMap.keys());
+  const code = String(probeCode);
+  const cones = [];
+  for (const im of code.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    const spec = im[2].replace(/^(?:\.\.\/)+/, '').replace(/^\.\//, '');
+    const entryFile = resolveCheckoutRelPath('', spec, fileSet);
+    if (!entryFile) continue;
+    for (const item of im[1].split(',').map((s) => s.trim()).filter(Boolean)) {
+      const sm = /^([A-Za-z0-9_$]+)(?:\s+as\s+([A-Za-z0-9_$]+))?$/.exec(item);
+      if (!sm) continue;
+      const sym = sm[1];
+      const def = resolveExportDef(entryFile, sym, filesMap);
+      if (!def) continue;
+      const callees = [];
+      const visited = new Set([`${def.path}::${def.name}`]);
+      const walk = (curDef, depth) => {
+        if (depth >= 2) return;
+        const dir = curDef.path.includes('/') ? curDef.path.slice(0, curDef.path.lastIndexOf('/')) : '';
+        for (const subIm of curDef.source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+          const targetP = resolveCheckoutRelPath(dir, subIm[2], fileSet);
+          if (!targetP) continue;
+          for (const subItem of subIm[1].split(',').map((s) => s.trim()).filter(Boolean)) {
+            const subM = /^([A-Za-z0-9_$]+)(?:\s+as\s+([A-Za-z0-9_$]+))?$/.exec(subItem);
+            if (!subM) continue;
+            const local = subM[2] || subM[1];
+            const esc = local.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (!new RegExp(`\\b${esc}\\s*\\(`).test(curDef.body)) continue;
+            const subDef = resolveExportDef(targetP, subM[1], filesMap);
+            if (!subDef) continue;
+            const k = `${subDef.path}::${subDef.name}`;
+            if (visited.has(k)) continue;
+            visited.add(k);
+            callees.push(subDef);
+            walk(subDef, depth + 1);
+          }
+        }
+      };
+      walk(def, 0);
+      const calleeList = callees.slice(0, 5).map((c) => `${c.path}:L${c.line} (${c.name})`);
+      cones.push(
+        calleeList.length > 0
+          ? `${sym} -> ${def.path}:L${def.line} -> [${calleeList.join(', ')}]`
+          : `${sym} -> ${def.path}:L${def.line}`,
+      );
+    }
+  }
+  return cones.length > 0 ? `Checkout target cone: ${cones.join(' | ')}` : null;
+}
+
+/** Preserve AssertionError head, +/- diffs, and top app frames alongside tail summary within max chars. */
 export function failureOutput({ run }, max) {
-  const text = cleanBlock(run.output);
+  const raw = cleanBlock(run?.output ?? '');
   const how = run.status === 'timeout' ? 'It did not end within the time limit.' : `It failed with ${run.code === null ? 'a signal' : `exit code ${run.code}`}.`;
-  if (!text) return `${how} There was no output.`;
-  return `${how} Output:\n${codeBlock(text.length > max ? `[... cut by Modulator] ${text.slice(-max).replace(/^[\udc00-\udfff]/, '')}` : text)}`;
+  if (!raw) return `${how} There was no output.`;
+
+  const pruned = pruneInternalFrames(raw);
+  if (pruned.length <= max) {
+    return `${how} Output:\n${codeBlock(pruned)}`;
+  }
+
+  const lines = pruned.split('\n');
+  const sep = '\n[... middle cut by Modulator ...]\n';
+  const headBudget = Math.max(120, Math.floor((max - sep.length) * 0.68));
+  const tailBudget = Math.max(60, max - sep.length - headBudget);
+
+  let headPart = pruned.slice(0, headBudget);
+  const missingFrames = lines.filter((ln) => /^\s+at\s+/.test(ln) && !headPart.includes(ln.trim()));
+  if (missingFrames.length > 0) {
+    const frameBlock = `\n${missingFrames.slice(0, 3).join('\n')}`;
+    if (frameBlock.length < Math.floor(headBudget * 0.45)) {
+      headPart = `${pruned.slice(0, headBudget - frameBlock.length)}${frameBlock}`;
+    }
+  }
+
+  const tailPart = pruned.slice(-tailBudget).replace(/^[\udc00-\udfff]/, '');
+  const body = `${headPart}${sep}${tailPart}`.slice(0, max);
+  return `${how} Output:\n${codeBlock(body)}`;
 }
 
 /** Show the verified probes as observations that the builder judges, not as orders. */
-export function formatWitnessMessage({ model, witnesses }) {
+export function formatWitnessMessage({ model, witnesses }, { cwd = null } = {}) {
   const one = witnesses.length === 1;
+  const filesMap = cwd ? collectWitnessCheckoutJsFiles(cwd) : null;
   return [
     `${WITNESS_MARK} A separate verifier (${model}) tested your current changes against the task. Modulator ran ${one ? 'its probe' : 'its probes'} again in a fresh copy of the project, and ${one ? 'it' : `these ${witnesses.length}`} still failed:`,
-    ...witnesses.map((witness, i) => [
-      `${i + 1}. ${oneLine(witness.summary || 'No summary given.', 600)}`,
-      witness.section && `Section: ${oneLine(witness.section, 200)}`,
-      witness.quote && `Specification: "${oneLine(witness.quote, 500)}"`,
-      `Command, from the root of the repository: ${oneLine(witness.runCmd, 500)}`,
-      `Probe, saved outside the project as ${witness.path}${witness.relDest ? ` and run as ${oneLine(witness.relDest, 300)}` : ''}:`,
-      codeBlock(clipText(cleanBlock(witness.code), 2400)),
-      failureOutput(witness, 1000),
-    ].filter(Boolean).join('\n')),
+    ...witnesses.map((witness, i) => {
+      const cone = filesMap ? resolveProbeCheckoutCone(witness.code, filesMap) : null;
+      const cleanedCode = cleanBlock(witness.code ?? '');
+      const win = cleanedCode.length > 2400 ? extractFailingProbeWindow(witness, 12) : null;
+      return [
+        `${i + 1}. ${oneLine(witness.summary || 'No summary given.', 600)}`,
+        witness.section && `Section: ${oneLine(witness.section, 200)}`,
+        witness.quote && `Specification: "${oneLine(witness.quote, 500)}"`,
+        cone,
+        `Command, from the root of the repository: ${oneLine(witness.runCmd, 500)}`,
+        `Probe, saved outside the project as ${witness.path}${witness.relDest ? ` and run as ${oneLine(witness.relDest, 300)}` : ''}:`,
+        codeBlock(clipText(cleanedCode, 2400)),
+        win && `Failing probe assertion window (lines ${win.start}-${win.end}):\n${codeBlock(win.snippet)}`,
+        failureOutput(witness, 1000),
+      ].filter(Boolean).join('\n');
+    }),
     'If you copy a probe into the project to run it, remove the copy before you finish.',
     CLOSING,
   ].join('\n\n');
 }
 
-/** Show only what still fails after the repair. */
-export function formatReplayMessage({ witnesses }, total) {
+/** Show only what still fails after the repair, preserving specification quote, assertion window, and checkout cone. */
+export function formatReplayMessage({ witnesses }, total, { cwd = null } = {}) {
+  const filesMap = cwd ? collectWitnessCheckoutJsFiles(cwd) : null;
   return [
     `${WITNESS_REPLAY_MARK} Modulator ran the same ${total === 1 ? 'probe' : `${total} probes`} on your updated changes. Still failing: ${witnesses.length} of ${total}.`,
-    ...witnesses.map((witness, i) => [
-      `${i + 1}. ${oneLine(witness.summary || 'No summary given.', 600)}`,
-      `Command, from the root of the repository: ${oneLine(witness.runCmd, 500)}`,
-      `Probe: ${witness.path}`,
-      failureOutput(witness, 1500),
-    ].join('\n')),
+    ...witnesses.map((witness, i) => {
+      const cone = filesMap ? resolveProbeCheckoutCone(witness.code, filesMap) : null;
+      const win = extractFailingProbeWindow(witness, 10);
+      return [
+        `${i + 1}. ${oneLine(witness.summary || 'No summary given.', 600)}`,
+        witness.quote && `Specification: "${oneLine(witness.quote, 500)}"`,
+        cone,
+        `Command, from the root of the repository: ${oneLine(witness.runCmd, 500)}`,
+        `Probe: ${witness.path}`,
+        win && `Failing probe assertion window (lines ${win.start}-${win.end}):\n${codeBlock(win.snippet)}`,
+        failureOutput(witness, 1500),
+      ].filter(Boolean).join('\n');
+    }),
     CLOSING,
   ].join('\n\n');
 }
