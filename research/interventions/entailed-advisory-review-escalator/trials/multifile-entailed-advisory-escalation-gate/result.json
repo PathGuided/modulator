@@ -1,0 +1,88 @@
+{
+  "planHash": "6b4927c797fb1f6dd5cba560cc3e1029baaf161707af7bc4791740785529cb78",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-regex-escalate-advisory-refusal",
+      "marks": "FFFFPFPPPP",
+      "usd": 0.00147,
+      "elapsedMs": 46973
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "no-advisory-escalation",
+      "marks": "FFFFFFPPPP",
+      "usd": 0,
+      "elapsedMs": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "entailed-dual-anchor-advisory-promotion",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001594,
+      "elapsedMs": 37512
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-regex-escalate-advisory-refusal",
+      "marks": "FFFPPPPPPP",
+      "usd": 0.001253,
+      "elapsedMs": 35659
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "no-advisory-escalation",
+      "marks": "FFFFFFPPPP",
+      "usd": 0,
+      "elapsedMs": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "entailed-dual-anchor-advisory-promotion",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001255,
+      "elapsedMs": 23192
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-regex-escalate-advisory-refusal",
+      "marks": "FFFFFFPPPP",
+      "usd": 0.001425,
+      "elapsedMs": 73793
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "no-advisory-escalation",
+      "marks": "FFFFFFPPPP",
+      "usd": 0,
+      "elapsedMs": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "entailed-dual-anchor-advisory-promotion",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002083,
+      "elapsedMs": 107021
+    }
+  ],
+  "finding": "Across 30 paired 14-file review-escalation + repair episodes per arm (90 episodes, $0.0091 total), the synthetic regex reassessment control passed 16/30, no-advisory-escalation passed 12/30, and entailed-dual-anchor-advisory-promotion passed 30/30 (3 advance, 0 hold, 0 retire).",
+  "next": "Compare dual-anchor advisory promotion with the shipped one-refusal flow and validate source-anchor provenance before production adoption.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "The synthetic regex reassessment control passed 5/10 ($0.0015; defectiveRescued=1/6, cleanPreserved=4/4, cleanFalseReopens=0/4), no-advisory-escalation passed 4/10 ($0.0000; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), and entailed dual-anchor advisory promotion passed 10/10 ($0.0016; defectiveRescued=6/6, cleanPreserved=4/4, cleanFalseReopens=0/4; gains=5, losses=0).",
+      "next": "Advance to a comparison against the shipped one-refusal flow for this endpoint before changing the production gate."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "The synthetic regex reassessment control passed 7/10 ($0.0013; defectiveRescued=3/6, cleanPreserved=4/4, cleanFalseReopens=0/4), no-advisory-escalation passed 4/10 ($0.0000; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), and entailed dual-anchor advisory promotion passed 10/10 ($0.0013; defectiveRescued=6/6, cleanPreserved=4/4, cleanFalseReopens=0/4; gains=3, losses=0).",
+      "next": "Advance to a comparison against the shipped one-refusal flow for this endpoint before changing the production gate."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "The synthetic regex reassessment control passed 4/10 ($0.0014; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), no-advisory-escalation passed 4/10 ($0.0000; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), and entailed dual-anchor advisory promotion passed 10/10 ($0.0021; defectiveRescued=6/6, cleanPreserved=4/4, cleanFalseReopens=0/4; gains=6, losses=0).",
+      "next": "Advance to a comparison against the shipped one-refusal flow for this endpoint before changing the production gate."
+    }
+  }
+}

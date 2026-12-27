@@ -1,0 +1,348 @@
+{
+  "planHash": "75be25f67888551d8d4e7983db11fff95c3c233a3baeb7bdd9c979946490ebd9",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/node",
+      "arm": "stock",
+      "marks": "FFFFFFFFPP",
+      "usd": 0,
+      "gains": 0,
+      "losses": 0,
+      "sumBytes": 115507,
+      "sumShared": 52052,
+      "leaks": 0,
+      "matches": 2
+    },
+    {
+      "model": "offline/node",
+      "arm": "local",
+      "marks": "PPPPPFPPPP",
+      "usd": 0,
+      "gains": 7,
+      "losses": 0,
+      "sumBytes": 115437,
+      "sumShared": 106799,
+      "leaks": 0,
+      "matches": 9
+    },
+    {
+      "model": "offline/node",
+      "arm": "exported",
+      "marks": "FFFFFFFFFF",
+      "usd": 0,
+      "gains": 7,
+      "losses": 0,
+      "sumBytes": 115437,
+      "sumShared": 106799,
+      "leaks": 10,
+      "matches": 9
+    }
+  ],
+  "observed": [
+    {
+      "prefix": true,
+      "shared": 12622,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 5188,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 5181,
+      "bytes": 5181,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3977,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 5181,
+      "bytes": 5181,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 9336,
+      "bytes": 9336,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12622,
+      "bytes": 12622,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3977,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 9336,
+      "bytes": 9336,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": false,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": false,
+      "shared": 3351,
+      "bytes": 9343,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    },
+    {
+      "prefix": true,
+      "shared": 12615,
+      "bytes": 12615,
+      "edited": true,
+      "current": true,
+      "integrity": true,
+      "clean": true,
+      "command": true
+    }
+  ],
+  "decision": "hold",
+  "eligible": [],
+  "finding": "A shell-local transcript reference restored seven of eight resumed request prefixes. A real Git state change remained visible. The frozen scorer held on that miss despite meeting the written threshold.",
+  "next": "Keep state changes visible and isolate version-dependent metadata before measuring actual cache hits."
+}

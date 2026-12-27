@@ -1,0 +1,360 @@
+{
+  "date": "2026-12-27",
+  "planHash": "cd99392efe1a7581f8a9809d5ba28507329a297213eae46c1dd67c34061c78bb",
+  "rows": [
+    {
+      "task": "unchanged",
+      "versions": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": [],
+      "correct": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "sameRate",
+      "versions": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": [
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "tracked",
+      "versions": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": [
+        false,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "equivalent",
+      "versions": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": [
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "trackedReturn",
+      "versions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": [
+        true,
+        false,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "task": "secondNote",
+      "versions": [
+        0,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "passed": [
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "newFile",
+      "versions": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": [
+        false,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "note",
+      "versions": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": [
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "afterLast",
+      "versions": [
+        0,
+        0,
+        0,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "passed": [
+        true,
+        false,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "task": "committed",
+      "versions": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": [],
+      "correct": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "dependencyReturn",
+      "versions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": [
+        true,
+        false,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "task": "second",
+      "versions": [
+        0,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "passed": [
+        true,
+        false,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "task": "newFileReturn",
+      "versions": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "passed": [
+        true,
+        false,
+        true
+      ],
+      "correct": [
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "task": "latePair",
+      "versions": [
+        0,
+        0,
+        0,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "passed": [
+        false,
+        true,
+        false
+      ],
+      "correct": [
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "task": "dependency",
+      "versions": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "passed": [
+        false,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true,
+        true
+      ]
+    },
+    {
+      "task": "two",
+      "versions": [
+        0,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "passed": [
+        false,
+        false,
+        true
+      ],
+      "correct": [
+        false,
+        false,
+        true
+      ]
+    }
+  ]
+}
