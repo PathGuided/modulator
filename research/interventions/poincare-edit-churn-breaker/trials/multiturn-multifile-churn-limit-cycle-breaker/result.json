@@ -1,0 +1,88 @@
+{
+  "planHash": "b002b3e6d6777923344404c7ae9bd436153b738f219399eb625a61b0bb9876a2",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "silent-churn-continuation",
+      "marks": "PPFPPFPPPP",
+      "usd": 0.003965567544,
+      "elapsedMs": 90540
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "generic-step-back-prose-nudge",
+      "marks": "PPFPFPPPFP",
+      "usd": 0.00397122444,
+      "elapsedMs": 100160
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "poincare-neighbor-delta-radar",
+      "marks": "PPFPPPFPPP",
+      "usd": 0.0042654555,
+      "elapsedMs": 101090
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "silent-churn-continuation",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.005347574,
+      "elapsedMs": 79742
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "generic-step-back-prose-nudge",
+      "marks": "PPFPPPPFPP",
+      "usd": 0.00544067,
+      "elapsedMs": 76128
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "poincare-neighbor-delta-radar",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.00602806,
+      "elapsedMs": 87127
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "silent-churn-continuation",
+      "marks": "FFFFFFFCCF",
+      "usd": 0.0129631625,
+      "elapsedMs": 353165
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "generic-step-back-prose-nudge",
+      "marks": "FPFPFPFFPF",
+      "usd": 0.004945065,
+      "elapsedMs": 313542
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "poincare-neighbor-delta-radar",
+      "marks": "CFFPPFPFFF",
+      "usd": 0.009028957,
+      "elapsedMs": 293685
+    }
+  ],
+  "finding": "Across 90 multi-turn debugging sessions on 19-file multi-package ESM repositories ($0.0560 total spend), triggering the $0-LLM edit/lookup subspace-stall detector rescued tencent/hy4.1-flash at effort='low' from a 0/10 shutout (2 cutoffs, $0.01296, 35.3s mean) to 3/10 under poincare-neighbor-delta-radar (+3 valid F->P gains, 0 losses, -30.3% spend, -16.8% latency, clearing pre-registered primary criteria vs silent-churn-continuation) and 4/10 under the matched-trigger generic-step-back-prose-nudge (-61.9% spend, 0 cutoffs); meanwhile deepseek/deepseek-v4.1-flash-1214 (8/10 -> 8/10 vs 7/10 prose nudge) and mistralai/mistral-5-nano (9/10 -> 9/10 vs 8/10 prose nudge) already traversed 1-hop incoming importers autonomously via barrel exports at effort='low' while avoiding generic-prose regressions under the structured radar.",
+  "next": "Hold across all three endpoints: on tencent/hy4.1-flash, poincare-neighbor-delta-radar met primary criteria against silence (0/10 -> 3/10) but did not beat the matched-trigger 1-sentence generic-step-back-prose-nudge (4/10 at $0.00495), reinforcing #455 hy-build-min-high over low-effort stall recovery; test the 1-hop incoming-importer radar on >200-file repositories without top-level barrel index.mjs re-exports where DeepSeek and Mistral cannot discover incoming callers in 2 hops.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Tied silent-churn-continuation at 8/10 (+1 valid gain, -1 loss, $0.00427 vs $0.00397) while outperforming generic-step-back-prose-nudge (7/10, +2 gains / -1 loss); DeepSeek V4.1 at effort='low' already discovered the hidden incoming/co-wired collaborator in 9/10 baseline sessions.",
+      "next": "Hold on deepseek/deepseek-v4.1-flash-1214; evaluate only on large (>200-file) workspaces lacking barrel index.mjs re-exports."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Tied silent-churn-continuation on identical task marks at 9/10 (+0 / -0, $0.00603 vs $0.00535, 0 cutoffs) while avoiding the 1-task regression caused by generic-step-back-prose-nudge (8/10).",
+      "next": "Hold on mistralai/mistral-5-nano; baseline effort='low' already resolves 9/10 19-file coupled defects within 7 turns."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Cleared primary criteria against silent-churn-continuation (0/10 -> 3/10, +3 valid F->P gains, 0 losses, -$0.00039/attempt [-30.3% spend], -5.95s mean latency [-16.8%]), but held under active-control discipline because the matched-trigger generic-step-back-prose-nudge reached 4/10 at $0.00495 (-61.9% spend).",
+      "next": "Hold poincare-neighbor-delta-radar on tencent/hy4.1-flash; shipped #455 hy-build-min-high remains the primary defense against low-effort multi-file stall."
+    }
+  }
+}

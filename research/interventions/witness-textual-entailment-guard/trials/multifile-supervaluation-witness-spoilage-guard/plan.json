@@ -1,0 +1,50 @@
+{
+  "id": "multifile-supervaluation-witness-spoilage-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Formal Semantics & Jurisprudence (Bas C. van Fraassen 1966, Journal of Philosophy 63(17):481-495, Supervaluationism & Admissible Valuation Entailment)",
+  "source": "Bas C. van Fraassen (1966, Journal of Philosophy 63(17), pp. 481-495, 'Singular Terms, Truth-Value Gaps, and Free Logic') applied to src/adapters/pi/witness.mjs & #497 witness spoilage",
+  "mechanism": "Inserts a $0-LLM deterministic pre-delivery admissibility filter in src/adapters/pi/witness.mjs (findWitnesses) before formatWitnessMessage wakes the builder: (A) requires spec_quote to match a verbatim ordered substring of normative <task> text outside Walkthrough/Example blocks without truncating governing inline or late-section carve-out clauses whose trigger identifiers appear in the probe, (B) drops probes asserting unquoted multi-word human prose or example-only literals absent from normative <task> and public tests, and (C) drops fixed array-order deepEqual assertions over illustrative example IDs when normative tie-breaking is left open.",
+  "hypothesis": "Filtering failing witness probes through the $0-LLM Supervaluation Textual Entailment Guard before builder delivery will prevent #497-style valid-build spoilage and mixed-packet collateral regressions while admitting genuine normative cross-file defect probes and reducing builder repair turns and spend compared with both stock witness.mjs delivery and skeptical builder CLOSING prose.",
+  "trigger": "Any post-build executable witness pass (src/adapters/pi/witness.mjs findWitnesses / src/harness/witness.mjs createWitnessCheck) across multi-file repositories.",
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "coldchain-pharma-lot-allocator",
+    "feature-flag-canary-evaluator",
+    "b2b-credit-memo-tax-reverser",
+    "ci-artifact-retention-gc",
+    "dag-job-deadletter-scheduler",
+    "mtls-service-mesh-authorizer",
+    "cloud-spot-pool-autoscaler",
+    "gdpr-erasure-tombstone-ledger",
+    "airline-rebooking-voucher-engine",
+    "multi-region-dns-failover-router"
+  ],
+  "repeats": 1,
+  "seed": 2026122719,
+  "budgetUsd": 0.3,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false across all 3 routes at effortOverride='low', maxTokens=32768, temperature=0.2: deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 ('Pareto Inference'), mistralai/mistral-5-nano on mistral/contributor ('Mistral'), tencent/hy4.1-flash on tencent/fp8 ('Tencent'). Multi-turn witness search (up to 7 turns with read_file/grep_files/write_probe) followed by arm-specific delivery/gating and multi-turn builder repair (up to 6 turns with list_files/read_file/grep_files/edit_file/run_tests/run_probe/finish) + 1 witness replay across 9-file ESM repository workspaces (child node timeout=4000ms, 192MB heap cap).",
+  "arms": {
+    "stock-witness-delivery": "Faithful replication of shipped src/adapters/pi/witness.mjs: searchPrompt + parseWitnessReply + disposable-copy probe execution + formatWitnessMessage with stock CLOSING delivered to multi-turn builder.",
+    "skeptical-builder-closing-prose": "Matched active prose control: identical witness search and probe execution, delivering failing probes with strengthened skeptical CLOSING warning the builder to reject illustrative examples, unquoted error wording, open tie-breaks, and carve-out misreadings.",
+    "supervaluation-entailment-witness-gate": "$0-LLM deterministic pre-delivery Supervaluation Entailment Filter (Gates A verbatim normative non-truncated quote + B unquoted/example literal guard + C open-tiebreak permutation guard) inside witness.mjs findWitnesses before builder delivery."
+  },
+  "primary": [
+    "stock-witness-delivery",
+    "supervaluation-entailment-witness-gate"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass on both preserved public smoke tests and the supervaluation-fair multi-module behavioral integration suite across each 9-file repository workspace.",
+  "decision": "Per-model advance/hold/retire verdict against stock-witness-delivery under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxExtraUsdPerAttempt<=0.008, maxExtraMeanMs<=35000), while also comparing directly against skeptical-builder-closing-prose.",
+  "limits": "Requires <task> to contain written normative requirements; reverses on terse 1-line ticket titles ('fix checkout bug') where the real specification lives only inside external issue trackers or existing test files rather than <task>, causing verbatim <task> quote checks to drop valid probes unless <task> is non-empty and structured."
+}
