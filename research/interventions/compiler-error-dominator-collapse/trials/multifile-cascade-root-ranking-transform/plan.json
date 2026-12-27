@@ -1,0 +1,50 @@
+{
+  "id": "multifile-cascade-root-ranking-transform",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Program analysis & compiler error-cascade dominator suppression (Thomas Lengauer & Robert Endre Tarjan, ACM TOPLAS 1(1):121-141, 1979 [A Fast Algorithm for Finding Dominators in a Flowgraph]; deterministic fault-propagation dominator ranking & downstream diagnostic equivalence-class collapsing)",
+  "mechanism": "Replace alphabetical head+tail middle-cut diagnostic truncation in src/transforms/compact-output.mjs with a $0-LLM deterministic Fault-Propagation Dominator & Cascade-Collapse output transform: parse structured file:line:col - error CODE: message diagnostics from compiler/check stdout, infer directed fault-dominator edges (upstreamModule -> importerFile) from relative module references, rank undominated upstream root diagnostics (domIn === 0, highest transitive downstream fan-out, and 1-file definition/syntax errors) ahead of downstream importer cascades, and collapse >=3-file repeated (code, symbol) cascade classes into 1 representative diagnostic plus 1 collapsed count line within the exact same 24-line output budget.",
+  "hypothesis": "Across 10 multi-turn tool-calling debugging episodes (<=5 turns of read_file, grep_files, edit_file, run_checks, finish) over 11-file 3-tier JavaScript ESM repositories emitting ~60 alphabetical compiler/contract diagnostics, dominator-cascade-collapse raises verified multi-file repair pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over shipped src/transforms/compact-output.mjs (raw-middle-cut-output), while outperforming first-k-head-truncation and reducing turns to green.",
+  "trigger": "A shell/check tool_result in src/transforms/compact-output.mjs exits non-zero (or matches compiler diagnostic lines) with verbose multi-file file:line:col - error CODE: message output exceeding max_lines.",
+  "arms": {
+    "raw-middle-cut-output": "Shipped src/transforms/compact-output.mjs baseline ({ max_lines: 24 }): alternates keeping diagnostics from the alphabetical head (lo++) and alphabetical tail (hi--), excising middle diagnostics when cascades exceed 24 lines.",
+    "first-k-head-truncation": "Active truncation control ({ max_lines: 24 }): preserves the first 23 compiler diagnostic lines in output order plus a trailing omitted-line count marker.",
+    "dominator-cascade-collapse": "$0-LLM deterministic Fault-Propagation Dominator & Cascade-Collapse transform ({ max_lines: 24 }): ranks undominated upstream root diagnostics first by fault-graph dominator depth and downstream fan-out while collapsing >=3-file repeated (code, symbol) cascades into 1 representative line + 1 summary count line."
+  },
+  "primary": [
+    "raw-middle-cut-output",
+    "dominator-cascade-collapse"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "shipping-dimensional-weight-cascade",
+    "rate-limiter-token-bucket-cascade",
+    "inventory-lot-fefo-allocation-cascade",
+    "sla-business-minutes-escalation-cascade",
+    "feature-flag-bucketing-rollout-cascade",
+    "payroll-progressive-withholding-cascade",
+    "search-bm25-relevance-scoring-cascade",
+    "telemetry-histogram-percentile-cascade",
+    "rbac-hierarchical-permission-cascade",
+    "order-proration-credit-memo-cascade"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19790701,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low (matching Modulator build defaults in PR #488 and PR #499), temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (read_file, grep_files, edit_file, run_checks, finish; up to 4 batched actions/turn, max 5 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 11-file 3-tier JavaScript ESM repository workspaces (110 source files total across shipping freight, nanosecond token-bucket rate limiting, FEFO lot allocation, SLA business-hours escalation, FNV-1a feature-flag rollouts, progressive payroll withholding, BM25 search scoring, histogram quantile SLOs, hierarchical RBAC wildcards, and subscription proration), strictly disjoint from scratch calibration workspaces (cal-ay1-billing-3tier-cascade, cal-ay1-auth-3tier-cascade) and zero-overlap with external holdouts.",
+  "outcome": "A pass (P) requires the final 11-file workspace after <=5 tool turns to pass the full static/contract workspace check (0 errors across all 11 files), preserve upstream import wiring without Tier-2/Tier-3 symptom-bypass band-aids, and pass an independent hidden multi-file behavioral oracle inside single-realm node:vm (timeout 1,500ms). Track P/F/I/C marks, turnsUsed, editsApplied, symptom-bandaid vs unlocated-root vs partial-root failure taxonomy, total episode USD cost, and wall-clock latency.",
+  "decision": "Evaluate dominator-cascade-collapse against raw-middle-cut-output using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) and report active-control separation against first-k-head-truncation. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 11-file ESM repositories (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Independent multi-leaf test-suite failures where 30 unrelated unit tests fail for 30 genuinely independent business-logic bugs sharing the same assertion code (e.g. ERR_ASSERTION), where collapsing by error code without a shared upstream fault-dominator symbol could hide distinct leaf test failures."
+}
