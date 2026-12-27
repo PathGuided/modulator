@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 import { describeActivity, ruleDescriptions, showsActivity } from '../src/adapters/activity-line.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/activity-line.test.mjs
-const act = (rule_id, action_type, target) => ({ rule_id, action_type, target });
+const act = (rule_id, action_type, target) => ({
+  rule_id, action_type, target, pack_id: 'pathguided-universal', pack_layer: 'universal',
+});
 const sent = (...ids) => ids.map((rule_id) => ({ rule_id, status: 'delivered' }));
 
 describe('activity line', () => {
@@ -40,6 +42,29 @@ describe('activity line', () => {
     const line = (outcomes) => describeActivity([act('first', 'refuse', 'finish')], outcomes, { records });
     assert.match(line(sent('first')), /rule first.*rule second/);
     assert.equal(line([]), null);
+  });
+
+  it('uses the resolved description for a team replacement in a combined hold', () => {
+    const typecheck = {
+      ...act('ts-typecheck-before-finish', 'refuse', 'finish'),
+      pack_id: 'pathguided-stack-typescript-node',
+      pack_layer: 'stack',
+    };
+    const override = { ...typecheck, pack_layer: 'team' };
+    const describeRule = () => 'Generated schema verification is required';
+    assert.match(describeActivity([typecheck], sent(typecheck.rule_id), { describeRule }), /typecheck/);
+    const records = [{
+      opportunity: override, decision: { suppression_reason: 'conflict_combined_finish_refusal' },
+    }];
+    const line = describeActivity([act('green-checkpoint', 'refuse', 'finish')], sent('green-checkpoint'), { records, describeRule });
+    assert.match(line, /generated schema verification/);
+    assert.doesNotMatch(line, /typecheck/);
+  });
+
+  it('uses the rule description for IDs that match inherited property names', () => {
+    const action = act('constructor', 'refuse', 'tool_call');
+    const describeRule = () => 'Generated schema verification is required';
+    assert.match(describeActivity([action], sent(action.rule_id), { describeRule }), /generated schema verification/);
   });
 
   it('describes a team rule without letting its text control the terminal', () => {

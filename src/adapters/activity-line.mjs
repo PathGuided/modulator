@@ -5,6 +5,7 @@
 
 const PREFIX = 'Modulator · ';
 const MAX_DETAIL_CHARS = 110;
+const UNIVERSAL_PACK = 'pathguided-universal';
 
 /** What a delivered action did, for the bundled rules that act often. The description of a rule covers the others. */
 const DONE = Object.freeze({
@@ -26,17 +27,17 @@ const DONE = Object.freeze({
 
 /** Why a finish is held. */
 const OPEN = Object.freeze({
-  'ts-typecheck-before-finish': 'typecheck has not passed since the last edit',
-  'python-mypy-before-finish': 'mypy has not passed since the last edit',
-  'python-pytest-before-finish': 'the tests have not passed since the last edit',
-  'go-check-before-finish': 'no Go check has passed since the last edit',
-  'rust-check-before-finish': 'no Cargo check has passed since the last edit',
-  'elixir-compile-and-test-before-finish': 'no Mix check has passed since the last edit',
-  'flutter-check-before-finish': 'no Flutter check has passed since the last edit',
-  'green-checkpoint': 'a check that passed before now fails',
-  'diff-hygiene': 'the changes still have leftovers',
-  'verify-after-edit': 'nothing has checked the last edit',
-  'inspect-diff': 'the changes were not read again',
+  'pathguided-stack-typescript-node/ts-typecheck-before-finish': 'typecheck has not passed since the last edit',
+  'pathguided-stack-python-mypy/python-mypy-before-finish': 'mypy has not passed since the last edit',
+  'pathguided-stack-python-pytest/python-pytest-before-finish': 'the tests have not passed since the last edit',
+  'pathguided-stack-go/go-check-before-finish': 'no Go check has passed since the last edit',
+  'pathguided-stack-rust/rust-check-before-finish': 'no Cargo check has passed since the last edit',
+  'pathguided-stack-elixir/elixir-compile-and-test-before-finish': 'no Mix check has passed since the last edit',
+  'pathguided-stack-flutter-strict/flutter-check-before-finish': 'no Flutter check has passed since the last edit',
+  [`${UNIVERSAL_PACK}/green-checkpoint`]: 'a check that passed before now fails',
+  [`${UNIVERSAL_PACK}/diff-hygiene`]: 'the changes still have leftovers',
+  [`${UNIVERSAL_PACK}/verify-after-edit`]: 'nothing has checked the last edit',
+  [`${UNIVERSAL_PACK}/inspect-diff`]: 'the changes were not read again',
 });
 
 /** Reduce text to a short part of one line. It can come from a team pack, so it must not control the terminal. */
@@ -47,12 +48,17 @@ function clip(text) {
 
 const lowerFirst = (text) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
 
-function describeAction({ rule_id: id, action_type: type, target }, describeRule) {
-  if (type === 'refuse' && target === 'finish') return { held: OPEN[id] ?? clip(lowerFirst(describeRule(id) || `rule ${id}`)) };
-  if (DONE[id]) return { text: DONE[id] };
+function describeAction({ rule_id: id, action_type: type, target, pack_id: pack, pack_layer: layer }, describeRule) {
+  const isFinishHold = type === 'refuse' && target === 'finish';
+  const holdKey = `${pack}/${id}`;
+  if (isFinishHold && layer !== 'team' && Object.hasOwn(OPEN, holdKey)) return { held: OPEN[holdKey] };
+  if (!isFinishHold && layer === 'universal' && pack === UNIVERSAL_PACK && Object.hasOwn(DONE, id)) {
+    return { text: DONE[id] };
+  }
   const about = clip(lowerFirst(describeRule(id) || `rule ${id}`));
+  if (isFinishHold) return { held: about };
   if (type === 'refuse') return { text: `blocked a call: ${about}` };
-  if (type === 'review') return { text: DONE['fresh-self-review'] };
+  if (type === 'review') return { text: `started a review: ${about}` };
   return { text: `${type === 'change' ? 'changed a call or its output' : 'reminder'}: ${about}` };
 }
 
