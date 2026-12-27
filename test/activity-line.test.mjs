@@ -35,6 +35,13 @@ describe('activity line', () => {
     assert.doesNotMatch(describeActivity([act(rule, 'tell', 'output')], sent(rule)), /finish held/);
   });
 
+  it('names every rule that holds the same finish', () => {
+    const records = [{ opportunity: act('second', 'refuse', 'finish'), decision: { suppression_reason: 'conflict_combined_finish_refusal' } }];
+    const line = (outcomes) => describeActivity([act('first', 'refuse', 'finish')], outcomes, { records });
+    assert.match(line(sent('first')), /rule first.*rule second/);
+    assert.equal(line([]), null);
+  });
+
   it('describes a team rule without letting its text control the terminal', () => {
     const describeRule = ruleDescriptions([{ rule: { id: 'team', description: `Check\u001b[31m the\nrollback. ${'x'.repeat(500)}` } }]);
     const line = describeActivity([act('team', 'tell', 'output')], sent('team'), { describeRule });

@@ -68,13 +68,17 @@ export const showsActivity = (env = process.env) => !/^(?:off|0|false|no)$/i.tes
  *
  * @param {object[]} actions The actions of an engine decision
  * @param {{ rule_id: string, status: string }[]} outcomes What the adapter reported for them
- * @param {{ eventType?: string, describeRule?: (id: string) => string | undefined }} [options]
- *   `describeRule` returns the description of a rule, for the rules that have no phrase here.
+ * @param {{ eventType?: string, records?: object[], describeRule?: (id: string) => string | undefined }} [options]
+ *   `describeRule` returns the description of a rule, for the rules that have no phrase here. `records` are those of
+ *   the decision: when several rules hold a finish, only the first has an action, and the records name the others.
  */
-export function describeActivity(actions = [], outcomes = [], { eventType, describeRule = () => undefined } = {}) {
+export function describeActivity(actions = [], outcomes = [], { eventType, records = [], describeRule = () => undefined } = {}) {
   if (eventType === 'start') return null;
   const delivered = new Set(outcomes.filter(({ status }) => status === 'delivered').map(({ rule_id: id }) => id));
-  const parts = actions.filter(({ rule_id: id }) => delivered.has(id)).map((action) => describeAction(action, describeRule));
+  const sent = actions.filter(({ rule_id: id }) => delivered.has(id));
+  const isHeld = sent.some(({ action_type: type, target }) => type === 'refuse' && target === 'finish');
+  const combined = isHeld ? records.filter(({ decision }) => decision.suppression_reason === 'conflict_combined_finish_refusal') : [];
+  const parts = [...sent, ...combined.map(({ opportunity }) => opportunity)].map((action) => describeAction(action, describeRule));
   const unique = (key) => [...new Set(parts.map((part) => part[key]).filter(Boolean))];
   const held = unique('held');
   const all = [...unique('text'), ...(held.length ? [`finish held: ${held.join('; ')}`] : [])];
