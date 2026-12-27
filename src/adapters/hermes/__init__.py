@@ -204,9 +204,18 @@ class _Bridges:
 
 def _workspace(ctx):
     # A gateway can run several sessions, none based in its process cwd. The files of a remote terminal are not here.
-    for backend in (os.environ.get("TERMINAL_ENV"), ctx.services.host_settings.get("terminal.backend")):
-        if backend not in (None, "", "local"):
+    try:
+        from terminal_backends.terminal_scope import TerminalPolicyUnavailable, terminal_env
+    except ImportError:
+        backends = (os.environ.get("TERMINAL_ENV"), ctx.services.host_settings.get("terminal.backend"))
+    else:
+        # The SDK setting only reads YAML. The in-process policy also sees the routed profile's environment.
+        try:
+            backends = (terminal_env("TERMINAL_ENV", "local"),)
+        except TerminalPolicyUnavailable:
             return None
+    if any(backend not in (None, "", "local") for backend in backends):
+        return None
     path = Path(ctx.session.cwd or "").expanduser()
     return str(path) if path.is_absolute() and path.is_dir() else None
 

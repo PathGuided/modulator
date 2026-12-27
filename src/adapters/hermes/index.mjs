@@ -3,7 +3,7 @@
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { resolveSessionConfig } from '../../config/resolve-config.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
@@ -168,15 +168,19 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   for (const warning of resolution.warnings) warn(warning);
   const unsupported = formatUnsupportedRules(resolution, { host: 'Hermes', adapter: 'hermes' });
   if (unsupported) warn(unsupported.trim());
+  const budgets = resolution.effectiveBudgets.effective;
+  const allowReviewCalls = canReview &&
+    (session.accounting?.reviewPasses ?? 0) < budgets.retries.max_review_passes_per_session;
   const adapter = createPiAdapter({
-    ...capabilities, cwd, scratchDir, registry, mode, allowReviewCalls: canReview,
+    ...capabilities, cwd, scratchDir, registry, mode, allowReviewCalls,
+    initialAccounting: session.accounting,
     ...(canReview ? {
       reviewRunner: params => requestReview(session, params), reviewTimeoutMs: (REVIEW_SECONDS + 60) * 1000,
       createReviewWorkspace: options => createIsolatedWorkspace({
         ...options, baseline: session.baseline?.head === options.baseSha ? session.baseline : null,
       }),
     } : {}),
-    budgets: resolution.effectiveBudgets.effective,
+    budgets,
   });
   const engine = createEngine({
     modelProfiles: loadModelProfiles('hermes', repoPath, registry, env, warn),
@@ -186,7 +190,8 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   const roles = stackDigestRoles(resolution.activeRules);
   const activity = createActivity({
     mode, notices: config.notices, describeRule: ruleDescriptions(resolution.activeRules),
-    startsReviews: canReview && resolution.activeRules.some(({ rule }) => rule.id === 'fresh-self-review'),
+    counts: session.counts,
+    startsReviews: allowReviewCalls && resolution.activeRules.some(({ rule }) => rule.id === 'fresh-self-review'),
   });
   if (build && canReview && mode === 'active') session.baseline = captureBaseline(cwd, repoPath, scratchDir, warn);
   const controller = createPiHookController({
@@ -204,7 +209,7 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
     onToolResultActivity: activity.reportResult,
   });
   await controller.onSessionStart({ session_id, role, mode, model }, { cwd });
-  return { controller, activity, role };
+  return { controller, activity, role, getAccounting: () => adapter.getSessionAccounting(session_id) };
 }
 
 export function createHermesHandler(env = process.env) {
@@ -226,10 +231,13 @@ export function createHermesHandler(env = process.env) {
     }
     try {
       // The build command starts again from the files as they are now: earlier edits are not part of the build.
-      const startsBuild = request.build && session?.controller && session.role !== 'build';
+      const startsBuild = session?.cwd === cwd && event === 'start' && readHermesCommand(request.prompt)?.command === 'build';
       if (!session || session.cwd !== cwd || startsBuild) {
-        const kept = startsBuild ? { folder: session.folder, prompts: session.prompts, nextSeq: session.nextSeq } : {};
         await closeSession(session);
+        const kept = startsBuild && session ? {
+          folder: session.folder, prompts: session.prompts, nextSeq: session.nextSeq,
+          counts: session.activity?.counts, accounting: session.getAccounting?.(),
+        } : {};
         session = {
           cwd, folder: cwd, warnings: [], noted: new Set(), startSent: false, prompts: [], spec: null, rejected: [],
           review: null, baseline: null, nextSeq: 0, ...kept,
@@ -269,7 +277,7 @@ function describeSession({ mode, role, spec, activity: { counts } }) {
  * Hermes gives a hook 30 seconds and a review needs minutes. So the finish hook only asks the agent to call the
  * review tool. The Python side then runs the reviewer inside that call, and this promise waits for its answer.
  */
-function requestReview({ review, prompts, spec }, { reviewerSessionId, workspacePath, containerPath, omittedLinks }) {
+function requestReview({ review, prompts, spec }, { workspacePath, containerPath, omittedLinks }) {
   const file = join(containerPath, 'review.md');
   writeFileSync(file, [
     `"The current folder" is ${workspacePath}. Start every path with it.`,
@@ -279,7 +287,7 @@ function requestReview({ review, prompts, spec }, { reviewerSessionId, workspace
     review.answer = answer;
     review.copy = { workspacePath, containerPath };
     review.task = {
-      id: reviewerSessionId, folder: containerPath, seconds: REVIEW_SECONDS,
+      id: basename(containerPath), folder: containerPath, seconds: REVIEW_SECONDS,
       goal: `Review a code change. First read all of ${file}, which has the task, the change and the format of your answer. ` +
         `You can only use read_file and search_files, with absolute paths inside ${workspacePath}.`,
     };

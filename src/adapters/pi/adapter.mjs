@@ -344,9 +344,9 @@ export function createPiAdapter(options = {}) {
         startSent: [], // The start rules in the context, which share one budget.
         promptPrefixSha256: sha256Prefixed('{}'),
         pendingTells: new Map(),
-        spentMs: 0,
-        spentUsd: 0,
-        reviewPasses: 0,
+        spentMs: options.initialAccounting?.spentMs ?? 0,
+        spentUsd: options.initialAccounting?.spentUsd ?? 0,
+        reviewPasses: options.initialAccounting?.reviewPasses ?? 0,
         reviewDepth: 0,
         model: null,
         approvalChecks: [],

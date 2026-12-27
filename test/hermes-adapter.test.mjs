@@ -147,7 +147,15 @@ load()
 call = dict(session_id="local", tool_name="search_files", args={"path": "/", "pattern": "word"}, tool_call_id="1")
 os.environ["TERMINAL_ENV"] = "docker"
 assert fire("tool.before_call", **call) == []
+class TerminalPolicyUnavailable(Exception):
+    pass
+module("terminal_backends.terminal_scope", TerminalPolicyUnavailable=TerminalPolicyUnavailable,
+       terminal_env=lambda *_: "local")
+assert "Scope this lookup" in fire("tool.before_call", **call)[0]
 os.environ["TERMINAL_ENV"] = "local"
+sys.modules["terminal_backends.terminal_scope"].terminal_env = lambda *_: "ssh"
+assert fire("tool.before_call", **call) == []
+sys.modules["terminal_backends.terminal_scope"].terminal_env = lambda *_: "local"
 assert "typecheck" in fire("turn.before_start", session_id="local", model="offline")[0]
 assert "Scope this lookup" in fire("tool.before_call", **call)[0]
 fire("session.compacted", session_id="local", old_session_id="", kind="summarize", reason="manual")
@@ -529,9 +537,9 @@ assert service.cancelled and service.guarded
 
 const invoked = (name, args) => `[IMPORTANT: The user has invoked the "modulator:${name}" skill, indicating they want you to follow its instructions. The full skill content is loaded below.]\n\n# Text\n\nThe user has provided the following instruction alongside the skill invocation: ${args}`;
 
-/** A chat that changed `old.js` before the user started a build of `spec.md`. */
-async function startBuild(t) {
-  const ws = workspace(t, { HERMES_MODULATOR_ROLE: 'chat' });
+/** A session that changed `old.js` before the user started a build of `spec.md`. */
+async function startBuild(t, role = 'chat') {
+  const ws = workspace(t, { HERMES_MODULATOR_ROLE: role });
   rmSync(join(ws.cwd, 'tsconfig.json'));
   writeFileSync(join(ws.cwd, 'spec.md'), 'REQ-1: export x as 1\n');
   writeFileSync(join(ws.cwd, 'old.js'), 'export const committed = 1;\n');
@@ -547,30 +555,46 @@ async function startBuild(t) {
   };
   await send('start', { prompt: 'Look around', is_new: true });
   await edit('old.js', 'export const earlier = 1;\n');
-  assert.equal((await send('finish')).block, undefined);
+  if (role === 'chat') assert.equal((await send('finish')).block, undefined);
   const start = await send('start', { prompt: invoked('build', 'spec.md'), build: true });
   assert.equal(start.starts_reviews, true);
   return { ...ws, send, edit, git };
 }
 
 // node --test --test-name-pattern='build command' test/hermes-adapter.test.mjs
-test('the Hermes build command reviews only what the build changed, with the spec', async t => {
+for (const role of ['chat', 'build']) {
+  test(`the Hermes build command reviews only its edits with the spec from the ${role} role`, async t => {
+    const { send, edit } = await startBuild(t, role);
+    assert.equal((await send('finish')).block, undefined, 'nothing to review yet');
+    await edit('entry.js', 'export const x = 1;\n');
+    assert.match((await send('finish')).message, /Call modulator_review/);
+    const { task } = await send('review_task');
+    assert.match(readFileSync(join(task.folder, 'review.md'), 'utf8'), /REQ-1: export x as 1/);
+    const copy = join(task.folder, readdirSync(task.folder).find(name => existsSync(join(task.folder, name, 'entry.js'))));
+    const diff = execFileSync('git', ['diff', 'HEAD'], { cwd: copy, encoding: 'utf8' });
+    assert.match(diff, /export const x = 1/);
+    assert.doesNotMatch(diff, /old\.js/);
+    assert.equal(readFileSync(join(copy, 'old.js'), 'utf8'), 'export const earlier = 1;\n');
+    await send('end');
+  });
+}
+
+test('a second Hermes build command keeps the session review limit', async t => {
   const { send, edit } = await startBuild(t);
-  assert.equal((await send('finish')).block, undefined, 'nothing to review yet');
   await edit('entry.js', 'export const x = 1;\n');
   assert.match((await send('finish')).message, /Call modulator_review/);
   const { task } = await send('review_task');
-  assert.match(readFileSync(join(task.folder, 'review.md'), 'utf8'), /REQ-1: export x as 1/);
-  const copy = join(task.folder, readdirSync(task.folder).find(name => existsSync(join(task.folder, name, 'entry.js'))));
-  const diff = execFileSync('git', ['diff', 'HEAD'], { cwd: copy, encoding: 'utf8' });
-  assert.match(diff, /export const x = 1/);
-  assert.doesNotMatch(diff, /old\.js/);
-  assert.equal(readFileSync(join(copy, 'old.js'), 'utf8'), 'export const earlier = 1;\n');
+  assert.match((await send('review_result', { review_id: task.id, answer: verdict() })).message, /found no problem/);
+  await send('start', { prompt: invoked('build', 'spec.md'), build: true });
+  assert.equal((await send('finish')).block, undefined, 'nothing to review yet');
+  await edit('entry.js', 'export const x = 2;\n');
+  assert.equal((await send('finish')).block, undefined);
+  assert.equal((await send('review_task')).task, undefined);
   await send('end');
 });
 
 // node --test --test-name-pattern='from before the build' test/hermes-adapter.test.mjs
-test('edits from before the Hermes build command do not open a check', async t => {
+test('edits from before each Hermes build command do not open a check', async t => {
   const { send, cwd } = workspace(t, { HERMES_MODULATOR_ROLE: 'chat' });
   const edit = async content => {
     const call = { ...write, tool_call_id: content, args: { ...write.args, content } };
@@ -584,6 +608,8 @@ test('edits from before the Hermes build command do not open a check', async t =
   assert.equal((await send('finish')).block, undefined);
   await edit('let x = 2;');
   assert.match((await send('finish')).message, /typecheck/);
+  await send('start', { prompt: invoked('build', 'the sign-up form'), build: true });
+  assert.equal((await send('finish')).block, undefined);
 });
 
 // node --test --test-name-pattern='open checks' test/hermes-adapter.test.mjs

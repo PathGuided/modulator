@@ -10,9 +10,8 @@ const REVIEW_COST = 'Before the end, a review runs with your Hermes model and ac
   'To skip it: hermes config set plugins.entries.modulator.settings.disable_rules fresh-self-review && hermes gateway stop';
 
 /** Each method returns the text for one event, or null. */
-export function createActivity({ mode, notices, describeRule, startsReviews }) {
+export function createActivity({ mode, notices, describeRule, startsReviews, counts = new Map() }) {
   const shown = mode === 'active' && notices === 'on';
-  const counts = new Map(); // What the session did so far.
   const lines = [];
   const add = text => {
     counts.set(text, (counts.get(text) ?? 0) + 1);
