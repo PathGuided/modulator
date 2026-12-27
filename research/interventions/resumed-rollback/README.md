@@ -24,7 +24,7 @@ All 18 builds restored the exact prior value, kept the upgrade in both files, pr
 | HY | brief | 2/0/0/0 | 19 | 15 | 8 | 58.95 | 0.0008716 | 0.0004358 |
 | HY | split | 2/0/0/0 | 16 | 14 | 3 | 42.92 | 0.0005786 | 0.0002893 |
 
-Totals cover two distinct tasks once per model and arm. The pilot used 116 paid completions costing $0.00885422. The original was missing from both stock excerpts and present in all variant excerpts. Both variants were longer on both tasks. Git requests count attempts, including declined commands. Tool errors include all failed tool results, including sandbox refusals. HY's 12 stock errors were all on backup. Split saved six turns there and added one on digest. The fixed command set can magnify retry costs. The differences in price and turns are exploratory.
+Totals cover two distinct tasks once per model and arm. The pilot used 116 paid completions costing $0.00885422. The original was missing from both stock excerpts and present in all variant excerpts. Both variants were longer on both tasks. Git requests count allowlisted Git commands in the turn log. A sandbox refusal leaves an empty command and contributes only to tool errors. Tool errors include all failed tool results, including sandbox refusals. HY's 12 stock errors were all on backup. Split saved six turns there and added one on digest. The fixed command set can magnify retry costs. The differences in price and turns are exploratory.
 
 The two scripts vary the edit shape, the previous value and the staging situation. Both are small coordinated JSON upgrades with a controlled prefix and an accepting review. The same builder can inspect the index under every condition. We did not test model-written summaries, ordinary shell freedom or naturally occurring rollbacks.
 
