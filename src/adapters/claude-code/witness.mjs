@@ -15,7 +15,9 @@ import { pickEnv } from '../env.mjs';
 import { clipText } from '../pi/isolated-review.mjs';
 import { sha256Prefixed } from '../pi/observations.mjs';
 import { extraCheckModel } from '../pi/spawn-review.mjs';
-import { findWitnesses, formatReplayMessage, formatWitnessMessage, oneLine, replayWitnesses } from '../pi/witness.mjs';
+import {
+  findWitnesses, formatReplayMessage, formatWitnessMessage, oneLine, replayWitnesses, searchWithPiProgram,
+} from '../pi/witness.mjs';
 import { MAX_CONTEXT_CHARS } from './adapter.mjs';
 import { reviewerEnv } from './spawn-review.mjs';
 
@@ -234,7 +236,7 @@ export async function searchWitnesses({ dir, stateDir, repoRoot, model: chosen, 
     const base = { ...reviewerEnv(env), PI_MODULATOR_WITNESS_TIMEOUT_MS: String(limitMs) };
     const byClaude = chosen.runner === 'claude';
     const found = await untilStopped((signal) => findWitnesses({
-      root: repoRoot, baseSha, baseline, scratchDir, task, remainingMs, signal,
+      root: repoRoot, baseSha, baseline, scratchDir, task, remainingMs, signal, runSearch: searchWithPiProgram,
       model: byClaude ? `${claudeProvider(env)}/${chosen.model}` : chosen.model,
       thinking: chosen.thinking,
       env: byClaude ? claudeSearchEnv(base, writeClaudeRunner(scratchDir, chosen)) : base,

@@ -30,7 +30,9 @@ import {
 import { isChangedInGit, runGit } from '../pi/observations.mjs';
 import { captureBuildBaseline, captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { reviewFinishFields, splitThinking } from '../pi/spawn-review.mjs';
-import { findWitnesses, formatReplayMessage, formatWitnessMessage, oneLine, replayWitnesses } from '../pi/witness.mjs';
+import {
+  findWitnesses, formatReplayMessage, formatWitnessMessage, oneLine, replayWitnesses, searchWithPiProgram,
+} from '../pi/witness.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
@@ -1015,7 +1017,7 @@ export function attachDshModulator(ctx, options = {}) {
       const host = reviewHost(); // Refuses to start a real host from a stand-in.
       return cfg.witnessHost === 'pi'
         ? await findWitnesses({ // `pi` comes from the PATH.
-          ...params, reviewDepth: cfg.reviewDepth,
+          ...params, reviewDepth: cfg.reviewDepth, runSearch: searchWithPiProgram,
           // Pi and its providers read their own settings, including PI_CODING_AGENT_DIR and endpoint URLs.
           env: { ...withoutProjectSettings(ctx, env, Object.keys(env)), PI_MODULATOR_WITNESS_TIMEOUT_MS: String(cfg.witnessTimeoutMs) },
         })

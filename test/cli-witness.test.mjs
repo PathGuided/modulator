@@ -1,10 +1,10 @@
-// `modulator witness`, with a stand-in for `pi` as the other models. No request leaves this machine.
+// `modulator witness`, with a local model server as the other models and no `pi` on PATH. No request leaves this machine.
 // One case: node --test --test-name-pattern='<name>' test/cli-witness.test.mjs
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -12,9 +12,10 @@ import { describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chooseStandaloneWitness } from '../src/cli/witness-auto.mjs';
+import { startStub } from './model-stub.mjs';
 
 const CLI = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url));
-const skip = process.platform === 'win32' && 'the stand-in is a POSIX script';
+const skip = process.platform === 'win32' && 'the probes are POSIX commands';
 const SECRET = 'sk-ant-do-not-print-0123456789';
 
 const TASK = 'Write total(items). It returns the sum, and 0 for an empty list. A missing list throws a RangeError.';
@@ -31,8 +32,13 @@ const MISSING = {
 };
 const PASSING = { ...EMPTY, file: 'sum.mjs', rel_dest: 'witness-sum.mjs', run_cmd: 'node witness-sum.mjs', code: probeOf('assert.equal(total([1, 2]), 3);') };
 
-/** A repository with an uncommitted `change`, and a stand-in for `pi` that answers each search with the next of `searches`. */
-function project(t, { change = BUGGY, searches = [{ probes: [] }] } = {}) {
+// The providers and models of the local server. `auto` takes the first one.
+const PROVIDERS = {
+  own: ['mystery'], other: ['one'], third: ['two'], flag: ['one'], env: ['one', 'two'], saved: ['one', 'two'],
+};
+
+/** A repository with an uncommitted `change`, and a local model server that answers each search with the next of `searches`. */
+async function project(t, { change = BUGGY, searches = [{ probes: [] }] } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'modulator-cli-witness-')));
   t.after(() => rmSync(outer, { recursive: true, force: true }));
   const ws = { outer, dir: join(outer, 'repo'), home: join(outer, 'home'), tmp: join(outer, 'tmp') };
@@ -55,30 +61,28 @@ function project(t, { change = BUGGY, searches = [{ probes: [] }] } = {}) {
   ws.base = ws.commit('init');
   if (change) ws.write('repo/src/total.mjs', change);
 
-  const log = join(outer, 'launches.jsonl');
-  writeFileSync(join(bin, 'pi'), `#!${process.execPath}
-const fs = require('node:fs');
-const args = process.argv.slice(2);
-const prompt = fs.readFileSync(0, 'utf8');
-const count = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').length : 0;
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ prompt, model: args[args.indexOf('--model') + 1], pid: process.pid }) + '\\n');
-const searches = ${JSON.stringify(searches)};
-const result = searches[Math.min(count, searches.length - 1)];
-const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
-const witnesses = (result.probes ?? []).map(({ code, ...probe }) => {
-  fs.writeFileSync(dir + '/' + probe.file, code);
-  return { ...probe, run_cmd: probe.run_cmd.replaceAll('{witness}', dir) };
-});
-if (result.stderr) console.error(result.stderr);
-if (result.hang) setTimeout(() => {}, 30_000);
-else console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
-  usage: { input: 10, output: 5, ...(result.unpriced ? {} : { cost: { total: 0.01 } }) }, content: [{ type: 'text', text: JSON.stringify({ witnesses }) }] } }));
-process.exitCode = result.exit ?? 0;
-`, { mode: 0o755 });
-  ws.launches = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
+  const launches = [];
+  const stub = await startStub(request => {
+    if (!request.results.length) launches.push({ prompt: request.prompt, model: request.model });
+    const result = searches[Math.min(launches.length - 1, searches.length - 1)];
+    if (result.command && !request.results.length) return { tool: 'bash', args: { command: result.command } };
+    if (result.hang) return { hang: true };
+    if (result.fail) return { error: result.fail };
+    const dir = JSON.parse(/Save it in ("[^"]+")/.exec(request.prompt)[1]);
+    const witnesses = (result.probes ?? []).map(({ code, ...probe }) => {
+      writeFileSync(join(dir, probe.file), code);
+      return { ...probe, run_cmd: probe.run_cmd.replaceAll('{witness}', dir) };
+    });
+    return { text: JSON.stringify({ witnesses }) };
+  });
+  t.after(() => stub.close());
+  ws.writeModels = apiKey => stub.writeModels(join(ws.home, '.pi', 'agent'), PROVIDERS, apiKey);
+  ws.writeModels();
+  symlinkSync(process.execPath, join(bin, 'node'));
+  ws.launches = () => launches;
   ws.options = (env = {}, cwd = ws.dir) => ({
     cwd, encoding: 'utf8',
-    env: { HOME: ws.home, TMPDIR: ws.tmp, PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter), ...env },
+    env: { HOME: ws.home, TMPDIR: ws.tmp, PATH: [bin, '/usr/bin', '/bin'].join(delimiter), ...env },
   });
   ws.run = async (args, env, cwd) => {
     const child = spawn(process.execPath, [CLI, 'witness', ...args], { ...ws.options(env, cwd), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -99,7 +103,8 @@ describe('modulator witness', { concurrency: 4 }, () => {
 // ---------------- Results ----------------
 
 test('a change without a confirmed violation passes', { skip }, async t => {
-  const ws = project(t, { change: FIXED, searches: [{ probes: [PASSING] }] });
+  const ws = await project(t, { change: FIXED, searches: [{ probes: [PASSING] }] });
+  assert.equal(spawnSync('bash', ['-c', 'command -v pi'], ws.options()).status, 1, 'no `pi` on PATH');
   const human = await ws.run(CHECK);
   assert.equal(human.code, 0, human.stderr);
   assert.match(human.stdout, /No specification violations found\./);
@@ -116,7 +121,7 @@ test('a change without a confirmed violation passes', { skip }, async t => {
 });
 
 test('a confirmed violation fails, and the checkout and its index stay as they were', { skip }, async t => {
-  const ws = project(t, { searches: [{ probes: [PASSING, EMPTY] }] });
+  const ws = await project(t, { searches: [{ probes: [PASSING, EMPTY] }] });
   ws.write('repo/notes.txt', 'new\n');
   const state = () => [readFileSync(join(ws.dir, '.git/index')).toString('hex'), ws.git('--no-optional-locks', 'status', '--porcelain'), readdirSync(ws.dir)];
   const before = state();
@@ -142,7 +147,7 @@ test('a confirmed violation fails, and the checkout and its index stay as they w
 });
 
 test('without a change no model runs', { skip }, async t => {
-  const ws = project(t, { change: null });
+  const ws = await project(t, { change: null });
   const human = await ws.run(CHECK);
   assert.deepEqual([human.code, /No changes to check\./.test(human.stdout)], [0, true], human.stderr);
   const { ok, status, checks } = (await ws.run([...CHECK, '--json'])).json();
@@ -151,7 +156,7 @@ test('without a change no model runs', { skip }, async t => {
 });
 
 test('--base checks the commits of a branch in a clean checkout', { skip }, async t => {
-  const ws = project(t, { searches: [{ probes: [EMPTY] }] });
+  const ws = await project(t, { searches: [{ probes: [EMPTY] }] });
   ws.git('checkout', '-q', '-b', 'feature');
   ws.commit('change');
   assert.equal((await ws.run([...CHECK, '--json'])).json().status, 'no-change');
@@ -161,7 +166,7 @@ test('--base checks the commits of a branch in a clean checkout', { skip }, asyn
 });
 
 test('two models each check the same change, and an identical probe is reported once', { skip }, async t => {
-  const ws = project(t, { searches: [{ probes: [EMPTY] }, { probes: [EMPTY, MISSING] }] });
+  const ws = await project(t, { searches: [{ probes: [EMPTY] }, { probes: [EMPTY, MISSING] }] });
   const result = (await ws.run(['--prompt', TASK, '--model', 'other/one, third/two:high', '--json'])).json();
   assert.deepEqual(result.checks.map(({ model, witnesses }) => [model, witnesses]), [['other/one', 1], ['third/two:high', 2]]);
   assert.deepEqual(result.witnesses.map(({ model, summary }) => [model, summary]), [['other/one', EMPTY.summary], ['third/two:high', MISSING.summary]]);
@@ -169,49 +174,56 @@ test('two models each check the same change, and an identical probe is reported 
 });
 
 test('a model that did not finish is an error, unless another one proved a violation', { skip }, async t => {
-  const broken = { exit: 3, stderr: `no access with ${SECRET}` };
+  const broken = { fail: `no access with ${SECRET}` };
   for (const [searches, code, status] of [
     [[broken], 2, 'error'], [[broken, { probes: [] }], 2, 'error'], [[broken, { probes: [EMPTY] }], 1, 'fail'], [[{ probes: [EMPTY] }, broken], 1, 'fail'],
   ]) {
-    const ws = project(t, { searches });
+    const ws = await project(t, { searches });
     const run = await ws.run(['--prompt', TASK, '--model', searches.length > 1 ? 'other/one,third/two' : 'other/one', '--json']);
     const result = run.json();
     assert.deepEqual([run.code, result.ok, result.status], [code, false, status]);
-    assert.match(result.checks.find(check => check.status === 'skipped').reason, /Pi exited \(3\)/);
+    assert.match(result.checks.find(check => check.status === 'skipped').reason, /could not run the search: .*no access/);
     assert.equal(Object.hasOwn(result, 'error'), status === 'error');
     assert.ok(!`${run.stdout}${run.stderr}`.includes(SECRET));
   }
-  const ws = project(t, { searches: [broken] });
+  const ws = await project(t, { searches: [broken] });
   const human = await ws.run(CHECK);
   assert.equal(human.code, 2);
   assert.match(human.stdout, /did not finish, so it is not a pass/);
-  assert.match(human.stderr, /Pi exited \(3\)/);
+  assert.match(human.stderr, /could not run the search/);
 });
 
-test('a model without a price has no cost instead of a cost of zero', { skip }, async t => {
-  const ws = project(t, { searches: [{ probes: [], unpriced: true }] });
-  assert.equal((await ws.run([...CHECK, '--json'])).json().cost_usd, null);
-  assert.doesNotMatch((await ws.run(CHECK)).stdout, /\$/);
+test('a search that made no request has no cost instead of a cost of zero', { skip }, async t => {
+  const ws = await project(t);
+  const result = (await ws.run(['--prompt', TASK, '--model', 'nowhere/one', '--json'])).json();
+  assert.deepEqual([result.status, result.cost_usd, result.checks[0].cost_usd], ['error', null, null]);
+  assert.doesNotMatch((await ws.run(['--prompt', TASK, '--model', 'nowhere/one'])).stdout, /\$/);
 });
 
 test('the time limit and an interrupt stop the model and leave nothing behind', { skip }, async t => {
   const alive = pid => {
     try { return process.kill(pid, 0); } catch { return false; }
   };
-  const slow = project(t, { searches: [{ hang: true }] });
+  const slow = await project(t, { searches: [{ hang: true }] });
   const late = await slow.run([...CHECK, '--timeout-ms', '3000', '--json']);
   assert.equal(late.code, 2);
   assert.match(late.json().error, /time limit|more than 3000 ms/);
   assert.deepEqual(slow.left(), []);
 
-  const ws = project(t, { searches: [{ hang: true }] });
+  const search = { hang: true };
+  const ws = await project(t, { searches: [search] });
+  const file = join(ws.outer, 'server.pid');
+  search.command = `sleep 60 > /dev/null 2>&1 & echo $! > '${file}'`;
   const interrupted = ws.run([...CHECK, '--json']);
-  for (let i = 0; i < 400 && !ws.launches().length; i += 1) await sleep(50);
+  const server = () => existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0;
+  for (let i = 0; i < 400 && !server(); i += 1) await sleep(50);
+  const pid = server();
   ws.child.kill('SIGINT');
   const { code, json } = await interrupted;
   assert.equal(code, 2);
   assert.match(json().error, /cancelled/);
-  assert.equal(alive(ws.launches()[0].pid), false);
+  for (let i = 0; i < 100 && alive(pid); i += 1) await sleep(20);
+  assert.equal(alive(pid), false, 'what the search started is gone');
   assert.deepEqual(ws.left(), []);
 });
 
@@ -219,7 +231,7 @@ test('the time limit and an interrupt stop the model and leave nothing behind', 
 
 test('--save-probes keeps the failing probes and never replaces a file', { skip }, async t => {
   const inFolder = { ...MISSING, rel_dest: '', run_cmd: 'node {witness}/missing.mjs', code: "const { total } = await import(process.cwd() + '/src/total.mjs');\ntry { total(); } catch (error) { if (!(error instanceof RangeError)) throw new Error('wrong error'); }\n" };
-  const ws = project(t, { searches: [{ probes: [PASSING, EMPTY, inFolder] }] });
+  const ws = await project(t, { searches: [{ probes: [PASSING, EMPTY, inFolder] }] });
   const dir = join(ws.outer, 'saved/probes');
   const first = await ws.run([...CHECK, '--save-probes', dir, '--json']);
   assert.equal(first.code, 1, first.stderr);
@@ -237,7 +249,7 @@ test('--save-probes keeps the failing probes and never replaces a file', { skip 
 });
 
 test('--save-probes refuses the checkout and a path that is not a writable folder', { skip }, async t => {
-  const ws = project(t, { searches: [{ probes: [EMPTY] }] });
+  const ws = await project(t, { searches: [{ probes: [EMPTY] }] });
   const file = ws.write('file', '');
   for (const [dir, message] of [[join(ws.dir, 'probes'), /inside repository checkout/], [file, /Cannot save probes/], [join(file, 'sub'), /Cannot save probes/]]) {
     const run = await ws.run([...CHECK, '--save-probes', dir]);
@@ -255,7 +267,7 @@ test('a replayed probe cannot start another billed witness check', { skip }, asy
 const nested = spawnSync(process.execPath, ${JSON.stringify([CLI, 'witness', ...CHECK, '--json'])}, { encoding: 'utf8' });
 console.log(nested.stdout);
 process.exitCode = nested.status;`;
-  const ws = project(t, { searches: [{ probes: [{ ...EMPTY, code }] }, { probes: [] }] });
+  const ws = await project(t, { searches: [{ probes: [{ ...EMPTY, code }] }, { probes: [] }] });
   const run = await ws.run([...CHECK, '--json']);
   assert.equal(ws.launches().length, 1);
   const [probe] = run.json().witnesses;
@@ -264,7 +276,7 @@ process.exitCode = nested.status;`;
 });
 
 test('the task is the prompt, the spec, or the prompt followed by the spec', { skip }, async t => {
-  const ws = project(t);
+  const ws = await project(t);
   const spec = ws.write('spec.md', '# Spec\nReturn 0 for an empty list.\n');
   for (const args of [['--prompt', TASK], ['--spec', spec], ['--prompt', TASK, '--spec', '../spec.md']]) {
     assert.equal((await ws.run([...args, '--model', 'other/one'])).code, 0);
@@ -275,7 +287,7 @@ test('the task is the prompt, the spec, or the prompt followed by the spec', { s
 });
 
 test('input that cannot be checked is an error before any model runs', { skip }, async t => {
-  const ws = project(t);
+  const ws = await project(t);
   const model = ['--model', 'other/one'];
   const plain = join(ws.outer, 'plain');
   mkdirSync(plain);
@@ -320,10 +332,10 @@ test('input that cannot be checked is an error before any model runs', { skip },
 // ---------------- Models ----------------
 
 test('the model comes from the flag, then the variable, then the user config, then auto', { skip }, async t => {
-  const ws = project(t);
+  const ws = await project(t);
   const saved = ws.write('home/.config/modulator/config.json', '{ "witness_models": ["saved/one", "saved/two"] }');
-  // Pi's own files name the only provider with a credential.
-  ws.write('home/.pi/agent/models.json', JSON.stringify({ providers: { own: { apiKey: SECRET, models: [{ id: 'mystery' }] } } }));
+  // Pi's own files hold the credentials, and name the provider of `own/mystery` first.
+  ws.writeModels(SECRET);
   const used = async (args, env) => {
     const run = await ws.run(['--prompt', TASK, ...args, '--json'], env);
     assert.equal(run.code, 0, run.stdout);
@@ -354,7 +366,8 @@ test('the model comes from the flag, then the variable, then the user config, th
 });
 
 test('auto takes a model that Pi has, also when only one family is configured', async t => {
-  const ws = project(t);
+  const ws = await project(t);
+  rmSync(join(ws.home, '.pi'), { recursive: true });
   const choose = (env, catalog = null) => chooseStandaloneWitness({ env: { HOME: ws.home, ...env }, loadCatalog: async () => catalog });
   assert.equal((await choose({ ANTHROPIC_API_KEY: SECRET })).model, 'anthropic/claude-sonnet-5-5');
   assert.equal((await choose({ ANTHROPIC_API_KEY: SECRET, MISTRAL_API_KEY: SECRET }, ['mistral/mistral-medium-latest'])).model, 'mistral/mistral-medium-latest');

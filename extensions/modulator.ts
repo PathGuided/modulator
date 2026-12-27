@@ -53,7 +53,7 @@ import {
 	splitThinking,
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
-import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
+import { findWitnesses, replayWitnesses, searchInSession } from "../src/adapters/pi/witness.mjs";
 import { cmdSummary } from "../src/cli/session-summary.mjs";
 import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
@@ -1000,7 +1000,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			v2Mode = settings.mode as V2Mode;
 
-			// What the extra sessions of the reviews take from this one. Read it when a check starts,
+			// What the extra sessions of the checks take from this one. Read it when a check starts,
 			// because the user can change the model.
 			const piHost = () => ({ piAgent, modelRegistry: ctx.modelRegistry, currentModel: ctx.model });
 			const reviewModel = getReviewModel();
@@ -1058,6 +1058,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const found: any = await findWitnesses({
 						...params, model, scratchDir, thinking: pi.getThinkingLevel(), reviewDepth: v2ReviewDepth,
 						task: buildReviewTask(activeSpec, ctx),
+						runSearch: searchInSession(piHost()),
 					});
 					// The probes are outside the checkout. Let the agent read them in full.
 					const readable = v2StoredOutputs.get(sessionId) ?? new Set<string>();

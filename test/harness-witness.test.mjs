@@ -1,19 +1,20 @@
-// `modulator-harness --witness`, with a scripted builder and a stand-in for `pi` as the other models.
+// `modulator-harness --witness`, with a scripted builder and a local model server as the other models.
 // No request leaves this machine. One case: node --test --test-name-pattern="<name>" test/harness-witness.test.mjs
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { captureGitObservation } from '../src/adapters/pi/observations.mjs';
 import { main } from '../src/cli/harness.mjs';
 import { resolveRegisteredModel } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
 import { runSession } from '../src/harness/session.mjs';
+import { startStub } from './model-stub.mjs';
 
-const skip = process.platform === 'win32' && 'the stand-in is a POSIX script';
+const skip = process.platform === 'win32' && 'the probes are POSIX commands';
 
 const TASK = 'Write total(items) in total.mjs. It returns the sum, and 0 for an empty list. A missing list throws a RangeError.';
 const BUGGY = 'export const total = items => items.reduce((a, b) => a + b);\n';
@@ -46,36 +47,36 @@ function setup(t) {
   return { outer, cwd };
 }
 
-/** Put a stand-in for `pi` first on PATH. Each search takes the next of `searches`. */
-function installPi(t, { outer }, searches) {
-  const bin = join(outer, 'bin');
-  const log = join(outer, 'launches.jsonl');
-  mkdirSync(bin);
-  writeFileSync(join(bin, 'pi'), `#!/usr/bin/env node
-const fs = require('node:fs');
-const path = require('node:path');
-const args = process.argv.slice(2);
-const prompt = fs.readFileSync(0, 'utf8');
-const log = ${JSON.stringify(log)};
-const count = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\\n').length : 0;
-fs.appendFileSync(log, JSON.stringify({
-  prompt, model: args[args.indexOf('--model') + 1], thinking: args[args.indexOf('--thinking') + 1],
-  source: fs.readFileSync('total.mjs', 'utf8'),
-}) + '\\n');
-const search = ${JSON.stringify(searches)}[count];
-const dir = JSON.parse(/Save it in ("[^"]+")/.exec(prompt)[1]);
-const witnesses = (search.probes ?? []).map(({ code, ...probe }) => {
-  fs.writeFileSync(path.join(dir, probe.file), code);
-  return probe;
-});
-console.log(JSON.stringify({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop',
-  usage: { input: 10, output: 5, cost: { total: search.spend ?? 0.02 } },
-  content: [{ type: 'text', text: search.reply ?? JSON.stringify({ witnesses }) }] } }));
-process.exitCode = search.exit ?? 0;
-if (search.hang) setTimeout(() => {}, 30_000);
-`, { mode: 0o755 });
-  setEnv(t, 'PATH', bin + delimiter + process.env.PATH);
-  return () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
+// The providers and models of the local server.
+const PROVIDERS = {
+  a: ['one'], b: ['two'], other: ['extra'], env: ['model'], flag: ['model'], mock: ['workhorse'],
+};
+
+/** Name a local server in Pi's `models.json`. Each search takes the next of `searches`. Returns what each was given. */
+async function installModels(t, { outer }, searches) {
+  const launches = [];
+  const stub = await startStub(request => {
+    if (!request.results.length) {
+      const cwd = /<cwd>\n(.*)\n<\/cwd>/.exec(request.system)[1];
+      launches.push({ prompt: request.prompt, model: request.model, thinking: request.thinking, source: readFileSync(join(cwd, 'total.mjs'), 'utf8') });
+    }
+    const search = searches[launches.length - 1];
+    // A first turn that is paid for, before the reply below.
+    if (search.command && !request.results.length) return { tool: 'bash', args: { command: search.command }, tokens: 20 };
+    if (search.hang) return { hang: true };
+    if (search.fail) return { error: search.fail };
+    const dir = JSON.parse(/Save it in ("[^"]+")/.exec(request.prompt)[1]);
+    const witnesses = (search.probes ?? []).map(({ code, ...probe }) => {
+      writeFileSync(join(dir, probe.file), code);
+      return probe;
+    });
+    return { text: search.reply ?? JSON.stringify({ witnesses }), tokens: (search.spend ?? 0.02) * 1000 };
+  });
+  t.after(() => stub.close());
+  const agentDir = join(outer, 'agent');
+  stub.writeModels(agentDir, PROVIDERS);
+  setEnv(t, 'PI_CODING_AGENT_DIR', agentDir);
+  return () => launches;
 }
 
 function setEnv(t, name, value) {
@@ -116,7 +117,7 @@ const cents = usd => Math.round(usd * 100);
 
 /** Run a build against the searches of the stand-in. */
 async function build(t, { steps, searches = [], models = ['other/extra'], replacesReview = true, repo = setup(t), ...extra }) {
-  const launches = installPi(t, repo, searches);
+  const launches = await installModels(t, repo, searches);
   const script = scripted(steps);
   const spend = { usd: 0, limit: 1 };
   const warnings = [];
@@ -261,7 +262,7 @@ test('a second model checks the repaired change without seeing the first probes'
 });
 
 for (const [name, search, reason, env] of [
-  ['exits with an error', { exit: 1 }, /Pi exited \(1\)/],
+  ['fails after a paid turn', { command: 'true', fail: 'no access' }, /could not run the search: .*no access/],
   ['gives no list', { reply: 'All good.' }, /no list of witnesses/],
   ['does not end', { hang: true }, /took more than 3000 ms/, '3000'],
 ]) {
@@ -322,14 +323,9 @@ test('a failing replay is not sent when no turn is left to act on it', { skip },
 
 test('a cancelled search cancels the run', { skip }, async t => {
   const cancel = new AbortController();
-  const repo = setup(t);
-  const timer = setInterval(() => {
-    if (existsSync(join(repo.outer, 'launches.jsonl'))) cancel.abort(new Error('cancelled'));
-  }, 20);
-  t.after(() => clearInterval(timer));
-  const { result } = await build(t, {
-    repo, searches: [{ hang: true }], steps: [write(BUGGY), text('Done.')], signal: cancel.signal,
-  });
+  // The search reaches the server, and is cancelled while it waits for the reply.
+  const search = { get hang() { setImmediate(() => cancel.abort(new Error('cancelled'))); return true; } };
+  const { result } = await build(t, { searches: [search], steps: [write(BUGGY), text('Done.')], signal: cancel.signal });
   assert.equal(result.outcome, 'cancelled');
 });
 
@@ -430,7 +426,7 @@ async function runCli(t, { outer, cwd }, argv, { builder = scripted([]), opened 
 
 test('the CLI runs the check, counts its cost and reports it', { skip }, async t => {
   const repo = setup(t);
-  installPi(t, repo, [{ probes: [EMPTY] }, {}]);
+  await installModels(t, repo, [{ probes: [EMPTY] }, {}]);
   const opened = [];
   const builder = scripted([write(BUGGY), text('Done.'), write(FIXED), text('Fixed.')]);
   const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'a/one:max, mock/workhorse'], { builder, opened });
@@ -445,7 +441,7 @@ test('the CLI runs the check, counts its cost and reports it', { skip }, async t
 
 test('the CLI scopes an earlier failure to the check before a second repair', { skip }, async t => {
   const repo = setup(t);
-  installPi(t, repo, [{ probes: [EMPTY] }, { probes: [MISSING] }]);
+  await installModels(t, repo, [{ probes: [EMPTY] }, { probes: [MISSING] }]);
   let before;
   const builder = scripted([
     write(BUGGY), text('Done.'),
@@ -469,7 +465,7 @@ test('the CLI scopes an earlier failure to the check before a second repair', { 
 
 test('self is the build model with its thinking level, needs no second model and gives no warning', { skip }, async t => {
   const repo = setup(t);
-  installPi(t, repo, [{}, {}, {}]);
+  await installModels(t, repo, [{}, {}, {}]);
   const run = async (witness, model = 'mock/workhorse:low') => {
     const opened = [];
     const builder = scripted([write(FIXED_ALL), text('Done.')]);
@@ -488,7 +484,7 @@ test('self is the build model with its thinking level, needs no second model and
 
 test('the option comes before MODULATOR_WITNESS, and --review-model keeps the review', { skip }, async t => {
   const repo = setup(t);
-  installPi(t, repo, [{}]);
+  await installModels(t, repo, [{}]);
   setEnv(t, 'MODULATOR_WITNESS', 'env/model');
   const builder = scripted([write(FIXED_ALL), text('Done.'), text(PASS)]);
   const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'flag/model', '--review-model', 'mock/reviewer'], { builder });
@@ -500,7 +496,7 @@ test('the option comes before MODULATOR_WITNESS, and --review-model keeps the re
 
 test('MODULATOR_WITNESS turns the check on', { skip }, async t => {
   const repo = setup(t);
-  installPi(t, repo, [{}]);
+  await installModels(t, repo, [{}]);
   setEnv(t, 'MODULATOR_WITNESS', 'env/model');
   const { result } = await runCli(t, repo, ['build', 'SPEC'], { builder: scripted([write(FIXED_ALL), text('Done.')]) });
   assert.deepEqual(result.witness.models, ['env/model']);
