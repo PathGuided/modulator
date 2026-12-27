@@ -479,6 +479,7 @@ export function createPiHookController({
   fileRules = [], // Active rules with `files_edited`.
   stackRoles = null, // Roles that need stack digests. Null means every role.
   initialSeq = 0,
+  baselineTree = null, // The Git tree at the start of a build that began with uncommitted changes.
   getActiveTools = null, // Names of the tools the model can call now. Omit when unknown.
   reviewBrief = null, // Describes the change for a review the user starts. Omit for other reviews.
   onEvent = null,
@@ -1899,7 +1900,7 @@ export function createPiHookController({
     const { git } = observations;
     // Without a complete diff the review is already reported as undetermined.
     if (role === 'build' && buildStart && git && (git.dirty === false || git.diff_sha256)) {
-      reviewScope = captureReviewScope(sessionCwd, buildStart, git);
+      reviewScope = captureReviewScope(sessionCwd, buildStart, git, baselineTree);
       if (reviewScope) {
         if (buildStart.interrupted && !reviewScope.problem) {
           reviewScope.problem = 'HEAD moved while another role was active';

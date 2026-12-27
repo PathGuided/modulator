@@ -426,7 +426,7 @@ function hermes({ env, home }) {
   const link = join(config, 'plugins', 'modulator');
   if (!lstatSync(link, { throwIfNoEntry: false })) return { setups: [] };
   const found = setup(link, {
-    targets: [join(link, 'bridge.mjs')], kind: 'plugin',
+    targets: [join(link, 'plugin.yaml')], kind: 'plugin',
     reinstall: `Run: ln -sfn "${installed('hermes')}" "${link}"`,
   });
   const enabled = hermesEnabled(readText(join(config, 'config.yaml')));
