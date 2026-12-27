@@ -47,6 +47,8 @@ function rankCompilerDiagnostics(lines, diagIndices) {
     const line = lines[idx];
     const m = line.match(RE_STRUCTURED_DIAG);
     if (!m) continue;
+    // A log timestamp such as "2026-01-01 10:00:12: error: ..." also has two colons.
+    if (m[4] && /(?:^|\s|\dT)\d{1,2}$/.test(m[1])) continue;
     const file = m[1].replace(/\\/g, '/');
     const code = (m[6] ?? m[7] ?? 'ERROR').toUpperCase();
     const message = m[8];
@@ -55,8 +57,10 @@ function rankCompilerDiagnostics(lines, diagIndices) {
       refs.push(normalizePosixPath(file, rm[1]));
     }
     const symMatch = message.match(RE_QUOTED_SYM);
-    const sym = symMatch ? symMatch[1] : message.replace(/['"`][^'"`]*['"`]/g, '?').slice(0, 40);
-    parsed.push({ idx, file, code, message, refs, sym, cascadeKey: `${code}::${sym}` });
+    // Without a symbol, keep the full message and module paths in the grouping key.
+    const sym = symMatch?.[1] ?? message.slice(0, 40);
+    const cascadeKey = symMatch ? `${code}::${sym}` : JSON.stringify([code, message, refs]);
+    parsed.push({ idx, file, code, refs, sym, cascadeKey });
   }
   if (parsed.length < 4) return null;
 
@@ -237,7 +241,6 @@ export function compactOutput(payload = {}, params = {}) {
   const header = `[compacted: ${originalLines} lines / ${originalBytes} bytes${status}${isError ? '; is_error=true' : ''}]`;
   const marker = Buffer.byteLength(header) <= maxBytes ? header : '';
   const kept = new Map();
-  const keptOrder = [];
   const cascadeNotes = new Map();
   let bytesLeft = maxBytes - Buffer.byteLength(marker);
   let linesLeft = maxLines - (marker ? 1 : 0);
@@ -255,7 +258,6 @@ export function compactOutput(payload = {}, params = {}) {
     if (!bounded && line) return false;
     const bytes = Buffer.byteLength(bounded);
     kept.set(index, prefix + bounded);
-    keptOrder.push(index);
     linesLeft--;
     bytesLeft -= overhead + bytes;
     // Count source bytes only, excluding labels and the truncation marker.
@@ -284,45 +286,44 @@ export function compactOutput(payload = {}, params = {}) {
     if (RE_ERROR_LINE.test(lines[i])) diagnostics.push(i);
   }
   const rankedCompiler = rankCompilerDiagnostics(lines, diagnostics);
+  let summary = -1;
   if (rankedCompiler) {
-    // Emit root-first fault order so upstream syntax/contract errors always precede cascades.
-    const summaryIndices = [];
-    for (let i = 0; i < originalLines; i++) {
-      if (!rankedCompiler.parsedIndices.has(i) && /^Found \d+ errors?\b|^error: aborting due to \d+ previous error/i.test(lines[i])) {
-        summaryIndices.push(i);
-      }
-    }
-    const reservedSummary = summaryIndices.length > 0 ? 1 : 0;
+    // Charge the summary against both limits now and render it last.
+    summary = lines.findLastIndex((line, idx) =>
+      !rankedCompiler.parsedIndices.has(idx) && /^Found \d+ errors?\b|^error: aborting due to \d+ previous error/i.test(line));
+    if (summary >= 0 && Buffer.byteLength(lines[summary]) + 1 <= bytesLeft) keep(summary, false);
     for (const item of rankedCompiler.ordered) {
-      if (linesLeft <= reservedSummary || bytesLeft <= 0) break;
-      const added = keep(item.idx, true);
-      if (added && item.cascadeNote && linesLeft > reservedSummary) keepCascadeNote(item.idx, item.cascadeNote);
+      if (linesLeft <= 0 || bytesLeft <= 0) break;
+      if (keep(item.idx, true)) keepCascadeNote(item.idx, item.cascadeNote);
     }
-    if (summaryIndices.length > 0) keep(summaryIndices[summaryIndices.length - 1], false);
-    const otherDiags = diagnostics.filter((idx) => !rankedCompiler.parsedIndices.has(idx));
-    for (let lo = 0, hi = otherDiags.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
-      keep(otherDiags[lo], true);
-      if (hi !== lo) keep(otherDiags[hi], true);
-    }
-  } else {
-    for (let lo = 0, hi = diagnostics.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
-      keep(diagnostics[lo], true);
-      if (hi !== lo) keep(diagnostics[hi], true);
-    }
-    const window = Math.min(originalLines, Math.max(headLines, tailLines));
-    for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
-      if (i < headLines) keep(i, false);
-      if (i < tailLines) keep(originalLines - 1 - i, false);
-    }
+  }
+  const parsed = rankedCompiler?.parsedIndices;
+  const remaining = parsed ? diagnostics.filter(idx => !parsed.has(idx)) : diagnostics;
+  for (let lo = 0, hi = remaining.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
+    keep(remaining[lo], true);
+    if (hi !== lo) keep(remaining[hi], true);
+  }
+  const window = Math.min(originalLines, Math.max(headLines, tailLines));
+  for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {
+    const tail = originalLines - 1 - i;
+    if (i < headLines && !parsed?.has(i)) keep(i, false);
+    if (i < tailLines && !parsed?.has(tail)) keep(tail, false);
   }
 
   const sections = [];
   if (marker) sections.push(marker);
-  const orderedKeys = rankedCompiler ? keptOrder : [...kept.keys()].sort((a, b) => a - b);
+  // Stable sorting keeps ranked diagnostics first and restores source order for context.
+  const orderedKeys = [...kept.keys()].sort((a, b) => {
+    if (parsed?.has(a)) return parsed.has(b) ? 0 : -1;
+    if (parsed?.has(b)) return 1;
+    return a - b;
+  });
   for (const idx of orderedKeys) {
+    if (idx === summary) continue;
     sections.push(kept.get(idx));
     if (cascadeNotes.has(idx)) sections.push(cascadeNotes.get(idx));
   }
+  if (kept.has(summary)) sections.push(kept.get(summary));
   const outText = sections.join('\n');
   const outputLines = splitLines(outText).length;
   const outputBytes = Buffer.byteLength(outText, 'utf8');
