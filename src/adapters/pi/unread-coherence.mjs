@@ -6,6 +6,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { countBraceDelta } from './fisheye-read.mjs';
+import { closingIndex, indexLangDecls, langTokens } from '../lang-decls.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
@@ -312,25 +313,160 @@ function scanUnreadPeers(relPath, nextContent, readMask, stateProps, sharedToken
   return peers.slice(0, 5);
 }
 
+// Go is held to a stricter rule than the text scan above: a peer is a method on the same
+// receiver type that shares a field which the edit or the peer writes.
+const GO_RECEIVER = /^func\s*\(\s*(?:([\p{L}_][\p{L}\p{N}_]*)\s+)?\*?\s*([\p{L}_][\p{L}\p{N}_]*)/u;
+const GO_FIELD_LINE = /^\s*([\p{L}_][\p{L}\p{N}_]*(?:\s*,\s*[\p{L}_][\p{L}\p{N}_]*)*)[ \t]+(?!\/\/)[^\s=]/u;
+// Calls on a field that change it.
+const GO_MUTATORS = new Set(('push insert remove clear extend put add set pop drain take replace ' +
+  'Push Insert Remove Clear Put Add Set Pop Delete Store Swap CompareAndSwap LoadOrStore LoadAndDelete').split(' '));
+
+function scanGoState(prevContent, nextContent, readMask) {
+  const prev = splitLines(prevContent);
+  const lines = splitLines(nextContent);
+  // Changed lines are those the edit added or rewrote, not ones that only moved within its span.
+  let head = 0;
+  while (head < prev.length && head < lines.length && prev[head] === lines[head]) head += 1;
+  let tail = 0;
+  while (tail < prev.length - head && tail < lines.length - head && prev.at(-1 - tail) === lines.at(-1 - tail)) tail += 1;
+  const old = new Map();
+  for (const line of prev.slice(head, prev.length - tail)) old.set(line.trim(), (old.get(line.trim()) ?? 0) + 1);
+  const changed = new Set();
+  for (let i = head; i < lines.length - tail; i += 1) {
+    const left = old.get(lines[i].trim());
+    if (left) old.set(lines[i].trim(), left - 1);
+    else changed.add(i + 1);
+  }
+
+  const allTokens = langTokens('.go', lines);
+  const methods = [];
+  const fieldDecls = new Map(); // `Type.field` -> { line, time }
+  for (const decl of indexLangDecls('.go', lines, allTokens)) {
+    const receiver = GO_RECEIVER.exec(decl.sig);
+    if (receiver) {
+      methods.push({ ...decl, receiver: receiver[1], type: receiver[2], key: `${receiver[2]}.${decl.name}` });
+    } else if (/\bstruct\b/.test(decl.sig)) {
+      for (let line = decl.startLine + 1; line < decl.endLine; line += 1) {
+        const field = GO_FIELD_LINE.exec(lines[line - 1]);
+        const time = /\btime\.Time\b/.test(lines[line - 1]);
+        for (const name of field?.[1].split(',') ?? []) fieldDecls.set(`${decl.name}.${name.trim()}`, { line, time });
+      }
+    }
+  }
+  const methodKeys = new Set(methods.map((method) => method.key));
+  const first = [];
+  const past = [];
+  allTokens.forEach(({ line }, i) => {
+    first[line] ??= i;
+    past[line] = i + 1;
+  });
+  // Each `receiver.field` in one method, and whether the code around it writes it.
+  const usesOf = (method) => {
+    const { receiver, type } = method;
+    const tokens = allTokens.slice(first[method.startLine], past[method.endLine]);
+    const at = (i) => tokens[i]?.t ?? '';
+    const uses = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (at(i) !== receiver || at(i - 1) === '.' || at(i + 1) !== '.') continue;
+      const field = at(i + 2);
+      const key = `${type}.${field}`;
+      // Not a field: a type assertion, a call or a method value such as `r.handle`.
+      if (!/^[\p{L}_]/u.test(field) || at(i + 3) === '(' || methodKeys.has(key)) continue;
+      // Step over `[k]`, `.g` and further assignment targets (`r.a, err =`) to what acts on the field.
+      let k = i + 3;
+      let listed = false;
+      for (;;) {
+        if (at(k) === '[') k = closingIndex(tokens, k, '[', ']') + 1;
+        else if (at(k) === '.' && at(k + 2) !== '(') k += 2;
+        else if (at(k) === ',') {
+          k += at(k + 1) === '*' ? 3 : 2;
+          listed = true;
+        } else break;
+      }
+      const called = !listed && at(k) === '.' ? at(k + 1) : '';
+      const operator = at(k) + at(k + 1);
+      const write =
+        (at(i - 1) === '(' && /^(?:delete|clear)$/.test(at(i - 2))) ||
+        // The address is handed out, unless only to be compared.
+        (at(i - 1) === '&' && /^(?:[(,=:{[]|return)$/.test(at(i - 2)) && !/^[!=]=$/.test(at(k))) ||
+        (called
+          // `time.Time.Add` returns a new value.
+          ? GO_MUTATORS.has(called) && !(called === 'Add' && fieldDecls.get(key)?.time)
+          : at(k) === '=' || /^(?:(?:[-+*/%&|^]|<<|>>)=|\+\+|--)$/.test(operator) || operator + at(k + 2) === '&^=');
+      uses.push({ field, key, line: tokens[i + 2].line, write });
+      i += 2;
+    }
+    return uses;
+  };
+
+  const edited = new Map(); // `Type.field` -> { write, name }
+  const editedMethods = new Set();
+  for (const method of methods) {
+    if (![...changed].some((line) => line >= method.startLine && line <= method.endLine)) continue;
+    editedMethods.add(method);
+    for (const use of usesOf(method)) {
+      if (!changed.has(use.line)) continue;
+      edited.set(use.key, { write: use.write || edited.get(use.key)?.write, name: `${method.receiver}.${use.field}` });
+    }
+  }
+  // Outside methods only a changed field declaration counts.
+  for (const [key, { line }] of fieldDecls) if (changed.has(line) && !edited.has(key)) edited.set(key, {});
+
+  const peers = [];
+  for (const method of methods) {
+    if (editedMethods.has(method) || readMask[method.startLine]) continue;
+    const uses = usesOf(method).filter((use) => edited.has(use.key));
+    const written = new Set(uses.filter((use) => use.write).map((use) => use.field));
+    // Two readers of a field that nothing here writes are not coupled.
+    const coupled = uses.filter((use) => written.has(use.field) || edited.get(use.key).write);
+    if (!coupled.some((use) => !readMask[use.line])) continue;
+    const shared = [...new Set(coupled.map((use) => use.field))];
+    const label = (field) => `${method.receiver}.${field}`;
+    peers.push({
+      lineNo: method.startLine,
+      sig: method.sig.replace(/\($/, '(…)'),
+      detail: [['mutates', shared.filter((f) => written.has(f))], ['reads', shared.filter((f) => !written.has(f))]]
+        .filter(([, fields]) => fields.length)
+        .map(([verb, fields]) => `${verb}: ${fields.slice(0, 4).map(label).join(', ')}`)
+        .join(' | '),
+      writes: written.size > 0,
+      count: shared.length,
+      touched: shared.map((field) => edited.get(`${method.type}.${field}`).name ?? label(field)),
+    });
+  }
+  peers.sort((a, b) => b.writes - a.writes || b.count - a.count || a.lineNo - b.lineNo);
+  const top = peers.slice(0, 5);
+  return { touched: [...new Set(top.flatMap((peer) => peer.touched))], peers: top };
+}
+
 export function buildUnreadCoherenceNote(relPath, prevContent, nextContent, readDirectory) {
   if (!relPath || isTestFilePath(relPath) || typeof prevContent !== 'string' || typeof nextContent !== 'string') {
     return null;
   }
+  const ext = extname(relPath).toLowerCase();
+  // Only these have a scan: Go below, and a text scan that would take any other language for JavaScript.
+  if (!/^\.(?:go|ex|py|[cm]?[jt]s|[jt]sx|vue|svelte)$/.test(ext)) return null;
   const totalLines = splitLines(nextContent).length;
   if (totalLines < MIN_UNREAD_LINES) return null;
 
   const cov = computeUnreadCoverage(totalLines, readDirectory.get(relPath) ?? []);
   if (cov.unreadRatio < MIN_UNREAD_RATIO) return null;
 
-  const { stateProps, sharedTokens } = extractModifiedTokens(relPath, prevContent, nextContent);
-  if (stateProps.length === 0 && sharedTokens.length === 0) return null;
-
-  const peers = scanUnreadPeers(relPath, nextContent, cov.readMask, stateProps, sharedTokens);
+  let touched;
+  let peers;
+  if (ext === '.go') {
+    ({ touched, peers } = scanGoState(prevContent, nextContent, cov.readMask));
+  } else {
+    const { stateProps, sharedTokens } = extractModifiedTokens(relPath, prevContent, nextContent);
+    if (stateProps.length === 0 && sharedTokens.length === 0) return null;
+    peers = scanUnreadPeers(relPath, nextContent, cov.readMask, stateProps, sharedTokens);
+    touched = stateProps.length ? stateProps : sharedTokens;
+  }
   if (peers.length === 0) return null;
 
   const pct = Math.round(cov.unreadRatio * 100);
   const rangeTxt = cov.unreadRanges.slice(0, 4).map(([a, b]) => `${a}-${b}`).join(', ');
-  const touchedTxt = (stateProps.length ? stateProps : sharedTokens).slice(0, 3).join(', ');
+  const touchedTxt = touched.slice(0, 3).join(', ');
   const bullets = peers.map((p) => `  - L${p.lineNo}: ${p.sig} — ${p.detail}`);
   const jumpOffset = Math.max(1, peers[0].lineNo - 3);
 
