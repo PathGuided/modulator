@@ -1,6 +1,8 @@
 {
   "planHash": "ae63026314137844d99687f8d01470211c9900985db3a9d8592f9a1ef3a79960",
   "date": "2026-12-26",
+  "newUsd": 2.7304,
+  "unknownCharges": 6,
   "scores": [
     {
       "model": "openrouter-tencent/tencent/hy4.1-flash",

@@ -20,7 +20,7 @@
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
 | **Total logged trials** | **315** | 28 offline · 156 decision · 103 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$47.17** | Recorded charges including historical scorecards, net of retained calls. Excludes 9 reported unknown charges and histories without cost data. |
+| **Recorded trial spend** | **$47.44** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (63)
 
