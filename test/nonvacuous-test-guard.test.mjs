@@ -11,6 +11,19 @@ test('buildNonVacuousTestNote flags masked test exit codes and allows pipefail o
   assert.equal(analyzeTestCommandMasking('mix test; echo done').masked, true);
   assert.equal(analyzeTestCommandMasking('set -o pipefail && node --test | tail -n 10').masked, false);
   assert.equal(analyzeTestCommandMasking('node --test test/app.test.mjs').masked, false);
+  assert.equal(analyzeTestCommandMasking('cd packages/api; node --test test/app.test.mjs').masked, false);
+  assert.equal(
+    analyzeTestCommandMasking("node --test test/app.test.mjs && node --input-type=module <<'EOF'\nconst x = 1; console.log(x);\nEOF").masked,
+    false,
+  );
+  assert.equal(
+    analyzeTestCommandMasking('node --test test/app.test.mjs && for f in src/*.mjs; do node --check "$f" || exit 1; done').masked,
+    false,
+  );
+  assert.equal(
+    analyzeTestCommandMasking("python3 - <<'PY'\nprint('node --test; ok')\nPY").isTestCommand,
+    false,
+  );
 
   const maskedHit = buildNonVacuousTestNote('node --test 2>&1 | head -n 5', 'TAP version 13\n');
   assert.ok(maskedHit);

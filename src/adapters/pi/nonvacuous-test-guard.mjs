@@ -13,21 +13,63 @@ const RE_VACUOUS_ZERO_OUTPUT =
 const RE_NONZERO_EXECUTED =
   /(?:ℹ|#)\s*tests\s+[1-9]\d*\b|\b[1-9]\d*\s+tests?,\s*\d+\s+failures?\b|\b[1-9]\d*\s+passed\b|\brunning [1-9]\d* tests?\b|^[ \t]*(?:✔|✖|ok \d+|not ok \d+|PASS\b|FAIL\b)/m;
 
+function stripShellHeredocsAndQuotes(command) {
+  const lines = String(command ?? '').split(/\r?\n/);
+  const kept = [];
+  let heredocEnd = null;
+
+  for (const line of lines) {
+    if (heredocEnd !== null) {
+      if (line.replace(/^\t+/, '').trim() === heredocEnd) {
+        heredocEnd = null;
+      }
+      continue;
+    }
+    const hd = /<<-?\s*['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?/.exec(line);
+    if (hd) {
+      heredocEnd = hd[1];
+    }
+    kept.push(line);
+  }
+
+  return kept
+    .join('\n')
+    .replace(/'[^']*'/g, "''")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""');
+}
+
 export function analyzeTestCommandMasking(command) {
   const cmd = String(command ?? '').trim();
-  if (!cmd || !RE_TEST_COMMAND.test(cmd)) {
+  if (!cmd) {
     return { isTestCommand: false, masked: false, reason: null };
   }
-  const hasPipefail = /\bset\s+-o\s+pipefail\b/.test(cmd);
-  const stripped = cmd.replace(/^set\s+-o\s+pipefail\s*&&\s*/, '');
+  const shellOnly = stripShellHeredocsAndQuotes(cmd);
+  const testMatches = [...shellOnly.matchAll(new RegExp(RE_TEST_COMMAND.source, 'g'))];
+  if (testMatches.length === 0) {
+    return { isTestCommand: false, masked: false, reason: null };
+  }
+
+  const hasPipefail = /\bset\s+-o\s+pipefail\b/.test(shellOnly);
+  const stripped = shellOnly.replace(/^set\s+-o\s+pipefail\s*&&\s*/, '');
+  const lastTestMatch = testMatches[testMatches.length - 1];
+  const fromFirstTest = shellOnly.slice(testMatches[0].index);
+  const fromLastTest = shellOnly.slice(lastTestMatch.index);
 
   if (/\|\|\s*(?:true|:)\s*$/.test(stripped)) {
     return { isTestCommand: true, masked: true, reason: 'trailing `|| true`' };
   }
-  if (/;\s*[^#\s]/.test(stripped)) {
+
+  // Strip shell compound-statement syntax (`for ...; do ...; done`, `if ...; then ...; fi`, `while ...; do`)
+  // before checking whether a trailing `; <cmd>` overwrites the test runner's exit status `$?`.
+  const afterTestNoLoops = fromLastTest
+    .replace(/\b(?:for|while|until)\b[^;\n]*;\s*do\b/g, ' ')
+    .replace(/\bif\b[^;\n]*;\s*then\b/g, ' ')
+    .replace(/;\s*(?:do|then|done|fi|else|elif)\b/g, ' ');
+  if (/;\s*[^#\s]/.test(afterTestNoLoops)) {
     return { isTestCommand: true, masked: true, reason: 'trailing `; <command>` overwriting `$?`' };
   }
-  if (!hasPipefail && /\|\s*(?:head|tail|grep|egrep|fgrep|cat|awk|sed|wc)\b/.test(stripped)) {
+
+  if (!hasPipefail && /\|\s*(?:head|tail|grep|egrep|fgrep|cat|awk|sed|wc)\b/.test(fromFirstTest)) {
     return { isTestCommand: true, masked: true, reason: 'downstream pipe filter swallowing runner exit status' };
   }
   return { isTestCommand: true, masked: false, reason: null };

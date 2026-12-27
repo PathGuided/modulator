@@ -1354,6 +1354,10 @@ describe('Stack Elixir Detectors', () => {
       makeFinish({ observations: { git: { diff_sha256: SHA_A }, test_runs } }));
     const pass = { command: 'mix test', revision_sha256: SHA_A, passed: true };
     assert.deepEqual(check(pass), { matched: true });
+    assert.deepEqual(
+      check({ ...pass, command: 'HEX_HOME=/tmp/hex MIX_HOME=/tmp/mix MIX_ENV=test mix test --no-deps-check test/a_test.exs' }),
+      { matched: true },
+    );
     for (const command of ['mix test || true', 'mix compile; echo done', 'mix test.watch']) {
       assert.deepEqual(check({ ...pass, command }), { matched: false }, command);
     }
