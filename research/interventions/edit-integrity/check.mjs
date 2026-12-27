@@ -39,3 +39,31 @@ files.set(rate, narrow.files.get(rate));
 assert.equal(await edit(files, last.call, 'retry', () => files.set(rate, newer)), 'changed');
 assert.equal(files.get(rate), newer);
 console.log('Stock passed 1/2 calibration histories. Five wrong-write mutants rejected. Intervening change preserved.');
+
+// Independent follow-up on a public case. Check that the unexpected change
+// was present in Pi's diff and compare the two fixed character classes.
+const { task } = await import('./cases.mjs');
+const { loadHostPi } = await import('../../../src/adapters/pi/host-pi.mjs');
+const { piAgent } = await loadHostPi();
+const parser = task('path-regex');
+const { call } = parser.calls.at(-1);
+const probe = piAgent.createEditTool(process.cwd(), { operations: {
+  access() {},
+  readFile() { return parser.files.get(call.path); },
+  writeFile() {},
+} });
+const { content, details } = await probe.execute('regex', call);
+assert.match(content[0].text, /^Successfully replaced 2 block/);
+assert(details.diff.split('\n').some(s => s.startsWith('-') && s.includes('[—–:(,-]')));
+assert(details.diff.split('\n').some(s => s.startsWith('+') && s.includes('[--:(,-]')));
+assert.deepEqual(['—', '4'].map(c => /[—–:(,-]/.test(c)), [true, false]);
+assert.deepEqual(['—', '4'].map(c => /[--:(,-]/.test(c)), [false, true]);
+
+// Out-of-scope challenge. A correct fuzzy edit can be refused when the tool
+// accepts a spelling outside the guard's restricted set of aliases.
+const drift = history({ 'keys.mjs': 'const code = "Ａ1";' }, [
+  ['keys.mjs', [['Ａ1', 'B2', 'A1']]],
+]);
+assert.equal((await replay(drift, 'stock')).mark, 'P');
+assert.equal((await replay(drift, 'retry')).outcome, 'refused');
+console.log('The stock diff exposes a changed delimiter. A fullwidth letter costs one valid edit outside the screen.');
