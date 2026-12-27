@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { handleHook } from '../src/adapters/claude-code/hook.mjs';
 import { readClaudeCall, readClaudeResult } from '../src/adapters/claude-code/observations.mjs';
 import { HOOK_PATH, readCursorPayload, writeCursorHooks } from '../src/adapters/cursor/index.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
@@ -151,6 +152,35 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
     const session = createSession(t, { env: { CURSOR_MODULATOR_ROLE: 'chat' } });
     await session.edit('src/app.ts', BAD);
     assert.deepEqual(await session.stop(), {});
+  });
+
+  it('turns the checks on with the build command, for the edits after it', async (t) => {
+    const session = createSession(t, { args: ['chat'] });
+    await session.hook('sessionStart');
+    await session.edit('src/app.ts', BAD);
+    await session.hook('beforeSubmitPrompt', { prompt: '/modulator-build spec.md' });
+    assert.deepEqual(await session.stop(), {});
+    await session.edit('src/app.ts', GOOD.replace('1', '2'));
+    assert.match((await session.stop()).followup_message, /typecheck/);
+  });
+
+  it('acts once when the plugin and a hooks.json both run it', async (t) => {
+    const env = {};
+    const session = createSession(t, { env });
+    writeCursorHooks(join(session.cwd, '.cursor/hooks.json'));
+    assert.match((await session.hook('sessionStart')).additional_context, /typecheck/);
+    env.CURSOR_PLUGIN_ROOT = '/plugin';
+    assert.deepEqual(await session.hook('sessionStart', { conversation_id: 'conversation-2' }), {});
+    rmSync(join(session.cwd, '.cursor'), { recursive: true });
+    assert.match((await session.hook('sessionStart', { conversation_id: 'conversation-3' })).additional_context, /typecheck/);
+  });
+
+  it('leaves Cursor to its own adapter when Cursor runs the hooks for Claude Code', async (t) => {
+    const { cwd, stateDir } = createSession(t);
+    const env = { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CLAUDE_PROJECT_DIR: cwd };
+    const event = { hook_event_name: 'SessionStart', session_id: 's', cwd };
+    assert.deepEqual(await handleHook({ ...event, cursor_version: '2026.12.23' }, env), {});
+    assert.ok((await handleHook(event, env)).hookSpecificOutput);
   });
 
   it('refuses calls while a setting is wrong, and says why', async (t) => {

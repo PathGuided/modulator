@@ -4,15 +4,17 @@
 // The first argument is the role for sessions that set none: Cursor often starts without your shell variables.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
+import { homedir } from 'node:os';
 import { handleHook } from '../claude-code/hook.mjs';
-import { CURSOR_HOST, readCursorPayload, toCursorOutput } from './index.mjs';
+import { CURSOR_HOST, hasOwnHooks, readCursorPayload, toCursorOutput } from './index.mjs';
 
 let output = {};
 try {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  const event = readCursorPayload(payload);
+  const isSecondCopy = process.env.CURSOR_PLUGIN_ROOT && hasOwnHooks([process.env.CURSOR_PROJECT_DIR ?? '', homedir()]);
+  const event = isSecondCopy ? null : readCursorPayload(payload);
   const env = { MODULATOR_ROLE: process.argv[2], ...process.env };
   if (event) output = toCursorOutput(payload.hook_event_name, await handleHook(event, env, CURSOR_HOST));
 } catch (error) {

@@ -2,7 +2,7 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkStoreFile, isPathInsideDir, writeFileAtomic } from '../../packs/local-files.mjs';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
@@ -40,6 +40,21 @@ export const buildCursorAdapterCapabilities = (options = {}) =>
 /** The hook program of this checkout. */
 export const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
 const isOwn = ({ command } = {}) => /[\\/]adapters[\\/]cursor[\\/]hook\.mjs['"]/.test(command ?? '');
+
+/**
+ * Whether a `hooks.json` of the project or the user already runs this adapter. The plugin then does nothing.
+ * Both can be there on purpose: the Cursor CLI runs the `stop` and prompt hooks only from those files.
+ */
+export function hasOwnHooks(folders) {
+  return folders.some((folder) => {
+    try {
+      const { hooks } = JSON.parse(readFileSync(join(folder, '.cursor', 'hooks.json'), 'utf8'));
+      return Object.values(hooks).flat().some(isOwn);
+    } catch {
+      return false;
+    }
+  });
+}
 
 /** The `hooks` of a Cursor `hooks.json` or plugin. `program` is the quoted path of the hook program. */
 export function buildCursorHooks(program) {
