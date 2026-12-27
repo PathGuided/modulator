@@ -475,7 +475,9 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
     for (const id of workhorseHabitRuleIds) {
       const rule = byId.get(id);
       assert.ok(rule, `Missing expected workhorse habit rule "${id}"`);
-      assert.deepEqual(rule.when.model, { exclude_group: 'frontier' }, `Rule "${id}" must use the shared frontier group`);
+      // In a trial, this reminder made HY4.1 Flash take more turns at a higher cost.
+      const own = id === 'batch-calls' ? { exclude: ['hy4*', 'hy-*', 'hunyuan*'] } : {};
+      assert.deepEqual(rule.when.model, { exclude_group: 'frontier', ...own }, `Rule "${id}" must use the shared frontier group`);
 
       for (const frontier of FRONTIER_MODELS) {
         assert.equal(

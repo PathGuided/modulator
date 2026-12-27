@@ -30,9 +30,9 @@ In the terminal UI, type the command. On the command line, put the command and i
 cline "/modulator-build spec.md"
 ```
 
-Cline does not run plugin commands there, so the plugin adds the skill to your prompt. Cline reads a command name without an argument as one of its own commands.
+Cline does not run plugin commands there, so the hook adds the skill to your prompt in active mode. Cline reads a command name without an argument as one of its own commands.
 
-Without the build command, a session has the `chat` role, with only the safety and recovery rules. `CLINE_MODULATOR_ROLE=build` also turns the checks on. To work without Modulator, set `CLINE_MODULATOR_MODE=off`.
+Without the build command, a session has the `chat` role, with only the safety and recovery rules. `CLINE_MODULATOR_ROLE=build` also turns the checks on. Set `CLINE_MODULATOR_MODE=off` to disable the hooks, including the checks and the skill added to a command-line prompt. Commands you explicitly run in the terminal UI still provide their skills.
 
 The plugin does not give Cline the skills in `skills/`. Those are written for Pi.
 

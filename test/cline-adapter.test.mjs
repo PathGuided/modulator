@@ -180,6 +180,16 @@ describe('Cline plugin', () => {
     assert.equal((await session.submit()).skip, true);
   });
 
+  for (const mode of ['off', 'silent']) {
+    it(`does not inject a workflow skill or hold the finish in ${mode} mode`, async (t) => {
+      const session = createSession(t, { env: { CLINE_MODULATOR_MODE: mode, CLINE_MODULATOR_ROLE: '' } });
+      assert.equal(await session.prompt('/modulator-build spec.md'), undefined);
+      await session.edit('src/app.ts', BAD);
+      assert.notEqual((await session.submit())?.skip, true);
+      assert.match(session.commands['modulator-build']('spec.md').submitPrompt, /# Modulator Build/);
+    });
+  }
+
   it('tells the model the project facts once, and again after a compaction', async (t) => {
     const session = createSession(t);
     const start = await session.prompt();

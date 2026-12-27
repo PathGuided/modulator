@@ -19,7 +19,8 @@ const BUILD = ({ hostName, tools }) => [
     'give a JSON **Requirements-to-Test Matrix** in your reply, matching:'],
   ['An invalid matrix returns an error that says what to fix. Correct the payload and submit it again before you edit. Do not rely on Modulator to stop you if you skip this step: the default engine checks the matrix you submit, not whether you submitted one.',
     `Check the matrix against this shape before you edit. Do not rely on Modulator to stop you if you skip this step: it does not read the matrix in ${hostName}.`],
-  ['**Use native `edit` and `write` tools exclusively**', `**Use native \`${tools.edit}\` and \`${tools.write}\` tools exclusively**`],
+  ['**Use native `edit` and `write` tools exclusively**', tools.edit === tools.write
+    ? `**Use the native \`${tools.edit}\` tool exclusively**` : `**Use native \`${tools.edit}\` and \`${tools.write}\` tools exclusively**`],
   ['through `bash` (', `through \`${tools.bash}\` (`],
   ['When calling `edit`, copy `oldText` verbatim', `When calling \`${tools.edit}\`, copy ${tools.oldText.includes(' ') ? tools.oldText : `\`${tools.oldText}\``} verbatim`],
   ['On complex specs where you submitted a pre-edit `matrix`, record your completion checklist via `modulator_artifact({ kind: "certification", payload })` (JSON string) after your final passing test run:',

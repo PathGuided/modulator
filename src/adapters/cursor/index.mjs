@@ -41,6 +41,14 @@ export const buildCursorAdapterCapabilities = (options = {}) =>
 export const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
 const isOwn = ({ command } = {}) => /[\\/]adapters[\\/]cursor[\\/]hook\.mjs['"]/.test(command ?? '');
 
+/** The `hooks` of a Cursor `hooks.json` or plugin. `program` is the quoted path of the hook program. */
+export function buildCursorHooks(program) {
+  const hook = { command: `node ${program} build`, timeout: 60 };
+  const tools = { ...hook, matcher: `^(${CURSOR_TOOLS.join('|')})$` };
+  // Modulator limits the held finishes itself.
+  return { sessionStart: hook, beforeSubmitPrompt: hook, preToolUse: tools, postToolUse: tools, postToolUseFailure: tools, stop: { ...hook, loop_limit: null } };
+}
+
 /**
  * Add the hooks of this checkout to a Cursor `hooks.json`, and keep the other hooks in the file. Cursor has
  * no option that adds hooks to one session, and its CLI ignores the `stop` hook of a plugin.
@@ -59,12 +67,8 @@ export function writeCursorHooks(file, { hookPath = HOOK_PATH, platform = proces
   }
   if (!config || typeof config.hooks !== 'object' || !config.hooks) throw new Error(`${file} has no "hooks" object`);
   const quoted = platform === 'win32' ? `"${hookPath}"` : `'${hookPath.replaceAll("'", `'\\''`)}'`;
-  const hook = { command: `node ${quoted} build`, timeout: 60 };
-  const tools = { ...hook, matcher: `^(${CURSOR_TOOLS.join('|')})$` };
-  // Modulator limits the held finishes itself.
-  const own = { sessionStart: hook, beforeSubmitPrompt: hook, preToolUse: tools, postToolUse: tools, postToolUseFailure: tools, stop: { ...hook, loop_limit: null } };
   const hooks = { ...config.hooks };
-  for (const [event, entry] of Object.entries(own)) {
+  for (const [event, entry] of Object.entries(buildCursorHooks(quoted))) {
     hooks[event] = [...(hooks[event] ?? []).filter((item) => !isOwn(item)), entry];
   }
   writeFileAtomic(file, `${JSON.stringify({ ...config, hooks }, null, 2)}\n`);

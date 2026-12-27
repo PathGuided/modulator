@@ -1,0 +1,87 @@
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync, execSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parseWorkflowCommand } from '../src/workflow/commands.mjs';
+
+// One case: node --test --test-name-pattern='<name>' test/build-plugin.test.mjs
+const SCRIPT = fileURLToPath(new URL('../scripts/build-plugin.mjs', import.meta.url));
+let base, out, repo;
+before(() => {
+  base = realpathSync(mkdtempSync(join(tmpdir(), 'build-plugin-')));
+  out = join(base, 'two words');
+  repo = join(base, 'repo');
+  mkdirSync(repo);
+  writeFileSync(join(repo, 'pyproject.toml'), '[tool.pytest.ini_options]\n');
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  execFileSync(process.execPath, [SCRIPT, out]);
+});
+after(() => rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
+
+const readJson = (...path) => JSON.parse(readFileSync(join(out, ...path), 'utf8'));
+
+/** Start the command that the plugin registers, the way its host does, and return the answer. */
+function runHook(host, { command, args }, variable, payload) {
+  const root = join(out, host);
+  const fill = (text) => variable ? text.replace(`\${${variable}}`, root) : text;
+  const options = {
+    cwd: variable ? repo : root, input: JSON.stringify(payload), encoding: 'utf8',
+    env: {
+      ...process.env, HOME: base, MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: join(base, `state-${host}`),
+      CLAUDE_PROJECT_DIR: repo, CURSOR_PROJECT_DIR: repo, ...(variable ? { [variable]: root } : {}),
+    },
+  };
+  return JSON.parse(args ? execFileSync(command, args.map(fill), options) : execSync(fill(command), options));
+}
+
+// The start text of a build needs the engine, the rule packs and the schemas. A hook that misses one answers `{}`.
+const START = {
+  'claude-code': {
+    hook: () => readJson('claude-code', 'hooks', 'hooks.json').hooks.SessionStart[0].hooks[0],
+    variable: 'CLAUDE_PLUGIN_ROOT',
+    payload: () => ({ hook_event_name: 'SessionStart', session_id: 's', cwd: repo, source: 'startup' }),
+    text: (answer) => answer.hookSpecificOutput?.additionalContext,
+  },
+  codex: {
+    hook: () => readJson('codex', readJson('codex', '.codex-plugin', 'plugin.json').hooks).hooks.SessionStart[0].hooks[0],
+    variable: 'PLUGIN_ROOT',
+    payload: () => ({ hook_event_name: 'SessionStart', session_id: 's', cwd: repo, source: 'startup', transcript_path: join(base, 'session.jsonl') }),
+    text: (answer) => answer.hookSpecificOutput?.additionalContext,
+  },
+  cursor: {
+    hook: () => readJson('cursor', readJson('cursor', '.cursor-plugin', 'plugin.json').hooks).hooks.sessionStart[0],
+    variable: 'CURSOR_PLUGIN_ROOT',
+    payload: () => ({ hook_event_name: 'sessionStart', conversation_id: 's', workspace_roots: [repo], model: 'm' }),
+    text: (answer) => answer.additional_context,
+  },
+  agy: {
+    hook: () => readJson('agy', 'hooks.json').modulator.SessionStart[0],
+    payload: () => ({ hookEventName: 'SessionStart', conversationId: 's', cwd: repo, modelName: 'm' }),
+    text: (answer) => answer.injectSteps?.[0].systemMessage.systemMessage,
+  },
+};
+
+describe('the built plugins', () => {
+  for (const [host, { hook, variable, payload, text }] of Object.entries(START)) {
+    it(`start their hook program for ${host} from a folder with a space`, () => {
+      assert.ok(text(runHook(host, hook(), variable, payload())));
+    });
+  }
+
+  it('give the skills names that the build command recognises', () => {
+    const typed = { 'claude-code': '/modulator:', codex: '$modulator:', cursor: '/', agy: '/' };
+    for (const [host, prefix] of Object.entries(typed)) {
+      const commands = readdirSync(join(out, host, 'skills')).map((name) => parseWorkflowCommand(`${prefix}${name} spec.md`)?.command);
+      assert.deepEqual(commands.sort(), ['build', 'review', 'spec'], host);
+    }
+  });
+
+  it('have the hooks file that Codex and Cursor load by default only for Claude Code', () => {
+    const hosts = Object.keys(START).filter((host) => existsSync(join(out, host, 'hooks', 'hooks.json')));
+    assert.deepEqual(hosts, ['claude-code']);
+  });
+});

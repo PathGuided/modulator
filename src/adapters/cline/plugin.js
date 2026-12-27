@@ -5,7 +5,7 @@
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { clineCommands, skillFor } from './commands.mjs';
+import { clineCommands } from './commands.mjs';
 import { readClineToolEvents } from './observations.mjs';
 
 const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
@@ -116,7 +116,7 @@ export function createClinePlugin() {
       if (held) return withWaiting();
       // This event cannot stop the prompt. When the settings are wrong, every tool call is refused with the same reason.
       const { text, block } = await send('UserPromptSubmit', { prompt }, snapshot, deadline);
-      return withWaiting([skillFor(prompt), block ?? text].filter(Boolean).join('\n\n'));
+      return withWaiting(block ?? text);
     },
 
     /** Cline compacts the messages of a request and has no event for it. */

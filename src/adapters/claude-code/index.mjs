@@ -50,6 +50,23 @@ const HOOK_TIMEOUT_SECONDS = 60;
 // Two reviews of 4 minutes each, and the time to copy the workspace.
 const STOP_TIMEOUT_SECONDS = 600;
 
+/** The hooks for settings or a plugin. With `args`, Claude Code starts the program without a shell, so a path needs no quoting. */
+export function buildClaudeHooks(hookPath) {
+  const entry = (timeout, matcher) => [{
+    ...(matcher ? { matcher } : {}),
+    hooks: [{ type: 'command', command: 'node', args: [hookPath], timeout }],
+  }];
+  const tools = Object.keys(CLAUDE_CODE_TOOLS).join('|');
+  return {
+    SessionStart: entry(HOOK_TIMEOUT_SECONDS),
+    UserPromptSubmit: entry(HOOK_TIMEOUT_SECONDS),
+    PreToolUse: entry(HOOK_TIMEOUT_SECONDS, tools),
+    PostToolUse: entry(HOOK_TIMEOUT_SECONDS, tools),
+    PostToolUseFailure: entry(HOOK_TIMEOUT_SECONDS, tools),
+    Stop: entry(STOP_TIMEOUT_SECONDS),
+  };
+}
+
 /**
  * Build the `hooks` and `env` blocks for `.claude/settings.json`.
  * @param {{ hookPath?: string, role?: 'chat' | 'build', secondLook?: string | null }} [options]
@@ -61,25 +78,12 @@ export function buildClaudeSettingsSnippet({ hookPath = HOOK_PATH, role = 'chat'
   if (secondLook !== null && (typeof secondLook !== 'string' || !secondLook.trim())) {
     throw new TypeError('secondLook must name a model');
   }
-  // With `args`, Claude Code starts the program without a shell, so a path needs no quoting.
-  const entry = (timeout, matcher) => [{
-    ...(matcher ? { matcher } : {}),
-    hooks: [{ type: 'command', command: 'node', args: [hookPath], timeout }],
-  }];
-  const tools = Object.keys(CLAUDE_CODE_TOOLS).join('|');
   return {
     env: {
       CLAUDE_MODULATOR_ROLE: role,
       ...(secondLook ? { CLAUDE_MODULATOR_SECOND_LOOK: secondLook.trim() } : {}),
     },
-    hooks: {
-      SessionStart: entry(HOOK_TIMEOUT_SECONDS),
-      UserPromptSubmit: entry(HOOK_TIMEOUT_SECONDS),
-      PreToolUse: entry(HOOK_TIMEOUT_SECONDS, tools),
-      PostToolUse: entry(HOOK_TIMEOUT_SECONDS, tools),
-      PostToolUseFailure: entry(HOOK_TIMEOUT_SECONDS, tools),
-      Stop: entry(STOP_TIMEOUT_SECONDS),
-    },
+    hooks: buildClaudeHooks(hookPath),
   };
 }
 

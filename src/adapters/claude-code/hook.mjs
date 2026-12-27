@@ -554,11 +554,13 @@ function startBuild({ st, observe, stack, markBuildStart }, build) {
 }
 
 function onUserPromptSubmit(session, payload, context) {
-  const { cfg, build, earlierStart = '' } = context;
+  const { cfg, build, active, host, earlierStart = '' } = context;
   const { st } = session;
   if (build) startBuild(session, build);
   const activity = build && activityLine('checks are on. A finish is held until they pass');
   const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
+  const workflowContext = active.mode === 'active' ? host.workflowPromptContext?.(payload.prompt) : null;
+  if (workflowContext) contexts.unshift(workflowContext);
   st.turn += 1;
   st.call_index = 0;
   st.calls = {}; // A call that the user interrupted gets no result.
