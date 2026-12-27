@@ -22,7 +22,7 @@ const CONE_SKIP_DIRS = new Set([
   '.git', '.hg', '.svn', '.next', '.nuxt', '.cache', '.turbo', '.venv', 'venv',
   'node_modules', '_build', 'deps', 'dist', 'build', 'target', 'coverage', 'vendor', '__pycache__',
 ]);
-const RE_CONE_SOURCE = /\.(?:[cm]?[jt]sx?|exs?|py|go|rs)$/i;
+const RE_CONE_SOURCE = /\.(?:[cm]?[jt]sx?|exs?|py|go|rs|sql)$/i;
 const CONE_KEYWORDS = new Set([
   'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'throw', 'try', 'catch',
   'const', 'let', 'var', 'function', 'class', 'new', 'typeof', 'instanceof', 'require', 'module', 'exports',
@@ -600,11 +600,486 @@ function rotateProducerCallSites(stockText, fileMap, changedSet, symbols, maxLin
     .join('\n');
 }
 
-  const rawCone = outLines.slice(0, maxLines).join('\n');
-  if (outLines.length >= maxLines && changedSet.size >= 2) {
-    return rotateProducerCallSites(rawCone, fileMap, changedSet, [...exportedSymbols].slice(0, 30), maxLines);
+function parseDiffRemovedAndHunkText(diff) {
+  const minusLines = [];
+  const hunkLines = [];
+  for (const line of String(diff ?? '').split(/\r?\n/)) {
+    if (line.startsWith('diff --git ') || line.startsWith('---') || line.startsWith('+++') || line.startsWith('@@')) continue;
+    if (line.startsWith('-')) {
+      minusLines.push(line.slice(1));
+      hunkLines.push(line.slice(1));
+    } else if (line.startsWith('+') || line.startsWith(' ')) {
+      hunkLines.push(line.slice(1));
+    }
   }
-  return rawCone;
+  return { removedDiffText: minusLines.join('\n'), diffHunkText: hunkLines.join('\n') };
+}
+
+function extractBalancedSlice(text, openIdx, openCh, closeCh) {
+  let depth = 0;
+  let quote = null;
+  let esc = false;
+  for (let i = openIdx; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === openCh) depth += 1;
+    else if (ch === closeCh) {
+      depth -= 1;
+      if (depth === 0) return text.slice(openIdx, i + 1);
+    }
+  }
+  return text.slice(openIdx);
+}
+
+function splitTopLevelCallArgs(argBody) {
+  const out = [];
+  let dP = 0;
+  let dB = 0;
+  let dK = 0;
+  let q = null;
+  let esc = false;
+  let start = 0;
+  for (let i = 0; i < argBody.length; i += 1) {
+    const ch = argBody[i];
+    if (q) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === q) q = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') q = ch;
+    else if (ch === '(') dP += 1;
+    else if (ch === ')') dP -= 1;
+    else if (ch === '{') dB += 1;
+    else if (ch === '}') dB -= 1;
+    else if (ch === '[') dK += 1;
+    else if (ch === ']') dK -= 1;
+    else if (ch === ',' && dP === 0 && dB === 0 && dK === 0) {
+      out.push(argBody.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = argBody.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+function charIndexToLineIndex(text, charIdx) {
+  let ln = 0;
+  for (let i = 0; i < charIdx && i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) ln += 1;
+  }
+  return ln;
+}
+
+function collectSeamTopicConstants(fileMap) {
+  const map = new Map();
+  for (const [rel, src] of fileMap.entries()) {
+    if (!/\.[cm]?[jt]sx?$/i.test(extname(rel))) continue;
+    for (const m of src.matchAll(/(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:Object\.freeze\s*\(\s*)?\{/g)) {
+      const obj = m[1];
+      const braceIdx = m.index + m[0].lastIndexOf('{');
+      const block = extractBalancedSlice(src, braceIdx, '{', '}');
+      for (const pm of block.matchAll(/\b([A-Za-z_$][\w$]*)\s*:\s*(['"`])([^'"`$]+)\2/g)) {
+        map.set(`${obj}.${pm[1]}`, pm[3]);
+        if (/^[A-Z0-9_]+$/.test(pm[1])) map.set(pm[1], pm[3]);
+      }
+    }
+    for (const sm of src.matchAll(/(?:export\s+)?const\s+([A-Z][A-Z0-9_]{2,})\s*=\s*(['"`])([^'"`$]+)\2/g)) {
+      map.set(sm[1], sm[3]);
+    }
+  }
+  return map;
+}
+
+function resolveSeamTopicCanonical(expr, topicMap) {
+  const t = String(expr ?? '').trim();
+  const lit = /^(['"`])([^'"`$]+)\1$/.exec(t);
+  if (lit) return lit[2];
+  if (topicMap.has(t)) return topicMap.get(t);
+  const tail = t.includes('.') ? t.split('.').pop() : null;
+  if (tail && topicMap.has(tail)) return topicMap.get(tail);
+  return t;
+}
+
+function stripSeamTopicVersion(canonical) {
+  return String(canonical ?? '').replace(/\.v\d+$/i, '');
+}
+
+function extractPubSubSeamBlocks(fileMap, changedSet, removedDiffText, alreadySurfacedCallers) {
+  const topicMap = collectSeamTopicConstants(fileMap);
+  const targetCanonicals = new Set();
+  const targetStems = new Set();
+  const emitRx = /\b([A-Za-z0-9_$.]+)\.(emit|emitAsync|publish|publishAsync|dispatch|dispatchAsync|notify)\s*\(/g;
+
+  const harvestEmits = (src) => {
+    for (const m of src.matchAll(emitRx)) {
+      const pIdx = m.index + m[0].lastIndexOf('(');
+      const args = splitTopLevelCallArgs(extractBalancedSlice(src, pIdx, '(', ')').slice(1, -1));
+      if (!args[0]) continue;
+      const can = resolveSeamTopicCanonical(args[0], topicMap);
+      if (can) {
+        targetCanonicals.add(can);
+        targetStems.add(stripSeamTopicVersion(can));
+      }
+    }
+  };
+
+  for (const rel of changedSet) {
+    const src = fileMap.get(rel);
+    if (src) harvestEmits(src);
+  }
+  if (removedDiffText) harvestEmits(removedDiffText);
+  if (targetCanonicals.size === 0) return [];
+
+  const subRx = /\b([A-Za-z0-9_$.]+)\.(on|once|addListener|subscribe|register|handle)\s*\(/g;
+  const blocks = [];
+
+  for (const [rel, src] of fileMap.entries()) {
+    if (changedSet.has(rel) || alreadySurfacedCallers.has(rel)) continue;
+    if (!/\.[cm]?[jt]sx?$/i.test(extname(rel))) continue;
+    const lines = src.split(/\r?\n/);
+    const pickedLineIdxs = new Set();
+    const matchedTopics = new Set();
+
+    for (const m of src.matchAll(subRx)) {
+      const pIdx = m.index + m[0].lastIndexOf('(');
+      const paren = extractBalancedSlice(src, pIdx, '(', ')');
+      const args = splitTopLevelCallArgs(paren.slice(1, -1));
+      if (args.length < 2) continue;
+      const subCan = resolveSeamTopicCanonical(args[0], topicMap);
+      if (!targetCanonicals.has(subCan) && !targetStems.has(stripSeamTopicVersion(subCan))) continue;
+
+      matchedTopics.add(subCan);
+      const startLn = charIndexToLineIndex(src, m.index);
+      const endLn = Math.min(lines.length - 1, charIndexToLineIndex(src, pIdx + paren.length));
+      for (let k = startLn; k <= Math.min(endLn, startLn + 7); k += 1) {
+        if (lines[k].trim()) pickedLineIdxs.add(k);
+      }
+
+      const handlerTrim = args[1].trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(handlerTrim)) {
+        const safeHandler = escapeRegExp(handlerTrim);
+        const fnRx = new RegExp(
+          `^(?:export\\s+)?(?:async\\s+)?function\\s+${safeHandler}\\b|^(?:const|let)\\s+${safeHandler}\\s*=`,
+        );
+        for (let i = 0; i < lines.length; i += 1) {
+          if (fnRx.test(lines[i].trim())) {
+            for (let k = i; k <= Math.min(lines.length - 1, i + 5); k += 1) {
+              if (lines[k].trim()) pickedLineIdxs.add(k);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    if (pickedLineIdxs.size > 0) {
+      const ordered = [...pickedLineIdxs].sort((a, b) => a - b).slice(0, 9);
+      blocks.push([
+        `// Untouched zero-import pub/sub subscriber: ${rel} (topic: ${[...matchedTopics].join(', ')})`,
+        ...ordered.map((k) => `  L${k + 1}: ${lines[k].slice(0, 140)}`),
+      ]);
+    }
+  }
+  return blocks;
+}
+
+function normalizeSeamUriTemplate(rawPath) {
+  let s = String(rawPath ?? '').trim();
+  if (!s) return null;
+  s = s.replace(/^\$\{[^}]+\}/, '').replace(/^https?:\/\/[^/]+/i, '');
+  const qIdx = s.indexOf('?');
+  if (qIdx !== -1) s = s.slice(0, qIdx);
+  if (!s.startsWith('/')) return null;
+  const segs = s
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => {
+      if (seg.startsWith(':') || /^\{[^}]+\}$/.test(seg) || seg.includes('${') || seg === '([^/]+)') {
+        return '*';
+      }
+      return seg;
+    });
+  return segs.length > 0 ? '/' + segs.join('/') : null;
+}
+
+function extractSeamServerHttpRoutes(text) {
+  const routes = [];
+  const src = String(text ?? '');
+  for (const m of src.matchAll(/\bmethod\s*:\s*['"]([A-Za-z]+)['"]\s*,\s*path\s*:\s*['"]([^'"]+)['"]/g)) {
+    const norm = normalizeSeamUriTemplate(m[2]);
+    if (norm) routes.push({ method: m[1].toUpperCase(), norm });
+  }
+  for (const m of src.matchAll(/\b(?:router|app|server|fastify|hono|api)\.(get|post|put|patch|delete)\s*\(\s*['"]([^'"]+)['"]/gi)) {
+    const norm = normalizeSeamUriTemplate(m[2]);
+    if (norm) routes.push({ method: m[1].toUpperCase(), norm });
+  }
+  for (const m of src.matchAll(/\b(?:addRoute|registerRoute|defineRoute|route)\s*\(\s*['"]([A-Za-z]+)['"]\s*,\s*['"]([^'"]+)['"]/gi)) {
+    const norm = normalizeSeamUriTemplate(m[2]);
+    if (norm) routes.push({ method: m[1].toUpperCase(), norm });
+  }
+  return routes;
+}
+
+function extractSeamClientHttpSites(src) {
+  const text = String(src ?? '');
+  const sites = [];
+
+  for (const m of text.matchAll(
+    /\b(?:httpRequest|requestJson|sendRequest|callApi)\s*\(\s*['"]([A-Za-z]+)['"]\s*,\s*(?:`([^`]+)`|['"]([^'"]+)['"])/g,
+  )) {
+    const norm = normalizeSeamUriTemplate(m[2] ?? m[3]);
+    if (norm) sites.push({ method: m[1].toUpperCase(), norm, lineIdx: charIndexToLineIndex(text, m.index) });
+  }
+
+  for (const m of text.matchAll(
+    /\b(?:(?:this\.)?(?:apiClient|client|httpClient|http|sdkClient|bffClient|transport|axios|ky))\.(get|post|put|patch|delete)\s*\(\s*(?:`([^`]+)`|['"]([^'"]+)['"])/gi,
+  )) {
+    const norm = normalizeSeamUriTemplate(m[2] ?? m[3]);
+    if (norm) sites.push({ method: m[1].toUpperCase(), norm, lineIdx: charIndexToLineIndex(text, m.index) });
+  }
+
+  for (const m of text.matchAll(/\bfetch\s*\(\s*(?:`([^`]+)`|['"]([^'"]+)['"])/g)) {
+    const norm = normalizeSeamUriTemplate(m[1] ?? m[2]);
+    if (norm) {
+      const win = text.slice(m.index, Math.min(text.length, m.index + 260));
+      const mm = /\bmethod\s*:\s*['"]([A-Za-z]+)['"]/.exec(win);
+      sites.push({
+        method: (mm ? mm[1] : 'GET').toUpperCase(),
+        norm,
+        lineIdx: charIndexToLineIndex(text, m.index),
+      });
+    }
+  }
+  return sites;
+}
+
+function extractHttpSeamBlocks(fileMap, changedSet, removedDiffText, diffHunkText, alreadySurfacedCallers) {
+  const hunkKeys = new Set();
+  for (const r of extractSeamServerHttpRoutes(diffHunkText)) {
+    hunkKeys.add(`${r.method} ${r.norm}`);
+  }
+  const targetKeys = new Set(hunkKeys);
+  const targetPaths = new Set();
+  const harvest = (src) => {
+    for (const r of extractSeamServerHttpRoutes(src)) {
+      targetKeys.add(`${r.method} ${r.norm}`);
+      targetPaths.add(r.norm);
+    }
+  };
+  for (const rel of changedSet) {
+    const src = fileMap.get(rel);
+    if (src) harvest(src);
+  }
+  if (removedDiffText) harvest(removedDiffText);
+  if (targetKeys.size === 0) return [];
+
+  const primaryBlocks = [];
+  const secondaryBlocks = [];
+  for (const [rel, src] of fileMap.entries()) {
+    if (changedSet.has(rel) || alreadySurfacedCallers.has(rel)) continue;
+    if (!/\.[cm]?[jt]sx?$/i.test(extname(rel))) continue;
+    if (extractSeamServerHttpRoutes(src).length > 0 && extractSeamClientHttpSites(src).length === 0) continue;
+    const sites = extractSeamClientHttpSites(src).filter(
+      (s) => targetKeys.has(`${s.method} ${s.norm}`) || targetPaths.has(s.norm),
+    );
+    if (sites.length === 0) continue;
+
+    const hitsHunkRoute = sites.some((s) => hunkKeys.has(`${s.method} ${s.norm}`));
+    const lines = src.split(/\r?\n/);
+    const picked = new Set();
+    const labels = new Set();
+    for (const s of sites) {
+      labels.add(`${s.method} ${s.norm}`);
+      const lo = Math.max(0, s.lineIdx - 1);
+      const hi = Math.min(lines.length - 1, s.lineIdx + 10);
+      for (let k = lo; k <= hi; k += 1) {
+        if (lines[k].trim()) picked.add(k);
+      }
+    }
+    const ordered = [...picked].sort((a, b) => a - b).slice(0, 11);
+    const block = [
+      `// Untouched zero-import HTTP consumer: ${rel} (${[...labels].join(', ')})`,
+      ...ordered.map((k) => `  L${k + 1}: ${lines[k].slice(0, 140)}`),
+    ];
+    if (hitsHunkRoute) primaryBlocks.push(block);
+    else secondaryBlocks.push(block);
+  }
+  return [...primaryBlocks, ...secondaryBlocks];
+}
+
+const SEAM_SQL_STOP_TABLES = new Set(['select', 'where', 'values', 'set', 'table', 'index', 'exists', 'not', 'into']);
+
+function extractSeamModifiedSqlTables(src) {
+  const tables = new Set();
+  const text = String(src ?? '');
+  const patterns = [
+    /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["'`]?([A-Za-z_][\w]*)["'`]?/gi,
+    /\bALTER\s+TABLE\s+["'`]?([A-Za-z_][\w]*)["'`]?/gi,
+    /\bINSERT\s+(?:OR\s+(?:REPLACE|IGNORE|ABORT|FAIL|ROLLBACK)\s+)?INTO\s+["'`]?([A-Za-z_][\w]*)["'`]?/gi,
+    /\bUPDATE\s+["'`]?([A-Za-z_][\w]*)["'`]?\s+SET\b/gi,
+  ];
+  for (const rx of patterns) {
+    for (const m of text.matchAll(rx)) {
+      const tbl = m[1].toLowerCase();
+      if (tbl.length >= 3 && !SEAM_SQL_STOP_TABLES.has(tbl)) tables.add(tbl);
+    }
+  }
+  return tables;
+}
+
+function extractSqlSeamBlocks(fileMap, changedSet, removedDiffText, alreadySurfacedCallers) {
+  const targetTables = new Set();
+  for (const rel of changedSet) {
+    const src = fileMap.get(rel);
+    if (src) {
+      for (const t of extractSeamModifiedSqlTables(src)) targetTables.add(t);
+    }
+  }
+  if (removedDiffText) {
+    for (const t of extractSeamModifiedSqlTables(removedDiffText)) targetTables.add(t);
+  }
+  if (targetTables.size === 0) return [];
+
+  const blocks = [];
+  for (const [rel, src] of fileMap.entries()) {
+    if (changedSet.has(rel) || alreadySurfacedCallers.has(rel)) continue;
+    const lines = src.split(/\r?\n/);
+    const picked = new Set();
+    const hitTables = new Set();
+
+    for (const tbl of targetTables) {
+      const tblRx = new RegExp(`\\b(?:FROM|JOIN|INTO|UPDATE)\\s+["'\`]?${escapeRegExp(tbl)}["'\`]?\\b`, 'i');
+      if (!tblRx.test(src)) continue;
+      for (let i = 0; i < lines.length; i += 1) {
+        if (tblRx.test(lines[i])) {
+          hitTables.add(tbl);
+          const lo = Math.max(0, i - 1);
+          const hi = Math.min(lines.length - 1, i + 9);
+          for (let k = lo; k <= hi; k += 1) {
+            if (lines[k].trim()) picked.add(k);
+          }
+        }
+      }
+      for (let i = 0; i < lines.length; i += 1) {
+        if (/\b(?:row|record|item|r)\.[A-Za-z_][\w]*\b/.test(lines[i])) {
+          picked.add(i);
+        }
+      }
+    }
+
+    if (picked.size > 0) {
+      const ordered = [...picked].sort((a, b) => a - b).slice(0, 10);
+      blocks.push([
+        `// Untouched zero-import SQL table consumer: ${rel} (table: ${[...hitTables].join(', ')})`,
+        ...ordered.map((k) => `  L${k + 1}: ${lines[k].slice(0, 140)}`),
+      ]);
+    }
+  }
+  return blocks;
+}
+
+function splitConeIntoBlocks(coneText) {
+  const callerBlocks = [];
+  const depBlocks = [];
+  if (!coneText || !coneText.trim()) return { callerBlocks, depBlocks };
+  let cur = null;
+  let curKind = null;
+  for (const line of coneText.split('\n')) {
+    if (line.startsWith('// Untouched imported dependency:')) {
+      if (cur) (curKind === 'dep' ? depBlocks : callerBlocks).push(cur);
+      cur = [line];
+      curKind = 'dep';
+    } else if (line.startsWith('// ')) {
+      if (cur) (curKind === 'dep' ? depBlocks : callerBlocks).push(cur);
+      cur = [line];
+      curKind = 'caller';
+    } else if (cur) {
+      cur.push(line);
+    }
+  }
+  if (cur) (curKind === 'dep' ? depBlocks : callerBlocks).push(cur);
+  return { callerBlocks, depBlocks };
+}
+
+function packConeBlocksFairly(blocks, budget) {
+  if (budget <= 0 || blocks.length === 0) return [];
+  const activeCount = Math.min(blocks.length, Math.floor(budget / 2));
+  if (activeCount === 0) return [];
+  const selected = blocks.slice(0, activeCount).map((b) => [b[0]]);
+  let used = activeCount;
+  let cursor = 1;
+  while (used < budget) {
+    let added = false;
+    for (let bIdx = 0; bIdx < activeCount && used < budget; bIdx += 1) {
+      if (cursor < blocks[bIdx].length) {
+        selected[bIdx].push(blocks[bIdx][cursor]);
+        used += 1;
+        added = true;
+      }
+    }
+    if (!added) break;
+    cursor += 1;
+  }
+  return selected.flat();
+}
+
+function mergeZeroImportSeamCone(stockCone, fileMap, changedSet, diff, maxLines) {
+  const alreadySurfacedCallers = new Set();
+  for (const m of stockCone.matchAll(/^\/\/ Untouched workspace caller\/consumer:\s*([^\s(]+)/gm)) {
+    alreadySurfacedCallers.add(m[1].trim());
+  }
+  const { removedDiffText, diffHunkText } = parseDiffRemovedAndHunkText(diff);
+  const seamBlocks = [
+    ...extractPubSubSeamBlocks(fileMap, changedSet, removedDiffText, alreadySurfacedCallers),
+    ...extractHttpSeamBlocks(fileMap, changedSet, removedDiffText, diffHunkText, alreadySurfacedCallers),
+    ...extractSqlSeamBlocks(fileMap, changedSet, removedDiffText, alreadySurfacedCallers),
+  ];
+  if (seamBlocks.length === 0) return stockCone;
+
+  const { callerBlocks, depBlocks } = splitConeIntoBlocks(stockCone);
+  const seamRawLen = seamBlocks.reduce((s, b) => s + b.length, 0);
+  const depRawLen = depBlocks.reduce((s, b) => s + b.length, 0);
+  const callerRawLen = callerBlocks.reduce((s, b) => s + b.length, 0);
+
+  const seamReserve = Math.min(seamRawLen, Math.max(18, Math.floor(maxLines * 0.52)));
+  const depReserve = Math.min(depRawLen, Math.floor(maxLines * 0.22));
+  const callerReserve = Math.min(callerRawLen, maxLines - seamReserve - depReserve);
+
+  let leftover = maxLines - (seamReserve + depReserve + callerReserve);
+  const seamExtra = Math.min(Math.max(0, seamRawLen - seamReserve), leftover);
+  leftover -= seamExtra;
+  const callerExtra = Math.min(Math.max(0, callerRawLen - callerReserve), leftover);
+  leftover -= callerExtra;
+  const depExtra = Math.min(Math.max(0, depRawLen - depReserve), leftover);
+
+  const seamLines = packConeBlocksFairly(seamBlocks, seamReserve + seamExtra);
+  const callerLines = packConeBlocksFairly(callerBlocks, callerReserve + callerExtra);
+  const depLines = packConeBlocksFairly(depBlocks, depReserve + depExtra);
+
+  return [...seamLines, ...callerLines, ...depLines].slice(0, maxLines).join('\n');
+}
+
+  const rawCone = outLines.slice(0, maxLines).join('\n');
+  const importCone =
+    outLines.length >= maxLines && changedSet.size >= 2
+      ? rotateProducerCallSites(rawCone, fileMap, changedSet, [...exportedSymbols].slice(0, 30), maxLines)
+      : rawCone;
+
+  if (process.env.PI_MODULATOR_SECOND_LOOK_ZERO_IMPORT_SEAMS === '0') {
+    return importCone;
+  }
+  return mergeZeroImportSeamCone(importCone, fileMap, changedSet, diff, maxLines);
 }
 
 /** Headings a second look may choose from: numbered ones when the spec has at least three. */
