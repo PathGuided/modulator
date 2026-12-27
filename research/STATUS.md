@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **374** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 176 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **375** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 177 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 155 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **555** | 115 offline · 195 decision · 214 build · 0 holdout · 31 notes |
+| **Total logged trials** | **556** | 116 offline · 195 decision · 214 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (176)
+## Advancing / Showing Promise (177)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -188,6 +188,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [resume-pointer](interventions/resume-pointer/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All 15 resumed native requests for previous stored paths were denied. |
 | [review-patch](interventions/review-patch/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 18 selected stationary multi-file Git ranges, scripted Pi cursor requests returned 18 exact patches in 55 tool calls. |
 | [review-snapshot](interventions/review-snapshot/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 12 prepared CLI reviews, the bound cursor matched all 12 full returns of a larger Bash buffer with 36 tool calls versus 53 and 2.35% fewer normali… |
+| [ruff-scope](interventions/ruff-scope/README.md) | offline | 1 (1/0/0) | ruff-0.14.10: advance; ruff-0.15.13: advance; ruff-0.17.8: advance | 2026-12-27 | All three tested versions agreed on the same eighteen invocations. |
 | [shell-read](interventions/shell-read/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 20 shared scripted Pi histories the visible policy recovered all 11 names with no extras. |
 | [stem-ranking](interventions/stem-ranking/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. |
 | [stream-buffer](interventions/stream-buffer/README.md) | offline | 3 (3/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
