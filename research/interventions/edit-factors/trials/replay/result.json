@@ -138,48 +138,48 @@
       "stock": {
         "turns": 52,
         "schema": 62972,
-        "generated": 96177,
+        "generated": 96137,
         "returned": 4023,
-        "fresh": 119576,
-        "cached": 131921
+        "fresh": 119536,
+        "cached": 131869
       },
       "terse": {
         "turns": 52,
         "schema": 28756,
-        "generated": 96177,
+        "generated": 96137,
         "returned": 4023,
-        "fresh": 109048,
-        "cached": 108233
+        "fresh": 109008,
+        "cached": 108181
       },
       "factor": {
         "turns": 52,
         "schema": 35776,
-        "generated": 95507,
+        "generated": 95487,
         "returned": 4023,
-        "fresh": 110538,
-        "cached": 112596
+        "fresh": 110518,
+        "cached": 112570
       }
     },
     "ratios": {
       "deepseek": {
-        "warm": 0.9978,
-        "cold": 1.0053
+        "warm": 0.998,
+        "cold": 1.0055
       },
       "mistral": {
-        "warm": 1.0002,
-        "cold": 1.008
+        "warm": 1.0004,
+        "cold": 1.0082
       },
       "hy": {
-        "warm": 0.998,
-        "cold": 1.0052
+        "warm": 0.9982,
+        "cold": 1.0055
       },
       "ember": {
-        "warm": 0.9971,
-        "cold": 1.0036
+        "warm": 0.9973,
+        "cold": 1.0038
       }
     }
   },
   "decision": "hold",
-  "finding": "Across 16 public change sets the one-line projection saved 5.47% of generated argument bytes, below the 10% bar. All formats recovered 8 exact changes. With three lines, all recovered 16 and factoring saved 15.65%. Greedily trimmed arguments saved 0.70%, which failed to cover the extra schema in cold scenarios.",
+  "finding": "Across 16 public change sets the one-line projection saved 5.47% of generated argument bytes, below the 10% bar. All formats recovered 8 exact changes. With three lines, all recovered 16 and factoring saved 15.65%. Greedily trimmed arguments saved 0.68%, which failed to cover the extra schema in cold scenarios.",
   "next": "Hold broad use. If testing model behavior, isolate repeated anchors that require long context and compare a terse literal schema at the same coverage. Meter actual prompt, tool and cache costs."
 }

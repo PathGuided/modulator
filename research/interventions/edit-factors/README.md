@@ -23,9 +23,9 @@ A separate discovery census uses the [shared archive reader](../context-inventor
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | One line, primary | 8 | 10 | 29 | 106,495 | 100,666 | 4,023 |
 | Three lines | 16 | 0 | 36 | 143,305 | 120,873 | 3,287 |
-| Greedily trimmed from one | 8 | 10 | 19 | 96,177 | 95,507 | 4,023 |
+| Greedily trimmed from one | 8 | 10 | 19 | 96,137 | 95,487 | 4,023 |
 
-An additional count after scoring found repeated exact targets in ten of 100 one-line hunks. Each belonged to a distinct refused file. With three surrounding lines Git also merged nearby hunks, producing 89 targets, all unique. Widening context improved reconstruction for **all** formats. Factoring saved 15.65% against the literal control there. The trim control drops common outer lines while the remaining match is unique. It cannot fix a target that was already ambiguous. It left a 0.70% argument advantage for factoring.
+An additional count after scoring found repeated exact targets in ten of 100 one-line hunks. Each belonged to a distinct refused file. With three surrounding lines Git also merged nearby hunks, producing 89 targets, all unique. Widening context improved reconstruction for **all** formats. Factoring saved 15.65% against the literal control there. The trim control drops common outer lines while the remaining match is unique. It cannot fix a target that was already ambiguous. It left a 0.68% argument advantage for factoring.
 
 ## What gets charged
 
@@ -43,7 +43,7 @@ Fresh input includes the first declaration and one presentation of each generate
 | --- | ---: | ---: | ---: | ---: |
 | One line | 0.951 | 0.953 | 0.951 | 0.950 |
 | Three lines | 0.849 | 0.851 | 0.849 | 0.848 |
-| Trimmed | 0.998 | 1.0002 | 0.998 | 0.997 |
+| Trimmed | 0.998 | 1.0004 | 0.998 | 0.997 |
 
 With cold input the trimmed projection was more expensive for every rate table (1.004–1.008). These are mechanical sensitivities for the affected traffic only. Provider-side schema conversion, tokenization, cache behavior, all other message content and changes to model decisions remain unmeasured. No provider calls were made.
 

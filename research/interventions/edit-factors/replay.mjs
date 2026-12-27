@@ -66,7 +66,7 @@ function trim(source, edit) {
   const unique = s => s && source.includes(s) && source.indexOf(s) === source.lastIndexOf(s);
   while (left && unique(left.slice(left.indexOf('\n') + 1) + remove + right)) left = left.slice(left.indexOf('\n') + 1);
   while (right) {
-    const less = right.slice(0, right.lastIndexOf('\n', right.length - 2) + 1);
+    const less = right.slice(0, right.slice(0, -1).lastIndexOf('\n') + 1);
     if (less === right || !unique(left + remove + less)) break;
     right = less;
   }
