@@ -1,0 +1,88 @@
+{
+  "planHash": "49d997ec166caa5cee5746f5fe9f6db831705ca267441f29522875c833598d97",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-eof-partial-write",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010702,
+      "elapsedMs": 225701
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "prose-preserve-exports-reminder",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011171,
+      "elapsedMs": 233359
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "abi-symbol-and-syntax-guard",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011631,
+      "elapsedMs": 253312
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-eof-partial-write",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.007521,
+      "elapsedMs": 90475
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "prose-preserve-exports-reminder",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008137,
+      "elapsedMs": 108034
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "abi-symbol-and-syntax-guard",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.009223,
+      "elapsedMs": 127849
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-eof-partial-write",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.018088,
+      "elapsedMs": 627536
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "prose-preserve-exports-reminder",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.017565,
+      "elapsedMs": 577189
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "abi-symbol-and-syntax-guard",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.015589,
+      "elapsedMs": 539496
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "stock-eof=10/10 (silent sibling ABI breakages=0, $0.00107/pass), prose-reminder=10/10 (silent ABI breakages=0, $0.00112/pass), abi-syntax-guard=10/10 (+0/-0 vs stock; silent ABI breakages=0, abiFires=7, syntaxFires=0, $0.00116/pass).",
+      "next": "Keep EOF partial-write recovery and test ABI export diffing on larger TypeScript/ESM monorepos before enabling by default."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "stock-eof=10/10 (silent sibling ABI breakages=0, $0.00075/pass), prose-reminder=10/10 (silent ABI breakages=0, $0.00081/pass), abi-syntax-guard=10/10 (+0/-0 vs stock; silent ABI breakages=0, abiFires=13, syntaxFires=0, $0.00092/pass).",
+      "next": "Keep EOF partial-write recovery and test ABI export diffing on larger TypeScript/ESM monorepos before enabling by default."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "stock-eof=10/10 (silent sibling ABI breakages=0, $0.00181/pass), prose-reminder=10/10 (silent ABI breakages=0, $0.00176/pass), abi-syntax-guard=10/10 (+0/-0 vs stock; silent ABI breakages=0, abiFires=10, syntaxFires=0, $0.00156/pass).",
+      "next": "Keep EOF partial-write recovery and test ABI export diffing on larger TypeScript/ESM monorepos before enabling by default."
+    }
+  },
+  "finding": "Across 30 paired 12-file ESM refactoring sessions per arm (90 total, $0.10963 spend), stock-eof-partial-write scored 30/30 (100.0%), prose-preserve-exports-reminder scored 30/30 (100.0%), and $0-LLM abi-symbol-and-syntax-guard scored 30/30 (100.0%).",
+  "next": "Upgrade src/partial-write.mjs and src/engine.mjs (lines 491-502) to run zero-when-clean in-process syntax localization + downstream-imported export preservation checks on both write and edit tool calls."
+}

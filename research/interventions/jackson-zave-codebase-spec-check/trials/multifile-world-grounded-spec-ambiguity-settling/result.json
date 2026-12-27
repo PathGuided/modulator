@@ -1,0 +1,88 @@
+{
+  "planHash": "d0fb8da5ae7fde812bb2168e09dcb11bb0b7a649ad4e36979538d1b72e33de73",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "vacuum-spec-only-check",
+      "marks": "FFFFFPFF",
+      "usd": 0.015999,
+      "elapsedMs": 513812
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "repo-filetree-spec-check",
+      "marks": "FFFFFPPF",
+      "usd": 0.016024,
+      "elapsedMs": 504554
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "jackson-zave-contract-grounded-check",
+      "marks": "PPPFFFPP",
+      "usd": 0.012402,
+      "elapsedMs": 357138
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "vacuum-spec-only-check",
+      "marks": "FFFFFPPP",
+      "usd": 0.012211,
+      "elapsedMs": 231070
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "repo-filetree-spec-check",
+      "marks": "PPFPFPFP",
+      "usd": 0.009501,
+      "elapsedMs": 176050
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "jackson-zave-contract-grounded-check",
+      "marks": "PPPPPFPP",
+      "usd": 0.008287,
+      "elapsedMs": 157015
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "vacuum-spec-only-check",
+      "marks": "FFFPFPFP",
+      "usd": 0.027204,
+      "elapsedMs": 1094909
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "repo-filetree-spec-check",
+      "marks": "PFFPFPPP",
+      "usd": 0.024624,
+      "elapsedMs": 947855
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "jackson-zave-contract-grounded-check",
+      "marks": "PPPPPFCP",
+      "usd": 0.026499,
+      "elapsedMs": 994489
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "vacuum-spec-only=1/8 (W∩S collisions=4/16, settled falseAlarms=1, $0.01600/pass), repo-filetree=2/8 (W∩S=5/16, falseAlarms=0, $0.00801/pass), jackson-zave-contracts=5/8 (+5/-1 vs vacuum; W∩S=16/16, falseAlarms=0, $0.00248/pass).",
+      "next": "Wire extractRepositoryContracts into src/cli/check-spec.mjs buildAmbiguityPrompt (lines 74-88) whenever --cwd / target repo exists."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "vacuum-spec-only=3/8 (W∩S collisions=4/16, settled falseAlarms=0, $0.00407/pass), repo-filetree=5/8 (W∩S=6/16, falseAlarms=2, $0.00190/pass), jackson-zave-contracts=7/8 (+5/-1 vs vacuum; W∩S=16/16, falseAlarms=1, $0.00118/pass).",
+      "next": "Wire extractRepositoryContracts into src/cli/check-spec.mjs buildAmbiguityPrompt (lines 74-88) whenever --cwd / target repo exists."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "vacuum-spec-only=3/8 (W∩S collisions=7/16, settled falseAlarms=3, $0.00907/pass), repo-filetree=5/8 (W∩S=6/16, falseAlarms=0, $0.00492/pass), jackson-zave-contracts=6/8 (+4/-1 vs vacuum; W∩S=12/16, falseAlarms=0, $0.00442/pass).",
+      "next": "Wire extractRepositoryContracts into src/cli/check-spec.mjs buildAmbiguityPrompt (lines 74-88) whenever --cwd / target repo exists."
+    }
+  },
+  "finding": "Across 24 paired end-to-end check-spec + 12-file ESM build pipelines per arm (72 total, $0.15275 spend), vacuum-spec-only-check scored 7/24 (29.2%), repo-filetree-spec-check scored 12/24 (50.0%), and $0-LLM jackson-zave-contract-grounded-check scored 18/24 (75.0%).",
+  "next": "Pass a <=55-line $0-LLM <repository_contracts> slice into src/cli/check-spec.mjs buildAmbiguityPrompt (lines 74-88) so pre-build ambiguity checks suppress repo-settled conventions and surface W ∩ S spec-vs-codebase contract collisions."
+}
