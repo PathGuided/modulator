@@ -1,0 +1,32 @@
+{
+  "id":"continuation",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Database crash recovery",
+  "mechanism":"Keep an interrupted batch's observed file effects separate from the committed conversation. Compare the first and last byte fingerprints per invoked native write or edit. On continuation report equality, reversion, other changes or uncertainty. No replay or check credit.",
+  "trigger":"An active build resumes after cancellation inside a tool batch with observed file effects. A normal completed batch, read-only interruption, failed unmatched edit and byte-identical write should have no notice.",
+  "hypothesis":"Rechecking on continuation should preserve exact changed paths and identify later changes where a snapshot is stale. A failed operation that changed bytes must stay uncertain. A prior read of the path can remain in the conversation even when the subsequent edit result is absent.",
+  "arms":{
+    "stock":"The entire current first continued model request, unchanged.",
+    "notice":"Generic interruption marker on the same trigger.",
+    "paths":"Name the affected paths without a status or recheck.",
+    "snapshot":"Use observed paths, failure status and the after image as the assumed current state.",
+    "checked":"Reobserve each affected path before delivering the note."
+  },
+  "primary":["stock","checked"],
+  "tasks":["r01","r02","r03","r04","r05","r06","r07","r08","r09","r10","r11","r12","r13","r14","r15"],
+  "cases":[
+    ["square","write"], ["circle","edit"], ["prism","two"], ["album","prior"], ["stack","twice"],
+    ["shell","ack"], ["music","partial"], ["block","late"], ["pipes","revert"], ["tree","replace"],
+    ["mesh","read"], ["lines","same"], ["rules","miss"], ["brick","complete"], ["stone","check"]
+  ],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":621011,
+  "budgetUsd":0,
+  "settings":"Node 24, Pi 1.10.0, Git. Fixed trusted scripted calls in fresh temporary repositories. Real active runSession and native Pi file tools. For partial and late cancellation use the Pi write operations seam with a fixed injected failure or signal. No paid models, no network. No time limit. Script length is the turn limit, including one benign continued read. All arms observe the same first continued request.",
+  "source":"15 scripted histories, each in a fresh directory, including 11 interrupted batches with file changes and four silence controls. Keep the discovery scenarios and disjoint peach and lemon calibration out. Calibration stock 1/2, checked 2/2. Reference accepted and seven mutants rejected.",
+  "outcome":"P when the additional advisory includes exactly the affected paths, correct status relative to disk and uncertainty for operations that failed after mutation. Silence required when no advisory warranted. F for missing or extra facts, leaked content or any invented receipt. Verify disk independently at cancellation and continuation. Abort on request mutation outside the advisory, leaked check text, unrestored check credit, invalid session, unexpected tool execution or inconsistent files. Report separately the number of paths literally present in stock and exact path-set recovery without status. Bytes are incremental note bytes only.",
+  "decision":"Advance to a separate controlled builder study only if checked recovers at least three more exact histories than stock, beats the snapshot, handles both partial and late failures, matches the exact path recovery of paths, and stays silent on all four controls. Retire if no gain over stock, if it invents credit or if any notice contains file data. Hold otherwise.",
+  "limits":"Engineering coverage using deliberate interruptions. The paths and statuses are the outcome being measured. No model or behavioral inference, no estimate of incidence or production overhead. Small trusted regular files only, no malicious sessions or concurrent races. Simulated side record roundtrip, no host changes."
+}

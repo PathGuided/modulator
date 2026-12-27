@@ -60,6 +60,41 @@ export function recordReadWindow(readDirectory, relPath, startLine, endLine) {
   readDirectory.get(relPath).push([Math.max(1, Math.floor(startLine)), Math.floor(endLine)]);
 }
 
+// Pi appends pagination instructions outside the requested range. A stored
+// preview can then retain disjoint source lines within that range.
+export function recordDeliveredRead(readDirectory, storedReads, {
+  cwd, path, startLine, limit, rawText, truncation, result,
+}) {
+  const lines = splitLines(rawText);
+  let count = Math.min(lines.length, Number.isInteger(limit) ? limit : Infinity,
+    truncation?.outputLines ?? Infinity);
+  if (count <= 0) return 0;
+
+  const origin = storedReads.get(path);
+  if (origin) {
+    // A saved read can outlive its checkout revision. Credit a reread only
+    // where the original source still matches the retrieved slice.
+    count = Math.min(count, origin.count - startLine + 1);
+    if (count <= 0) return 0;
+    path = origin.path;
+    startLine += origin.startLine - 1;
+    const current = splitLines(readBoundedCheckoutText(cwd, path));
+    if (lines.slice(0, count).some((line, i) => line !== current[startLine + i - 1])) return 0;
+  } else if (result?.storedArtifactPath) {
+    storedReads.set(result.storedArtifactPath, { path, startLine, count });
+  }
+  if (result?.retainedReadLines) {
+    for (const line of result.retainedReadLines) {
+      if (line > count) continue;
+      const at = startLine + line - 1;
+      recordReadWindow(readDirectory, path, at, at);
+    }
+  } else {
+    recordReadWindow(readDirectory, path, startLine, startLine + count - 1);
+  }
+  return count;
+}
+
 export function adjustReadWindowsAfterEdit(readDirectory, relPath, prevContent, nextContent) {
   const intervals = readDirectory.get(relPath);
   if (!intervals || intervals.length === 0) return;
