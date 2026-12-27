@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **302** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **303** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 133 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 128 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 129 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **467** | 83 offline · 193 decision · 160 build · 0 holdout · 31 notes |
+| **Total logged trials** | **468** | 83 offline · 193 decision · 161 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.05** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (133)
@@ -168,7 +168,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (128)
+## Held / Mixed / Needs Follow-Up (129)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -182,6 +182,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [env-config-referential-guard](interventions/env-config-referential-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale keys. |
 | [go-diagnostic-repair](interventions/go-diagnostic-repair/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Neither route qualified. |
 | [line-scoped-edit](interventions/line-scoped-edit/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes completed every task through native edits with no failed operations. |
+| [loop-repair](interventions/loop-repair/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Twelve accepted repairs on two projects, no cutoffs, no invalids and no repeat timeouts. |
 | [native-edit-diff](interventions/native-edit-diff/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Both routes repaired the label even with ordinary native text. |
 | [parnas-posthoc-clause-coverage-gate](interventions/parnas-posthoc-clause-coverage-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Stock passed 29/30 builds. |
 | [peterson-gf2-crc-polynomials](interventions/peterson-gf2-crc-polynomials/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/10 on HY4.1 Flash, 6/10 -> 7/10… |
