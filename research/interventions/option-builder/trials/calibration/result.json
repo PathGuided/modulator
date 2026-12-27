@@ -1,0 +1,91 @@
+{
+  "planHash": "cdc3edf5df8f936834dc3ef65baa1beddd8d32ddf1c0b3f38bb0675ce026de2a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0023108925240000002,
+      "elapsedMs": 54724,
+      "input": 41743,
+      "output": 7018,
+      "providerMs": 54701,
+      "turns": 9,
+      "reads": 47,
+      "rechecks": 3,
+      "searches": 4,
+      "rejected": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "edges",
+      "marks": "PP",
+      "usd": 0.00362794572,
+      "elapsedMs": 88237,
+      "input": 48422,
+      "output": 12412,
+      "providerMs": 88221,
+      "turns": 10,
+      "reads": 46,
+      "rechecks": 1,
+      "searches": 11,
+      "rejected": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0005349599999999999,
+      "elapsedMs": 4142,
+      "input": 10900,
+      "output": 643,
+      "providerMs": 4138,
+      "turns": 4,
+      "reads": 10,
+      "rechecks": 0,
+      "searches": 0,
+      "rejected": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "edges",
+      "marks": "PF",
+      "usd": 0.000363558,
+      "elapsedMs": 4182,
+      "input": 6839,
+      "output": 636,
+      "providerMs": 4173,
+      "turns": 4,
+      "reads": 10,
+      "rechecks": 0,
+      "searches": 0,
+      "rejected": 0
+    }
+  ],
+  "totalUsd": 0.006837356244,
+  "attempts": [
+    {"reads":23,"searches":4,"rechecks":3,"rejected":0,"turns":5,"usd":0.0016064135280000002,"input":25254,"output":5298,"providerMs":43739,"elapsedMs":43759,"reason":"pass","mark":"P"},
+    {"reads":24,"searches":0,"rechecks":0,"rejected":0,"turns":4,"usd":0.0007044789960000001,"input":16489,"output":1720,"providerMs":10962,"elapsedMs":10965,"reason":"pass","mark":"P"},
+    {"reads":23,"searches":0,"rechecks":0,"rejected":0,"turns":3,"usd":0.00091841112,"input":8688,"output":2951,"providerMs":20973,"elapsedMs":20976,"reason":"pass","mark":"P"},
+    {"reads":23,"searches":11,"rechecks":1,"rejected":0,"turns":7,"usd":0.0027095346,"input":39734,"output":9461,"providerMs":67248,"elapsedMs":67261,"reason":"pass","mark":"P"},
+    {"reads":3,"searches":0,"rechecks":0,"rejected":0,"turns":2,"usd":0.00016785,"input":3325,"output":235,"providerMs":1571,"elapsedMs":1573,"reason":"contract","mark":"F"},
+    {"reads":5,"searches":0,"rechecks":0,"rejected":0,"turns":2,"usd":0.000266646,"input":5443,"output":317,"providerMs":1997,"elapsedMs":1998,"reason":"pass","mark":"P"},
+    {"reads":5,"searches":0,"rechecks":0,"rejected":0,"turns":2,"usd":0.00026831399999999997,"input":5457,"output":326,"providerMs":2141,"elapsedMs":2144,"reason":"pass","mark":"P"},
+    {"reads":7,"searches":0,"rechecks":0,"rejected":0,"turns":2,"usd":0.000195708,"input":3514,"output":401,"providerMs":2602,"elapsedMs":2609,"reason":"pass","mark":"P"}
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Both policies repaired both projects. With the encoded preview DeepSeek made seven extra searches, took 33.5 seconds longer overall and spent more.",
+      "next": "Stop this profile repair design at the stock ceiling. Require independent evidence of a missed repair before another calibration."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Stock passed both projects. One encoded submission passed the ordinary compile and failed the downstream interface probe. Lower total spend still raised cost per accepted repair.",
+      "next": "Stop at the stock ceiling and paired loss. Keep a downstream contract check in future transfer tests."
+    }
+  },
+  "finding": "Both routes reached 2/2 stock. Exact recovery of build commands did not establish a repair gain. Neither route qualified for a panel.",
+  "next": "Retire this calibration design. Look for other settings with observed repair failures and independent evidence that the missing command matters."
+}
