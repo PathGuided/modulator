@@ -1,0 +1,45 @@
+name: Bug
+description: Modulator did something wrong, or nothing at all
+labels: [bug]
+body:
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Coding agent
+      options:
+        - Pi
+        - Claude Code
+        - Codex
+        - Cursor
+        - Antigravity CLI
+        - OpenCode
+        - Kilo Code
+        - Cline
+        - omp
+        - Hermes Agent
+        - DeepSeek Harness
+        - Strix
+        - Only the modulator command
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: The coding agent, Modulator (version or commit), Node.js and operating system
+      placeholder: Codex 0.180.0, Modulator 0.1.0, Node.js 24.9, macOS 26
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: Say what you did, what you expected and what you saw. Include the exact message if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: "Optional: the output of `modulator summary` or `modulator explain`. Remove keys, tokens and private code."
+      render: text
