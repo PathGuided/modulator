@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **373** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 175 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 155 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **378** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 179 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 156 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **554** | 116 offline · 195 decision · 212 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$56.27** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **559** | 119 offline · 195 decision · 214 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (175)
+## Advancing / Showing Promise (179)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -37,6 +37,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [cone-locality](interventions/cone-locality/README.md) | build | 3 (2/1/0) | DeepSeek V4.1: advance + hold; deterministic: advance; Mistral 5 Nano: hold | 2026-12-27 | DeepSeek review with Mistral follow-up went from 5/8 to 8/8. |
 | [delayed-prefix](interventions/delayed-prefix/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | DeepSeek passed all services. |
 | [denning-crossfile-sink-taint-guard](interventions/denning-crossfile-sink-taint-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file multi-turn feature build episodes per arm (90 total, $0.05591 total spend), stock-edit-hook scored 7/30 (23.3%, shipping 23/… |
+| [dijkstra-acquire-release-exit-guard](interventions/dijkstra-acquire-release-exit-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 14-file Node.js ESM acquire-release lifecycle passes across 30 episodes/arm: 11/30 stock-edit-hook, 25/30 matched-trigger-finally-cleanup-pros… |
 | [dijkstra-tricolor-gc-write-barrier](interventions/dijkstra-tricolor-gc-write-barrier/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremen… |
 | [entailed-advisory-review-escalator](interventions/entailed-advisory-review-escalator/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file review-escalation + repair episodes per arm (90 episodes, $0.0091 total), the synthetic regex reassessment control passed 16… |
 | [eugster-pubsub-event-contract-guard](interventions/eugster-pubsub-event-contract-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file zero-import-edge pub/sub ESM repository builds per arm (90 total, $0.06278 total spend), stock-edit-hook scored 14/30 (46.7%… |
@@ -63,6 +64,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [resume-boundary](interventions/resume-boundary/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-27 | The file list recovered two of four first-turn field losses across two schemas. |
 | [resume-read](interventions/resume-read/README.md) | build | 4 (1/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; pi-1.10.0: advance | 2026-12-27 | The nested comparison blocked 11/13 destructive writes with 2/13 unnecessary refusals. |
 | [review-at-read](interventions/review-at-read/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both routes approved all four requested resets with quotes and gained at least three loss detections versus stock. |
+| [second-look-const-and-barrel-cone](interventions/second-look-const-and-barrel-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Pooled 14-file tool-less second-look + builder repair passes across 30 episodes/arm: 16/30 stock-1hop-function-only-cone (55L), 17/30 wider-95line-1h… |
 | [second-look-interface-cone](interventions/second-look-interface-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored… |
 | [second-look-zero-import-seam-cone](interventions/second-look-zero-import-seam-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file Node.js v24 ESM second-look + conditional builder repair episodes per arm (90 total, $0.15032 spend), stock-import-only-seco… |
 | [shamir-modular-field-lagrange](interventions/shamir-modular-field-lagrange/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
@@ -166,6 +168,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [check-override](interventions/check-override/README.md) | offline | 1 (1/0/0) | typescript-5.9.3: advance; typescript-7.1.2: advance | 2026-12-27 | An extra compiler run reached all relevant files in the registered panel. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
 | [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
+| [compiler-inclusion](interventions/compiler-inclusion/README.md) | offline | 1 (1/0/0) | typescript-5.9.3: advance; typescript-7.1.2: advance | 2026-12-27 | Per compiler the one-pass check classified 20/20 paired projects, Pi 10, assuming full membership 19 and the appended challenge 15. |
 | [compiler-options](interventions/compiler-options/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact first previews rose from 1/16 to 11/16. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
 | [edit-context-splice](interventions/edit-context-splice/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All five policies reproduced all 16 literal pairs. |
@@ -187,6 +190,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [resume-pointer](interventions/resume-pointer/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All 15 resumed native requests for previous stored paths were denied. |
 | [review-patch](interventions/review-patch/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 18 selected stationary multi-file Git ranges, scripted Pi cursor requests returned 18 exact patches in 55 tool calls. |
 | [review-snapshot](interventions/review-snapshot/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 12 prepared CLI reviews, the bound cursor matched all 12 full returns of a larger Bash buffer with 36 tool calls versus 53 and 2.35% fewer normali… |
+| [ruff-scope](interventions/ruff-scope/README.md) | offline | 1 (1/0/0) | ruff-0.14.10: advance; ruff-0.15.13: advance; ruff-0.17.8: advance | 2026-12-27 | All three tested versions agreed on the same eighteen invocations. |
 | [shell-read](interventions/shell-read/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | In 20 shared scripted Pi histories the visible policy recovered all 11 names with no extras. |
 | [stem-ranking](interventions/stem-ranking/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. |
 | [stream-buffer](interventions/stream-buffer/README.md) | offline | 3 (3/0/0) | deterministic: advance | 2026-12-27 | Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both impro… |
@@ -210,7 +214,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (155)
+## Held / Mixed / Needs Follow-Up (156)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -358,6 +362,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
 | [resumed-pass](interventions/resumed-pass/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A resumed test failure on an ignored input still reached review and finished. |
 | [review-arrival](interventions/review-arrival/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A delivery checkpoint and the conditional variant tied at 11/14, with different errors. |
+| [review-evidence](interventions/review-evidence/README.md) | offline | 1 (0/1/0) | ruff-0.17.8: hold | 2026-12-27 | A scripted reviewer passed seven submissions with lint findings. |
 | [revision-hunks](interventions/revision-hunks/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Over 28 scripted native overwrites at eight historical changelog changes, hunk matching tied returning lines at 19 correct decisions. |
 | [test-history](interventions/test-history/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | History found an edited test first on 33 of 60 historical fixes versus 29 for imports and 26 for path tokens. |
 | [witness-binding](interventions/witness-binding/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Across 20 real frozen-probe replays, destination-relative resolution raised exact location sets from 6 to 12 and restored all 16 missed definitions. |
