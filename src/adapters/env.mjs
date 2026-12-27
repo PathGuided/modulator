@@ -21,16 +21,6 @@ export function parseStackChoice(raw) {
   return names.length === 1 && names[0].toLowerCase() === 'none' ? [] : names;
 }
 
-/** Build `resolvePacks` options that add the variable's rules to the repository config and name each rule's source. */
-export function disabledRuleOptions(config, env, primary) {
-  const configured = config?.disabled_rules ?? [];
-  const envName = pickEnvName(env, primary, 'MODULATOR_DISABLE_RULES');
-  return {
-    disabledRules: [...new Set([...configured, ...parseCommaList(env?.[envName])])],
-    disabledRulesSource: (id) => configured.includes(id) ? '.modulator/config.json' : envName,
-  };
-}
-
 /**
  * Refuse variables that point Git at another repository. A Git hook can export absolute paths into the
  * caller's repository, and they override the working directory of every Git command, also in isolated copies.

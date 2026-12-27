@@ -16,10 +16,13 @@ function fixture(t) {
     writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
     return path;
   };
+  let userConfig = '';
+  const useConfig = (value) => { userConfig = join(outer, 'user.json'); writeFileSync(userConfig, JSON.stringify(value)); };
   const invoke = async (...args) => {
     let stdout = '', stderr = '';
     const env = process.env;
     process.env = Object.fromEntries(Object.entries(env).filter(([name]) => !/^(\w+_)?MODULATOR_/i.test(name)));
+    process.env.MODULATOR_USER_CONFIG = userConfig;
     try {
       const code = await runCli(['explain', '--repo', repo, '--state-dir', join(outer, 'state'), '--no-universal', ...args], {
         stdout: s => { stdout += s; }, stderr: s => { stderr += s; },
@@ -34,7 +37,7 @@ function fixture(t) {
     assert.equal(code, 0, stdout + stderr);
     return JSON.parse(stdout);
   };
-  return { repo, write, invoke, report };
+  return { repo, write, invoke, report, useConfig };
 }
 
 test('read and edit inspect the current Prisma schema without publishing its contents or modifying it', async t => {
@@ -178,4 +181,24 @@ test('an existing type escape is insufficient evidence of a new edit', async t =
   const risk = result.rules.find(row => row.rule_id === 'typescript-safety');
   assert.equal(risk.status, 'silent');
   assert.equal(risk.reason, 'requires the old and new edit text');
+});
+
+test('explain reports where settings come from and which built-in guards run', async t => {
+  const { write, invoke, useConfig } = fixture(t);
+  write('.modulator/config.json', { mode: 'silent', disabled_rules: ['hub-topology'] });
+  useConfig({ mode: 'off', opinions: ['test-first'], disabled_rules: ['fisheye-read'], review_model: 'acme/one' });
+  const explain = async (...args) => JSON.parse((await invoke('--json', ...args)).stdout);
+  const { settings, guards } = await explain();
+  assert.deepEqual([settings.mode, settings.sources.mode, settings.opinions, settings.models.review],
+    ['silent', '.modulator/config.json', ['test-first'], 'acme/one']);
+  assert.equal(settings.sources.opinions, settings.user_config_path);
+  const states = (list) => Object.fromEntries(list.map(({ id, enabled }) => [id, enabled]));
+  const pi = states(guards);
+  assert.deepEqual([pi['hub-topology'], pi['fisheye-read'], pi['unread-coherence'], pi['hoare-shared-guard']], [false, false, true, null]);
+  assert.equal(states((await explain('--model', 'deepseek/deepseek-v4.1-flash')).guards)['hoare-shared-guard'], true);
+
+  // OpenCode has only the guard of the start text, and starts no other model.
+  const openCode = await explain('--adapter', 'opencode');
+  assert.deepEqual(states(openCode.guards), { 'hub-topology': false });
+  assert.match(openCode.settings.notes.join(), /"review_model"/);
 });

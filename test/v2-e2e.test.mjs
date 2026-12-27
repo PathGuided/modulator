@@ -1044,7 +1044,7 @@ process.stdout.write(JSON.stringify(ev1) + '\\n' + JSON.stringify(ev2) + '\\n');
 });
 
 // node --test --test-name-pattern='DISABLE_RULES' test/v2-e2e.test.mjs
-test('v2 E2E: MODULATOR_DISABLE_RULES adds to the config in Pi, PI_MODULATOR_DISABLE_RULES replaces it, and explain names the source', async t => {
+test('v2 E2E: MODULATOR_DISABLE_RULES and PI_MODULATOR_DISABLE_RULES both add to the config in Pi, and explain names the source', async t => {
   const run = async env => {
     const ws = makeTempGitRepo({
       '.modulator/config.json': JSON.stringify({
@@ -1075,13 +1075,12 @@ test('v2 E2E: MODULATOR_DISABLE_RULES adds to the config in Pi, PI_MODULATOR_DIS
   assert.match(shared.explain, fromConfig);
 
   const own = await run({ MODULATOR_DISABLE_RULES: 'missing-path', PI_MODULATOR_DISABLE_RULES: 'batch-calls' });
-  assert.equal(own.guided, true);
+  assert.equal(own.guided, false);
   assert.match(own.explain, /batch-calls .*explicitly disabled via PI_MODULATOR_DISABLE_RULES/);
   assert.match(own.explain, fromConfig);
 
   const empty = await run({ MODULATOR_DISABLE_RULES: 'missing-path', PI_MODULATOR_DISABLE_RULES: '' });
-  assert.equal(empty.guided, true, 'an empty Pi variable suppresses the shared list');
-  assert.match(empty.explain, fromConfig);
+  assert.equal(empty.guided, false, 'an empty Pi variable does not turn a disabled rule on again');
 });
 
 // node --test --test-name-pattern='review limit of zero' test/v2-e2e.test.mjs

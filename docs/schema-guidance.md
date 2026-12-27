@@ -53,7 +53,7 @@ A specific Rails edit gets only the matching specific reminder. An earlier gener
 
 ## Scope and controls
 
-[Automatic stack discovery](cli-and-configuration.md#automatic-stack-packs) checks root files and tracked files at most three folders down. At the file operation, the adapter checks ownership again. A declaration in a sibling project cannot supply evidence. The checks skip common test, example and dependency folders, linked owner manifests, paths outside the checkout, paths deeper than 32 components and files over 1 MiB.
+[Automatic stack discovery](cli-and-configuration.md#automatic-stack-packs) checks root files and tracked files at most four folders down. At the file operation, the adapter checks ownership again. A declaration in a sibling project cannot supply evidence. The checks skip common test, example and dependency folders, linked owner manifests, paths outside the checkout, paths deeper than 32 components and files over 1 MiB.
 
 The [stack signal mechanism](stack-signals.md) records matching rule IDs for replay. It ignores shell-only changes, failed or cancelled operations, chat and review sessions. Disable a rule by its ID in `disabled_rules` when local policy calls for different advice.
 

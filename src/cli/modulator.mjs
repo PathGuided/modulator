@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { explainStackFile, formatStackFile } from './stack-explain.mjs';
 import { canonicalizeRepoPath, checkStoreFile, isPathInsideDir, writeFileAtomic } from '../packs/local-files.mjs';
-import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../adapters/env.mjs';
+import { pickEnv } from '../adapters/env.mjs';
 import { buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { buildHermesAdapterCapabilities } from '../adapters/hermes/index.mjs';
 import { buildClaudeCodeAdapterCapabilities, resolveHookConfig } from '../adapters/claude-code/index.mjs';
@@ -57,6 +57,8 @@ import {
 import { createEngine } from '../core/index.mjs';
 import { loadModelProfiles } from '../config/model-profiles.mjs';
 import { resolveFamilyPolicy } from '../config/family-policy.mjs';
+import { describeGuards } from '../config/builtin-guards.mjs';
+import { adapterEnvName, resolveSessionConfig } from '../config/resolve-config.mjs';
 import { profileRules } from '../core/model-profiles.mjs';
 import { createDefaultRegistry } from '../detectors/index.mjs';
 import {
@@ -88,7 +90,6 @@ import {
   defaultRecordsDir,
   defaultStateDir,
   discoverPacks,
-  loadRepoConfig,
   enginePackOptions,
   formatExplain,
   loadPackFile,
@@ -371,16 +372,30 @@ const BUILT_IN_RULES = Object.freeze({
 });
 const SUPPORTED_ADAPTERS = Object.freeze(Object.keys(ADAPTER_CAPABILITY_BUILDERS));
 
-function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered) {
+function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered, settings) {
   let limits;
   let adapterRules = {};
   const host = { 'claude-code': CLAUDE_CODE_HOST, codex: CODEX_HOST }[adapterName];
   if (host) {
     const root = checkoutRoot(repoPath ?? process.cwd());
-    const config = discovered ? discovered.config : loadRepoConfig(root).config;
+    settings ??= resolveSessionConfig({ adapterId: adapterName, cwd: root });
     const cfg = resolveHookConfig(process.env, host);
-    const prepared = prepareClaudeReviews(cfg, process.env, root, config, discovered?.packs, host);
-    if (discovered) discovered.packs = prepared.packs;
+    const prepared = prepareClaudeReviews(cfg, process.env, root, settings, discovered?.packs, host);
+    if (discovered) {
+      discovered.packs = prepared.packs;
+      const checksEnabled = settings.mode === 'active' && (cfg.role === 'build' || cfg.autoBuild);
+      for (const [check, ...names] of [['review', 'REVIEW_CMD', 'REVIEW_MODEL'], ['secondLook', 'SECOND_LOOK']]) {
+        const explicit = names.map(name => `${host.envPrefix}_${name}`).filter(name => process.env[name]?.trim());
+        const reviewer = checksEnabled ? cfg[check] : null;
+        if (!reviewer) {
+          settings.models[check] = null;
+          delete settings.sources.models[check];
+        } else if (explicit.length) {
+          settings.models[check] = [reviewer.program, reviewer.model].filter(Boolean).join(':');
+          settings.sources.models[check] = explicit.join(', ');
+        }
+      }
+    }
     limits = prepared.limits;
     adapterRules = host.disabledRules?.(cfg) ?? {};
   }
@@ -494,12 +509,6 @@ function parseStacks(rawStacks) {
 }
 
 // `explain` reads the variables of its adapter. Other commands have no adapter and use Pi's.
-// Both OpenCode generations load the same plugin folder, which reads the same variables.
-function adapterEnvName(name, adapterId) {
-  const prefix = { opencode2: 'OPENCODE', 'claude-code': 'CLAUDE' }[adapterId] ?? adapterId.toUpperCase();
-  return `${prefix}_MODULATOR_${name}`;
-}
-
 function readAdapterEnv(name, adapterId = 'pi') {
   return pickEnv(process.env, adapterEnvName(name, adapterId), `MODULATOR_${name}`)?.trim();
 }
@@ -537,11 +546,40 @@ function makeRecordStore(flags, repoPath) {
   });
 }
 
+/** The settings of a session and where each comes from. The rules below show the stacks and the disabled rules. */
+function formatSettings({ mode, role, opinions, models, sources, warnings, notes, userConfigPath }) {
+  const where = !userConfigPath ? 'off' : existsSync(userConfigPath) ? userConfigPath : `${userConfigPath} (not created)`;
+  const chosen = Object.entries({ review: models.review, 'second look': models.secondLook, witness: models.witness })
+    .map(([check, model], i) => model && `${check} ${model} (${sources.models[['review', 'secondLook', 'witness'][i]]})`).filter(Boolean);
+  return [
+    `User config: ${where}`,
+    `Settings: mode ${mode} (${sources.mode}), role ${role} (${sources.role}), stacks from ${sources.stacks}`,
+    ...(opinions.length ? [`Opinions: ${opinions.join(', ')} (${sources.opinions})`] : []),
+    ...(chosen.length ? [`Models for checks: ${chosen.join(', ')}`] : []),
+    ...warnings.map((warning) => `Warning: ${warning}.`),
+    ...notes.map((note) => `Note: ${note}.`),
+  ];
+}
+
+function formatGuards(guards) {
+  const names = (state, describe = ({ id }) => id) => guards.filter(({ enabled }) => enabled === state).map(describe);
+  const off = names(false, ({ id, source }) => `${id} (${source})`);
+  const byModel = names(null, ({ id, families }) => `${id} (${families.join(', ')})`);
+  return [
+    `Built-in guards on, by file type and not by stack pack: ${names(true).join(', ') || 'none'}`,
+    ...(byModel.length ? [`Built-in guards on for some model families: ${byModel.join(', ')}`] : []),
+    ...(off.length ? [`Built-in guards off: ${off.join(', ')}`] : []),
+  ];
+}
+
 function cmdExplain(flags, io) {
   const adapterId = flags.adapter ?? 'pi';
   const headless = adapterId !== 'pi';
   const repoPath = flags.repo ? resolve(flags.repo) : headless ? checkoutRoot(process.cwd()) : process.cwd();
-  const stacks = parseStackChoice([flags.stack ?? readAdapterEnv('STACK', adapterId)].flat().join(','));
+  const settings = resolveSessionConfig({
+    adapterId, cwd: repoPath, checkout: checkoutRoot(repoPath), cliFlags: { stacks: flags.stack?.join(',') },
+  });
+  const { stacks } = settings;
   const extraPackPaths = (flags.pack ?? []).map((p) => resolve(p));
   const includeUniversal = flags['no-universal'] ? false : undefined;
   const packsDir = flags['packs-dir'] ? resolve(flags['packs-dir']) : DEFAULT_BUNDLED_PACKS_DIR;
@@ -555,15 +593,14 @@ function cmdExplain(flags, io) {
     repoPath,
     stacks,
     detectStacks: stacks === null,
-    opinions: parseCommaList(readAdapterEnv('OPINIONS', adapterId)),
+    opinions: settings.opinions,
     includeUniversal,
     extraPackPaths,
     registry,
     includeFailedTeamPacks: true,
   });
 
-  const chosen = disabledRuleOptions(discovered.config, process.env, adapterEnvName('DISABLE_RULES', adapterId));
-  const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered);
+  const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings);
   const { capabilities, adapterRules } = adapter;
   const resolution = resolvePacks(discovered.packs, {
     registry,
@@ -571,8 +608,8 @@ function cmdExplain(flags, io) {
     trustStore,
     repoPath,
     interactive: false,
-    disabledRules: [...chosen.disabledRules, ...Object.keys(adapterRules)],
-    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id) ? 'adapter' : chosen.disabledRulesSource(id),
+    disabledRules: [...settings.disabledRules, ...Object.keys(adapterRules)],
+    disabledRulesSource: (id) => Object.hasOwn(adapterRules, id) ? 'adapter' : settings.disabledRulesSource(id),
     builtInRules: BUILT_IN_RULES[adapter.id] ?? adapterRules,
     disabledAutomaticRules: { codex: CODEX_BUILT_IN_RULES, agy: AGY_BUILT_IN_RULES, omp: OMP_BUILT_IN_RULES, cursor: CURSOR_BUILT_IN_RULES, cline: CLINE_BUILT_IN_RULES, strix: STRIX_BUILT_IN_RULES }[adapter.id],
     model,
@@ -608,6 +645,7 @@ function cmdExplain(flags, io) {
   }).map(({ rule, pack_id, pack_digest, profileModel }) =>
     ({ model: profileModel, role: rule.when.role, rule_id: rule.id, pack_id, pack_digest }));
 
+  const guards = describeGuards({ adapterId, model, disabledRules: settings.disabledRules });
   const familyPolicy = flags.model ? resolveFamilyPolicy(flags.model, { env: process.env }) : null;
   if (flags.json) {
     io.stdout(
@@ -622,6 +660,12 @@ function cmdExplain(flags, io) {
           },
           repo_path: discovered.repo_path,
           config_path: discovered.config_path,
+          settings: {
+            mode: settings.mode, role: settings.role, opinions: settings.opinions, models: settings.models,
+            sources: settings.sources, user_config_path: settings.userConfigPath,
+            warnings: settings.warnings, notes: settings.notes,
+          },
+          guards,
           explain: resolution.explainReport,
           ...(familyPolicy ? { family_policy: familyPolicy } : {}),
           ...(process.env.MODULATOR_MODEL_PROFILES ? { profile_reminders: reminders } : {}),
@@ -639,7 +683,7 @@ function cmdExplain(flags, io) {
     const formatted = formatExplain({
       ...report, errors: report.errors.filter(error => !reasons.has(error)),
     }, { fullDigest: Boolean(flags['full-digest']) });
-    const adapterLines = formatAdapterSummaryLines(adapter);
+    const adapterLines = [...formatAdapterSummaryLines(adapter), ...formatSettings(settings), ...formatGuards(guards)];
     if (familyPolicy) {
       const featureNames = familyPolicy.active.map((p) => `${p.id} (${p.source})`);
       const reasoningNames = (familyPolicy.workload_thinking ?? []).map((p) => `${p.workload}:${p.rule} (${p.source})`);

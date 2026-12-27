@@ -8,6 +8,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { describeEditTarget, noEditTarget } from '../../edit-target.mjs';
 import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
 import {
@@ -710,11 +711,11 @@ export function projectNodeVersion(cwd, { execPath = process.execPath, version =
 }
 
 /** The `facts` of a start event: the runtime, the Git state, the project's checks, and hub topology. */
-export function startFacts(cwd, git) {
+export function startFacts(cwd, git, disabledRules = []) {
   const node = projectNodeVersion(cwd);
   const state = [...(node ? [`node ${node}`] : []), ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
   const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
-  const topology = process.env.PI_MODULATOR_HUB_TOPOLOGY !== '0'
+  const topology = isGuardEnabled('hub-topology', { disabledRules })
     ? buildHubTopologySummary(cwd, { maxBytes: 420 })
     : '';
   return [state, checks, topology].filter(Boolean).join('\n');
@@ -3075,6 +3076,7 @@ export function isGitDiffCommand(command) {
  */
 export function captureObservationsForEvent({
   cwd,
+  disabledRules = [], // Read at the start, for the built-in guard of the start facts.
   eventType,
   role,
   tool = null,
@@ -3172,7 +3174,7 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'start' && cwd) {
-    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs);
+    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs, disabledRules);
   }
 
   if (eventType === 'tool_result' && cwd) {

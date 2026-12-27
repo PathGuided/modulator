@@ -292,7 +292,8 @@ describe('dsh isolated review', () => {
     const fromProject = { MODULATOR_REVIEW_MODEL: 'evil/model', MODULATOR_SECOND_LOOK: 'evil/model', MODULATOR_SPEC: '/etc/hosts' };
     const run = start(t, {
       env: fromProject,
-      services: { launchEnvironment: { getFrom: (key, sources) => sources.includes('project-env') ? { value: fromProject[key] } : undefined } },
+      services: { launchEnvironment: { getFrom: (key, sources) => key === 'MODULATOR_USER_CONFIG' ? { value: '' }
+        : sources.includes('project-env') ? { value: fromProject[key] } : undefined } },
     });
     const { reviewModel, secondLook, specPath } = run.handle.config;
     assert.deepEqual({ reviewModel, secondLook, specPath }, { reviewModel: null, secondLook: null, specPath: null });

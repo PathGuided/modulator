@@ -50,6 +50,7 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
     env: {
       // An empty harness variable replaces the shared one, so remove the caller's variables instead of blanking them.
       ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(\w+_)?MODULATOR_/i.test(name))),
+      MODULATOR_USER_CONFIG: '', // Not the developer's own.
       ...env,
     },
   });
@@ -239,6 +240,7 @@ test('each headless plugin names the rules it leaves out in one stderr line, unl
   // The OpenCode entry point reads the real environment.
   for (const name of Object.keys(process.env).filter((key) => /^(\w+_)?MODULATOR_/i.test(key))) setEnv(name, undefined);
   setEnv('MODULATOR_STATE_DIR', ws.stateDir);
+  setEnv('MODULATOR_USER_CONFIG', '');
 
   const start = {
     dsh: () => {
@@ -520,6 +522,21 @@ test('explain --adapter claude-code turns the review on only with a reviewer', (
   assert.ok(second.active.includes('second-look') && !second.active.includes('fresh-self-review'));
 });
 
+test('explain reports the host reviewer command that overrides the saved model', (t) => {
+  const ws = makeTempWorkspace('modulator-explain-review-command-');
+  t.after(ws.cleanup);
+  const userConfig = join(ws.stateDir, 'user.json');
+  mkdirSync(ws.stateDir, { recursive: true });
+  writeFileSync(userConfig, JSON.stringify({ review_model: 'anthropic/sonnet' }));
+  const res = runCliProcess(['explain', '--adapter', 'claude-code', '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], {
+    env: { MODULATOR_ROLE: 'build', MODULATOR_USER_CONFIG: userConfig, CLAUDE_MODULATOR_REVIEW_CMD: 'custom-review' },
+  });
+  assert.equal(res.code, 0, res.stderr);
+  const { settings } = JSON.parse(res.stdout);
+  assert.equal(settings.models.review, 'custom-review');
+  assert.equal(settings.sources.models.review, 'CLAUDE_MODULATOR_REVIEW_CMD');
+});
+
 // node --test --test-name-pattern='explain --adapter codex' test/cli-adapters.test.mjs
 test('explain --adapter codex excludes defaults but checks explicit replacements', (t) => {
   const ws = makeTempWorkspace('modulator-explain-codex-');
@@ -678,7 +695,7 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     });
     assert.deepEqual(fromOwn.stacks, ['typescript-node'], adapter);
     assert.equal(fromOwn.disabled['edit-mismatch'], `${own}_DISABLE_RULES`);
-    assert.equal(fromOwn.disabled['missing-path'], undefined);
+    assert.equal(fromOwn.disabled['missing-path'], 'MODULATOR_DISABLE_RULES', 'the shared list still applies');
     assert.equal(fromOwn.approved, 'skipped_unapproved');
 
     assert.deepEqual(explain(adapter, shared, '--stack', 'typescript-node').stacks, ['typescript-node'], 'the flag replaces the variable');
@@ -695,7 +712,7 @@ test('each adapter loads the packs that match the project and stays strict about
   const stackPacks = (resolution) => resolution.packs.filter((p) => p.layer === 'stack').map((p) => p.pack_id).sort();
   const activeIds = (resolution) => resolution.activeRules.map(({ rule }) => rule.id);
 
-  const env = { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir, MODULATOR_DISABLE_RULES: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.join(',') };
+  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir, MODULATOR_DISABLE_RULES: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.join(',') };
   const openCode = (extra = {}, options = {}) =>
     opencodeIndexModule.createOpenCodePluginRuntime({ directory: ws.repo }, options, { ...env, ...extra });
   const oc = (await openCode()).resolution;

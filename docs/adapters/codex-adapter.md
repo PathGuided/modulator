@@ -93,8 +93,8 @@ A `CODEX_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them i
 | `CODEX_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | A folder outside the checkout | `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator` | Holds sessions, records and approvals |
 | `CODEX_MODULATOR_MAX_FINISH_REFUSALS` | `0` to `8` | `3` | Most refused finishes in a row, and most finish checks that can refuse per session |
 | `CODEX_MODULATOR_REVIEW_CMD` | A program, without arguments | none | Turns on the review with `codex`, `claude`, `pi` or your own program |
-| `CODEX_MODULATOR_REVIEW_MODEL` | A model name | the session's model for `codex` | Turns on the review with this model |
-| `CODEX_MODULATOR_SECOND_LOOK` | `<model>`, `codex:<model>`, `claude:<model>`, `pi:<model>` | none | Turns on the second look with this model |
+| `CODEX_MODULATOR_REVIEW_MODEL` | A model name | `review_model` in [your own config](../cli-and-configuration.md#your-own-defaults-for-pi), else the session's model for `codex` | Turns on the review with this model |
+| `CODEX_MODULATOR_SECOND_LOOK` | `<model>`, `codex:<model>`, `claude:<model>`, `pi:<model>` | `second_look_model` in your own config, else none | Turns on the second look with this model |
 | `CODEX_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review. Codex stops the finish hook after 600 seconds |
 | `CODEX_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
 

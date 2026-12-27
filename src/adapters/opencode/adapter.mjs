@@ -8,6 +8,7 @@
 import { join, resolve } from 'node:path';
 import { isMainThread } from 'node:worker_threads';
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
+import { resolveSessionConfig } from '../../config/resolve-config.mjs';
 import {
   CONTRACT_ERROR_CODES,
   DEFAULT_BUDGETS,
@@ -793,6 +794,7 @@ export function createOpenCodeHookController({
   onDelivery = null,
   captureEvents = false,
   stackOptions = {},
+  disabledRules = [],
 } = {}) {
   if (!adapter || typeof adapter.getCapabilities !== 'function' || typeof adapter.applyDecision !== 'function') {
     throw new TypeError('createOpenCodeHookController requires a valid OpenCode adapter');
@@ -968,6 +970,7 @@ export function createOpenCodeHookController({
     const observations = captureObservationsForEvent({
       cwd: st.cwd,
       eventType: 'start',
+      disabledRules,
       ...st.stackSession.contexts(),
       role: st.role,
       elapsedMs: elapsedMs(st),
@@ -1548,6 +1551,26 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
   }
 
   const repoPath = checkoutRoot(config.cwd);
+  const settings = resolveSessionConfig({
+    adapterId: host.adapter_id, cwd: repoPath, env,
+    cliFlags: { mode: options.mode, disabledRules: options.disabledRules }, flagSource: 'plugin options',
+  });
+  const effectiveMode = settings.mode;
+  if (effectiveMode === 'off') {
+    return {
+      mode: 'off',
+      role: config.role,
+      config: { ...config, mode: 'off' },
+      hooks: {},
+      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }, host),
+      engine: null,
+      resolution: null,
+      recordSink: null,
+      trustStore: null,
+    };
+  }
+
+  const { disabledRules } = settings;
   const registry = options.registry ?? createDefaultRegistry();
   const baseCapabilities = options.capabilities ?? buildOpenCodeAdapterCapabilities({}, host);
 
@@ -1555,7 +1578,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     packsDir: config.packsDir,
     repoPath,
     stacks: config.stacks,
-    opinions: parseCommaList(pickEnv(env, `${host.envPrefix}_OPINIONS`, 'MODULATOR_OPINIONS')),
+    opinions: settings.opinions,
     detectStacks: config.stacks === null,
     includeUniversal: config.includeUniversal,
     registry,
@@ -1571,21 +1594,6 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     );
   }
 
-  const effectiveMode = config.mode ?? discovery.config?.mode ?? 'active';
-  if (effectiveMode === 'off') {
-    return {
-      mode: 'off',
-      role: config.role,
-      config: { ...config, mode: 'off' },
-      hooks: {},
-      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }, host),
-      engine: null,
-      resolution: null,
-      recordSink: null,
-      trustStore: null,
-    };
-  }
-
   if (!isPathOutsideCheckout(config.stateDir, repoPath)) {
     throw new Error(`${host.name} state directory must be outside the repository checkout`);
   }
@@ -1598,21 +1606,14 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
       localOnly: discovery.config?.local_only !== false,
     });
 
-  const mergedDisabledRules = [
-    ...new Set([
-      ...(Array.isArray(discovery.config?.disabled_rules) ? discovery.config.disabled_rules : []),
-      ...config.disabledRules,
-    ]),
-  ];
-
   const resolution = resolvePacks(discovery.packs, {
     registry,
     capabilities: baseCapabilities,
     trustStore,
     repoPath,
     interactive: false,
-    disabledRules: mergedDisabledRules,
-    disabledRulesSource: 'opencode-config',
+    disabledRules,
+    disabledRulesSource: settings.disabledRulesSource,
     builtInRules: host.builtInRules,
     repoBudgets: discovery.config?.budgets ?? null,
     sessionId: 'opencode-activation',
@@ -1650,7 +1651,7 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     modelProfiles: loadModelProfiles(effectiveCapabilities.adapter_id, repoPath, registry, env),
     packs: selectedPacks.map((p) => p.pack),
     approvedTeamDigests: selectedPacks.filter((p) => p.layer === 'team').map((p) => p.digest),
-    disabledRules: [...mergedDisabledRules, ...resolution.builtInRules],
+    disabledRules: [...disabledRules, ...resolution.builtInRules],
     registry,
     capabilities: effectiveCapabilities,
     mode: effectiveMode,
@@ -1682,12 +1683,14 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     onEvent: options.onEvent,
     onDelivery: options.onDelivery,
     captureEvents: options.captureEvents === true,
+    disabledRules,
   });
 
   return {
+    warnings: settings.warnings,
     mode: effectiveMode,
     role: config.role,
-    config: { ...config, mode: effectiveMode, disabledRules: mergedDisabledRules },
+    config: { ...config, mode: effectiveMode, disabledRules },
     hooks: controller.hooks,
     controller,
     adapter,
@@ -1720,6 +1723,10 @@ export function createOpenCodeFailClosedBarrierHooks(error) {
   };
 }
 
+/** What the user should know when the plugin starts: problems in their user config, and rules that cannot run. */
+export const formatStartNotice = ({ warnings, resolution }, host) =>
+  warnings.map((warning) => `modulator: ${warning}.\n`).join('') + formatUnsupportedRules(resolution, host);
+
 /**
  * A plugin function for a host with the plugin interface of OpenCode 1.x.
  * Catches activation failures to write a stderr diagnostic and install fail-closed
@@ -1728,8 +1735,7 @@ export function createOpenCodeFailClosedBarrierHooks(error) {
 export const createOpenCodePlugin = (host = OPENCODE_1_HOST) => async (ctx, options = {}) => {
   try {
     const runtime = await createOpenCodePluginRuntime(ctx, options, process.env, host);
-    const notice = runtime.resolution &&
-      formatUnsupportedRules(runtime.resolution, { host: host.name, adapter: host.adapter_id });
+    const notice = runtime.resolution && formatStartNotice(runtime, { host: host.name, adapter: host.adapter_id });
     if (!notice) return runtime.hooks;
     if (isMainThread) {
       process.stderr.write(notice);

@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, resolve, sep } from 'node:path';
 import { clipText } from '../adapters/pi/isolated-review.mjs';
+import { isGuardEnabled } from '../config/builtin-guards.mjs';
 import { isTestFilePath } from '../habit-guards.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { coneDependencyLines } from './cone-dependencies.mjs';
@@ -158,7 +159,7 @@ function extractConstDeclarationBlocks(depLines, wantedSyms) {
   return { wantedBlocks, otherBlocks };
 }
 
-export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = {}) {
+export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES, disabledRules = [] } = {}) {
   if (!cwd || typeof diff !== 'string' || !diff.trim() || maxLines <= 0) return '';
   const changedPaths = changedSourcePathsFromDiff(diff);
   const importsOnly = changedSourcePathsFromDiff(diff, RE_CONE_IMPORTS_ONLY);
@@ -1083,9 +1084,7 @@ function mergeZeroImportSeamCone(stockCone, fileMap, changedSet, diff, maxLines)
       ? rotateProducerCallSites(rawCone, fileMap, changedSet, [...exportedSymbols].slice(0, 30), maxLines)
       : rawCone;
 
-  if (process.env.PI_MODULATOR_SECOND_LOOK_ZERO_IMPORT_SEAMS === '0') {
-    return importCone;
-  }
+  if (!isGuardEnabled('second-look-zero-import-seams', { disabledRules })) return importCone;
   return mergeZeroImportSeamCone(importCone, fileMap, changedSet, diff, maxLines);
 }
 
@@ -1249,7 +1248,7 @@ export function changeSnapshot(cwd, { maxChars = SECOND_LOOK_MAX_CHARS, deadline
  * `message` is set only when there is something for the builder to check.
  * Never throws: an error, a timeout, the spending limit or an empty answer skip it.
  */
-export async function runSecondLook({ secondLook, task, cwd, spend, signal, remainingMs, sessionId }) {
+export async function runSecondLook({ secondLook, task, cwd, spend, signal, remainingMs, sessionId, disabledRules = [] }) {
   const startedAt = Date.now();
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
   const record = {
@@ -1265,7 +1264,7 @@ export async function runSecondLook({ secondLook, task, cwd, spend, signal, rema
   try {
     const maxChars = SECOND_LOOK_MAX_CHARS - (typeof task === 'string' ? task.length : 0);
     const diff = changeSnapshot(cwd, { maxChars, deadline });
-    const interfaceCone = extractInterfaceCone(cwd, diff);
+    const interfaceCone = extractInterfaceCone(cwd, diff, { disabledRules });
     request = buildSecondLookPrompt({ task, diff, interfaceCone });
   } catch (error) {
     return done('skipped', { reason: `The change could not be read: ${error.message}` });

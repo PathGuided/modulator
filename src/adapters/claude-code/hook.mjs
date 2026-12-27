@@ -6,6 +6,8 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { loadModelProfiles } from '../../config/model-profiles.mjs';
+import { resolveSessionConfig } from '../../config/resolve-config.mjs';
+import { RE_MODEL_REFERENCE } from '../../config/user-config.mjs';
 import { randomUUID } from 'node:crypto';
 import { closeSync, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -14,10 +16,10 @@ import { computePackDigest, RUN_MODE_SET, SCHEMA_VERSIONS, validateEvent } from 
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
-  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, loadRepoConfig, resolvePacks,
+  createTrustStore, defaultStateDir, discoverPacks, enginePackOptions, resolvePacks,
 } from '../../packs/index.mjs';
 import { redactText } from '../../packs/record-store.mjs';
-import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { parseStackChoice, pickEnv } from '../env.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
@@ -40,7 +42,9 @@ import {
   HOOK_EVENTS, normalizeClaudeToolName, normalizeSessionId, readClaudeCall, readClaudeModel, readClaudeResult,
   readTranscriptPrompts,
 } from './observations.mjs';
-import { buildReviewTask, isInsideReview, readSpec, resolveReviewConfig, runClaudeCodeReview } from './spawn-review.mjs';
+import {
+  buildReviewTask, isInsideReview, readSpec, resolveReviewConfig, reviewerForModel, runClaudeCodeReview,
+} from './spawn-review.mjs';
 import {
   describeWitness, isBuildModel, MIN_WITNESS_MS, newWitnessDir, pickWitness, pruneWitnessDirs, removeWitnessDir, replayMessage,
   replaySavedWitnesses, resolveWitnessConfig, searchWitnesses, witnessMessage,
@@ -115,7 +119,6 @@ export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST) {
     mode: parseMode(pick('MODE'), 'MODULATOR_MODE'),
     stateDir: resolve(pick('STATE_DIR')?.trim() || defaultStateDir()),
     stacks: parseStackChoice(pick('STACK')),
-    opinions: parseCommaList(pick('OPINIONS')),
     maxFinishRefusals,
     stopTimeoutMs: stopSeconds * 1000,
     ...review,
@@ -125,6 +128,16 @@ export function resolveHookConfig(env = process.env, host = CLAUDE_CODE_HOST) {
 
 /** Whether another model checks the work, which needs the user's messages and the commit where the session began. */
 const hasExtraChecks = (cfg) => Boolean(cfg.review || cfg.secondLook || cfg.witness.models.length);
+
+/** Use the shared variables and the user config for reviews that the host's own variables do not mention. */
+function addSharedReviews(cfg, env, { models, sources, warnings }, host) {
+  if (cfg.role !== 'build' && !cfg.autoBuild) return;
+  for (const [check, ...names] of [['review', 'REVIEW_CMD', 'REVIEW_MODEL'], ['secondLook', 'SECOND_LOOK']]) {
+    if (!models[check] || names.some((name) => env[`${host.envPrefix}_${name}`] !== undefined)) continue;
+    if (RE_MODEL_REFERENCE.test(models[check])) cfg[check] = reviewerForModel(models[check], host);
+    else warnings.push(`${sources.models[check]} is ignored, because it is not a provider/model[:thinking] name`);
+  }
+}
 
 /**
  * Add the witness check to the settings. Its evidence comes from another model and from running code, so it
@@ -159,9 +172,11 @@ function withReviewRules(loaded, cfg) {
 }
 
 // The CLI and the hooks must agree on which reviews the adapter can run.
-export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = [], host = CLAUDE_CODE_HOST) {
-  const mode = cfg.mode ?? parseMode(config?.mode, 'mode in .modulator/config.json') ?? 'active';
-  if (mode === 'active' && host.witnessCheck) addWitnessCheck(cfg, env, repoRoot);
+export function prepareClaudeReviews(cfg, env, repoRoot, settings, packs = [], host = CLAUDE_CODE_HOST) {
+  if (settings.mode === 'active') {
+    if (host.modelChecks) addSharedReviews(cfg, env, settings, host);
+    if (host.witnessCheck) addWitnessCheck(cfg, env, repoRoot);
+  }
 
   const limits = {
     capabilities: { isolated_review: Boolean(cfg.review || cfg.secondLook) },
@@ -172,7 +187,7 @@ export function prepareClaudeReviews(cfg, env, repoRoot, config, packs = [], hos
       },
     },
   };
-  return { mode, limits, packs: packs.map((loaded) => withReviewRules(loaded, cfg)) };
+  return { limits, packs: packs.map((loaded) => withReviewRules(loaded, cfg)) };
 }
 
 // Each hook gets a new engine. A successful replacement can remove the
@@ -193,23 +208,24 @@ function activate(cfg, root, env, { host, payload, events }) {
   if (!isPathOutsideCheckout(cfg.stateDir, repoRoot)) {
     throw new ActivationError(`MODULATOR_STATE_DIR must be outside the repository checkout (${repoRoot}): ${cfg.stateDir}`);
   }
+  const settings = resolveSessionConfig({ adapterId: host.id, cwd: repoRoot, env });
+  const { mode } = settings;
+  if (mode === 'off') return { mode };
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({
     repoPath: repoRoot,
     stacks: cfg.stacks,
-    opinions: cfg.opinions,
+    opinions: settings.opinions,
     detectStacks: cfg.stacks === null,
     currentEdit: cfg.stacks === null ? events.map((event) => currentEdit(event, root)).find(Boolean) : undefined,
     registry,
     includeFailedTeamPacks: true,
   });
-  const { mode, limits, packs } = prepareClaudeReviews(cfg, env, repoRoot, discovered.config, discovered.packs, host);
+  const { limits, packs } = prepareClaudeReviews(cfg, env, repoRoot, settings, discovered.packs, host);
   Object.assign(limits.capabilities, host.sessionCapabilities(payload));
-  if (mode === 'off') return { mode };
   discovered.packs = packs;
-  const chosen = disabledRuleOptions(discovered.config, env, `${host.envPrefix}_DISABLE_RULES`);
   const adapterRules = Object.keys(host.disabledRules?.(cfg) ?? {});
-  const disabledRules = [...new Set([...chosen.disabledRules, ...adapterRules])];
+  const disabledRules = [...new Set([...settings.disabledRules, ...adapterRules])];
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities: buildClaudeCodeAdapterCapabilities({ ...limits, host }),
@@ -218,7 +234,7 @@ function activate(cfg, root, env, { host, payload, events }) {
     interactive: false,
     disabledRules,
     disabledAutomaticRules: host.disabledAutomaticRules,
-    disabledRulesSource: (id) => adapterRules.includes(id) ? `the ${host.name} adapter` : chosen.disabledRulesSource(id),
+    disabledRulesSource: (id) => adapterRules.includes(id) ? `the ${host.name} adapter` : settings.disabledRulesSource(id),
     repoBudgets: discovered.config?.budgets ?? null,
     sessionId: `${host.id}-activation`,
   });
@@ -233,7 +249,7 @@ function activate(cfg, root, env, { host, payload, events }) {
     stateDir: cfg.stateDir, repoPath: repoRoot, localOnly: Boolean(discovered.config?.local_only), mode,
   });
   return {
-    mode, repoRoot, resolution, adapter, recordStore,
+    mode, repoRoot, resolution, adapter, recordStore, disabledRules, warnings: settings.warnings,
     budgets: adapter.getCapabilities().budgets,
     newEngine: (recordSink) => createEngine({
       modelProfiles: loadModelProfiles(host.id, repoRoot, registry, env),
@@ -418,7 +434,7 @@ function openSession(st, { cfg, active, payload }) {
     if (st.started) return [];
     st.started = true;
     if (hasExtraChecks(cfg)) st.head_mark = markHead(st.root);
-    const observations = observe({ eventType: 'start', ...stack.session.contexts() });
+    const observations = observe({ eventType: 'start', disabledRules: active.disabledRules, ...stack.session.contexts() });
     st.start_diff = observations.git?.diff_sha256 ?? null;
     const { ctx } = submit('start', {
       turn: 0,
@@ -479,7 +495,8 @@ function onSessionStart(session, payload, { cfg, active, host }) {
   }
   const contexts = session.ensureStarted();
   const { unsupportedRules, warnings } = active.resolution;
-  const notices = [...warnings, ...cfg.witness.warnings.map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
+  const own = new Set([...active.warnings, ...cfg.witness.warnings]);
+  const notices = [...warnings, ...[...own].map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
   if (unsupportedRules.length) {
     notices.push(`modulator: ${host.name} hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
   }
@@ -1031,7 +1048,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     return active.mode === 'active' ? toHookOutput(eventName, said) : {};
   } catch (error) {
     if (error instanceof ActivationError) {
-      if (root && !mode) mode = loadRepoConfig(checkoutRoot(root)).config?.mode;
+      if (root && !mode) mode = resolveSessionConfig({ adapterId: host.id, cwd: checkoutRoot(root), env }).mode;
       if (mode === 'off' || mode === 'silent') return {};
       return refuseActivation(eventName, error.message);
     }

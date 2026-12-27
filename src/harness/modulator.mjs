@@ -1,6 +1,7 @@
 // Wire the rule engine to the harness loop through the Pi hook controller,
 // which has no Pi imports of its own.
 import { loadModelProfiles } from '../config/model-profiles.mjs';
+import { parseCommaList } from '../adapters/env.mjs';
 import { createPiAdapter, createPiHookController, buildPiAdapterCapabilities } from '../adapters/pi/index.mjs';
 import { computePackDigest } from '../contracts/index.mjs';
 import { createEngine } from '../core/index.mjs';
@@ -50,16 +51,17 @@ function reviewEveryBuild(loaded) {
  */
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
-  fileTools = false, saved = null, selfReview = true, createReviewWorkspace,
+  fileTools = false, saved = null, selfReview = true, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
 }) {
   const registry = createDefaultRegistry();
-  const discovered = discoverPacks({ repoPath, stacks, registry, includeFailedTeamPacks: true });
+  const discovered = discoverPacks({ repoPath, stacks, opinions, registry, includeFailedTeamPacks: true });
   discovered.packs = discovered.packs.map(reviewEveryBuild);
   const disabledRules = [...new Set([
     ...NOT_APPLICABLE,
     ...(fileTools ? [] : NEEDS_FILE_TOOLS),
     ...(discovered.config?.disabled_rules ?? []),
-    ...(process.env.MODULATOR_DISABLE_RULES ?? '').split(',').map(id => id.trim()).filter(Boolean),
+    ...parseCommaList(process.env.MODULATOR_DISABLE_RULES),
+    ...extraDisabledRules,
   ])];
   const resolution = resolvePacks(discovered.packs, {
     registry,
@@ -92,7 +94,7 @@ export async function startModulator({
   let openGates = [];
   const events = [];
   const controller = createPiHookController({
-    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer,
+    adapter, engine, cwd, role, mode, reviewDepth, onDelivery, onWarning, onUserSteer, disabledRules,
     retainEvents: false,
     fixHelp: null,
     rejectionHelp: 'Write one line per rejection in your final reply. For a requirement conflict use Rejected <number>: "<exact words from the task>". For a factual error use Rejected <number> evidence: <path>:<line>: <exact source text, 8+ characters>. The user must verify your interpretation.',
@@ -136,7 +138,7 @@ export async function startModulator({
   }
 
   return {
-    controller,
+    controller, disabledRules,
     parentLimits: budgets.parent_task_limits,
     // Restored review results are replayed into the same event list.
     canReviewAgain: () => events.filter(event => event.review_result).length <

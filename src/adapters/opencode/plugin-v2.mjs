@@ -3,13 +3,13 @@
 // Verified against OpenCode 2.6.7. Pure Node >=22.19 ESM, zero external dependencies.
 
 import { dirname, resolve } from 'node:path';
-import { formatUnsupportedRules } from '../../packs/index.mjs';
 import { patchPaths } from '../patch-paths.mjs';
 import { formatModulatorNotes } from '../reminder-format.mjs';
 import {
   OPENCODE_VERIFIED_CAPABILITIES,
   buildOpenCodeAdapterCapabilities,
   createOpenCodePluginRuntime,
+  formatStartNotice,
 } from './adapter.mjs';
 import { PiModulatorPlugin } from './plugin.mjs';
 
@@ -190,7 +190,7 @@ async function attach(ctx, runtime) {
     }
   });
 
-  const notice = formatUnsupportedRules(runtime.resolution, { host: 'OpenCode 2', adapter: 'opencode2' }).trim();
+  const notice = formatStartNotice(runtime, { host: 'OpenCode 2', adapter: 'opencode2' }).trim();
   if (notice) process.stderr.write(`${notice}\n`);
   // Only the description of a step message is visible to the user. The model reads the text.
   const told = new Set();
