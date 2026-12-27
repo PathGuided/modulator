@@ -4,7 +4,7 @@ import { loadModelProfiles } from '../../config/model-profiles.mjs';
 import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { RUN_MODE_SET } from '../../contracts/index.mjs';
+import { resolveSessionConfig } from '../../config/resolve-config.mjs';
 import { createEngine } from '../../core/index.mjs';
 import { createDefaultRegistry } from '../../detectors/index.mjs';
 import {
@@ -12,7 +12,7 @@ import {
   formatUnsupportedRules, resolvePacks,
 } from '../../packs/index.mjs';
 import { buildReviewPrompt, buildReviewTask, readReviewOutput } from '../claude-code/spawn-review.mjs';
-import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { pickEnv } from '../env.mjs';
 import {
   buildPiAdapterCapabilities, checkoutRoot, createPiAdapter, createPiHookController, isPathOutsideCheckout,
 } from '../pi/index.mjs';
@@ -103,22 +103,18 @@ async function toolResult(session, request) {
 async function openSession({ cwd, session_id, model, can_review: canReview = false }, env, session) {
   const warn = message => session.warnings.push(message);
   const option = key => pickEnv(env, 'HERMES_MODULATOR_' + key, 'MODULATOR_' + key)?.trim();
-  const explicitMode = option('MODE')?.toLowerCase();
-  if (explicitMode === 'off') return null;
+  if (option('MODE')?.toLowerCase() === 'off') return null;
   const repoPath = checkoutRoot(cwd);
   const registry = createDefaultRegistry();
-  const stacks = parseStackChoice(option('STACK'));
-  const discovery = discoverPacks({
-    repoPath, registry, stacks, detectStacks: stacks === null, includeFailedTeamPacks: true,
-    opinions: parseCommaList(option('OPINIONS')),
-  });
-  const mode = explicitMode || discovery.config?.mode || 'active';
+  const { mode, role, stacks, opinions, disabledRules, disabledRulesSource, warnings } =
+    resolveSessionConfig({ adapterId: 'hermes', cwd: repoPath, env });
   session.mode = mode;
   if (mode === 'off') return null;
-  const role = option('ROLE')?.toLowerCase() || 'chat';
-  if (!RUN_MODE_SET.has(mode) || !['build', 'chat'].includes(role)) {
-    throw new Error('Set HERMES_MODULATOR_MODE to active, silent or off and HERMES_MODULATOR_ROLE to chat or build.');
-  }
+  if (!['build', 'chat'].includes(role)) throw new Error('Set HERMES_MODULATOR_ROLE to chat or build.');
+  for (const warning of warnings) warn(`${warning}.`);
+  const discovery = discoverPacks({
+    repoPath, registry, stacks, detectStacks: stacks === null, includeFailedTeamPacks: true, opinions,
+  });
   const stateDir = resolve(option('STATE_DIR') || defaultStateDir());
   const scratchDir = join(stateDir, 'scratch');
   const storage = [stateDir, scratchDir, defaultRecordsDir(stateDir), join(stateDir, 'trust-store.json')];
@@ -126,10 +122,9 @@ async function openSession({ cwd, session_id, model, can_review: canReview = fal
     throw new Error('Set HERMES_MODULATOR_STATE_DIR outside the checkout.');
   }
   const capabilities = buildHermesAdapterCapabilities({ canReview });
-  const disabled = disabledRuleOptions(discovery.config, env, 'HERMES_MODULATOR_DISABLE_RULES');
   const resolution = resolvePacks(discovery.packs, {
     registry, capabilities, trustStore: createTrustStore({ stateDir }), repoPath, interactive: false,
-    ...disabled, model, repoBudgets: discovery.config?.budgets ?? null, sessionId: session_id,
+    disabledRules, disabledRulesSource, model, repoBudgets: discovery.config?.budgets ?? null, sessionId: session_id,
   });
   const recordSink = createAdapterRecordStore({
     stateDir, repoPath, mode, localOnly: Boolean(discovery.config?.local_only),
@@ -149,11 +144,11 @@ async function openSession({ cwd, session_id, model, can_review: canReview = fal
   const engine = createEngine({
     modelProfiles: loadModelProfiles('hermes', repoPath, registry, env, warn),
     ...enginePackOptions(discovery, resolution), registry, capabilities: adapter.getCapabilities(), mode, recordSink,
-    disabledRules: [...disabled.disabledRules, ...resolution.builtInRules],
+    disabledRules: [...disabledRules, ...resolution.builtInRules],
   });
   const roles = stackDigestRoles(resolution.activeRules);
   const controller = createPiHookController({
-    adapter, engine, cwd, role, mode, onWarning: warn, retainEvents: false,
+    adapter, engine, cwd, role, mode, disabledRules, onWarning: warn, retainEvents: false,
     fixHelp: null, rejectionHelp: REJECTION_HELP,
     observeElixir: roles.elixir.has(role), observeTypeScript: roles.typescript.has(role),
     fileRules: roles.files.has(role) ? fileCheckRules(resolution.activeRules) : [],

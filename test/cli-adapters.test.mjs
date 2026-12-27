@@ -50,6 +50,7 @@ function runCliProcess(args, { cwd = REPO_ROOT, env = {} } = {}) {
     env: {
       // An empty harness variable replaces the shared one, so remove the caller's variables instead of blanking them.
       ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(\w+_)?MODULATOR_/i.test(name))),
+      MODULATOR_USER_CONFIG: '', // Not the developer's own.
       ...env,
     },
   });
@@ -239,6 +240,7 @@ test('each headless plugin names the rules it leaves out in one stderr line, unl
   // The OpenCode entry point reads the real environment.
   for (const name of Object.keys(process.env).filter((key) => /^(\w+_)?MODULATOR_/i.test(key))) setEnv(name, undefined);
   setEnv('MODULATOR_STATE_DIR', ws.stateDir);
+  setEnv('MODULATOR_USER_CONFIG', '');
 
   const start = {
     dsh: () => {
@@ -678,7 +680,7 @@ test('explain reads the variables of its adapter for stacks, disabled rules and 
     });
     assert.deepEqual(fromOwn.stacks, ['typescript-node'], adapter);
     assert.equal(fromOwn.disabled['edit-mismatch'], `${own}_DISABLE_RULES`);
-    assert.equal(fromOwn.disabled['missing-path'], undefined);
+    assert.equal(fromOwn.disabled['missing-path'], 'MODULATOR_DISABLE_RULES', 'the shared list still applies');
     assert.equal(fromOwn.approved, 'skipped_unapproved');
 
     assert.deepEqual(explain(adapter, shared, '--stack', 'typescript-node').stacks, ['typescript-node'], 'the flag replaces the variable');
@@ -695,7 +697,7 @@ test('each adapter loads the packs that match the project and stays strict about
   const stackPacks = (resolution) => resolution.packs.filter((p) => p.layer === 'stack').map((p) => p.pack_id).sort();
   const activeIds = (resolution) => resolution.activeRules.map(({ rule }) => rule.id);
 
-  const env = { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir, MODULATOR_DISABLE_RULES: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.join(',') };
+  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: ws.stateDir, MODULATOR_DISABLE_RULES: OPENCODE_INCOMPATIBLE_UNIVERSAL_RULES.join(',') };
   const openCode = (extra = {}, options = {}) =>
     opencodeIndexModule.createOpenCodePluginRuntime({ directory: ws.repo }, options, { ...env, ...extra });
   const oc = (await openCode()).resolution;

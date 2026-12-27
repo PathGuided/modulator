@@ -19,7 +19,7 @@ function workspace(t, settings = {}) {
   execFileSync('git', ['init', '-q'], { cwd });
   writeFileSync(join(cwd, 'package.json'), '{"scripts":{"typecheck":"tsc --noEmit"}}');
   writeFileSync(join(cwd, 'tsconfig.json'), '{}');
-  const env = { MODULATOR_STATE_DIR: state, HERMES_MODULATOR_ROLE: 'build', ...settings };
+  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, HERMES_MODULATOR_ROLE: 'build', ...settings };
   const handle = createHermesHandler(env);
   const send = (event, fields = {}) => handle({ session_id: 'one', model: 'offline', cwd, event, ...fields });
   return { cwd, state, env, send };
@@ -117,7 +117,7 @@ ctx.hooks["on_session_finalize"](session_id="local")
 test('Hermes rejects in-project state without blocking a silent session', async t => {
   const { cwd } = workspace(t);
   const state = join(cwd, 'state');
-  const handle = createHermesHandler({ MODULATOR_STATE_DIR: state });
+  const handle = createHermesHandler({ MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state });
   const call = { ...search, event: 'tool_call', cwd, session_id: 'bad-state' };
   await assert.rejects(handle(call), /outside the checkout/);
   mkdirSync(join(cwd, '.modulator'));

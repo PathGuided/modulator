@@ -43,10 +43,11 @@ export const adapterEnvName = (name, adapterId) =>
  * @param {string} options.cwd Folder with `.modulator/config.json`
  * @param {string} [options.checkout] The user config must be outside this folder
  * @param {object} [options.cliFlags]
+ * @param {string} [options.flagSource] What to call `cliFlags` in `sources`
  * @param {boolean} [options.useUserConfig]
  */
 export function resolveSessionConfig({
-  adapterId, cwd, checkout = cwd, cliFlags = {}, env = process.env, useUserConfig = true,
+  adapterId, cwd, checkout = cwd, cliFlags = {}, flagSource = 'command line', env = process.env, useUserConfig = true,
 }) {
   const repo = loadRepoConfig(cwd).config ?? {};
   const user = useUserConfig ? loadUserConfig({ checkout, env }) : { path: null, config: {}, warnings: [] };
@@ -54,7 +55,7 @@ export function resolveSessionConfig({
 
   /** The flag or variable that is set, as `{ value, source }`. */
   const chosen = (flag, name) => {
-    if (cliFlags[flag] != null) return { value: cliFlags[flag], source: 'command line' };
+    if (cliFlags[flag] != null) return { value: cliFlags[flag], source: flagSource };
     const source = [adapterEnvName(name, adapterId), `MODULATOR_${name}`].find((key) => env[key] !== undefined);
     return source && { value: env[source], source };
   };
@@ -88,7 +89,7 @@ export function resolveSessionConfig({
   for (const [ids, source] of [
     [repo.disabled_rules ?? [], REPO_CONFIG_SOURCE],
     [user.config.disabled_rules ?? [], user.path],
-    [list(cliFlags.disabledRules), 'command line'],
+    [list(cliFlags.disabledRules), flagSource],
     [parseCommaList(env[hostDisabledEnv]), hostDisabledEnv],
     [parseCommaList(env[sharedDisabledEnv]), sharedDisabledEnv],
   ]) for (const id of ids) if (!disabled.has(id)) disabled.set(id, source);

@@ -264,6 +264,10 @@ export async function runPiSubsessionReview(params) {
   }
   Object.assign(env, {
     PI_MODULATOR_ENGINE: 'v2', PI_MODULATOR_ROLE: 'review',
+    // The review leaves out the same rules as the build. It does not read the user config again, because
+    // the check that this file is outside the project would look at the copy instead.
+    MODULATOR_USER_CONFIG: '',
+    ...(params.disabledRules && { PI_MODULATOR_DISABLE_RULES: params.disabledRules.join(',') }),
     PI_MODULATOR_NO_REVIEW: '1', PI_MODULATOR_REVIEW_DEPTH: String(reviewDepth),
     PI_MODULATOR_STATE_DIR: outsideProject(params.stateDir, 'state'),
     PI_MODULATOR_RECORDS_DIR: outsideProject(params.recordsDir, 'records'),
@@ -421,7 +425,7 @@ function secondLookPrompt({ spec, task, diff, interfaceCone = '' }) {
  */
 export async function runPiSecondLook({
   root, baseSha = null, model: reference, thinking: buildThinking = null, spec = null, task = '',
-  remainingMs = Infinity, signal = null, env = process.env,
+  remainingMs = Infinity, signal = null, env = process.env, disabledRules = [],
 }) {
   const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'second_look', env });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
@@ -436,7 +440,7 @@ export async function runPiSecondLook({
     limit.throwIfAborted();
     const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: limit });
     if (!diff.trim()) return { skipped: 'there is no change to look at' };
-    const interfaceCone = extractInterfaceCone(root, diff);
+    const interfaceCone = extractInterfaceCone(root, diff, { disabledRules });
     request = secondLookPrompt({ spec, task, diff, interfaceCone });
   } catch (error) {
     return { skipped: limit.aborted ? stopped() : error.message };

@@ -7,7 +7,7 @@ import { basename, resolve } from 'node:path';
 import { createIsolatedWorkspace, runIsolatedReview } from '../pi/isolated-review.mjs';
 import { runGit } from '../pi/observations.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
-import { parseReviewVerdict } from '../pi/spawn-review.mjs';
+import { parseReviewVerdict, splitThinking } from '../pi/spawn-review.mjs';
 import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 
 export { createIsolatedWorkspace };
@@ -54,6 +54,14 @@ export function isInsideReview(env) {
 function reviewer(program, model) {
   const name = basename(program).replace(/\.(?:exe|cmd|[cm]?js)$/i, '');
   return { kind: ['claude', 'codex', 'pi'].includes(name) ? name : 'custom', program, model: model || null };
+}
+
+const OWN_PROVIDERS = { claude: 'anthropic/', codex: 'openai/' };
+
+/** The reviewer for a `provider/model[:thinking]` name. The host's own program runs its provider's models, and Pi the others. */
+export function reviewerForModel(name, { reviewer: own }) {
+  const provider = OWN_PROVIDERS[own];
+  return name.startsWith(provider) ? reviewer(own, splitThinking(name).model.slice(provider.length)) : reviewer('pi', name);
 }
 
 /**

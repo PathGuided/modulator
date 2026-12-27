@@ -14,7 +14,7 @@ function project(t, env) {
   execFileSync('git', ['init', '-q'], { cwd: directory });
   const saved = Object.entries(process.env).filter(([name]) => /MODULATOR_/i.test(name));
   for (const [name] of saved) delete process.env[name];
-  Object.assign(process.env, { KILO_MODULATOR_STATE_DIR: join(root, 'state') }, env);
+  Object.assign(process.env, { MODULATOR_USER_CONFIG: '', KILO_MODULATOR_STATE_DIR: join(root, 'state') }, env);
   t.after(() => {
     for (const name of Object.keys(process.env)) if (/MODULATOR_/i.test(name)) delete process.env[name];
     Object.assign(process.env, Object.fromEntries(saved));

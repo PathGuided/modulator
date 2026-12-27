@@ -86,9 +86,9 @@ function initializeRepo(repo) {
 /** Set variables for one session. Settings from the user's shell must not change the result. */
 async function withEnv(patch, work) {
   const inherited = Object.keys(process.env).filter((name) => /MODULATOR|^NODE_TEST_CONTEXT$|^GIT_/i.test(name));
-  const saved = Object.fromEntries([...inherited, ...Object.keys(patch)].map((name) => [name, process.env[name]]));
+  const saved = Object.fromEntries(['MODULATOR_USER_CONFIG', ...inherited, ...Object.keys(patch)].map((name) => [name, process.env[name]]));
   for (const name of inherited) delete process.env[name];
-  Object.assign(process.env, patch);
+  Object.assign(process.env, { MODULATOR_USER_CONFIG: '' }, patch);
   try {
     return await work();
   } finally {

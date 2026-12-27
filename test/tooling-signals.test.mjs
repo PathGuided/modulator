@@ -65,6 +65,8 @@ test('uv and pnpm evidence belongs to the touched manifest and stops on conflict
   write('package-lock.json', '{}');
   assert.deepEqual(match(py), []);
   assert.deepEqual(match(pkg), []);
+  write('other/pyproject.toml', '');
+  write('other/package.json', '{}');
   assert.deepEqual(discover(), []);
   const child = write('linked/pyproject.toml', python);
   symlinkSync(join(root, 'uv.lock'), join(root, 'linked/uv.lock'));
@@ -89,7 +91,7 @@ test('Compose requires a base file with services and Terraform waits for an infr
   assert.deepEqual(match(write('.terraform/modules/example.tf', network), 'edit'), []);
   write('legacy/terragrunt.hcl', '');
   assert.deepEqual(match(write('legacy/main.tf', network), 'edit'), []);
-  assert.ok(!discover().some(p => p.pack_id.endsWith('-terraform')));
+  assert.equal(discover().find(p => p.pack_id.endsWith('-terraform')).detected_from, 'network.tf');
   track();
   assert.equal(discover().find(p => p.pack_id.endsWith('-terraform')).detected_from, 'network.tf');
 });

@@ -1,3 +1,4 @@
+import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -34,7 +35,7 @@ import {
   captureObservationsForEvent,
   computeOpenCodeCompatibleDisables,
   createOpenCodeAdapter,
-  createOpenCodePluginRuntime,
+  createOpenCodePluginRuntime as createRuntime,
   extractOpenCodePath,
   extractTestRunObservation,
   normalizeOpenCodeToolName,
@@ -50,6 +51,10 @@ import {
   writeSseTextResponse,
   writeSseToolCallResponse,
 } from '../scripts/opencode-probes.mjs';
+
+// Without the developer's own user config.
+const createOpenCodePluginRuntime = (ctx, options, env = process.env) =>
+  createRuntime(ctx, options, { MODULATOR_USER_CONFIG: '', ...env });
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PLUGIN_URL = pathToFileURL(join(REPO_ROOT, 'src', 'adapters', 'opencode', 'plugin.mjs')).href;
@@ -942,7 +947,7 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     `, {
       eval: true,
       stderr: true,
-      env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !/MODULATOR_/i.test(name))),
+      env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !/MODULATOR_/i.test(name)).concat([['MODULATOR_USER_CONFIG', '']])),
       workerData: { url: PLUGIN_URL, root: join(root, 'repo'), stateDir: join(root, 'state') },
     });
     let stderr = '';
