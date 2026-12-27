@@ -3,13 +3,14 @@
 // Implements the interactive pre-build check supported by `research/interventions/settled-readings`:
 // never auto-votes silently; presents concrete A/B situations and the model's default assumption
 // for the author to settle before running a build.
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { isTestFilePath } from '../habit-guards.mjs';
-import { isolatedEnv } from '../adapters/pi/witness.mjs';
-import { THINKING_PREFIX, extraCheckModel, parseModelJson, runPiOnce } from '../adapters/pi/spawn-review.mjs';
+import { createUsageCounter } from '../adapters/pi/in-process-session.mjs';
+import { THINKING_PREFIX, extraCheckModel, parseModelJson } from '../adapters/pi/spawn-review.mjs';
 import { RE_MODEL_REFERENCE } from '../config/user-config.mjs';
+import { openPiModel } from '../harness/pi-model.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { redactText } from '../packs/index.mjs';
 import { writeFileAtomic } from '../packs/local-files.mjs';
@@ -390,53 +391,45 @@ export function prependSettledReadings(specText, settled) {
   return `${section}\n\n${body}`;
 }
 
-async function queryModelForAmbiguities({ specText, repositoryContracts = '', modelReference, maxItems, timeoutMs, signal, env }) {
+async function queryModelForAmbiguities({ specText, repositoryContracts = '', modelReference, maxItems, timeoutMs, signal }) {
   const { model, thinking } = extraCheckModel(modelReference);
   const prompt = buildAmbiguityPrompt(specText, { maxItems, repositoryContracts });
-  const scratchDir = mkdtempSync(join(tmpdir(), 'modulator-check-spec-'));
-  const childEnv = isolatedEnv(env, scratchDir, model);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error('timeout')), timeoutMs);
-  const onAbort = () => controller.abort(signal.reason);
-  signal?.addEventListener('abort', onAbort, { once: true });
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const limit = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const stopped = () => new Error(signal?.aborted ? 'Spec check cancelled.' : `Spec check timed out after ${timeoutMs}ms.`);
+  const usage = createUsageCounter();
 
-  const args = [
-    '--mode', 'json', '--no-session', '--no-approve', '--no-extensions', '--no-tools',
-    '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files',
-    // Another provider may recognize the entire qualified name as a model ID.
-    '--provider', model.split('/', 1)[0], '--model', model, ...(thinking ? ['--thinking', thinking] : []), '-p',
-  ];
-
-  let finalText = null;
+  const handle = await openPiModel(thinking ? `${model}:${thinking}` : model, tmpdir());
+  let reply;
   try {
-    const res = await runPiOnce(args, {
-      cwd: scratchDir,
-      env: childEnv,
-      input: prompt,
-      signal: controller.signal,
-      onMessage(msg) {
-        if (msg?.role !== 'assistant' || msg.stopReason !== 'stop' || !Array.isArray(msg.content)) return;
-        const text = msg.content.filter((b) => b?.type === 'text').map((b) => b.text).join('\n').trim();
-        if (text) finalText = text;
-      },
-    });
-    if (res.launchError !== undefined) throw new Error(`Failed to launch Pi: ${res.launchError}`);
-    if (controller.signal.aborted) {
-      throw new Error(signal?.aborted ? 'Spec check cancelled.' : `Spec check timed out after ${timeoutMs}ms.`);
+    // Another provider may recognize the entire qualified name as a model ID.
+    const provider = model.split('/', 1)[0];
+    if (handle.label.split('/', 1)[0].toLowerCase() !== provider.toLowerCase()) {
+      throw new Error(`Model "${model}" is not available from provider "${provider}".`);
     }
-    if (res.code !== 0) {
-      throw new Error(`Pi exited (${res.code ?? res.reason})${res.stderr ? `: ${res.stderr}` : ''}`);
-    }
-    const items = parseAmbiguityList(finalText ?? '', { maxItems });
-    if (items === null) {
-      throw new Error('Model did not return a valid ambiguity JSON list.');
-    }
-    return { items, usage: res.usage ?? null };
+    const context = { messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] };
+    reply = await handle.retry(async () => {
+      limit.throwIfAborted();
+      const message = await handle.complete(context, { signal: limit });
+      usage.add(message);
+      return message;
+    }, limit);
+  } catch (error) {
+    throw limit.aborted ? stopped() : error;
   } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
-    rmSync(scratchDir, { recursive: true, force: true });
+    await handle.close();
   }
+  if (limit.aborted) throw stopped();
+  if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+    throw new Error(`The model request failed: ${reply.errorMessage ?? reply.stopReason}`);
+  }
+  const text = reply.stopReason === 'stop'
+    ? reply.content.filter((b) => b?.type === 'text').map((b) => b.text).join('\n').trim() : '';
+  const items = parseAmbiguityList(text, { maxItems });
+  if (items === null) {
+    throw new Error('Model did not return a valid ambiguity JSON list.');
+  }
+  return { items, usage: usage.total() ?? null };
 }
 
 function formatTextReport(result, savedItems) {
@@ -519,8 +512,9 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
     const ac = new AbortController();
     const onSignal = () => ac.abort(new Error('Spec check cancelled.'));
     const onHangup = hangupStopsRun ? onSignal : () => {};
-    process.once('SIGINT', onSignal);
-    process.once('SIGTERM', onSignal);
+    // `on`, not `once`: Pi's file locks re-send a signal that has no other listener, which would end the process.
+    process.on('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
     process.on('SIGHUP', onHangup);
     try {
       const repoRoot = flags.cwd ? resolve(String(flags.cwd)) : process.cwd();
@@ -533,7 +527,6 @@ export async function cmdCheckSpec(positionals, flags, io, { env = process.env, 
         maxItems,
         timeoutMs,
         signal: ac.signal,
-        env,
       });
       items = res.items;
       costUsd = res.usage?.spend_usd ?? null;
