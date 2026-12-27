@@ -26,6 +26,11 @@ Only two distinct tasks, one attempt per cell. Across 36 billed responses the sp
 
 Both configurations produced the same last 25 lines. Only the full relay check reported a failing account. The measured arm surfaced producer code 1 on relay and 0 on archive. DeepSeek with measured status skipped the standalone check on archive. Mistral got a passing check on relay with just one unfiltered call in stock. Check counts exclude the scripted pipe. The result arrays follow task order. Errors include failed checks and tool rejections.
 
+The original measured pipeline ran without the registered 120-second
+process guard. Those runs completed in seconds. The recorded results
+stand. Reruns now use the same 120-second guard for every fixed check
+and abort on timeout before reporting any status.
+
 ## Reproduce
 
 Use Node 24, Bash and Pi 1.10.0. Run these commands from the repository root.
@@ -36,4 +41,4 @@ node "$study/check.mjs"
 node "$study/analyze.mjs"
 ```
 
-For a billed rerun set `OPENROUTER_API_KEY` and supply `calibration` and a fresh private JSONL path outside the checkout to `node "$study/run.mjs"`. Pass the path alone to the analyzer to reconstruct the totals. The prototype invokes the literal pipeline once in the measured arm using a separate descriptor. The other arms use the stock runner. A production version would need native process cancellation, descriptor validation and independent trust checks before broadening the command grammar. No generated commands or code execute. The project check and independent JSON grader use parsed objects, so duplicate keys follow Node's last-value semantics.
+For a billed rerun set `OPENROUTER_API_KEY` and supply `calibration` and a fresh private JSONL path outside the checkout to `node "$study/run.mjs"`. Pass the path alone to the analyzer to reconstruct the totals. The prototype invokes the literal pipeline once in the measured arm using a separate descriptor. All arms use the stock Bash runner. A production version would need descriptor validation and independent trust checks before broadening the command grammar. No generated commands or code execute. The project check and independent JSON grader use parsed objects, so duplicate keys follow Node's last-value semantics.

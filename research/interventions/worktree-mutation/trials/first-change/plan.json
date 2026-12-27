@@ -1,0 +1,27 @@
+{
+  "id": "first-change",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Working tree change detection",
+  "mechanism": "At the end of a tool batch compare the sorted paths and contents of changes from the starting commit against the initial dirty state, including nonignored new files.",
+  "hypothesis": "A bounded content fingerprint catches shell-only mutations and repeated changes to dirty files with fewer false switches than successful edit names or shell rewrite patterns. Scratch and generated files can still change the tree before a task edit.",
+  "trigger": "Measure at build start and after each complete batch, including nonzero exits, until the first change. The signal could restore prior reasoning effort on the next request.",
+  "arms": {
+    "native": "First successful Pi edit or write as in plan-turn reasoning.",
+    "shell": "Native or a successful Bash call matching Modulator's shell rewrite pattern.",
+    "status": "First difference from starting git status porcelain v1 with all untracked paths and no rename inference.",
+    "full": "First change from a fresh captureGitObservation digest, using HEAD for a clean tree.",
+    "fingerprint": "Diff names against the starting commit plus nonignored untracked paths, then hash names, executable bits and bytes for dirty files. Maximum 256 paths and 2 MiB contents."
+  },
+  "primary": ["native", "fingerprint"],
+  "tasks": ["native-edit", "native-write", "native-noop", "redirect", "copy", "failed-after-write", "failed-no-write", "same-content", "ignored-cache", "external-file", "batch-restore", "batch-change", "same-dirty-path", "same-new-path", "index-only", "new-module", "remove", "rename", "commit", "empty-commit", "retained-scratch", "generated-output"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 91607,
+  "settings": "Execute each trusted script once in a fresh checkout. Apply all five signals in scheduled relative order on the same turn boundaries. No provider calls, time limit or generated model patches. Separately time 20 rotations per state after warm-up in a checkout with 1024 extra tracked modules, both clean and with a tracked edit and untracked file. Record median and 95th percentile per sample. Timing is descriptive only.",
+  "source": "Git, Node 24, Pi 1.10.0 and the shipped Modulator detectors at f33bdb37. Disjoint clock and catalog rehearsals gave 1/2 native and 2/2 fingerprint. Four timing mutants rejected. Exclude imported histories without independent per-turn trees and blind replay of reasoning settings that cannot affect a fixed script.",
+  "outcome": "P requires the exact first end-of-batch change against the initial independent Git tree, including silence when unchanged. Cross-check the oracle against declared turns. Report first task edit separately from fixture intent. Abort on unexpected exit, incomplete in-scope observation or oracle disagreement.",
+  "decision": "Advance only to passive measurement if all visible turns are correct, fingerprint gains at least two passes over each of native, shell and status, and it loses no task-edit decisions to native. Retire for fewer visible passes than status or native. Hold otherwise. No change to reasoning effort based on this screen.",
+  "budgetUsd": 0,
+  "limits": "22 scripted histories sharing one application. First visible change may be unrelated to task work. Excludes symlinks, nested repositories, large or sparse checkouts, external writers and arbitrary filters. No inference about savings or patch quality."
+}

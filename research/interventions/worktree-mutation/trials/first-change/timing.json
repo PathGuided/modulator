@@ -1,0 +1,19 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v24.9.0",
+  "clean": {
+    "native": { "medianMs": 0.00163, "p95Ms": 0.00283 },
+    "shell": { "medianMs": 0.00275, "p95Ms": 0.00583 },
+    "status": { "medianMs": 6.48096, "p95Ms": 7.44167 },
+    "full": { "medianMs": 22.38908, "p95Ms": 24.87446 },
+    "fingerprint": { "medianMs": 10.48517, "p95Ms": 12.25154 }
+  },
+  "dirty": {
+    "native": { "medianMs": 0.00121, "p95Ms": 0.00183 },
+    "shell": { "medianMs": 0.00227, "p95Ms": 0.00342 },
+    "status": { "medianMs": 5.83413, "p95Ms": 6.77913 },
+    "full": { "medianMs": 26.87817, "p95Ms": 34.96225 },
+    "fingerprint": { "medianMs": 10.53946, "p95Ms": 13.42042 }
+  }
+}
