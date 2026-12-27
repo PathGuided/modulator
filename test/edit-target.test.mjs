@@ -167,4 +167,98 @@ describe('failed edit target', () => {
     assert.ok(Buffer.byteLength(result.current, 'utf8') <= 2048);
     assert.equal(result.content, '');
   });
+
+  it('names the declaration that holds each match, not the nearest header above it', () => {
+    const hint = (path, file, target) => describeEditTarget(file.join('\n'), { oldText: target, newText: '' }, '', path).current;
+    const typescript = hint('a.ts', [
+      'export async function first(',
+      '  request: Request,',
+      '): Promise<Response> {',
+      '  return sendReply(request);',
+      '}',
+      ...filler(60),
+      'export async function second(',
+      '  request: Request,',
+      '): Promise<Response> {',
+      '  const inner = () => { return 1; };',
+      '  return sendReply(request);',
+      '}',
+      ...filler(60, 100),
+      '  return sendReply(request);',
+    ], '  return sendReply(request);');
+    assert.match(typescript, /1\/3 — inside `export async function first\(` \(/);
+    assert.match(typescript, /2\/3 — inside `export async function second\(` \(/);
+    assert.match(typescript, /3\/3 \(lines/);
+
+    const python = hint('a.py', [
+      'def first(',
+      '    a,',
+      ') -> int:',
+      '    def helper(b):',
+      '        return b',
+      '    return compute(helper)',
+      ...filler(120).map((line) => `# ${line}`),
+      'value = compute(helper)',
+      'return compute(helper)',
+    ], 'compute(helper)');
+    assert.match(python, /1\/\d+ — inside `def first\(`/);
+    assert.match(python, /inside `top-level module scope`/);
+  });
+
+  it('names ambiguous matches in distinct methods of a short TypeScript class', () => {
+    const text = [
+      'class RequestHandlers {',
+      '  create(input: Input) {',
+      '    reportCreate(input);',
+      '    return normalize(input);',
+      '  }',
+      '  update(input: Input) {',
+      '    reportUpdate(input);',
+      '    return normalize(input);',
+      '  }',
+      '}',
+      ...filler(120).map((line) => `// ${line}`),
+    ].join('\n');
+    const input = { oldText: '    return normalize(input);', newText: '' };
+    const { current } = describeEditTarget(text, input, '', 'handlers.ts');
+    assert.match(current, /1\/2 — inside `create\(input: Input\)`/);
+    assert.match(current, /2\/2 — inside `update\(input: Input\)`/);
+  });
+
+  it('names ambiguous matches in distinct functions nested in a JavaScript function', () => {
+    const text = [
+      'function register() {',
+      '  function create(input) {',
+      '    reportCreate(input);',
+      '    return normalize(input);',
+      '  }',
+      '  function update(input) {',
+      '    reportUpdate(input);',
+      '    return normalize(input);',
+      '  }',
+      '  return { create, update };',
+      '}',
+      ...filler(120).map((line) => `// ${line}`),
+    ].join('\n');
+    const input = { oldText: '    return normalize(input);', newText: '' };
+    const { current } = describeEditTarget(text, input, '', 'handlers.js');
+    assert.match(current, /1\/2 — inside `function create\(input\)`/);
+    assert.match(current, /2\/2 — inside `function update\(input\)`/);
+  });
+
+  it('names the function around a match inside a repeated local object', () => {
+    const load = (name) => [
+      `function ${name}(url) {`,
+      '  const options = {',
+      '    method: "POST",',
+      '    headers: jsonHeaders(),',
+      '  };',
+      `  return ${name}Request(url, options);`,
+      '}',
+    ];
+    const text = [...load('create'), ...load('update'), ...filler(120).map((line) => `// ${line}`)].join('\n');
+    const { current } = describeEditTarget(text, { oldText: '    headers: jsonHeaders(),', newText: '' }, '', 'api.js');
+    assert.match(current, /1\/2 — inside `function create\(url\)`/);
+    assert.match(current, /2\/2 — inside `function update\(url\)`/);
+  });
 });
