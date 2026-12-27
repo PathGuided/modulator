@@ -33,7 +33,7 @@ function readBoundedFile(cwd, relPath) {
   }
 }
 
-function countBraceDelta(line) {
+export function countBraceDelta(line) {
   let delta = 0;
   let quote = null;
   for (let i = 0; i < line.length; i += 1) {

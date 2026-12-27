@@ -5,6 +5,7 @@
 
 import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
+import { countBraceDelta } from './fisheye-read.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
@@ -160,6 +161,37 @@ function extractModifiedTokens(relPath, prevContent, nextContent) {
   return { stateProps: stateProps.slice(0, 6), sharedTokens: sharedTokens.slice(0, 8) };
 }
 
+// Do not attribute the next method's mutations to its neighbors. Bound the
+// search even for an incomplete declaration in the middle of a repair.
+function peerBody(lines, start, ext) {
+  const limit = Math.min(lines.length, start + 128);
+  const indent = lines[start].search(/\S/);
+  if (ext === '.py' || ext === '.ex') {
+    for (let i = start + 1; i < limit; i++) {
+      const column = lines[i].search(/\S/);
+      if (column < 0 || column > indent || lines[i][column] === '#') continue;
+      if (ext === '.py' || /^\s*(?:end\b|def\w*\s|@)/.test(lines[i])) return lines.slice(start, i);
+    }
+    return lines.slice(start, limit);
+  }
+  if (/^\.[cm]?[jt]sx?$/.test(ext)) {
+    let depth = 0;
+    let opened = false;
+    for (let i = start; i < limit; i++) {
+      const line = i === start ? lines[i].slice(lines[i].indexOf(')') + 1) : lines[i];
+      if (line.includes('{')) opened = true;
+      depth += countBraceDelta(line);
+      // A brace in a regex can throw off the count. Also require a closing
+      // brace at the end of the declaration or on its outer indentation.
+      if (opened && depth <= 0 && (i === start || line.search(/\S/) <= indent) &&
+          /}\s*(?:[,;]\s*)?(?:\/\/.*)?$/.test(line)) {
+        return lines.slice(start, i + 1);
+      }
+    }
+  }
+  return lines.slice(start, start + 32);
+}
+
 function scanUnreadPeers(relPath, nextContent, readMask, stateProps, sharedTokens) {
   const lines = splitLines(nextContent);
   const ext = extname(relPath).toLowerCase();
@@ -194,7 +226,7 @@ function scanUnreadPeers(relPath, nextContent, readMask, stateProps, sharedToken
     }
     if (!name || seenNames.has(name)) continue;
 
-    const bodyLines = lines.slice(i, Math.min(lines.length, i + 32));
+    const bodyLines = peerBody(lines, i, ext);
     const bodyText = bodyLines.join('\n');
 
     if (stateProps.length > 0) {
