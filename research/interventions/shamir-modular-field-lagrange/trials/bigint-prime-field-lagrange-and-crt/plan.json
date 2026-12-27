@@ -1,0 +1,49 @@
+{
+  "id": "bigint-prime-field-lagrange-and-crt",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Cryptography & Computational Algebra (Adi Shamir CACM 1979; Harvey L. Garner IRE 1959; Exact BigInt Modular Ring Homomorphism)",
+  "source": "Adi Shamir (1979, Communications of the ACM 22(11), pp. 612-613, 'How to share a secret') and Harvey L. Garner (1959, IRE Transactions on Electronic Computers EC-8(2), pp. 140-147, 'The Residue Number System')",
+  "mechanism": "Lifts all moduli and integer operands to BigInt at ingress, normalizes every modular operation via mod(a, m) = ((a % m) + m) % m (eliminating >2^53-1 IEEE-754 product truncation, 32-bit Math.imul overflow, and negative JS remainders), computes inverses via iterative Extended GCD across prime fields and composite CRT rings alike, enforces non-zero distinct share coordinates mod p plus overdetermined m > k polynomial consistency, and reconstructs multi-modulus residues via Garner mixed-radix accumulation.",
+  "hypothesis": "Supplying the concise BigInt Modular Ring, Extended-GCD Inverse, Overdetermined Lagrange Verification, and Garner CRT structural invariant will eliminate 53-bit IEEE-754 product truncation, composite-modulus Fermat-inverse failures, zero-coordinate x === 0 mod p leaks, and silent acceptance of tampered overdetermined shares compared with both unguided direct synthesis and matched arbitrary-precision prose advice.",
+  "trigger": "Threshold secret sharing, homomorphic share aggregation, Feldman verifiable commitments, Reed-Solomon prime erasure decoding, Asmuth-Bloom/Garner CRT reconstruction, 61-bit Mersenne rolling hashes, finite-field linear solvers, Beaver MPC triples, and composite-ring RNS codecs in JavaScript.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "shamir-threshold-split-and-audit",
+    "homomorphic-linear-share-aggregator",
+    "feldman-exponent-commitment-auditor",
+    "reed-solomon-erasure-packet-decoder",
+    "garner-mixed-radix-threshold-mignotte",
+    "mersenne61-rolling-rabin-window-matcher",
+    "vandermonde-linear-system-gf-solver",
+    "beaver-multiplication-triple-verifier",
+    "hierarchical-delegated-shamir-cascade",
+    "composite-ring-affine-cipher-crt-inverter"
+  ],
+  "repeats": 1,
+  "seed": 2026122702,
+  "budgetUsd": 0.18,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none', maxTokens=16384), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none', maxTokens=16384), mistralai/mistral-5-nano on mistral/contributor (Mistral, effortOverride='minimal', maxTokens=32768). Single-turn synthesis, temperature=0.2, fenced JS output graded across 3 blind single-realm node:vm gates (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact cryptographic/algebraic specification, validation rules, and exported API.",
+    "modular-arithmetic-precision-advice": "Matched 1-sentence prose reminder to avoid 53-bit IEEE-754 multiplication truncation, negative JavaScript remainders, and floating-point division by performing every modular product, inverse, remainder reduction, and polynomial interpolation step with exact arbitrary-precision integer arithmetic.",
+    "bigint-field-lagrange-crt-ring": "Concise BigInt Modular Ring & Lagrange/CRT structural invariant: ingress BigInt lifting with mod(a, m) = ((a % m) + m) % m, iterative Extended-GCD modInv(a, m) supporting prime and composite moduli, non-zero distinct share coordinates mod p with full m > k overdetermined polynomial consistency check, and pairwise-coprime Garner mixed-radix CRT accumulation."
+  },
+  "primary": [
+    "direct",
+    "bigint-field-lagrange-crt-ring"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across all 3 blind single-realm node:vm gates (timeout=1500ms): Gate 1 ([IEEE754OverflowCliff & ExactModularIdentity]), Gate 2 ([AlgebraicSecurityInvariants]), and Gate 3 ([HighVolumeBatchThroughput]).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against modular-arithmetic-precision-advice.",
+  "limits": "Designed for moduli >= 2^26 where products exceed 2^53 - 1 or require exact discrete ring algebra; reverses on tight inner-loop DSP/NTT butterfly kernels over small 15-bit or 23-bit primes (p < 9.49e7, p^2 < 2^53 - 1) where native 64-bit IEEE-754 Number / TypedArray SIMD arithmetic is 100% exact and 5x-15x faster than heap-allocated BigInt."
+}

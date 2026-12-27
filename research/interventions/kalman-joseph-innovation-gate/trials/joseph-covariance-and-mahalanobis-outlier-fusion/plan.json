@@ -1,0 +1,49 @@
+{
+  "id": "joseph-covariance-and-mahalanobis-outlier-fusion",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Aerospace State Estimation & Guidance (Kalman 1960; Bucy & Joseph 1968; Bar-Shalom 1988)",
+  "source": "Rudolf E. Kalman (1960, Trans. ASME J. Basic Eng. 82(1), pp. 35-45, 'A New Approach to Linear Filtering and Prediction Problems'), Richard S. Bucy & Peter D. Joseph (1968, Filtering for Stochastic Processes with Applications to Guidance, Interscience, Joseph stabilized covariance form), and Yaakov Bar-Shalom & Thomas E. Fortmann (1988, Tracking and Data Association, Academic Press, Mahalanobis normalized innovation-squared gate)",
+  "mechanism": "Replaces textbook asymmetric (I - K * H) * P covariance subtraction and fixed raw-residual outlier checks with (1) symmetrized prediction Ppred = sym(F * P * F^T + Q), (2) active-channel innovation covariance S = sym(H * Ppred * H^T + R), (3) Mahalanobis normalized innovation-squared gating d2 = v^T * S^{-1} * v <= gateThreshold that rejects glitch spikes while expanding acceptance width after dead-reckoning dropouts, and (4) Bucy-Joseph quadratic sum-of-PSD update P = sym(A * Ppred * A^T + K * R * K^T).",
+  "hypothesis": "Supplying the concise Bucy-Joseph quadratic covariance update and Mahalanobis normalized-innovation-squared gate will eliminate IEEE-754 Float64 covariance asymmetry, negative-variance/negative-determinant Kalman gain collapse under high-precision anchor shocks, and post-dropout raw-residual filter freezes compared with both unguided direct synthesis and matched numerical-stability prose advice.",
+  "trigger": "Multi-sensor kinematic, attitude, thermal, acoustic, load-trend, and deformation state estimators fusing asynchronous 1D/2D measurements across variable dt, dead-reckoning dropouts, outlier spikes, and high-precision reference beacons.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "uav-altimeter-baro-lidar-tracker",
+    "gnss-doppler-2d-maritime-vessel",
+    "datacenter-cpu-thermal-power-kalman",
+    "autonomous-rov-depth-buoyancy-estimator",
+    "satellite-attitude-gyro-startracker",
+    "chirp-radar-range-accel-target-tracker",
+    "cloud-autoscaler-rps-trend-filter",
+    "surgical-catheter-em-fluoroscopy-fusion",
+    "seismic-borehole-tilt-strain-estimator",
+    "precision-cnc-spindle-wear-kalman"
+  ],
+  "repeats": 1,
+  "seed": 2026122701,
+  "budgetUsd": 0.18,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none', maxTokens=16384), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none', maxTokens=16384), mistralai/mistral-5-nano on mistral/contributor (Mistral, effortOverride='minimal', maxTokens=32768). Single-turn synthesis, temperature=0.2, fenced JS output graded across 4 blind single-realm node:vm gates (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact sensor-fusion state dynamics, multi-channel observation contract, outlier/stale rejection contract, and exported API.",
+    "kalman-numerical-stability-advice": "Matched 1-sentence prose reminder to preserve covariance matrix symmetry and positive-definiteness during ill-conditioned high-precision updates and validate noisy sensor readings against predicted innovation covariance scale rather than fixed raw residual thresholds.",
+    "joseph-stabilized-mahalanobis-filter": "Concise Bucy-Joseph & Mahalanobis structural runtime invariant: sym(F * P * F^T + Q) prediction, S = sym(H * P * H^T + R) innovation covariance, Mahalanobis d2 = v^T * S^{-1} * v chi-square validation gate, and quadratic sum-of-PSD covariance update P = sym(A * P * A^T + K * R * K^T)."
+  },
+  "primary": [
+    "direct",
+    "joseph-stabilized-mahalanobis-filter"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass across all 4 blind single-realm node:vm gates (timeout=1500ms): Gate 1 ([JosephPsdSymmetry & HighConditionShock]), Gate 2 ([MahalanobisOutlierRejection & PostDropoutRecovery]), Gate 3 ([AsynchronousMultiChannelFusionAccuracy]), and Gate 4 ([Streaming20kThroughputGate]).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against kalman-numerical-stability-advice.",
+  "limits": "Designed for continuous Gaussian/linearized state estimators subject to dynamic-range jumps and sporadic outlier spikes; reverses on ultra-high-dimension (n >= 500) dense ensemble/weather systems where two extra n x n matrix multiplications in A * P * A^T double cubic per-step FLOPs relative to Cholesky square-root filters, or on multimodal non-Gaussian tracking (requiring a Particle Filter rather than unimodal chi-square gating)."
+}

@@ -1,0 +1,88 @@
+{
+  "planHash": "596f36ed0b9fdd8c71b804c46de3f08e6d89600b58831e1c6a80c0c83fe3ea9f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFFFPFPFF",
+      "usd": 0.0023048375000000003,
+      "elapsedMs": 65825
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "kalman-numerical-stability-advice",
+      "marks": "FFFPPPPFFF",
+      "usd": 0.0030792105,
+      "elapsedMs": 79550
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "marks": "PPFFPPPFPP",
+      "usd": 0.0027445925000000003,
+      "elapsedMs": 62672
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFFPFFFF",
+      "usd": 0.003940814232,
+      "elapsedMs": 79727
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "kalman-numerical-stability-advice",
+      "marks": "PFFPPPFFPP",
+      "usd": 0.005119736832,
+      "elapsedMs": 109204
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "marks": "PFPPPFPFFP",
+      "usd": 0.0049511762640000005,
+      "elapsedMs": 114878
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFPPFFFFF",
+      "usd": 0.003063504,
+      "elapsedMs": 73078
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "kalman-numerical-stability-advice",
+      "marks": "PFPPFPFPPP",
+      "usd": 0.010998516,
+      "elapsedMs": 268698
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.004476216,
+      "elapsedMs": 97260
+    }
+  ],
+  "finding": "All three models advanced under the original checks. Direct, advice and guided builds passed 8, 17 and 22 of 30 tasks respectively. The non_psd_or_asymmetric_cov primary label occurred 19, 7 and 0 times. Four guided builds recorded runtime_throw in gate 1. The original checks could miss non-finite values, so these counts cannot establish elimination of covariance failures.",
+  "next": "Advance joseph-stabilized-mahalanobis-filter across tencent/hy4.1-flash, deepseek/deepseek-v4.1-flash-1214, and mistralai/mistral-5-nano for continuous state-estimation and multi-sensor outlier-fusion tasks.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Guided builds passed 7/10, with five gains and one loss against direct (3/10), and four gains and one loss against advice (4/10). All three guided failures recorded runtime_throw. Cost per pass was 0.51x direct.",
+      "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on tencent/hy4.1-flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Guided builds passed 6/10 against 1/10 direct, with six gains and one loss at 0.21x cost per pass. Three guided failures recorded streaming_20k_timeout_or_drift and one recorded runtime_throw.",
+      "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 4/10 (direct, 4/10 non_psd_or_asymmetric_cov) and 7/10 (advice) to 9/10 (+6 valid gains, 1 loss vs direct; +2 gains, 0 losses vs advice), cutting cost per pass to 0.65x vs direct ($0.000766 -> $0.000497) while spending 59.3% less ($0.00448 vs $0.01100) and running 63.8% faster (9.7s vs 26.9s) than numerical-stability prose advice.",
+      "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on mistralai/mistral-5-nano."
+    }
+  }
+}

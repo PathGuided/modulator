@@ -1,0 +1,88 @@
+{
+  "planHash": "661fccc730744f26a837a4c3624bd665c69c40dee91df14878f626fdfccf5a2f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPFPPPFPP",
+      "usd": 0.0018702085000000001,
+      "elapsedMs": 60614
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "modular-arithmetic-precision-advice",
+      "marks": "FFPFFFPFFP",
+      "usd": 0.0022255779999999998,
+      "elapsedMs": 75786
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bigint-field-lagrange-crt-ring",
+      "marks": "FPPFPPPPPP",
+      "usd": 0.002288352,
+      "elapsedMs": 63635
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPPPPPFFF",
+      "usd": 0.0031436838,
+      "elapsedMs": 87150
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "modular-arithmetic-precision-advice",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.00295359804,
+      "elapsedMs": 74527
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bigint-field-lagrange-crt-ring",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003387734064,
+      "elapsedMs": 78172
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004530606,
+      "elapsedMs": 101637
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "modular-arithmetic-precision-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0047997000000000005,
+      "elapsedMs": 112981
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bigint-field-lagrange-crt-ring",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006850800000000001,
+      "elapsedMs": 144615
+    }
+  ],
+  "finding": "Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. DeepSeek advanced, Tencent tied direct and Mistral passed every task in all arms. These scores use the original rolling-window fixture. The recorded labels cannot establish whether failures arose from BigInt conversion or other implementation choices.",
+  "next": "Advance bigint-field-lagrange-crt-ring on deepseek/deepseek-v4.1-flash-1214 for modular cryptography, Shamir secret sharing, and CRT/RNS tasks; hold on tencent/hy4.1-flash (preferring explicit ingress/egress ring projection over generic precision advice whenever BigInt is prompted); and retire on mistralai/mistral-5-nano where unguided synthesis already reaches 10/10.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both direct and guided builds passed 8/10. The guided arm gained beaver-multiplication-triple-verifier and lost shamir-threshold-split-and-audit against direct. Against advice (3/10) it gained five tasks and lost none.",
+      "next": "Hold on tencent/hy4.1-flash. Inspect return types in a follow-up before attributing failures to BigInt conversion."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Guided builds passed 10/10, with four gains and no losses against direct (6/10) and one gain against advice (9/10). Cost per pass was 0.65x direct and mean latency was 10.3% lower.",
+      "next": "Ship bigint-field-lagrange-crt-ring for modular secret sharing, polynomial interpolation, finite-field linear algebra, and CRT/RNS codecs on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Hits 10/10 (100%, 0 cutoffs) across direct ($0.00453), advice ($0.00480), and bigint-field-lagrange-crt-ring ($0.00685, 1.51x cost/pass, +42.3% latency).",
+      "next": "Retire on mistralai/mistral-5-nano to avoid +51.2% prompt/reasoning cost overhead on tasks where unguided minimal-effort synthesis is already at 10/10 ceiling."
+    }
+  }
+}
