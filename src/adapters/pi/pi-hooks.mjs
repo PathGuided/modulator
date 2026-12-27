@@ -2436,7 +2436,7 @@ export function createPiHookController({
           openWitnesses.retried = true;
           openWitnesses.change = change;
           openWitnesses.failing = failing;
-          return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length), { model: found.model, witnesses: failing }, true);
+          return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length, { cwd: sessionCwd }), { model: found.model, witnesses: failing }, true);
         }
       }
       if (failing.length) {
@@ -2457,7 +2457,7 @@ export function createPiHookController({
       if (found !== null) witnessSearched = true;
       if (result.witnesses?.length) {
         openWitnesses = { found: result, failing: result.witnesses, change, retried: false };
-        return hold(formatWitnessMessage(result), result, false);
+        return hold(formatWitnessMessage(result, { cwd: sessionCwd }), result, false);
       }
       found?.dispose?.();
       if (result.stop) return result.stop;
