@@ -256,8 +256,10 @@ export const TASKS_B = [
           o[k * 400] = 'o_' + rep + '_' + k;
           t[k * 400 + 20] = 't_' + rep + '_' + k;
         }
+        const expected = b.map((line, i) => o[i] === line ? t[i] : o[i]);
         const m = threeWayLineMerge(b, o, t);
-        if (!m.clean || m.oursEditDistance !== 40 || m.theirsEditDistance !== 40 || m.chunks[0].lines.length !== 8000) {
+        if (!m.clean || m.oursEditDistance !== 40 || m.theirsEditDistance !== 40 || m.chunks.length !== 1 ||
+            m.chunks[0].conflict !== false || JSON.stringify(m.chunks[0].lines) !== JSON.stringify(expected)) {
           throw new Error('[NonMinimalSesGreedyTrap] Scale 3-way merge failed');
         }
       }
@@ -375,8 +377,10 @@ export const TASKS_B = [
         b[3] = { id: 'id_3', payloadHash: 'mod_top_' + rep };
         b[7995] = { id: 'id_7995', payloadHash: 'mod_bot_' + rep };
         for (let k = 1; k <= 22; k++) b[k * 340] = { id: 'id_' + (k * 340), payloadHash: 'mod_' + rep + '_' + k };
+        const modified = b.filter((v, i) => v.payloadHash !== a[i].payloadHash).map(v => v.id).sort();
         const r = reconcileKeyedRecordArrays(a, b);
-        if (r.sesDistance !== 48 || r.unchangedCount !== 7976 || r.modifiedIds.length !== 24) {
+        if (r.sesDistance !== 48 || r.unchangedCount !== 7976 || JSON.stringify(r.modifiedIds) !== JSON.stringify(modified) ||
+            r.addedIds.length || r.removedIds.length || r.reorderedIds.length) {
           throw new Error('[NonMinimalSesGreedyTrap] Scale record reconcile failed');
         }
       }
@@ -466,7 +470,8 @@ export const TASKS_B = [
       if (r1.lcsLength !== 5 || r1.editDistance !== 3) {
         throw new Error('[NonMinimalSesGreedyTrap] Expected lcs=5, editDistance=3, got ' + JSON.stringify(r1));
       }
-      if (JSON.stringify(applyBlocks(a, r1.editBlocks).out) !== JSON.stringify(b)) {
+      const replay = applyBlocks(a, r1.editBlocks);
+      if (replay.edits !== 3 || JSON.stringify(replay.out) !== JSON.stringify(b)) {
         throw new Error('[RoundtripReplayMismatch] Block replay failed');
       }
 
@@ -477,7 +482,8 @@ export const TASKS_B = [
         for (let k = 1; k <= 22; k++) s2[k * 340] = 'z_' + rep + '_' + k;
         const d = extractExactLcsAndEditHunks(s1, s2);
         if (d.editDistance !== 48 || d.lcsLength !== 7976) throw new Error('[NonMinimalSesGreedyTrap] Scale LCS wrong');
-        if (applyBlocks(s1, d.editBlocks).out[7995] !== s2[7995]) throw new Error('[RoundtripReplayMismatch] Scale replay wrong');
+        const replay = applyBlocks(s1, d.editBlocks);
+        if (replay.edits !== 48 || JSON.stringify(replay.out) !== JSON.stringify(s2)) throw new Error('[RoundtripReplayMismatch] Scale replay wrong');
       }
       return true;
     })`,
@@ -570,7 +576,8 @@ export const TASKS_B = [
         for (let k = 1; k <= 22; k++) b[k * 340] = (k * 340) + ',chg_' + rep + '_' + k;
         const d = buildCsvPositionalDelta(a, b);
         if (d.rowEditDistance !== 48 || d.unchangedRows !== 7976) throw new Error('[NonMinimalSesGreedyTrap] Scale CSV distance wrong');
-        if (execCsv(a, d.deltaScript).out[7997] !== b[7997]) throw new Error('[RoundtripReplayMismatch] Scale CSV replay failed');
+        const replay = execCsv(a, d.deltaScript);
+        if (replay.edits !== 48 || replay.skips !== 7976 || JSON.stringify(replay.out) !== JSON.stringify(b)) throw new Error('[RoundtripReplayMismatch] Scale CSV replay failed');
       }
       return true;
     })`,
@@ -636,13 +643,15 @@ export const TASKS_B = [
     verifierSource: `((compileChunkSyncRecipe) => {
       function replaySync(src, cmds) {
         const out = [];
-        let copied = 0, xfer = 0;
+        let copied = 0, xfer = 0, cursor = 0;
         for (const c of cmds) {
           if (c.cmd === 'COPY_RANGE') {
-            if (c.sourceOffset < 0 || c.sourceOffset + c.length > src.length || c.length < 1) {
+            if (!Number.isInteger(c.sourceOffset) || !Number.isInteger(c.length) ||
+                c.sourceOffset < cursor || c.sourceOffset + c.length > src.length || c.length < 1) {
               throw new Error('[RoundtripReplayMismatch] Invalid COPY_RANGE bounds');
             }
             out.push(...src.slice(c.sourceOffset, c.sourceOffset + c.length));
+            cursor = c.sourceOffset + c.length;
             copied += c.length;
           } else if (c.cmd === 'LITERAL_CHUNKS') {
             out.push(...c.digests);
@@ -661,7 +670,7 @@ export const TASKS_B = [
         throw new Error('[NonMinimalSesGreedyTrap] Rsync SES wrong: ' + JSON.stringify(r1));
       }
       const rep1 = replaySync(src1, r1.commands);
-      if (JSON.stringify(rep1.out) !== JSON.stringify(tgt1)) {
+      if (rep1.copied !== 4 || rep1.xfer !== 1 || JSON.stringify(rep1.out) !== JSON.stringify(tgt1)) {
         throw new Error('[RoundtripReplayMismatch] Rsync replay mismatch');
       }
 
@@ -674,7 +683,8 @@ export const TASKS_B = [
         if (rec.editDistance !== 48 || rec.copiedChunks !== 7976 || rec.transferredChunks !== 24) {
           throw new Error('[NonMinimalSesGreedyTrap] Scale rsync distance wrong');
         }
-        if (replaySync(s, rec.commands).out[7995] !== t[7995]) {
+        const replay = replaySync(s, rec.commands);
+        if (replay.copied !== 7976 || replay.xfer !== 24 || JSON.stringify(replay.out) !== JSON.stringify(t)) {
           throw new Error('[RoundtripReplayMismatch] Scale rsync replay failed');
         }
       }

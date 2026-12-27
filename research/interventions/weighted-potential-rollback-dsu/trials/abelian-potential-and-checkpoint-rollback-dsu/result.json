@@ -128,7 +128,7 @@
       },
       "decision": "advance",
       "finding": "Weighted potential rollback-DSU passes out of 10 were 1 (direct), 5 (rollback-equivalence-advice), and 8 (tarjan-rank-potential-undo-dsu), with net valid gains +7 vs direct and +3 vs advice (0.10x cost/pass vs direct).",
-      "next": "Inject the non-compressing Union-by-Size + non-root potential splice (`pu + w - pv`) + scalar/edge undo-stack rule on backtracking equivalence, parity, relative-offset, and speculative graph-unification tasks."
+      "next": "Recheck rollback after deep-leaf queries on independent tasks before promoting DSU guidance."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -191,7 +191,7 @@
       },
       "decision": "advance",
       "finding": "Weighted potential rollback-DSU passes out of 10 were 6 (direct), 8 (rollback-equivalence-advice), and 10 (tarjan-rank-potential-undo-dsu), with net valid gains +4 vs direct and +2 vs advice (0.54x cost/pass vs direct).",
-      "next": "Inject the non-compressing Union-by-Size + non-root potential splice (`pu + w - pv`) + scalar/edge undo-stack rule on backtracking equivalence, parity, relative-offset, and speculative graph-unification tasks."
+      "next": "Recheck rollback after deep-leaf queries on independent tasks before promoting DSU guidance."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -254,9 +254,9 @@
       },
       "decision": "hold",
       "finding": "Weighted potential rollback-DSU passes out of 10 were 10 (direct), 10 (rollback-equivalence-advice), and 10 (tarjan-rank-potential-undo-dsu), with net valid gains +0 vs direct and +0 vs advice (0.73x cost/pass vs direct).",
-      "next": "Retain tarjan-rank-potential-undo-dsu selectively where destructive find path compression corrupts savepoint rollbacks."
+      "next": "Recheck rollback after deep-leaf queries on independent tasks before promoting DSU guidance."
     }
   },
-  "finding": "Across 30 backtracking group-potential DSU evaluations (N = 35,000, Q = 45,000), Tarjan non-compressing Union-by-Size + potential undo trail scored 28/30 vs 17/30 on direct and 23/30 on rollback-equivalence-advice.",
-  "next": "Forbid path compression (`parent[x] = root`) whenever DSU supports checkpoint/rollback and maintain O(log N) height strictly via Union-by-Size; re-enable path compression only on append-only workloads without rollback."
+  "finding": "Original grader (incomplete rollback checks) scored 28/30 for DSU guidance, 17/30 direct and 23/30 with advice.",
+  "next": "Recheck rollback after deep-leaf queries on independent tasks before promoting DSU guidance."
 }

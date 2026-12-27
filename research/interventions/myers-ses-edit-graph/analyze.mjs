@@ -131,11 +131,9 @@ export function analyze(log, trialId = 'linear-space-diagonal-myers-diff') {
       },
       decision,
       finding: `Myers Shortest-Edit-Script passes out of 10 were ${directArm.passes} (direct), ${adviceArm.passes} (minimal-diff-scale-advice), and ${myersArm.passes} (myers-diagonal-snake-ses), with net valid gains ${validNetGainsVsDirect >= 0 ? '+' : ''}${validNetGainsVsDirect} vs direct and ${validNetGainsVsAdvice >= 0 ? '+' : ''}${validNetGainsVsAdvice} vs advice (${ratioTxt}).`,
-      next: decision === 'advance'
-        ? 'Inject the Myers O((N+M)D) diagonal snake frontier and pre-wave band snapshot backtracking kernel on high-volume line diff, patch codec, blame lineage, and 3-way merge tasks.'
-        : decision === 'retire'
-          ? 'Do not apply myers-diagonal-snake-ses guidance on this route.'
-          : 'Retain myers-diagonal-snake-ses selectively where 2D Wagner-Fischer DP tables blow memory or greedy lookahead violates SES minimality.',
+      next: decision === 'retire'
+        ? 'Do not promote this intervention.'
+        : 'Recheck full replay and edit costs on independent tasks before promoting Myers guidance.',
     };
   }
 
@@ -147,8 +145,8 @@ export function analyze(log, trialId = 'linear-space-diagonal-myers-diff') {
   const finalResult = {
     ...card,
     byModel,
-    finding: `Across ${totalCells} 8,000-element Shortest-Edit-Script evaluations (D <= 55), Myers O((N+M)D) diagonal snake diffing scored ${totMyers}/${totalCells} vs ${totDirect}/${totalCells} on direct and ${totAdvice}/${totalCells} on minimal-diff-scale-advice.`,
-    next: 'Apply Myers O((N+M)D) diagonal frontier diffing with pre-wave narrow band snapshots when D << N + M; switch to divide-and-conquer Hirschberg-Myers middle-snake or bounded maxD fallback when comparing completely uncorrelated sequences with D ~ N + M.',
+    finding: `Original grader (incomplete script and cost checks) scored ${totMyers}/${totalCells} for Myers, ${totDirect}/${totalCells} direct and ${totAdvice}/${totalCells} with advice.`,
+    next: 'Recheck full replay and edit costs on independent tasks before promoting Myers guidance.',
   };
 
   const comparisons = summarize(plan, finalResult);

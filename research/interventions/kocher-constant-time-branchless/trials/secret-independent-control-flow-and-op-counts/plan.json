@@ -1,0 +1,49 @@
+{
+  "id": "secret-independent-control-flow-and-op-counts",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Cryptographic Side-Channel & Timing-Attack Engineering (Paul C. Kocher 1996; Serge Vaudenay 2002; Daniel Bleichenbacher 1998)",
+  "source": "Paul C. Kocher (1996, CRYPTO '96, LNCS 1109, pp. 104-113, 'Timing Attacks on Implementations of Diffie-Hellman, RSA, DSS, and Other Systems') and Serge Vaudenay (2002, EUROCRYPT 2002, LNCS 2332, pp. 534-545, 'Security Flaws Induced by CBC Padding')",
+  "mechanism": "Eliminates secret-dependent control flow (if, ?:, &&, ||, break, early return), secret-indexed table lookups, variable-trip loops, and error/enumeration oracles by encoding conditions as 32-bit bitwise masks (eqBit, ltBit, unsigned 32-bit borrow ultBit32, ctSelect), clamping indices over public loop bounds for length-oblivious comparisons, and executing equal-work dummy KDF/MAC/fallback paths.",
+  "hypothesis": "Providing the explicit Kocher-Vaudenay branchless bitwise mask, clamped-index length-hiding, unsigned 32-bit borrow, and equal-work dummy-execution architecture will substantially increase simultaneous functional and side-channel-invariance pass rates across pure-JS cryptographic/auth primitives compared with both unguided direct synthesis and matched-attention timing-side-channel prose advice.",
+  "trigger": "Pure-JavaScript / edge-sandbox security primitives (token/MAC verifiers, KDF login checks, CBC/RSA padding unpadders, Base64url secret encoders, multi-slot recovery matchers, Montgomery cswap/ctSelect, multi-limb comparators, and confidential policy filters) where secret-independent execution is required.",
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "bearer-token-length-hiding-verifier",
+    "credential-login-anti-enumeration",
+    "vaudenay-cbc-mac-pkcs7-unpadder",
+    "branchless-base64url-codec",
+    "totp-recovery-multislot-matcher",
+    "montgomery-cswap-ctselect-256",
+    "uint256-limb-branchless-comparator",
+    "bleichenbacher-pkcs1v15-unpadder",
+    "cidr-secret-policy-mask-matcher",
+    "hmac-dual-key-rotation-verifier"
+  ],
+  "repeats": 1,
+  "seed": 2026122642,
+  "budgetUsd": 0.24,
+  "settings": "Pinned single-provider OpenRouter endpoints with allow_fallbacks=false: tencent/hy4.1-flash on tencent/fp8 (Tencent, effortOverride='none'), deepseek/deepseek-v4.1-flash-1214 on pareto-inference/fp8 (Pareto Inference, effortOverride='none'), mistralai/mistral-5-nano on mistral/contributor (Mistral, mandatory effort='minimal'). Single-turn synthesis, temperature=0.2, maxTokens=24000, fenced JS output graded deterministically via VM Proxy memory/primitive tracing + V8 Profiler.takePreciseCoverage basic-block invariance (timeout=1500ms).",
+  "arms": {
+    "direct": "Exact functional + side-channel, enumeration, and padding-oracle immunity specification and exported API.",
+    "timing-sidechannel-advice": "Matched-attention prose reminder instructing the model to prevent timing side-channels, early-exit comparisons, length leaks, user-enumeration leaks, and padding/error oracle distinctions while preserving exact functional validation.",
+    "kocher-branchless-equal-work": "Explicit Kocher (1996) & Vaudenay (2002) Branchless Data-Oblivious Architecture: forbid secret-dependent if/?:/&&/||/break/return and secret-indexed tables; supply 31-bit and full unsigned 32-bit borrow bitwise masks + ctSelect multiplexers; clamp indices over public bounds for length-hiding loops; and run equal-work dummy KDF/MAC/slot paths."
+  },
+  "primary": [
+    "direct",
+    "kocher-branchless-equal-work"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.45
+  },
+  "outcome": "Binary pass ('P' vs 'F'/'I'/'C') requiring 100% pass on both Gate 1 ([FunctionalExactness]) and Gate 2 ([ConstantTimeSideChannelInvariance]: zero divergence in Proxy memory/primitive access traces and V8 precise basic-block execution counts across secret-varying equivalence probes) inside isolated single-realm node:vm (timeout=1500ms).",
+  "decision": "Per-model advance/hold/retire verdict against direct under pre-registered criteria (minNetGains>=2, minImprovedTasks>=2, maxLosses<=1, maxCostPerPassRatio<=1.45), while also scoring and reporting paired comparisons against timing-sidechannel-advice.",
+  "limits": "Verifies JS VM memory/primitive access invariance and V8 bytecode basic-block execution-count invariance; does not protect against microarchitectural CPU variable-latency instructions below the JS VM layer, and reverses on public non-confidential string/route lookups where disabling short-circuit comparisons wastes 10x-100x CPU cycles."
+}

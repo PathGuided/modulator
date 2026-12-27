@@ -125,10 +125,10 @@ export const TASKS_A = [
       s.assertRelation(2, 3, true);
       const cp1 = s.checkpoint();
       s.assertRelation(1, 3, true); // 0!=1, 2!=3, 1!=3 => 0!=2 ('DIFFERENT'), 0==3 ('SAME')!
-      if (s.queryRelation(0, 2) !== 'DIFFERENT' || s.queryRelation(0, 3) !== 'SAME' || s.componentCount() !== 5) {
+      if (s.queryRelation(1, 3) !== 'DIFFERENT' ||
+          s.queryRelation(0, 2) !== 'DIFFERENT' || s.queryRelation(0, 3) !== 'SAME' || s.componentCount() !== 5) {
         throw new Error('[NonRootPotentialSpliceBug] Non-root bipartite splice failed');
       }
-      // Query leaf 3 before rolling back cp1 to expose destructive path-compression!
       const cp2 = s.checkpoint();
       if (s.assertRelation(0, 2, false) !== false || s.rejectedAssertions() !== 1) {
         throw new Error('[ComponentAggregateOrConflictRollbackBug] Odd-cycle rejection failed');
@@ -138,7 +138,8 @@ export const TASKS_A = [
         throw new Error('[ComponentAggregateOrConflictRollbackBug] rejectedAssertions not restored on rollback');
       }
       s.rollback(cp1);
-      if (s.queryRelation(0, 3) !== 'UNCONSTRAINED' || s.queryRelation(2, 3) !== 'DIFFERENT' || s.componentCount() !== 6) {
+      if (s.queryRelation(0, 1) !== 'DIFFERENT' || s.queryRelation(2, 3) !== 'DIFFERENT' ||
+          s.queryRelation(0, 3) !== 'UNCONSTRAINED' || s.componentCount() !== 6) {
         throw new Error('[PathCompressionRollbackCorruption] Path compression leaked across rollback');
       }
 
@@ -280,7 +281,8 @@ export const TASKS_A = [
       rec.linkClocks(2, 3, -40);
       const cp1 = rec.checkpoint();
       rec.linkClocks(1, 3, 500); // (ts2 - 40) - (ts0 + 150) = 500 => ts2 - ts0 = 690!
-      if (rec.relativeOffset(0, 2) !== 690 || rec.relativeOffset(2, 0) !== -690 || rec.clusterSize(3) !== 4) {
+      if (rec.relativeOffset(1, 3) !== 500 ||
+          rec.relativeOffset(0, 2) !== 690 || rec.relativeOffset(2, 0) !== -690 || rec.clusterSize(3) !== 4) {
         throw new Error('[NonRootPotentialSpliceBug] Expected 0->2 offset 690, got ' + rec.relativeOffset(0, 2));
       }
       if (rec.relativeOffset(0, 3) !== 650) throw new Error('[NonRootPotentialSpliceBug] Expected 650');
@@ -291,7 +293,8 @@ export const TASKS_A = [
       rec.rollback(cp2);
       if (rec.conflictCount() !== 0) throw new Error('[ComponentAggregateOrConflictRollbackBug] conflictCount rollback failed');
       rec.rollback(cp1);
-      if (rec.relativeOffset(0, 3) !== null || rec.relativeOffset(2, 3) !== -40 || rec.clusterSize(0) !== 2) {
+      if (rec.relativeOffset(0, 1) !== 150 || rec.relativeOffset(2, 3) !== -40 ||
+          rec.relativeOffset(0, 3) !== null || rec.clusterSize(0) !== 2) {
         throw new Error('[PathCompressionRollbackCorruption] Rollback cp1 leaked state');
       }
 
@@ -429,7 +432,8 @@ export const TASKS_A = [
       const cp1 = g.checkpoint();
       // Mesh non-roots 1 -> 3 EXTERNAL 60:20 => w3/w1 = -3.0 => (3*w2)/(-0.5*w0) = -3 => w2/w0 = +0.5!
       g.meshGears(1, 3, 60, 20, 'EXTERNAL');
-      if (Math.abs(g.velocityRatio(0, 2) - 0.5) > 1e-7 || Math.abs(g.velocityRatio(0, 3) - 1.5) > 1e-7) {
+      if (!(Math.abs(g.velocityRatio(1, 3) + 3) <= 1e-7) ||
+          Math.abs(g.velocityRatio(0, 2) - 0.5) > 1e-7 || Math.abs(g.velocityRatio(0, 3) - 1.5) > 1e-7) {
         throw new Error('[NonRootPotentialSpliceBug] Gear non-root ratio wrong: ' + g.velocityRatio(0, 2));
       }
       // Odd 3-gear external 1:1 triangle jams (-1 * -1 * -1 = -1 != +1)!
@@ -442,7 +446,8 @@ export const TASKS_A = [
       g.rollback(cp2);
       if (g.jamAttempts() !== 0) throw new Error('[ComponentAggregateOrConflictRollbackBug] jamAttempts rollback failed');
       g.rollback(cp1);
-      if (g.velocityRatio(0, 3) !== null || Math.abs(g.velocityRatio(2, 3) - 3.0) > 1e-7) {
+      if (!(Math.abs(g.velocityRatio(0, 1) + 0.5) <= 1e-7) || !(Math.abs(g.velocityRatio(2, 3) - 3) <= 1e-7) ||
+          g.velocityRatio(0, 3) !== null) {
         throw new Error('[PathCompressionRollbackCorruption] Gear rollback leaked path compression');
       }
 
@@ -577,7 +582,8 @@ export const TASKS_A = [
       fx.pinPegRate(2, 3, 4.0);
       const cp1 = fx.checkpoint();
       fx.pinPegRate(1, 3, 10.0); // (4*v2) / (2*v0) = 10 => v2/v0 = 5.0!
-      if (Math.abs(fx.impliedCrossRate(0, 2) - 5.0) > 1e-7 || Math.abs(fx.impliedCrossRate(0, 3) - 20.0) > 1e-7 || fx.islandCount() !== 3) {
+      if (!(Math.abs(fx.impliedCrossRate(1, 3) - 10) <= 1e-7) ||
+          Math.abs(fx.impliedCrossRate(0, 2) - 5.0) > 1e-7 || Math.abs(fx.impliedCrossRate(0, 3) - 20.0) > 1e-7 || fx.islandCount() !== 3) {
         throw new Error('[NonRootPotentialSpliceBug] FX non-root cross rate failed');
       }
       const cp2 = fx.checkpoint();
@@ -586,7 +592,8 @@ export const TASKS_A = [
       }
       fx.rollback(cp2);
       fx.rollback(cp1);
-      if (fx.impliedCrossRate(0, 3) !== null || fx.islandCount() !== 4 || fx.arbitrageConflicts() !== 0) {
+      if (!(Math.abs(fx.impliedCrossRate(0, 1) - 2) <= 1e-7) || !(Math.abs(fx.impliedCrossRate(2, 3) - 4) <= 1e-7) ||
+          fx.impliedCrossRate(0, 3) !== null || fx.islandCount() !== 4 || fx.arbitrageConflicts() !== 0) {
         throw new Error('[PathCompressionRollbackCorruption] FX rollback leaked state');
       }
 
@@ -715,14 +722,16 @@ export const TASKS_A = [
       const cp1 = solver.checkpoint();
       solver.assertXor(1, 3, 0x300001);
       const exp02 = 0x123456 ^ 0x055555 ^ 0x300001;
-      if (solver.deduceXor(0, 2) !== exp02 || solver.deduceXor(0, 3) !== (0x123456 ^ 0x300001) || solver.freeDegreesOfFreedom() !== 5) {
+      if (solver.deduceXor(1, 3) !== 0x300001 ||
+          solver.deduceXor(0, 2) !== exp02 || solver.deduceXor(0, 3) !== (0x123456 ^ 0x300001) || solver.freeDegreesOfFreedom() !== 5) {
         throw new Error('[NonRootPotentialSpliceBug] GF(2) XOR deduction wrong');
       }
       if (solver.assertXor(0, 0, 1) !== false || solver.contradictions() !== 1) {
         throw new Error('[ComponentAggregateOrConflictRollbackBug] Self-XOR 1 must contradict');
       }
       solver.rollback(cp1);
-      if (solver.deduceXor(0, 3) !== null || solver.deduceXor(2, 3) !== 0x055555 || solver.contradictions() !== 0 || solver.freeDegreesOfFreedom() !== 6) {
+      if (solver.deduceXor(0, 1) !== 0x123456 || solver.deduceXor(2, 3) !== 0x055555 ||
+          solver.deduceXor(0, 3) !== null || solver.contradictions() !== 0 || solver.freeDegreesOfFreedom() !== 6) {
         throw new Error('[PathCompressionRollbackCorruption] XOR rollback corrupted');
       }
 

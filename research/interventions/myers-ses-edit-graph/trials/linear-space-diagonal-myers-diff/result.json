@@ -125,7 +125,7 @@
       },
       "decision": "advance",
       "finding": "Myers Shortest-Edit-Script passes out of 10 were 4 (direct), 4 (minimal-diff-scale-advice), and 8 (myers-diagonal-snake-ses), with net valid gains +4 vs direct and +4 vs advice (0.63x cost/pass vs direct).",
-      "next": "Inject the Myers O((N+M)D) diagonal snake frontier and pre-wave band snapshot backtracking kernel on high-volume line diff, patch codec, blame lineage, and 3-way merge tasks."
+      "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "direct": {
@@ -185,7 +185,7 @@
       },
       "decision": "advance",
       "finding": "Myers Shortest-Edit-Script passes out of 10 were 5 (direct), 4 (minimal-diff-scale-advice), and 10 (myers-diagonal-snake-ses), with net valid gains +5 vs direct and +6 vs advice (0.56x cost/pass vs direct).",
-      "next": "Inject the Myers O((N+M)D) diagonal snake frontier and pre-wave band snapshot backtracking kernel on high-volume line diff, patch codec, blame lineage, and 3-way merge tasks."
+      "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
     },
     "mistralai/mistral-5-nano": {
       "direct": {
@@ -245,9 +245,9 @@
       },
       "decision": "hold",
       "finding": "Myers Shortest-Edit-Script passes out of 10 were 10 (direct), 8 (minimal-diff-scale-advice), and 10 (myers-diagonal-snake-ses), with net valid gains +0 vs direct and +2 vs advice (0.96x cost/pass vs direct).",
-      "next": "Retain myers-diagonal-snake-ses selectively where 2D Wagner-Fischer DP tables blow memory or greedy lookahead violates SES minimality."
+      "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
     }
   },
-  "finding": "Across 30 8,000-element Shortest-Edit-Script evaluations (D <= 55), Myers O((N+M)D) diagonal snake diffing scored 28/30 vs 19/30 on direct and 16/30 on minimal-diff-scale-advice.",
-  "next": "Apply Myers O((N+M)D) diagonal frontier diffing with pre-wave narrow band snapshots when D << N + M; switch to divide-and-conquer Hirschberg-Myers middle-snake or bounded maxD fallback when comparing completely uncorrelated sequences with D ~ N + M."
+  "finding": "Original grader (incomplete script and cost checks) scored 28/30 for Myers, 19/30 direct and 16/30 with advice.",
+  "next": "Recheck full replay and edit costs on independent tasks before promoting Myers guidance."
 }

@@ -82,6 +82,36 @@ const MYERS_CORE = `
   }
 `;
 
+// The two script APIs use different names for the edited values.
+const CHECK_SCRIPT = `function checkScript(src, target, script, distance, field) {
+  let i = 0, j = 0, edits = 0, previous;
+  function mismatch() { throw new Error('[RoundtripReplayMismatch] Invalid script or edit cost'); }
+  if (!Array.isArray(script)) mismatch();
+  for (const run of script) {
+    if (run.op === previous) mismatch();
+    previous = run.op;
+    if (run.op === 'KEEP') {
+      if (!Number.isInteger(run.count) || run.count < 1 ||
+          i + run.count > src.length || j + run.count > target.length) mismatch();
+      for (let k = 0; k < run.count; k++) {
+        if (src[i++] !== target[j++]) mismatch();
+      }
+    } else {
+      const values = run[field];
+      if (!Array.isArray(values) || !values.length) mismatch();
+      edits += values.length;
+      for (const v of values) {
+        if (run.op === 'DELETE') {
+          if (i >= src.length || src[i++] !== v) mismatch();
+        } else if (run.op === 'INSERT') {
+          if (j >= target.length || target[j++] !== v) mismatch();
+        } else mismatch();
+      }
+    }
+  }
+  if (i !== src.length || j !== target.length || edits !== distance) mismatch();
+}`;
+
 export const TASKS_A = [
   // ---------------------------------------------------------------------------
   // Task 1: Unified Context Hunk Diff Generator (`unified-context-hunk-diff-generator`)
@@ -214,7 +244,7 @@ export const TASKS_A = [
         const d = buildUnifiedDiffHunks(oa, nb, 2);
         if (d.editDistance !== 48) throw new Error('[NonMinimalSesGreedyTrap] Scale editDistance ' + d.editDistance);
         const chk = applyHunks(oa, d.hunks);
-        if (chk.out.length !== 8000 || chk.out[4] !== nb[4] || chk.out[7995] !== nb[7995]) {
+        if (chk.edits !== 48 || JSON.stringify(chk.out) !== JSON.stringify(nb)) {
           throw new Error('[RoundtripReplayMismatch] Scale replay failed');
         }
       }
@@ -278,39 +308,14 @@ export const TASKS_A = [
   return { editDistance: N + M - 2 * dp[N * (M + 1) + M], forwardScript: [], reverseScript: [] };
 }`,
     verifierSource: `((compileReversiblePatch) => {
-      function runScript(src, script) {
-        const out = [];
-        let idx = 0, cost = 0, prevOp = '';
-        for (const r of script) {
-          if (r.op === prevOp) throw new Error('[RoundtripReplayMismatch] Uncoalesced adjacent ops: ' + r.op);
-          prevOp = r.op;
-          if (r.op === 'KEEP') {
-            for (let k = 0; k < r.count; k++) {
-              if (idx >= src.length) throw new Error('[RoundtripReplayMismatch] KEEP overflow');
-              out.push(src[idx++]);
-            }
-          } else if (r.op === 'DELETE') {
-            for (const v of r.items) {
-              if (src[idx] !== v) throw new Error('[RoundtripReplayMismatch] DELETE value mismatch');
-              idx++; cost++;
-            }
-          } else if (r.op === 'INSERT') {
-            for (const v of r.items) { out.push(v); cost++; }
-          } else throw new Error('[RoundtripReplayMismatch] Bad op');
-        }
-        if (idx !== src.length) throw new Error('[RoundtripReplayMismatch] Source not fully consumed');
-        return { out, cost };
-      }
+      ${CHECK_SCRIPT}
 
       const a = ['X', 'A', 'B', 'C', 'D', 'X'];
       const b = ['X', 'X', 'A', 'B', 'C', 'D'];
       const p1 = compileReversiblePatch(a, b);
       if (p1.editDistance !== 2) throw new Error('[NonMinimalSesGreedyTrap] Expected 2, got ' + p1.editDistance);
-      const fwd = runScript(a, p1.forwardScript);
-      const rev = runScript(b, p1.reverseScript);
-      if (JSON.stringify(fwd.out) !== JSON.stringify(b) || JSON.stringify(rev.out) !== JSON.stringify(a) || fwd.cost !== 2 || rev.cost !== 2) {
-        throw new Error('[RoundtripReplayMismatch] Forward or reverse patch replay failed');
-      }
+      checkScript(a, b, p1.forwardScript, 2, 'items');
+      checkScript(b, a, p1.reverseScript, 2, 'items');
 
       for (let rep = 0; rep < 12; rep++) {
         const s1 = new Array(8000), s2 = new Array(8000);
@@ -319,9 +324,8 @@ export const TASKS_A = [
         for (let k = 1; k <= 22; k++) s2[k * 340] = 'patch_' + rep + '_' + k;
         const p = compileReversiblePatch(s1, s2);
         if (p.editDistance !== 48) throw new Error('[NonMinimalSesGreedyTrap] Scale distance ' + p.editDistance);
-        if (runScript(s1, p.forwardScript).out[7996] !== s2[7996] || runScript(s2, p.reverseScript).out[7996] !== s1[7996]) {
-          throw new Error('[RoundtripReplayMismatch] Scale roundtrip failed');
-        }
+        checkScript(s1, s2, p.forwardScript, 48, 'items');
+        checkScript(s2, s1, p.reverseScript, 48, 'items');
       }
       return true;
     })`,
@@ -376,23 +380,27 @@ export const TASKS_A = [
   return d <= maxEdits ? { withinBudget: true, editDistance: d, script: [] } : { withinBudget: false, editDistance: null, script: null };
 }`,
     verifierSource: `((diffWithinEditBudget) => {
+      ${CHECK_SCRIPT}
+      function checkAbort(result) {
+        if (result.withinBudget !== false || result.editDistance !== null || result.script !== null) {
+          throw new Error('[NonMinimalSesGreedyTrap] Invalid over-budget result');
+        }
+      }
       const a = ['P','Q','R','S','P'];
       const b = ['P','P','Q','R','S'];
-      if (diffWithinEditBudget(a, b, 1).withinBudget !== false) {
-        throw new Error('[NonMinimalSesGreedyTrap] D=2 must exceed maxEdits=1');
-      }
+      checkAbort(diffWithinEditBudget(a, b, 1));
       const ok = diffWithinEditBudget(a, b, 2);
-      if (!ok.withinBudget || ok.editDistance !== 2) {
+      if (ok.withinBudget !== true || ok.editDistance !== 2) {
         throw new Error('[NonMinimalSesGreedyTrap] Expected withinBudget=true at maxEdits=2');
       }
 
-      // Scale gate A: 10 completely unrelated 8,000-element sequences (D = 16,000) with maxEdits = 40 MUST early-abort in <5ms!
+      checkScript(a, b, ok.script, 2, 'values');
+
+      // Scale gate A: 10 completely unrelated 8,000-element sequences (D = 16,000) with maxEdits = 40 must abort within the verifier timeout.
       for (let rep = 0; rep < 10; rep++) {
         const u = Array.from({ length: 8000 }, (_, i) => 'left_' + rep + '_' + i);
         const v = Array.from({ length: 8000 }, (_, i) => 'right_' + rep + '_' + i);
-        if (diffWithinEditBudget(u, v, 40).withinBudget !== false) {
-          throw new Error('[NonMinimalSesGreedyTrap] Disjoint arrays falsely within budget');
-        }
+        checkAbort(diffWithinEditBudget(u, v, 40));
       }
 
       // Scale gate B: 10 pairs of 8,000-element sequences with D = 44 <= maxEdits = 50!
@@ -402,9 +410,10 @@ export const TASKS_A = [
         v[2] = 'h_' + rep; v[7997] = 't_' + rep;
         for (let k = 1; k <= 20; k++) v[k * 350] = 'm_' + rep + '_' + k;
         const r = diffWithinEditBudget(u, v, 50);
-        if (!r.withinBudget || r.editDistance !== 44) {
+        if (r.withinBudget !== true || r.editDistance !== 44) {
           throw new Error('[RoundtripReplayMismatch] Expected D=44 within budget');
         }
+        checkScript(u, v, r.script, 44, 'values');
       }
       return true;
     })`,
@@ -500,8 +509,14 @@ export const TASKS_A = [
         for (let k = 1; k <= 18; k++) nxt[k * 400 + t] = 'chg_' + t + '_' + k;
         history.push({ revId: 'c' + t, lines: nxt });
       }
+      // Each replacement is unique and stays at the same index.
+      const expected = history[12].lines.map((text, i) => ({
+        text, revId: history.find(commit => commit.lines[i] === text).revId,
+      }));
       const res2 = computeCommitLineBlame(history);
-      if (res2.totalHistoryEdits !== 12 * 40 || res2.finalBlame[100].revId !== 'c0' || res2.finalBlame[14].revId !== 'c12') {
+      if (res2.totalHistoryEdits !== 12 * 40 || res2.finalBlame.length !== expected.length ||
+          expected.some(({ text, revId }, i) => res2.finalBlame[i].text !== text ||
+            res2.finalBlame[i].revId !== revId || res2.finalBlame[i].originLineIndex !== i)) {
         throw new Error('[RoundtripReplayMismatch] Scale blame failed: ' + res2.totalHistoryEdits);
       }
       return true;
@@ -615,7 +630,7 @@ export const TASKS_A = [
         const d = highlightTokenChanges(t1, t2);
         if (d.editDistance !== 48) throw new Error('[NonMinimalSesGreedyTrap] Scale distance ' + d.editDistance);
         const rc = reconstruct(d.spans);
-        if (rc.newOut.length !== 8000 || rc.newOut[7996] !== t2[7996]) throw new Error('[RoundtripReplayMismatch] Scale replay failed');
+        if (rc.dist !== 48 || JSON.stringify(rc.oldOut) !== JSON.stringify(t1) || JSON.stringify(rc.newOut) !== JSON.stringify(t2)) throw new Error('[RoundtripReplayMismatch] Scale replay failed');
       }
       return true;
     })`,

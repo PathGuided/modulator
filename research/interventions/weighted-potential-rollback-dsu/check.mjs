@@ -30,6 +30,12 @@ for (const task of TASKS) {
     `${task.id}: oracleCode failed verifier (${oracleRes.failureKind}: ${oracleRes.detail})`
   );
 
+  if (['createTypeClassUnifier', 'createModularPhaseSync'].includes(task.fnName)) {
+    // Introduce only the unlogged parent and offset writes in an otherwise correct solver.
+    const compressing = task.oracleCode.replace('return [c, acc];', 'parent[x] = c; pot[x] = acc; return [c, acc];');
+    assert.equal(gradeDsuSubmission(task, compressing).failureKind, 'path_compression_rollback_corruption', task.id);
+  }
+
   const naiveRes = gradeDsuSubmission(task, task.naiveCode);
   assert.equal(
     naiveRes.pass,

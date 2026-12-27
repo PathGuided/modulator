@@ -132,11 +132,9 @@ export function analyze(log, trialId = 'abelian-potential-and-checkpoint-rollbac
       },
       decision,
       finding: `Weighted potential rollback-DSU passes out of 10 were ${directArm.passes} (direct), ${adviceArm.passes} (rollback-equivalence-advice), and ${tarjanArm.passes} (tarjan-rank-potential-undo-dsu), with net valid gains ${validNetGainsVsDirect >= 0 ? '+' : ''}${validNetGainsVsDirect} vs direct and ${validNetGainsVsAdvice >= 0 ? '+' : ''}${validNetGainsVsAdvice} vs advice (${ratioTxt}).`,
-      next: decision === 'advance'
-        ? 'Inject the non-compressing Union-by-Size + non-root potential splice (`pu + w - pv`) + scalar/edge undo-stack rule on backtracking equivalence, parity, relative-offset, and speculative graph-unification tasks.'
-        : decision === 'retire'
-          ? 'Do not apply tarjan-rank-potential-undo-dsu guidance on this route.'
-          : 'Retain tarjan-rank-potential-undo-dsu selectively where destructive find path compression corrupts savepoint rollbacks.',
+      next: decision === 'retire'
+        ? 'Do not promote this intervention.'
+        : 'Recheck rollback after deep-leaf queries on independent tasks before promoting DSU guidance.',
     };
   }
 
@@ -148,8 +146,8 @@ export function analyze(log, trialId = 'abelian-potential-and-checkpoint-rollbac
   const finalResult = {
     ...card,
     byModel,
-    finding: `Across ${totalCells} backtracking group-potential DSU evaluations (N = 35,000, Q = 45,000), Tarjan non-compressing Union-by-Size + potential undo trail scored ${totTarjan}/${totalCells} vs ${totDirect}/${totalCells} on direct and ${totAdvice}/${totalCells} on rollback-equivalence-advice.`,
-    next: 'Forbid path compression (`parent[x] = root`) whenever DSU supports checkpoint/rollback and maintain O(log N) height strictly via Union-by-Size; re-enable path compression only on append-only workloads without rollback.',
+    finding: `Original grader (incomplete rollback checks) scored ${totTarjan}/${totalCells} for DSU guidance, ${totDirect}/${totalCells} direct and ${totAdvice}/${totalCells} with advice.`,
+    next: 'Recheck rollback after deep-leaf queries on independent tasks before promoting DSU guidance.',
   };
 
   const comparisons = summarize(plan, finalResult);

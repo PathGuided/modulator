@@ -172,7 +172,8 @@ export const TASKS_B = [
       u.unifyTypes(2, 3, -1);
       const cp1 = u.checkpoint();
       u.unifyTypes(1, 3, 5); // level3 - level1 = 5 => (level2 - 1) - (level0 + 2) = 5 => level2 - level0 = 8!
-      if (u.relativeLevel(0, 2) !== 8 || u.inspectClass(0).kindTag !== 7 || u.inspectClass(0).totalComplexity !== 100) {
+      if (u.relativeLevel(1, 3) !== 5 ||
+          u.relativeLevel(0, 2) !== 8 || u.inspectClass(0).kindTag !== 7 || u.inspectClass(0).totalComplexity !== 100) {
         throw new Error('[NonRootPotentialSpliceBug] Type unify splice or monoid failed');
       }
       const cp2 = u.checkpoint();
@@ -181,7 +182,8 @@ export const TASKS_B = [
       }
       u.rollback(cp2);
       u.rollback(cp1);
-      if (u.inspectClass(0).kindTag !== null || u.inspectClass(0).totalComplexity !== 30 || u.relativeLevel(0, 3) !== null) {
+      if (u.relativeLevel(0, 1) !== 2 || u.relativeLevel(2, 3) !== -1 ||
+          u.inspectClass(0).kindTag !== null || u.inspectClass(0).totalComplexity !== 30 || u.relativeLevel(0, 3) !== null) {
         throw new Error('[PathCompressionRollbackCorruption] Type unifier rollback corrupted');
       }
       const cp3 = u.checkpoint();
@@ -323,7 +325,8 @@ export const TASKS_B = [
       sync.lockPhaseOffset(2, 3, 200);
       const cp1 = sync.checkpoint();
       sync.lockPhaseOffset(1, 3, 180); // p3 - p1 = 180 => (p2+200) - (p0+290) = 180 => p2 - p0 = 270!
-      if (sync.queryPhaseOffset(0, 2) !== 270 || sync.queryPhaseOffset(2, 0) !== 90) {
+      if (sync.queryPhaseOffset(1, 3) !== 180 ||
+          sync.queryPhaseOffset(0, 2) !== 270 || sync.queryPhaseOffset(2, 0) !== 90) {
         throw new Error('[NonRootPotentialSpliceBug] Modular phase splice expected 270 & 90, got ' + sync.queryPhaseOffset(0, 2));
       }
       // Wrapping consistency check: 0 -> 2 is 270 === -90 (mod 360)!
@@ -331,7 +334,8 @@ export const TASKS_B = [
         throw new Error('[NonRootPotentialSpliceBug] Equivalent negative mod residue falsely rejected');
       }
       sync.rollback(cp1);
-      if (sync.queryPhaseOffset(0, 3) !== null || sync.queryPhaseOffset(0, 1) !== 290 || sync.componentCount() !== 6) {
+      if (sync.queryPhaseOffset(0, 1) !== 290 || sync.queryPhaseOffset(2, 3) !== 200 ||
+          sync.queryPhaseOffset(0, 3) !== null || sync.componentCount() !== 6) {
         throw new Error('[PathCompressionRollbackCorruption] Modular phase rollback corrupted');
       }
 
@@ -481,7 +485,8 @@ export const TASKS_B = [
       const cp1 = p.checkpoint();
       // 50 + 65 = 115 <= 120 -> BRIDGED!
       if (p.proposeBridge(1, 3, 2).reason !== 'BRIDGED') throw new Error('[NonRootPotentialSpliceBug] Expected BRIDGED');
-      if (p.queryFabricRelation(0, 2).deltaTier !== 4 || p.queryFabricRelation(0, 3).combinedLoad !== 115) {
+      if (p.queryFabricRelation(1, 3).deltaTier !== 2 ||
+          p.queryFabricRelation(0, 2).deltaTier !== 4 || p.queryFabricRelation(0, 3).combinedLoad !== 115) {
         throw new Error('[NonRootPotentialSpliceBug] VLAN deltaTier expected 4, got ' + JSON.stringify(p.queryFabricRelation(0, 2)));
       }
       // Bridging node 4 (load 60) exceeds 115 + 60 = 175 > 120!
@@ -489,7 +494,8 @@ export const TASKS_B = [
         throw new Error('[ComponentAggregateOrConflictRollbackBug] Load cap check failed');
       }
       p.rollback(cp1);
-      if (p.queryFabricRelation(0, 3).sameFabric !== false || p.rejectedCount() !== 0 || p.queryFabricRelation(0, 1).combinedLoad !== 50) {
+      if (p.queryFabricRelation(0, 1).deltaTier !== 1 || p.queryFabricRelation(2, 3).deltaTier !== -1 ||
+          p.queryFabricRelation(0, 3).sameFabric !== false || p.rejectedCount() !== 0 || p.queryFabricRelation(0, 1).combinedLoad !== 50) {
         throw new Error('[PathCompressionRollbackCorruption] VLAN rollback corrupted');
       }
 
@@ -641,11 +647,13 @@ export const TASKS_B = [
       sb.assertRelativeSpread(2, 3, -250); // {2:0, 3:-250} -> span 250
       const cp1 = sb.checkpoint();
       sb.assertRelativeSpread(1, 3, -50);  // bal3 - bal1 = -50 => bal1=100, bal3=50, bal2=300, bal0=0 -> [0..300] => span 300!
-      if (sb.querySpread(0, 2) !== 300 || sb.componentRangeSpan(3) !== 300) {
+      if (sb.querySpread(1, 3) !== -50 ||
+          sb.querySpread(0, 2) !== 300 || sb.componentRangeSpan(3) !== 300) {
         throw new Error('[ComponentAggregateOrConflictRollbackBug] Merged span expected 300, got ' + sb.componentRangeSpan(3));
       }
       sb.rollback(cp1);
-      if (sb.componentRangeSpan(0) !== 100 || sb.componentRangeSpan(2) !== 250 || sb.querySpread(0, 3) !== null) {
+      if (sb.querySpread(0, 1) !== 100 || sb.querySpread(2, 3) !== -250 ||
+          sb.componentRangeSpan(0) !== 100 || sb.componentRangeSpan(2) !== 250 || sb.querySpread(0, 3) !== null) {
         throw new Error('[PathCompressionRollbackCorruption] Span rollback failed');
       }
 
@@ -788,7 +796,8 @@ export const TASKS_B = [
       aud.linkCompartments(2, 3, -1); // head 40
       const cp1 = aud.checkpoint();
       aud.linkCompartments(1, 3, 3); // c3 - c1 = 3 => (c2-1) - (c0+2) = 3 => c2 - c0 = 6! head 60
-      if (aud.clearanceDiff(0, 2) !== 6 || aud.enclaveHeadcount(3) !== 60) {
+      if (aud.clearanceDiff(1, 3) !== 3 ||
+          aud.clearanceDiff(0, 2) !== 6 || aud.enclaveHeadcount(3) !== 60) {
         throw new Error('[NonRootPotentialSpliceBug] Clearance splice or headcount wrong');
       }
       const cp2 = aud.checkpoint();
@@ -797,7 +806,8 @@ export const TASKS_B = [
       }
       aud.rollback(cp2);
       aud.rollback(cp1);
-      if (aud.clearanceDiff(0, 3) !== null || aud.enclaveHeadcount(0) !== 20 || aud.violationCount() !== 0) {
+      if (aud.clearanceDiff(0, 1) !== 2 || aud.clearanceDiff(2, 3) !== -1 ||
+          aud.clearanceDiff(0, 3) !== null || aud.enclaveHeadcount(0) !== 20 || aud.violationCount() !== 0) {
         throw new Error('[PathCompressionRollbackCorruption] Clearance rollback leaked');
       }
 
