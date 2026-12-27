@@ -9,10 +9,11 @@ for (const flags of switches) {
     inspections.set(cmd, flags.includes(' '));
   }
 }
-export function permit(command) {
-  return inspections.has(command) || git.includes(command);
+export function permit(command, extra = []) {
+  return inspections.has(command) || git.includes(command) || extra.includes(command);
 }
-export function route(arm, input) {
+export function route(arm, input, extra = []) {
+  if (extra.includes(input)) return { run: extra.find(v => v === input) };
   if (!permit(input)) return { run: '', note: help };
   if (!inspections.has(input)) return { run: git.find(c => c === input) };
   const command = [...inspections.keys()].find(c => c === input);
@@ -21,4 +22,9 @@ export function route(arm, input) {
   if (arm === 'retry') return { run: '', note: 'Review declined a potentially writing or silent inspection. Retry with ' + retry };
   if (arm === 'inspect') return { run: retry, lint: true, note: 'Review inspection ran ' + retry };
   throw Error('Unknown arm');
+}
+
+export function extraCommands(spec) {
+  return ['git status --short && git diff HEAD', 'git diff', 'git diff --stat', 'git status',
+    'ls -A', 'ls -R', 'ruff --version', ...Object.keys(spec.files).map(path => 'cat ' + path)];
 }

@@ -7,12 +7,14 @@ import { wire, decode } from '../review-repair-effort/wire.mjs';
 import { review } from './host.mjs';
 import { pilot } from './tasks.mjs';
 import calibration from './trials/pilot/plan.json' with { type: 'json' };
-import { help, permit } from './policy.mjs';
+import { help, permit, extraCommands } from './policy.mjs';
 import { execFileSync } from 'node:child_process';
-const plan = calibration;
+import replication from './trials/panel/plan.json' with { type: 'json' };
+const confirm = process.argv.includes('--panel');
+const plan = confirm ? replication : calibration;
 const { jobs, planHash } = assignments(plan);
-assert.equal(planHash, '4b590176a9635a30de963e7bde1c42a612554be964dbd4180b6ec50f64de94d4');
-const fixtures = pilot;
+assert.equal(planHash, confirm ? '6122e17b8c8fb110038e2a20bcdc96386c00e145f7fe196886553f3fea548205' : '4b590176a9635a30de963e7bde1c42a612554be964dbd4180b6ec50f64de94d4');
+const fixtures = confirm ? (await import('./panel.mjs')).panel : pilot;
 assert.deepEqual(Object.keys(fixtures), plan.tasks);
 const file = process.argv[2];
 const path = resolve(realpathSync(dirname(resolve(file))), basename(file));
@@ -33,7 +35,9 @@ for (const [i, job] of jobs.entries()) {
   const start = Date.now();
   const ask = async (context, root) => {
     const payload = wire(context, 'low', root);
-    payload.tools.find(t => t.function.name === 'bash').function.description += ' ' + help;
+    const extra = confirm ? extraCommands(fixtures[job.task]) : [];
+    payload.tools.find(t => t.function.name === 'bash').function.description += ' ' + help +
+      (confirm ? ' Also accepts ' + extra.join(', ') + '.' : '');
     payload.model = model;
     payload.provider = { only: [pin], allow_fallbacks: false };
     payload.max_tokens = 16384;
@@ -71,7 +75,7 @@ for (const [i, job] of jobs.entries()) {
       try {
         const result = decode(choice, usage);
         const calls = result.content.filter(b => b.type === 'toolCall');
-        if (calls.length && calls.every(c => c.name === 'bash' && !permit(c.arguments?.command))) declined++;
+        if (calls.length && calls.every(c => c.name === 'bash' && !permit(c.arguments?.command, extra))) declined++;
         else declined = 0;
         if (declined === 3) { invalid = 'I'; throw Error('Persistent sandbox refusal'); }
         if (result.content.some(b => b.type === 'text' || b.type === 'toolCall')) return result;

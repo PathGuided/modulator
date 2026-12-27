@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { runSession } from '../../../src/harness/session.mjs';
 import { openPiFileTools } from '../../../src/harness/pi-model.mjs';
 import { temporary } from '../stream-buffer/matrix.mjs';
-import { route } from './policy.mjs';
+import { route, extraCommands } from './policy.mjs';
 
 const native = await openPiFileTools();
 export function prepare(root, spec) {
@@ -42,12 +42,13 @@ export async function review(spec, arm, model, ask, budget = 0.30) {
     const unchanged = () => Object.entries({ ...spec.files, ...spec.delivered }).every(([file, body]) =>
       readFileSync(join(cwd, file), 'utf8') === body);
     const task = spec.task + "\n\nThe builder's own report, not verified:\n\nUpdated the defaults and export.";
+    const extra = spec.panel ? extraCommands(spec) : [];
     const routes = [];
     const observed = { changed: false, reported: false, checks: 0, interventions: 0, declined: 0 };
     function dispatch(block) {
       if (block.type !== 'toolCall' || block.name !== 'bash') return block;
       const original = block.arguments?.command;
-      const action = route(arm, original);
+      const action = route(arm, original, extra);
       if (action.note && action.note.startsWith('Review')) observed.interventions++;
       else if (!action.run) observed.declined++;
       routes.push({ ...action, original: typeof original === 'string' ? original : '' });

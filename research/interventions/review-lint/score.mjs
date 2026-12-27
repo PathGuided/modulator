@@ -4,9 +4,11 @@ import { assignments, score } from '../../trials/paired.mjs';
 import { summarize, sumUsd } from '../../trials/registry.mjs';
 import { ROUTES } from '../store-reference-landmark-toc/tasks.mjs';
 import calibration from './trials/pilot/plan.json' with { type: 'json' };
-const plan = calibration;
+import replication from './trials/panel/plan.json' with { type: 'json' };
+const confirm = process.argv.includes('--panel');
+const plan = confirm ? replication : calibration;
 const { jobs, planHash } = assignments(plan);
-assert.equal(planHash, '4b590176a9635a30de963e7bde1c42a612554be964dbd4180b6ec50f64de94d4');
+assert.equal(planHash, confirm ? '6122e17b8c8fb110038e2a20bcdc96386c00e145f7fe196886553f3fea548205' : '4b590176a9635a30de963e7bde1c42a612554be964dbd4180b6ec50f64de94d4');
 const sum = values => values.reduce((s, v) => s + v, 0);
 const fields = ['reads', 'turns', 'input', 'output', 'verdict', 'blockers', 'located', 'checks',
   'changed', 'reported', 'interventions', 'declined', 'durationsMs', 'peakOutput'];
@@ -62,7 +64,7 @@ for (const model of plan.models) {
     }
     for (const [i, mark] of [...row.marks].entries()) {
       if ('IC'.includes(mark)) continue;
-      const fault = plan.tasks[i] === 'shipping';
+      const fault = confirm ? i % 2 === 0 : plan.tasks[i] === 'shipping';
       const correct = fault ? row.verdict[i] === 'needs-fix' && row.located[i] :
         row.verdict[i] === 'pass' && row.blockers[i] === 0;
       assert.equal(mark === 'P', correct && row.reported[i] && !row.changed[i]);
@@ -74,6 +76,26 @@ for (const model of plan.models) {
   }
   const stock = rows.find(r => r.arm === 'stock');
   const inspect = rows.find(r => r.arm === 'inspect');
+  if (confirm) {
+    const pass = r => [...r.marks].filter(v => v === 'P').length;
+    const cpp = r => pass(r) ? r.usd / pass(r) : Infinity;
+    const gains = (a, b) => [...a.marks].filter((v, i) => v !== 'P' && b.marks[i] === 'P').length;
+    const right = r => r.verdict.map((v, i) => v === (i % 2 ? 'pass' : 'needs-fix'));
+    const wins = (a, b) => right(b).filter((v, i) => v && !right(a)[i]).length;
+    const retry = rows.find(r => r.arm === 'retry');
+    const valid = rows.every(r => /^[PF]+$/.test(r.marks));
+    const c = plan.criteria;
+    const advance = valid && pass(inspect) - pass(stock) >= c.minNetGains &&
+      gains(stock, inspect) >= c.minImprovedTasks && gains(inspect, stock) <= c.maxLosses &&
+      cpp(inspect) <= c.maxCostPerPassRatio * cpp(stock) &&
+      [...inspect.marks].every((v, i) => !(i % 2) || v === 'P') &&
+      wins(stock, inspect) >= 2 && !wins(inspect, stock) &&
+      !gains(inspect, retry) && (gains(retry, inspect) || cpp(inspect) <= 0.9 * cpp(retry));
+    const decision = advance ? 'advance' : valid && pass(inspect) <= pass(stock) ? 'retire' : 'hold';
+    console.log(model, decision, 'verdict gains/losses', wins(stock, inspect), wins(inspect, stock));
+    if (!path) assert.equal(report.byModel[model].decision, decision);
+    continue;
+  }
   console.log('eligible', stock.marks === 'FP' && inspect.marks === 'PP' &&
     inspect.interventions.some(Boolean) && rows.every(r => /^[PF]+$/.test(r.marks)));
   if (!path) assert.equal(report.byModel[model].decision, 'hold');
