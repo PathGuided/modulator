@@ -24,6 +24,8 @@ function workspace(t, files = {}) {
   const ws = { outer, repo: join(outer, 'repo'), home: join(outer, 'home'), bin: join(outer, 'bin'), state: join(outer, 'state') };
   for (const dir of [ws.repo, ws.home, ws.bin]) mkdirSync(dir);
   ws.config = join(ws.repo, '.modulator', 'config.json');
+  const userConfigDir = process.platform === 'win32' ? join(ws.home, 'AppData', 'Roaming') : join(ws.home, '.config');
+  ws.userConfig = join(userConfigDir, 'modulator', 'config.json');
   ws.write = (path, text) => {
     mkdirSync(dirname(join(outer, path)), { recursive: true });
     writeFileSync(join(outer, path), text);
@@ -279,7 +281,7 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(ws.config, 'utf8'))), ['schema_version', 'mode']);
 
     const { path, status, settings } = result.user_config;
-    assert.deepEqual([path, status, existsSync(path)], [join(ws.home, '.config', 'modulator', 'config.json'), 'not_written', false]);
+    assert.deepEqual([path, status, existsSync(path)], [ws.userConfig, 'not_written', false]);
     ws.write('pasted.json', JSON.stringify(settings));
     const loaded = loadUserConfig({ checkout: ws.repo, env: { MODULATOR_USER_CONFIG: join(ws.outer, 'pasted.json') } });
     assert.deepEqual([loaded.config, loaded.warnings], [{ witness_models: models }, []]);
@@ -482,21 +484,25 @@ test('init --witness keeps the selected review and second look in the one-sessio
 
 test('init --write-user-config saves the models where Pi reads them and keeps other settings', t => {
   const ws = workspace(t);
-  const path = join(ws.home, '.config', 'modulator', 'config.json');
-  const init = (...args) => ws.run(['init', '--json', '--write-user-config', ...args]).json().user_config;
+  const path = ws.userConfig;
+  const init = (...args) => {
+    const result = ws.run(['init', '--json', '--write-user-config', ...args]);
+    assert.equal(result.code, 0, result.stderr || result.stdout);
+    return result.json().user_config;
+  };
   assert.equal(init('--witness', 'acme/one', '--dry-run').status, 'preview');
-  assert.equal(existsSync(join(ws.home, '.config')), false);
+  assert.equal(existsSync(dirname(dirname(path))), false);
   assert.equal(init('--witness', 'acme/one').status, 'created');
   assert.equal(init('--witness', 'acme/one').status, 'unchanged');
 
-  const before = '{"second_look_model":"acme/look","mine":{"a":1},"witness_models":["acme/one"]}';
+  const before = '\uFEFF{\r\n  "second_look_model": "acme/look", "mode": "silent", "mine": {"a":1}, "witness_models": ["acme/one"]\r\n}\r\n';
   writeFileSync(path, before);
   assert.equal(init('--witness', 'acme/two', '--dry-run').status, 'preview');
   assert.equal(readFileSync(path, 'utf8'), before);
   const updated = init('--witness', 'acme/two,other/three', '--review-model', 'acme/review');
   assert.deepEqual([updated.status, readFileSync(updated.backup_path, 'utf8')], ['updated', before]);
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
-    second_look_model: 'acme/look', mine: { a: 1 }, witness_models: ['acme/two', 'other/three'], review_model: 'acme/review',
+    second_look_model: 'acme/look', mode: 'silent', mine: { a: 1 }, witness_models: ['acme/two', 'other/three'], review_model: 'acme/review',
   });
 });
 

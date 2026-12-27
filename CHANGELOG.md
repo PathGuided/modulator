@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The user config accepts `opinions`, `disabled_rules` and `mode` beside the model settings, and is in `%APPDATA%\modulator` on Windows. `.modulator/config.json` accepts `extra_stacks`, which adds stack packs without turning detection off.
 - Strix adapter (`src/adapters/strix/`): a launcher that adds reminders, refused calls and held finishes to Strix scans of a local folder. `modulator init`, `explain` and `rule validate` accept `strix` (`docs/adapters/strix-adapter.md`).
 - Cline adapter (`src/adapters/cline/`): a plugin for the Cline CLI with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `cline` (`docs/adapters/cline-adapter.md`).
 - Cursor adapter (`src/adapters/cursor/`): hooks for Cursor and its CLI with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `cursor` (`docs/adapters/cursor-adapter.md`).
