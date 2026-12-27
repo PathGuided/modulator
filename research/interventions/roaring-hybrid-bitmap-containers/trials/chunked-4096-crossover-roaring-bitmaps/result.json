@@ -66,23 +66,23 @@
       "elapsedMs": 546858
     }
   ],
-  "finding": "Across 90 paired builds ($0.1201 total spend), both chunked-bitmap arms more than doubled unguided direct accuracy from 8/30 (26.7%, $0.04513, 2 cutoffs) to 17/30 (56.7%, 0 cutoffs) with a sharp model-capacity split between the 29-word 1-sentence micro-cue (compressed-chunk-bitmap-advice, $0.03880) and the 185-word 4-rule invariant (lemire-roaring-chunk-containers, $0.03620, -19.8% spend vs direct): on zero-CoT tencent/hy4.1-flash, full lemire-roaring-chunk-containers beat both direct (0/10 -> 5/10, +5/-0, 95% CI [+12.3%, +87.7%]) and 1-sentence advice (1/10 -> 5/10, +4/-0) while hitting 10/10 on Gate 1 and 10/10 on Gate 2, whereas on deepseek/deepseek-v4.1-flash-1214 (1/10 -> 7/10 advice vs 4/10 roaring) and mistralai/mistral-5-nano (7/10 -> 9/10 advice vs 8/10 roaring) the 29-word 16-bit partition micro-cue unlocked the entire Roaring container architecture without triggering binary-op bitset-to-array demotion omissions.",
-  "next": "Hold across all three endpoints: on tencent/hy4.1-flash (0/10 -> 5/10, controlCost=null on 0-pass baseline) add a 1-line binary-op peer-chunk accessor note to cure private-closure other.chunks undefined throws; on deepseek/deepseek-v4.1-flash-1214 and mistralai/mistral-5-nano prefer the 29-word 16-bit partition micro-cue (16/20 = 80%) or explicitly require routing bitset-op-bitset binary results through normalizeChunk.",
+  "finding": "The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. The grader omitted intersection and union, used subset-only operands and imposed extra memory floors. All three decisions remain hold. The four-rule prompt led advice 5/10 to 1/10 on HY4.1 Flash but trailed 12/20 to 16/20 across DeepSeek and Mistral. Total spend was $0.1201.",
+  "next": "Repeat on fresh tasks using both binary operations, overlapping sets and the specified memory ceilings. Compare the four-rule prompt against the shorter advice separately per model.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Jumps from 0/10 on direct ($0.00738) and 1/10 on 1-sentence advice ($0.00636) to 5/10 (+5 valid gains, 0 losses vs direct, 95% CI [+12.3%, +87.7%]; +4 gains, 0 losses vs advice; 10/10 on Gate 1 and 10/10 on Gate 2) while cutting spend by 15.2% ($0.00626) and latency by 17.0%; held solely because 0/10 baseline leaves controlCost undefined and remaining 5 failures threw on private closure other.chunks access in binary ops.",
-      "next": "Hold pending a follow-up adding peer-instance chunk accessor guidance for closure factories on tencent/hy4.1-flash."
+      "finding": "The four-rule prompt passed 5/10 versus 0/10 direct and 1/10 with advice. All ten passed Gates 1 and 2. Five threw at Gate 3. The direct baseline has no defined cost per pass.",
+      "next": "Check binary operations on separately constructed instances and investigate the five runtime failures."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Improves over direct from 1/10 to 4/10 (+3 valid gains, 0 losses, 0.27x cost/pass, 10/10 on Gate 1 and 10/10 on Gate 2), but trails the 29-word 1-sentence compressed-chunk-bitmap-advice active control (7/10 at $0.00826) because 6/10 roaring builds returned raw makeBitsetChunk(bits, card) inside bitset-op-bitset binary operations without demoting card <= 4096 to Uint16Array.",
+      "finding": "The four-rule prompt passed 4/10 versus 1/10 direct and 7/10 with advice. All ten passed Gates 1 and 2. Six recorded the demotion or pruning fault under the four-rule prompt versus one with advice.",
       "next": "Hold lemire-roaring-chunk-containers on deepseek/deepseek-v4.1-flash-1214 in favor of testing the 29-word micro-cue plus explicit binary-op demotion."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
       "finding": "Lifts direct from 7/10 (2 cutoffs, $0.02904, 78.8s mean) to 8/10 (0 cutoffs, $0.02060 [-29.1% spend, 0.62x cost/pass], 54.7s mean [-30.6% latency]), while the 29-word compressed-chunk-bitmap-advice control reached 9/10 (0 cutoffs, $0.02417).",
-      "next": "Hold on mistralai/mistral-5-nano; both 16-bit chunk cues eliminate 32,768-token cutoffs and cut reasoning spend by 17%-29%."
+      "next": "Retest both prompts on new inputs. Neither prompted arm recorded a cutoff, and one advice build recorded the demotion or pruning fault."
     }
   }
 }

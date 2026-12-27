@@ -76,6 +76,7 @@ for (const model of plan.models) {
       u32_or_bit31_rank: 0,
       memory_crossover: 0,
       missing_demotion: 0,
+      binary_set_algebra: 0,
       timeout_or_throw: 0,
       cutoff: 0,
       invalid: 0,
@@ -87,6 +88,7 @@ for (const model of plan.models) {
       else if (row.primaryFault === 'unsigned_u32_or_bit31_rank_select_bug') counts.u32_or_bit31_rank = counts.u32_or_bit31_rank + 1;
       else if (row.primaryFault === 'hybrid_container_memory_violation') counts.memory_crossover = counts.memory_crossover + 1;
       else if (row.primaryFault === 'missing_demotion_or_empty_chunk_leak') counts.missing_demotion = counts.missing_demotion + 1;
+      else if (row.primaryFault === 'binary_set_algebra') counts.binary_set_algebra++;
       else counts.timeout_or_throw = counts.timeout_or_throw + 1;
     }
     taxonomy.push({ model, arm, ...counts, usd: Number(sumUsd(sub).toFixed(5)) });

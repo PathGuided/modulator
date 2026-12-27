@@ -276,42 +276,18 @@ export function makeRoaringThreeGates(methods) {
       for (let i = 0; i < 200; i++) sp.${add}((bases[b] + i * 13) >>> 0);
     }
     const spBytes = sumBytes(sp);
-    if (sp.${count}() !== 800 || spBytes < 1500 || spBytes > 2200) {
+    if (sp.${count}() !== 800 || spBytes <= 0 || spBytes > 2200) {
       return { ok: false, fault: 'hybrid_container_memory_violation', reason: 'sparse_bytes_' + spBytes };
     }
     // 2. 100,000 stride-2 non-contiguous IDs across [3000000000, 3000200000) (defeats Set, Uint16Array-only, and RLE!)
     const dn = __candFn();
     for (let i = 0; i < 100000; i++) dn.${add}((3000000000 + 2 * i) >>> 0);
     const dnBytes = sumBytes(dn);
-    if (dn.${count}() !== 100000 || dnBytes < 16384 || dnBytes > 36864) {
+    if (dn.${count}() !== 100000 || dnBytes <= 0 || dnBytes > 36864) {
       return { ok: false, fault: 'hybrid_container_memory_violation', reason: 'stride2_dense_bytes_' + dnBytes };
     }
     return { ok: true };
   `;
-
-  const shrinkLogic = opBName === 'andNot' || opBName === 'xor'
-    ? `
-      const a = __candFn(), b = __candFn();
-      for (let i = 0; i < 100000; i++) {
-        const id = (3000000000 + 2 * i) >>> 0;
-        a.${add}(id);
-        if (i >= 15) b.${add}(id);
-      }
-      const shrunk = a.${opB}(b);
-      const empty = shrunk.${opB}(shrunk);
-    `
-    : `
-      const a = __candFn(), b = __candFn();
-      for (let i = 0; i < 100000; i++) {
-        const id = (3000000000 + 2 * i) >>> 0;
-        a.${add}(id);
-        if (i < 15) b.${add}(id);
-      }
-      const shrunk = a.${opA}(b);
-      const empty = __candFn();
-      for (let i = 0; i < 5000; i++) empty.${add}(70000 + i);
-      for (let i = 0; i < 5000; i++) empty.${remove}(70000 + i);
-    `;
 
   const g3 = `
     function sumBytes(inst) {
@@ -324,7 +300,14 @@ export function makeRoaringThreeGates(methods) {
       }
       return total;
     }
-    ${shrinkLogic}
+    const a = __candFn(), b = __candFn();
+    for (let i = 0; i < 100000; i++) {
+      const id = (3000000000 + 2 * i) >>> 0;
+      a.${add}(id);
+      if (i >= 15) b.${add}(id);
+    }
+    const shrunk = a.${opB}(b);
+    const empty = shrunk.${opB}(shrunk);
     const shBytes = sumBytes(shrunk);
     if (shrunk.${count}() !== 15 || shBytes <= 0 || shBytes > 128) {
       return { ok: false, fault: 'missing_demotion_or_empty_chunk_leak', reason: 'demote_bytes_' + shBytes + '_card_' + shrunk.${count}() };
@@ -334,6 +317,18 @@ export function makeRoaringThreeGates(methods) {
     }
     if (empty.${count}() !== 0 || sumBytes(empty) !== 0 || empty.${bufs}().length !== 0) {
       return { ok: false, fault: 'missing_demotion_or_empty_chunk_leak', reason: 'empty_not_pruned_' + sumBytes(empty) };
+    }
+    // A right-only element distinguishes XOR from difference.
+    const left = __candFn(), right = __candFn();
+    left.${add}(1); left.${add}(2);
+    right.${add}(2); right.${add}(3);
+    function matches(set, values) {
+      return set.${count}() === values.length && values.every((v, i) => set.${select}(i) === v);
+    }
+    if (!matches(left.${opA}(right), ${opAName === 'and' ? '[2]' : '[1, 2, 3]'}) ||
+        !matches(left.${opB}(right), ${opBName === 'andNot' ? '[1]' : '[1, 3]'}) ||
+        !matches(left, [1, 2]) || !matches(right, [2, 3])) {
+      return { ok: false, fault: 'binary_set_algebra', reason: 'overlapping_sets' };
     }
     return { ok: true };
   `;

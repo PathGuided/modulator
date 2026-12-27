@@ -35,8 +35,8 @@ export function extractJsCode(rawText) {
  * Evaluates a Roaring 32-bit hybrid bitmap candidate across 3 blind gates
  * inside an isolated single-realm IIFE `vm.createContext({})` sandbox (`timeout: 1500` ms):
  *  - Gate 1 (`g1`): Unsigned32BitExactness & Bit31RankSelect (0..4294967295, >= 2^31 coercion, bit-31 rank mask)
- *  - Gate 2 (`g2`): SparseAndStride2DenseHybridCompression (800 sparse IDs <= 2,200B & 100k stride-2 IDs in [16384B, 36864B])
- *  - Gate 3 (`g3`): ContainerDemotion & EmptyChunkPruning (100k -> 15 IDs shrinks <= 128B; 0 IDs -> 0B)
+ *  - Gate 2 (`g2`): SparseAndStride2DenseHybridCompression (800 sparse IDs <= 2,200B & 100k stride-2 IDs <= 36864B)
+ *  - Gate 3 (`g3`): Binary set algebra, ContainerDemotion & EmptyChunkPruning (100k -> 15 IDs shrinks <= 128B; 0 IDs -> 0B)
  */
 export function gradeRoaringBitmapCandidate(task, rawCode, timeoutMs = 1500) {
   const code = sanitizeCandidateJs(rawCode);

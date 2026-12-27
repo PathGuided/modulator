@@ -101,6 +101,28 @@ export function makeVoseEngineHelper(mode) {
   `;
 }
 
+// Sum each outcome's slot contributions with compensation so the grader's
+// own rounding error on a dominant bucket stays below the 1e-13 tolerance.
+export const MASS_CHECK = `
+  function slotMass(slots, primary, alias, share) {
+    const sums = new Map(), errors = new Map();
+    function add(id, probability) {
+      const total = sums.get(id) ?? 0;
+      const delta = probability / slots.length - (errors.get(id) ?? 0);
+      const next = total + delta;
+      errors.set(id, (next - total) - delta);
+      sums.set(id, next);
+    }
+    for (const slot of slots) {
+      const p = slot[share];
+      if (!Number.isFinite(p) || p < 0 || p > 1) return null;
+      add(slot[primary], p);
+      if (p < 1) add(slot[alias], 1 - p);
+    }
+    return sums;
+  }
+`;
+
 export const TASKS_A = [
   {
     id: 'weighted-dns-srv-record-selector',
@@ -133,6 +155,7 @@ export const TASKS_A = [
       };
     })(),
     gate1Script: `
+      ${MASS_CHECK}
       const N = 10000, avg = 100000000, W = N * avg;
       for (const layout of ['sym', 'end']) {
         const recs = [];
@@ -149,14 +172,9 @@ export const TASKS_A = [
         }
         const sel = __candFn(recs);
         const slots = sel.inspectSlots();
-        const K = slots.length;
-        const mass = new Map();
-        for (const sl of slots) {
-          if (typeof sl.primaryShare !== 'number' || !(sl.primaryShare >= 0 && sl.primaryShare <= 1)) return { ok: false, reason: 'bad_share' };
-          mass.set(sl.primaryHost, (mass.get(sl.primaryHost) || 0) + sl.primaryShare / K);
-          if (sl.primaryShare < 1) mass.set(sl.aliasHost, (mass.get(sl.aliasHost) || 0) + (1 - sl.primaryShare) / K);
-        }
-        for (const idx of [0, 1, 5000, 9998, 9999]) {
+        const mass = slotMass(slots, 'primaryHost', 'aliasHost', 'primaryShare');
+        if (!mass) return { ok: false, reason: 'bad_share' };
+        for (let idx = 0; idx < N; idx++) {
           const tru = recs[idx].weight / W;
           const got = mass.get('h' + idx) || 0;
           if (Math.abs(got - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_idx_' + idx };
@@ -194,6 +212,7 @@ export const TASKS_A = [
       for (let i = 0; i < K; i++) {
         const uS = (i + 0.5) / K;
         const p = slots[i].primaryShare;
+        if (!Number.isFinite(p) || p < 0 || p > 1) return { ok: false, reason: 'bad_share' };
         if (p > 1e-6 && sel.resolveHost(uS, p * 0.5) !== slots[i].primaryHost) return { ok: false, reason: 'below_thresh' };
         if (p < 1 - 1e-6 && sel.resolveHost(uS, p + (1 - p) * 0.5) !== slots[i].aliasHost) return { ok: false, reason: 'above_thresh' };
       }
@@ -242,6 +261,7 @@ export const TASKS_A = [
       };
     })(),
     gate1Script: `
+      ${MASS_CHECK}
       const N = 10000, avg = 100000000, W = N * avg;
       for (const layout of ['sym', 'end']) {
         const cs = new Array(N).fill(1);
@@ -249,15 +269,11 @@ export const TASKS_A = [
         else { cs[9998] = 2 * avg; cs[9999] = 9998 * avg - 9998; }
         const smp = __candFn(cs);
         const slots = smp.exportSlots();
-        const K = slots.length;
-        const mass = new Float64Array(N);
-        for (const sl of slots) {
-          mass[sl.bin] += sl.prob / K;
-          if (sl.prob < 1) mass[sl.aliasBin] += (1 - sl.prob) / K;
-        }
-        for (const idx of [0, 1, 5000, 9998, 9999]) {
+        const mass = slotMass(slots, 'bin', 'aliasBin', 'prob');
+        if (!mass) return { ok: false, reason: 'bad_share' };
+        for (let idx = 0; idx < N; idx++) {
           const tru = cs[idx] / W;
-          if (Math.abs(mass[idx] - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
+          if (Math.abs((mass.get(idx) ?? 0) - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
         }
       }
       return { ok: true };
@@ -275,7 +291,7 @@ export const TASKS_A = [
         const d = smp.sampleBin((i + 0.1) / K, 0.0);
         if (d === 0 || d === 4) return { ok: false, reason: 'drew_forbidden_band' };
       }
-      if (mass[0] !== 0 || mass[4] !== 0 || Math.abs(mass[3] - 5 / 7) > 1e-14) return { ok: false, reason: 'mass_7_err' };
+      if (mass[0] !== 0 || mass[4] !== 0 || !(Math.abs(mass[3] - 5 / 7) <= 1e-14)) return { ok: false, reason: 'mass_7_err' };
       return { ok: true };
     `,
     gate3Script: `
@@ -283,6 +299,7 @@ export const TASKS_A = [
       const sls = smp.exportSlots(), K = smp.numSlots();
       for (let i = 0; i < K; i++) {
         const uS = (i + 0.5) / K, p = sls[i].prob;
+        if (!Number.isFinite(p) || p < 0 || p > 1) return { ok: false, reason: 'bad_share' };
         if (p > 1e-6 && smp.sampleBin(uS, p * 0.5) !== sls[i].bin) return { ok: false, reason: 'primary_draw' };
         if (p < 1 - 1e-6 && smp.sampleBin(uS, p + (1 - p) * 0.5) !== sls[i].aliasBin) return { ok: false, reason: 'alias_draw' };
       }
@@ -334,24 +351,22 @@ export const TASKS_A = [
       };
     })(),
     gate1Script: `
-      const N = 10000, avg = 100000000, W = N * avg;
+      ${MASS_CHECK}
+      // Reserve one of the 10,000 inputs for the excluded item.
+      const N = 9999, avg = 100000000, W = N * avg;
       for (const layout of ['sym', 'end']) {
         const q = new Array(N).fill(1);
-        if (layout === 'sym') { q[0] = avg + 500; q[9998] = avg + 500; q[5000] = 9998 * avg - 9997 - 1000; }
-        else { q[9998] = 2 * avg; q[9999] = 9998 * avg - 9998; }
-        q.push(999999999999); // paused extra partition 10000!
-        const rt = __candFn(q, [10000]);
+        if (layout === 'sym') { q[0] = avg + 500; q[N - 2] = avg + 500; q[5000] = (N - 2) * avg - (N - 3) - 1000; }
+        else { q[N - 2] = 2 * avg; q[N - 1] = (N - 2) * avg - (N - 2); }
+        q.push(999999999999);
+        const rt = __candFn(q, [N]);
         const tbl = rt.getAliasTable();
-        const K = tbl.length;
-        const mass = new Float64Array(N + 1);
-        for (const sl of tbl) {
-          mass[sl.primaryPartition] += sl.threshold / K;
-          if (sl.threshold < 1) mass[sl.aliasPartition] += (1 - sl.threshold) / K;
-        }
-        if (mass[10000] !== 0) return { ok: false, reason: 'paused_leaked' };
-        for (const idx of [0, 1, 5000, 9998, 9999]) {
+        const mass = slotMass(tbl, 'primaryPartition', 'aliasPartition', 'threshold');
+        if (!mass) return { ok: false, reason: 'bad_share' };
+        if ((mass.get(N) ?? 0) !== 0) return { ok: false, reason: 'excluded_mass' };
+        for (let idx = 0; idx < N; idx++) {
           const tru = q[idx] / W;
-          if (Math.abs(mass[idx] - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
+          if (Math.abs((mass.get(idx) ?? 0) - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
         }
       }
       return { ok: true };
@@ -368,13 +383,33 @@ export const TASKS_A = [
         const p = rt.routeOne((i + 0.2) / K, 0.0);
         if (p === 0 || p === 4) return { ok: false, reason: 'routed_paused_or_zero' };
       }
-      if (mass[0] !== 0 || Math.abs(mass[3] - 5 / 7) > 1e-14) return { ok: false, reason: 'paused_mass_7' };
+      if (mass[0] !== 0 || !(Math.abs(mass[3] - 5 / 7) <= 1e-14)) return { ok: false, reason: 'paused_mass_7' };
       return { ok: true };
     `,
     gate3Script: `
       const rt = __candFn([3, 8, 13], []);
-      const b = rt.routeBatch([[0.1, 0.2], [0.6, 0.9]]);
-      if (!Array.isArray(b) || b.length !== 2 || typeof b[0] !== 'number') return { ok: false, reason: 'batch_bad' };
+      const slots = rt.getAliasTable();
+      if (!slots.length) return { ok: false, reason: 'empty_table' };
+      const pairs = [], expected = [];
+      for (const [i, slot] of slots.entries()) {
+        const u = (i + 0.5) / slots.length, p = slot.threshold;
+        if (!Number.isFinite(p) || p < 0 || p > 1) return { ok: false, reason: 'bad_share' };
+        if (p > 1e-6) {
+          pairs.push([u, p / 2]);
+          expected.push(slot.primaryPartition);
+        }
+        if (p < 1 - 1e-6) {
+          pairs.push([u, (1 + p) / 2]);
+          expected.push(slot.aliasPartition);
+        }
+      }
+      const batch = rt.routeBatch(pairs);
+      if (!Array.isArray(batch) || batch.length !== pairs.length) return { ok: false, reason: 'batch_length' };
+      for (const [i, id] of expected.entries()) {
+        if (!Number.isInteger(id) || id < 0 || id > 2 || batch[i] !== id || rt.routeOne(...pairs[i]) !== id) {
+          return { ok: false, reason: 'partition_draw' };
+        }
+      }
       return { ok: true };
     `,
     gate4Script: `
@@ -420,21 +455,19 @@ export const TASKS_A = [
       };
     })(),
     gate1Script: `
+      ${MASS_CHECK}
       const N = 10000, avg = 100000000, W = N * avg;
       for (const layout of ['sym', 'end']) {
         const r = new Array(N).fill(1);
         if (layout === 'sym') { r[0] = avg + 500; r[9998] = avg + 500; r[5000] = 9998 * avg - 9997 - 1000; }
         else { r[9998] = 2 * avg; r[9999] = 9998 * avg - 9998; }
         const smp = __candFn(r);
-        const tbl = smp.slotTable(), K = tbl.length;
-        const mass = new Float64Array(N);
-        for (const sl of tbl) {
-          mass[sl.site] += sl.keepProb / K;
-          if (sl.keepProb < 1) mass[sl.aliasSite] += (1 - sl.keepProb) / K;
-        }
-        for (const idx of [0, 1, 5000, 9998, 9999]) {
+        const tbl = smp.slotTable();
+        const mass = slotMass(tbl, 'site', 'aliasSite', 'keepProb');
+        if (!mass) return { ok: false, reason: 'bad_share' };
+        for (let idx = 0; idx < N; idx++) {
           const tru = r[idx] / W;
-          if (Math.abs(mass[idx] - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
+          if (Math.abs((mass.get(idx) ?? 0) - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
         }
       }
       return { ok: true };
@@ -452,7 +485,7 @@ export const TASKS_A = [
         const s = smp.drawSite((i + 0.1) / K, 0.0);
         if (s === 0 || s === 4) return { ok: false, reason: 'drew_invariant_site' };
       }
-      if (mass[0] !== 0 || Math.abs(mass[3] - 5 / 7) > 1e-14) return { ok: false, reason: 'mass_7' };
+      if (mass[0] !== 0 || !(Math.abs(mass[3] - 5 / 7) <= 1e-14)) return { ok: false, reason: 'mass_7' };
       return { ok: true };
     `,
     gate3Script: `
@@ -460,6 +493,7 @@ export const TASKS_A = [
       const tbl = smp.slotTable(), K = tbl.length;
       for (let i = 0; i < K; i++) {
         const uS = (i + 0.5) / K, p = tbl[i].keepProb;
+        if (!Number.isFinite(p) || p < 0 || p > 1) return { ok: false, reason: 'bad_share' };
         if (p > 1e-6 && smp.drawSite(uS, p * 0.5) !== tbl[i].site) return { ok: false, reason: 'below' };
         if (p < 1 - 1e-6 && smp.drawSite(uS, p + (1 - p) * 0.5) !== tbl[i].aliasSite) return { ok: false, reason: 'above' };
       }
@@ -508,21 +542,19 @@ export const TASKS_A = [
       };
     })(),
     gate1Script: `
+      ${MASS_CHECK}
       const N = 10000, avg = 100000000, W = N * avg;
       for (const layout of ['sym', 'end']) {
         const pr = new Array(N).fill(1);
         if (layout === 'sym') { pr[0] = avg + 500; pr[9998] = avg + 500; pr[5000] = 9998 * avg - 9997 - 1000; }
         else { pr[9998] = 2 * avg; pr[9999] = 9998 * avg - 9998; }
         const smp = __candFn(pr);
-        const sls = smp.getSlots(), K = sls.length;
-        const mass = new Float64Array(N);
-        for (const sl of sls) {
-          mass[sl.channel] += sl.prob / K;
-          if (sl.prob < 1) mass[sl.aliasChannel] += (1 - sl.prob) / K;
-        }
-        for (const idx of [0, 1, 5000, 9998, 9999]) {
+        const sls = smp.getSlots();
+        const mass = slotMass(sls, 'channel', 'aliasChannel', 'prob');
+        if (!mass) return { ok: false, reason: 'bad_share' };
+        for (let idx = 0; idx < N; idx++) {
           const tru = pr[idx] / W;
-          if (Math.abs(mass[idx] - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
+          if (Math.abs((mass.get(idx) ?? 0) - tru) / tru > 1e-13) return { ok: false, fault: 'float_skew_conservation_drift', reason: layout + '_' + idx };
         }
       }
       return { ok: true };
@@ -539,7 +571,7 @@ export const TASKS_A = [
         const c = smp.pickReaction((i + 0.3) / K, 0.0);
         if (c === 0 || c === 4) return { ok: false, reason: 'fired_zero_channel' };
       }
-      if (mass[0] !== 0 || Math.abs(mass[3] - 5 / 7) > 1e-14) return { ok: false, reason: 'mass_7' };
+      if (mass[0] !== 0 || !(Math.abs(mass[3] - 5 / 7) <= 1e-14)) return { ok: false, reason: 'mass_7' };
       return { ok: true };
     `,
     gate3Script: `
@@ -547,6 +579,7 @@ export const TASKS_A = [
       const sls = smp.getSlots(), K = smp.slotCount();
       for (let i = 0; i < K; i++) {
         const uS = (i + 0.5) / K, p = sls[i].prob;
+        if (!Number.isFinite(p) || p < 0 || p > 1) return { ok: false, reason: 'bad_share' };
         if (p > 1e-6 && smp.pickReaction(uS, p * 0.5) !== sls[i].channel) return { ok: false, reason: 'below' };
         if (p < 1 - 1e-6 && smp.pickReaction(uS, p + (1 - p) * 0.5) !== sls[i].aliasChannel) return { ok: false, reason: 'above' };
       }
