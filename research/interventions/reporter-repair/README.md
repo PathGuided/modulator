@@ -19,3 +19,27 @@ In fresh Git projects, a trusted native edit changes a shared release selector. 
 A timely request should expose an omitted contract and help repair the data. It may also add turns or break correct data when the filtered check already exercised the contract. Test both regimes per model. A builder who independently verifies everything leaves little room for improvement.
 
 Only trusted fixture code runs. Builders may read project files, edit an existing data file with native tools and request exact checks from a closed list. Service code reads JSON as data using fixed paths. Grade the final service with independent tests and exact data constraints, including preserved entries. Before registration use two other calibration builds, a clean reference and at least three faulty repairs. The decision is whether to replicate on fresh workloads.
+
+## Design
+
+The [pilot](trials/pilot/plan.json) pairs independent continuations of two projects at temperature zero. Neither initial message asks for an extra check. The harness gives the builder the native release edit, the actual full-file and filtered results and the list of permitted operations. It verifies that the first paid payload matches between arms for each task and route, after normalizing private paths, seed timings and the seed context-size estimate.
+
+- In `pickup`, the wrong late cancellation window survives the early cancellation filter. Restoring the late value without damaging other entries repairs the service.
+- In `renewal`, a name filter exercises both grace periods. The omitted test covers metadata. Both grace periods and the notification lead time already meet their contracts.
+
+The [host](host.mjs) swaps only the classification call in memory. Bare `node --test` retains stock behavior. On the restricted list, the [parser](credit.mjs) credits the first consumer's explicit file even with the split reporter argument. It withholds credit for the filtered second file. A before-finish check initiated by the builder can remove that difference entirely.
+
+Only exact shell commands selected from fixed constants reach Bash. After the trusted switch, Pi can read the listed files and edit one existing JSON file. The [grader](services.mjs) checks immutable files, all parsed data including unrelated fields, reviewed completion and both clients on four independent time inputs. The only code it executes comes from the fixed service definition. The grader is blind to the arm.
+
+## Verification
+
+From the checkout root with project dependencies, Git, Bash, Node 24.9 and disposable `TMPDIR`, run these offline checks.
+
+```sh
+node research/interventions/reporter-repair/check.mjs
+node research/interventions/reporter-repair/analyze.mjs
+```
+
+Two separate mock projects scored 1/2 on stock and 2/2 with a scripted response to the prompt. The grader accepted the clean service and rejected a missed update, a changed older release, a damaged audit record and a numeric string. The tests also exercise rejected paths and shell commands. These checks establish that the mechanism and grader work. They do not count toward either provider's trial.
+
+The paid runner accepts a fresh private checkpoint path outside the checkout. Its per-call record contains billing and action counts, with no conversation or tool output. `analyze.mjs` accepts that checkpoint for an optional route, budget and scoring audit. The checked-in result alone supports offline verification of aggregate counts and decisions.
