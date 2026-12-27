@@ -1,0 +1,27 @@
+{
+  "id": "history",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Temporal locality in working sets",
+  "mechanism": "Use spare space in a stored shell preview to show a contiguous window around an undisplayed distinctive line with the highest recurrence in the last twelve successful Bash outputs.",
+  "trigger": "Successful Bash text containing a requested sed -n numeric range in the command and reaching 16384 bytes or 300 observed lines. Identical stored artifact and preview prefix in all arms.",
+  "hypothesis": "A previously observed line can identify an active portion of source about to change. Boilerplate or finished work could make novelty or position alone better.",
+  "arms": {
+    "stock": "Shipped storeAndReference with a relative artifact path.",
+    "repeat": "Center a window on a line occurring in the most previous results. Ties favor the middle.",
+    "novel": "Favor the least frequent line with the same tie break.",
+    "center": "Closest eligible line to the middle.",
+    "edge": "Farthest eligible line from the middle."
+  },
+  "primary": ["stock","repeat"],
+  "models": ["offline/deterministic"],
+  "tasks": ["build01","build02","build03","build04","build05","build06","build07","repair01","repair02","repair03","repair04","repair05"],
+  "seed": 39276,
+  "repeats": 1,
+  "settings": "No provider calls or time cap. At most 1024 additional bytes within 4096 including the original. Distinctive means at least 16 trimmed characters and an ASCII letter. Track up to 2000 distinctive rows per earlier result. Exclude already visible exact rows as candidate centers.",
+  "budgetUsd": 0,
+  "source": "Published PG17 profiled build after turn 100 and repair JSONL. Never execute commands. Frozen before any treatment rendering, after inspecting label support. The original 25-turn changed-line endpoint gave no matches. This replacement endpoint is exploratory. Two independent control requests gave 1/2 stock and four grader mutants were rejected.",
+  "outcome": "For each successful edit hunk, take its most recent earlier eligible output containing the file path in the command and the whole distinctive oldText on complete lines. Use only the first such hunk per output. P for a contiguous match of that anchor on whole lines in the preview, normalizing CRLF and one final newline. F otherwise. Record extra bytes by page. Abort on loss of stock bytes or exceeding either cap.",
+  "decision": "Advance repeat to further study with at least one extra pass in each phase and at least two net gains over each other selector across the twelve pages, no stock losses. Retire repeat on zero gains over stock or if another selector leads it by two or more. Otherwise hold.",
+  "limits": "Two related streams from one project. Edits can share history. An anchor may describe unchanged lines. The command signal is lexical only. A preview may change behavior and the original agent might have other sources. No cross-project, billing, session or repair claim."
+}

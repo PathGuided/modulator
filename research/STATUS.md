@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **261** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **262** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 114 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 112 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 20 | All current verdicts are `retire` |
+| Retired (negative results) | 21 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **414** | 60 offline · 185 decision · 138 build · 0 holdout · 31 notes |
+| **Total logged trials** | **415** | 61 offline · 185 decision · 138 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$53.15** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (114)
@@ -268,7 +268,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (20)
+## Retired / Negative Results (21)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -294,6 +294,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [edit-prefix-replay](interventions/edit-prefix-replay/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Reverting a correct consumer can mask an earlier faulty setting. |
 | [repair-case-revisions](interventions/repair-case-revisions/README.md) | offline | 3 (1/0/2) | DeepSeek V4.1: retire; Mistral 5 Nano: retire | 2026-12-27 | Prior-pass recovery displaced two later direct alerts per policy, one through the cooldown and one through the session limit. |
 | [semver-panel](interventions/semver-panel/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Preferring another location tied first distinct tests at 8/10. |
+| [shell-range-map](interventions/shell-range-map/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Recurrence added no exact anchors. |
 
 ## Proposed & Baseline Notes (14)
 
