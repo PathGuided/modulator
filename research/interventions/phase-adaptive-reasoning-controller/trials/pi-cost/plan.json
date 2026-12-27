@@ -1,0 +1,43 @@
+{
+  "id": "pi-cost",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Adaptive reasoning allocation",
+  "mechanism": "Run the two-level controller from #508 in Pi with real file tools. Only reasoning effort changes.",
+  "hypothesis": "Mistral will retain all static passes and save at least 15% per pass by lowering effort during discovery and cooldown.",
+  "trigger": "Before each build request, after tool results. Floor for discovery and verified cooldown, elevated for errors, dirty edits or two distinct non-test reads, with a two-turn hold.",
+  "arms": {
+    "static": "Low on every request.",
+    "adaptive": "Minimal on discovery and cooldown, low on synthesis and error turns. Same extension as pi-calibration."
+  },
+  "primary": [
+    "static",
+    "adaptive"
+  ],
+  "tasks": [
+    "loyalty-split-tender-partial-return",
+    "hospital-er-bed-isolation-transfer",
+    "cdn-origin-shield-stale-if-error",
+    "solar-battery-tou-net-metering",
+    "ridehail-surge-pool-detour-matcher",
+    "bgp-route-flap-damping-selector"
+  ],
+  "models": [
+    "mistralai/mistral-5-nano"
+  ],
+  "routes": {
+    "mistralai/mistral-5-nano": [
+      "openrouter-mistral-contributor",
+      "mistral/contributor",
+      "Mistral"
+    ]
+  },
+  "repeats": 1,
+  "seed": 27509,
+  "budgetUsd": 1,
+  "settings": "Pi 1.10.0, build role, no review, isolated Linux working trees. OpenRouter only the listed pin per model with fallbacks disabled. Temperature 0.2, 16384 output tokens, no session or turn limit. Stop on provider mismatch, missing charges or budget exhaustion. Reject authentication failures before scoring. Ten-second safety cutoff only on generated code during grading.",
+  "source": "b17f51b1 runtime and the other six #514 incidents outside pi-calibration. Static and adaptive passed 1/2 apiece in calibration. Only Mistral saved >=15%. The remaining incidents all passed at low in the earlier custom loop, so test cost and regression risk only. Eight native reference runs passed and 24 mutants failed before either trial.",
+  "outcome": "P for a changed patch passing both the immutable public incident and independent audit under node --test. F for a failing patch, I for invalid output and C for truncation preventing delivery. Count actual spend, model calls and total build duration.",
+  "decision": "Mistral only. Advance for replication on fresh repositories if all static passes survive, at least four tasks cost less, total cost per pass falls >=15%, time does not increase, and no invalids or cutoffs. Retire deployment if any pass is lost or savings miss 15%. Otherwise hold. No pooled estimates.",
+  "limits": "Six related repairs, one session per arm. Explicit reads and edits only. Earlier custom-loop passes are not Pi outcomes."
+}
