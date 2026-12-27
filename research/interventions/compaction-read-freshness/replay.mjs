@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compact, compactAt, estimateTokens } from '../../../src/harness/compaction.mjs';
+import { studyCompactor } from '../../trials/compactor.mjs';
+
+const { compact, compactAt, estimateTokens } = await studyCompactor('freshness');
 
 const padding = '// Previous examples and usage notes.\n'.repeat(20);
 const text = value => ({ type: 'text', text: value });
