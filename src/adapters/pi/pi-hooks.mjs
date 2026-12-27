@@ -1911,7 +1911,7 @@ export function createPiHookController({
     if (look.stop) return look.stop;
     if (look.ended) return null;
     if (!look.message) {
-      tellCheckSkipped('second look', look.skipped ?? 'it gave no answer', ctx);
+      if (!look.abstained) tellCheckSkipped('second look', look.skipped ?? 'it gave no answer', ctx);
       return null;
     }
 

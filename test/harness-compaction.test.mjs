@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { compact, isTooLong } from '../src/harness/compaction.mjs';
+import { compact, extractEvictedLedger, isTooLong } from '../src/harness/compaction.mjs';
 import { parseSession, readSession } from '../src/harness/saved-session.mjs';
 import { runSession } from '../src/harness/session.mjs';
 import { createTrustStore } from '../src/packs/index.mjs';
@@ -263,4 +263,45 @@ test('only a refusal for length counts as too long', () => {
   for (const error of [
     '429 Rate limit reached: too many tokens per minute', '401 No auth credentials found', '402 Insufficient credits', '400 Provider returned error',
   ]) assert.ok(!isTooLong(error), error);
+});
+
+test('compaction retains evicted read symbol slices and failed repair attempts without an LLM note', () => {
+  const longRead = [
+    '// leading comment that should be stripped',
+    'export function applyDiscount(amount, tier) {',
+    '  if (amount < 0) throw new RangeError("negative");',
+    '  return tier === "vip" ? amount * 0.8 : amount;',
+    '}',
+    ...Array.from({ length: 40 }, (_, i) => `// padding comment line ${i} ${'x'.repeat(20)}`),
+  ].join('\n');
+  const readCall = { type: 'toolCall', id: 'r1', name: 'read', arguments: { path: 'src/pricing.mjs' } };
+  const editCall = { type: 'toolCall', id: 'e1', name: 'edit', arguments: { path: 'src/pricing.mjs', oldText: 'amount * 0.8', newText: 'amount * 0.9' } };
+  const failBash = { type: 'toolCall', id: 'b1', name: 'bash', arguments: { command: 'node --test' } };
+  const lastBash = { type: 'toolCall', id: 'b2', name: 'bash', arguments: { command: 'echo next' } };
+
+  const messages = [
+    { role: 'user', content: TASK },
+    { role: 'assistant', content: [readCall] },
+    { role: 'toolResult', toolCallId: 'r1', toolName: 'read', content: [text(longRead)], isError: false },
+    { role: 'assistant', content: [editCall] },
+    { role: 'toolResult', toolCallId: 'e1', toolName: 'edit', content: [text('ok')], isError: false },
+    { role: 'assistant', content: [failBash] },
+    { role: 'toolResult', toolCallId: 'b1', toolName: 'bash', content: [text('AssertionError: expected 80 got 90\nFAIL pricing.test.mjs')], isError: true, details: { exitCode: 1 } },
+    { role: 'assistant', content: [lastBash] },
+    { role: 'toolResult', toolCallId: 'b2', toolName: 'bash', content: [text('z'.repeat(2000))], isError: false, details: { exitCode: 0 } },
+  ];
+
+  const ledger = extractEvictedLedger(messages.slice(1, -2));
+  assert.match(ledger, /src\/pricing\.mjs:/);
+  assert.match(ledger, /export function applyDiscount/);
+  assert.match(ledger, /if \(amount < 0\) throw new RangeError/);
+  assert.doesNotMatch(ledger, /leading comment/);
+  assert.match(ledger, /Attempt #1: edited src\/pricing\.mjs.*AssertionError: expected 80 got 90/);
+
+  const compacted = compact(messages, { window: WINDOW });
+  const record = compacted.messages[1].content.map(block => block.text).join('\n');
+  assert.match(record, /Deterministic symbol & failed-attempt ledger/);
+  assert.match(record, /export function applyDiscount/);
+  assert.match(record, /Attempt #1: edited src\/pricing\.mjs/);
+  assert.doesNotMatch(record, /padding comment line/);
 });
