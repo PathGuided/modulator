@@ -49,6 +49,12 @@ function aggregate(plan, path) {
       [action, sum(rows.map(r => count(r.actions, action)))]));
     row.tokens = [sum(rows.map(r => r.input)), sum(rows.map(r => r.output))];
     row.providerMs = sum(rows.map(r => r.ms));
+    if (plan.id !== 'calibration') {
+      row.taskUsd = rows.map(r => r.usd);
+      row.taskMs = rows.map(r => r.elapsedMs);
+      row.telemetry = rows.map(r => r.telemetry);
+      row.threeRejected = rows.map(r => count(r.actions, 'invalid') >= 3);
+    }
   }
   report.totalUsd = sumUsd(report.scores);
   return report;
@@ -61,13 +67,25 @@ function check(plan, report) {
     assert(r.providerMs <= r.elapsedMs);
     assert(r.turns.every(n => Number.isSafeInteger(n) && n > 0));
     assert.equal(r.actions.rerun, sum(r.reruns));
+    if (plan.id !== 'calibration') {
+      assert([r.telemetry, r.taskUsd, r.taskMs].every(xs => xs.length === plan.tasks.length));
+      assert(Math.abs(sum(r.taskUsd) - r.usd) < 1e-10);
+      assert.equal(sum(r.taskMs), r.elapsedMs);
+      const invalid = r.telemetry.map(t => sum(Object.values(t.rejected)));
+      assert.equal(sum(invalid), r.actions.invalid);
+      assert.deepEqual(invalid.map(n => n >= 3), r.threeRejected);
+      for (const [i, t] of r.telemetry.entries()) {
+        assert(t.invalidBatches <= r.turns[i] && t.triple * 3 <= invalid[i]);
+        assert(t.ignored >= 0 && t.ignored <= r.actions.report + r.actions.source);
+      }
+    }
     for (const [i, reason] of r.reasons.entries()) {
       assert.equal(reason === '183 tests passed', r.marks[i] === 'P');
       assert.equal(reason === 'protocol', /[IC]/.test(r.marks[i]));
     }
     console.log(r.model, r.arm, r.marks, sum(r.turns), sum(r.reruns), r.elapsedMs, r.usd);
   }
-  if (plan.id === 'calibration') {
+  if (['calibration', 'native-read'].includes(plan.id)) {
     for (const model of plan.models) {
       const rows = report.scores.filter(r => r.model === model);
       const passes = arm => count([...rows.find(r => r.arm === arm).marks], 'P');
@@ -79,7 +97,7 @@ function check(plan, report) {
 }
 
 const [, , phase, path] = process.argv;
-for (const id of phase ? [phase] : ['calibration']) {
+for (const id of phase ? [phase] : ['calibration', 'native-read']) {
   const plan = load(id, 'plan');
   const report = path ? aggregate(plan, path) : load(id, 'result');
   if (path) console.log(JSON.stringify(report));

@@ -1,0 +1,33 @@
+{
+  "id": "native-read",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Event-triggered recording and information retrieval",
+  "mechanism": "On truncation of failed Go JSON output keep bounded earlier source records for failing tests and show one observed test and diagnostic in the ordinary preview allowance.",
+  "hypothesis": "The preview may shorten the search for a useful first edit. It can also draw attention away from a second cause.",
+  "trigger": "A Go builder receives a stored truncated report from the first failed package check.",
+  "arms": {
+    "stock": "Ordinary 32 Ki characters per end and indexed 4096-byte preview.",
+    "inline": "Same ends plus bounded earlier failure records and one diagnostic inside the preview allowance."
+  },
+  "primary": [
+    "stock",
+    "inline"
+  ],
+  "tasks": [
+    "dev-go-01",
+    "dev-go-02"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 511821,
+  "settings": "OpenRouter only, DeepSeek pareto-inference/fp8 (Pareto Inference) and Mistral mistral/contributor (Mistral), no fallback. Low reasoning, temperature 0, native function calls, 8192 output tokens per request, one active session, no builder turn or time cap. Stop on authentication, billing, pin, reserve or infrastructure failure. Candidate execution only in offline WASI interpreter, guest kill after 10 seconds, 64 MiB linear memory, 256 KiB output. Installed Pi read normalization and execution with a closed file list and advertised path. Number the returned lines for submission. Original search and rerun, report alias retained. Send tool results by batch. Stop on three consecutive completely rejected inspection turns instead of three rejected sibling calls.",
+  "budgetUsd": 0.6,
+  "source": "Recalibrate on the same two development histories after detecting that the prior read schema and alias conflicted with the rendered index. Do not pool across calibrations. The clean reference passed all 183 tests and all 14 negative controls failed before this plan. The other six histories remain excluded. Postpone stored-only until a route qualifies.",
+  "outcome": "P if the first submitted production patch passes all 183 original top-level tests in isolation. F for rejected edits, compilation failure or test failure, including guest resource limits. I for no submission, malformed submit, submitting alongside other calls or three consecutive wholly invalid inspection turns. C for output cutoff. Report actual reruns, turns, provider charge and elapsed builder time through submission, excluding grading. Record rejection categories, ignored start or count fields, counts of fully invalid batches and batches with at least three rejected requests. Never retain raw arguments.",
+  "decision": "Hold both on calibration. Independently proceed only if stock passes exactly one of two tasks, inline passes at least one and no avoidable infrastructure or token cutoff occurs. If a route misses calibration, inspect the failure before further paid work.",
+  "limits": "Two selected histories, restricted source access and single submission with no post-edit feedback. The original failing suite can be rerun filtered to failing top-level tests. WASI differs from the native platform. Measure the specific handoff, not a complete Pi session or natural trigger incidence. Reused calibration tasks and multiple interface changes prevent causal comparison against prior calibration. Reruns target the original top-level failures, including names not visible in the preview."
+}
