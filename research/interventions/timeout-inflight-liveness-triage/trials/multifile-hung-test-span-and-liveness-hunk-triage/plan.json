@@ -1,0 +1,50 @@
+{
+  "id": "multifile-hung-test-span-and-liveness-hunk-triage",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Program Liveness Verification & Flight-Recorder Span Attribution (Leslie Lamport, 1977, IEEE Trans. Software Engineering SE-3(2):125-143)",
+  "source": "Lamport (1977) 'Proving the Correctness of Multiprocess Programs' (safety vs. liveness progress variants); Last-Open-Span partial-stdout attribution; src/adapters/pi/pi-hooks.mjs lines 80 and 1343-1344 + src/detectors/universal-build.mjs",
+  "mechanism": "$0-LLM deterministic host transform triggered on RE_COMMAND_TIMED_OUT (pi-hooks.mjs:80): (1) diffs ordered subtests declared in the executed test suite against completed 'ok N - ...' spans flushed to partial stdout before SIGKILL to identify [HUNG IN-FLIGHT TEST] or [HUNG EVENT-LOOP HANDLE], and (2) intersects the hung test's symbol-aware transitive ESM import cone with git diff HEAD hunks containing loop variants (while/for/do), unsettled new Promise constructions, or setInterval/setTimeout handles.",
+  "hypothesis": "On 14-file ESM repository builds with a 4-file uncommitted working diff where node test/run-all.mjs hits RE_COMMAND_TIMED_OUT (1.5s), $0-LLM in-flight test span attribution intersected with symbol-aware import-cone liveness diff hunks will improve multi-turn liveness-repair pass rate and cut blind exploration turns relative to stock timeout tail output and a matched anti-rerun prose warning.",
+  "trigger": "Deterministic tool_result hook on shell test commands when timedOut === true / RE_COMMAND_TIMED_OUT matches rawText in src/adapters/pi/pi-hooks.mjs (lines 80, 1343-1344).",
+  "outcome": "Binary pass ('P') on the 14-file workspace requiring both test/run-all.mjs and the blind multi-case integration oracle to complete and exit cleanly within 1.5s inside 5 builder turns ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['stock-timeout-tail', 'inflight-span-liveness-hunk-triage'], audited alongside active control 'timeout-anti-rerun-prose'.",
+  "limits": "Requires test runners to flush completed subtest progress before SIGKILL (or falls back to full test-command import cone when stdout is completely buffered) and prioritizes modified git diff HEAD hunks over pre-existing untouched legacy hangs or dynamic string-eval imports.",
+  "primary": [
+    "stock-timeout-tail",
+    "inflight-span-liveness-hunk-triage"
+  ],
+  "arms": {
+    "stock-timeout-tail": "Exact stock timeout tool output from src/adapters/pi/pi-hooks.mjs:80: partial stdout flushed before SIGKILL followed by 'Command timed out after 1.5 seconds'.",
+    "timeout-anti-rerun-prose": "Matched active prose control: appends a generic [Modulator: command_timed_out] reminder warning not to re-run tests without editing and advising inspection of loops, Promises, and timers.",
+    "inflight-span-liveness-hunk-triage": "$0-LLM deterministic host transform triggered on RE_COMMAND_TIMED_OUT: diffs declared subtests against completed partial-stdout spans to name the exact hung in-flight subtest (or open-handle exit block) and intersects its symbol-aware transitive ESM import cone with working-tree diff hunks containing while/for/do, new Promise, or setInterval/setTimeout."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bi2-01-cron-field-step-zero-or-wrap-hang",
+    "bi2-02-uri-template-unclosed-brace-scanner-hang",
+    "bi2-03-dependency-dag-diamond-indegree-hang",
+    "bi2-04-sliding-window-rate-limiter-evict-hang",
+    "bi2-05-connection-lease-pool-zero-waiter-hang",
+    "bi2-06-multipart-stream-assembler-early-abort-hang",
+    "bi2-07-singleflight-dedup-cache-sync-throw-hang",
+    "bi2-08-circuit-breaker-halfopen-probe-timer-hang",
+    "bi2-09-distributed-lock-lease-renewer-hang",
+    "bi2-10-pubsub-ack-redelivery-sweeper-hang"
+  ],
+  "repeats": 1,
+  "seed": 2026122702,
+  "budgetUsd": 0.3,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), reasoning effortOverride='low' across all 3 models, temperature=0.2, maxTokens=32768, maxBuilderTurns=5, maxReadsPerTurn=2, testTimeoutMs=1500, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}

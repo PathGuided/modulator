@@ -94,3 +94,52 @@ node research/interventions/zeller-green-checkpoint-delta/analyze.mjs
 node research/trials/registry.mjs
 node --test research/trials/*.test.mjs
 ```
+
+## Can Pi produce the checkpoint assumed by the decision study?
+
+The [earlier design](trials/multifile-green-tree-transition-hunk-isolation/plan.json)
+supplied a passing snapshot. The full suite was still red. In Pi the universal
+pack instead calls `tests_regressed_twice` in `src/detectors/universal-build.mjs`
+and holds an unresolved check at finish. That detector tracks named cases
+even in a failing command. The separate tracker in `src/hygiene-checkpoint.mjs`
+has one last successful tree for the entire session. Its tree is not an
+input to this detector.
+
+Before using the earlier cost and accuracy results to change the first
+warning, compare silence on first failure with the proposed one-cycle
+tracker, alone and gated by the per-command detector. A third alternative
+pairs the detector with a snapshot taken for each named passing case,
+including partial passes. Pi could collect it in `src/adapters/pi/pi-hooks.mjs`
+from the command, case lines and Git tree at verification. Neither the test
+runner nor the candidate gets expected paths or an oracle.
+
+Keep real edits, Node checks and Git histories fixed. A correct first
+transition could spare a repair turn. Running an unrelated check after
+breaking the target can silently move a global checkpoint past the break.
+Check the original multi-module grader on all references and three mutants
+per domain. Then test whether the right transition reaches the first
+failure, independent of whether a builder could repair it.
+
+### First-failure result
+
+**Reject the global checkpoint** for both the Mistral hunk and Hy stat
+proposals. [Ten histories](trials/first-failure/result.json) on eight of the
+earlier repositories gave two correct selections or abstentions for the
+one-cycle tracker versus four for silence. It recovered both direct cases,
+missed both partial passes, warned on four unrelated or new failures and
+twice chose a tree that already contained the breaking edit. Requiring
+the one-cycle Pi detector stopped the four false alerts but kept both
+wrong trees. DeepSeek stays unchanged.
+
+A snapshot per command and passing case reached 10/10 for tracked changes.
+That only establishes which base to use. A separate
+[post-hoc reproduction](trials/first-failure/untracked.mjs) added a new
+settings file that broke the same test. Both proposed working-tree diffs
+were empty even with the correct base. Comparing two captured trees showed
+the file. Retaining more trees also has storage, privacy and latency costs
+that this replay does not measure. No new model calls or default changes.
+
+Run `node trials/first-failure/check.mjs`, `node trials/first-failure/analyze.mjs`
+and `node trials/first-failure/untracked.mjs` from this directory. The first
+checks the two calibration histories. The second prints the scorecard and
+the misses by history. The last checks the untracked-file boundary.
