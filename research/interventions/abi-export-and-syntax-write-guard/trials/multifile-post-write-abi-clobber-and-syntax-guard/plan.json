@@ -1,0 +1,50 @@
+{
+  "id": "multifile-post-write-abi-clobber-and-syntax-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Compiler Error Recovery & Module ABI Link Soundness (Alfred V. Aho & Thomas G. Peterson 1972 Minimum-Distance Syntax Error Localization; Shared-Library ABI Symbol-Table Monotonicity)",
+  "source": "Alfred V. Aho & Thomas G. Peterson (1972), 'A Minimum Distance Error-Correcting Parser for Context-Free Languages', SIAM Journal on Computing 1(4):305-312; Shared-Library ABI Symbol Monotonicity (abidiff); PathGuided Modulator src/partial-write.mjs (lines 88-184) & src/engine.mjs (lines 491-502)",
+  "mechanism": "A $0-LLM in-process (<2ms, zero subprocess) post-write and post-edit guard (evaluateWriteGuard in guard.mjs) extending src/partial-write.mjs and src/engine.mjs toolResult() (lines 491-502): (1) parses the saved .mjs/.js module in-process via line-preserving V8 vm.Script to report exact 1-based line + 7-line context on any mid-file or EOF SyntaxError; (2) diffs the module's baseline exported symbol table against the updated file and intersects removed exports with live static ESM imports across sibling workspace modules, emitting 0 bytes when clean and exact '<importer>:<line>' link-breakage diagnostics when an actively imported export is dropped.",
+  "hypothesis": "During multi-file ESM refactoring and migration tasks across 12-file repositories, stock src/partial-write.mjs (which checks only write_file EOF truncation) stays silent when an edit_file or write_file rewrite drops an existing export still imported by untouched sibling jobs/CLIs/exporters (passing local unit tests while breaking workspace ESM static linking) or introduces a mid-file SyntaxError. A deterministic zero-when-clean ABI + syntax guard rescues downstream link soundness and outperforms both stock EOF recovery and a static post-write prose reminder.",
+  "trigger": "Post-tool hook inside src/engine.mjs toolResult() (lines 491-502) immediately after any non-error write or edit tool call targeting a repository source file.",
+  "tasks": [
+    "stripe-webhook-idempotency-router",
+    "oauth-pkce-token-exchange",
+    "saas-proration-credit-ledger",
+    "graphql-persisted-query-cache",
+    "kubernetes-pod-pdb-evictor",
+    "finra-wash-sale-lot-matcher",
+    "webrtc-simulcast-bitrate-allocator",
+    "postgres-logical-slot-lag-fencer",
+    "ecommerce-return-restock-fee-engine",
+    "iot-lorawan-adaptive-datarate"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612275,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider attribution (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference' effort='low'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral' effort='low'; tencent/hy4.1-flash -> tencent/fp8 'Tencent' effort='low'). Multi-turn batched tool-calling loop (maxTurns=8, up to 6 actions/turn, temperature=0.2, maxTokens=16384) over 12-file Node.js ES Module (.mjs) repositories.",
+  "arms": {
+    "stock-eof-partial-write": "Production baseline: faithful replication of src/partial-write.mjs checkAbruptSourceEnd + src/engine.mjs (fires only on write_file EOF truncation 'Unexpected end of input'; silent on dropped exports and mid-file edit_file syntax errors).",
+    "prose-preserve-exports-reminder": "Active prose control: stock EOF truncation recovery plus a static post-write/edit reminder instructing the agent to verify ESM syntax and preserve exported symbols still imported by sibling workspace modules.",
+    "abi-symbol-and-syntax-guard": "$0-LLM zero-when-clean in-process ABI & syntax guard (<2ms): emits 0 extra bytes when valid and link-sound; reports exact line + 7-line excerpt on any mid-file/EOF SyntaxError; reports exact removed export header and '<importer>:<line>' call sites whenever an export still statically imported by sibling workspace files is dropped."
+  },
+  "primary": [
+    "stock-eof-partial-write",
+    "abi-symbol-and-syntax-guard"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary 12-file ESM workspace pass mark P/F/I/C executed via real Node.js ESM static module linking (process.execPath, isolated empty env, timeout=2000ms) requiring both public unit tests and full cross-module job/CLI/exporter ESM linking + behavioral assertions to pass (audited offline against 30/30 failing multi-file mutant patches), plus total USD spend and wall-clock latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-eof-partial-write (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against prose-preserve-exports-reminder; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates static relative ESM import/export bindings across 12-file Node.js .mjs workspaces; dynamic import(expr) computed paths or CommonJS dynamic property exports require runtime symbol probing."
+}

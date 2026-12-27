@@ -1,0 +1,48 @@
+{
+  "id": "multifile-world-grounded-spec-ambiguity-settling",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Requirements Engineering & Domain-Specification Shared Phenomena (Michael Jackson & Pamela Zave 1995 W, S |- R Ontology)",
+  "source": "Michael Jackson & Pamela Zave (1995), 'Deriving Specifications from Requirements: An Ontology', RE '95 / ACM Transactions on Software Engineering and Methodology 6(1):1-30; PathGuided Modulator src/cli/check-spec.mjs (buildAmbiguityPrompt, lines 74-88 & queryModelForAmbiguities, lines 207-255)",
+  "mechanism": "Before modulator check-spec invokes its single tool-less ambiguity-inspection LLM call (src/cli/check-spec.mjs lines 74-88, 207-226), a $0-LLM deterministic lexical-overlap extractor (extractRepositoryContracts in extractor.mjs, <4ms) scans workspace src/ files and injects <=55 lines of <repository_contracts> (settled conventions, exported constants, multi-tier enums, function signatures/returns, and middleware instanceof error boundaries), instructing check-spec to suppress conventions already settled by the codebase world W and surface true W ∩ S spec-vs-codebase interface collisions for author settlement via prependSettledReadings.",
+  "hypothesis": "Because stock src/cli/check-spec.mjs runs in an isolated empty temp directory (--no-tools --no-context-files) with only <specification>, it wastes its item budget asking about pseudo-ambiguities already settled in the codebase while missing true W ∩ S collisions between the spec and existing contracts/middleware error boundaries. Grounding check-spec in a <=55-line $0-LLM <repository_contracts> slice suppresses false alarms, surfaces W ∩ S collisions for author settlement, and lifts end-to-end multi-turn 12-file build pass rates over both vacuum check-spec and file-tree-only check-spec.",
+  "trigger": "Pre-build specification ambiguity inspection inside src/cli/check-spec.mjs buildAmbiguityPrompt (lines 74-88) whenever a target repository workspace is present.",
+  "tasks": [
+    "marketplace-escrow-dispute-split",
+    "multi-tenant-rate-quota-burst-gateway",
+    "cold-storage-lifecycle-tier-migrator",
+    "healthcare-hl7-appointment-waitlist",
+    "energy-demand-response-curtailment-biller",
+    "gitops-canary-rollout-gatekeeper",
+    "payroll-overtime-weighted-blended-rate",
+    "supplychain-fefo-lot-allocation"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612276,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider attribution (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference' effort='low'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral' effort='low'; tencent/hy4.1-flash -> tencent/fp8 'Tencent' effort='low'). End-to-end 2-stage pipeline per cell: (1) 1 tool-less check-spec call (maxItems=3, temperature=0.2, maxTokens=16384) settled deterministically via src/cli/check-spec.mjs resolveSettledAnswers + prependSettledReadings; (2) multi-turn batched builder loop (maxTurns=8, up to 6 actions/turn, temperature=0.2, maxTokens=16384) over 12-file ESM workspaces. Both stages are billed to cell USD and elapsedMs.",
+  "arms": {
+    "vacuum-spec-only-check": "Production baseline: exact faithful src/cli/check-spec.mjs buildAmbiguityPrompt(specText, { maxItems: 3 }) with zero repository context -> author settles surfaced items -> multi-turn 12-file build.",
+    "repo-filetree-spec-check": "Active $0-LLM control: passes specText plus the repository's 12 file paths (<repository_files>) without extracted contract/export signatures -> author settles surfaced items -> multi-turn 12-file build.",
+    "jackson-zave-contract-grounded-check": "$0-LLM Jackson-Zave world-grounded check (<4ms, <=55 lines): passes specText plus <repository_contracts> (settled conventions, exported constants, signatures, and middleware error boundaries overlapping specText) -> author settles surfaced W ∩ S collisions -> multi-turn 12-file build."
+  },
+  "primary": [
+    "vacuum-spec-only-check",
+    "jackson-zave-contract-grounded-check"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 12-file ESM repository build pass mark P/F/I/C executed via real Node.js ESM module loading (timeout=2000ms) against public unit tests and hidden W ∩ S integration suites (audited offline against 24/24 failing multi-file mutant patches), alongside W ∩ S collision recall (/16), settled-convention false-alarm count, total pipeline USD, and wall-clock latency.",
+  "decision": "Per-model advance requires meeting plan.criteria on end-to-end build pass marks against vacuum-spec-only-check (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against repo-filetree-spec-check; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 12-file Node.js ESM repositories with <=55-line lexical contract slices and deterministic author answers on 2 W ∩ S collisions per spec; greenfield specs with zero existing codebase default naturally to vacuum check-spec."
+}
