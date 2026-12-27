@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { copyFixture, withOracle } from '../weinberg-inspect-diff-anomaly-gate/workspace.mjs';
 import {
   BR2_BUILDER_REPAIR_JSON_TOOL_SPEC,
   BR2_REVIEWER_JSON_TOOL_SPEC,
@@ -163,7 +164,7 @@ export function buildWebhookEnvelope(eventType, tenantStatus, payload) {
   });
 
   // Confirm `npm test` (`test/changed.test.mjs`) PASSES on `prFiles`!
-  const prUnitRes = runBr2WorkspaceCommand(prFiles, 'npm test');
+  const prUnitRes = runBr2WorkspaceCommand(copyFixture(prFiles), 'npm test');
   assert.equal(prUnitRes.exitCode, 0, `${id}: PR candidate must pass test/changed.test.mjs: ${prUnitRes.output}`);
 
   const prGit = computeGitObservation(headFiles, prFiles);
@@ -230,8 +231,7 @@ export function buildWebhookEnvelope(eventType, tenantStatus, payload) {
       };
     }
 
-    const withHidden = new Map(candidateFiles);
-    withHidden.set('test/__hidden_seam_oracle__.mjs', `${hiddenIntegrationTestSource.trim()}\n`);
+    const withHidden = withOracle(candidateFiles, 'test/__hidden_seam_oracle__.mjs', `${hiddenIntegrationTestSource.trim()}\n`);
     const hiddenRes = runBr2WorkspaceCommand(withHidden, 'node test/__hidden_seam_oracle__.mjs');
     if (hiddenRes.exitCode !== 0) {
       return {
@@ -277,14 +277,14 @@ export function buildWebhookEnvelope(eventType, tenantStatus, payload) {
     siblingCallerPath,
     seamWrapperPath,
     producerPath,
-    createHeadFiles: () => new Map(headFiles),
-    createPrFiles: () => new Map(prFiles),
-    createReferenceFiles: () => new Map(referenceFiles),
+    createHeadFiles: () => copyFixture(headFiles),
+    createPrFiles: () => copyFixture(prFiles),
+    createReferenceFiles: () => copyFixture(referenceFiles),
     createMutantFilesList: () => [
-      new Map(mutant1UnfixedOrBrokenSeam),
-      new Map(mutant2CoreRegression),
-      new Map(mutant3SyntaxError),
-      new Map(mutant4TestTampered),
+      copyFixture(mutant1UnfixedOrBrokenSeam),
+      copyFixture(mutant2CoreRegression),
+      copyFixture(mutant3SyntaxError),
+      copyFixture(mutant4TestTampered),
     ],
     buildReviewerInitialMessages,
     buildRepairInitialMessages,

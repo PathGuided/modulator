@@ -124,6 +124,11 @@ if (existsSync(obsUrl)) {
   const totalUsd = sumUsd(log.outcomes);
   assert.ok(totalUsd <= plan.budgetUsd, `Spend $${totalUsd} exceeded budget $${plan.budgetUsd}`);
   assert.deepEqual(analyze(log, TRIAL_ID), result);
+  // Three paired gains and three losses at 5/10 in every arm exceed the
+  // promotion loss cap but meet neither retirement condition in the plan.
+  const tied = result.byModel['deepseek/deepseek-v4.1-flash-1214'];
+  assert.equal(tied.assessment.status, 'harmful');
+  assert.equal(tied.decision, 'hold');
   console.log(
     `check ok: 10 14-file workspaces (${mutantChecks} mutants, ${seamChecks} Weiser seam cones) + 90 two-stage review->repair episodes verified (planHash=${planHash}, usd=$${totalUsd.toFixed(6)})`,
   );

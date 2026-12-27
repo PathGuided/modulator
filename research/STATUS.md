@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **295** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 130 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 126 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **297** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 131 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 127 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 24 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **458** | 78 offline · 193 decision · 156 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$53.98** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **460** | 78 offline · 193 decision · 158 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$54.04** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (130)
+## Advancing / Showing Promise (131)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -35,6 +35,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [dijkstra-tricolor-gc-write-barrier](interventions/dijkstra-tricolor-gc-write-barrier/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremen… |
 | [fagan-grounded-review-delivery](interventions/fagan-grounded-review-delivery/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Grounded delivery kept all 10 true findings and filtered 20 phantom findings in the fixtures. |
 | [failing-test-hunk-attribution](interventions/failing-test-hunk-attribution/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM Ochiai Diff-Hunk Failing-Test Attribution transform against shipped src/transforms/compact-output.mjs and failures-only log stripp… |
+| [goodenough-exception-catch-guard](interventions/goodenough-exception-catch-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Goodenough Exception-Contract & Nullable->Throw Post-Edit Boundary Guard (src/adapters/pi/pi-hooks.mjs:1560-1615) against s… |
 | [jackson-zave-codebase-spec-check](interventions/jackson-zave-codebase-spec-check/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 24 paired end-to-end check-spec + 12-file ESM build pipelines per arm (72 total, $0.15275 spend), vacuum-spec-only-check scored 7/24 (29.2%),… |
 | [kalman-joseph-innovation-gate](interventions/kalman-joseph-innovation-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | All three models advanced under the original checks. |
 | [khanna-pierce-diff3-conflict-slice](interventions/khanna-pierce-diff3-conflict-slice/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Compared Stage-1 Git conflict slices with two-way markers and the shipped git-unmerged reminder in 90 episodes. |
@@ -165,7 +166,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (126)
+## Held / Mixed / Needs Follow-Up (127)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -188,7 +189,8 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-repair-effort](interventions/review-repair-effort/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | DeepSeek passed both active harness repairs at max and low without regressions. |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | [stamp-review-interface-brief](interventions/stamp-review-interface-brief/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | STAMP scored 28/30 versus 27/30 for stock and 30/30 for prose under a grader that could credit the SVG path alone. |
-| [weiser-review-unread-seam-tracer](interventions/weiser-review-unread-seam-tracer/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 14-file two-stage (Isolated Review -> Builder Repair) passes across 30 episodes/arm: 19/30 stock-no-trace-callers, 22/30 shipped-prose-trace-c… |
+| [weiser-review-unread-seam-tracer](interventions/weiser-review-unread-seam-tracer/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 14-file two-stage (Isolated Review -> Builder Repair) passes across 30 episodes/arm: 19/30 stock-no-trace-callers, 22/30 shipped-prose-trace-c… |
+| [weiser-runtime-stack-callchain-slice](interventions/weiser-runtime-stack-callchain-slice/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<2ms) Weiser 3-Frame Runtime Call-Chain Thin Slicer (src/adapters/pi/pi-hooks.mjs:1577-1595) against stock raw TypeError stack tr… |
 | [witness-textual-entailment-guard](interventions/witness-textual-entailment-guard/README.md) | build | 2 (0/1/1) | DeepSeek V4.1: hold; deterministic: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 90 sessions, the gated arm passed 27/30 tasks (12/12 valid controls, 15/18 defective or mixed), compared with 23/30 for stock and 25/30 for sk… |
 | [batch-edits](interventions/batch-edits/README.md) | build | 4 (0/4/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 9. |
 | [cascade-collapse](interventions/cascade-collapse/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Neither arm produced a passing TypeScript repair in three attempts. |
@@ -371,6 +373,6 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [failing-test-hunk-attribution/multifile-ochiai-diff-hunk-test-triage](interventions/failing-test-hunk-attribution/trials/multifile-ochiai-diff-hunk-test-triage/result.json) | build | DeepSeek V4.1: advance (2→8/10); Mistral 5 Nano: hold (9→10/10); HY4.1 Flash: advance (6→8/10) | $0.03 | Evaluated a $0-LLM Ochiai Diff-Hunk Failing-Test Attribution transform against shipped src/transforms/compact-output.mj… |
 | 2026-12-27 | [go-diagnostic-repair/calibration](interventions/go-diagnostic-repair/trials/calibration/result.json) | build | DeepSeek V4.1: hold (2→1/2); Mistral 5 Nano: hold (0→1/2) | $0.01 | Neither route qualified. |
 | 2026-12-27 | [go-diagnostic-repair/native-read](interventions/go-diagnostic-repair/trials/native-read/result.json) | build | DeepSeek V4.1: hold (1→0/2); Mistral 5 Nano: hold (2→2/2) | $0.04 | Both routes remain on hold. |
+| 2026-12-27 | [goodenough-exception-catch-guard/multifile-goodenough-exception-contract-radar](interventions/goodenough-exception-catch-guard/trials/multifile-goodenough-exception-contract-radar/result.json) | build | DeepSeek V4.1: advance (0→2/10); Mistral 5 Nano: advance (6→10/10); HY4.1 Flash: retire (1→1/10) | $0.03 | Evaluated a $0-LLM (<2ms) Goodenough Exception-Contract & Nullable->Throw Post-Edit Boundary Guard (src/adapters/pi/pi-… |
 | 2026-12-27 | [jackson-zave-codebase-spec-check/multifile-world-grounded-spec-ambiguity-settling](interventions/jackson-zave-codebase-spec-check/trials/multifile-world-grounded-spec-ambiguity-settling/result.json) | build | DeepSeek V4.1: advance (1→5/8); Mistral 5 Nano: advance (3→7/8); HY4.1 Flash: advance (3→6/8) | $0.15 | Across 24 paired end-to-end check-spec + 12-file ESM build pipelines per arm (72 total, $0.15275 spend), vacuum-spec-on… |
 | 2026-12-27 | [kalman-joseph-innovation-gate/joseph-covariance-and-mahalanobis-outlier-fusion](interventions/kalman-joseph-innovation-gate/trials/joseph-covariance-and-mahalanobis-outlier-fusion/result.json) | build | HY4.1 Flash: advance (3→7/10); DeepSeek V4.1: advance (1→6/10); Mistral 5 Nano: advance (4→9/10) | $0.04 | All three models advanced under the original checks. |
-| 2026-12-27 | [khanna-pierce-diff3-conflict-slice/multifile-khanna-pierce-stage1-git-merge](interventions/khanna-pierce-diff3-conflict-slice/trials/multifile-khanna-pierce-stage1-git-merge/result.json) | build | DeepSeek V4.1: hold (0→0/10); Mistral 5 Nano: advance (3→9/10); HY4.1 Flash: hold (8→9/10) | $0.05 | Compared Stage-1 Git conflict slices with two-way markers and the shipped git-unmerged reminder in 90 episodes. |

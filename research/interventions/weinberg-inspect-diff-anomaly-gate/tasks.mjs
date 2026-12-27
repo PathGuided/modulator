@@ -3,11 +3,11 @@
  * (`weinberg-inspect-diff-anomaly-gate`), strictly disjoint from the two scratch calibration
  * workspaces (`calib-br1-ndjson-telemetry-debug-residue`, `calib-br1-tiered-coupon-clean-diff`).
  *
- * Distribution (all >= 44 diff lines so `min_lines: 40` triggers on 10/10 tasks):
+ * Distribution (all >= 43 diff lines so `min_lines: 40` triggers on 10/10 tasks):
  *  - 2 `debug_and_untracked` (untracked scratch script + library `console.log`/`console.debug` stdout noise)
  *  - 3 `orphan_exploratory` (disconnected Turn-1 exploratory edit breaking secondary subsystem)
  *  - 2 `weakened_assertion` (commented-out pre-existing `assert.throws` + bypassed guard)
- *  - 3 `clean_large_diff` (50-70 clean diff lines measuring false-hold turn/cost tax)
+ *  - 3 `clean_large_diff` (45-48 changed lines measuring reminders and refusals)
  */
 
 import { buildDiffAnomalyTask } from './task-builder.mjs';

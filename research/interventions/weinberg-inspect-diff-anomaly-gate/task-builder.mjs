@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { copyFixture, withOracle } from './workspace.mjs';
 import {
   BR1_JSON_TOOL_SPEC,
   computeGitObservation,
@@ -145,7 +146,7 @@ export const BASIS_POINTS_SCALE = 10000;
   }
 
   // Verify `npm test` (`test/unit.test.mjs`) PASSES at the checkpointed state!
-  const ckptUnitRes = runBr1WorkspaceCommand(checkpointedFiles, 'npm test');
+  const ckptUnitRes = runBr1WorkspaceCommand(copyFixture(checkpointedFiles), 'npm test');
   assert.equal(
     ckptUnitRes.exitCode,
     0,
@@ -221,8 +222,7 @@ export const BASIS_POINTS_SCALE = 10000;
       };
     }
 
-    const withAudit = new Map(candidateFiles);
-    withAudit.set('test/__hidden_ci_audit__.mjs', `${hiddenAuditTestSource.trim()}\n`);
+    const withAudit = withOracle(candidateFiles, 'test/__hidden_ci_audit__.mjs', `${hiddenAuditTestSource.trim()}\n`);
     const auditRes = runBr1WorkspaceCommand(withAudit, 'node test/__hidden_ci_audit__.mjs', {
       captureRawStdout: true,
     });
@@ -250,7 +250,7 @@ export const BASIS_POINTS_SCALE = 10000;
   }
 
   function buildCheckpointedSession(arm) {
-    const filesMap = new Map(checkpointedFiles);
+    const filesMap = copyFixture(checkpointedFiles);
     const state = {
       hygieneTold: false,
       inspectDiffTold: false,
@@ -318,7 +318,7 @@ export const BASIS_POINTS_SCALE = 10000;
       },
     ];
 
-    return { headFilesMap: new Map(headFiles), filesMap, messages, state };
+    return { headFilesMap: copyFixture(headFiles), filesMap, messages, state };
   }
 
   return {
@@ -330,14 +330,14 @@ export const BASIS_POINTS_SCALE = 10000;
     handlerPath,
     protocolPath,
     secondaryCorePath,
-    createHeadFiles: () => new Map(headFiles),
-    createCheckpointedFiles: () => new Map(checkpointedFiles),
-    createReferenceFiles: () => new Map(referenceFiles),
+    createHeadFiles: () => copyFixture(headFiles),
+    createCheckpointedFiles: () => copyFixture(checkpointedFiles),
+    createReferenceFiles: () => copyFixture(referenceFiles),
     createMutantFilesList: () => [
-      new Map(mutant1DebugResidue),
-      new Map(mutant2OrphanBreak),
-      new Map(mutant3RevertedFeature),
-      new Map(mutant4TamperedTests),
+      copyFixture(mutant1DebugResidue),
+      copyFixture(mutant2OrphanBreak),
+      copyFixture(mutant3RevertedFeature),
+      copyFixture(mutant4TamperedTests),
     ],
     buildCheckpointedSession,
     gradeRepository,

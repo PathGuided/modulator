@@ -140,7 +140,7 @@ export function analyze(log, trialId = TRIAL_ID) {
     let decision = 'hold';
     if (m.status === 'promising' && weiser.passes >= stock.passes) {
       decision = 'advance';
-    } else if (m.status === 'harmful' || m.losses > m.validGains || weiser.passes < Math.min(stock.passes, prose.passes)) {
+    } else if (m.losses > m.validGains || weiser.passes < Math.min(stock.passes, prose.passes)) {
       decision = 'retire';
     }
 
@@ -175,7 +175,7 @@ export function analyze(log, trialId = TRIAL_ID) {
     ...card,
     byModel,
     finding: `Pooled 14-file two-stage (Isolated Review -> Builder Repair) passes across 30 episodes/arm: ${pooledStock}/30 stock-no-trace-callers, ${pooledProse}/30 shipped-prose-trace-callers (primary[0]), and ${pooledWeiser}/30 weiser-unread-seam-cone-tracer (primary[1]). Route decisions: ${decisionsSummary}.`,
-    next: 'Replace generic `"trace-callers"` prose (`packs/universal/pack.json:477-501`) and `read_outside_diff` single-file satisficing (`src/detectors/universal-review.mjs:68-86`) with a $0-LLM static 1-hop import/barrel-reexport unread seam cone tracer (`<= 6` `path:L<line>` entries, silent once all 1-hop seams are read).',
+    next: 'Keep the current trace-callers prompt. Test whether filtering non-invoking imports helps on a larger holdout, and record distinct files read.',
   };
 
   summarize(plan, result);

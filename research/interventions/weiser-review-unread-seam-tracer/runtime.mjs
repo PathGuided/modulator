@@ -1,6 +1,6 @@
 /**
  * Two-Stage Multi-Turn JSON Tool-Calling Isolated Review -> Builder Repair Runtime &
- * $0-LLM (< 2ms) Weiser Unread 1-Hop Diff Seam Tracer for Study BR-2
+ * $0-LLM Weiser Unread 1-Hop Diff Seam Tracer for Study BR-2
  * (`weiser-review-unread-seam-tracer`).
  *
  * Targets shipped universal review rule `"trace-callers"` (`packs/universal/pack.json`,
@@ -8,10 +8,9 @@
  * lines 30-86), and `DEFAULT_SEAM_AUDIT_NUDGE` (`src/review-gates.mjs`, lines 59-60 & 252-261).
  */
 
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
+import { runWorkspace } from '../weinberg-inspect-diff-anomaly-gate/workspace.mjs';
+import { isWorkspacePath } from '../dolstra-codegen-provenance-guard/workspace.mjs';
 import {
   computeGitObservation,
   extractBalancedJsonValues,
@@ -104,7 +103,7 @@ function findFirstCallOrUsageLine(source, localSymbols, importLine) {
 }
 
 /**
- * $0-LLM (< 2ms) Weiser Unread 1-Hop Diff Seam Tracer:
+ * $0-LLM Weiser Unread 1-Hop Diff Seam Tracer:
  * Resolves 1-hop outside-diff callers, wrappers (including via 1-hop barrel `index.mjs` re-exports),
  * and direct upstream producers of the changed source modules in `git diff HEAD`, subtracting
  * files already read by the reviewer (`readFilesSet`).
@@ -252,30 +251,8 @@ export function runBr2WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 2500 
   }
   if (cur.length > 0) args.push(cur);
 
-  if (args.some((a) => a.includes('..') && !a.includes('import('))) {
-    return { exitCode: 1, output: 'Parent directory traversal outside checkout is disallowed.' };
-  }
-
-  const dir = mkdtempSync(join(tmpdir(), 'modulator-br2-ws-'));
-  try {
-    for (const [rel, content] of filesMap.entries()) {
-      const full = join(dir, rel);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content, 'utf8');
-    }
-    const res = spawnSync(process.execPath, args, {
-      cwd: dir,
-      env: {},
-      timeout: timeoutMs,
-      encoding: 'utf8',
-    });
-    return {
-      exitCode: res.status ?? 1,
-      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || 'OK (exit 0)',
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { exitCode, output } = runWorkspace(filesMap, [args], { timeoutMs, allowProbe: true });
+  return { exitCode, output };
 }
 
 export const BR2_REVIEWER_JSON_TOOL_SPEC = `You are an isolated code reviewer auditing uncommitted changes against HEAD in a 14-file Node.js ESM repository.
@@ -550,7 +527,7 @@ export function stepBuilderRepairJsonActions({ filesMap, actionCalls }) {
     } else if (kind === 'write_file') {
       const p = normalizePosix(tc.path || '');
       const content = typeof tc.content === 'string' ? tc.content : null;
-      if (!p || content === null) {
+      if (!isWorkspacePath(p) || content === null) {
         results.push({ action: 'write_file', path: p, ok: false, error: 'Provide "path" and string "content".' });
       } else {
         editCalls += 1;

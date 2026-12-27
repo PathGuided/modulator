@@ -1,8 +1,8 @@
 /**
- * Clean Multi-Turn JSON Tool-Calling Runtime & $0-LLM (< 2ms) Weinberg Differential Hygiene
+ * Clean Multi-Turn JSON Tool-Calling Runtime & $0-LLM Weinberg Differential Hygiene
  * Anomaly Detector for Study BR-1 (`weinberg-inspect-diff-anomaly-gate`).
  *
- * Targets Modulator's last remaining disabled universal rule `"inspect-diff"`
+ * Targets Modulator's disabled universal rule `"inspect-diff"`
  * (`packs/universal/pack.json`, lines 441-475; `tests_passed_diff_unread` in
  * `src/detectors/universal-build.mjs`, lines 706-727) alongside `"diff-hygiene"`
  * (`packs/universal/pack.json`, lines 389-416; `diff_unclean` in
@@ -11,10 +11,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
+import { runWorkspace } from './workspace.mjs';
 
 const SOURCE_EXT_RE = /\.[cm]?[jt]s$/i;
 const TEST_PATH_RE = /(?:^|\/)test\/|\.test\.[cm]?[jt]s$/i;
@@ -272,7 +270,7 @@ function countExecutableAsserts(source) {
 }
 
 /**
- * $0-LLM (< 2ms) Weinberg Differential Hygiene Anomaly Detector:
+ * $0-LLM Weinberg Differential Hygiene Anomaly Detector:
  * Returns `[]` (100% silent!) on clean >= 40-line multi-file diffs, and emits exact `path:line`
  * `+/-` hunk diagnostics on:
  *   1. Untracked scratch/repro/debug scripts,
@@ -425,50 +423,17 @@ export function runBr1WorkspaceCommand(filesMap, rawCommand, { captureRawStdout 
     if (args.some((a) => a.startsWith('-e') || a.startsWith('--eval') || a.includes('..'))) {
       return { exitCode: 1, executedTests: [], output: 'Inline eval or parent-traversal flags are disallowed.' };
     }
-    for (const a of args) {
-      const norm = normalizePosix(a);
-      if (TEST_PATH_RE.test(norm) && filesMap.has(norm)) executedTests.push(norm);
-    }
+    const script = normalizePosix(args[0]);
+    if (TEST_PATH_RE.test(script) && filesMap.has(script)) executedTests.push(script);
     invocations.push(args);
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'modulator-br1-ws-'));
-  try {
-    for (const [rel, content] of filesMap.entries()) {
-      const full = join(dir, rel);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content, 'utf8');
-    }
-    const outs = [];
-    const stdouts = [];
-    for (const args of invocations) {
-      const res = spawnSync(process.execPath, args, {
-        cwd: dir,
-        env: {},
-        timeout: timeoutMs,
-        encoding: 'utf8',
-      });
-      stdouts.push(res.stdout ?? '');
-      const text = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
-      if (text) outs.push(text);
-      if ((res.status ?? 1) !== 0) {
-        return {
-          exitCode: res.status ?? 1,
-          executedTests,
-          stdout: stdouts.join('\n'),
-          output: outs.join('\n').slice(0, 2400) || `Exit ${res.status ?? 1}`,
-        };
-      }
-    }
-    return {
-      exitCode: 0,
-      executedTests,
-      stdout: captureRawStdout ? stdouts.join('\n') : '',
-      output: outs.join('\n').slice(0, 2400) || 'OK (exit 0)',
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const result = runWorkspace(filesMap, invocations, { timeoutMs });
+  return {
+    ...result,
+    executedTests,
+    stdout: captureRawStdout ? result.stdout ?? '' : '',
+  };
 }
 
 export const BR1_JSON_TOOL_SPEC = `You are working in a 13-file Node.js ESM repository.
