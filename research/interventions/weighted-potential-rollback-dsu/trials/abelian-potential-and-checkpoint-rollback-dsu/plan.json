@@ -1,0 +1,50 @@
+{
+  "id": "abelian-potential-and-checkpoint-rollback-dsu",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Disjoint-set union and reversible group-potential data structures (Robert E. Tarjan, J. ACM 1975: Efficiency of a Good But Not Linear Set Union Algorithm — non-compressing O(log N) Union-by-Size with Abelian/group edge potentials and O(1) undo-stack checkpoint rollback)",
+  "mechanism": "Prescribe a three-part reversible group-potential DSU architecture before generation: (1) make `find(x)` strictly read-only (`while (parent[cur] !== cur)` accumulating edge potentials without path compression, preventing unlogged `parent`/`pot` mutations during queries from corrupting checkpoints), (2) enforce `O(log N)` height (`<= 15` hops) via Union-by-Size using `let` bindings and the exact non-root potential splice equation (`pot[rv] = pu + w - pv` when attaching `rv` under `ru`, or `pv - w - pu` when swapped, plus XOR/modular/log-sign variants), and (3) record every tree/tag mutation on an `O(1)` undo trail alongside scalar `[undoLen, componentCount, conflictCount]` checkpoint snapshots.",
+  "hypothesis": "Across 10 backtracking equivalence, parity, relative-offset, signed gear-ratio, FX peg, GF(2) XOR, Hindley-Milner monoid unification, modular phase, VLAN capacity, and clearinghouse spread tasks (N = 35,000, Q = 45,000), explicit non-compressing Union-by-Size + non-root potential splice + undo-trail guidance improves pass rates by >=2 net gains over direct generation within bounded extra cost/latency while matching or exceeding a matched prose rollback-consistency reminder.",
+  "trigger": "An agent implements an incremental equivalence, parity, relative-offset, ratio, or unification engine supporting conflict checks and nested `checkpoint()` / `rollback(cp)` backtracking.",
+  "arms": {
+    "direct": "Exact functional, conflict-detection, nested rollback, and N = 35,000 / Q = 45,000 scale specification with exported JavaScript API, without DSU representation guidance.",
+    "rollback-equivalence-advice": "Matched-attention active control reminding the model to maintain O(log N) updates and queries across 45,000 operations, compose transitive relative offsets/parities accurately when merging non-root elements, and ensure queries never mutate unlogged state that would corrupt nested checkpoint rollbacks.",
+    "tarjan-rank-potential-undo-dsu": "Explicit Tarjan non-compressing read-only `find(x)` (forbidding path compression under rollback), `let`-bound Union-by-Size with exact non-root potential splice (`pu + w - pv` / `pv - w - pu` / `pu ^ pv ^ w` / modular / log-sign), and O(1) edge/aggregate undo stack paired with scalar checkpoint snapshots."
+  },
+  "primary": [
+    "direct",
+    "tarjan-rank-potential-undo-dsu"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.004,
+    "maxExtraMeanMs": 25000
+  },
+  "tasks": [
+    "bipartite-2sat-speculative-brancher",
+    "clock-skew-offset-savepoint-calibrator",
+    "signed-gear-train-ratio-backtracker",
+    "fx-peg-parity-deal-sandbox",
+    "gf2-bitmask-xor-system-backtracker",
+    "hindley-milner-type-unifier-monoid-undo",
+    "modular-phase-ring-synchronizer",
+    "vlan-bridge-capacity-speculative-planner",
+    "ledger-net-transfer-conservation-sandbox",
+    "security-clearance-lattice-offset-auditor"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 614829,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest) for Mistral 5 Nano. Single-turn calls at temperature 0.2, max_tokens 32000, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective backtracking Abelian/group-potential DSU JavaScript modules (speculative bipartite 2-coloring, microsecond clock-skew calibrator, signed external/belt gear-train verifier, pegged FX cross-rate sandbox, 30-bit GF(2) XOR equation solver, Hindley-Milner type-tag & complexity unifier, modulo-M oscillator phase synchronizer, VLAN tier & fabric-load cap planner, clearinghouse relative-spread & component range-span sandbox, and security clearance enclave headcount auditor), strictly disjoint from reserved calibration tasks (DC traction rail buses and quantum Pauli stabilizer qubits).",
+  "outcome": "A pass (P) requires valid standalone-script fenced JS passing a single-realm IIFE-isolated node:vm verifier (timeout 1500ms, providing >30x cold-VM headroom over ~30ms O(log N) Union-by-Size while timing out >2,800ms O(N) unbalanced chains or full-array snapshot clones): verifies non-root potential composition, read-before-rollback path-compression trap immunity, nested conflict/aggregate restoration, and N = 35,000, Q = 45,000 deep-leaf queries. Report P/F/I/C marks, failure taxonomy (`path_compression_rollback_corruption`, `non_root_potential_splice_bug`, `aggregate_or_conflict_rollback_bug`, `unbalanced_chain_or_copy_timeout`, `runtime_or_api_error`), token usage, latency, and USD cost per pass.",
+  "decision": "Evaluate tarjan-rank-potential-undo-dsu against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.004, maxExtraMeanMs: 25000) and require non-inferiority against rollback-equivalence-advice (passes >= advice.passes) to advance. Retire if lossesVsDirect > maxLosses or lossesVsDirect > validGainsVsDirect; otherwise hold.",
+  "limits": "Single-file JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse endpoints). On append-only connectivity workloads without checkpoint/rollback (e.g. Kruskal MST), disabling path compression sacrifices O(alpha(N)) inverse-Ackermann amortization for O(log N) tree depth."
+}
