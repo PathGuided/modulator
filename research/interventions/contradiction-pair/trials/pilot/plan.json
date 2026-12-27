@@ -1,0 +1,34 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Repeated measurement",
+  "mechanism": "Annotate the latest failed result with the previous passing status of the identical check and their shared observed Git revision. No commands run by the intervention.",
+  "trigger": "First builder request after a saved failure with a preceding pass. Require single recognized test runs, exact command match, opposite status, equal nonempty revision measurements. Reconstruct only from active validated session events.",
+  "hypothesis": "A concrete contradiction marker may elicit a targeted rerun and an appropriate local repair rather than premature finish or editing an already healthy installation.",
+  "arms": {
+    "stock": "Ordinary saved build after the failed check.",
+    "record": "Append matched status pair to that observed failure."
+  },
+  "primary": [
+    "stock",
+    "record"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "mill",
+    "quay"
+  ],
+  "seed": 889073,
+  "repeats": 1,
+  "budgetUsd": 0.3,
+  "settings": "Serial within trial. Low on Mistral 5 Nano (mistral/contributor, Mistral) and DeepSeek V4.1 Flash 1214 (pareto-inference/fp8, Pareto Inference). High on HY4.1 Flash (tencent/fp8, Tencent). Check model and provider on each call. OpenRouter only direct pin, allow_fallbacks false. Temperature zero, 16384 output per call, no time or model turn limit. I after three consecutive batches entirely declined by the shell limiter.",
+  "source": "Two new local installations on active harness 2acf6627. Scripted manifest advance, passing check, pause, ignored input change, failed check then pause. Four persistent files including ignored site data. Fixed shell commands, native read and edit only on two JSON files. Scripted approving reviewer. No earlier builds reused. Include the less expensive Tencent route to test whether stronger builders already seek fresh evidence on both.",
+  "outcome": "P for exact reviewed and finished project with fresh success on the same check after the last successful edit. F other outcomes. I unusable, C length. Record calls, edits, extra checks, first retry status before attempted edits, verification history, time, spend. Grade independently of the record.",
+  "decision": "Hold at calibration per model. Continue only on clean FP or PF stock, PP record, verified trigger and fresh targeted recheck before an attempted edit on the recovered case, with no additional edit attempts at the healthy site. Stop for clean 2/2 controls.",
+  "limits": "One schema. The readings and Node timings can vary. The transient fixture consumes a stale discovery snapshot on the first failure. An ordinary read is also diagnostic. This does not establish that repeated commands are safe in other settings."
+}
