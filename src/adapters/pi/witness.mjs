@@ -85,7 +85,9 @@ export function editableCopyPaths(cwd) {
     for (const file of [join(dir, 'bin', 'activate'), join(dir, 'Scripts', 'activate')]) {
       try { activate = readFileSync(file, 'utf8'); break; } catch { /* Not this layout. */ }
     }
-    const created = /^[ \t]*(?:export[ \t]+)?VIRTUAL_ENV=(['"])(.+?)\1[ \t]*$/m.exec(activate)?.[2];
+    // Python's venv leaves simple paths unquoted. Read only literal assignments.
+    const assignment = /^[ \t]*(?:export[ \t]+)?VIRTUAL_ENV=(?:(['"])(.+?)\1|([\w@%+=:,./\\-]+))[ \t]*$/m.exec(activate);
+    const created = assignment?.[2] ?? assignment?.[3];
     if (!created || !isAbsolute(created)) continue;
     const origin = dirname(created);
     if (resolve(origin) === resolve(cwd)) continue;

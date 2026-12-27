@@ -7,7 +7,7 @@ import {
   existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, parse } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
@@ -271,19 +271,22 @@ test('a probe that hangs is a witness, and what it started is stopped', { skip }
 test('an editable Python install in a copied virtual environment imports the copy, not the checkout', t => {
   const root = mkdtempSync(join(tmpdir(), 'witness-editable-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const checkout = join(root, 'checkout');
+  const checkout = join(parse(root).root, 'checkout');
   const copy = join(root, 'copy');
   for (const dir of [join(copy, 'src'), join(copy, 'packages', 'two', 'src'), join(copy, '.venv', 'bin'), join(copy, '.venv', 'lib', 'python3.12', 'site-packages')]) {
     mkdirSync(dir, { recursive: true });
   }
-  writeFileSync(join(copy, '.venv', 'bin', 'activate'), `VIRTUAL_ENV='${join(checkout, '.venv')}'\nexport VIRTUAL_ENV\n`);
   const site = join(copy, '.venv', 'lib', 'python3.12', 'site-packages');
   writeFileSync(join(site, '_editable_impl_one.pth'), `${join(checkout, 'src')}\n`);
   // The top folder, a folder missing from the copy and a path outside the checkout are not named.
   writeFileSync(join(site, '_editable_impl_two.pth'), `${join(checkout, 'packages', 'two', 'src')}\n${checkout}\n${join(checkout, 'gone')}\n${join(root, 'elsewhere')}\nimport _virtualenv\n`);
 
-  const env = isolatedEnv({ PYTHONPATH: '/kept' }, copy);
-  assert.deepEqual(env.PYTHONPATH.split(delimiter), [join(copy, 'src'), join(copy, 'packages', 'two', 'src'), '/kept']);
+  const originalVenv = join(checkout, '.venv');
+  for (const activation of [`VIRTUAL_ENV='${originalVenv}'\nexport VIRTUAL_ENV`, `    export VIRTUAL_ENV=${originalVenv}`]) {
+    writeFileSync(join(copy, '.venv', 'bin', 'activate'), activation + '\n');
+    const env = isolatedEnv({ PYTHONPATH: '/kept' }, copy);
+    assert.deepEqual(env.PYTHONPATH.split(delimiter), [join(copy, 'src'), join(copy, 'packages', 'two', 'src'), '/kept'], activation);
+  }
   assert.equal(isolatedEnv({}, join(root, 'no-venv')).PYTHONPATH, undefined);
 });
 
