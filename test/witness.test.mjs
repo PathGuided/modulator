@@ -267,6 +267,26 @@ test('a probe that hangs is a witness, and what it started is stopped', { skip }
 
 // ---------------- Isolation ----------------
 
+// node --test --test-name-pattern='editable Python install' test/witness.test.mjs
+test('an editable Python install in a copied virtual environment imports the copy, not the checkout', t => {
+  const root = mkdtempSync(join(tmpdir(), 'witness-editable-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const checkout = join(root, 'checkout');
+  const copy = join(root, 'copy');
+  for (const dir of [join(copy, 'src'), join(copy, 'packages', 'two', 'src'), join(copy, '.venv', 'bin'), join(copy, '.venv', 'lib', 'python3.12', 'site-packages')]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  writeFileSync(join(copy, '.venv', 'bin', 'activate'), `VIRTUAL_ENV='${join(checkout, '.venv')}'\nexport VIRTUAL_ENV\n`);
+  const site = join(copy, '.venv', 'lib', 'python3.12', 'site-packages');
+  writeFileSync(join(site, '_editable_impl_one.pth'), `${join(checkout, 'src')}\n`);
+  // The top folder, a folder missing from the copy and a path outside the checkout are not named.
+  writeFileSync(join(site, '_editable_impl_two.pth'), `${join(checkout, 'packages', 'two', 'src')}\n${checkout}\n${join(checkout, 'gone')}\n${join(root, 'elsewhere')}\nimport _virtualenv\n`);
+
+  const env = isolatedEnv({ PYTHONPATH: '/kept' }, copy);
+  assert.deepEqual(env.PYTHONPATH.split(delimiter), [join(copy, 'src'), join(copy, 'packages', 'two', 'src'), '/kept']);
+  assert.equal(isolatedEnv({}, join(root, 'no-venv')).PYTHONPATH, undefined);
+});
+
 test('only the selected provider gets its own credentials and probes get none', () => {
   const env = { PGPASSWORD: 'db', MYSQL_PWD: 'db', GITHUB_TOKEN: 'unrelated', COPILOT_GITHUB_TOKEN: 'copilot',
     AZURE_CLIENT_SECRET: 'unrelated', OPENAI_API_KEY: 'unrelated', AZURE_OPENAI_API_KEY: 'azure' };

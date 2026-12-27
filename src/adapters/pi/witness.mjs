@@ -4,9 +4,9 @@
 // fail there on behavior. After the builder's repair it runs the same frozen probes once more.
 // The copies protect the checkout from ordinary edits. They are not an OS sandbox.
 import { execFile } from 'node:child_process';
-import { constants, existsSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { constants, existsSync, readdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
 import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
@@ -61,6 +61,47 @@ export function credentialNames(provider) {
   return PROVIDER_CREDENTIALS.get(provider) ?? [prefix + '_API_KEY', prefix + '_TOKEN'];
 }
 
+/** The absolute paths on lines of the `.pth` files in the site folder `dir`. */
+function pathLines(dir) {
+  let names;
+  try { names = readdirSync(dir); } catch { return []; }
+  return names.filter(name => name.endsWith('.pth')).flatMap(name => {
+    try { return readFileSync(join(dir, name), 'utf8').split(/\r?\n/); } catch { return []; }
+  }).map(line => line.trim()).filter(line => isAbsolute(line));
+}
+
+/**
+ * Folders of the copy `cwd` to put first on `PYTHONPATH`. A copied virtual environment keeps the
+ * `.pth` files of an editable install, which name folders of the checkout it was created in, so
+ * Python would import the checkout's code instead of the copy's. The copy's own folders are named
+ * instead. The top folder is left out: `PYTHONPATH` precedes the standard library, so a project
+ * file there could hide one of its modules, and Python already starts in that folder.
+ */
+export function editableCopyPaths(cwd) {
+  const paths = [];
+  for (const venv of ['.venv', 'venv']) {
+    const dir = join(cwd, venv);
+    let activate = '';
+    for (const file of [join(dir, 'bin', 'activate'), join(dir, 'Scripts', 'activate')]) {
+      try { activate = readFileSync(file, 'utf8'); break; } catch { /* Not this layout. */ }
+    }
+    const created = /^[ \t]*(?:export[ \t]+)?VIRTUAL_ENV=(['"])(.+?)\1[ \t]*$/m.exec(activate)?.[2];
+    if (!created || !isAbsolute(created)) continue;
+    const origin = dirname(created);
+    if (resolve(origin) === resolve(cwd)) continue;
+    let sites = [];
+    try { sites = readdirSync(join(dir, 'lib')).map(name => join(dir, 'lib', name, 'site-packages')); } catch { /* Windows layout. */ }
+    sites.push(join(dir, 'Lib', 'site-packages'));
+    for (const line of sites.flatMap(pathLines)) {
+      const inside = relative(origin, line);
+      if (!inside || inside.startsWith('..') || isAbsolute(inside)) continue;
+      const mapped = join(cwd, inside);
+      if (existsSync(mapped) && !paths.includes(mapped)) paths.push(mapped);
+    }
+  }
+  return paths;
+}
+
 /**
  * The environment for a process in a copy. It names neither the builder's checkout nor its Git index,
  * and has no Modulator settings. Credentials are left out, except those of the provider of `model`.
@@ -71,8 +112,12 @@ export function isolatedEnv(env, cwd, model = null) {
   const kept = Object.entries(env).filter(([name, value]) =>
     !/^(?:GIT_|(?:PI_|DSH_|OPENCODE_|CLAUDE_)?MODULATOR_)|^(?:OLDPWD|INIT_CWD)$/.test(name) &&
     !URL_WITH_PASSWORD.test(value ?? '') && (!CREDENTIAL_NAME.test(name) || allowed.includes(name)));
-  // An editable Python install leads to the checkout, which must not get bytecode files.
-  return { ...Object.fromEntries(kept), PWD: cwd, PYTHONDONTWRITEBYTECODE: '1' };
+  const result = Object.fromEntries(kept);
+  // An editable Python install names folders of the checkout. The copy's own folders come first, and
+  // bytecode files must not be written to the checkout if it is still reached.
+  const python = editableCopyPaths(cwd);
+  if (python.length) result.PYTHONPATH = [...python, result.PYTHONPATH].filter(Boolean).join(delimiter);
+  return { ...result, PWD: cwd, PYTHONDONTWRITEBYTECODE: '1' };
 }
 
 // ---------------- Disposable copies ----------------
