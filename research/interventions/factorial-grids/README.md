@@ -10,7 +10,7 @@ The [replay on saved builds](trials/saved-builds-replay/history.md) is the evide
 
 ## Result
 
-All trials used one model, `openrouter-meta/meta/muse-ember-1.1`. Counts are builds the hidden grader accepted.
+The first seven trials used one model, `openrouter-meta/meta/muse-ember-1.1`. The last ran the second session on the three other pinned routes. Counts are builds the hidden grader accepted.
 
 | Trial | With tables | Comparison | Decision |
 |---|---|---|---|
@@ -21,6 +21,7 @@ All trials used one model, `openrouter-meta/meta/muse-ember-1.1`. Counts are bui
 | [Four other tasks, second session works only from the tables](trials/other-tasks-repair-ember/result.json) | 0 of 11 | 6 of 11 after a review | Retire |
 | [Five tasks, review with the tables added](trials/review-plus-grid-ember/result.json) | 8 of 16 | 7 of 16 after a review | Hold |
 | [Five tasks, tables in a file beside the specification](trials/side-file-spec-ember/result.json) | 8 of 15 | 9 of 15 from the original | Retire |
+| [Validator, second session by three cheaper models](trials/validator-repair-cheaper-models/result.json) | 30 of 30 | 10 of 30 after a review | Advance for each model |
 
 All three validator builds passed with tables in the specification. The first two repair trials used the same five rejected validator builds. In each trial, sessions with tables repaired all five and plain review repaired one. A third trial used six other builds. A script first ran the rows of the tables on them: a row fails on three of the five rejected builds and on neither the other two nor the accepted one. The table session repaired those three and the review session none; the two builds rejected on another check stayed rejected in both arms and the accepted build stayed accepted. Run afterwards on the builds of the first two trials, the same script finds a failing row on each of the five rejected builds and none on the accepted one. Over the three trials a table session repaired eight of eight distinct rejected builds on which a row fails, and a review session repaired one of the first five in each trial and none of the last three. The gain did not carry to four tasks that were not used to write the prompts. Their rejected builds fail for other reasons than two rules combined in the wrong order, and the tables do not cover those. There the tables cost accepted builds when they sat in the specification and cost repairs when they were added to a review.
 
@@ -28,4 +29,14 @@ Two properties of the tables held on every task where they were checked. The row
 
 In the third validator repair trial, the three builds that failed a table row were exactly the three the table session repaired. Across all six builds, table sessions took 2.3 to 4.5 minutes and cost $0.021 to $0.041 per build. The earlier [replay on saved builds](trials/saved-builds-replay/history.md) measured flags alone. It flagged 42 of 43 builds rejected on the changing-package check and one of six accepted builds.
 
-The six-build trial used a script written against the reference solution to check the rows before the sessions. In practice the session would have to write its own tests to find failing rows. The repair result is limited to one model and one validator task. It does not support giving tables to every build.
+The last trial gave the same eight rejected builds, and two accepted ones, to a second session by each of the three other pinned models. The builds and the tables were still those of `openrouter-meta/meta/muse-ember-1.1`.
+
+| Model of the second session | Rejected builds repaired from the tables | Repaired by a review | Cost per accepted build, tables | Cost per accepted build, review |
+|---|---|---|---|---|
+| `openrouter-tencent/tencent/hy4.1-flash` | 8 of 8 | 0 of 8 | $0.016 | $0.154 |
+| `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` | 8 of 8 | 2 of 8 | $0.022 | $0.127 |
+| `openrouter-mistral-contributor/mistralai/mistral-5-nano` | 8 of 8 | 2 of 8 | $0.026 | $0.254 |
+
+Both accepted builds stayed accepted in every arm. Each model met the rule registered in the plan. The plan first copied the 15-minute session limit of the earlier trials. Every finished review session of the DeepSeek route reached it, four before changing the build, so the limit was removed and those sessions were run again; without it the DeepSeek review sessions took 19 to 31 minutes and repaired two builds.
+
+The six-build trial and the last trial used a script written against the reference solution to check the rows before the sessions. In practice the session would have to write its own tests to find failing rows. The repair result holds for a second session by any of the four pinned models, on one validator task, with tables and builds from one model. It does not support giving tables to every build.

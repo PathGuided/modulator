@@ -182,6 +182,7 @@ function extractTrial(entry, byKey) {
     stage: plan.stage,
     date: result.date ?? null,
     usd,
+    unknownCharges: result.unknownCharges ?? 0,
     verdicts,
     finding: result.finding,
     next: result.next,
