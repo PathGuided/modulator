@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import * as piAi from '@earendil-works/pi-ai';
 import * as piAgent from '@earendil-works/pi-coding-agent';
 import { createModulatorExtension } from '../extensions/modulator.ts';
@@ -101,9 +102,10 @@ test('a session with its own env reviews its own folder, whatever the build proc
   assert.equal(start.observations.git.branch, 'review-copy');
   assert.deepEqual(start.observations.git.untracked_files, ['new.mjs']);
   assert.deepEqual([...readdirSync(buildState), ...readdirSync(reviewState)].filter(name => name.startsWith('ab-')), []);
-  assert.deepEqual({ ...process.env }, parent);
+  // A failed `deepEqual` would print every variable, with any credentials.
+  assert.ok(isDeepStrictEqual({ ...process.env }, parent), 'process.env changed');
   // The session ended, so Git in its folder follows the process again.
-  assert.equal(gitEnv(copy), process.env);
+  assert.ok(gitEnv(copy) === process.env);
 });
 
 test('a session with its own env ignores the thinking level on the build command line', async t => {

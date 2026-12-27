@@ -20,6 +20,8 @@ import {
 	getAgentDir,
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
+// The whole package, for the extra sessions that run in this process.
+import * as piAgent from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { activityLine, ruleDescriptions } from "../src/adapters/activity-line.mjs";
@@ -829,11 +831,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// ---------------- V2 Engine Initialization & Rebuild ----------------
 
-		// Without a UI, stdout can carry JSON lines, so warnings go to stderr.
-		const warn = (ctx: ExtensionContext, message: string) => {
-			if (ctx.hasUI) ctx.ui.notify(message, "warning");
-			else process.stderr.write(message + "\n");
+		// Without a UI, stdout can carry JSON lines, so messages go to stderr. A session with its own env runs
+		// inside another one, whose terminal display such a line would break.
+		const tell = (ctx: ExtensionContext, message: string, level: "warning" | "error") => {
+			if (ctx.hasUI) ctx.ui.notify(message, level);
+			else if (!options.env) process.stderr.write(message + "\n");
 		};
+		const warn = (ctx: ExtensionContext, message: string) => tell(ctx, message, "warning");
 
 		/** Tell the user once per session, when a build starts, which of their own settings cannot be used. */
 		const tellUserConfigProblems = (ctx: ExtensionContext) => {
@@ -996,6 +1000,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			v2Mode = settings.mode as V2Mode;
 
+			// What the extra sessions of the reviews take from this one. Read it when a check starts,
+			// because the user can change the model.
+			const piHost = () => ({ piAgent, modelRegistry: ctx.modelRegistry, currentModel: ctx.model });
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
 			const runReview = options.reviewRunner ?? ((params: any) => {
@@ -1004,6 +1011,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					explicitThinking: reviewer?.thinking ?? null,
 				}).thinking;
 				return runPiSubsessionReview({
+					...piHost(), createExtension: (reviewEnv: Env) => createModulatorExtension({ env: reviewEnv }),
 					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
@@ -1022,7 +1030,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				pi.appendEntry(SECOND_LOOK_ENTRY);
 				warnSameModel("second look", secondLookModel, buildModel);
 				return runPiSecondLook({
-					...params, disabledRules: settings.disabledRules, model: secondLookModel, thinking: pi.getThinkingLevel(),
+					...piHost(), ...params, disabledRules: settings.disabledRules, model: secondLookModel, thinking: pi.getThinkingLevel(),
 					spec: activeSpec?.markdown ?? null, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
@@ -1271,9 +1279,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			} catch (err) {
 				stopV2();
 				v2ActivationError = (err as Error).message;
-				const message = `modulator: pack activation failed: ${v2ActivationError}`;
-				if (ctx.hasUI) ctx.ui.notify(message, "error");
-				else console.error(message);
+				tell(ctx, `modulator: pack activation failed: ${v2ActivationError}`, "error");
 			}
 			syncActiveTools();
 			showStatus(ctx);
