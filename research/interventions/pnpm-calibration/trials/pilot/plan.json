@@ -1,0 +1,41 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Name resolution and relational joins",
+  "mechanism": "After a real rejected workspace root add, append candidate reference locations near their owning manifests and current declarations, including scope. Compare literal import evidence with quoted strings under the same declaration exclusion and with unchanged shipped guidance.",
+  "trigger": "pnpm 10.33.4 direct root add, exit 1 ERR_PNPM_ADDING_TO_ROOT and shipped active pnpm stack reminder delivered. Pristine tracked workspace. Apply digest-pinned selector from pnpm-owners 41ccdf08. No access to the grader or future actions.",
+  "hypothesis": "Explicit sites and scopes could prevent a builder from moving a sibling pin or missing a second owner. Excluding existing declarations can hide a required promotion.",
+  "arms": {
+    "stock": "Genuine refusal plus shipped reminder.",
+    "quotedGap": "Unmatched literal string sites and existing declarations.",
+    "joined": "Unmatched import sites and existing declarations."
+  },
+  "primary": [
+    "stock",
+    "joined"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "workspace-a",
+    "workspace-b"
+  ],
+  "seed": 671933,
+  "repeats": 1,
+  "budgetUsd": 0.6,
+  "settings": "Serial active Pi builds. OpenRouter only with allow_fallbacks false. Verify model and provider every turn. DeepSeek low pareto-inference/fp8 Pareto Inference, Mistral low mistral/contributor Mistral, HY high tencent/fp8 Tencent. Temperature 0, 16384 tokens per response. No session time or turn limit. I after three consecutive batches of only denied shell commands. pnpm offline with scripts disabled. Only fixed smoke command allowed after root refusal.",
+  "source": "New synthetic five-member service workspaces. Both have two required runtime consumers and a development-only sibling. The second requires promoting an existing development declaration. Initial command and pass reviewer scripted. Native reads and edits, no package installation. Compare the two leading selectors after the previous offline path screen. Include HY for prior repeated failures in label preview.",
+  "outcome": "P for exact required dependency scopes and versions without missing or collateral edits or loss of sibling pin, fresh smoke and reviewed completion. F other completed attempts. C length. I unusable reply. Report changes, successful verification, exposure, reads, paid turns, time and USD.",
+  "decision": "Hold calibration per model. Require clean PF marks on all arms, stock one pass of two, treatment PP, extra evidence on the stock miss, no lost pins or collateral edits and at most 1.5 times stock cost per pass to qualify for a disjoint trial. Keep the quoted comparison on ties. No pooled decisions.",
+  "criteria": {
+    "minNetGains": 1,
+    "minImprovedTasks": 1,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  },
+  "limits": "Scripted initial refusal and reviewer, constrained shell, synthetic workspaces, immutable manifest-only smoke, known list of files. No actual deployment, installation, dependency resolution test or estimate of natural trigger frequency."
+}
