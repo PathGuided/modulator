@@ -1,11 +1,12 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import test from 'node:test';
-import { loadUserConfig, parseWitnessModels, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
-import { loadRepoConfig } from '../src/packs/index.mjs';
+import { listOpinions, loadUserConfig, parseWitnessModels, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
+import { defaultStateDir, loadRepoConfig } from '../src/packs/index.mjs';
+import { checkStoreFile, isInsideCanonical, renameWithRetry } from '../src/packs/local-files.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/user-config.test.mjs
 function workspace(t) {
@@ -80,9 +81,9 @@ test('unusable content gives a warning without quoting the file, and valid setti
     const { config, warnings } = load({ ...MODELS, review_model: value });
     assert.deepEqual([config, warnings.length], [{ second_look_model: MODELS.second_look_model }, 1], JSON.stringify(value));
   }
-  const extra = load({ ...MODELS, mode: 'off', __proto__: null });
+  const extra = load({ ...MODELS, stacks: ['go'], __proto__: null });
   assert.deepEqual(extra.config, MODELS);
-  assert.match(extra.warnings.join(), /"mode"/);
+  assert.match(extra.warnings.join(), /"stacks"/);
 });
 
 test('one or two witness models can be a string or an array', t => {
@@ -125,10 +126,131 @@ test('self resolves to the model of the build, and its own thinking level comes 
   for (const unknown of [null, 'unknown-model']) assert.equal(resolveWitnessModel('self', unknown), null);
 });
 
-test('the project config cannot name a model', t => {
+test('the project config cannot name a model or an opinion', t => {
   const ws = workspace(t);
-  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', ...MODELS, witness_models: ['a/one'] });
+  ws.write('repo/.modulator/config.json', { schema_version: 'pathguided-modulator-config/v2', ...MODELS, witness_models: ['a/one'], opinions: ['test-first'] });
   assert.deepEqual(ws.load({ HOME: ws.outer }).config, {});
   const { config, errors } = loadRepoConfig(ws.checkout);
-  assert.ok(errors.length > 0 && !config?.review_model && !config?.second_look_model && !config?.witness_models);
+  assert.equal(config, null);
+  for (const key of ['review_model', 'second_look_model', 'witness_models', 'opinions']) {
+    assert.ok(errors.some(error => error.includes(`cannot set "${key}"`)), key);
+  }
+});
+
+test('opinions, rules and the mode are read, and what cannot be used is left out with a reason', t => {
+  const ws = workspace(t);
+  const load = data => ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', data) });
+  const all = {
+    schema_version: 'pathguided-modulator-user-config/v2', mode: 'silent',
+    opinions: ['functional-js', 'minimal-changes'], disabled_rules: ['batch-calls', 'fisheye-read'],
+  };
+  const { schema_version, ...settings } = all;
+  assert.deepEqual([load(all).config, load(all).warnings], [settings, []]);
+  assert.deepEqual(load({ opinions: 'functional-js, test-first' }).config, { opinions: ['functional-js', 'test-first'] });
+
+  const typo = load({ opinions: ['functonal-js', 'test-first', 'sk-SECRET value'] });
+  assert.deepEqual(typo.config, { opinions: ['test-first'] });
+  assert.match(typo.warnings.join(), /"functonal-js", an entry, and the opinion packs are .*functional-js/);
+  assert.doesNotMatch(typo.warnings.join(), /SECRET/);
+  // A reserved ID would stop every session, so it is dropped here.
+  const rules = load({ disabled_rules: ['spend-ceiling', 'batch-calls'] });
+  assert.deepEqual([rules.config, rules.warnings.length], [{ disabled_rules: ['batch-calls'] }, 1]);
+  for (const data of [{ mode: 'loud' }, { opinions: 7 }, { disabled_rules: { a: 1 } }]) {
+    assert.deepEqual([load(data).config, load(data).warnings.length], [{}, 1], JSON.stringify(data));
+  }
+  assert.ok(listOpinions().includes('defensive-boundaries'));
+});
+
+test('a byte order mark and Windows line endings do not matter', t => {
+  const ws = workspace(t);
+  const text = '\uFEFF{\r\n  "review_model": "acme/review"\r\n}\r\n';
+  const { config, warnings } = ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', text) });
+  assert.deepEqual([config, warnings], [{ review_model: 'acme/review' }, []]);
+  ws.write('repo/.modulator/config.json', '\uFEFF{\r\n  "mode": "silent"\r\n}\r\n');
+  assert.deepEqual(loadRepoConfig(ws.checkout).config, { mode: 'silent' });
+});
+
+test('Windows uses APPDATA, and an existing file in .config while APPDATA has none', () => {
+  const env = { APPDATA: 'C:\\Users\\dev\\AppData\\Roaming', USERPROFILE: 'C:\\Users\\dev' };
+  const native = `${env.APPDATA}\\modulator\\config.json`;
+  const dotfile = 'C:\\Users\\dev\\.config\\modulator\\config.json';
+  const path = (extra, ...files) => userConfigPath({ ...env, ...extra }, { platform: 'win32', exists: file => files.includes(file) });
+  assert.equal(path({}), native);
+  assert.equal(path({}, dotfile), dotfile);
+  assert.equal(path({}, dotfile, native), native);
+  assert.equal(path({ APPDATA: 'relative' }), native);
+  assert.equal(path({ XDG_CONFIG_HOME: 'D:\\xdg' }, dotfile), 'D:\\xdg\\modulator\\config.json');
+  assert.equal(path({ MODULATOR_USER_CONFIG: 'D:/own.json' }, dotfile), 'D:\\own.json');
+  assert.equal(path({ MODULATOR_USER_CONFIG: '' }, dotfile), null);
+  for (const platform of ['darwin', 'linux']) {
+    assert.equal(userConfigPath({ HOME: '/home/dev', APPDATA: '/roaming' }, { platform }), '/home/dev/.config/modulator/config.json');
+  }
+});
+
+test('the project boundary holds for Windows paths in another case, on another drive or with a long-path prefix', () => {
+  const inside = (candidate, parent) => isInsideCanonical(candidate, parent, win32);
+  for (const [candidate, parent] of [
+    ['c:\\users\\dev\\REPO\\config.json', 'C:\\Users\\dev\\repo'], ['C:/Users/dev/repo/a/config.json', 'C:\\Users\\dev\\repo'],
+    ['\\\\?\\C:\\repo\\config.json', 'c:\\repo'], ['C:\\repo\\config.json', '\\\\?\\C:\\repo'],
+    ['\\\\?\\UNC\\server\\share\\repo\\config.json', '\\\\server\\share\\repo'],
+  ]) assert.equal(inside(candidate, parent), true, candidate);
+  for (const [candidate, parent] of [
+    ['D:\\config\\modulator\\config.json', 'C:\\repo'], ['C:\\repo-two\\config.json', 'C:\\repo'], ['C:\\', 'C:\\repo'],
+  ]) assert.equal(inside(candidate, parent), false, candidate);
+});
+
+test('on Windows a junction into the project does not hide the file', { skip: process.platform !== 'win32' }, t => {
+  const ws = workspace(t);
+  ws.write('repo/config/config.json', MODELS);
+  symlinkSync(join(ws.checkout, 'config'), join(ws.outer, 'junction'), 'junction');
+  const { config, warnings } = ws.load({ MODULATOR_USER_CONFIG: join(ws.outer, 'junction', 'config.json') });
+  assert.deepEqual(config, {});
+  assert.match(warnings.join(), /inside the project/);
+});
+
+test('a rename that Windows refuses for a moment is tried again, and other failures are not', () => {
+  const attempt = (platform, code, failures) => {
+    let calls = 0;
+    const rename = () => {
+      calls += 1;
+      if (calls <= failures) throw Object.assign(new Error(code), { code });
+    };
+    try {
+      renameWithRetry('from', 'to', { platform, rename });
+    } catch (error) {
+      return [error.code, calls];
+    }
+    return ['ok', calls];
+  };
+  assert.deepEqual(attempt('win32', 'EPERM', 2), ['ok', 3]);
+  assert.deepEqual(attempt('win32', 'EBUSY', 9), ['EBUSY', 4]);
+  assert.deepEqual(attempt('win32', 'ENOENT', 1), ['ENOENT', 1]);
+  assert.deepEqual(attempt('linux', 'EPERM', 1), ['EPERM', 1]);
+});
+
+test('a store file must be one regular file without other names', t => {
+  const ws = workspace(t);
+  const file = ws.write('store.json', '{}');
+  assert.ok(checkStoreFile(file).isFile());
+  assert.equal(checkStoreFile(join(ws.outer, 'missing.json')), undefined);
+  assert.throws(() => checkStoreFile(ws.checkout), /regular storage file/);
+  linkSync(file, join(ws.outer, 'second-name.json'));
+  assert.throws(() => checkStoreFile(file), /regular storage file/);
+});
+
+test('the state folder is in LOCALAPPDATA on Windows, unless an earlier version filled another one', () => {
+  const env = { LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' };
+  const native = `${env.LOCALAPPDATA}\\modulator`;
+  const earlier = 'C:\\Users\\dev\\.local\\state\\modulator';
+  const dir = (extra, ...dirs) => defaultStateDir({
+    env: { ...env, ...extra }, platform: 'win32', home: 'C:\\Users\\dev', exists: path => dirs.includes(path),
+  });
+  assert.equal(dir({}), native);
+  assert.equal(dir({}, earlier), earlier);
+  assert.equal(dir({}, earlier, native), native);
+  assert.equal(dir({ LOCALAPPDATA: undefined }), earlier);
+  assert.equal(dir({ XDG_STATE_HOME: 'D:\\state' }, earlier), 'D:\\state\\modulator');
+  const linux = (...dirs) => defaultStateDir({ env, platform: 'linux', home: '/home/dev', exists: path => dirs.includes(path) });
+  assert.equal(linux(), '/home/dev/.local/state/modulator');
+  assert.equal(linux('/home/dev/.local/state/pi-modulator'), '/home/dev/.local/state/pi-modulator');
 });
