@@ -26,6 +26,15 @@ Reference for the `modulator` CLI, your own config, `.modulator/config.json`, en
 
 Run commands through the linked `modulator` binary (or `node src/cli/modulator.mjs` from a source checkout):
 
+| Command | What it does |
+| --- | --- |
+| `modulator status [--json]` | Shows the settings for this folder with their sources, the coding agents on this machine and the last session. |
+| `modulator doctor [--json]` | Checks the setup and names a fix for each problem. The exit code is 1 when something needs a fix. |
+| `modulator summary --follow` | Prints one line for each new action in this project, until Ctrl+C. |
+| `modulator --version` | Prints the version. |
+
+[Check that Modulator works](troubleshooting.md) explains these four. Other commands:
+
 ```sh
 modulator --help
 modulator explain --stack typescript-node --model openrouter/deepseek/deepseek-v3.2

@@ -116,7 +116,7 @@ export function parseUserSetting(key, raw, { root, anyRule = false }) {
 const show = (value) => value === null || value === undefined || value.length === 0 ? 'none' : Array.isArray(value) ? value.join(', ') : value;
 
 /** The settings of a session here, under their names in the user config. */
-function effectiveSettings(root, adapterId, env) {
+export function effectiveSettings(root, adapterId, env) {
   const checkout = checkoutRoot(root);
   const cwd = adapterId === 'pi' ? root : checkout;
   const { mode, notices, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =

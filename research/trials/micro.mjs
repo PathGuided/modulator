@@ -51,7 +51,8 @@ export function decisionPoints(log, records) {
 export function sessionRows(dirs) {
   return dirs.flatMap((dir) => {
     const log = jsonl(join(dir, 'state', 'ab-build.jsonl'));
-    const records = readdirSync(join(dir, 'state', 'records')).flatMap(name => jsonl(join(dir, 'state', 'records', name)));
+    const recordsDir = join(dir, 'state', 'records');
+    const records = readdirSync(recordsDir).filter(name => name.endsWith('.jsonl')).flatMap(name => jsonl(join(recordsDir, name)));
     return decisionPoints(log, records).map(row => ({ session: dir.split('/').filter(Boolean).at(-1), ...row }));
   });
 }

@@ -1,11 +1,13 @@
 // Run alone: node --test research/trials/micro.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { computePackDigest, createStubAdapterCapabilities, SCHEMA_VERSIONS, validateRecord } from '../../src/contracts/index.mjs';
 import { createEngine } from '../../src/core/index.mjs';
 import { createDefaultRegistry } from '../../src/detectors/index.mjs';
-import { compare, decisionPoints, score } from './micro.mjs';
+import { compare, decisionPoints, score, sessionRows } from './micro.mjs';
 
 const record = (seq, turn, status, observed = null, reason = null) => ({
   record_id: `r${seq}`, role: 'build',
@@ -38,6 +40,20 @@ test('a point counts the first batched turn in its window, also after a later tr
   // A logged finish turn extends the session past its last record.
   const finished = decisionPoints([...log, { type: 'finish', turn: 45 }], records.map(r => ({ session_id: 's1', ...r })));
   assert.equal(finished.at(-1).y, 1);
+});
+
+test('study sessions score JSONL records alongside project metadata', (t) => {
+  const session = mkdtempSync(join(tmpdir(), 'modulator-micro-'));
+  t.after(() => rmSync(session, { recursive: true, force: true }));
+  const state = join(session, 'state');
+  const records = join(state, 'records');
+  mkdirSync(records, { recursive: true });
+  const log = [{ type: 'micro', rule_id: 'batch-calls', arm: 'shipped', turn: 5, seq: 10 }, { type: 'finish', turn: 9 }];
+  writeFileSync(join(state, 'ab-build.jsonl'), log.map((row) => JSON.stringify(row)).join('\n'));
+  writeFileSync(join(records, 's1.jsonl'), JSON.stringify(record(10, 5, 'within_window', 6)));
+  writeFileSync(join(records, 's1.project'), '/project\n');
+
+  assert.deepEqual(sessionRows([session]).map(({ y }) => y), [1]);
 });
 
 test('an interrupted expectation stays unreadable even if the session continues', () => {

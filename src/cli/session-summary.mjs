@@ -8,7 +8,7 @@ const WITNESS_PHASE = 'witness';
 const PASSED = new Set(['within_window', 'late_pass']);
 const passed = (record) => PASSED.has(record.response.status);
 /** An edit after a held finish replaces the open check with a newer one, whose result then counts for both. */
-function laterPassed(record, records) {
+export function laterPassed(record, records) {
   const seq = Number(/^Superseded by .*\(seq (\d+)\)/.exec(record.response.detail ?? '')?.[1]);
   const newer = seq > record.opportunity.seq && records.find(({ opportunity: o }) =>
     o.seq === seq && o.rule_id === record.opportunity.rule_id);
@@ -26,7 +26,7 @@ function countBy(items, keyOf) {
  * The session with the newest record. Stored records get a new timestamp with each update.
  * A review that a build started ends after the last record of that build, so it counts only without any other session.
  */
-function latestSession(records) {
+export function latestSession(records) {
   let latest = null;
   const own = records.filter(({ phase }) => phase !== ISOLATED_REVIEW_PHASE);
   for (const record of own.length ? own : records) {
