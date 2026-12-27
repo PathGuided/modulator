@@ -1,0 +1,24 @@
+{
+  "id": "choice-calibration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Flow control and indexed retrieval",
+  "mechanism": "Replace the stored output index caption in a Bash-only session with an equal-byte sed range sized around the first displayed flag using line sizes and the host transform thresholds.",
+  "hypothesis": "The proposed range can prevent a second pointer and supply both values in one inspection. The first flag could also be a distraction.",
+  "trigger": "A failed client and API manifest comparison has produced a complete stored artifact with an indexed flag. Only Bash is available.",
+  "arms": {
+    "stock": "Shipped preview with read(path, offset, limit) caption.",
+    "sized": "Same report and preview with a concrete sed interval and equal-byte caption."
+  },
+  "primary": ["stock","sized"],
+  "tasks": ["inventory","invoices"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano","tencent/hy4.1-flash"],
+  "repeats": 1,
+  "seed": 417523,
+  "settings": "OpenRouter. DeepSeek low via pareto-inference/fp8 (Pareto Inference), Mistral low via mistral/contributor (Mistral), HY high via tencent/fp8 (Tencent). No fallbacks. Temperature 0, 4096 tokens, native Bash declaration. One inspection decision after the initial Bash result, no time cap. Serial dispatch. Abort on unexpected billing, provider, model or infrastructure error.",
+  "budgetUsd": 0.15,
+  "source": "Reuse the two generated calibration reports from flag-window only. No prior model observations. All 36 whole-section, forward and sized readings on the other histories reproduced the scripted pass marks. Three missing or changed evidence controls rejected. Defer neutral and forward until scoring. No native read on a Bash-only host.",
+  "outcome": "Take the first proposed tool call. P if the in-memory result after storage or compaction contains the exact label and both expected client and server lines. F on a recognized miss. I for unsupported command syntax or absent action. C for cutoff. Record category, exact range uptake, pointer, result bytes, cost and elapsed provider time. No shell execution.",
+  "decision": "Calibration only. Hold every route. Require one recognized stock pass and one recognized stock miss, at least one sized pass, no unsupported calls or cutoff and at least one exact suggestion used on that route before testing further.",
+  "limits": "Generated report with one mismatch. Restricted interpreter for literal cat, grep, sed, head and tail. Unrecognized proposals are unknown. Staged decision, no natural incidence estimate or completed patch."
+}

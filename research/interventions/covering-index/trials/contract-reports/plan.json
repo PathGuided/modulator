@@ -1,0 +1,28 @@
+{
+  "id": "contract-reports",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Covering indexes and log template mining",
+  "mechanism": "Append original lines from one indexed section to the first pointer, preserving existing bytes. Anchor the flag and skip repeated forms after replacing digit runs with one placeholder.",
+  "hypothesis": "Rare forms may expose differences after long runs of routine output. Common signed lines, repeated labels and unique routes can reverse the effect.",
+  "trigger": "Complete failed shell capture in a Bash-only harness, externally stored with a single flag in the generated index visible in the pointer.",
+  "arms": {
+    "stock": "Shipped storeAndReference.",
+    "shape": "Flag then singleton digit-normalized forms in source order.",
+    "forward": "Flag then following lines in order.",
+    "edges": "Flag then alternate nearest following and last lines moving inward.",
+    "middle": "Flag then a window expanding from the midpoint of the remaining lines.",
+    "literal": "Flag then singleton literal lines in source order."
+  },
+  "primary": ["stock", "shape"],
+  "tasks": ["dev-js-01", "dev-js-02", "dev-js-03", "dev-js-04", "dev-js-05", "dev-js-06", "dev-js-07", "dev-js-08", "dev-js-09", "dev-js-10", "dev-js-11", "dev-js-12", "dev-js-13", "dev-js-14"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 77192,
+  "settings": "Node 24, Git no-index and generated comparison reporter. Each arm gets the identical failed check. All active arms share section eligibility and a 1024-byte allowance within 4096 total. All include the flag, skip rows that cannot fit and emit in file order. No model calls, session limits or timeouts. Abort on a failed reference or mutation check, report size outside the complete storage regime, wrong exit, stock displacement or altered stored bytes.",
+  "budgetUsd": 0,
+  "source": "Modulator 3aadd232. Fresh five-pair manifest trees with two calibration histories excluded from scoring. Clean references passed and three independent bugs failed. Stock 1/2 and shape 2/2 on calibration. Exclude the earlier generated Bash window examples and truncated shell reports.",
+  "outcome": "P if the complete expected and actual rows of every changed route are visible together in the first pointer, including either original signed diff rows or explicit comparison labels. F otherwise. Report bytes added, abstentions, paired gains and losses against each alternative.",
+  "decision": "Advance only to a builder study if shape gains at least three over stock without losses, beats every active control in pass count and loses no more than once against each. Retire if shape fails to beat the strongest active control. Otherwise hold.",
+  "limits": "Generated routes, two renderers and a fixed synthetic absolute artifact path. The deterministic score measures evidence available before another command. It cannot measure attention, disclosure acceptability, repair success, provider cost or natural frequency."
+}

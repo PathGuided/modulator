@@ -39,7 +39,7 @@ offers Bash alone by default, yet the stored report can suggest
   original pointer lacks a complete answer. Exclude two separate
   calibration reports from scoring.
 
-No provider, model-generated commands or runtime changes are involved.
+The scripted trial uses no provider, model-generated commands or runtime changes.
 
 ## Results
 
@@ -119,3 +119,7 @@ readings, two separate calibrations and the twelve paired reports.
 node research/interventions/shell-report-window/check.mjs
 node research/interventions/shell-report-window/analyze.mjs
 ```
+
+## First model decisions
+
+[Three-route calibration](choice.md) found no exact uptake in six opportunities and no gains. Hold the caption and stop before a scored expansion.
