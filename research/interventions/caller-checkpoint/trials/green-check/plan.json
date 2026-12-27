@@ -1,0 +1,28 @@
+{
+  "id": "green-check",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Deferred constraint checking",
+  "mechanism": "At a successful test result with an observed dirty Git revision, inspect changed exports for remaining positional calls following a migration to options.",
+  "hypothesis": "Waiting for verification can spare a warning about an in-progress migration. Narrowing the warning to old call shapes can avoid broad reminders on compatible changes.",
+  "trigger": "Active bash-only build, one shell command per turn. Decide once at the first eligible tool result. Use the observed Git path list at passing checks and allow immediate controls to request the equivalent of an extra snapshot when missing.",
+  "arms": {
+    "stock": "No dedicated migration reminder.",
+    "earlyHeader": "Earlier broad trigger at the first changed declaration, extended to shell writes.",
+    "greenHeader": "Broad trigger at a passing check.",
+    "earlyResidual": "On source change, report surviving two-argument calls following a shift from two parameters to object destructuring.",
+    "greenResidual": "Same residual rule after a recognized passing check with a diff digest."
+  },
+  "primary": ["earlyHeader", "greenResidual"],
+  "tasks": ["both-left", "worker-left", "barrel-left", "touched-worker", "failed-only", "no-check", "retry", "atomic", "in-stages", "optional", "body-only", "compatible", "reverted", "unrelated-pass"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214", "mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 518624,
+  "settings": "Model names select host policies only. No provider, reasoning, spend or session time limit. Every replay runs exactly the scripted commands and a final git status request to prove the last result reached another model turn. Stop at that turn count before finish. The harness retains its 120-second command guard. All arms reuse the same transcript per policy and task. Exclude opt-in review and second-look interventions that run after the decision.",
+  "budgetUsd": 0,
+  "source": "025ab1c7. Active runSession, Pi observations and earlier caller scanner. Disjoint charge and fee calibration matched 1/2 for earlyHeader per host policy. Healthy clients passed. Three incomplete migrations passed the local check and failed independent audits. SHA-256 of fixture.mjs, policies.mjs, scenarios.mjs and ../caller-impact-radar-transform/caller-radar.mjs concatenated b4b3d2dd1f0ebbec8ed655f209f0dea289d975c0349c5d5a931281f692510e10",
+  "outcome": "P when a warning opportunity exists if and only if at least one sibling client fails the final behavioral audit. A transient warning in a script that finishes clean counts as unnecessary. Count missed and unnecessary warnings separately. Compare other timing and selection arms. Report path accuracy on warned failures and snapshot overhead. Abort on command or infrastructure error.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Per host policy, advance to a model pilot only for two or more net gains over earlyHeader, zero losses and no missed broken sibling episode. Retire waiting if it saves no warnings. Otherwise hold.",
+  "limits": "One controlled ESM scaffold, clean initial HEAD, regular tracked files, fixed terminal states and identical scripts across labels. No evidence on real prevalence, warning delivery, behavioral response or accepted builds. Terminal scoring favors deferral when work self-corrects and penalizes waiting in unfinished attempts."
+}
