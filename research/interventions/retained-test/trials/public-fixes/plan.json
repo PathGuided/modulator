@@ -1,0 +1,27 @@
+{
+  "id": "public-fixes",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Association rules and complementary test selection",
+  "mechanism": "Keep the closest importer and fill the other slot with the best distinct historical co-edit match.",
+  "hypothesis": "The second history suggestion can retrieve tests behind shared entry points but can displace a second useful import where test layout mirrors source paths.",
+  "trigger": "Local source edits and history before a first optional check. No tests are skipped.",
+  "arms": {
+    "imports": "Two shortest reverse import paths, then names.",
+    "retained": "Top import then highest distinct weighted history pick.",
+    "mixed": "Top import then highest distinct name pick.",
+    "names": "Top two by exact stem then best Dice path-token overlap, frequency and lexical order.",
+    "weighted": "Top two by past shared sources divided by touched source and test counts per commit. Sum and divide by root test frequency. Ties use imports."
+  },
+  "primary": ["imports", "retained"],
+  "tasks": ["fastify-01","fastify-02","fastify-03","fastify-04","fastify-05","fastify-06","fastify-07","fastify-08","fastify-09","fastify-10","fastify-11","fastify-12","fastify-13","fastify-14","fastify-15","fastify-16","fastify-17","fastify-18","fastify-19","fastify-20","fastify-21","fastify-22","fastify-23","fastify-24","axios-01","axios-02","axios-03","axios-04","axios-05","axios-06","axios-07","axios-08","axios-09","axios-10","axios-11","axios-12","axios-13","axios-14","axios-15","axios-16","axios-17","axios-18","axios-19","axios-20","axios-21","axios-22","axios-23","axios-24","eslint-01","eslint-02","eslint-03","eslint-04","eslint-05","eslint-06","eslint-07","eslint-08","eslint-09","eslint-10","eslint-11","eslint-12","eslint-13","eslint-14","eslint-15","eslint-16","eslint-17","eslint-18","eslint-19","eslint-20","eslint-21","eslint-22","eslint-23","eslint-24"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 6849,
+  "settings": "Unexecuted public Git data. Each fix contributes only changed source paths to rankings over parent candidates, relative literal imports, and 128 prior first-parent nonmerge changes to scoped paths. Two distinct picks per arm. No model calls or timeouts. Abort on shallow windows, bad calibration, mutated grading, duplicates or displacement of a retained first pick.",
+  "budgetUsd": 0,
+  "source": "Fastify 683453c4734ec0e15e11de66d1ce659a232a9776, Axios 336118113ba94460b58e93842315e8701163ab9f, ESLint 1f911d79da7333141dcb4cc2ab6cd57da2aa9a11. Per repository, first-parent nonmerge fixes matching ^fix case-insensitively with one or multiple JS source paths. Take newest positions 2 through 13 within each stratum then order by ancestry. Calibrate on 1, 14 and 15 only. After adding root package entry resolution, import second 5/18, either 13/18, no cutoffs. No Modulator fixes reused.",
+  "outcome": "P if the second suggestion matches a modified parent test file. F otherwise, including no target. Also count fixes with any hit and full nonempty coverage, individual misses and gains and losses against imports, per repository and source count. Compare mixed, names and weighted pairs by any-hit and file coverage since first choices may differ.",
+  "decision": "Advance to builder screening only if retained gains at least five net second hits and loses at most three against imports, improves second hits in at least two repositories with no multi-source deficit, beats all alternatives at any-hit and misses fewer files than imports. Hold if it improves second hits without reducing any-hit against imports but misses another gate. Otherwise retire.",
+  "limits": "Retrospective fixes ranked in a new frozen replay. Balanced source counts are not natural prevalence. Overlapping history, partial lexical imports, selected projects and incomplete developer labels limit inference. A suite match does not establish a detectable failure."
+}
