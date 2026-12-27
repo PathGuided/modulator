@@ -95,7 +95,7 @@ process.exitCode = search.exit ?? 0;
     outer, repo, stateDir, bin, write, git, env, stderr: '',
     launch(name, fields = {}) {
       const child = spawn(process.execPath, [HOOK], { cwd: repo, env: {
-        ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, HOME: outer, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CLAUDE_PROJECT_DIR: repo,
+        ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, HOME: outer, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_NOTICES: 'off', CLAUDE_PROJECT_DIR: repo,
         CLAUDE_MODULATOR_ROLE: 'build', CLAUDE_MODULATOR_WITNESS: 'other/one', ...session.env,
       } });
       let stdout = '';

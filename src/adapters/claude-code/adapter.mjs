@@ -210,6 +210,16 @@ export function sessionFileName(sessionId) {
   return (/^[a-z0-9][a-z0-9_-]{0,99}$/.test(id) ? id : `~${sha256Prefixed(id).slice('sha256:'.length)}`) + '.json';
 }
 
+/** Read a saved session without its lock, or null. Files are replaced whole, so this never sees half of one. */
+export function readSessionState({ stateDir, host = CLAUDE_CODE, sessionId }) {
+  try {
+    const state = JSON.parse(readFileSync(join(stateDir, `${host.id}-sessions`, sessionFileName(sessionId)), 'utf8'));
+    return state?.version === 1 ? state : null;
+  } catch {
+    return null; // A new session, or a file that `update` replaces.
+  }
+}
+
 /**
  * Store one JSON file per session in a folder of the host, such as `<stateDir>/claude-code-sessions/`. Each hook is a process of its
  * own, and parallel calls run hooks at the same time, so every change happens under a lock per session.

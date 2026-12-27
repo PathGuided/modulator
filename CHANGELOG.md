@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Claude Code and Codex show one short line in the chat each time Modulator acts, for example when it holds a finish and when the checks pass. The model never receives these lines. `MODULATOR_NOTICES=off` hides them. When Modulator runs as a plugin, its build command turns the finish checks on for that session.
 - The user config accepts `opinions`, `disabled_rules` and `mode` beside the model settings, and is in `%APPDATA%\modulator` on Windows. `.modulator/config.json` accepts `extra_stacks`, which adds stack packs without turning detection off.
 - Strix adapter (`src/adapters/strix/`): a launcher that adds reminders, refused calls and held finishes to Strix scans of a local folder. `modulator init`, `explain` and `rule validate` accept `strix` (`docs/adapters/strix-adapter.md`).
 - Cline adapter (`src/adapters/cline/`): a plugin for the Cline CLI with reminders, refused calls and held finishes. `modulator init`, `explain` and `rule validate` accept `cline` (`docs/adapters/cline-adapter.md`).

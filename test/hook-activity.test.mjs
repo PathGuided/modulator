@@ -1,0 +1,127 @@
+import './clear-settings.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { CLAUDE_CODE_HOST, handleHook } from '../src/adapters/claude-code/hook.mjs';
+import { AGY_HOST } from '../src/adapters/agy/index.mjs';
+import { CODEX_HOST } from '../src/adapters/codex/index.mjs';
+
+// One case: node --test --test-name-pattern='<name>' test/hook-activity.test.mjs
+const FILES = { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'app.py': 'x = 1\n', 'spec.md': '# Spec\n' };
+
+/** One session of a host in a real Git checkout with a Python project. */
+function createSession(t, { host = CLAUDE_CODE_HOST, env = {} } = {}) {
+  const outer = realpathSync(mkdtempSync(join(tmpdir(), 'hook-activity-')));
+  t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
+  const repo = join(outer, 'repo');
+  mkdirSync(repo);
+  for (const [path, text] of Object.entries(FILES)) writeFileSync(join(repo, path), text);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo });
+  git('init', '-q', '-b', 'main');
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+  let calls = 0;
+  const settings = {
+    PATH: process.env.PATH, HOME: outer, MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: join(outer, 'state'),
+    CLAUDE_PROJECT_DIR: repo, CLAUDE_PLUGIN_ROOT: '/plugin', ...env,
+  };
+  const hook = (hook_event_name, fields = {}) =>
+    handleHook({ session_id: 's', cwd: repo, hook_event_name, ...fields }, settings, host);
+  const call = async (tool_name, tool_input, response) => {
+    const fields = { tool_name, tool_input, tool_use_id: `c${++calls}` };
+    await hook('PreToolUse', fields);
+    return hook('PostToolUse', { ...fields, tool_response: response });
+  };
+  return {
+    repo, hook, settings,
+    start: (source = 'startup') => hook('SessionStart', { source }),
+    prompt: (prompt) => hook('UserPromptSubmit', { prompt }),
+    stop: (stop_hook_active = false) => hook('Stop', { stop_hook_active }),
+    edit(path, text) {
+      writeFileSync(join(repo, path), text);
+      return call('Write', { file_path: join(repo, path), content: text }, { type: 'update', filePath: join(repo, path) });
+    },
+    bash: (command, stdout = '') => call('Bash', { command }, { stdout, stderr: '', interrupted: false }),
+  };
+}
+const line = (output) => /^Modulator · .*$/m.exec(output.systemMessage ?? '')?.[0] ?? null;
+
+describe('the build command in the hooks', () => {
+  it('holds a finish until the check passes, without any role setting', async (t) => {
+    const session = createSession(t);
+    await session.start();
+    await session.prompt('/modulator:build spec.md');
+    await session.edit('app.py', 'x = 2\n');
+    const held = await session.stop();
+    assert.equal(held.decision, 'block');
+    assert.match(line(held), /finish held/);
+    await session.bash('pytest', '1 passed');
+    const released = await session.stop(true);
+    assert.equal(released.decision, undefined);
+    assert.match(line(released), /allowed/);
+  });
+
+  it('leaves edits from before the command out of the build', async (t) => {
+    const session = createSession(t);
+    await session.start();
+    await session.prompt('Change x');
+    await session.edit('app.py', 'x = 2\n');
+    assert.equal((await session.stop()).decision, undefined);
+    await session.prompt('/modulator:build spec.md');
+    assert.equal((await session.stop()).decision, undefined);
+    await session.edit('app.py', 'x = 3\n');
+    assert.equal((await session.stop()).decision, 'block');
+  });
+
+  it('gives the start text of a build when it is the first prompt', async (t) => {
+    const chat = createSession(t);
+    const build = createSession(t, { env: { MODULATOR_ROLE: 'build' } });
+    const expected = (await build.start()).hookSpecificOutput?.additionalContext;
+    await chat.start();
+    const text = (await chat.prompt('/modulator:build spec.md')).hookSpecificOutput?.additionalContext;
+    assert.ok(expected);
+    assert.equal(text, expected.replaceAll(build.repo, chat.repo));
+  });
+
+  it('does nothing when Modulator is off', async (t) => {
+    const session = createSession(t, { env: { MODULATOR_MODE: 'off' } });
+    assert.deepEqual(await session.prompt('/modulator:build spec.md'), {});
+  });
+});
+
+describe('the activity line in the hooks', () => {
+  it('is never part of the text for the model', async (t) => {
+    const session = createSession(t);
+    const outputs = [await session.start(), await session.prompt('/modulator:build spec.md'), await session.edit('app.py', 'x = 2\n'), await session.stop()];
+    assert.ok(outputs.filter(line).length >= 3);
+    for (const { systemMessage, ...forModel } of outputs) assert.doesNotMatch(JSON.stringify(forModel), /Modulator ·/);
+  });
+
+  it('is off in silent mode and with MODULATOR_NOTICES=off, which keeps the checks', async (t) => {
+    for (const env of [{ MODULATOR_MODE: 'silent' }, { MODULATOR_NOTICES: 'off' }]) {
+      const session = createSession(t, { env });
+      const outputs = [await session.start(), await session.prompt('/modulator:build spec.md'), await session.edit('app.py', 'x = 2\n'), await session.stop()];
+      assert.deepEqual(outputs.map(line), [null, null, null, null]);
+      assert.equal(outputs[3].decision, env.MODULATOR_NOTICES ? 'block' : undefined);
+    }
+  });
+
+  it('says once that the checks are off, and only where the build command exists', async (t) => {
+    const session = createSession(t);
+    await session.prompt('Change x');
+    assert.match(line(await session.edit('app.py', 'x = 2\n')), /checks are off/);
+    assert.equal(line(await session.edit('app.py', 'x = 3\n')), null);
+    const settings = createSession(t, { env: { CLAUDE_PLUGIN_ROOT: undefined } });
+    assert.equal(line(await settings.edit('app.py', 'x = 2\n')), null);
+  });
+
+  it('stays out of hosts that would pass it to the model', async (t) => {
+    const env = { MODULATOR_ROLE: 'build' };
+    const [codex, agy] = [CODEX_HOST, AGY_HOST].map((host) => createSession(t, { host: { ...host, projectDir: (own) => own.CLAUDE_PROJECT_DIR }, env }));
+    assert.match(line(await codex.start()), /on/);
+    assert.equal(line(await agy.start()), null);
+  });
+});

@@ -70,7 +70,7 @@ function createSession(t, { files = STACK_FILES.python, env = {} } = {}) {
     async raw(stdin, extraEnv = {}) {
       const child = spawn(process.execPath, [HOOK], {
         cwd: repo,
-        env: { ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CLAUDE_PROJECT_DIR: repo, ...session.env, ...extraEnv },
+        env: { ...BASE_ENV, PATH: bin + delimiter + BASE_ENV.PATH, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_NOTICES: 'off', CLAUDE_PROJECT_DIR: repo, ...session.env, ...extraEnv },
       });
       let stdout = '';
       session.stderr = '';

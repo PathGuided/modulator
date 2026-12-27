@@ -39,6 +39,8 @@ export const CODEX_HOST = Object.freeze({
   sessionCapabilities: ({ transcript_path: file }) => typeof file === 'string' && file !== ''
     ? { refuse_finish: true } : { refuse_finish: false, isolated_review: false },
   readEvents: readCodexEvents,
+  workflowCommand: (env) => env.PLUGIN_ROOT ? (name) => `$modulator-${name}` : null,
+  activity: 'systemMessage', // Codex shows it as a warning and keeps it out of the conversation.
 });
 
 export const buildCodexAdapterCapabilities = (options = {}) =>

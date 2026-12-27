@@ -18,6 +18,9 @@ import {
 } from '../../packs/index.mjs';
 import { redactText } from '../../packs/record-store.mjs';
 import { disabledRuleOptions, parseCommaList, parseStackChoice, pickEnv } from '../env.mjs';
+import { parseWorkflowCommand } from '../../workflow/commands.mjs';
+import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
+import { activityLine, describeActivity, ruleDescriptions, showsActivity } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
@@ -34,6 +37,7 @@ import {
   createClaudeCodeAdapter,
   createSessionStore,
   isProcessAlive,
+  readSessionState,
   toHookOutput,
 } from './adapter.mjs';
 import {
@@ -69,6 +73,10 @@ export const CLAUDE_CODE_HOST = Object.freeze({
   projectDir: (env) => env.CLAUDE_PROJECT_DIR,
   /** Capabilities that depend on the session. */
   sessionCapabilities: () => ({}),
+  /** How the user starts a command of the spec workflow, or null where Modulator is not installed as a plugin. */
+  workflowCommand: (env) => env.CLAUDE_PLUGIN_ROOT ? (name) => `/modulator:${name}` : null,
+  /** Claude Code shows a `systemMessage` to the user and keeps it out of the conversation. */
+  activity: 'systemMessage',
   /** The payload as Claude Code events. One Codex patch gives one event for each file. */
   readEvents: (payload) => [payload],
 });
@@ -233,7 +241,7 @@ function activate(cfg, root, env, { host, payload, events }) {
     stateDir: cfg.stateDir, repoPath: repoRoot, localOnly: Boolean(discovered.config?.local_only), mode,
   });
   return {
-    mode, repoRoot, resolution, adapter, recordStore,
+    mode, repoRoot, resolution, adapter, recordStore, describeRule: ruleDescriptions(resolution.activeRules),
     budgets: adapter.getCapabilities().budgets,
     newEngine: (recordSink) => createEngine({
       modelProfiles: loadModelProfiles(host.id, repoRoot, registry, env),
@@ -278,6 +286,7 @@ function newState(sessionId, cfg, root) {
     witness_used: [], // Models that already searched in this session.
     spent: { ms: 0, usd: 0 },
     told: [], // Notices that the user has seen.
+    build: cfg.build ?? null, // Set by the build command: `{ spec }`, the path that the user named, or null.
   };
 }
 
@@ -403,10 +412,14 @@ function openSession(st, { cfg, active, payload }) {
     const decision = engine.evaluate(event, { skipModelProfiles: subagent });
     const ctx = adapter.createDeliveryContext();
     const entry = { event, ...(subagent ? { subagent } : {}) };
-    saveOutcomes(entry, adapter.applyDecision(decision, event, ctx));
+    const outcomes = adapter.applyDecision(decision, event, ctx);
+    saveOutcomes(entry, outcomes);
     st.entries.push(entry);
     st.compacted_reminders = [];
-    return { event, decision, ctx };
+    const activity = describeActivity(decision.actions, outcomes, {
+      eventType: type, records: decision.records, describeRule: active.describeRule,
+    });
+    return { event, decision, ctx, activity };
   }
 
   const observe = (fields) => captureObservationsForEvent({
@@ -452,9 +465,13 @@ function openSession(st, { cfg, active, payload }) {
 
 /** Tell the user something once per session. */
 function noticeOnce(st, key, text) {
-  if (!text || st.told.includes(key)) return null;
+  return text && isFirst(st, key) ? `modulator: ${text}` : null;
+}
+
+function isFirst(st, key) {
+  if (st.told.includes(key)) return false;
   st.told.push(key);
-  return `modulator: ${text}`;
+  return true;
 }
 
 /**
@@ -470,7 +487,7 @@ function onCompacted({ st, engine }) {
   return { contexts: [st.start_text] };
 }
 
-function onSessionStart(session, payload, { cfg, active, host }) {
+function onSessionStart(session, payload, { cfg, active, host, env }) {
   const { st } = session;
   // A resumed conversation still has the start text and the reminders.
   if (st.started) return payload.source === 'compact' ? onCompacted(session) : { contexts: [] };
@@ -478,17 +495,40 @@ function onSessionStart(session, payload, { cfg, active, host }) {
     try { active.recordStore.write({ ...record, mode: session.mode, role: st.role }); } catch { /* The rules still apply. */ }
   }
   const contexts = session.ensureStarted();
+  const command = host.workflowCommand?.(env);
+  const activity = ['resume', 'fork'].includes(payload.source) ? null
+    : activityLine(command ? `on. Start with ${command('spec')} <goal>` : 'on');
   const { unsupportedRules, warnings } = active.resolution;
   const notices = [...warnings, ...cfg.witness.warnings.map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
   if (unsupportedRules.length) {
     notices.push(`modulator: ${host.name} hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
   }
-  return { contexts, notice: notices.join('\n') || null };
+  return { contexts, notice: notices.join('\n') || null, activity };
 }
 
-function onUserPromptSubmit(session, payload, { cfg }) {
+/**
+ * The build command turns the finish checks on for the rest of the session. What the session did before
+ * the command is not part of the build, so the checks start from the files as they are now.
+ */
+function startBuild({ st, observe, stack }, { cfg, build }) {
+  st.build = build;
+  if (st.role === 'build') return;
+  st.role = 'build';
+  st.phase = 'build-1';
+  if (!st.started) return; // The start of the session observes the files.
+  const observations = observe({ eventType: 'start', ...stack.session.contexts() });
+  if (hasExtraChecks(cfg)) {
+    st.head_mark = markHead(st.root);
+    st.start_diff = observations.git?.diff_sha256 ?? null;
+  }
+}
+
+function onUserPromptSubmit(session, payload, context) {
+  const { cfg, build, earlierStart = '' } = context;
   const { st } = session;
-  const contexts = session.ensureStarted();
+  if (build) startBuild(session, context);
+  const activity = build && activityLine('checks are on. A finish is held until they pass');
+  const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
   st.turn += 1;
   st.call_index = 0;
   st.calls = {}; // A call that the user interrupted gets no result.
@@ -496,7 +536,7 @@ function onUserPromptSubmit(session, payload, { cfg }) {
   if (hasExtraChecks(cfg) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
     st.prompts = [...st.prompts, payload.prompt.slice(0, MAX_PROMPT_CHARS)].slice(-MAX_PROMPTS);
   }
-  return { contexts };
+  return { contexts, activity };
 }
 
 /** The folder of a shell command. Claude Code keeps a `cd` into a subfolder for the next command. */
@@ -520,7 +560,7 @@ function onPreToolUse(session, payload, { active }) {
   const command = cwd && call.command; // A command in another project proves nothing about this one.
   const position = { call_index: st.call_index, turn_call_count: st.call_index + 1 };
   st.call_index += 1;
-  const { ctx } = session.submit('tool_call', {
+  const { ctx, activity } = session.submit('tool_call', {
     call_id: call.callId,
     tool: call.tool,
     input: call.input,
@@ -536,10 +576,10 @@ function onPreToolUse(session, payload, { active }) {
       digests: toJson(session.stack.session.beforeCall(cwd, call.tool, command)),
     };
   }
-  return { contexts: [...contexts, ...ctx.contexts], block: ctx.block };
+  return { contexts: [...contexts, ...ctx.contexts], block: ctx.block, activity };
 }
 
-function onToolResult(session, payload, { cfg, active }) {
+function onToolResult(session, payload, { cfg, active, host, env }) {
   const { st, engine, diffReads } = session;
   const contexts = session.ensureStarted();
   const call = readClaudeCall(payload, st.root);
@@ -582,7 +622,7 @@ function onToolResult(session, payload, { cfg, active }) {
   });
   // Rules read only the parse result of a written file. Its text must not reach the saved session.
   if (!result.isError) for (const excerpt of observations.file_excerpts ?? []) excerpt.content = '';
-  const { ctx } = session.submit('tool_result', {
+  const { ctx, activity } = session.submit('tool_result', {
     turn: started?.turn ?? st.turn,
     call_id: call.callId,
     tool: call.tool,
@@ -601,7 +641,13 @@ function onToolResult(session, payload, { cfg, active }) {
     ...(result.timedOut ? { timed_out: true } : {}),
     observations,
   });
-  return { contexts: [...contexts, ...ctx.contexts] };
+  const workflow = host.workflowCommand?.(env);
+  const unchecked = workflow && st.role === 'chat' && inProject && !result.isError && ['edit', 'write'].includes(call.tool) &&
+    RE_SOURCE_FILE.test(call.path) && isFirst(st, 'checks-off');
+  return {
+    contexts: [...contexts, ...ctx.contexts],
+    activity: [activity, unchecked && activityLine(`checks are off. Use ${workflow('build')} to turn them on`)].filter(Boolean).join('\n'),
+  };
 }
 
 const finishKind = (st) => st.role === 'chat' ? 'reply' : 'stop';
@@ -776,14 +822,14 @@ function attemptFinish(session, context, notices) {
   }
 
   const { observations, problem, change, unread } = observeFinish(session, context);
-  const { event, decision, ctx } = session.submit('finish', {
+  const { event, decision, ctx, activity } = session.submit('finish', {
     finish_status: 'attempt', finish_kind: finishKind(st), observations,
   });
   if (mode !== 'active') return accept(session, context, observations);
 
   if (ctx.finishRefusal) {
     st.blocks += 1;
-    return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
+    return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null, activity };
   }
   if (problem && !unread) {
     notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
@@ -815,7 +861,8 @@ function attemptFinish(session, context, notices) {
   if (unread) notices.push('modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.');
   const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
-  return accept(session, context, observations, notices);
+  const released = st.blocks > 0 && !unresolved && !unread;
+  return { ...accept(session, context, observations, notices), activity: released ? activityLine('checks passed, finish allowed') : null };
 }
 
 const reviewPrompts = (st, { payload }) => st.prompts.length ? st.prompts : promptsFromTranscript(payload.transcript_path);
@@ -894,7 +941,12 @@ async function runWitnessStep(context, step, notices) {
   });
   return context.inSession((session) => {
     const reason = recordWitnesses(session, context, step, result, notices);
-    if (reason) return { finishRefusal: { reason }, notice: notices.filter(Boolean).join('\n') || null };
+    if (reason) {
+      return {
+        finishRefusal: { reason }, notice: notices.filter(Boolean).join('\n') || null,
+        activity: activityLine('finish held: another model found a case that fails'),
+      };
+    }
     // Nobody reads the answer of a stopped hook, so start nothing else.
     return result.stopped ? accept(session, context, null, notices) : attemptFinish(session, context, notices);
   });
@@ -943,7 +995,9 @@ async function onStop(context) {
     });
     step = inSession((session) => {
       const finishRefusal = recordReview(session, review, result, notices);
-      if (finishRefusal) return { finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
+      if (finishRefusal) {
+        return { finishRefusal, notice: notices.filter(Boolean).join('\n') || null, activity: activityLine('finish held: the review found problems') };
+      }
       return attemptFinish(session, context, notices);
     });
   }
@@ -975,7 +1029,20 @@ function mergeAnswers(answers) {
     contexts: [...new Set(answers.flatMap(({ contexts = [] }) => contexts))],
     block: reason ? { reason } : null,
     notice: texts(({ notice }) => notice) || null,
+    activity: texts(({ activity }) => activity) || null,
   };
+}
+
+/** Read the build command from a prompt: `{ spec }` with the path that the user named, or null for another prompt. */
+function readBuildCommand({ hook_event_name: name, prompt }) {
+  const command = name === 'UserPromptSubmit' ? parseWorkflowCommand(prompt) : null;
+  return command?.command === 'build' ? { spec: command.specPath } : null;
+}
+
+/** Add the line about what Modulator did. `host.activity` names the field that the host shows to the user only. */
+function withActivity(output, activity, host, env) {
+  if (!activity || !host.activity || !showsActivity(env)) return output;
+  return { ...output, [host.activity]: [output[host.activity], activity].filter(Boolean).join('\n') };
 }
 
 /** Answer one hook event. Returns the JSON for the host. */
@@ -997,18 +1064,28 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
     root = realpathSync.native(candidate);
     const cfg = resolveHookConfig(env, host);
+    const sessionId = normalizeSessionId(payload.session_id);
+    const build = readBuildCommand(payload);
+    const running = build ?? readSessionState({ stateDir: cfg.stateDir, host, sessionId })?.build;
+    if (running) {
+      cfg.role = 'build';
+      cfg.build = running; // A session that starts again in another project is still a build.
+      if (running.spec) env = { ...env, [`${host.envPrefix}_SPEC`]: running.spec };
+    }
     const active = activate(cfg, root, env, { host, payload, events });
     if (active.mode === 'off') return {};
 
-    const sessionId = normalizeSessionId(payload.session_id);
     const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot, host });
-    const context = { cfg, host, active, payload, env, root, sessionId, startedAt };
+    const context = { cfg, host, active, payload, env, root, sessionId, startedAt, build };
     /** Run `work` with the session under its lock. What it returns is used only after the state is saved. */
     context.inSession = (work) => store.update(sessionId, (saved) => {
       let session;
       try {
         // A session that moved to another project starts again there.
-        if (saved?.root === root) session = openSession(saved, context);
+        // One whose first prompt is the build command also starts again, so that it gets the start text of a build.
+        const startsWithBuild = build && saved?.turn === 0 && saved.role !== 'build';
+        if (startsWithBuild) context.earlierStart = saved.start_text;
+        else if (saved?.root === root) session = openSession(saved, context);
       } catch (error) {
         process.stderr.write(`modulator: the saved session cannot be continued and starts again (${error.message})\n`);
       }
@@ -1028,7 +1105,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
     }
-    return active.mode === 'active' ? toHookOutput(eventName, said) : {};
+    return active.mode === 'active' ? withActivity(toHookOutput(eventName, said), said.activity, host, env) : {};
   } catch (error) {
     if (error instanceof ActivationError) {
       if (root && !mode) mode = loadRepoConfig(checkoutRoot(root)).config?.mode;
