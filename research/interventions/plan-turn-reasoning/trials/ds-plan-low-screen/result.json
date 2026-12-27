@@ -1,0 +1,30 @@
+{
+  "planHash": "e789cacf143ee117d19226a30ea1a7649bad4a01674ff192694fc7970f4d8c58",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "max",
+      "marks": "FPPFP",
+      "usd": 0.629019,
+      "elapsedMs": 12975805
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "plan-low",
+      "marks": "FPPPP",
+      "usd": 0.521784,
+      "elapsedMs": 10919336
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "low",
+      "marks": "FPFPP",
+      "usd": 0.336472,
+      "elapsedMs": 7298736
+    }
+  ],
+  "finding": "plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. Static low passed 3 of 5 at 0.54 times the cost and 0.56 times the wall time, so it also meets the advance rule. Every arm failed dsplan-1; only max failed dsplan-4 and only low failed dsplan-3, so each difference is one task. The longest turn in each session produced 18,600 to 41,200 output tokens at static low and 29,400 to 50,500 at max. These ranges do not show how much either arm spent on planning or where plan-low saved money. All 649 assistant responses came from Pareto Inference, and no session needed a rerun.",
+  "next": "Replicate on DeepSeek with all three arms and at least three attempts per task on these five tasks, with a new plan, before changing the family policy. Compare costs before and after the first successful edit or write in each arm to locate the savings.",
+  "decision": "advance"
+}

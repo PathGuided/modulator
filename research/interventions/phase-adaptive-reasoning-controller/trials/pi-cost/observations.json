@@ -1,0 +1,18 @@
+{
+  "planHash": "03a2b4033870001b70f9fee215f8b8dfdfc63c1a2171562febcfeeeb8e08c122",
+  "date": "2026-12-27",
+  "outcomes": [
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"solar-battery-tou-net-metering","arm":"adaptive","mark":"P","usd":0.0017350660000000002,"elapsedMs":24117,"calls":12,"flags":[true,true],"reasoning":3255,"nativeEdits":4,"floorCalls":4},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"bgp-route-flap-damping-selector","arm":"adaptive","mark":"P","usd":0.001138182,"elapsedMs":18324,"calls":9,"flags":[true,true],"reasoning":1638,"nativeEdits":3,"floorCalls":5},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"hospital-er-bed-isolation-transfer","arm":"static","mark":"P","usd":0.0008616279999999999,"elapsedMs":11385,"calls":8,"flags":[true,true],"reasoning":938,"nativeEdits":3,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"cdn-origin-shield-stale-if-error","arm":"static","mark":"P","usd":0.002366314,"elapsedMs":44923,"calls":12,"flags":[true,true],"reasoning":6796,"nativeEdits":3,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"cdn-origin-shield-stale-if-error","arm":"adaptive","mark":"P","usd":0.0024087299999999996,"elapsedMs":40624,"calls":12,"flags":[true,true],"reasoning":7166,"nativeEdits":3,"floorCalls":5},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"ridehail-surge-pool-detour-matcher","arm":"static","mark":"P","usd":0.0025700260000000004,"elapsedMs":41516,"calls":13,"flags":[true,true],"reasoning":4715,"nativeEdits":3,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"ridehail-surge-pool-detour-matcher","arm":"adaptive","mark":"P","usd":0.0023224639999999998,"elapsedMs":41890,"calls":11,"flags":[true,true],"reasoning":6826,"nativeEdits":5,"floorCalls":4},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"loyalty-split-tender-partial-return","arm":"static","mark":"P","usd":0.0017359980000000003,"elapsedMs":32759,"calls":8,"flags":[true,true],"reasoning":5110,"nativeEdits":5,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"bgp-route-flap-damping-selector","arm":"static","mark":"P","usd":0.001021402,"elapsedMs":16626,"calls":8,"flags":[true,true],"reasoning":1702,"nativeEdits":3,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"loyalty-split-tender-partial-return","arm":"adaptive","mark":"P","usd":0.0029290559999999998,"elapsedMs":55623,"calls":14,"flags":[true,true],"reasoning":8553,"nativeEdits":5,"floorCalls":7},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"solar-battery-tou-net-metering","arm":"static","mark":"P","usd":0.0011158779999999998,"elapsedMs":17824,"calls":8,"flags":[true,true],"reasoning":2416,"nativeEdits":3,"floorCalls":0},
+    {"model":"mistralai/mistral-5-nano","repeat":1,"task":"hospital-er-bed-isolation-transfer","arm":"adaptive","mark":"P","usd":0.002435526,"elapsedMs":36462,"calls":13,"flags":[true,true],"reasoning":5242,"nativeEdits":3,"floorCalls":7}
+  ]
+}

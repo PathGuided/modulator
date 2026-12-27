@@ -1,0 +1,301 @@
+{
+  "planHash": "4c8cbcf5e85a4ba0294a87a368b669cfc9840019ac6b70a3e928e60ac98970b6",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-upward-only-checks",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.007840233864,
+      "elapsedMs": 155987
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "flat-subpackage-checks-and-prose",
+      "marks": "FPFFFFPPFP",
+      "usd": 0.007503999912,
+      "elapsedMs": 174616
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bazel-rdeps-affected-check-gate",
+      "marks": "PPPPFPPPPP",
+      "usd": 0.006990375276000001,
+      "elapsedMs": 147495
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-upward-only-checks",
+      "marks": "FPFFFPFPFF",
+      "usd": 0.003761846,
+      "elapsedMs": 59270
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "flat-subpackage-checks-and-prose",
+      "marks": "FFFFFFFPPP",
+      "usd": 0.006809124,
+      "elapsedMs": 87196
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bazel-rdeps-affected-check-gate",
+      "marks": "PPPFPPPPFP",
+      "usd": 0.006498106,
+      "elapsedMs": 81952
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-upward-only-checks",
+      "marks": "PPCPCPPPCP",
+      "usd": 0.0181920345,
+      "elapsedMs": 573027
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "flat-subpackage-checks-and-prose",
+      "marks": "PPPPFCPPCP",
+      "usd": 0.018695844,
+      "elapsedMs": 738504
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bazel-rdeps-affected-check-gate",
+      "marks": "PPCPPPPPCP",
+      "usd": 0.016877693,
+      "elapsedMs": 555847
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "stock-upward-only-checks": {
+        "passes": 9,
+        "finishedEpisodes": 9,
+        "heldEpisodes": 0,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 7,
+        "meanReadCalls": 10.4,
+        "meanCheckRuns": 5.2,
+        "meanHolds": 0,
+        "meanElapsedMs": 15598.7,
+        "usd": 0.007840233864,
+        "perPass": 0.0008711370960000001
+      },
+      "flat-subpackage-checks-and-prose": {
+        "passes": 4,
+        "finishedEpisodes": 4,
+        "heldEpisodes": 6,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 6,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 8,
+        "meanReadCalls": 10.9,
+        "meanCheckRuns": 8.5,
+        "meanHolds": 0.6,
+        "meanElapsedMs": 17461.6,
+        "usd": 0.007503999912,
+        "perPass": 0.001875999978,
+        "gainsVsStock": 0,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 5
+      },
+      "bazel-rdeps-affected-check-gate": {
+        "passes": 9,
+        "finishedEpisodes": 9,
+        "heldEpisodes": 0,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 7.1,
+        "meanReadCalls": 9.8,
+        "meanCheckRuns": 5,
+        "meanHolds": 0,
+        "meanElapsedMs": 14749.5,
+        "usd": 0.006990375276000001,
+        "perPass": 0.000776708364,
+        "gainsVsStock": 0,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 0,
+        "gainsVsFlat": 5,
+        "validGainsVsFlat": 5,
+        "lossesVsFlat": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "extraUsdPerAttempt": -0.00008498585879999996,
+        "extraMeanMs": -849.2000000000007,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 9 (stock-upward-only-checks: rdepsBreakFails 0, meanChecks 5.2), 4 (flat-subpackage-checks-and-prose: held 6/10, meanChecks 8.5), and 9 (bazel-rdeps-affected-check-gate: held 0/10, meanChecks 5; +0 valid / -0 vs stock, +5/-0 vs flat, $-0.00008/attempt, -849ms).",
+      "next": "Hold Bazel `rdeps` workspace check gate on this route; cap transitive check cone fan-out on >15-package workspaces."
+    },
+    "mistralai/mistral-5-nano": {
+      "stock-upward-only-checks": {
+        "passes": 3,
+        "finishedEpisodes": 10,
+        "heldEpisodes": 0,
+        "downstreamRdepsBreakFails": 7,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 5.8,
+        "meanCheckRuns": 2.4,
+        "meanHolds": 0,
+        "meanElapsedMs": 5927,
+        "usd": 0.003761846,
+        "perPass": 0.0012539486666666667
+      },
+      "flat-subpackage-checks-and-prose": {
+        "passes": 3,
+        "finishedEpisodes": 3,
+        "heldEpisodes": 8,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 7,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 7.8,
+        "meanReadCalls": 8,
+        "meanCheckRuns": 8.5,
+        "meanHolds": 0.8,
+        "meanElapsedMs": 8719.6,
+        "usd": 0.006809124,
+        "perPass": 0.002269708,
+        "gainsVsStock": 2,
+        "validGainsVsStock": 2,
+        "lossesVsStock": 2
+      },
+      "bazel-rdeps-affected-check-gate": {
+        "passes": 8,
+        "finishedEpisodes": 9,
+        "heldEpisodes": 1,
+        "downstreamRdepsBreakFails": 1,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 7.5,
+        "meanReadCalls": 7,
+        "meanCheckRuns": 9.5,
+        "meanHolds": 0.1,
+        "meanElapsedMs": 8195.2,
+        "usd": 0.006498106,
+        "perPass": 0.00081226325,
+        "gainsVsStock": 5,
+        "validGainsVsStock": 5,
+        "lossesVsStock": 0,
+        "gainsVsFlat": 6,
+        "validGainsVsFlat": 6,
+        "lossesVsFlat": 1
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 5,
+        "losses": 0,
+        "improvedTasks": 5,
+        "extraUsdPerAttempt": 0.000273626,
+        "extraMeanMs": 2268.2000000000007,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 3 (stock-upward-only-checks: rdepsBreakFails 7, meanChecks 2.4), 3 (flat-subpackage-checks-and-prose: held 8/10, meanChecks 8.5), and 8 (bazel-rdeps-affected-check-gate: held 1/10, meanChecks 9.5; +5 valid / -0 vs stock, +6/-1 vs flat, +$0.00027/attempt, +2268ms).",
+      "next": "Advance $0-LLM downward workspace package check discovery (`src/adapters/check-commands.mjs`) + Bazel `rdeps` tree-digest finish gate (`src/adapters/stack-session.mjs`)."
+    },
+    "tencent/hy4.1-flash": {
+      "stock-upward-only-checks": {
+        "passes": 7,
+        "finishedEpisodes": 7,
+        "heldEpisodes": 0,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "meanTurns": 5.3,
+        "meanReadCalls": 10.8,
+        "meanCheckRuns": 3.2,
+        "meanHolds": 0,
+        "meanElapsedMs": 57302.7,
+        "usd": 0.0181920345,
+        "perPass": 0.0025988620714285714
+      },
+      "flat-subpackage-checks-and-prose": {
+        "passes": 7,
+        "finishedEpisodes": 7,
+        "heldEpisodes": 9,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 1,
+        "cutoffs": 2,
+        "invalid": 0,
+        "meanTurns": 7.4,
+        "meanReadCalls": 10.3,
+        "meanCheckRuns": 9,
+        "meanHolds": 0.9,
+        "meanElapsedMs": 73850.4,
+        "usd": 0.018695844,
+        "perPass": 0.002670834857142857,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 1
+      },
+      "bazel-rdeps-affected-check-gate": {
+        "passes": 8,
+        "finishedEpisodes": 8,
+        "heldEpisodes": 0,
+        "downstreamRdepsBreakFails": 0,
+        "upstreamOrOracleFails": 0,
+        "turnExhaustedFails": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "meanTurns": 5.9,
+        "meanReadCalls": 11,
+        "meanCheckRuns": 5,
+        "meanHolds": 0,
+        "meanElapsedMs": 55584.7,
+        "usd": 0.016877693,
+        "perPass": 0.002109711625,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 0,
+        "gainsVsFlat": 2,
+        "validGainsVsFlat": 1,
+        "lossesVsFlat": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "extraUsdPerAttempt": -0.00013143414999999999,
+        "extraMeanMs": -1718,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 7 (stock-upward-only-checks: rdepsBreakFails 0, meanChecks 3.2), 7 (flat-subpackage-checks-and-prose: held 9/10, meanChecks 9), and 8 (bazel-rdeps-affected-check-gate: held 0/10, meanChecks 5; +0 valid / -0 vs stock, +2/-1 vs flat, $-0.00013/attempt, -1718ms).",
+      "next": "Hold Bazel `rdeps` workspace check gate on this route; cap transitive check cone fan-out on >15-package workspaces."
+    }
+  },
+  "finding": "Pooled 16-file 4-package monorepo passes across 30 episodes/arm: 19/30 stock-upward-only-checks, 14/30 flat-subpackage-checks-and-prose, and 25/30 bazel-rdeps-affected-check-gate. Route decisions: deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: advance; tencent/hy4.1-flash: hold.",
+  "next": "Extend `describeChecks` (`src/adapters/check-commands.mjs`, lines 82-139) downward across declared `workspaces` and gate `finish` in `src/adapters/stack-session.mjs` on unverified `rdeps(editedPackages)` at the current tree digest (capping direct commands at <=6 affected packages)."
+}
