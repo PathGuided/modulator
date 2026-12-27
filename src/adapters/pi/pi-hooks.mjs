@@ -64,6 +64,7 @@ import { resolveCodegenProvenance } from './codegen-provenance.mjs';
 import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
+import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -561,6 +562,9 @@ export function createPiHookController({
   const exceptionGuardKeysSeen = new Set();
   let exceptionGuardDeliveries = 0;
 
+  // $0-LLM Furnas fisheye outline deduplication state (once per file rev in active build mode).
+  const fisheyeOutlinesSeen = new Set();
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -870,6 +874,7 @@ export function createPiHookController({
     nonVacuousDeliveries = 0;
     exceptionGuardKeysSeen.clear();
     exceptionGuardDeliveries = 0;
+    fisheyeOutlinesSeen.clear();
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1352,6 +1357,22 @@ export function createPiHookController({
       return undefined;
     }
 
+    if (
+      process.env.PI_MODULATOR_FISHEYE_READ !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      toolName === 'read' &&
+      pathVal
+    ) {
+      const snap = computeFisheyeReadSnap(sessionCwd, pathVal, inputObj.offset, inputObj.limit);
+      if (snap) {
+        const nextInput = { ...inputObj, offset: snap.offset, limit: snap.limit };
+        syncMutatedInput(inputObj, nextInput);
+        const tracked = openCalls.get(callId);
+        if (tracked) tracked.input = structuredClone(nextInput);
+      }
+    }
+
     // Run the same adapter safety/approval check on direct calls before execution.
     const directApproval = await adapter.runApprovalCheck({
       tool: toolName,
@@ -1578,6 +1599,16 @@ export function createPiHookController({
         const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
         if (returnedLines > 0) {
           recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
+          if (process.env.PI_MODULATOR_FISHEYE_READ !== '0') {
+            const outline = buildFisheyeOutlineNote(
+              sessionCwd,
+              pathVal,
+              startLine,
+              startLine + returnedLines - 1,
+              fisheyeOutlinesSeen,
+            );
+            if (outline) allNotes.push(outline);
+          }
         }
         if (
           process.env.PI_MODULATOR_DIFF3_CONFLICT !== '0' &&
