@@ -219,7 +219,7 @@ assert.equal(r.netAmount, 2780);
       ]);
       assert.equal(aud.checksumOk, true);
       assert.equal(aud.auditNetMatch, true);
-      return true;
+      return app.store.auditLog;
     `,
   }),
 
@@ -434,7 +434,7 @@ assert.equal(r.netAmount, 56000);
       ]);
       assert.equal(aud.checksumOk, true);
       assert.equal(aud.auditNetMatch, true);
-      return true;
+      return app.store.auditLog;
     `,
   }),
 
@@ -652,7 +652,7 @@ assert.equal(r.netAmount, 735);
       ]);
       assert.equal(aud.checksumOk, true);
       assert.equal(aud.auditNetMatch, true);
-      return true;
+      return app.store.auditLog;
     `,
   }),
 
@@ -873,7 +873,7 @@ assert.equal(r.netAmount, 5100);
       ]);
       assert.equal(aud.checksumOk, true);
       assert.equal(aud.auditNetMatch, true);
-      return true;
+      return app.store.auditLog;
     `,
   }),
 
@@ -1099,7 +1099,7 @@ assert.equal(r.netAmount, 23000);
       ]);
       assert.equal(aud.checksumOk, true);
       assert.equal(aud.auditNetMatch, true);
-      return true;
+      return app.store.auditLog;
     `,
   }),
 ];

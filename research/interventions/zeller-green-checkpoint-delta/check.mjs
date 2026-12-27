@@ -55,6 +55,15 @@ for (const task of TASKS) {
     mutantChecks += 1;
   }
 
+  // C01 requires the normalized account to be returned. The hidden oracle
+  // uses the account state but never inspects this return value.
+  const skippedChecks = task.createReferenceFiles();
+  skippedChecks.set('src/app.mjs', skippedChecks.get('src/app.mjs').replace(
+    'setupAccount: (p) => handleSetupAccount(store, p)', 'setupAccount: (p) => { handleSetupAccount(store, p); }',
+  ));
+  skippedChecks.set('test/suite.test.mjs', 'export const CHECKS = [];');
+  assert.throws(() => task.gradeRepository(skippedChecks), /Check suite failed .*C01/);
+
   // 5. Verify Zeller transition delta is strictly smaller and more focused than HEAD..WORKTREE diff
   const headDelta = computeUnifiedHunkDelta(headFiles, regFiles, 2);
   const greenDelta = computeUnifiedHunkDelta(greenFiles, regFiles, 3);

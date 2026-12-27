@@ -291,11 +291,14 @@ ${initialTestText}
 Repair the workspace so BOTH Part 1 and Part 2 pass 100% of multi-module requirements across \`src/app.mjs\`, controllers, workers, adapters, and CLI consumers. Run \`run_tests\` to confirm all 12 checks pass and call \`finish\`.`;
     },
     gradeRepository(filesMap) {
-      const suite = runNamedCheckSuite(filesMap);
+      // Candidates can edit tests during repair. Always grade with the original checks.
+      const graded = new Map(filesMap);
+      graded.set('test/suite.test.mjs', referenceFiles.get('test/suite.test.mjs'));
+      const suite = runNamedCheckSuite(graded);
       if (suite.failed.length > 0) {
         throw new Error(`Check suite failed (${suite.failed.map((f) => f.id).join(', ')})`);
       }
-      return runWorkspaceEntry(filesMap, 'src/index.mjs', hiddenOracleRunnerSource, 1500);
+      return runWorkspaceEntry(graded, 'src/index.mjs', hiddenOracleRunnerSource, 1500);
     },
   };
 }

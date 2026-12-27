@@ -513,6 +513,19 @@ export * from './policies/${slug}-policy.mjs';
   const mutant2Engine = buildEngineSource(enrichedMutant2Primary, previewFixedBody);
 
   const initialFiles = makeWorkspaceMap(initialEngine);
+  // Keep the visible workspace unchanged. Check the engine surface and audit
+  // events independently of the candidate's editable auditor.
+  const originalExports = runWorkspaceEntry(initialFiles, enginePath);
+  const requiredTypes = Object.entries(originalExports).map(([name, value]) => [name, typeof value]);
+  const gradeSource = `
+    const engine = __require(${JSON.stringify(enginePath)});
+    for (const [name, type] of ${JSON.stringify(requiredTypes)}) {
+      if (typeof engine[name] !== type) throw new Error('Missing or incompatible engine export: ' + name);
+    }
+    const auditLog = (() => { ${integrationRunnerSource} })();
+    return JSON.stringify(auditLog.map(e => [e.channel, e.bucketKey, e.requestId, e.netAmount, e.checksumAfter]));
+  `;
+  const expectedAudit = runWorkspaceEntry(makeWorkspaceMap(referenceEngine), 'src/index.mjs', gradeSource);
   const initialLines = initialEngine.split('\n');
   const lineCount = initialLines.length;
   assert.ok(lineCount >= 385 && lineCount <= 475, `Expected ${enginePath} to be 385..475 lines, got ${lineCount}`);
@@ -601,7 +614,9 @@ ${firstRead.text}`;
       return [makeWorkspaceMap(mutant1Engine), makeWorkspaceMap(mutant2Engine), truncated];
     },
     gradeRepository(filesMap) {
-      return runWorkspaceEntry(filesMap, 'src/index.mjs', integrationRunnerSource, 1500);
+      const audit = runWorkspaceEntry(filesMap, 'src/index.mjs', gradeSource);
+      assert.equal(audit, expectedAudit, 'Audit log differs from the reference commits');
+      return true;
     },
   };
 }

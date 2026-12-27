@@ -52,6 +52,16 @@ for (const task of TASKS) {
     mutantChecks += 1;
   }
 
+  const missingAudit = task.createReferenceFiles();
+  missingAudit.set(task.enginePath, missingAudit.get(task.enginePath).replace(/^  recordAuditEvent\(.*$/m, ''));
+  assert.throws(() => task.gradeRepository(missingAudit), /Audit log differs/);
+
+  const missingExport = task.createReferenceFiles();
+  missingExport.set(task.enginePath, missingExport.get(task.enginePath).replace(
+    'export function resetEphemeralMetrics', 'function resetEphemeralMetrics',
+  ));
+  assert.throws(() => task.gradeRepository(missingExport), /Missing or incompatible engine export: resetEphemeralMetrics/);
+
   // 4. Verify Turn-0 window geometry across all 3 arms
   const engineSrc = initFiles.get(task.enginePath);
   const rawObs = formatReadObservation(
