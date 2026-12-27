@@ -73,11 +73,15 @@ describe('the built plugins', () => {
   }
 
   it('give the skills names that the build command recognises', () => {
-    const typed = { 'claude-code': '/modulator:', codex: '$modulator:', cursor: '/', agy: '/' };
+    const typed = { 'claude-code': '/modulator:', codex: '$modulator:', cursor: '/', agy: '/modulator:' };
     for (const [host, prefix] of Object.entries(typed)) {
       const commands = readdirSync(join(out, host, 'skills')).map((name) => parseWorkflowCommand(`${prefix}${name} spec.md`)?.command);
       assert.deepEqual(commands.sort(), ['build', 'review', 'spec'], host);
     }
+  });
+
+  it('contain the status line program for agy', () => {
+    assert.equal(execFileSync(process.execPath, [join(out, 'agy/src/adapters/agy/status.mjs')], { input: '{}', encoding: 'utf8' }), '\n');
   });
 
   it('have the hooks file that Codex and Cursor load by default only for Claude Code', () => {

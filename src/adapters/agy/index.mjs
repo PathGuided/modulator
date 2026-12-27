@@ -2,7 +2,7 @@
 // settings below.
 // Pure Node >=22.19 ESM, zero external dependencies.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildClaudeCodeAdapterCapabilities } from '../claude-code/adapter.mjs';
@@ -32,6 +32,9 @@ export const AGY_HOST = Object.freeze({
   projectDir: () => null, // The `cwd` of every event is the project.
   sessionCapabilities: () => ({}),
   readEvents: (event) => [event],
+  // Only the plugin with the skills has the commands.
+  workflowCommand: ({ PLUGIN_ROOT: root }) => root && existsSync(join(root, 'skills/build/SKILL.md')) ? (name) => `/modulator:${name}` : null,
+  activity: 'activity', // Not a field of `agy`, whose hook texts all go to the model. The status line shows it.
 });
 
 export const buildAgyAdapterCapabilities = (options = {}) =>
