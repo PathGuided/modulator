@@ -1,0 +1,65 @@
+{
+  "id": "slots",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Sensitivity testing at the changed expression",
+  "mechanism": "Use the trusted compiler's contextual type at the edited literal and query assignability of a string and a boolean. Combine with compiler-parsed directives, active checking and a conservative guard on unstable call signatures.",
+  "trigger": "Successful real direct no-emit check. Stable Git checkout and known numeric substitutions in two source files. No inference from diagnostics alone.",
+  "hypothesis": "A contextual target can distinguish constrained slots from any, unchecked JS and permissive unions. Suppression metadata matters even with a target. A changed call can resolve a different signature, so denying evidence on overloaded and generic calls may cost true positives.",
+  "arms": {
+    "stock": "Pi's ts_typecheck_verified after plain tsc. This describes check coverage and has no claim about the tested replacements.",
+    "syntax": "Program membership, effective JS and TS checking, file directives and suppression of the edited line.",
+    "typed": "Contextual type rejects both replacements. Ignore suppression.",
+    "nonTop": "Syntax evidence and a contextual target other than any or unknown.",
+    "number": "Syntax evidence and a target rendered as number.",
+    "context": "Syntax evidence and rejection of both sentinel types.",
+    "stable": "Context with no credit for calls with multiple signatures or type parameters."
+  },
+  "primary": [
+    "stock",
+    "stable"
+  ],
+  "models": [
+    "offline/typescript-5.9.3",
+    "offline/typescript-7.1.2"
+  ],
+  "tasks": [
+    "imported",
+    "top",
+    "opaque",
+    "broad",
+    "automation",
+    "offline",
+    "disabled",
+    "toggle",
+    "inferred",
+    "license",
+    "wrapped",
+    "unrelated",
+    "spent",
+    "optOut",
+    "plainJs",
+    "documentedJs",
+    "checkedJs",
+    "optIn",
+    "missing",
+    "unchecked",
+    "direct",
+    "overloaded",
+    "disjoint",
+    "conditional"
+  ],
+  "hashes": {
+    "context.mjs": "034c24ecd5b8d159a5148fc6d924482985b40270540a3c12fe4774f48da16dcc",
+    "projects.mjs": "7270c5de8fcf5daf7231158473bd6e0c19d62cd5ddb01e7807065a89fa059b02",
+    "probe.mjs": "0a7d913c2f600b89ee24d01516691ddd0322c485ff3159dad0670858beafcbf2"
+  },
+  "repeats": 1,
+  "seed": 320125,
+  "budgetUsd": 0,
+  "source": "New multi-file transport settings with an independent second typed edit. Exclude earlier project families and outbound/inbound calibration (Pi 1/2 on the sensitivity label, guarded API 2/2 on each version).",
+  "settings": "Serial without time limits. Per version shared plain tsc, API and four independent CLI validation copies. Separate version-matched API and checker, using 5.9.3 parser metadata on both. Milliseconds [original, API, four attempts] exclude initial imports, include per-project setup of the API and disposable validation files in the final field. No running applications, providers, installations or scripts.",
+  "outcome": "P if complete rejection predicted iff both edited locations separately reject both literal replacements (the string offline and boolean false). Require nonzero CLI status and TS2322, TS2345 or TS2769 on the changed line. F if wrong in either direction. Abort on unstable inputs, broken original, unavailable API or unexpected diagnostic.",
+  "decision": "Per version retire on a false approval or no net gain over stock. Advance only to broader offline testing with >=4 net gains, <=1 stock losses, strictly better accuracy than syntax, typed, nonTop and number, no more false approvals than unguarded context, and summed API time below half that of four validation copies. Hold otherwise.",
+  "limits": "Known single-line ASCII numeric edits with supplied offsets. One project family. Contextual type can change after substitution. A correctly typed but semantically wrong number can pass. These two sentinels are not a test of verification quality or task acceptance."
+}
