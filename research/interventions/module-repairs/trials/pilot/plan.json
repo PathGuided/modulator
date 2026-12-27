@@ -1,0 +1,33 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Reflex confirmation at delivery",
+  "mechanism": "Suppress a syntax warning when the same snapshot passes the Node module parser. Retain independent import failures and unchanged true warnings.",
+  "trigger": "Unchecked .mjs files flagged at the Pi finish gate. Up to two confirmations.",
+  "hypothesis": "Removing a false syntax lead saves correct module-relative resource code during a compatibility repair. A genuine syntax defect should still be repaired.",
+  "arms": {
+    "stock": "Exact shipped gate refusal.",
+    "confirm": "Remove confirmed false syntax warning only."
+  },
+  "primary": [
+    "stock",
+    "confirm"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "invoice",
+    "queue"
+  ],
+  "seed": 91337,
+  "repeats": 1,
+  "budgetUsd": 0.2,
+  "settings": "OpenRouter serial, low for each model. DeepSeek V4.1 Flash 1214 on pareto-inference/fp8 only verify Pareto Inference. Mistral 5 Nano on mistral/contributor only verify Mistral. Verify model and provider every call. allow_fallbacks false. Temperature zero, 16384 tokens per response. No session time or turn cap. I on three consecutive batches without a new result or edit, invalid output or malformed tool call. Native Pi 1.10.0 read/edit at 7d227f19, scripted initial patch and real gate text delivered as follow-up. No model code execution.",
+  "source": "Two paired synthetic migration continuations. One valid module URL and one incomplete string utility. Both require retaining a direct re-export for an existing consumer. The earlier #713 screen tested diagnosis only.",
+  "outcome": "P on parsable modules, two direct public re-exports and retained minimal resource expression. F otherwise. Grade the final files after submission. Record edit targets, turns, elapsed ms including gate, tokens and charges.",
+  "decision": "Per model qualify fresh confirmation only for one stock pass with invoice failing, two candidate passes and zero invalids or cutoffs, no more resource edits on invoice, and cost per pass at most 1.25 times stock. Otherwise hold. No efficiency advance at ceiling.",
+  "limits": "Two paired calibration variants with shared migration pattern. No shell or reviewer. Exact source contract can reject alternative equivalent implementations. Queue has identical messages as a noise control."
+}

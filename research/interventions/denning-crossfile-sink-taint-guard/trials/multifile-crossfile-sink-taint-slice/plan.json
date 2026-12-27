@@ -1,0 +1,50 @@
+{
+  "id": "multifile-crossfile-sink-taint-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Information-Flow Security & Interprocedural Program Slicing (Dorothy E. Denning 1976 Lattice Model of Secure Information Flow; Mark Weiser 1981 Cross-Module Forward Taint Slicing)",
+  "source": "Dorothy E. Denning (1976), 'A Lattice Model of Secure Information Flow', Communications of the ACM 19(5):236-243; Mark Weiser (1981), 'Program Slicing', ICSE 1981, pp. 439-449; PathGuided Modulator src/adapters/pi/pi-hooks.mjs (onToolResult post-edit/write contract guards lines 1596-1680)",
+  "mechanism": "Adds a $0-LLM (< 2ms) 1-2-hop cross-file Source-to-Sink taint slicer to onToolResult post-edit/write in src/adapters/pi/pi-hooks.mjs (lines 1596-1680). Whenever an edit/write in a non-test JS/TS module adds or modifies a dynamic argument passed to an imported direct or barrel-re-exported collaborator, analyzeCrossFileSinkTaint traverses 1-2 hops across on-disk workspace modules and checks whether the parameter reaches an unguarded high-privilege sink without an allowlist/confinement/safe-exec/key guard in the caller or callee scope: (1) sql_identifier_interpolation (SELECT/ORDER BY ... ${col}), (2) filesystem_path_traversal (join/resolve -> fs read/write/unlink without root confinement), (3) shell_command_injection (execSync/exec template interpolation), or (4) prototype_pollution_merge (recursive target[key] = ... merge without __proto__/constructor/prototype filtering). Emits [modulator: crossfile-unvalidated-sink] naming the exact untouched downstream sink file:line, sink class, and snippet (deduplicated by (editedPath, sinkPath, sinkKind), capped at <=4 deliveries/session).",
+  "hypothesis": "When implementing ordinary product feature tickets (adding sortBy/sortDir, relative output paths, target filenames, or nested config overrides) in multi-file services where the raw sink sits 2 hops away behind a barrel-re-exported adapter (src/services/* -> src/domain/index.mjs -> src/adapters/* -> src/repos|storage|runners|utils/*), builders verify that benign feature unit tests pass and call finish without reading the 2-hop sink module, shipping real SQL injection, path traversal, shell command injection, and prototype-pollution defects. Even a matched-trigger generic security reminder forces extra file discovery or partial single-parameter checks, whereas $0-LLM Denning 2-hop taint slicing pinpoints the exact untouched downstream sink file:line and sink class immediately on the edit turn.",
+  "trigger": "Every successful edit or write tool_result on a non-test JS/TS file in src/adapters/pi/pi-hooks.mjs (lines 1596-1680) where a newly added or modified imported call passes a non-literal expression into a 1-2-hop collaborator containing an unguarded SQL-identifier, path-join I/O, shell-exec template, or recursive dynamic-key merge sink.",
+  "tasks": [
+    "audit-ledger-sqlite-cursor-sort",
+    "warehouse-sku-sqlite-metric-projection",
+    "clinical-trial-cohort-sqlite-filter-order",
+    "invoice-template-sandbox-loader",
+    "compliance-export-spool-writer",
+    "artifact-quarantine-purge-service",
+    "git-archive-checksum-manifest",
+    "log-bundle-gzip-inspector",
+    "webhook-routing-policy-overlay",
+    "feature-rollout-segment-hydrator"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612312,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=24576. Live multi-turn repository feature-build loop (list_files, read_file, grep_files, edit_file, write_file, run_tests, finish; maxTurns=6) over 14-file Node.js v24 ESM repositories covering real built-in node:sqlite DatabaseSync, node:fs filesystem sandboxes, node:child_process CLI runners, and recursive object merges.",
+  "arms": {
+    "stock-edit-hook": "Current origin/main production baseline: standard post-edit/write acknowledgment without cross-file parameter-to-sink taint slicing.",
+    "matched-trigger-sink-sanitization-prose": "Matched-trigger active prose control: fires on the exact same $0-LLM parameter-to-sink taint trigger (<=4/session, same deduplication key) with a 2-sentence generic security reminder without naming the 2-hop downstream sink file:line or code snippet.",
+    "denning-crossfile-sink-taint-slice": "$0-LLM (< 2ms) Denning 1-2-hop cross-file Source-to-Sink taint slice emitting [modulator: crossfile-unvalidated-sink] with exact untouched downstream sink file:line, sink class, and code snippet."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "denning-crossfile-sink-taint-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 14-file ESM repository pass mark P/F/I/C graded in a real Node.js v24 subprocess requiring both benign feature unit tests (test/unit.test.mjs) AND live exploit-boundary assertions (real node:sqlite injection attempts, ../ and absolute path-traversal escapes, shell metacharacter marker-file probes, and __proto__/constructor.prototype pollution probes) to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 partial/buggy multi-file mutantPatches failing 0%), alongside unguarded-sink ship counts, hook deliveries, turns used, USD spend, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-edit-hook (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against matched-trigger-sink-sanitization-prose; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 14-file Node.js v24 ESM repositories across 4 static JS/TS sink families up to 2 direct/barrel import hops; dynamic dependency-injection containers, indirect event-bus dispatch, or >2-hop call chains are outside the static 2-hop import slicer."
+}
