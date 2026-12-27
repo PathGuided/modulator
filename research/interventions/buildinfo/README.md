@@ -14,3 +14,35 @@ The [TypeScript incremental compiler](https://www.typescriptlang.org/tsconfig/in
 This differs from [the compiler inclusion screen](https://github.com/PathGuided/modulator/pull/673). It asks whether *later* files differ after a pause. The original check runs with ordinary arguments. A file list requested by changing that command is outside the comparison. The treatment collects no source text, uses no TypeScript API, runs no additional compiler and sends no path. Its prior fingerprint must be local and bound to a trusted check. Saved messages alone would not supply it.
 
 In calibration both compiler versions detected one broken replacement and one harmless new cache entry. Stock anticipated one of those two outcomes and the combined signal anticipated both. Four defective decisions failed at least one case. A separate boundary check rejected unsafe and malformed records.
+
+## Findings
+
+**Hold on both compiler versions.** [The plan](trials/default/plan.json) and [results](trials/default/result.json) cover the same 24 transitions on TypeScript 5.9.3 and 7.1.2. Every decision matched across versions. These are two toolchains on one set of examples.
+
+| Recheck signal | Correct on 5.9.3 | Correct on 7.1.2 | Requests per version | Missed failures of 14 | Healthy rechecks of 10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current input digest | 10/24 | 10/24 | 0 | 14 | 0 |
+| Always check again | 14/24 | 14/24 | 24 | 0 | 10 |
+| Metadata for listed files | 14/24 | 14/24 | 10 | 7 | 3 |
+| Names in parent directories | 10/24 | 10/24 | 6 | 11 | 3 |
+| Either change | 14/24 | 14/24 | 14 | 5 | 5 |
+
+Both versions produced a usable prior observation in all 22 incremental settings. The two runs without incremental checking had no build record. Neither signal could anticipate the broken one.
+
+- The file signal caught hidden, nested, oversized and declaration replacements. It also requested a rerun after a required import disappeared, since the previous file inventory could no longer be reproduced.
+- Looking for direct siblings added two correct requests in known directories. It also flagged a new valid file and an excluded sibling. Refreshing unchanged bytes, changing a value legally and deleting the compiler cache accounted for the other three healthy rechecks.
+- The combination missed four failures with a usable record. Three appeared in directories absent from the record. In the fourth, the file existed but the probe's conservative path filter skipped parentheses in a route group. This is a limitation of the prototype. A parsed record does not establish coverage of every member.
+- The combined signal gained four decisions over stock, with nine wins and five losses. It gained none over listed metadata. Always checking again matched the score and missed no failures. Extra checks are a meaningful tradeoff only if the operator values fewer requests more than the missed errors. The study measures no savings.
+
+## Limits and replay
+
+[The probe](probe.mjs) uses synthetic checkout data and real Git. Each application changes a tracked client before the initial check. After the compiler passes, the production Pi observer confirms the ordinary `tsc --noEmit` command. The probe then changes only ignored files. Every stock digest stays constant. The independent grader discards build state and repeats the same compiler command. Any healthy outcome counts as an unnecessary request even if a semantic change deserves review. The policies share the two compiler runs for each setting. There were 48 compiler invocations per version in the main screen, no invalid cases or cutoffs, no model turns and $0 spent.
+
+[The metadata comparison](policy.mjs) handles only the two tested formats at the default root path. It reads at most 2 MiB of the local build record and skips nonlocal library names. It limits local paths to 512, parent directories to 64 and directory entries to 4,096. It does not follow links in these stationary fixtures. The test assumes a quiescent workspace and a freshly produced record. A real deployment would also need to establish origin, prevent concurrent path substitution and bind a local observation to the verified revision. Missing prior evidence falls back to stock. Losing a usable record prompts a recheck. No generated source content is read by the signal.
+
+Use Node 24.9 and Git with trusted `tsc` executables. Set `TS_FIVE` and `TS_SEVEN` to the absolute executable paths for TypeScript 5.9.3 and 7.1.2 respectively. Set `TMPDIR` to a disposable scratch directory. From the repository root run the following commands.
+
+```sh
+node research/interventions/buildinfo/check.mjs
+node research/interventions/buildinfo/analyze.mjs
+```
