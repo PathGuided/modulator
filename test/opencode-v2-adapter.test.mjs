@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import plugin, { PiModulatorPlugin } from '../src/adapters/opencode/index.mjs';
+import tui from '../src/adapters/opencode/tui.mjs';
 import { computePackDigest } from '../src/contracts/index.mjs';
 import { createTrustStore } from '../src/packs/index.mjs';
 import { createOpenCode2Host } from '../scripts/stand-in-hosts.mjs';
@@ -185,6 +186,126 @@ test('OpenCode 2.x: a delegated check clears the parent only when it passes on t
   await host.call('shell', TYPECHECK, exits(2), false, 'child-2', 'child');
   assert.match(await host.idle(), TYPES_OPEN);
   await host.cleanup();
+});
+
+test('OpenCode 2.x: the build command turns on the checks for that session and its subagents, from then on', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { role: 'chat' });
+  const edit = async (sessionID, value) => {
+    writeFileSync(join(files.repo, 'a.ts'), `export const a = ${value};\n`);
+    await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, sessionID);
+  };
+  await host.step();
+  await edit('ses', 2);
+  assert.equal(await host.idle(), undefined);
+
+  const prompt = await host.command('modulator-build', 'spec.md and more');
+  assert.match(prompt.text, /^# Modulator Build[\s\S]*\n\nspec\.md and more$/);
+  assert.equal(prompt.sessionID, 'ses');
+  // The edit from before the command is not part of the build.
+  await host.step();
+  assert.equal(await host.idle(), undefined);
+  await edit('ses', 3);
+  assert.match(await host.idle(), TYPES_OPEN);
+  await host.call('shell', TYPECHECK, exits(0));
+  assert.equal(await host.idle(), undefined);
+
+  await host.step('child');
+  await edit('child', 4);
+  await host.idle('child'); // The session that started it answers for its checks.
+  assert.match(await host.idle(), TYPES_OPEN);
+  await host.step('other');
+  await edit('other', 5);
+  assert.equal(await host.idle('other'), undefined);
+});
+
+test('OpenCode 2.x: a reused subagent follows its parent into build mode', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { role: 'chat' });
+  t.after(() => host.cleanup());
+
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, 'child');
+  await host.idle('child');
+
+  await host.command('modulator-build', 'spec.md');
+  await host.step();
+  await host.step('child');
+  await host.idle('child');
+  assert.equal(await host.idle(), undefined);
+
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 3;\n');
+  await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, 'child');
+  await host.idle('child');
+  assert.match(await host.idle(), TYPES_OPEN);
+});
+
+test('OpenCode 2.x: lines go to the terminal UI part only, and not in silent mode', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { role: 'chat' });
+  const told = () => host.lines.splice(0);
+  await host.command('modulator-build', 'x');
+  assert.equal(told().length, 1);
+  const { system } = await host.step();
+  assert.equal(told().length, 0);
+  await assert.rejects(host.call('glob', { pattern: '*', path: '/' }), ROOT_REFUSAL);
+  const [{ sessionID, text }, ...more] = told();
+  assert.deepEqual([sessionID, more.length], ['ses', 0]);
+
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  const note = await host.call('write', { path: 'a.ts', content: '' });
+  told();
+  const held = await host.idle();
+  assert.equal(told().length, 1);
+  await host.call('shell', TYPECHECK, exits(0));
+  told();
+  assert.equal(await host.idle(), undefined);
+  assert.equal(told().length, 1);
+  assert.equal(await host.idle(), undefined);
+  assert.equal(told().length, 0);
+
+  // A turn that ends at the limit with an open check did not pass it.
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 3;\n');
+  await host.call('write', { path: 'a.ts', content: '' });
+  told();
+  let holds = 0;
+  while (await host.idle()) holds += 1;
+  assert.ok(holds > 0);
+  assert.equal(told().length, holds);
+  const prefix = text.split(' ', 2).join(' ');
+  for (const seen of [JSON.stringify(system), note, held]) assert.ok(!seen.includes(prefix), seen);
+
+  const silent = await startPlugin(t, makeTypeScriptRepo(t), { role: 'chat', mode: 'silent' });
+  await silent.command('modulator-build', 'x');
+  await silent.step();
+  await silent.call('glob', { pattern: '*', path: '/' });
+  assert.deepEqual(silent.lines, []);
+});
+
+test('OpenCode 2.x: a session without the build command is told once that the checks are off', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { role: 'chat' });
+  await host.step();
+  host.lines.length = 0;
+  await host.call('write', { path: 'notes.md', content: '' });
+  await host.call('write', { path: 'a.ts', content: '' }, new Error('refused'));
+  assert.equal(host.lines.length, 0);
+  for (const sessionID of ['ses', 'child']) await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, sessionID);
+  assert.equal(host.lines.length, 1);
+});
+
+test('OpenCode 2.x: the terminal UI part shows the lines of the session on the screen', () => {
+  let receive;
+  const toasts = [];
+  tui.setup({
+    client: { rpc: () => ({ events: { on: (name, callback) => { receive = callback; } } }) },
+    data: { session: { root: (id) => (id === 'child' ? 'ses' : id) } },
+    ui: { toast: { show: ({ message }) => toasts.push(message) }, router: { current: () => ({ type: 'session', sessionID: 'ses' }) } },
+  });
+  for (const [sessionID, text] of [['ses', 'one'], ['other', 'two'], ['child', 'three']]) receive({ data: { sessionID, text } });
+  assert.deepEqual(toasts, ['one', 'one\nthree']);
 });
 
 test('OpenCode 2.x: silent mode records a passing typecheck without holding the turn', async (t) => {

@@ -1,6 +1,6 @@
 # Kilo Code Adapter
 
-The adapter in [`src/adapters/kilo/`](../../src/adapters/kilo/index.mjs) runs the Modulator engine as a plugin of the [Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli) (`kilo`). It has no npm dependencies. It is verified on Kilo Code `7.11.3` in `kilo run`.
+The adapter in [`src/adapters/kilo/`](../../src/adapters/kilo/index.mjs) runs the Modulator engine as a plugin of the [Kilo Code CLI](https://kilo.ai/docs/code-with-ai/platforms/cli) (`kilo`). It has no npm dependencies. It is verified on Kilo Code `7.11.3` in `kilo run` and in the terminal UI.
 
 The Kilo Code CLI is built on OpenCode 1.x and keeps its plugin interface. The adapter therefore runs the code of the [OpenCode adapter](./opencode-adapter.md) with its own name and environment variables. Everything that guide says about OpenCode 1.x applies here, except the names below.
 
@@ -13,7 +13,13 @@ The Kilo Code CLI is built on OpenCode 1.x and keeps its plugin interface. The a
 
 ## Setup
 
-Add the plugin to `kilo.json` in the project, or to `~/.config/kilo/kilo.json` for every project:
+Install the plugin for every project:
+
+```bash
+kilo plugin "git:github.com/PathGuided/modulator#src/adapters/kilo" --global
+```
+
+From a checkout, use the folder: `kilo plugin /path/to/modulator/src/adapters/kilo --global`. You can also add the file to `plugin` in `kilo.json` yourself:
 
 ```json
 {
@@ -21,13 +27,19 @@ Add the plugin to `kilo.json` in the project, or to `~/.config/kilo/kilo.json` f
 }
 ```
 
-Then start a build:
+In Kilo Code, use `/modulator-spec <goal>`, `/modulator-build <spec.md or task>` and `/modulator-review <spec.md> <git range>`. They work as in [OpenCode 1.x](./opencode-adapter.md#install-and-build-a-spec): the build command turns on the `build` role for that session, but Kilo Code cannot hold a finish. The terminal UI also shows [the same lines](./opencode-adapter.md#lines-in-the-terminal-ui).
+
+Without the terminal UI:
 
 ```bash
-MODULATOR_ROLE=build kilo run "Implement the change in SPEC.md."
+kilo run --command modulator-build SPEC.md
 ```
 
-`modulator init` prints both steps with the path of your installation when `kilo` is on `PATH`.
+`MODULATOR_ROLE=build` still turns on the role for every session.
+
+To remove the plugin, delete its entry from `plugin` in `~/.config/kilo/`, in `opencode.json` or `kilo.json`.
+
+`modulator init` prints the file entry and a build command with the path of your installation when `kilo` is on `PATH`.
 
 **Load one Modulator plugin.** Kilo Code also reads `opencode.json`. If that file already loads the OpenCode plugin, a second entry in `kilo.json` runs every rule twice. Keep one of them for each project.
 

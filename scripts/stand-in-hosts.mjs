@@ -189,6 +189,9 @@ export async function createOpenCode2Host({
   const hook = (domain) => async (name, callback) => { callbacks.set(`${domain}.${name}`, callback); };
   const events = [];
   const admitted = [];
+  const commands = new Map();
+  const prompts = [];
+  const lines = [];
   let wake = () => {};
   const cleanup = await openCodePlugin.setup({
     app: { name: 'cli', version, channel: 'latest' },
@@ -199,7 +202,13 @@ export async function createOpenCode2Host({
       get: async ({ sessionID }) => ({ parentID: sessionID === 'child' ? 'ses' : undefined }),
       context: async () => context,
       synthetic: async (input) => { admitted.push(input); },
+      prompt: async (input) => { prompts.push(input); },
     },
+    command: {
+      transform: async (change) => { change({ add: (command) => commands.set(command.name, command) }); },
+      list: async () => ({ data: [...commands.values()] }),
+    },
+    rpc: { register: async () => ({ events: { emit: async (name, data) => { lines.push(data); } } }) },
     tool: { hook: hook('tool') },
     permission: { hook: hook('permission') },
     event: {
@@ -223,6 +232,13 @@ export async function createOpenCode2Host({
   return {
     callbacks,
     cleanup,
+    /** What the terminal UI part gets for the user, as `{ sessionID, text }`. */
+    lines,
+    /** Run a command as the user does. Returns the prompt that the model gets. */
+    async command(name, text = '', sessionID = 'ses') {
+      await commands.get(name).execute({ sessionID, prompt: { text }, delivery: 'queue' });
+      return prompts.pop();
+    },
     emit(type, sessionID = 'ses') {
       events.push({ type, data: { sessionID } });
       wake();

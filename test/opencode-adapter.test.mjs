@@ -35,12 +35,14 @@ import {
   captureObservationsForEvent,
   computeOpenCodeCompatibleDisables,
   createOpenCodeAdapter,
+  createOpenCodeHookController,
   createOpenCodePluginRuntime as createRuntime,
   extractOpenCodePath,
   extractTestRunObservation,
   normalizeOpenCodeToolName,
   resolveOpenCodePluginConfig,
 } from '../src/adapters/opencode/index.mjs';
+import { createToastLines } from '../src/adapters/opencode/workflow.mjs';
 import {
   DEFAULT_OPENCODE_BIN,
   checkPrefixStability,
@@ -938,7 +940,8 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
       (async () => {
         const toasts = [];
         const { default: plugin } = await import(workerData.url);
-        const client = { tui: { showToast: async ({ body }) => { toasts.push(body.message); } } };
+        // The screen never answers, which must not hold up the session.
+        const client = { tui: { showToast: ({ body }) => { toasts.push(body.message); return new Promise(() => {}); } } };
         const hooks = await plugin({ directory: workerData.root, client }, { stateDir: workerData.stateDir });
         const atStart = toasts.length;
         for (const id of ['m1', 'm2']) await hooks['chat.message']({ sessionID: 's1' }, { message: { id }, parts: [] });
@@ -958,6 +961,73 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.equal(toasts.length, 1);
     assert.match(toasts[0], /OpenCode cannot run these rules.*green-checkpoint/);
     assert.equal(stderr, '');
+  });
+
+  it('the config hook adds the spec commands, and a command of the user with the same name wins', async (t) => {
+    const root = makeTempDir('oc-commands-');
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const directory = join(root, 'repo');
+    initGitRepo(directory, { 'a.txt': 'ok\n', 'tsconfig.json': '{}', 'package.json': '{}' });
+    t.mock.method(process.stderr, 'write', () => true);
+    const start = async (command) => {
+      const roles = {};
+      const onEvent = (event) => { roles[event.session_id] = event.role; };
+      const hooks = await pluginModule.default({ directory }, { stateDir: join(root, 'state'), onEvent });
+      const config = { command };
+      await hooks.config(config);
+      const run = async (sessionID, name) => {
+        if (name) await hooks['command.execute.before']({ command: name, sessionID, arguments: '' }, { parts: [] });
+        await hooks['chat.message']({ sessionID }, { message: { id: `m-${sessionID}` }, parts: [] });
+        await hooks['tool.execute.before']({ sessionID, callID: 'c', tool: 'bash' }, { args: { command: 'git diff' } });
+      };
+      return { config, hooks, roles, run };
+    };
+
+    const own = await start(undefined);
+    assert.deepEqual(Object.keys(own.config.command), ['modulator-spec', 'modulator-build', 'modulator-review']);
+    await own.run('build', 'modulator-build');
+    await own.run('spec', 'modulator-spec');
+    await own.run('plain');
+    await own.hooks.event({ event: { type: 'session.created', properties: { info: { id: 'sub', parentID: 'build' } } } });
+    await own.run('sub');
+    assert.deepEqual(own.roles, { build: 'build', spec: 'chat', plain: 'chat', sub: 'build' });
+
+    const mine = { template: 'mine' };
+    const users = await start({ 'modulator-build': mine });
+    assert.equal(users.config.command['modulator-build'], mine);
+    await users.run('s', 'modulator-build');
+    assert.deepEqual(users.roles, { s: 'chat' });
+  });
+
+  it('opens a session when a caller supplies a stack options object', async () => {
+    const adapter = createOpenCodeAdapter();
+    const controller = createOpenCodeHookController({
+      adapter,
+      engine: createEngine({ registry: createDefaultRegistry(), capabilities: adapter.getCapabilities() }),
+      stackOptions: { observeTypeScript: false },
+    });
+    await controller.hooks['chat.message']({ sessionID: 'from-object-options' });
+    assert.deepEqual(controller.getSessionIds(), ['from-object-options']);
+  });
+
+  it('an invalid plugin option is named in the error', () => {
+    for (const [name, value] of Object.entries({ role: 'builder', mode: 'on', stacks: 'go', disabledRules: 'x', stateDir: 1, packsDir: 1, includeUniversal: 'no' })) {
+      assert.throws(() => resolveOpenCodePluginConfig({}, { [name]: value }, {}), new RegExp(`plugin option "${name}"`));
+    }
+  });
+
+  it('a new notification keeps the lines that are still new', () => {
+    let time = 0;
+    const toasts = [];
+    const show = createToastLines((toast) => toasts.push(toast), () => time);
+    show('long', 15_000);
+    show('a');
+    time = 4000;
+    show('b');
+    time = 6000;
+    show('c');
+    assert.deepEqual(toasts.map(({ message }) => message), ['long', 'long\na', 'long\na\nb', 'long\nb\nc']);
+    assert.equal(toasts.at(-1).duration, 9000);
   });
 
   it('uses the checkout policy from nested sessions and correlates calls and usage by session', async (t) => {
