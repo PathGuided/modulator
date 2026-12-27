@@ -4,6 +4,10 @@
 
 const RE_ERROR_LINE =
   /(?:^|\s)(?:error|err|fatal|fail|failed|panic|exception|traceback|assertionerror|typeerror|referenceerror|syntaxerror|rangeerror)\b|\bTS\d{4,5}\b|\bERR_[A-Z0-9_]+\b|\bENOENT\b|\bEACCES\b|\bECONNREFUSED\b|^\s+at\s+\S+.*:\d+:\d+|exit\s+code\s+[1-9]\d*|^Command timed out after |^\s*(?:not ok|✖|✗|FAIL\s)/i;
+const RE_STACK_FRAME = /^\s+at\s+\S+.*:\d+:\d+/;
+const RE_INTERNAL_STACK = /^\s+at\s+.*(?:\(node:|node:internal\/|node:async_hooks|node_modules\/)/;
+const RE_ASSERTION_VALUE = /^\s*(?:expected|actual|received|left|right|lhs|rhs|got|want)\s*:\s*\S/i;
+const RE_PASS_RESET = /^\s*(?:ok\s+\d+\s+-|✔|✓|PASS\s)/;
 
 // Structured compiler/typechecker/linter diagnostics:
 //   - TypeScript: `src/a.ts(12,4): error TS2305: ...` or `src/a.ts:12:4 - error TS2305: ...`
@@ -298,10 +302,36 @@ export function compactOutput(payload = {}, params = {}) {
     }
   }
   const parsed = rankedCompiler?.parsedIndices;
-  const remaining = parsed ? diagnostics.filter(idx => !parsed.has(idx)) : diagnostics;
-  for (let lo = 0, hi = remaining.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
-    keep(remaining[lo], true);
-    if (hi !== lo) keep(remaining[hi], true);
+  const primaryDiagnostics = [];
+  const appStackFrames = [];
+  const internalStackFrames = [];
+  let failureContextBudget = 0;
+  for (let i = 0; i < originalLines; i++) {
+    if (parsed?.has(i)) continue;
+    const line = lines[i];
+    if (RE_PASS_RESET.test(line)) {
+      failureContextBudget = 0;
+      continue;
+    }
+    if (RE_ERROR_LINE.test(line)) {
+      if (RE_STACK_FRAME.test(line)) {
+        (RE_INTERNAL_STACK.test(line) ? internalStackFrames : appStackFrames).push(i);
+      } else {
+        primaryDiagnostics.push(i);
+        failureContextBudget = 14;
+      }
+    } else if (failureContextBudget > 0) {
+      failureContextBudget--;
+      if (line.length <= 200 && RE_ASSERTION_VALUE.test(line)) {
+        primaryDiagnostics.push(i);
+      }
+    }
+  }
+  for (const tier of [primaryDiagnostics, appStackFrames, internalStackFrames]) {
+    for (let lo = 0, hi = tier.length - 1; lo <= hi && linesLeft && bytesLeft > 0; lo++, hi--) {
+      keep(tier[lo], true);
+      if (hi !== lo) keep(tier[hi], true);
+    }
   }
   const window = Math.min(originalLines, Math.max(headLines, tailLines));
   for (let i = 0; i < window && linesLeft && bytesLeft > 0; i++) {

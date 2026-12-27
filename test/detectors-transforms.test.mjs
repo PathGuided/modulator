@@ -1783,6 +1783,34 @@ describe('Built-In Transformations (compact_output, store_and_reference, normali
     assert.doesNotMatch(result.text, /src\/[bcd]\.ts/);
   });
 
+  it('compact_output preserves expected/actual assertion values and app stack frames ahead of node:internal frames', () => {
+    const blocks = ['TAP version 13'];
+    for (let i = 1; i <= 10; i += 1) {
+      blocks.push(`# Subtest: order ${i}`);
+      blocks.push(`not ok ${i} - order ${i}`);
+      blocks.push('  ---');
+      blocks.push("  code: 'ERR_ASSERTION'");
+      blocks.push("  name: 'AssertionError'");
+      blocks.push(`  expected: ${i * 10}`);
+      blocks.push(`  actual: ${i * 10 - 1}`);
+      blocks.push("  operator: 'strictEqual'");
+      blocks.push(`  stack: |-`);
+      blocks.push(`    at TestContext.<anonymous> (file:///repo/orders.test.mjs:${i * 5}:10)`);
+      for (let f = 1; f <= 12; f += 1) {
+        blocks.push(`    at internalFrame${f} (node:internal/test_runner/test:${100 + f}:5)`);
+      }
+      blocks.push('  ...');
+    }
+    const result = compactOutput({ text: blocks.join('\n'), is_error: true, exit_code: 1 }, { max_lines: 60, max_bytes: 8192 });
+    assert.equal(result.changed, true);
+    for (let i = 1; i <= 10; i += 1) {
+      assert.ok(result.text.includes(`not ok ${i} - order ${i}`), `missing test name ${i}`);
+      assert.ok(result.text.includes(`expected: ${i * 10}`), `missing expected for ${i}`);
+      assert.ok(result.text.includes(`actual: ${i * 10 - 1}`), `missing actual for ${i}`);
+      assert.ok(result.text.includes(`orders.test.mjs:${i * 5}:10`), `missing app frame for ${i}`);
+    }
+  });
+
   it('store_and_reference returns external-scratch storage descriptor outside checkout and preserves errors', () => {
     const lines = Array.from({ length: 400 }, (_, i) =>
       i === 180 ? 'FAIL test/api.test.mjs: AssertionError expected 200 got 500' : `verbose output line ${i + 1}`,
