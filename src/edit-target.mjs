@@ -286,9 +286,104 @@ export function describeEditTarget(text, input, error) {
   let places = findPlaces(normalized, wanted);
   if (places.length === 0) places = findShinglePlaces(lines, target.text);
   if (places.length === 0) return none(`the file has no clear match for ${target.name}`);
+const DECL_PATTERNS = [
+  /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\([^)]*\)/,
+  /^\s*(?:export\s+)?class\s+[A-Za-z_$][\w$]*/,
+  /^\s*(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/,
+  /^\s*(?:static\s+)?(?:async\s+)?(?!if\b|for\b|while\b|switch\b|catch\b|return\b)([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*\{\s*$/,
+  /^\s*(?:defp?\s+[a-z_][a-z0-9_?!]*|defmodule\s+[A-Z][\w.]*|def\s+[A-Za-z_]\w*\s*\(|func\s+(?:\([^)]*\)\s*)?[A-Za-z_]\w*\s*\(|pub\s+(?:async\s+)?fn\s+[A-Za-z_]\w*)/,
+  /^\s*case\s+[^:]+:/,
+];
+
+function countTextOccurrences(haystack, needle) {
+  if (!needle) return 0;
+  let count = 0;
+  let idx = 0;
+  while (true) {
+    const at = haystack.indexOf(needle, idx);
+    if (at === -1) break;
+    count += 1;
+    idx = at + Math.max(1, needle.length);
+  }
+  return count;
+}
+
+function findEnclosingLexicalHeader(lines, fromIdx) {
+  for (let i = Math.min(fromIdx, lines.length - 1); i >= 0; i -= 1) {
+    const raw = lines[i];
+    for (const re of DECL_PATTERNS) {
+      if (re.test(raw)) {
+        return raw.trim().replace(/\s*\{\s*$/, '').slice(0, 88);
+      }
+    }
+  }
+  return 'top-level module scope';
+}
+
+function buildUniqueDisambiguationWindow(lines, normFile, place, maxWindowLines) {
+  const pStart = place.start ?? place.first;
+  const pEnd = place.end ?? place.last ?? pStart;
+  let wStart = Math.max(0, pStart - 2);
+  let wEnd = Math.min(lines.length - 1, pEnd + 1);
+  for (let step = 0; step < 60; step += 1) {
+    const slice = lines.slice(wStart, wEnd + 1).join('\n');
+    if (countTextOccurrences(normFile, slice) === 1) break;
+    if (wStart > 0) wStart -= 1;
+    else if (wEnd < lines.length - 1) wEnd += 1;
+    else break;
+  }
+  if (wEnd - wStart + 1 > maxWindowLines) {
+    let dStart = Math.max(0, pStart - 1);
+    let dEnd = Math.min(lines.length - 1, pEnd + 2);
+    for (let step = 0; step < maxWindowLines; step += 1) {
+      const slice = lines.slice(dStart, dEnd + 1).join('\n');
+      if (countTextOccurrences(normFile, slice) === 1) {
+        wStart = dStart;
+        wEnd = dEnd;
+        break;
+      }
+      if (dEnd < lines.length - 1) dEnd += 1;
+      else if (dStart > 0) dStart -= 1;
+    }
+  }
+  const verbatim = lines.slice(wStart, wEnd + 1).join('\n');
+  return {
+    startLine: wStart + 1,
+    endLine: wEnd + 1,
+    verbatim,
+    unique: countTextOccurrences(normFile, verbatim) === 1,
+  };
+}
+
+function formatDisambiguatedPlaces(lines, normFile, places, targetName, at, more) {
+  const shown = places.slice(0, MAX_PLACES);
+  const intro =
+    `${targetName} could mean several places: lines ${at}${more}. ` +
+    'Copy the verbatim block from the intended enclosing scope below directly into your retry:';
+
+  for (let maxWindowLines = 12; maxWindowLines >= 4; maxWindowLines -= 2) {
+    const windows = shown.map((p, idx) => {
+      const pStart = p.start ?? p.first;
+      const header = findEnclosingLexicalHeader(lines, pStart);
+      const win = buildUniqueDisambiguationWindow(lines, normFile, p, maxWindowLines);
+      return { idx: idx + 1, total: places.length, header, ...win };
+    });
+    if (!windows.some((w) => w.unique)) return null;
+    const sections = windows.map(
+      (w) => `[Match ${w.idx}/${w.total} — inside \`${w.header}\` (lines ${w.startLine}-${w.endLine})]\n${w.verbatim}`,
+    );
+    const candidate = `${intro}\n\n${sections.join('\n\n')}`;
+    if (bytes(candidate) <= MAX_INTERPOLATED_FACT_BYTES) return candidate;
+  }
+  return null;
+}
+
   if (places.length > 1) {
     const more = places.length > MAX_PLACES ? ` and ${places.length - MAX_PLACES} more places` : '';
     const at = places.slice(0, MAX_PLACES).map(({ first }) => first + 1).join(', ');
+    const normFile = lines.join('\n');
+    const disambiguated = formatDisambiguatedPlaces(lines, normFile, places, target.name, at, more);
+    if (disambiguated) return { current: disambiguated, content: '', whole: false };
     return none(`${target.name} could mean several places: lines ${at}${more}`, PICK_ONE);
   }
 

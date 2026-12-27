@@ -210,7 +210,123 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
     }
   }
 
-  return outLines.slice(0, maxLines).join('\n');
+const CONE_CALL_HEADER = '// Untouched workspace caller/consumer: ';
+const CONE_DEP_HEADER = '// Untouched imported dependency: ';
+const RE_CONE_CALL_EXPR = /\b([A-Za-z_$][\w$]*)\s*\(/g;
+
+function importedProducerBindings(text, relPath, changedSet, symbols) {
+  const names = new Map();
+  const symSet = new Set(symbols);
+  for (const m of text.matchAll(/^\s*import\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+    const base = posix.normalize(posix.join(posix.dirname(relPath), m[2]));
+    const candidates = [base, `${base}.js`, `${base}.mjs`, `${base}.cjs`, `${base}.ts`, `${base}.tsx`, `${base}/index.js`, `${base}/index.mjs`, `${base}/index.ts`];
+    const producer = candidates.find((c) => changedSet.has(c));
+    if (!producer) continue;
+    for (const item of m[1].split(',')) {
+      const [orig, local = orig] = item.trim().split(/\s+as\s+/).map((s) => s.trim());
+      if (orig && symSet.has(orig)) names.set(local, producer);
+    }
+  }
+  return names;
+}
+
+function rotateProducerCallSites(stockText, fileMap, changedSet, symbols, maxLines) {
+  const queues = new Map();
+  for (const [rel, text] of fileMap.entries()) {
+    if (changedSet.has(rel)) continue;
+    const bindings = importedProducerBindings(text, rel, changedSet, symbols);
+    if (bindings.size === 0) continue;
+    const lines = text.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const shown = lines[i].slice(0, 140);
+      for (const [, name] of shown.matchAll(RE_CONE_CALL_EXPR)) {
+        const producer = bindings.get(name);
+        if (!producer) continue;
+        if (!queues.has(producer)) queues.set(producer, []);
+        const list = queues.get(producer);
+        if (list.length >= 128) break;
+        list.push({
+          title: `${CONE_CALL_HEADER}${rel}`,
+          site: `  L${i + 1}: ${shown}`,
+          next: i + 1 < lines.length ? `  L${i + 2}: ${lines[i + 1].slice(0, 140)}` : null,
+        });
+        break;
+      }
+    }
+  }
+  if (queues.size < 2) return stockText;
+
+  const original = new Map();
+  let title;
+  for (const line of stockText.split('\n')) {
+    if (line.startsWith('// ')) {
+      title = line;
+      original.set(title, new Set());
+    } else if (title) {
+      original.get(title).add(line);
+    }
+  }
+
+  const kept = new Map();
+  let count = 0;
+  const add = (key, line = null) => {
+    if (!kept.has(key)) {
+      kept.set(key, new Set());
+      count += 1;
+    }
+    if (line && !kept.get(key).has(line)) {
+      kept.get(key).add(line);
+      count += 1;
+    }
+  };
+
+  for (const [key, lines] of original.entries()) {
+    if (key.startsWith(CONE_DEP_HEADER)) add(key);
+    for (const line of lines) {
+      if (key.startsWith(CONE_DEP_HEADER) || /[\w$]\s*\(/.test(line)) add(key, line);
+    }
+  }
+
+  const reserved = count;
+  const limit = Math.min(maxLines, reserved + 18);
+  for (let i = 0; ; i += 1) {
+    let emitted = false;
+    for (const list of queues.values()) {
+      const item = list[i];
+      if (!item) continue;
+      emitted = true;
+      if (kept.get(item.title)?.has(item.site)) continue;
+      const cost =
+        Number(!kept.has(item.title)) +
+        1 +
+        Number(Boolean(item.next && !kept.get(item.title)?.has(item.next)));
+      if (count + cost > limit) continue;
+      add(item.title, item.site);
+      add(item.title, item.next);
+    }
+    if (!emitted) break;
+  }
+
+  if (count === reserved) return stockText;
+
+  for (const [key, lines] of original.entries()) {
+    for (const line of lines) {
+      if (count + 1 + Number(!kept.has(key)) <= maxLines) add(key, line);
+    }
+  }
+
+  const lineNum = (s) => Number(/^  L(\d+):/.exec(s)?.[1] ?? 0);
+  return [...kept.entries()]
+    .flatMap(([k, lines]) => [k, ...[...lines].sort((a, b) => lineNum(a) - lineNum(b))])
+    .slice(0, maxLines)
+    .join('\n');
+}
+
+  const rawCone = outLines.slice(0, maxLines).join('\n');
+  if (outLines.length >= maxLines && changedSet.size >= 2) {
+    return rotateProducerCallSites(rawCone, fileMap, changedSet, [...exportedSymbols].slice(0, 30), maxLines);
+  }
+  return rawCone;
 }
 
 /** Headings a second look may choose from: numbered ones when the spec has at least three. */

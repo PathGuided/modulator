@@ -419,3 +419,31 @@ test('extractInterfaceCone uses locality fallback when >400 files hide a single 
   assert.match(cone, /Untouched workspace caller\/consumer: zzz\/billing\/invoice\.mjs/);
   assert.match(cone, /calcPrice\(n\) \+ 5/);
 });
+
+test('extractInterfaceCone rotates call sites across multiple changed producers when preview fills 55 lines', async t => {
+  const repo = setup(t);
+  writeFileSync(join(repo.cwd, 'hub.mjs'), 'export function formatMoney(n) { return String(n); }\n');
+  writeFileSync(join(repo.cwd, 'worker.mjs'), 'export function settleOrder(id) { return { id }; }\n');
+  // Many callers of hub.mjs sorted before z_consumer.mjs would crowd out worker.mjs callers
+  for (let i = 0; i < 12; i += 1) {
+    const pad = String(i).padStart(2, '0');
+    writeFileSync(
+      join(repo.cwd, `a_hub_user_${pad}.mjs`),
+      `import { formatMoney } from './hub.mjs';\nexport const h${pad} = (x) => {\n  const a = formatMoney(x);\n  return a;\n};\n`,
+    );
+  }
+  writeFileSync(
+    join(repo.cwd, 'z_worker_user.mjs'),
+    "import { settleOrder } from './worker.mjs';\nexport function runSettle(id) {\n  const res = settleOrder(id);\n  return res.id;\n}\n",
+  );
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'add crowded hub and worker');
+
+  writeFileSync(join(repo.cwd, 'hub.mjs'), 'export function formatMoney(n, c = "USD") { return c + n; }\n');
+  writeFileSync(join(repo.cwd, 'worker.mjs'), 'export function settleOrder(id, mode) { return { id, mode }; }\n');
+  const diff = changeSnapshot(repo.cwd);
+  const cone = extractInterfaceCone(repo.cwd, diff);
+  assert.ok(cone.split('\n').length <= 55);
+  assert.match(cone, /z_worker_user\.mjs/);
+  assert.match(cone, /settleOrder\(id\)/);
+});
