@@ -77,8 +77,9 @@ describe('activity line', () => {
   });
 
   it('is on unless MODULATOR_NOTICES turns it off', () => {
-    assert.equal(showsActivity({}), true);
-    assert.equal(showsActivity({ MODULATOR_NOTICES: 'on' }), true);
-    assert.equal(showsActivity({ MODULATOR_NOTICES: ' OFF ' }), false);
+    const env = { MODULATOR_USER_CONFIG: '' };
+    assert.equal(showsActivity(env), true);
+    assert.equal(showsActivity({ ...env, MODULATOR_NOTICES: 'on' }), true);
+    assert.equal(showsActivity({ ...env, MODULATOR_NOTICES: ' OFF ' }), false);
   });
 });

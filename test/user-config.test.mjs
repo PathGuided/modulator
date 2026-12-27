@@ -4,6 +4,7 @@ import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join, win32 } from 'node:path';
 import test from 'node:test';
+import { showsActivity } from '../src/adapters/activity-line.mjs';
 import { listOpinions, loadUserConfig, parseWitnessModels, resolveWitnessModel, userConfigPath } from '../src/config/user-config.mjs';
 import { defaultStateDir, loadRepoConfig } from '../src/packs/index.mjs';
 import { checkStoreFile, isInsideCanonical, renameWithRetry } from '../src/packs/local-files.mjs';
@@ -141,7 +142,7 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
   const ws = workspace(t);
   const load = data => ws.load({ MODULATOR_USER_CONFIG: ws.write('own.json', data) });
   const all = {
-    schema_version: 'pathguided-modulator-user-config/v2', mode: 'silent',
+    schema_version: 'pathguided-modulator-user-config/v2', mode: 'silent', notices: 'off',
     opinions: ['functional-js', 'minimal-changes'], disabled_rules: ['batch-calls', 'fisheye-read'],
   };
   const { schema_version, ...settings } = all;
@@ -156,10 +157,20 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
   // A reserved ID would stop every session, so it is dropped here.
   const rules = load({ disabled_rules: ['spend-ceiling', 'batch-calls'] });
   assert.deepEqual([rules.config, rules.warnings.length], [{ disabled_rules: ['batch-calls'] }, 1]);
-  for (const data of [{ mode: 'loud' }, { opinions: 7 }, { disabled_rules: { a: 1 } }]) {
+  for (const data of [{ mode: 'loud' }, { notices: 'quiet' }, { opinions: 7 }, { disabled_rules: { a: 1 } }]) {
     assert.deepEqual([load(data).config, load(data).warnings.length], [{}, 1], JSON.stringify(data));
   }
   assert.ok(listOpinions().includes('defensive-boundaries'));
+});
+
+test('the lines follow the user config unless MODULATOR_NOTICES is set', t => {
+  const ws = workspace(t);
+  const shows = (notices, env = {}) =>
+    showsActivity({ MODULATOR_USER_CONFIG: ws.write('own.json', notices ? { notices } : {}), ...env }, ws.checkout);
+  assert.deepEqual([shows(), shows('on'), shows('off')], [true, true, false]);
+  assert.equal(shows('off', { MODULATOR_NOTICES: 'on' }), true);
+  assert.equal(shows('on', { MODULATOR_NOTICES: 'off' }), false);
+  assert.equal(shows('off', { MODULATOR_NOTICES: '' }), false);
 });
 
 test('a byte order mark and Windows line endings do not matter', t => {

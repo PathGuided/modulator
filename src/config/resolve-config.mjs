@@ -6,7 +6,7 @@
 import { parseCommaList, parseStackChoice } from '../adapters/env.mjs';
 import { RUN_MODE_SET } from '../contracts/index.mjs';
 import { loadRepoConfig } from '../packs/loader.mjs';
-import { loadUserConfig } from './user-config.mjs';
+import { loadUserConfig, resolveNotices } from './user-config.mjs';
 
 export const REPO_CONFIG_SOURCE = '.modulator/config.json';
 const ENV_PREFIXES = Object.freeze({ opencode2: 'OPENCODE', 'claude-code': 'CLAUDE' });
@@ -70,6 +70,9 @@ export function resolveSessionConfig({
   const mode = wantedMode || repo.mode || user.config.mode || 'active';
   sources.mode = wantedMode ? explicitMode.source : repo.mode ? REPO_CONFIG_SOURCE : user.config.mode ? user.path : 'default';
 
+  const notices = resolveNotices(env, user);
+  sources.notices = notices.source;
+
   const explicitRole = chosen('role', 'ROLE');
   const role = text(explicitRole) || 'chat';
   sources.role = text(explicitRole) ? explicitRole.source : 'default';
@@ -112,6 +115,7 @@ export function resolveSessionConfig({
 
   return {
     mode, role, stacks, opinions, models,
+    notices: notices.value,
     disabledRules: [...disabled.keys()],
     disabledRulesSource: (id) => disabled.get(id) ?? 'config',
     budgets: repo.budgets ?? null,
