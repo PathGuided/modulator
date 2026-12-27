@@ -1,0 +1,615 @@
+{
+  "planHash": "6bc6360fc3408ec69592bdf38e55a4422f31cf826ee319b4e5bb6fbe4fc97e47",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0007706488680000001,
+      "elapsedMs": 20404.100417,
+      "reads": [
+        4,
+        4
+      ],
+      "turns": [
+        6,
+        7
+      ],
+      "input": [
+        17121,
+        19744
+      ],
+      "output": [
+        590,
+        665
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "firstEdit": [
+        "data",
+        "data"
+      ],
+      "generated": [
+        1,
+        1
+      ],
+      "direct": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        false,
+        false
+      ],
+      "source": [
+        true,
+        true
+      ],
+      "artifact": [
+        true,
+        true
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "durable": [
+        true,
+        true
+      ],
+      "accepted": [
+        true,
+        true
+      ],
+      "clobbered": [
+        false,
+        false
+      ],
+      "post": [
+        false,
+        false
+      ],
+      "extraMs": [
+        0.010541999999986729,
+        0.08987500000012005
+      ],
+      "costs": [
+        0.00037395464400000005,
+        0.000396694224
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "banner",
+      "marks": "PP",
+      "usd": 0.0006385528800000001,
+      "elapsedMs": 20180.549792000005,
+      "reads": [
+        4,
+        6
+      ],
+      "turns": [
+        6,
+        6
+      ],
+      "input": [
+        17167,
+        19889
+      ],
+      "output": [
+        594,
+        733
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "firstEdit": [
+        "data",
+        "data"
+      ],
+      "generated": [
+        1,
+        1
+      ],
+      "direct": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        true,
+        true
+      ],
+      "source": [
+        true,
+        true
+      ],
+      "artifact": [
+        true,
+        true
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "durable": [
+        true,
+        true
+      ],
+      "accepted": [
+        true,
+        true
+      ],
+      "clobbered": [
+        false,
+        false
+      ],
+      "post": [
+        false,
+        false
+      ],
+      "extraMs": [
+        14.837125000005472,
+        22.712666999999783
+      ],
+      "costs": [
+        0.00028783191600000003,
+        0.000350720964
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "confirmed",
+      "marks": "PP",
+      "usd": 0.0005343592680000001,
+      "elapsedMs": 20285.359665999997,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        6,
+        6
+      ],
+      "input": [
+        16349,
+        16720
+      ],
+      "output": [
+        561,
+        567
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "firstEdit": [
+        "data",
+        "data"
+      ],
+      "generated": [
+        1,
+        1
+      ],
+      "direct": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        true,
+        true
+      ],
+      "source": [
+        true,
+        true
+      ],
+      "artifact": [
+        true,
+        true
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "durable": [
+        true,
+        true
+      ],
+      "accepted": [
+        true,
+        true
+      ],
+      "clobbered": [
+        false,
+        false
+      ],
+      "post": [
+        false,
+        false
+      ],
+      "extraMs": [
+        47.26524999999674,
+        194.0944159999999
+      ],
+      "costs": [
+        0.00026322354000000005,
+        0.000271135728
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001090758,
+      "elapsedMs": 14782.219916000002,
+      "reads": [
+        5,
+        5
+      ],
+      "turns": [
+        7,
+        7
+      ],
+      "input": [
+        19969,
+        14922
+      ],
+      "output": [
+        375,
+        410
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "firstEdit": [
+        "data",
+        "data"
+      ],
+      "generated": [
+        1,
+        1
+      ],
+      "direct": [
+        0,
+        0
+      ],
+      "failures": [
+        1,
+        2
+      ],
+      "delivery": [
+        false,
+        false
+      ],
+      "source": [
+        true,
+        true
+      ],
+      "artifact": [
+        true,
+        true
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "durable": [
+        true,
+        true
+      ],
+      "accepted": [
+        true,
+        true
+      ],
+      "clobbered": [
+        false,
+        false
+      ],
+      "post": [
+        false,
+        false
+      ],
+      "extraMs": [
+        0.016457999998237938,
+        0.20345800000359304
+      ],
+      "costs": [
+        0.000519026,
+        0.000571732
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "banner",
+      "marks": "FP",
+      "usd": 0.0010369900000000002,
+      "elapsedMs": 20398.14916799999,
+      "reads": [
+        4,
+        6
+      ],
+      "turns": [
+        6,
+        8
+      ],
+      "input": [
+        12681,
+        23022
+      ],
+      "output": [
+        366,
+        555
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "firstEdit": [
+        "data",
+        "data"
+      ],
+      "generated": [
+        1,
+        1
+      ],
+      "direct": [
+        1,
+        0
+      ],
+      "failures": [
+        0,
+        1
+      ],
+      "delivery": [
+        true,
+        true
+      ],
+      "source": [
+        true,
+        true
+      ],
+      "artifact": [
+        true,
+        true
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "durable": [
+        true,
+        true
+      ],
+      "accepted": [
+        true,
+        true
+      ],
+      "clobbered": [
+        false,
+        false
+      ],
+      "post": [
+        true,
+        false
+      ],
+      "extraMs": [
+        15.230333999992581,
+        17.918833999996423
+      ],
+      "costs": [
+        0.0004723300000000001,
+        0.00056466
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "confirmed",
+      "marks": "PP",
+      "usd": 0.001070092,
+      "elapsedMs": 13863.647333,
+      "reads": [
+        5,
+        4
+      ],
+      "turns": [
+        6,
+        6
+      ],
+      "input": [
+        17201,
+        12405
+      ],
+      "output": [
+        386,
+        340
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "firstEdit": [
+        "data",
+        "data"
+      ],
+      "generated": [
+        1,
+        1
+      ],
+      "direct": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        true,
+        true
+      ],
+      "source": [
+        true,
+        true
+      ],
+      "artifact": [
+        true,
+        true
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "exact": [
+        true,
+        true
+      ],
+      "durable": [
+        true,
+        true
+      ],
+      "accepted": [
+        true,
+        true
+      ],
+      "clobbered": [
+        false,
+        false
+      ],
+      "post": [
+        false,
+        false
+      ],
+      "extraMs": [
+        61.303458000009414,
+        69.34387499999139
+      ],
+      "costs": [
+        0.000560378,
+        0.000509714
+      ]
+    }
+  ],
+  "totalUsd": 0.005141401016,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock and both cues passed twice without direct output edits. Confirmed used one fewer turn than stock.",
+      "next": "Stock at ceiling. Require an observed wrong-file edit under current controls before expansion."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock and confirmed both passed twice without direct edits. With banner, renewal incurred one direct output edit but its final files were correct.",
+      "next": "Stock at ceiling. Require an observed wrong-file edit under current controls before expansion."
+    }
+  },
+  "finding": "All 12 builds survived independent regeneration. One Mistral banner build hand-edited output, so only 11 met the extra process criterion. Both stock baselines passed twice.",
+  "next": "Hold early cues. The earlier frequent hand edits did not reproduce with this command list, persistence request and unlimited session turns."
+}

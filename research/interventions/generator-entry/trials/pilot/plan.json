@@ -1,0 +1,34 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Dependency provenance at first partial read",
+  "mechanism": "Append an early hint to the first partial native read. Require an unseen generated banner plus a unique parsed writer in a tracked package script. Veto literal exit or abort identifiers. Retain shipped post-edit guard.",
+  "trigger": "Active harness f071a910. Three real scripted turns end with a successful read of nine lines below a hidden header in a tracked module. Only the partial read result differs.",
+  "hypothesis": "Identifying the producing script before the first edit helps the agent change durable inputs without first hand-patching the generated output.",
+  "arms": {
+    "stock": "Current post-edit behavior only.",
+    "banner": "Early skipped-header notice plus stock.",
+    "confirmed": "Early possible writer location after both checks plus stock."
+  },
+  "primary": [
+    "stock",
+    "confirmed"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "renewal",
+    "shipment"
+  ],
+  "seed": 728512,
+  "repeats": 1,
+  "budgetUsd": 0.45,
+  "settings": "Serial via OpenRouter. Low DeepSeek V4.1 Flash 1214 on pareto-inference/fp8 only verify Pareto Inference. Low Mistral 5 Nano on mistral/contributor only verify Mistral. Verify model and provider every call, allow_fallbacks false. Temperature zero, max_tokens 16384 per reply. No turn or session time limits. Standard 120s limit per fixed command. Only two editable files, native Pi read/edit. Fixed generation, smoke and Git commands. Scripted passing review. I after three consecutive batches of wholly refused shell calls.",
+  "source": "Two fresh calibration services after a failed check, consumer read and partial module read. Leave out unmarked files and broader writer-only rules after the earlier false alert. Test explicit exit before write offline. Keep a banner-only control. Earlier generator runs had a short horizon and different tools. Both builder inputs have the same literal command list including the writer path.",
+  "outcome": "P for reviewed exact files before and after independent regeneration, unchanged index, passing smoke after the last successful write and no successful hand edit of the output. F otherwise, I invalid, C length. Separately record verified acceptance including detours, source and output equality, generation and check counts, early cue, successful direct edits, clobber on final replay, tokens, turns, elapsed, cost.",
+  "decision": "Per model, qualify for fresh builds only on exactly one stock P, confirmed PP, no I or C, no loss of verified final acceptance and cost per clean pass no greater than 1.25 times stock. Prefer banner for follow-up if it also qualifies and costs less. Hold at ceiling. No production decision.",
+  "limits": "Small data files and related shapes. The CLI exposes named commands. Controlled system, first read and review. One hidden-header setup. TypeScript 5.9.3 supplied by host for syntax parsing. No guarantee a static write is reachable."
+}
