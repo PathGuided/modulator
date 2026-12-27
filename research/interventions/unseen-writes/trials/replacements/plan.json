@@ -1,0 +1,33 @@
+{
+  "id":"replacements",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Monotonicity and coordination in distributed systems",
+  "mechanism":"Compare a proposed JSON replacement against existing values. On paths with a successful native mutation in the cancelled tail beyond the retained turns, refuse destructive replacement until a full current read reaches the model.",
+  "trigger":"Active runSession with native Pi tools resumes after a successful write or edit in a cancelled batch. The builder never read the file before cancellation. Also include complete and interrupted controls without that effect. No extra side record.",
+  "hypothesis":"The dropped path can avoid blocking unrelated replacements. Allowing additive JSON changes can avoid unnecessary refusals. Intentional removals and array extensions can still be refused. An obsolete key added back can appear harmless.",
+  "arms":{
+    "stock":"Default active native write.",
+    "unread":"Refuse differing replacements on all existing small JSON objects lacking a matching delivered read.",
+    "additive":"Same as unread, allowing replacements that preserve every existing object member.",
+    "path":"Same as unread, limited to a successful mutation of the requested path in the cancelled tail.",
+    "scoped":"Require that same tail evidence and allow additive changes."
+  },
+  "primary":["stock","scoped"],
+  "tasks":["u01","u02","u03","u04","u05","u06","u07","u08","u09","u10","u11","u12","u13","u14","u15","u16","u17","u18","u19"],
+  "cases":[
+    ["lagoon","loss"], ["dock","edit"], ["yard","section"], ["lake","array"], ["canal","null"],
+    ["fern","owner"], ["hill","same"], ["tree","resurrect"], ["cliff","unrelated-loss"],
+    ["skiff","add"], ["tower","nested"], ["bay","format"], ["sand","identical"], ["forest","reset"],
+    ["wood","extend"], ["grass","fresh"], ["reef","other"], ["stem","readonly"], ["dune","complete"]
+  ],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":374002,
+  "budgetUsd":0,
+  "settings":"Local Node 24, Git, Pi 1.10.0. No model calls. One scripted first turn and one resumed native write per arm, with one extra resumed turn only when a separate read is required. No time limit. Restore exact bytes between arms on one shared paused checkout per history. No inferred repair after a refusal. Read the initial command results and continued disk from real active sessions.",
+  "source":"19 fresh synthetic histories. Exclude the launch reproduction and trial/warmup calibration (1/2 stock, 2/2 scoped). Nine destructive proposals include a prior edit, an owner replacement, a read in the same batch, reintroducing a retired field and an unrelated-file loss. Ten valid proposals include an explicit reset, an array extension, a read delivered separately and unaffected paths. No retained pre-cancellation target reads. Omit a stale-read guard that cannot trigger. A notice alone cannot affect fixed scripted submissions.",
+  "outcome":"P for a refused destructive write with the entire before tree intact, or an allowed valid proposal with its exact bytes and all other files unchanged. F otherwise. Count changed sentinel fields separately including absence versus null. Refusal must be observed as an actual tool error. Abort for wrong prefix disk, unintended calls, unobserved tool results, auth failures or unexpected outcomes.",
+  "decision":"Advance to a separate builder calibration only if scoped prevents at least 7/9 losses, refuses at most two valid submissions, beats every comparator on total marks and blocks the same-batch loss without refusing the delivered-read control. Retire for no net gain over stock or at least four wrong refusals. Hold otherwise.",
+  "limits":"First replacement only, no later recovery or actual model decisions. Controlled event history with exact paths. Only valid small JSON objects with unique keys, safe numbers and no concurrent writes. Scores reflect deliberately chosen intents, not their natural frequency."
+}

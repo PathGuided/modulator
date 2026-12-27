@@ -183,7 +183,7 @@ One or two other models try to break the finished build. Each one works in a dis
 The check runs in the `build` role and `active` mode, after the finish checks and any review, if the session changed something:
 
 1. **A failing probe** blocks the finish. Claude gets the probe and its output as an observation to check against the task, and is told to leave correct code as it is.
-2. **After a change**, the next finish runs the same frozen probes on the new code. What still fails blocks once more, and only once. If Claude finishes with a failing probe, a message names it to you.
+2. **After a change**, the next finish runs the same frozen probes on the new code. What still fails blocks once more, and only once. When that check ends, a message names any probes that still fail.
 3. **The second model** then checks the result without seeing the probes of the first. Each model searches once per session.
 
 A model that fails, times out or gives no usable answer never blocks. The finish is allowed, and a message gives the reason. No search starts with less than three minutes left in the `Stop` hook.
