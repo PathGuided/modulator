@@ -1,0 +1,24 @@
+{
+  "id": "cascade-collapse",
+  "design": "retrospective",
+  "stage": "build",
+  "field": "Compiler diagnostics",
+  "mechanism": "Group repeated diagnostics and direct attention to a shared type definition.",
+  "hypothesis": "Showing a likely root cause helps models repair the shared type instead of patching its callers.",
+  "trigger": "A failed TypeScript compilation reports cascading errors across files.",
+  "arms": {
+    "raw": "Raw compiler diagnostics.",
+    "collapsed": "Diagnostic summary from the original cascade-collapse prototype, before the import and grouping corrections."
+  },
+  "primary": ["raw", "collapsed"],
+  "tasks": ["shared-username-type"],
+  "models": ["tencent/hy4.1-flash", "deepseek/deepseek-v4.1-flash-1214", "mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 0,
+  "budgetUsd": 0.0077366278,
+  "settings": "One single-shot repair per model and arm. The original seed, route pins, sampling settings and budget are unknown. Zero is a placeholder seed and the retrospective spending ceiling equals the recorded charges.",
+  "source": "Adjacent observations.json contains six individual outcomes dated 2026-12-27. The original result labeled cascade-collapse-v1 gives 2026-12-26 as the result date. Both dates are retained.",
+  "outcome": "Preserve the original repair grades, including the cutoff and attempts that modified no files. The reported grader checked for clean compilation and symptomatic patches.",
+  "decision": "Hold all three models because neither arm produced a passing repair.",
+  "limits": "One synthetic task. Original prompts, exact treatment output and grader are unavailable. The corrected transform has no model results."
+}
