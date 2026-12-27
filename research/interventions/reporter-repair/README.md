@@ -31,6 +31,21 @@ The [host](host.mjs) swaps only the classification call in memory. Bare `node --
 
 Only exact shell commands selected from fixed constants reach Bash. After the trusted switch, Pi can read the listed files and edit one existing JSON file. The [grader](services.mjs) checks immutable files, all parsed data including unrelated fields, reviewed completion and both clients on four independent time inputs. The only code it executes comes from the fixed service definition. The grader is blind to the arm.
 
+## [Pilot results](trials/pilot/result.json) · hold both routes
+
+All eight continuations passed. Both builders changed the incorrect pickup data and left renewal data intact in each arm. **No builder saw the proposed request.** Every continuation included at least one additional test command initiated by the builder. The pilot cannot attribute any difference in cost or speed to the rule.
+
+| Builder | Credit | Passes | Turns | Test commands | Input / output tokens | Seconds | USD | USD per pass |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DeepSeek | Stock | 2/2 | 10 | 4 | 32,445 / 3,287 | 42.203 | 0.00116704 | 0.00058352 |
+| DeepSeek | Typed | 2/2 | 9 | 3 | 25,169 / 2,209 | 36.097 | 0.00082699 | 0.00041349 |
+| Mistral | Stock | 2/2 | 15 | 4 | 44,352 / 2,161 | 21.956 | 0.00154905 | 0.00077452 |
+| Mistral | Typed | 2/2 | 9 | 7 | 21,135 / 2,229 | 17.992 | 0.00110305 | 0.00055153 |
+
+Rows total two sessions each. Turns and elapsed time cover the live continuation. Test counts exclude both scripted checks. Mistral requested six checks on healthy renewal in the typed arm, all before any intervention. One stock pickup shell request fell outside the permitted list and did not run. No invalid outcomes or cutoffs occurred.
+
+The host at `fac19995` made 43 billed calls, totaling $0.00464613588. Every reply matched the registered model and provider. DeepSeek V4.1 Flash 1214 used Pareto Inference and Mistral 5 Nano used Mistral. Both ran at low reasoning, with fallback disabled. Neither arm met the required net gain. The stock scores leave no room to improve accuracy on this panel. Seek natural cases where a builder tries to finish after only filtered checks before testing again.
+
 ## Verification
 
 From the checkout root with project dependencies, Git, Bash, Node 24.9 and disposable `TMPDIR`, run these offline checks.
