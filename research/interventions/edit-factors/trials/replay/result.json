@@ -1,0 +1,185 @@
+{
+  "planHash": "43335908fa407fdbaccfec5f1d7d44f804970d4fa89376efefff4693cd2c78b1",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPPPPFFFPPFFFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "terse",
+      "marks": "PPPPPFFFPPFFFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "factor",
+      "marks": "PPPPPFFFPPFFFPFF",
+      "usd": 0
+    }
+  ],
+  "declarations": {
+    "stock": 1211,
+    "terse": 553,
+    "factor": 688
+  },
+  "one": {
+    "calls": 36,
+    "shorter": 29,
+    "refused": 10,
+    "wrong": 0,
+    "marks": "PPPPPFFFPPFFFPFF",
+    "totals": {
+      "stock": {
+        "turns": 52,
+        "schema": 62972,
+        "generated": 106495,
+        "returned": 4023,
+        "fresh": 129894,
+        "cached": 144221
+      },
+      "terse": {
+        "turns": 52,
+        "schema": 28756,
+        "generated": 106495,
+        "returned": 4023,
+        "fresh": 119366,
+        "cached": 120533
+      },
+      "factor": {
+        "turns": 52,
+        "schema": 35776,
+        "generated": 100666,
+        "returned": 4023,
+        "fresh": 115697,
+        "cached": 118746
+      }
+    },
+    "ratios": {
+      "deepseek": {
+        "warm": 0.9507,
+        "cold": 0.9568
+      },
+      "mistral": {
+        "warm": 0.9531,
+        "cold": 0.9594
+      },
+      "hy": {
+        "warm": 0.9508,
+        "cold": 0.9568
+      },
+      "ember": {
+        "warm": 0.9498,
+        "cold": 0.9552
+      }
+    }
+  },
+  "three": {
+    "calls": 36,
+    "shorter": 36,
+    "refused": 0,
+    "wrong": 0,
+    "marks": "PPPPPPPPPPPPPPPP",
+    "totals": {
+      "stock": {
+        "turns": 52,
+        "schema": 62972,
+        "generated": 143305,
+        "returned": 3287,
+        "fresh": 165968,
+        "cached": 183585
+      },
+      "terse": {
+        "turns": 52,
+        "schema": 28756,
+        "generated": 143305,
+        "returned": 3287,
+        "fresh": 155440,
+        "cached": 159897
+      },
+      "factor": {
+        "turns": 52,
+        "schema": 35776,
+        "generated": 120873,
+        "returned": 3287,
+        "fresh": 135168,
+        "cached": 139753
+      }
+    },
+    "ratios": {
+      "deepseek": {
+        "warm": 0.8491,
+        "cold": 0.8535
+      },
+      "mistral": {
+        "warm": 0.8514,
+        "cold": 0.8558
+      },
+      "hy": {
+        "warm": 0.8493,
+        "cold": 0.8535
+      },
+      "ember": {
+        "warm": 0.8483,
+        "cold": 0.8521
+      }
+    }
+  },
+  "minimal": {
+    "calls": 36,
+    "shorter": 19,
+    "refused": 10,
+    "wrong": 0,
+    "marks": "PPPPPFFFPPFFFPFF",
+    "totals": {
+      "stock": {
+        "turns": 52,
+        "schema": 62972,
+        "generated": 96137,
+        "returned": 4023,
+        "fresh": 119536,
+        "cached": 131869
+      },
+      "terse": {
+        "turns": 52,
+        "schema": 28756,
+        "generated": 96137,
+        "returned": 4023,
+        "fresh": 109008,
+        "cached": 108181
+      },
+      "factor": {
+        "turns": 52,
+        "schema": 35776,
+        "generated": 95487,
+        "returned": 4023,
+        "fresh": 110518,
+        "cached": 112570
+      }
+    },
+    "ratios": {
+      "deepseek": {
+        "warm": 0.998,
+        "cold": 1.0055
+      },
+      "mistral": {
+        "warm": 1.0004,
+        "cold": 1.0082
+      },
+      "hy": {
+        "warm": 0.9982,
+        "cold": 1.0055
+      },
+      "ember": {
+        "warm": 0.9973,
+        "cold": 1.0038
+      }
+    }
+  },
+  "decision": "hold",
+  "finding": "Across 16 public change sets the one-line projection saved 5.47% of generated argument bytes, below the 10% bar. All formats recovered 8 exact changes. With three lines, all recovered 16 and factoring saved 15.65%. Greedily trimmed arguments saved 0.68%, which failed to cover the extra schema in cold scenarios.",
+  "next": "Hold broad use. If testing model behavior, isolate repeated anchors that require long context and compare a terse literal schema at the same coverage. Meter actual prompt, tool and cache costs."
+}
