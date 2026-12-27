@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { parseWorkflowCommand } from '../src/workflow/commands.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { WORKFLOW_COMMANDS, parseWorkflowCommand } from '../src/workflow/commands.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/build-plugin.test.mjs
 const SCRIPT = fileURLToPath(new URL('../scripts/build-plugin.mjs', import.meta.url));
@@ -71,6 +71,25 @@ describe('the built plugins', () => {
       assert.ok(text(runHook(host, hook(), variable, payload())));
     });
   }
+
+  it('start the Hermes program, which answers the build command with the rules of a build', () => {
+    const prompt = '[IMPORTANT: The user has invoked the "modulator:build" skill, so follow it.]';
+    const request = { event: 'start', session_id: 's', cwd: repo, is_new: true, build: true, prompt };
+    const answer = JSON.parse(execFileSync(process.execPath, [join(out, 'hermes', 'src/adapters/hermes/bridge.mjs')], {
+      cwd: repo, input: `${JSON.stringify(request)}\n`, encoding: 'utf8',
+      env: { ...process.env, HOME: base, MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: join(base, 'state-hermes') },
+    }));
+    assert.ok(answer.message, JSON.stringify(answer));
+    assert.equal(existsSync(join(out, 'hermes', 'package.json')), false, 'Hermes would install npm packages');
+  });
+
+  it('give dsh a package whose plugin loads, with the text of every command', async () => {
+    const { exports } = readJson('dsh', 'package.json');
+    assert.equal(typeof (await import(pathToFileURL(join(out, 'dsh', exports['.'])))).apply, 'function');
+    assert.ok(existsSync(join(out, 'dsh', exports['./client'])));
+    const { skillMessage } = await import(pathToFileURL(join(out, 'dsh', 'src/adapters/dsh/commands.mjs')));
+    for (const name of WORKFLOW_COMMANDS) assert.ok(skillMessage(name));
+  });
 
   it('give the skills names that the build command recognises', () => {
     const typed = { 'claude-code': '/modulator:', codex: '$modulator:', cursor: '/', agy: '/modulator:' };

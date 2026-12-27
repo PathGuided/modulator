@@ -37,6 +37,9 @@ const MARKETPLACE = 'pathguided';
  * One entry for each host. `entry` is the program whose imports the plugin needs, and `also` a second one.
  * `files` gives the JSON files of the host, and `skill` is the host for `renderSpecSkill`. Skill names have no prefix where the host
  * puts the name of the plugin before them. `note` is what the README says about the limits of the host.
+ * `copy` names what else the plugin takes from the repository, and where it goes. Such a host needs no
+ * skills from here: Hermes has its own in the repository, and the dsh plugin reads those of Pi.
+ * `runs` replaces what the README says about the program, for a host where it is no hook.
  */
 const TARGETS = {
   'claude-code': {
@@ -100,14 +103,51 @@ const TARGETS = {
     },
     note: '`/modulator:build` turns the checks on for the session. To see what Modulator did, type this once: `/statusline node ~/.gemini/config/plugins/modulator/src/adapters/agy/status.mjs`',
   },
+  hermes: {
+    entry: 'src/adapters/hermes/bridge.mjs',
+    copy: Object.fromEntries(['plugin.yaml', '__init__.py', 'review.py', 'commands'].map((name) => [`src/adapters/hermes/${name}`, name])),
+    files: () => ({}), // Hermes reads `plugin.yaml`. A `package.json` here would make it install npm packages.
+    skill: { hostName: 'Hermes', command: (name) => `/modulator:${name}` },
+    runs: 'The plugin starts a local Node.js program in the project of a session. It can refuse a tool call or hold a finish. At the end of a build, a read-only reviewer checks the change with your Hermes model, and your provider bills it.',
+  },
+  dsh: {
+    entry: 'src/adapters/dsh/plugin.mjs',
+    also: 'src/adapters/dsh/client.js',
+    copy: { skills: 'skills' },
+    files: (entry) => ({
+      'package.json': {
+        ...MANIFEST,
+        name: 'dsh-modulator',
+        type: 'module',
+        engines: { ...pkg.engines, dsh: '>=0.4.0-rc.1 <0.5.0-0' },
+        exports: {
+          '.': `./${entry}`, './client': './src/adapters/dsh/client.js',
+          './cordis.patch.yml': './cordis.patch.yml', './locale/*.json': './locale/*.json', './package.json': './package.json',
+        },
+        files: ['src', 'packs', 'schema', 'skills', 'locale', 'cordis.patch.yml', 'NOTICE'],
+        dsh: {
+          bundle: { patch: './cordis.patch.yml' },
+          client: { platform: 'web', inject: ['locale', 'ui-conversation', 'ui-plugin-manager', 'ui-renderer', 'ui-settings'].map((name) => `@deepseek-ai/dsh-client-${name}`) },
+        },
+        peerDependencies: { '@deepseek-ai/schemastery': '*' },
+        peerDependenciesMeta: { '@deepseek-ai/schemastery': { optional: true } },
+      },
+      'cordis.patch.yml': '- insert:\n    - id: modulator\n      name: dsh-modulator\n',
+      'locale/en.json': { meta: { title: 'Modulator', description: 'Checks that a build is finished before the agent stops' } },
+      'locale/zh.json': { meta: { title: 'Modulator', description: '在 Agent 结束之前检查构建是否完成' } },
+    }),
+    skill: { hostName: 'dsh', command: (name) => `/modulator-${name}` },
+    note: 'The installer can say that the `skills` of this package wait for approval. The commands work without it.',
+    runs: 'The plugin runs inside `dsh`. It can refuse a tool call or hold a finish. At the end of a build, it starts a second `dsh` that reviews the change with your model, and your provider bills it.',
+  },
 };
 
 function mapValues(object, change) {
   return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]));
 }
 
-// Only the reviews of the Pi extension load this file, and no hook starts one.
-const NOT_NEEDED = ['extensions/modulator.ts'];
+// Only the reviews of the Pi extension load the first, and no plugin starts one. A target that reads `skills` copies it.
+const NOT_NEEDED = ['extensions/modulator.ts', 'skills'];
 const RE_REFERENCE = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"\n]+)['"]|new URL\(\s*['"](\.{1,2}\/[^'"\n]+)['"],\s*import\.meta\.url/g;
 
 /** Every file that `entry` can load or start: its imports, and the files that it names relative to itself. */
@@ -131,7 +171,9 @@ const findData = () => [
   ...Object.values(SCHEMA_PATHS),
 ].map((path) => relative(ROOT, path));
 
-const readme = ({ skill: { hostName, command }, note }) => `# Modulator for ${hostName}
+const HOOKS_RUN = 'The plugin starts a local Node.js program when a session starts, before and after tool calls, and when the agent finishes. The program reads the project and runs with your permissions. It can refuse a tool call or hold a finish. It sends nothing over the network, unless you configure a review by another model.';
+
+const readme = ({ skill: { hostName, command }, note, runs = HOOKS_RUN }) => `# Modulator for ${hostName}
 
 Modulator helps ${hostName} implement a spec. During a build, it reminds the agent of open checks and holds the finish until the checks of your project pass.
 
@@ -143,7 +185,9 @@ It needs Node.js ${pkg.engines.node.replace('>=', '')} or later on your \`PATH\`
 | \`${command('build')} <spec.md>\` | Build it |
 | \`${command('review')} <spec.md>\` | Review the result |
 ${note ? `\n${note}\n` : ''}
-The plugin starts a local Node.js program when a session starts, before and after tool calls, and when the agent finishes. The program reads the project and runs with your permissions. It can refuse a tool call or hold a finish. It keeps its records in \`~/.local/state/modulator\`, which stays after you remove the plugin. It sends nothing over the network, unless you configure a review by another model.
+${runs}
+
+The records are in \`~/.local/state/modulator\`. They stay after you remove the plugin.
 
 Set \`MODULATOR_MODE=off\` to turn it off. The [guide](${MANIFEST.repository}/tree/main/docs/adapters) describes the other settings and the limits.
 `;
@@ -161,7 +205,8 @@ for (const [id, target] of Object.entries(TARGETS)) {
   const programs = [target.entry, target.also].filter(Boolean).flatMap((entry) => [...findProgram(entry)]);
   for (const file of [...programs, ...findData(), 'LICENSE', 'NOTICE']) cpSync(join(ROOT, file), join(out, id, file));
   for (const [file, content] of Object.entries(target.files(target.entry))) write(join(id, file), content);
-  for (const name of WORKFLOW_COMMANDS) {
+  for (const [from, to] of Object.entries(target.copy ?? {})) cpSync(join(ROOT, from), join(out, id, to), { recursive: true });
+  for (const name of target.copy ? [] : WORKFLOW_COMMANDS) {
     const folder = join(id, 'skills', target.skill.skillName?.(name) ?? `modulator-${name}`);
     write(join(folder, 'SKILL.md'), renderSpecSkill(name, target.skill));
     for (const [file, content] of Object.entries(target.skillFiles ?? {})) write(join(folder, file), content);
