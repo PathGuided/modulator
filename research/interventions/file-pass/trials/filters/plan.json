@@ -1,0 +1,52 @@
+{
+  "id": "filters",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Negative controls and measurement specificity",
+  "mechanism": "Identify a successful filtered Node test reporting only the input file when TAP proves an empty plan or a simple required literal cannot match the sole displayed spec name.",
+  "trigger": "An active build gets a successful untruncated single-file node --test --test-name-pattern command. Preserve all original test outcome and evidence decisions. Predict an advisory only.",
+  "arms": {
+    "stock": "Shipped nonvacuous guard at 1eb99d4e.",
+    "file": "Also flag any sole passing filename, even for a real test named for its file.",
+    "tap": "Also flag a top-level empty TAP plan followed by the file wrapper.",
+    "guarded": "TAP rule plus spec-only incompatible literal on the single filename. Abstain on regex ambiguity and possible matches."
+  },
+  "primary": [
+    "stock",
+    "guarded"
+  ],
+  "tasks": [
+    "yarn-old-spec",
+    "yarn-old-tap",
+    "yarn-new-spec",
+    "yarn-new-tap",
+    "limit-old-spec",
+    "limit-old-tap",
+    "limit-new-spec",
+    "limit-new-tap",
+    "timeout-old-spec",
+    "timeout-old-tap",
+    "timeout-new-spec",
+    "timeout-new-tap",
+    "collision-spec",
+    "collision-tap",
+    "ambiguous-spec",
+    "ambiguous-tap",
+    "regex-spec",
+    "regex-tap",
+    "top-spec",
+    "top-tap"
+  ],
+  "models": [
+    "node-24.9.0"
+  ],
+  "seed": 581241,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Offline. Run one inert fixture per task with Node v24.9.0, once per selected reporter as listed. No provider requests. Apply all policies to identical full outputs. Pass the actual event through active build hooks and buildProtocol. No time or turn limits.",
+  "source": "Six before/after selectors from commits 1c3a4970 and 91f946f4 on three renamed declarations, each run against its new title under two reporters. Eight adversarial runs cover name equality, ambiguous misses, regex filters and top-level work. Replace historical bodies with a fixed multi-file assertion and external callback marker. Exclude both pilot cases.",
+  "outcome": "P when note presence equals absence of a marker from the named callback, preserving the command, text and zero status. F for a false alert, missed miss or changed result. Track protocol credit and test observations separately. No claim about top-level statements or other checks.",
+  "decision": "Advance to independent behavior calibration for >=5 net gains over stock, no lost passes or false alerts, more correct than TAP alone, and flag all six old selector runs. Retire on a false warning on any named callback or no net gain. Otherwise hold.",
+  "limits": "Purposefully enriched, three historical renames from one repository. Spec and TAP are two views of ten cases. No prevalence, spending or behavioral claim. File assertions can still run.",
+  "hypothesis": "Checking the mismatch between the file-only pass and the literal selector will recover more true misses than TAP-only evidence, without warning when a callback is itself named like a file."
+}
