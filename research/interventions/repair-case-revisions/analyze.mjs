@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { assignments, score } from '../../trials/paired.mjs';
@@ -9,13 +10,24 @@ import { fixture, replay } from './replay.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url));
 const plans = ['sibling-pass', 'mixed-history'].map(id => JSON.parse(read('trials/' + id + '/plan.json')));
+// The hook gained retained failures for truncated Bash output after registration.
+// Check the original inputs and the hook used by every replay arm separately.
+const hook = 'src/adapters/pi/pi-hooks.mjs';
+const hookAt = revision => execFileSync('git', ['show', revision + ':' + hook], {
+  cwd: new URL('../../../', import.meta.url),
+});
+const registered = hookAt('dd92b8dffc49196cc5f365890012dbdb0299967b');
+const current = read('../../../' + hook);
+assert.ok(current.equals(registered) || current.equals(hookAt('95a06297484646877d7dc09375ae389e5ede57de')),
+  'Pi hook changed since the verified replay');
 const inputs = [
-  ['controllers.mjs', 'cases.mjs', 'replay.mjs', '../test-file-identity/identity.mjs', '../../../src/adapters/pi/pi-hooks.mjs'],
+  ['controllers.mjs', 'cases.mjs', 'replay.mjs', '../test-file-identity/identity.mjs'],
   ['recovery.mjs', 'mixed.mjs', 'saved.mjs'],
 ];
 for (const [i, files] of inputs.entries()) {
   const hash = createHash('sha256');
   for (const file of files) hash.update(read(file));
+  if (i === 0) hash.update(registered);
   assert.ok(plans[i].source.endsWith(hash.digest('hex')));
 }
 const hashes = ['c2ffb385d2e282edf1c9cd8ed5337035fc2de9bacba1713cb7168fc3743bd01a',

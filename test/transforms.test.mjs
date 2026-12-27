@@ -146,6 +146,35 @@ describe('buildSparseFenceToc and storeAndReference Landmark TOC', () => {
     assert.match(res.text, /Section 06.*\[flags=1, first=L\d+\]/);
   });
 
+  // node --test --test-name-pattern='retained failures' test/transforms.test.mjs
+  it('keeps retained failures searchable without adding the excerpt by default', () => {
+    const capture = 'plain output\n'.repeat(900) + 'Exit code 1';
+    const text = capture + '\n[earlier failures]\n--- FAIL: TestMiddle\n    x_test.go:5: got 19, want 22';
+    const stored = storeAndReference({ text, captureChars: capture.length, is_error: true, exit_code: 1 });
+    assert.match(stored.text, /Earlier failures L902\.\.L904/);
+    assert.doesNotMatch(stored.text, /TestMiddle/);
+    assert.equal(stored.storage_instruction.content, text);
+  });
+
+  it('locates retained failures without displacing flagged landmarks or compacted diagnostics', () => {
+    const capture = Array.from({ length: 999 }, (_, i) => i % 25 === 0
+      ? '## Section ' + i : 'not ok ' + i + ' - original ' + 'a'.repeat(72)).join('\n');
+    const firstFailure = '--- FAIL: TestMiddle (0.00s)\n    quote_test.go:5: got 19, want 22';
+    const payload = { text: capture, is_error: true, exit_code: 1 };
+    const stock = storeAndReference(payload);
+    const stored = storeAndReference({
+      ...payload, text: capture + '\n[earlier failures]\n' + firstFailure,
+      captureChars: capture.length, firstFailure,
+    });
+    assert.ok(stored.output_bytes <= 4096);
+    assert.match(stored.text, /Earlier failures L1000\.\.L1002/);
+    assert.ok(stored.storage_instruction.content.endsWith(firstFailure));
+    assert.ok(stored.text.endsWith(stock.text.slice(stock.text.indexOf('[compacted:'))));
+    const flagged = stock.text.split('\n').filter(line => line.includes('[flags='));
+    assert.ok(flagged.length);
+    for (const line of flagged) assert.ok(stored.text.includes(line));
+  });
+
   it('falls back to fixed-stride page fences on unheaded outputs and omits TOC on short outputs', () => {
     const shortText = Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n');
     assert.deepEqual(buildSparseFenceToc(shortText), []);

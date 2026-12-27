@@ -1,0 +1,33 @@
+{
+  "planHash": "0f7d7df8de6a0431bdbcf534bec604a73c4bab665bdc5d470f1a15ed5fb4c1e1",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFPPFFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "global",
+      "marks": "PFFFFPFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "gated",
+      "marks": "PFFPPPFFPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "paired",
+      "marks": "PPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "retire",
+  "finding": "The one-cycle global tracker gave the right base or silence in 2/10 versus 4/10 for silence. Adding a per-command gate reached 6/10 but twice selected a tree that already contained the break. Case-specific snapshots reached 10/10 on tracked edits.",
+  "next": "Reject the global tree for either preview format. The paired source advances only to safety checks. Compare two captured trees for untracked files and bound snapshot overhead before testing delivery."
+}

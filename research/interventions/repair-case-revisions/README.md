@@ -174,10 +174,14 @@ Keep the shipped hook. No paid pilot ran.
 
 ## Reproduction
 
-Run from the repository root with Node 24.9.0, POSIX sh and trial dependencies.
-Each checker removes its temporary projects. The analyzer checks both
-prospective plan hashes and source digests. The delivery check verifies
-the separate retrospective scorecard. Use `--details` to inspect misses.
+Run from the repository root with Node 24.9.0, POSIX sh, trial dependencies
+and Git history covering `dd92b8df` and `95a06297`. Each checker removes
+its temporary projects. The analyzer verifies both prospective plan hashes
+and source digests using the original Pi hook from `dd92b8df`. All arms
+replay the checkout’s hook. The analyzer also accepts the version from
+`95a06297`, which passes along earlier failures for truncated Bash output.
+These fixtures supply no truncated output. The delivery check verifies the
+separate retrospective scorecard. Use `--details` to inspect misses.
 
 ```sh
 d=research/interventions/repair-case-revisions
