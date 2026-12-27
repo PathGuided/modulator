@@ -7,7 +7,7 @@ import {
   findNearestExistingAncestor,
   rankMissingPathCandidates,
 } from '../src/adapters/missing-path-resolver.mjs';
-import { selectNearbyCheckoutFiles } from '../src/habit-guards.mjs';
+import { isTestFilePath, selectNearbyCheckoutFiles } from '../src/habit-guards.mjs';
 import { captureObservationsForEvent } from '../src/adapters/pi/observations.mjs';
 
 function makeMonorepo() {
@@ -119,5 +119,22 @@ describe('missing-path alias & morphological stem resolver', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('isTestFilePath', () => {
+  it('recognizes test files by the naming conventions of each language', () => {
+    for (const path of [
+      'a/StoreTest.java', 'app/src/ext-test/java/a/Store.java', 'a/StoreSpec.kt', 'src/commonTest/kotlin/A.kt',
+      'App.Tests/Store.cs', 'src/UnitTests/Store.cs', 'a/StoreTests.cs', 'tst/Store.Tests.ps1',
+      'unit_tests/store.hpp', 'a/store_test.cc', 'src/lexer/tests.rs', 'a/store_spec.lua', 'a/store.bats',
+    ]) assert.equal(isTestFilePath(path), true, path);
+  });
+
+  it('does not take similar production names for tests', () => {
+    for (const path of [
+      'src/Latest.java', 'api/src/main/kotlin/api/ConfigSpec.kt', 'src/Contest.cs', 'src/attest.kt', 'src/StyleSpec.java', 'src/Testing/UnitTest.php',
+      'src/TestRunner/Run.php', 'src/latest/a.ts', 'src/contests/a.rs', 'src/spec.lua',
+    ]) assert.equal(isTestFilePath(path), false, path);
   });
 });

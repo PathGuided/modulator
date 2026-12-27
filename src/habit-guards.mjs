@@ -17,6 +17,10 @@ export const EDIT_ANCHOR_GUARD_TEXT =
 const ENOENT_RE = /\bENOENT\b|No such file or directory|cannot access/i;
 const EDIT_NO_MATCH_RE = /Could not find|Found \d+ occurrences|overlap|must be unique|invalid/i;
 const TEST_FILE_RE = /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[A-Za-z0-9]+$|_test\.(?:go|rs|exs|py|mjs|js|ts|cjs)$|(?:^|\/)test_[^/]+\.py$/i;
+// Conventions that depend on letter case: `StoreTests.cs`, `Store.Tests.ps1`, `App.UnitTests/`,
+// `UnitTests/`, `src/commonTest/`, `src/ext-test/`, `unit_tests/`, `src/lexer/tests.rs`.
+// PHP is absent: its frameworks ship `UnitTest.php`. `src/main/` holds production code, `ConfigSpec.kt` included.
+const CASED_TEST_FILE_RE = /[a-z0-9]Tests?\.(?:java|kt|cs)$|[a-z0-9]Spec\.kt$|\.Tests\.ps1$|_tests?\.(?:c|cc|cpp|cxx)$|_spec\.lua$|\.bats$|(?:^|\/)tests\.rs$|(?:^|\/)(?:[\w.]+\.[A-Za-z]*Tests?|[A-Z]\w*[a-z]Tests|src\/(?:[a-z]\w*T|[a-z]+-t)est|\w+_tests?|[\w-]+-tests)\//;
 const PROD_CODE_EXT_RE = /\.(?:mjs|cjs|js|ts|tsx|jsx|rs|ex|exs|py|go|rb|java|kt|c|cc|cpp|h|hpp|cs|php|swift|zig|svelte|vue)$/i;
 
 const LOOKUP_TOOLS = new Set(['read', 'ls', 'find', 'grep']);
@@ -78,12 +82,12 @@ export function normalizeGuardPath(rawPath, cwd = '') {
 
 export function isTestFilePath(filePath) {
   const p = normalizeGuardPath(filePath);
-  return Boolean(p) && TEST_FILE_RE.test(p);
+  return Boolean(p) && (TEST_FILE_RE.test(p) || (CASED_TEST_FILE_RE.test(p) && !/(?:^|\/)src\/main\//.test(p)));
 }
 
 export function isProductionCodePath(filePath) {
   const p = normalizeGuardPath(filePath);
-  if (!p || TEST_FILE_RE.test(p)) return false;
+  if (!p || isTestFilePath(p)) return false;
   return PROD_CODE_EXT_RE.test(p);
 }
 
