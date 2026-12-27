@@ -59,6 +59,7 @@ import {
   readBoundedCheckoutText,
   recordReadWindow,
 } from './unread-coherence.mjs';
+import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -536,6 +537,10 @@ export function createPiHookController({
   const unreadCoherenceKeysSeen = new Set();
   let unreadCoherenceDeliveries = 0;
 
+  // $0-LLM Cardelli Node ESM linker fact slice state (universal in active build mode).
+  const esmLinkerKeysSeen = new Set();
+  let esmLinkerDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -835,6 +840,8 @@ export function createPiHookController({
     readDirectory.clear();
     unreadCoherenceKeysSeen.clear();
     unreadCoherenceDeliveries = 0;
+    esmLinkerKeysSeen.clear();
+    esmLinkerDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1555,6 +1562,25 @@ export function createPiHookController({
             }
           }
         }
+      }
+    }
+
+    if (
+      process.env.PI_MODULATOR_ESM_LINKER_FACTS !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      SHELL_TOOLS.has(toolName) &&
+      isError &&
+      !cancelled &&
+      !timedOut &&
+      rawText &&
+      esmLinkerDeliveries < 4
+    ) {
+      const esmHit = buildEsmLinkerFactsNote(sessionCwd, rawText);
+      if (esmHit && !esmLinkerKeysSeen.has(esmHit.key)) {
+        esmLinkerKeysSeen.add(esmHit.key);
+        esmLinkerDeliveries += 1;
+        allNotes.push(esmHit.text);
       }
     }
 
