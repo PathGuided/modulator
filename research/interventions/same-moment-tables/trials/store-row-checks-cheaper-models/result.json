@@ -1,0 +1,44 @@
+{
+  "planHash": "9d3b40046733b89f931f1078a54740ae3bdb3ad99c42cd805c2a74d1866f0b61",
+  "date": "2026-12-26",
+  "scores": [
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "review",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.2024
+    },
+    {
+      "model": "openrouter-tencent/tencent/hy4.1-flash",
+      "arm": "row-checks",
+      "marks": "FFPPPFPFPP",
+      "usd": 0.0435
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "review",
+      "marks": "PFPPPFPPPP",
+      "usd": 0.2012
+    },
+    {
+      "model": "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214",
+      "arm": "row-checks",
+      "marks": "FPFPFFPPFP",
+      "usd": 0.0891
+    }
+  ],
+  "byModel": {
+    "openrouter-tencent/tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "The row-checks session repaired three of the five rejected builds and left two of the five accepted builds rejected; the review repaired four and kept all five. Retired by the rule in the plan on both counts. Four of the five row-checks sessions on rejected builds removed the original failure, and one of those builds then failed another hidden check. One session judged the deciding assertion wrong because it saw two rules in conflict, and left the build as it was. A row-checks session took 1.5 to 2.6 minutes and cost $0.003 to $0.006; a review took 4.7 to 15.3 minutes and cost $0.014 to $0.036.",
+      "next": "Do not hand a session executable rows unless the rows that the reference would fail have been removed first. No check tried so far removes the rollback row: four pinned models asked one failure at a time uphold it, and the sessions here enforced it in 16 of the 16 cases where it failed. Plain review stays the second session for this task. What the script is good for is unchanged: telling rejected builds from accepted ones without the grader."
+    },
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "The row-checks session repaired two of the five rejected builds and left two of the five accepted builds rejected; the review repaired four and left one accepted build rejected. Retired by the rule in the plan on both counts. All five row-checks sessions on rejected builds removed the original failure, and three of those builds then failed another hidden check. A row-checks session took 1.1 to 3.8 minutes and cost $0.005 to $0.012; a review took 5.2 to 11.8 minutes and cost $0.016 to $0.027.",
+      "next": "Do not hand a session executable rows unless the rows that the reference would fail have been removed first. No check tried so far removes the rollback row: four pinned models asked one failure at a time uphold it, and the sessions here enforced it in 16 of the 16 cases where it failed. Plain review stays the second session for this task. What the script is good for is unchanged: telling rejected builds from accepted ones without the grader."
+    }
+  },
+  "finding": "Handing a cheaper model executable row checks did worse than a plain review on both routes: five of ten rejected builds repaired against eight of ten, and four of ten accepted builds broken against one. The sessions did act on the deciding assertion: it passes after 19 of the 20 row-checks sessions, and nine of the ten rejected builds lost their original failure. The harm comes from one row. Every session left alone the two assertions of a row that expects a new value on every read, and all 16 sessions on a build that failed the row expecting the original object after a rollback made the code satisfy it. The reference solution fails that row, and the eight builds that ended rejected after a row-checks session without their original failure all fail the same other hidden check. Forty sessions, $0.54.",
+  "next": "Do not hand a session executable rows unless the rows that the reference would fail have been removed first. No check tried so far removes the rollback row: four pinned models asked one failure at a time uphold it, and the sessions here enforced it in 16 of the 16 cases where it failed. Plain review stays the second session for this task. What the script is good for is unchanged: telling rejected builds from accepted ones without the grader."
+}

@@ -30,4 +30,15 @@ The rows do not need the reference solution to be made executable. In a [second 
 
 The builder's model does not write those checks itself. Of [twelve scripts](trials/row-check-writers/history.md) by `openrouter-meta/meta/muse-ember-1.1` two work, and each script that tests the deciding part takes the behaviour of the build beside it as the required one. On a second task, `dev-js-2`, the rows written as checks by a stronger model fail on 15 of 33 rejected builds and on six of 15 accepted ones, which separates nothing. Recording values without expected results and voting on the differences is tried in [discordance arbitration](../discordance-arbitration/README.md).
 
-What is supported: on this task, executable rows from a same-moment table tell rejected builds from accepted ones, also when a stronger model writes them without the reference solution. What is not: that the builder's model, given the rows as text, repairs its build from them, or that the rows find defects on a second task; on `dev-js-2` they do not.
+A [third repair trial](trials/store-row-checks-cheaper-models/result.json) gave the second session the script itself, with what the code returned for each failed assertion, on the same ten builds. The second session was by a cheaper model, where the review's repair rate on these builds was not known.
+
+| Model of the second session | Arm | Rejected builds repaired | Accepted builds kept | Cost of ten sessions |
+|---|---|---|---|---|
+| `openrouter-tencent/tencent/hy4.1-flash` | Review | 4 of 5 | 5 of 5 | $0.20 |
+| `openrouter-tencent/tencent/hy4.1-flash` | Row checks | 3 of 5 | 3 of 5 | $0.04 |
+| `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` | Review | 4 of 5 | 4 of 5 | $0.20 |
+| `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` | Row checks | 2 of 5 | 3 of 5 | $0.09 |
+
+Retired for both models. The sessions acted on the deciding assertion: it passes after 19 of the 20 row-checks sessions, and nine of the ten rejected builds lost their original failure. The loss comes from one row the reference solution fails, which expects the original object after a rollback. It failed on eight of the ten builds, and all 16 sessions on those builds made the code satisfy it; eight of them ended rejected on one other hidden check, and none of the four sessions on the other two builds did. The two assertions of the row that expects a new value on every read were left alone in all 20 sessions. A third route was removed from the plan before any of its sessions, after the first model's result.
+
+What is supported: on this task, executable rows from a same-moment table tell rejected builds from accepted ones, also when a stronger model writes them without the reference solution, and a session handed a failing row makes the code pass it. What is not: that a session can tell a right row from a wrong one that the text can be read to support, that the builder's model, given the rows as text, repairs its build from them, or that the rows find defects on a second task; on `dev-js-2` they do not. On this task a plain review by either cheaper model already repairs four of five rejected builds.
