@@ -1,0 +1,294 @@
+{
+  "planHash": "d1f2ae49399d2b082c44a637ef0989bdede15cb6f3f4569675691a4cfd390be7",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-raw-line-window",
+      "marks": "CFFCPFFCPF",
+      "usd": 0.031948404984,
+      "elapsedMs": 582771
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "symmetric-raw-line-padding",
+      "marks": "FFFFPCFPFF",
+      "usd": 0.024916771259999998,
+      "elapsedMs": 426789
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "furnas-fisheye-block-read",
+      "marks": "CPPPPCCCCC",
+      "usd": 0.044263623492,
+      "elapsedMs": 793293
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-raw-line-window",
+      "marks": "PPPFPPPPPP",
+      "usd": 0.012081108,
+      "elapsedMs": 122613
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "symmetric-raw-line-padding",
+      "marks": "FPPPPPFPPP",
+      "usd": 0.013724854,
+      "elapsedMs": 151974
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "furnas-fisheye-block-read",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.011399938,
+      "elapsedMs": 110784
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-raw-line-window",
+      "marks": "FFFFFCFFFF",
+      "usd": 0.0271926405,
+      "elapsedMs": 853190
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "symmetric-raw-line-padding",
+      "marks": "FFFFCCFCFF",
+      "usd": 0.0373063295,
+      "elapsedMs": 1217917
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "furnas-fisheye-block-read",
+      "marks": "FFFFFFPFFF",
+      "usd": 0.0346543255,
+      "elapsedMs": 1130481
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "stock-raw-line-window": {
+        "passes": 2,
+        "finishedEpisodes": 2,
+        "turnExhaustedFails": 5,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "meanTurns": 5.3,
+        "meanReadCalls": 14.5,
+        "meanLargeFileReads": 5.8,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 58277.1,
+        "usd": 0.031948404984,
+        "perPass": 0.015974202492
+      },
+      "symmetric-raw-line-padding": {
+        "passes": 2,
+        "finishedEpisodes": 2,
+        "turnExhaustedFails": 7,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "meanTurns": 5.9,
+        "meanReadCalls": 14.7,
+        "meanLargeFileReads": 5.3,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 42678.9,
+        "usd": 0.024916771259999998,
+        "perPass": 0.012458385629999999,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 1
+      },
+      "furnas-fisheye-block-read": {
+        "passes": 4,
+        "finishedEpisodes": 4,
+        "turnExhaustedFails": 0,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 6,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 14.2,
+        "meanLargeFileReads": 5,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 79329.3,
+        "usd": 0.044263623492,
+        "perPass": 0.011065905873,
+        "gainsVsStock": 3,
+        "validGainsVsStock": 2,
+        "lossesVsStock": 1,
+        "gainsVsPadded": 3,
+        "validGainsVsPadded": 3,
+        "lossesVsPadded": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 2,
+        "losses": 1,
+        "improvedTasks": 2,
+        "extraUsdPerAttempt": 0.0012315218507999999,
+        "extraMeanMs": 21052.200000000004,
+        "reasons": [
+          "net gains"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 2 (stock-raw-line-window: meanReads 14.5, meanTurns 5.3), 2 (symmetric-raw-line-padding: meanReads 14.7, meanTurns 5.9), and 4 (furnas-fisheye-block-read: meanReads 14.2, meanTurns 5; +2 valid / -1 vs stock, +3/-1 vs padded, +$0.00123/attempt, +21052ms).",
+      "next": "Hold fisheye declaration-snapped read on this route; evaluate single-giant-function (>250-line body) fallback thresholds."
+    },
+    "mistralai/mistral-5-nano": {
+      "stock-raw-line-window": {
+        "passes": 9,
+        "finishedEpisodes": 9,
+        "turnExhaustedFails": 1,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 6,
+        "meanReadCalls": 15.3,
+        "meanLargeFileReads": 6.4,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 12261.3,
+        "usd": 0.012081108,
+        "perPass": 0.0013423453333333334
+      },
+      "symmetric-raw-line-padding": {
+        "passes": 8,
+        "finishedEpisodes": 8,
+        "turnExhaustedFails": 2,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5.9,
+        "meanReadCalls": 14.4,
+        "meanLargeFileReads": 5.2,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 15197.4,
+        "usd": 0.013724854,
+        "perPass": 0.00171560675,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 1,
+        "lossesVsStock": 2
+      },
+      "furnas-fisheye-block-read": {
+        "passes": 10,
+        "finishedEpisodes": 10,
+        "turnExhaustedFails": 0,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5.5,
+        "meanReadCalls": 12.5,
+        "meanLargeFileReads": 3.9,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 11078.4,
+        "usd": 0.011399938,
+        "perPass": 0.0011399938,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 1,
+        "lossesVsStock": 0,
+        "gainsVsPadded": 2,
+        "validGainsVsPadded": 2,
+        "lossesVsPadded": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "extraUsdPerAttempt": -0.000068117,
+        "extraMeanMs": -1182.8999999999996,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 9 (stock-raw-line-window: meanReads 15.3, meanTurns 6), 8 (symmetric-raw-line-padding: meanReads 14.4, meanTurns 5.9), and 10 (furnas-fisheye-block-read: meanReads 12.5, meanTurns 5.5; +1 valid / -0 vs stock, +2/-0 vs padded, $-0.00007/attempt, -1183ms).",
+      "next": "Hold fisheye declaration-snapped read on this route; evaluate single-giant-function (>250-line body) fallback thresholds."
+    },
+    "tencent/hy4.1-flash": {
+      "stock-raw-line-window": {
+        "passes": 0,
+        "finishedEpisodes": 0,
+        "turnExhaustedFails": 9,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "meanTurns": 6,
+        "meanReadCalls": 17.3,
+        "meanLargeFileReads": 7.5,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 85319,
+        "usd": 0.0271926405,
+        "perPass": null
+      },
+      "symmetric-raw-line-padding": {
+        "passes": 0,
+        "finishedEpisodes": 0,
+        "turnExhaustedFails": 7,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 3,
+        "invalid": 0,
+        "meanTurns": 5.5,
+        "meanReadCalls": 15.8,
+        "meanLargeFileReads": 5.8,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 121791.7,
+        "usd": 0.0373063295,
+        "perPass": null,
+        "gainsVsStock": 0,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 0
+      },
+      "furnas-fisheye-block-read": {
+        "passes": 1,
+        "finishedEpisodes": 1,
+        "turnExhaustedFails": 9,
+        "parityOrChecksumFails": 0,
+        "otherIntegrationFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 6,
+        "meanReadCalls": 15.8,
+        "meanLargeFileReads": 5.8,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 113048.1,
+        "usd": 0.0346543255,
+        "perPass": 0.0346543255,
+        "gainsVsStock": 1,
+        "validGainsVsStock": 1,
+        "lossesVsStock": 0,
+        "gainsVsPadded": 1,
+        "validGainsVsPadded": 1,
+        "lossesVsPadded": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "extraUsdPerAttempt": 0.0007461684999999999,
+        "extraMeanMs": 27729.100000000006,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 0 (stock-raw-line-window: meanReads 17.3, meanTurns 6), 0 (symmetric-raw-line-padding: meanReads 15.8, meanTurns 5.5), and 1 (furnas-fisheye-block-read: meanReads 15.8, meanTurns 6; +1 valid / -0 vs stock, +1/-0 vs padded, +$0.00075/attempt, +27729ms).",
+      "next": "Hold fisheye declaration-snapped read on this route; evaluate single-giant-function (>250-line body) fallback thresholds."
+    }
+  },
+  "finding": "Pooled 11-file (>250-line core module) multi-turn passes across 30 episodes/arm: 11/30 stock-raw-line-window, 10/30 symmetric-raw-line-padding, and 15/30 furnas-fisheye-block-read. Route decisions: deepseek/deepseek-v4.1-flash-1214: hold; mistralai/mistral-5-nano: hold; tencent/hy4.1-flash: hold.",
+  "next": "Extend `widenSmallRead` (`src/transforms/normalize-tool-input.mjs`) and read-result formatting on `>250`-line files with $0-LLM enclosing top-level declaration snapping + compressed out-of-window top-level declaration index."
+}
