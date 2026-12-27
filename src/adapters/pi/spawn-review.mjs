@@ -167,10 +167,11 @@ export function extraCheckModel(reference, buildThinking = null, { workload = nu
 
 /**
  * Run Pi once with `input` as its prompt, and pass each finished message to `onMessage`.
+ * `onUsage` receives cumulative usage as each assistant message is read.
  * Resolves to `{ code, reason, stderr, usage }`, or to `{ launchError }`. Never rejects.
  * `stopLeftovers` also ends the commands that Pi started and left running.
  */
-export function runPiOnce(args, { cwd, env, input, signal, onMessage, stopLeftovers = false }) {
+export function runPiOnce(args, { cwd, env, input, signal, onMessage, onUsage, stopLeftovers = false }) {
   return new Promise(resolve => {
     let child;
     try {
@@ -204,6 +205,8 @@ export function runPiOnce(args, { cwd, env, input, signal, onMessage, stopLeftov
         const spend = u.spend_usd ?? u.cost?.total;
         if (usage.spend_usd !== null && Number.isFinite(spend) && spend >= 0) usage.spend_usd += spend;
         else usage.spend_usd = null;
+        // A failed progress observer must not interrupt message delivery.
+        try { onUsage?.({ ...usage }); } catch {}
       }
       onMessage(msg);
     });
@@ -269,7 +272,7 @@ export async function runPiSubsessionReview(params) {
   let verdict = null;
   let usedTool = false;
   const { launchError, code, reason, stderr, usage } = await runPiOnce(args, {
-    cwd: workspacePath, env, input, signal,
+    cwd: workspacePath, env, input, signal, onUsage: params.onUsage,
     onMessage(msg) {
       if (msg?.role === 'toolResult' && msg.toolName === 'modulator_complete_review') usedTool = true;
       // After a refused completion, only a successful resubmission may pass.
@@ -279,7 +282,7 @@ export async function runPiSubsessionReview(params) {
   if (launchError !== undefined) {
     return { verdict: 'failed', findings: [], error: 'Failed to launch Pi review: ' + launchError };
   }
-  if (signal?.aborted) return cancelled;
+  if (signal?.aborted) return usage ? { ...cancelled, usage } : cancelled;
   const result = code === 0 && verdict ? verdict : {
     verdict: 'failed', findings: [],
     error: code === 0 ? 'Missing valid final review verdict' : `Pi review exited (${code ?? reason}) ${stderr}`,
