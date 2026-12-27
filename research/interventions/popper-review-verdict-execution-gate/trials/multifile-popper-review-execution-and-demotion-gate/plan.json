@@ -1,0 +1,50 @@
+{
+  "id": "multifile-popper-review-execution-and-demotion-gate",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Philosophy of Science & Statistical Hypothesis Testing (Karl Popper 1959 Empirical Falsificationism; Neyman-Pearson 1933 Dual-Error Verdict Gating)",
+  "source": "Karl R. Popper (1959), 'The Logic of Scientific Discovery', Hutchinson; Jerzy Neyman & Egon S. Pearson (1933), Phil. Trans. Royal Society A 231:289-337; PathGuided Modulator src/review-gates.mjs (evaluateReviewInspectionNudges lines 212-245; evaluateReviewVerdictGates lines 263-379), src/detectors/universal-review.mjs (nothing_executed & defect_marked_advisory lines 89-245), src/harness/review.mjs (REVIEW_PROMPT lines 12-18), and src/adapters/pi/isolated-review.mjs (formatReviewFindingsForBuilder lines 419-441)",
+  "mechanism": "Wires Modulator's standalone $0-LLM (< 1ms) review inspection nudges and completion verdict gates (src/review-gates.mjs) into v2 isolated multi-turn review sessions (src/harness/review.mjs + src/adapters/pi/isolated-review.mjs): (1) fires once-only seam_audit (min_tool_calls=2) and live_probe (min_tool_calls=4) inspection nudges when untouched callers/wrappers or independent probes have not yet run; and (2) bridges v2 severity findings ('blocking'|'minor'|'advisory') + summary caveats + independent failing-probe counts (failingExecCount > 0) into evaluateReviewVerdictGates (maxRefusals = 1), refusing verdict 'pass' when minor/advisory findings or summary caveats describe a spec defect (escalate_demoted_finding), triaging >3 noisy blockers (triage_blocking_findings), and refusing verdict 'needs-fix' when no independent bash probe has exited non-zero falsifying a concrete <task> requirement (verify_runtime_claim & require_reachable_witness).",
+  "hypothesis": "Ungated v2 isolated reviews (REVIEW_PROMPT lines 12-18) suffer dual Neyman-Pearson errors on multi-file repositories: missing or demoting defects at untouched wrapper/exporter/legacy-flag seams outside git diff under verdict 'pass', while issuing unverified or pedantic 'needs-fix' rejections on clean builds (burning 5-6 wasted builder repair turns). Wiring $0-LLM Popperian falsification and demoted-finding verdict gates into isolated review completion rescues cross-seam defects while suppressing unfalsified clean-build 'needs-fix' reopens more reliably than upfront prompt advice alone.",
+  "trigger": "Isolated review tool_result and verdict-submission boundaries inside src/adapters/pi/isolated-review.mjs and src/harness/review.mjs across every multi-turn review pass.",
+  "tasks": [
+    "webhook-raw-hmac-dispatcher",
+    "sla-error-budget-pager-exporter",
+    "multipart-chunk-manifest-committer",
+    "rbac-suspended-group-inheritance",
+    "fx-zero-decimal-csv-settlement",
+    "clean-bankers-half-even-prorater",
+    "clean-rfc9110-weak-etag-cache",
+    "clean-half-open-interval-coalescer",
+    "clean-fnv1a-consistent-hash-ring",
+    "clean-iso8601-utc-month-clamping"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612281,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=32768. Live two-stage pipeline per cell: Stage 1 isolated multi-turn reviewer in disposable 12-file ESM snapshot (git_status, git_diff, list_files, read_file, grep_files, run_tests, bash, submit_verdict; base maxReviewTurns=6, +2 verification turns when a Popper gate refusal fires, maxRefusals=1) -> Stage 2 conditional multi-turn builder repair session via formatReviewFindingsForBuilder whenever accepted review verdict === 'needs-fix' with blocking findings (maxBuilderTurns=6). Both Stage 1 and Stage 2 spend and elapsedMs are charged to each cell.",
+  "arms": {
+    "stock-ungated-v2-review": "Production v2 baseline: exact REVIEW_PROMPT from src/harness/review.mjs (lines 12-18), accepting the reviewer's first valid submit_verdict with zero review-gates.mjs nudges or completion refusals.",
+    "upfront-probe-and-severity-review-prompt": "$0-LLM upfront prompt-only active control: appends explicit seam-audit, failing-probe falsification, <=3 blocker triage, and no-demotion severity instructions directly onto REVIEW_PROMPT, with zero runtime review-gates.mjs completion refusals.",
+    "popper-verdict-execution-and-demotion-gate": "$0-LLM (< 1ms) runtime Popperian review gate wiring evaluateReviewInspectionNudges (seam_audit + live_probe) and evaluateReviewVerdictGates (escalate_demoted_finding, triage_blocking_findings, failing-probe verify_runtime_claim, require_reachable_witness; maxRefusals=1) from src/review-gates.mjs."
+  },
+  "primary": [
+    "stock-ungated-v2-review",
+    "popper-verdict-execution-and-demotion-gate"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 12-file ESM repository pass mark P/F/I/C graded in a real Node.js subprocess after the two-stage isolated-review -> conditional-builder-repair pipeline, requiring both immutable test/unit.test.mjs and hidden cross-module integration tests to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 buggy multi-file mutantPatches failing 0%), alongside total two-stage USD, clean-build false needs-fix reopen rate, gate intercept counts, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-ungated-v2-review (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against upfront-probe-and-severity-review-prompt; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 12-file Node.js ESM repositories (5 cross-seam/legacy-flag defects passing unit tests + 5 deceptively tricky clean builds) with same-family isolated review and maxRefusals=1; non-executable documentation/DDL diffs or UI visual layout defects without a CLI reproducer require static-only exemptions."
+}
