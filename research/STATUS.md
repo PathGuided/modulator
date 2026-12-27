@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **275** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 119 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **276** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 120 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 118 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 23 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **429** | 66 offline · 189 decision · 143 build · 0 holdout · 31 notes |
+| **Total logged trials** | **430** | 67 offline · 189 decision · 143 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$53.33** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (119)
+## Advancing / Showing Promise (120)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -129,6 +129,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [capture-status](interventions/capture-status/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The 62-byte notice corrected 6/11 delivery decisions and lost none. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
 | [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
+| [cone-locality](interventions/cone-locality/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The guarded retry showed 30/60 vs 25 Modulator, 41/60 vs 18 Vitest and 1/2 vs 0 Prettier call sites. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
 | [edit-context-splice](interventions/edit-context-splice/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | All five policies reproduced all 16 literal pairs. |
 | [edit-integrity](interventions/edit-integrity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 18 scripted histories enriched for Unicode folding, native Pi passed 8, strict literal matching 6, byte veto 9 and one verified exact retry 18. |
