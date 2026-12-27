@@ -69,6 +69,7 @@ import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
 import { buildHttpRouteContractNote } from './http-route-guard.mjs';
 import { buildPubSubContractNote } from './pubsub-guard.mjs';
 import { buildRetrySideEffectNote } from './retry-guard.mjs';
+import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -585,6 +586,10 @@ export function createPiHookController({
   const retryGuardKeysSeen = new Set();
   let retryGuardDeliveries = 0;
 
+  // $0-LLM Codd SQL schema-query coupling guard state (universal in active build mode).
+  const schemaQueryKeysSeen = new Set();
+  let schemaQueryDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -903,6 +908,8 @@ export function createPiHookController({
     pubsubDeliveries = 0;
     retryGuardKeysSeen.clear();
     retryGuardDeliveries = 0;
+    schemaQueryKeysSeen.clear();
+    schemaQueryDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1311,8 +1318,9 @@ export function createPiHookController({
     const httpRouteEnabled = process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0';
     const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
     const retryGuardEnabled = process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0';
+    const schemaQueryEnabled = process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1706,6 +1714,14 @@ export function createPiHookController({
               allNotes.push(retryHit.text);
             }
           }
+          if (process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0' && schemaQueryDeliveries < 4) {
+            const schemaHit = buildSchemaQueryCouplingNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (schemaHit && !schemaQueryKeysSeen.has(schemaHit.key)) {
+              schemaQueryKeysSeen.add(schemaHit.key);
+              schemaQueryDeliveries += 1;
+              allNotes.push(schemaHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1732,6 +1748,14 @@ export function createPiHookController({
               retryGuardKeysSeen.add(retryHit.key);
               retryGuardDeliveries += 1;
               allNotes.push(retryHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0' && schemaQueryDeliveries < 4) {
+            const schemaHit = buildSchemaQueryCouplingNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (schemaHit && !schemaQueryKeysSeen.has(schemaHit.key)) {
+              schemaQueryKeysSeen.add(schemaHit.key);
+              schemaQueryDeliveries += 1;
+              allNotes.push(schemaHit.text);
             }
           }
         }
