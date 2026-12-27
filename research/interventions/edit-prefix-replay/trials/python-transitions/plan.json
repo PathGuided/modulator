@@ -1,0 +1,28 @@
+{
+  "id": "python-transitions",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Regression localization by revision bisection",
+  "mechanism": "Bisect actual edit prefixes, compare against whole-file reversals and ask whether a second reversal protects against delayed activation.",
+  "hypothesis": "Intermediate states should load more often than mixed revisions. A consumer can expose an earlier faulty default even if reverting the consumer hides the failure.",
+  "trigger": "An unchanged project test passed before 2–4 source writes and fails afterward. The whole edit history is available.",
+  "arms": {
+    "files": "Adapt counterfactual-replay to all changed modules. Try each old file in first-edit order, stop on collection failure. Require a unique rescue and repeated final failure.",
+    "prefix": "Bisect green and red endpoints, stopping on a collection error. Name the file written at the transition only after repeating the final failure.",
+    "guard": "Also require that reverting the transition file alone at the final revision restores the test.",
+    "skip": "As files, ignoring uncollectable reversals when counting unique rescues.",
+    "latest": "Name the last written file without extra executions."
+  },
+  "primary": ["files", "prefix"],
+  "tasks": ["01", "02", "03", "04", "05", "06", "07", "08"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 2981567,
+  "settings": "Pinned local Python development snapshot, Python 3.11, pytest 9.2.0. One test in a fresh temporary copy and process per probe. No model, effort, token, turn or time limits. Count extra invocations after known endpoints, including invalid hybrids. Execute independent rows grouped by task with scheduled arm order.",
+  "budgetUsd": 0,
+  "source": "One development repository at 04e1b809 with its reference source edits. Eight original test nodes, scripted orders, seven distinct faults (05/06 reuse a latent default). Exclude synthetic ESM and changes to tests. Disjoint calibration files 1/2, prefix 2/2. Clean reference and three separate mutants verified.",
+  "outcome": "P for the exact planted file, F for abstention or a wrong path. Require passing base, matched clean patch and full reference and failing injected variant for each test. Stop on fixture or infrastructure error. Record false blame separately from abstentions.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Retire direct attribution by bisection on any prefix wrong path, even if guard helps. Otherwise advance to feasibility only for at least two gains over files with zero losses, strictly more passes than latest and skip, and at most three prefix probes per case. Otherwise hold. Guard and skip are diagnostic controls only.",
+  "limits": "Repeated source graph, intentionally varied edit ordering and planted interactions. No claim of prevalence, elapsed savings or model benefit."
+}

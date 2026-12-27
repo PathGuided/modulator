@@ -1,0 +1,27 @@
+{
+  "planHash": "72ec653b4b8895c4c280b26f3a55bc629dcbabe2808884e8f7aabff658fc1b51",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "files", "marks": "PPFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "prefix", "marks": "PPPPFFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "guard", "marks": "PPFPFFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "skip", "marks": "PPFPFFPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "latest", "marks": "FFFFFFFF", "usd": 0 }
+  ],
+  "detail": {
+    "files":  { "wrong": [],           "extraChecks": [3,3,1,1,2,1,2,3], "collectionFailures": 6 },
+    "prefix": { "wrong": ["05","06"],  "extraChecks": [2,2,2,3,3,3,3,1], "collectionFailures": 1 },
+    "guard":  { "wrong": ["05","06"],  "extraChecks": [3,3,2,4,4,4,4,1], "collectionFailures": 2 },
+    "skip":   { "wrong": ["05","06"],  "extraChecks": [3,3,3,5,5,5,5,5], "collectionFailures": 6 },
+    "latest": { "wrong": ["01","02","03","04","05","06","07","08"], "extraChecks": [0,0,0,0,0,0,0,0], "collectionFailures": 0 }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "retire",
+      "finding": "Bisection identified 5/8 planted files versus 2/8 for strict reversal. It named the wrong file on two tests sharing a latent default. Reversing the nominated file also passed both tests.",
+      "next": "Retire automatic blame. Treat the transition as a test observation only."
+    }
+  },
+  "finding": "Reverting a correct consumer can mask an earlier faulty setting. Both bisection and a successful reversal can agree on the wrong file.",
+  "next": "Require independent evidence before suggesting a repair location."
+}
