@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **390** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **391** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 183 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 163 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 164 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 29 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **572** | 131 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **573** | 132 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (183)
@@ -218,7 +218,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (163)
+## Held / Mixed / Needs Follow-Up (164)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -378,6 +378,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [verified-scope](interventions/verified-scope/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | In 22 scripted active builds, stock scored 11 and missed seven of ten failing reruns. |
 | [witness-binding](interventions/witness-binding/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Across 20 real frozen-probe replays, destination-relative resolution raised exact location sets from 6 to 12 and restored all 16 missed definitions. |
 | [witness-coherence](interventions/witness-coherence/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | All 36 probes passed on replay. |
+| [witness-scope](interventions/witness-scope/README.md) | offline | 1 (0/1/0) | scripted-witnesses: hold | 2026-12-27 | Five later repairs broke an earlier pass and one fixed an earlier failure. |
 | [worktree-mutation](interventions/worktree-mutation/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A two-query Git fingerprint identified the first visible change on 22/22 scripted histories, but two changes were incidental. |
 | [adaptive-sampling](interventions/adaptive-sampling/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Only Mistral 5 Nano improved on confidence ranking. |
 | [behavioral-battery](interventions/behavioral-battery/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Mean gain per route was 4 for higher risk and 5 for lower risk. |
