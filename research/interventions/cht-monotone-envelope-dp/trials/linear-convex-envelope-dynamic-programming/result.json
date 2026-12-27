@@ -1,0 +1,88 @@
+{
+  "planHash": "dd4ec17d666f54669542b4485fc78f24101ad8175b3570123c00c3a3f1d3083d",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFFFFFFFP",
+      "usd": 0.0017273765,
+      "elapsedMs": 61024
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "global-dp-linear-scale-advice",
+      "marks": "FPFFFPFFPF",
+      "usd": 0.0020280455,
+      "elapsedMs": 71279
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "cht-crossmul-lower-envelope",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.001792392,
+      "elapsedMs": 51387
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PPPPPPPPFF",
+      "usd": 0.002982723588,
+      "elapsedMs": 76503
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "global-dp-linear-scale-advice",
+      "marks": "PFPPPPPPPF",
+      "usd": 0.0029614707,
+      "elapsedMs": 67860
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "cht-crossmul-lower-envelope",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0027148599,
+      "elapsedMs": 54166
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.009607236,
+      "elapsedMs": 262033
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "global-dp-linear-scale-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010984536,
+      "elapsedMs": 288876
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "cht-crossmul-lower-envelope",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.005099796,
+      "elapsedMs": 119091
+    }
+  ],
+  "finding": "Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-flash-1214 from 8/10 (both direct and advice) to 10/10 (100%, +2 valid gains, 0 losses, 0.73x cost/pass, -29.2% latency), holds on mistralai/mistral-5-nano at 9/10 while cutting total spend by 46.9% ($0.00961 -> $0.00510, 0.53x cost/pass) and latency by 54.6%, and retires on zero-CoT tencent/hy4.1-flash (2/10 -> 1/10) with nine Gate 1 mismatches. Total 90-cell spend: $0.0399 (0 cutoffs).",
+  "next": "Advance cht-crossmul-lower-envelope for deepseek/deepseek-v4.1-flash-1214 on large-N batching/partitioning DP tasks, hold as an optional token-compression cue on mistralai/mistral-5-nano, and retire prose-only CHT factoring on zero-CoT tencent/hy4.1-flash in favor of an executed small-N O(N^2) equivalence witness.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "HY4.1 Flash passed 2/10 direct tasks, 3/10 with advice and 1/10 with CHT. All nine CHT failures recorded a Gate 1 mismatch. Sign errors are a possible explanation, but the grader does not identify the specific cause.",
+      "next": "Retire unexecuted prose affine-factoring instructions on zero-CoT tencent/hy4.1-flash; pair CHT synthesis on HY4.1 Flash with a 10-line executed N=8 brute-force DP check gate instead."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Reaches 10/10 (100%) from 8/10 on direct and 8/10 on global-dp-linear-scale-advice (+2 valid gains, 0 losses, 2 improved tasks) while reducing cost per pass by 27.2% ($0.000373 -> $0.000271, 0.73x) and mean latency by 29.2% (7.65s -> 5.42s).",
+      "next": "Ship cht-crossmul-lower-envelope for large-scale 1D monotone dynamic programming and batching/partitioning optimizers on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Ties direct at 9/10 (+1 gain on wagner-whitin-lot-sizing-holding, -1 loss on pipeline-friction-zone-boosters; advice reaches 10/10) while cutting spend by 46.9% vs direct ($0.00961 -> $0.00510, 0.53x cost/pass) and 53.6% vs advice ($0.01098) and cutting latency by 54.6% (26.2s -> 11.9s).",
+      "next": "Hold for accuracy uplift on mistralai/mistral-5-nano (already near ceiling at 9/10-10/10), or evaluate purely as a latency/cost reducer under tight token budgets."
+    }
+  }
+}
