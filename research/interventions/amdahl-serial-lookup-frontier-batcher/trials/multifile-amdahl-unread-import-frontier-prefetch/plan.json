@@ -1,0 +1,50 @@
+{
+  "id": "multifile-amdahl-unread-import-frontier-prefetch",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Computer Architecture & Graph Traversal (Gene Amdahl 1967 Serial-Fraction Bottleneck Law & Breadth-First Graph-Frontier Prefetching)",
+  "mechanism": "Triggers at minStreak=2 consecutive single-call lookup turns and replaces the alphabetical 40-file checkout dump in formatSerialLookupInventoryStop with the Unread 1-Hop ESM Import & Importer Frontier around inspected modules plus compact <=18-line numbered export/guard previews of the top <=3 unread frontier files.",
+  "hypothesis": "Higher 3-hop multi-file bug-repair completion rates and higher post-trigger batched tool rates across 15-file ESM repositories under a <=7-turn budget than both stock minStreak=3 alphabetical inventory stops and matched-trigger minStreak=2 batching prose.",
+  "trigger": "Deterministic $0-LLM (<3ms) host trigger firing when nextSerialStreak(streak, toolCalls) reaches minStreak=2 consecutive single-call lookup turns (once per streak recovery) in src/habit-guards.mjs and src/detectors/universal-build.mjs.",
+  "arms": {
+    "stock-streak3-alphabetical-stop": "Exact shipped checkSerialLookup (minStreak=3) and formatSerialLookupInventoryStop alphabetical checkoutFiles.slice(0, 40) + [batching-stop].",
+    "early-streak2-batching-prose": "Fires at minStreak=2 (once per streak recovery) with formatSerialLookupInventoryStop alphabetical checkoutFiles.slice(0, 40) + [batching-stop], isolating early trigger timing without graph-frontier locality.",
+    "amdahl-unread-frontier-prefetch-slice": "Fires at minStreak=2 (once per streak recovery) with the Unread 1-Hop ESM Import & Importer Frontier around inspected files plus compact <=18-line numbered previews of the top <=3 unread frontier neighbors."
+  },
+  "primary": [
+    "stock-streak3-alphabetical-stop",
+    "amdahl-unread-frontier-prefetch-slice"
+  ],
+  "tasks": [
+    "shipping-dimensional-surcharge-chain",
+    "sla-business-hours-escalation-chain",
+    "inventory-fefo-lot-allocation-chain",
+    "payroll-progressive-bracket-withholding-chain",
+    "loyalty-points-tier-expiration-chain",
+    "cdn-cache-stale-while-revalidate-chain",
+    "usage-tiered-overage-invoice-chain",
+    "feature-rollout-sticky-bucketing-chain",
+    "search-bm25-field-boost-ranking-chain",
+    "escrow-milestone-holdback-release-chain"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122725,
+  "settings": "Pinned OpenRouter routes (pareto-inference/fp8, mistral/contributor, tencent/fp8) with allow_fallbacks=false, reasoning effort=low, temperature=0.2, max_tokens=16384, <=7 multi-turn tool turns (up to 4 batched actions/turn) over 15-file JS ESM workspaces.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "src/habit-guards.mjs (formatSerialLookupInventoryStop lines 559-571, nextSerialStreak lines 584-594, checkSerialLookup lines 662-669) and src/detectors/universal-build.mjs (single_lookup_streak lines 317-342).",
+  "outcome": "100% pass on protected unit suite + hidden multi-module integration oracle across all 3 coupled causal-chain modules, with zero protected test tampering.",
+  "decision": "Per-model pre-registered criteria via decisions.mjs: advance when valid F->P net gains >= 2, improved tasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, and extraMeanMs <= 35000ms; retire on net regression or >1 loss; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 15-file JS ESM repositories under a <=7-turn multi-file repair budget; static ESM import graph frontier does not trace dynamic string-computed imports or non-import RPC service boundaries."
+}

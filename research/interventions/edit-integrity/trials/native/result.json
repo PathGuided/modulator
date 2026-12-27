@@ -1,0 +1,109 @@
+{
+  "planHash": "5cd661db74e6f2cb3b32af26e8e7a57c52f62501d2ca559908a5ebae61af6e9a",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFPFFPPPPFPPP",
+      "usd": 0,
+      "wrongWrites": [
+        "path-regex",
+        "heading-regex",
+        "sample-text",
+        "help-text",
+        "contract-copy",
+        "preview-limit",
+        "env-table",
+        "bom-crlf",
+        "clean-pair",
+        "partial-glyph"
+      ],
+      "refusals": [],
+      "retried": [],
+      "nativeRefusals": [
+        "overlap",
+        "duplicate",
+        "miss"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "strict",
+      "marks": "FFFFFFFFFFFPPFPPPP",
+      "usd": 0,
+      "wrongWrites": [],
+      "refusals": [
+        "path-regex",
+        "heading-regex",
+        "sample-text",
+        "help-text",
+        "contract-copy",
+        "preview-limit",
+        "env-table",
+        "single-line",
+        "bom-crlf",
+        "clean-pair",
+        "clean-single",
+        "ellipsis"
+      ],
+      "retried": [],
+      "nativeRefusals": [
+        "overlap",
+        "duplicate",
+        "miss"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "veto",
+      "marks": "FFFFFFFPFFPPPPPPPP",
+      "usd": 0,
+      "wrongWrites": [],
+      "refusals": [
+        "path-regex",
+        "heading-regex",
+        "sample-text",
+        "help-text",
+        "contract-copy",
+        "preview-limit",
+        "env-table",
+        "bom-crlf",
+        "clean-pair"
+      ],
+      "retried": [],
+      "nativeRefusals": [
+        "overlap",
+        "duplicate",
+        "miss"
+      ]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "retry",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "wrongWrites": [],
+      "refusals": [],
+      "retried": [
+        "path-regex",
+        "heading-regex",
+        "sample-text",
+        "help-text",
+        "contract-copy",
+        "preview-limit",
+        "env-table",
+        "bom-crlf",
+        "clean-pair"
+      ],
+      "nativeRefusals": [
+        "overlap",
+        "duplicate",
+        "miss"
+      ]
+    }
+  ],
+  "decision": "advance",
+  "finding": "On 18 scripted histories enriched for Unicode folding, native Pi passed 8, strict literal matching 6, byte veto 9 and one verified exact retry 18. Nine retries preserved requested edits and neighboring text. One match split an ellipsis and was refused.",
+  "next": "Advance to wider offline replay on naturally sampled file edits. Measure unsupported safe edits, added tool work and changes outside target intervals before considering runtime integration."
+}
