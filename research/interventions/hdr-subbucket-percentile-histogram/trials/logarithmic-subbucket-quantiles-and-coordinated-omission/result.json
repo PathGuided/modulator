@@ -1,0 +1,268 @@
+{
+  "planHash": "f20d874561c69d8b715dca6e00d185830a7e7cb1b345503819e2c29c35e9ecfe",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFPFFFF",
+      "usd": 0.002553687
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "streaming-quantile-telemetry-advice",
+      "marks": "FFFFFPFFFF",
+      "usd": 0.002505477
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "tene-hdr-binary-subbucket",
+      "marks": "PFPPPPPFPP",
+      "usd": 0.0018874455000000001
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFFFFFFP",
+      "usd": 0.0034474718519999998
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "streaming-quantile-telemetry-advice",
+      "marks": "PFFFFPFFFF",
+      "usd": 0.0042875253
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "tene-hdr-binary-subbucket",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003213268452
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.014775294000000001
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "streaming-quantile-telemetry-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.017959314
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "tene-hdr-binary-subbucket",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.008841534
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 1,
+        "quantilesOk": 2,
+        "coordOmissionOk": 6,
+        "mergeSubtractMemOk": 2,
+        "speedOk": 8,
+        "quantileAccuracyFails": 8,
+        "coordOmissionFails": 1,
+        "memOrMergeSubtractFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002553687,
+        "perPass": 0.002553687
+      },
+      "streaming-quantile-telemetry-advice": {
+        "passes": 1,
+        "quantilesOk": 3,
+        "coordOmissionOk": 7,
+        "mergeSubtractMemOk": 1,
+        "speedOk": 8,
+        "quantileAccuracyFails": 7,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 2,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002505477,
+        "perPass": 0.002505477,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "tene-hdr-binary-subbucket": {
+        "passes": 8,
+        "quantilesOk": 9,
+        "coordOmissionOk": 9,
+        "mergeSubtractMemOk": 9,
+        "speedOk": 10,
+        "quantileAccuracyFails": 1,
+        "coordOmissionFails": 1,
+        "memOrMergeSubtractFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0018874455000000001,
+        "perPass": 0.00023593068750000002,
+        "gainsVsDirect": 7,
+        "validGainsVsDirect": 7,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 7,
+        "validGainsVsAdvice": 7,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 7,
+        "losses": 0,
+        "improvedTasks": 7,
+        "costPerPassRatioVsDirect": 0.09238825568677761,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (direct: quantiles 2, co 6, merge/mem 2, speed 8), 1 (streaming-quantile-telemetry-advice: quantiles 3, co 7, merge/mem 1, speed 8), and 8 (tene-hdr-binary-subbucket: quantiles 9, co 9, merge/mem 9, speed 10; +7 valid / -0 vs direct, +7/-0 vs advice, cost/pass ratio 0.09x).",
+      "next": "Advance Gil Tene P = 8 HdrHistogram binary sub-bucket bijection prompting to bounded-memory streaming tail-latency telemetry tasks on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 1,
+        "quantilesOk": 3,
+        "coordOmissionOk": 4,
+        "mergeSubtractMemOk": 1,
+        "speedOk": 9,
+        "quantileAccuracyFails": 7,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 2,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0034474718519999998,
+        "perPass": 0.0034474718519999998
+      },
+      "streaming-quantile-telemetry-advice": {
+        "passes": 2,
+        "quantilesOk": 5,
+        "coordOmissionOk": 10,
+        "mergeSubtractMemOk": 3,
+        "speedOk": 7,
+        "quantileAccuracyFails": 5,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 2,
+        "throughputFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0042875253,
+        "perPass": 0.00214376265,
+        "gainsVsDirect": 2,
+        "validGainsVsDirect": 2,
+        "lossesVsDirect": 1
+      },
+      "tene-hdr-binary-subbucket": {
+        "passes": 10,
+        "quantilesOk": 10,
+        "coordOmissionOk": 10,
+        "mergeSubtractMemOk": 10,
+        "speedOk": 10,
+        "quantileAccuracyFails": 0,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003213268452,
+        "perPass": 0.0003213268452,
+        "gainsVsDirect": 9,
+        "validGainsVsDirect": 9,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 8,
+        "validGainsVsAdvice": 8,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 9,
+        "losses": 0,
+        "improvedTasks": 9,
+        "costPerPassRatioVsDirect": 0.09320651741176275,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (direct: quantiles 3, co 4, merge/mem 1, speed 9), 2 (streaming-quantile-telemetry-advice: quantiles 5, co 10, merge/mem 3, speed 7), and 10 (tene-hdr-binary-subbucket: quantiles 10, co 10, merge/mem 10, speed 10; +9 valid / -0 vs direct, +8/-0 vs advice, cost/pass ratio 0.09x).",
+      "next": "Advance Gil Tene P = 8 HdrHistogram binary sub-bucket bijection prompting to bounded-memory streaming tail-latency telemetry tasks on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 9,
+        "quantilesOk": 9,
+        "coordOmissionOk": 10,
+        "mergeSubtractMemOk": 10,
+        "speedOk": 10,
+        "quantileAccuracyFails": 1,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.014775294,
+        "perPass": 0.0016416993333333333
+      },
+      "streaming-quantile-telemetry-advice": {
+        "passes": 10,
+        "quantilesOk": 10,
+        "coordOmissionOk": 10,
+        "mergeSubtractMemOk": 10,
+        "speedOk": 10,
+        "quantileAccuracyFails": 0,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.017959314,
+        "perPass": 0.0017959314,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0
+      },
+      "tene-hdr-binary-subbucket": {
+        "passes": 10,
+        "quantilesOk": 10,
+        "coordOmissionOk": 10,
+        "mergeSubtractMemOk": 10,
+        "speedOk": 10,
+        "quantileAccuracyFails": 0,
+        "coordOmissionFails": 0,
+        "memOrMergeSubtractFails": 0,
+        "throughputFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.008841534,
+        "perPass": 0.0008841534,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 1,
+        "losses": 0,
+        "improvedTasks": 1,
+        "costPerPassRatioVsDirect": 0.5385598824632524,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 9 (direct: quantiles 9, co 10, merge/mem 10, speed 10), 10 (streaming-quantile-telemetry-advice: quantiles 10, co 10, merge/mem 10, speed 10), and 10 (tene-hdr-binary-subbucket: quantiles 10, co 10, merge/mem 10, speed 10; +1 valid / -0 vs direct, +0/-0 vs advice, cost/pass ratio 0.54x).",
+      "next": "Hold HdrHistogram binary sub-bucket prompting on this route; evaluate multi-metric telemetry collectors."
+    }
+  },
+  "finding": "Pooled four-gate streaming percentile passes across 30 cells/arm: 11/30 direct (quantiles 14/30, merge/mem 13/30), 13/30 streaming-quantile-telemetry-advice (quantiles 18/30, merge/mem 14/30), and 28/30 tene-hdr-binary-subbucket (quantiles 29/30, merge/mem 29/30). Route decisions: tencent/hy4.1-flash: advance; deepseek/deepseek-v4.1-flash-1214: advance; mistralai/mistral-5-nano: hold.",
+  "next": "Scope HdrHistogram binary sub-bucket prompting to non-negative high-dynamic-range order statistics, shard merges/subtractions, and Coordinated Omission latency streams (excluding categorical heavy-hitter frequency sketches or tiny <20-sample exact medians)."
+}

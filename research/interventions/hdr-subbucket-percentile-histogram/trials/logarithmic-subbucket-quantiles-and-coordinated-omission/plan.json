@@ -1,0 +1,49 @@
+{
+  "id": "logarithmic-subbucket-quantiles-and-coordinated-omission",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Performance metrology and telemetry systems (Gil Tene, Azul Systems 2012/2015: HdrHistogram binary logarithmic sub-bucket percentile sketching and Coordinated Omission periodic stall backfill)",
+  "mechanism": "Replace unguided high-dynamic-range telemetry synthesis and generic logarithmic-sketching prose advice with Gil Tene's HdrHistogram Binary Sub-Bucket Bijection (P = 8 mantissa bits, 8,448 Float64Array counters covering 0 .. 10^12 at <= 0.2% relative error): (1) 64-bit-safe clz32/power-of-two sub-bucket index mapping avoiding signed 32-bit bitwise overflow and floating-point logarithm drift, (2) analytic midpoint bucket inversion, and (3) lossless elementwise vector merge/subtract algebra paired with Coordinated Omission periodic cadence backfill.",
+  "hypothesis": "Enforcing Gil Tene's P = 8 binary sub-bucket bijection, elementwise histogram vector space, and Coordinated Omission cadence loop increases four-gate streaming percentile pass rates by >= 2 net valid tasks per model over unguided direct synthesis at <= 1.35x cost per pass while outperforming matched-attention telemetry advice.",
+  "trigger": "Synthesizing bounded-memory streaming tail-latency percentile aggregators, multi-shard rollup/subtraction monitors, sliding-epoch SLO rings, canary regression comparators, and open-loop Coordinated-Omission load-test recorders across 10^9+ integer dynamic ranges.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the streaming percentile histogram class directly from the specification.",
+    "streaming-quantile-telemetry-advice": "Matched-attention telemetry control: adds a 1-sentence prose reminder to use fixed-memory logarithmic sub-bucket counters rather than raw sample arrays, equal-width linear bins, or reservoir sampling so high-dynamic-range tail percentiles, lossless shard merges/subtractions, and stall-corrected periodic latencies stay bounded in memory and accurate.",
+    "tene-hdr-binary-subbucket": "Gil Tene HdrHistogram P = 8 binary sub-bucket invariant (primary[1]): enforces 64-bit-safe clz32 power-of-two sub-bucket indexing in Float64Array(8448), midpoint inversion, elementwise merge/subtract algebra, and periodic stall backfill."
+  },
+  "primary": [
+    "direct",
+    "tene-hdr-binary-subbucket"
+  ],
+  "tasks": [
+    "rpc-endpoint-tail-aggregator",
+    "sliding-epoch-slo-ring",
+    "storage-iops-class-profiler",
+    "canary-baseline-tail-comparator",
+    "kafka-partition-dwell-rollup",
+    "gateway-merchant-sla-meter",
+    "inference-ttft-tbt-telemetry",
+    "cdn-edge-pop-latency-rollup",
+    "db-lock-wait-checkpoint-monitor",
+    "loadgen-omission-gap-recorder"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 981741,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214 at max_tokens 16384; minimal on Mistral 5 Nano at max_tokens 32768). Single independent call per cell at temperature 0, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective streaming tail-SLO percentile, shard-merge/subtract, and Coordinated-Omission telemetry tasks strictly disjoint from the two scratch calibration tasks (GrpcTailLatencySketch, RollingWindowSloTracker). Verified deterministically in check.mjs against an OracleClass and 30 orthogonal negative-control mutants (10 CoarseBucketBugClass, 10 NoCoordOmissionBugClass, 10 RawArrayMemBugClass).",
+  "outcome": "Grade extracted class in single-realm IIFE-isolated node:vm across four isolated 1,500ms gates: Quantiles (<= 0.8% relative accuracy across low, mid, and >2^31 high latencies at p50..p99.99), CoordOmission (periodic stall cadence backfill counts and corrected tail quantiles), MergeSubtractMem (200,000-sample unbalanced shard merge + exact shard/epoch subtraction + strict O(1) memory slot ceiling), and Speed (140,000..160,000 streaming inserts interleaved with 200 live quantile queries). Mark P iff all four gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against streaming-quantile-telemetry-advice to advance; retire if losses > validGains against direct or hdr.passes < Math.min(direct.passes, streaming-quantile-telemetry-advice.passes); otherwise hold.",
+  "limits": "Ten single-class stateful JavaScript telemetry sketch tasks (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on categorical heavy-hitter frequency estimation (Count-Min / Misra-Gries), arbitrary signed/non-additive distinct-count sketches (HyperLogLog), or tiny <20-sample exact order statistics where allocating an 8,448-slot counter array costs more than sorting 20 values directly."
+}

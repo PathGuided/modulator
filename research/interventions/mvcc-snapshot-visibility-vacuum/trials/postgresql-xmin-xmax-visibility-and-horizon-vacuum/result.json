@@ -1,0 +1,268 @@
+{
+  "planHash": "c802fad74180da1ecf97fb6dc6fb67fdeffe451193f6e12590cd95b9ee852276",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FFFFFFFPFF",
+      "usd": 0.003495114
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "mvcc-snapshot-isolation-advice",
+      "marks": "FFFFPFFFFF",
+      "usd": 0.0035671695
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "pg-tuple-visibility-horizon",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0040148315
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFPFFFPFF",
+      "usd": 0.006351778476
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "mvcc-snapshot-isolation-advice",
+      "marks": "FFFFFFFFFF",
+      "usd": 0.006138876276
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "pg-tuple-visibility-horizon",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006332892876
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "CPCCCPCCCC",
+      "usd": 0.037877406
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "mvcc-snapshot-isolation-advice",
+      "marks": "PPCPCCCPCC",
+      "usd": 0.036741606
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "pg-tuple-visibility-horizon",
+      "marks": "CPCPPPPPPP",
+      "usd": 0.031444686
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 1,
+        "snapshotVisOk": 7,
+        "writeConflictOk": 7,
+        "halloweenOk": 6,
+        "vacuumHorizonOk": 5,
+        "snapshotVisFails": 3,
+        "writeConflictFails": 1,
+        "halloweenFails": 3,
+        "vacuumHorizonFails": 2,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.003495114,
+        "perPass": 0.003495114
+      },
+      "mvcc-snapshot-isolation-advice": {
+        "passes": 1,
+        "snapshotVisOk": 7,
+        "writeConflictOk": 8,
+        "halloweenOk": 2,
+        "vacuumHorizonOk": 7,
+        "snapshotVisFails": 3,
+        "writeConflictFails": 0,
+        "halloweenFails": 6,
+        "vacuumHorizonFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0035671695,
+        "perPass": 0.0035671695,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 1
+      },
+      "pg-tuple-visibility-horizon": {
+        "passes": 10,
+        "snapshotVisOk": 10,
+        "writeConflictOk": 10,
+        "halloweenOk": 10,
+        "vacuumHorizonOk": 10,
+        "snapshotVisFails": 0,
+        "writeConflictFails": 0,
+        "halloweenFails": 0,
+        "vacuumHorizonFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0040148315,
+        "perPass": 0.00040148314999999995,
+        "gainsVsDirect": 9,
+        "validGainsVsDirect": 9,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 9,
+        "validGainsVsAdvice": 9,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 9,
+        "losses": 0,
+        "improvedTasks": 9,
+        "costPerPassRatioVsDirect": 0.11486982971084775,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (direct: vis 7, wc 7, hal 6, vac 5), 1 (mvcc-snapshot-isolation-advice: vis 7, wc 8, hal 2, vac 7), and 10 (pg-tuple-visibility-horizon: vis 10, wc 10, hal 10, vac 10; +9 valid / -0 vs direct, +9/-0 vs advice, cost/pass ratio 0.11x).",
+      "next": "Advance PostgreSQL HeapTupleSatisfiesMVCC and OldestXmin VACUUM horizon prompting to multi-version transactional storage builds on this route."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 2,
+        "snapshotVisOk": 6,
+        "writeConflictOk": 8,
+        "halloweenOk": 4,
+        "vacuumHorizonOk": 7,
+        "snapshotVisFails": 4,
+        "writeConflictFails": 0,
+        "halloweenFails": 3,
+        "vacuumHorizonFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.006351778476,
+        "perPass": 0.003175889238
+      },
+      "mvcc-snapshot-isolation-advice": {
+        "passes": 0,
+        "snapshotVisOk": 6,
+        "writeConflictOk": 5,
+        "halloweenOk": 6,
+        "vacuumHorizonOk": 5,
+        "snapshotVisFails": 4,
+        "writeConflictFails": 3,
+        "halloweenFails": 2,
+        "vacuumHorizonFails": 1,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.006138876276,
+        "perPass": null,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 2
+      },
+      "pg-tuple-visibility-horizon": {
+        "passes": 10,
+        "snapshotVisOk": 10,
+        "writeConflictOk": 10,
+        "halloweenOk": 10,
+        "vacuumHorizonOk": 10,
+        "snapshotVisFails": 0,
+        "writeConflictFails": 0,
+        "halloweenFails": 0,
+        "vacuumHorizonFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.006332892876,
+        "perPass": 0.0006332892876,
+        "gainsVsDirect": 8,
+        "validGainsVsDirect": 8,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 10,
+        "validGainsVsAdvice": 10,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 8,
+        "losses": 0,
+        "improvedTasks": 8,
+        "costPerPassRatioVsDirect": 0.19940534450087144,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 2 (direct: vis 6, wc 8, hal 4, vac 7), 0 (mvcc-snapshot-isolation-advice: vis 6, wc 5, hal 6, vac 5), and 10 (pg-tuple-visibility-horizon: vis 10, wc 10, hal 10, vac 10; +8 valid / -0 vs direct, +10/-0 vs advice, cost/pass ratio 0.20x).",
+      "next": "Advance PostgreSQL HeapTupleSatisfiesMVCC and OldestXmin VACUUM horizon prompting to multi-version transactional storage builds on this route."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 2,
+        "snapshotVisOk": 2,
+        "writeConflictOk": 2,
+        "halloweenOk": 2,
+        "vacuumHorizonOk": 2,
+        "snapshotVisFails": 0,
+        "writeConflictFails": 0,
+        "halloweenFails": 0,
+        "vacuumHorizonFails": 0,
+        "cutoffs": 8,
+        "invalid": 0,
+        "usd": 0.037877406,
+        "perPass": 0.018938703
+      },
+      "mvcc-snapshot-isolation-advice": {
+        "passes": 4,
+        "snapshotVisOk": 4,
+        "writeConflictOk": 4,
+        "halloweenOk": 4,
+        "vacuumHorizonOk": 4,
+        "snapshotVisFails": 0,
+        "writeConflictFails": 0,
+        "halloweenFails": 0,
+        "vacuumHorizonFails": 0,
+        "cutoffs": 6,
+        "invalid": 0,
+        "usd": 0.036741606,
+        "perPass": 0.0091854015,
+        "gainsVsDirect": 3,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1
+      },
+      "pg-tuple-visibility-horizon": {
+        "passes": 8,
+        "snapshotVisOk": 8,
+        "writeConflictOk": 8,
+        "halloweenOk": 8,
+        "vacuumHorizonOk": 8,
+        "snapshotVisFails": 0,
+        "writeConflictFails": 0,
+        "halloweenFails": 0,
+        "vacuumHorizonFails": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "usd": 0.031444686,
+        "perPass": 0.00393058575,
+        "gainsVsDirect": 6,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 5,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 1
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 0.20754249908243452,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 2 (direct: vis 2, wc 2, hal 2, vac 2), 4 (mvcc-snapshot-isolation-advice: vis 4, wc 4, hal 4, vac 4), and 8 (pg-tuple-visibility-horizon: vis 8, wc 8, hal 8, vac 8; +0 valid / -0 vs direct, +5/-1 vs advice, cost/pass ratio 0.21x).",
+      "next": "Hold PostgreSQL MVCC tuple-header prompting on this route; evaluate multi-index transactional engines."
+    }
+  },
+  "finding": "Pooled four-gate MVCC storage passes across 30 cells/arm: 5/30 direct (write-conflict 17/30, vacuum 14/30), 5/30 mvcc-snapshot-isolation-advice (write-conflict 17/30, vacuum 16/30), and 28/30 pg-tuple-visibility-horizon (write-conflict 28/30, vacuum 28/30). Route decisions: tencent/hy4.1-flash: advance; deepseek/deepseek-v4.1-flash-1214: advance; mistralai/mistral-5-nano: hold.",
+  "next": "Scope PostgreSQL HeapTupleSatisfiesMVCC and OldestXmin VACUUM prompting to Snapshot Isolation (Repeatable Read) versioned stores (augmenting with SIREAD predicate locks when full Serializable Snapshot Isolation against disjoint-key write skew is required)."
+}
