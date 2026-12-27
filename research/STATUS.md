@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **219** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 88 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **220** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 89 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 102 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 13 | 2 with no trials yet, 11 retrospective notes |
-| **Total logged trials** | **359** | 30 offline · 176 decision · 123 build · 0 holdout · 30 notes |
+| **Total logged trials** | **360** | 31 offline · 176 decision · 123 build · 0 holdout · 30 notes |
 | **Recorded trial spend** | **$50.31** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (88)
+## Advancing / Showing Promise (89)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -108,6 +108,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [agents-guidance](interventions/agents-guidance/README.md) | decision | 15 (2/11/0) | Ember 1.1: advance + hold; HY4.1 Flash: advance + hold; Luna: hold | 2026-12-25 | Ember passed every color and font decision with or without the revised reminder. |
 | [stopping-criteria](interventions/stopping-criteria/README.md) | decision | 1 (1/0/0) | Ember 1.1: advance; HY4.1 Flash: advance | 2026-12-25 | Ember passed every proposal under both messages. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
+| [test-file-identity](interventions/test-file-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Keeping the working directory produced 12/14 correct decisions with zero false matches. |
 | [crossover-orders](interventions/crossover-orders/README.md) | offline | 5 (2/3/0) | deterministic: advance + hold | 2026-12-26 | For disjoint pairs, full pair coverage detected 5.600 of six faults in expectation against 4.404 random and 3.867 spread. |
 | [cyclic-compaction](interventions/cyclic-compaction/README.md) | offline | 3 (1/2/0) | deterministic: advance + hold | 2026-12-26 | At equal call counts the mixed schedule consistently detected seven of ten injected faults versus three with fresh prefixes. |
 | [diagnostic-planning](interventions/diagnostic-planning/README.md) | offline | 4 (1/2/0) | deterministic: advance + hold | 2026-12-26 | Adding probes covering each modeled cause prevented 23 false approvals across 45 incomplete repairs without blocking any of 18 complete repairs. |
