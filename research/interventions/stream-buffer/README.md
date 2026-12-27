@@ -81,3 +81,91 @@ A second native replay changed the fixed-gap result from 7/12 to 8/12. In a **po
 The relative ranking **reversed**. The first screen's marks were unchanged. This is one sensitivity analysis of the same tasks. The registry preserves the original decisions. Retaining middle evidence merits more study, but choosing either spacing rule from these data would be premature.
 
 The commands above replay the normalized streams by default for repeatability. Append `--native --report` to either analysis command to see fresh unnormalized scores. These can vary even on the same machine. Native calibrations accept `--native` as well.
+
+## Transfer gate for a separate failure excerpt
+
+The spacing experiments above recovered missing diagnostics by taking space from
+the ends. Both counterexamples matter. Even [a longer pointer note](../capture-status/README.md)
+displaced visible errors. The [Go retrieval study](../go-report-retrieval/README.md)
+found a benefit to seeing a source line directly. It measured diagnosis, and the
+[first patch calibration](https://github.com/PathGuided/modulator/pull/546)
+could not establish a repair effect.
+
+1. Keep the two existing ends and the exact observation input in
+   `src/harness/bash.mjs`. Inspect only complete lines leaving the tail. Pass a
+   bounded supplement through `src/harness/session.mjs` and
+   `src/adapters/pi/{pi-hooks,adapter}.mjs` only for storage. In
+   `src/transforms/store-and-reference.mjs`, append excerpts to the stored file
+   and spend spare preview bytes or space from unflagged landmarks on one excerpt.
+   Keep the ordinary diagnostic preview and flagged landmarks intact.
+2. Use only shell overflow, nonzero status and explicit diagnostic lines. Go JSON
+   reports the source *before* the failure, so associate records only within a
+   live package and test pair. Make no inference about the cause or who edited
+   the code. Output is untrusted. A partial report remains partial.
+3. Compare both deliveries on identical native, multi-file Node test captures
+   from new rate changes, plus boundary controls. Use two scripted harness turns
+   to inspect the actual pointer and its external file. Replay the earlier Go
+   development histories separately as a transfer check. Drop both spacing
+   selectors and doubled ends because none protects against both counterexamples.
+4. Verify clean calculations and three wrong implementations before freezing
+   the plan. Exercise the grader with missing names, locations and wrong values
+   on separate calibration cases. Expect more retrievable and visible failures.
+   Check displaced evidence on dense reports, false positives on success,
+   mixed test identities and both size bounds. Excerpts may reveal unhelpful
+   log output, and a full preview may leave room only in the file. This study
+   measures delivery. It cannot establish a gain in patch acceptance.
+
+### [Separate failure excerpt results](trials/edge-safe/result.json)
+
+**Advance the storage change.** The [registered comparison](trials/edge-safe/plan.json)
+used ten distinct builds of one generated project, with identical decoded reports
+across arms. Each test zone contains ten weights. A positive case required at
+least one failing name, location and paired values together in the faulty zone.
+
+| Delivery | Stock | Retained |
+| --- | ---: | ---: |
+| Stored file, eight faulty builds | 3/8 | 8/8 |
+| First preview, same eight | 0/8 | 5/8 |
+| Clean builds without added records | 2/2 | 2/2 |
+
+All five missing failures became visible in the first preview. The three
+failures already in the original windows stayed searchable in the file.
+They received no new excerpts. All twenty pointers fit in 4,096 bytes.
+Every stored file preserved the original bytes, and every preview kept the
+stock compacted text and flagged landmarks. An unflagged landmark may disappear
+to make room. If no excerpt fits, only the line range appears.
+
+**Rollout.** A [later repair calibration](https://github.com/PathGuided/modulator/pull/551)
+lost a DeepSeek pass with an inline Go preview and met the Mistral ceiling on
+both arms. The restricted reader and response cutoffs leave causality unclear.
+The default therefore appends the records and identifies their line range.
+The tested inline treatment requires `PI_MODULATOR_INLINE_FAILURES=1`. An
+additional unscored check compares the default file with the inline treatment
+and the default landmark and compacted lines with stock on the same builds.
+
+**Separate descriptive replay.** On the [same ten Go histories](../go-failure-history/README.md),
+the original collector stored all required JSON records for 1/10 builds.
+The supplement did so for 10/10. At least one complete source and fail event
+pair appeared inline in 0/10 stock and 9/10 supplemented previews. This check
+requires entire JSON records. The earlier retrieval study accepted a location.
+Timing and temporary paths can move records across capture boundaries.
+
+The collector saves up to eight records of 1,024 bytes each and keeps up to
+eight active Go histories. It skips incomplete lines at either window boundary.
+Large records, late clusters, interleaved streams and unsupported formats can
+still lose evidence. A diagnostic-looking log line can consume a slot. Passing
+commands and parser inputs stay unchanged. Supplemental lines can contain
+sensitive text just like the original output. They use the same private scratch
+location. No model saw these replays and the study spent $0.
+
+From the repository root, use Node 24.9, Git history including `dd92b8df`
+and Bash. The optional Go command uses the development checkout and local
+toolchain described in the Go history study.
+
+```sh
+d=research/interventions/stream-buffer/trials/edge-safe
+node "$d/check.mjs"
+node research/trials/paired.mjs schedule "$d/plan.json"
+node "$d/analyze.mjs"
+DEV_GO="$DEV_GO" node "$d/go.mjs"
+```

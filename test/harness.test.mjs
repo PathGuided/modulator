@@ -425,6 +425,71 @@ test('bash hides credentials and enforces its timeout', async t => {
   assert.ok(Date.now() - started < 5000);
 });
 
+// node --test --test-name-pattern='earlier failures' test/harness.test.mjs
+test('earlier failures from Go stay separate from the original shell capture', async t => {
+  const { cwd } = setup(t);
+  const row = (Package, Action, Output) => JSON.stringify({ Package, Action, Test: 'TestQuote', Output });
+  const source = row('api', 'output', '  quote_test.go:43: got 19, want 22\n');
+  const failure = row('api', 'fail');
+  const middle = [
+    row('api', 'run'), row('api', 'output', '  quote_test.go:12: stale'), row('api', 'pass'),
+    row('ui', 'run'), row('ui', 'output', '  quote_test.go:32: passed'),
+    row('api', 'run'), source, row('ui', 'pass'), failure,
+    '--- FAIL: TestTotal (0.00s)', '    total_test.go:10: got 6, want 7',
+    'x'.repeat(40000) + 'FAIL embedded', 'FAIL bounded\n'.repeat(2000),
+  ].join('\n');
+  const text = 'prefix\n'.repeat(6000) + middle + 'after\n'.repeat(40000);
+  writeFileSync(join(cwd, 'output'), text);
+  const run = await runBash({ cwd, command: 'cat output >&2; exit 1' });
+  assert.equal(run.exitCode, 1);
+  assert.equal(run.truncated, true);
+  assert.doesNotMatch(run.text, /TestQuote|TestTotal|bounded/);
+  const kept = run.retainedFailures.join('\n');
+  assert.ok(kept.includes(source + '\n' + failure));
+  assert.match(kept, /TestTotal.*\n    total_test.go:10: got 6, want 7/);
+  assert.doesNotMatch(kept, /stale|passed|embedded/);
+  assert.ok(Buffer.byteLength(kept) <= 8400);
+  assert.equal((await runBash({ cwd, command: 'cat output' })).retainedFailures, undefined);
+  const small = await runBash({ cwd, command: 'echo FAIL; exit 1' });
+  assert.equal(small.retainedFailures, undefined);
+  assert.equal(small.text, 'FAIL\n\nExit code 1');
+});
+
+test('earlier failures survive Node TAP offload without adding observed test cases', async t => {
+  const repo = protocolRepo(t);
+  const previous = process.env.PI_MODULATOR_INLINE_FAILURES;
+  process.env.PI_MODULATOR_INLINE_FAILURES = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.PI_MODULATOR_INLINE_FAILURES;
+    else process.env.PI_MODULATOR_INLINE_FAILURES = previous;
+  });
+  writeFileSync(join(repo.cwd, 'quote.test.mjs'), `
+    import test from 'node:test';
+    import assert from 'node:assert/strict';
+    for (let i = 0; i < 360; i++) {
+      if (i === 80) test('lost quote', () => assert.equal(19, 22));
+      else test('control ' + i + ' ' + 'x'.repeat(480), () => {});
+    }
+  `);
+  const { complete, contexts } = scripted([bash('node --test --test-reporter=tap quote.test.mjs'), bash('git status --short')]);
+  const result = await build(repo, complete, { maxTurns: 2 });
+  assert.equal(result.outcome, 'turn-limit', result.reason);
+  const pointer = lastToolResult(contexts[1]).content[0].text;
+  assert.ok(Buffer.byteLength(pointer) <= 4096);
+  const path = pointer.match(/^\[output stored outside checkout at (.+) \(lines=/)?.[1];
+  assert.ok(path, pointer);
+  const stored = readFileSync(path, 'utf8');
+  for (const delivered of [pointer, stored]) {
+    assert.match(delivered, /not ok 81 - lost quote/);
+    assert.match(delivered, /quote.test.mjs:5:\d+/);
+    assert.match(delivered, /expected: 22\n  actual: 19/);
+  }
+  const session = JSON.parse(readFileSync(join(repo.outer, 'run', 'session.json'), 'utf8'));
+  const first = session.events.find(event => event.type === 'tool_result');
+  assert.ok(first.observations.test_runs.some(run => run.passed === false));
+  assert.doesNotMatch(JSON.stringify(first.observations.test_runs), /lost quote/);
+});
+
 test('bash tracks background process groups without waiting on POSIX', { skip: process.platform === 'win32' }, async t => {
   const { cwd } = setup(t);
   const groups = new Set();
