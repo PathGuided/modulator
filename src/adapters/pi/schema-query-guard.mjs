@@ -55,6 +55,13 @@ function isCommentLine(trimmedLine) {
   return /^(?:\/\/|--|\/\*|\*|#(?![{[]))/.test(trimmedLine);
 }
 
+// Keep line breaks so findings still point to the original source lines.
+function stripScriptLineComments(text, ext) {
+  if (ext === '.lua') return text.replace(/^[^\S\r\n]*--[^\r\n]*/gm, '');
+  if (ext === '.ps1' || ext === '.psm1') return text.replace(/^[^\S\r\n]*#[^\r\n]*/gm, '');
+  return text;
+}
+
 function normalizePosix(p) {
   return posix.normalize(String(p ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, ''));
 }
@@ -296,7 +303,8 @@ function collectWorkspaceSqlAndJsFiles(cwd) {
         if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) stack.push(rel);
         continue;
       }
-      if (!ent.isFile() || !SCAN_EXTS.has(extname(ent.name).toLowerCase()) || isTestPath(rel)) {
+      const ext = extname(ent.name).toLowerCase();
+      if (!ent.isFile() || !SCAN_EXTS.has(ext) || isTestPath(rel)) {
         continue;
       }
       if (opened >= MAX_SCAN_OPENS) break;
@@ -305,9 +313,11 @@ function collectWorkspaceSqlAndJsFiles(cwd) {
         const st = lstatSync(abs);
         if (st.size > MAX_SCAN_BYTES) continue;
         opened += 1;
-        const text = readFileSync(abs, 'utf8');
+        const rawText = readFileSync(abs, 'utf8');
+        if (rawText.includes('\u0000')) continue;
+        const text = stripScriptLineComments(rawText, ext);
         // Non-JS files without SQL are read but not kept, so they do not use the file budget.
-        if (!text.includes('\u0000') && (isSourceOrSqlPath(rel) || SQL_TEXT_RE.test(text))) files.set(rel, text);
+        if (isSourceOrSqlPath(rel) || SQL_TEXT_RE.test(text)) files.set(rel, text);
       } catch {
         continue;
       }

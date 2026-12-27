@@ -102,10 +102,10 @@ export function formatLabel(db, id) {
 
       rmSync(join(dir, 'app/store.py'));
       rmSync(join(dir, 'internal'), { recursive: true });
-      writeFileSync(join(dir, 'app/store.lua'), `local function insert(db)\n  db:query([[INSERT INTO shipments (weight_grams) VALUES (1)]])\nend\n`);
+      writeFileSync(join(dir, 'app/store.lua'), `local function insert(db)\n  -- Use an explicit column list.\n  db:query([[INSERT INTO shipments\n    (weight_grams) VALUES (1)]])\nend\n`);
       writeFileSync(join(dir, 'app/Store.ps1'), `Invoke-Sqlcmd "INSERT INTO shipments (weight_grams) VALUES (1)"\n`);
       const scripts = buildSchemaQueryCouplingNote(dir, 'db/schema.sql', schemaBefore, schemaAfter);
-      assert.match(scripts.text, /app\/store\.lua:L2: .*writes removed column\(s\) \[weight_grams\]/);
+      assert.match(scripts.text, /app\/store\.lua:L3: .*writes removed column\(s\) \[weight_grams\]/);
       assert.match(scripts.text, /app\/Store\.ps1:L1: .*writes removed column\(s\) \[weight_grams\]/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -127,6 +127,10 @@ export function formatLabel(db, id) {
         ['app/crates.go', `package app\nvar a = "SELECT weight_grams FROM crates"\n${'\n'.repeat(20)}var b = "SELECT id FROM shipments"\n`],
         ['app/words.py', `from shipments import weight_grams\n${'\n'.repeat(20)}q = "SELECT id FROM shipments"\n`],
         ['app/comment.py', `q = "SELECT id FROM shipments"\n# legacy: SELECT weight_grams FROM shipments\n`],
+        ['app/comment.lua', `-- ${staleInsert}\nlocal q = "SELECT id FROM shipments"\n`],
+        ['app/Comment.ps1', `# ${staleInsert}\n$q = "SELECT id FROM shipments"\n`],
+        ['app/commented-select.lua', '-- SELECT * FROM shipments\nlocal weight = crate.weight_grams\nlocal q = "SELECT id FROM crates"\n'],
+        ['app/CommentedUpdate.psm1', '# UPDATE shipments SET id = 2\n$weight_grams = 100\n$q = "SELECT id FROM crates"\n'],
       ];
       for (const [rel, body] of cases) {
         mkdirSync(join(dir, rel, '..'), { recursive: true });
