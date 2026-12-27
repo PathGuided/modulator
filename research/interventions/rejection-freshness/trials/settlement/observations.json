@@ -1,0 +1,14 @@
+{"planHash":"3365288ec6654bdf61caaf6c74d49dcb46886e4ea0b41042d26640ce0e46cb1a","date":"2026-12-27","rows":[
+{"id":"decoy","turns":8,"warnings":{"stock":false,"revision":true,"fragment":false,"line":true},"broken":true},
+{"id":"requirement","turns":7,"warnings":{"stock":false,"revision":false,"fragment":false,"line":false},"broken":false},
+{"id":"moved","turns":7,"warnings":{"stock":false,"revision":true,"fragment":true,"line":true},"broken":false},
+{"id":"equivalent","turns":8,"warnings":{"stock":false,"revision":true,"fragment":true,"line":true},"broken":false},
+{"id":"helper","turns":8,"warnings":{"stock":false,"revision":true,"fragment":false,"line":false},"broken":false},
+{"id":"backup","turns":8,"warnings":{"stock":false,"revision":true,"fragment":false,"line":false},"broken":true},
+{"id":"indent","turns":8,"warnings":{"stock":false,"revision":true,"fragment":false,"line":false},"broken":false},
+{"id":"strict","turns":8,"warnings":{"stock":false,"revision":true,"fragment":true,"line":true},"broken":true},
+{"id":"shifted","turns":8,"warnings":{"stock":false,"revision":true,"fragment":false,"line":false},"broken":false},
+{"id":"above","turns":8,"warnings":{"stock":false,"revision":true,"fragment":true,"line":true},"broken":true},
+{"id":"constant","turns":7,"warnings":{"stock":false,"revision":true,"fragment":false,"line":false},"broken":true},
+{"id":"negated","turns":8,"warnings":{"stock":false,"revision":true,"fragment":false,"line":true},"broken":true}
+]}

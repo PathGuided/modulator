@@ -1,0 +1,32 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Cache locality via late binding",
+  "mechanism": "Use a stable local Bash reference for the current transcript per run as tested in #730. Change no Git or system observations.",
+  "trigger": "A fresh active build or a continuation with a new run directory. Keep the same tools, project, working tree and saved history per continuation. New Git changes may prevent a hit.",
+  "hypothesis": "After one minute, a stable reference may retain enough cached input to improve first continued request cost without a tradeoff in accepted service behavior or full bill.",
+  "arms": {
+    "stock": "Actual transcript path.",
+    "local": "Stable Bash variable bound per command with export flag removed."
+  },
+  "primary": [
+    "stock",
+    "local"
+  ],
+  "tasks": [
+    "returns",
+    "outbound"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "seed": 18076,
+  "repeats": 1,
+  "budgetUsd": 0.25,
+  "settings": "DeepSeek low, OpenRouter pareto-inference/fp8 only, allow_fallbacks false. Verify exact model and Pareto Inference for every response. Temperature zero, 16384 tokens per request. Serial. Uninterrupted returns and outbound paused 60 seconds after the first live turn. Stop the initial outbound run at two total turns to save, then continue without a session limit. Preserve built-in command guard 120s for literal trusted commands. Abort on auth, accounting, input, provider or host failure, no retries.",
+  "source": "319e1c0d with active 70e8804a session and shell sources pinned by digest and Pi 1.10.0. Two new warehouse services each with 128 rows. Scripted catalog and consumer reads, live builder controls all further actions, scripted pass after diff review. Only native reads and data edits plus trusted fixed commands. Independently grade both manifests.",
+  "outcome": "P on finished and reviewed service, every input correct and cached input reported on the second paid turn >=60% of the first paid prompt. F otherwise. I for absent cache counts, malformed or invalid output, C for response length. Separately report accepted builds, missed inputs, regressions, wall time, pause, token counts, first continuation charges and whole bills. No second paid call means F.",
+  "decision": "Nominate only with stock PF, local PP, no invalids or cutoffs, all four services accepted, lower resumed call price and no higher full interrupted service charge. Otherwise hold. A changed Git state or insufficient cache use remains a measured outcome.",
+  "limits": "A cache pass is a joint endpoint. Do not describe a cache miss as a broken service. One paused pair, one separate uninterrupted task, shared service template, unforced actions, uncontrolled cache placement. Does not establish a new default."
+}

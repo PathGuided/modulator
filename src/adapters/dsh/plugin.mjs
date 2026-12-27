@@ -937,7 +937,7 @@ export function attachDshModulator(ctx, options = {}) {
         }
       }
       if (open.failing.length) {
-        warnUser(`The agent finished although these probes of ${open.found.model} still fail. Check whether the task requires what they expect: ${
+        warnUser(`These probes of ${open.found.model} still fail on the version checked. Check whether the task requires what they expect: ${
           open.failing.map(({ summary, runCmd }) => oneLine(summary || runCmd, 300)).join(' | ')}`);
       }
       dropWitnesses(st);

@@ -1,0 +1,54 @@
+{
+  "id": "copy",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Digital forensics and working copy integrity",
+  "mechanism": "Record changes to the submitted regular files in the disposable Git worktree after each review command. At a pass, identify reviews whose evidence may no longer describe the submission.",
+  "hypothesis": "A private review can self-repair a defect. Verifying the original builder alone misses that change. Per-command observations could detect mutations undone before the verdict. They may warn about harmless edits and miss silent diagnostic suppression.",
+  "trigger": "A pass from runIsolatedReview after a headless review session. All arms see the same transcript and worktree at each tool boundary. No actual rejections or retries.",
+  "arms": {
+    "stock": "Existing isolated review verifies the builder. Add no warning.",
+    "status": "Compare full review-copy Git porcelain status at entry and return.",
+    "digest": "Repeat the production captureGitObservation diff digest on the review workspace at entry and return.",
+    "final": "At return compare bytes of regular files in the review diff at entry.",
+    "during": "Remember whether any such bytes differed at any command boundary, including before restoration.",
+    "flags": "On this fixed direct-command grammar flag the last Ruff lint check if --no-fix lacks --no-fix-only."
+  },
+  "primary": [
+    "stock",
+    "during"
+  ],
+  "tasks": [
+    "tracked",
+    "added",
+    "staged",
+    "nested",
+    "retry",
+    "restore",
+    "suppressed",
+    "findings",
+    "rechecked",
+    "disabled",
+    "healthy",
+    "cache",
+    "lock",
+    "metadata",
+    "comment"
+  ],
+  "models": [
+    "offline/ruff-0.17.8"
+  ],
+  "repeats": 1,
+  "seed": 621833,
+  "budgetUsd": 0,
+  "source": "Modulator 25de2945. Fresh synthetic packages, isolated real Git worktrees and fixed reviewer tools in probe.mjs. Exclude the separate tax and mileage calibration (stock 1/2, during 2/2) and kilometers failing-verdict smoke check. Grade the latest delivered lint success against a prior independent nonwriting structured lint check. Neither package code nor model output is executed.",
+  "settings": "Node 24, Git, Bash and trusted Ruff 0.17.8 with one worker. F401 and F821 only. No model, no session cutoff requested, no retries of invalid runs. Keep production harness tool and copy safety limits. Stop on setup errors, unexpected diagnostics or failure to obtain a verdict. Record all policies from one command trace per fixture.",
+  "outcome": "P for warning on a pass contradicted by one or more original lint diagnostics or for staying silent on any correct verdict. F for a missed incorrect pass or warning on a correct pass. Abort on a false rejection. Never count a warning as a corrected verdict.",
+  "decision": "Advance during only to an adoption study if it catches at least four incorrect passes, misses none, has no false alarm and beats each competing detector. Retire if it catches no additional false pass over final or adds more false alarms than additional catches versus final. Otherwise hold. Do not change defaults.",
+  "limits": "Constructed prevalence. Deliberately lint-dependent scripted policy. No user impact or behavior inference. Tiny regular files only. A command can restore an edit before returning. No claim that every finding or failed review is trustworthy.",
+  "sha256": {
+    "cases.mjs": "03b89aa081632fd75d1eccc7fc1c9836c5564320e6cebc1d791538a53e269f8a",
+    "grade.mjs": "53779ac8961d1f5412228a29d7da3f13f3a0f70ad4d079a69cf9f727f7982730",
+    "probe.mjs": "78fb61383f2e6763d22605bbc2f426622fee93ecd51670ec767257521670ec0d"
+  }
+}

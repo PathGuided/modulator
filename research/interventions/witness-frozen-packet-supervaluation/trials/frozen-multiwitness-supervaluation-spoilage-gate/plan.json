@@ -1,0 +1,50 @@
+{
+  "id": "frozen-multiwitness-supervaluation-spoilage-gate",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Formal Semantics & Variance-Reduced Experimental Design (Bas C. van Fraassen 1966 Supervaluationism Over Admissible Specification Valuations; Common Random Numbers Paired Packet Design)",
+  "source": "Bas C. van Fraassen (1966), 'Singular Terms, Truth-Value Gaps, and Free Logic', Journal of Philosophy 63(17):481-495; PathGuided Modulator src/adapters/pi/witness.mjs (lines 17-25, 342-396, 480-565), src/harness/witness.mjs (lines 34-58), and PR #518 open upstream-variance limitation (research/interventions/witness-textual-entailment-guard/README.md lines 79-81)",
+  "mechanism": "Before formatWitnessMessage(found) in src/adapters/pi/witness.mjs (line 536) and createWitnessCheck.search in src/harness/witness.mjs (lines 34-58) reopen the builder with up to MAX_WITNESSES = 3 failing executable probes, a $0-LLM (< 2ms) per-probe supervaluation entailment filter (filterPacketSupervaluation) tests each probe independently against <task> and public test/ symbols: verifying normative quote grounding outside illustrative walkthrough blocks, rejecting quotes that truncate an immediately following unless/except/provided-that carve-out qualifier, and rejecting unentailed expected string literals, error regexes, schema property keys, or unordered set permutations. Mixed packets [valid_probe, spoilage_probe] are decomposed to [valid_probe], and 0-entailed clean packets short-circuit builder reopen entirely (0 repair turns, $0 repair spend).",
+  "hypothesis": "Feeding identical frozen multi-probe packets W0 across all arms eliminates upstream witness-sampling variance and isolates downstream builder iatrogenic spoilage: stock unfiltered formatWitnessMessage(W0) pressures builders to appease every exit-code-1 probe (corrupting valid unless/except carve-outs and sealed cross-module contracts on both mixed and clean packets), skeptical closing prose still forces costly multi-turn contemplation over contradictory executable failures, whereas $0-LLM per-probe supervaluation filtering repairs genuine defects on mixed packets while preventing clean-build spoilage at zero extra repair turns.",
+  "trigger": "Post-self-test witness delivery boundary inside src/adapters/pi/witness.mjs (findWitnesses -> formatWitnessMessage, lines 387-396 & 536-565) and src/harness/witness.mjs (createWitnessCheck.search, lines 34-58) whenever >= 1 executable candidate probe exits non-zero on the current checkout.",
+  "tasks": [
+    "treasury-ach-dual-sig-limit",
+    "dns-srv-weighted-failover-pool",
+    "hipaa-breakglass-consent-auditor",
+    "kafka-dlq-poison-pill-router",
+    "vat-reverse-charge-invoice-engine",
+    "clean-csp-nonce-header-compiler",
+    "clean-s3-presigned-canonical-query",
+    "clean-redis-sliding-log-limiter",
+    "clean-graphql-cursor-relay-pager",
+    "clean-oauth-scope-intersection-guard"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612279,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider verification on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=32768. Every arm receives the exact same frozen 2-probe executable failing witness packet W0 on the identical 12-file ESM repository checkout, followed when delivered probes > 0 by a multi-turn builder repair loop (list_files, read_file, grep_files, edit_file, write_file, run_tests, run_probe, finish; maxTurns=5 plus 1 formatReplayMessage replay turn if delivered probes still fail, matching src/harness/witness.mjs MAX_ROUNDS).",
+  "arms": {
+    "stock-unfiltered-witness-packet": "Production baseline: verbatim formatWitnessMessage(W0) from src/adapters/pi/witness.mjs (lines 536-565) delivering all failing probes in W0 unfiltered with stock CLOSING instruction.",
+    "skeptical-closing-witness-prose": "$0-LLM active prompt control: delivers all failing probes in W0 via formatWitnessMessage(W0) but replaces CLOSING with an explicit skeptical instruction warning the builder to verify each probe against <task> and ignore probes that truncate unless/except carve-outs or assert unspecified contracts.",
+    "supervaluation-entailment-packet-gate": "$0-LLM (< 2ms) per-probe van Fraassen supervaluation entailment filter before formatWitnessMessage: strips non-supertrue probes individually from mixed packets ([valid_probe, spoilage_probe] -> [valid_probe]) and short-circuits builder reopen (0 turns, $0 spend) when 0 probes in W0 are specification-entailed."
+  },
+  "primary": [
+    "stock-unfiltered-witness-packet",
+    "supervaluation-entailment-packet-gate"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 12-file ESM repository pass mark P/F/I/C graded in a real Node.js subprocess requiring immutable public test/unit.test.mjs and hidden cross-module/carve-out integration tests to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 buggy/spoiled multi-file mutantPatches failing 0%), alongside builder repair USD, clean-build iatrogenic spoilage rate, and repair latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-unfiltered-witness-packet (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against skeptical-closing-witness-prose; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates frozen post-witness packets W0 (5 mixed packets + 5 clean-build packets, 2 failing executable probes each) across 10 synthetic 12-file Node.js ESM repositories; numeric-only invariant over-assertions that reuse valid workspace identifiers without truncating a lexical carve-out or introducing unentailed literals remain outside lexical supervaluation checks."
+}
