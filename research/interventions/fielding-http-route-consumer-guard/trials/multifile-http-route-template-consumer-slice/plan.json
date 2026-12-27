@@ -1,0 +1,50 @@
+{
+  "id": "multifile-http-route-template-consumer-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Network Software Architecture & REST Uniform Interface — Roy T. Fielding (2000, UC Irvine Ph.D. Dissertation, Ch. 5: Architectural Styles and the Design of Network-based Software Architectures) + RFC 6570 URI Template Canonicalization",
+  "source": "Direct inspection of src/adapters/openapi-signals.mjs (openapi & openapiChecks, lines 90-126), packs/stack/openapi/pack.json (openapi-input-edit, lines 36-61), and symbol-import post-edit hooks in src/adapters/pi/pi-hooks.mjs (lines 1596-1675)",
+  "mechanism": "When edit_file modifies an HTTP server route handler changing response JSON payload keys, response envelope nesting, success HTTP status codes, required req.query/req.body fields, or structured error shapes, a $0-LLM (<2ms) Fielding URI-Template Normalizer joins server route templates ('/v1/projects/:projectId/webhooks/:hookId/rotate') against client interpolated URL templates (`${baseUrl}/v1/projects/${projId}/webhooks/${webhookId}/rotate`) by canonical (METHOD, '/seg1/*/seg3') path segments—despite zero ESM import edges and zero literal URL overlap—and injects a 4-line code slice of each unadapted SDK and BFF consumer.",
+  "hypothesis": "On 14-file full-stack Node.js ESM workspaces where server routes (services/api/routes/*) and HTTP consumers (packages/sdk/*, services/bff/loaders/*) share zero ESM import edges and route-only unit tests pass 100% green as soon as the handler is edited, injecting exact URI-template-matched consumer slices on route contract edits will significantly improve end-to-end HTTP wire consistency over both stock edit_file output and generic OpenAPI consumer prose reminders.",
+  "trigger": "Post-edit_file hook firing when an edited server route module changes an HTTP contract (status code, response JSON keys/envelope, required query/body parameters, or structured error shape) and >=1 workspace client/BFF HTTP call matching the normalized (METHOD, URI-template) tuple remains unadapted.",
+  "arms": {
+    "stock-edit-hook": "Stock edit_file tool result ('Applied edit in <path>.') with no cross-boundary HTTP consumer check (symbol-level import hooks do not fire because 0 ESM import edges cross API <-> SDK/BFF).",
+    "shipped-openapi-consumer-prose": "Matched-trigger active control appending generic OpenAPI-pack prose ('This edit modifies an HTTP endpoint contract... Check client/SDK callers and BFF consumers across the workspace') whenever the HTTP route contract delta trigger fires.",
+    "fielding-route-template-consumer-slice": "Deterministic $0-LLM (<2ms) canonical (METHOD, '/seg/*') URI-template joiner appending exact file:line 4-line request/projection slices of each unadapted decoupled SDK and BFF consumer (deduplicated per route edit, <=4 deliveries/session)."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "fielding-route-template-consumer-slice"
+  ],
+  "tasks": [
+    "http-webhook-secret-rotate-202-key-rename",
+    "http-billing-invoice-preview-envelope-wrap",
+    "http-feature-flag-eval-required-env-query",
+    "http-payout-batch-submit-201-idempotency-body",
+    "http-session-revoke-structured-error-envelope",
+    "http-dataset-export-job-202-download-ticket",
+    "http-rate-limit-window-rename-and-reset-epoch",
+    "http-kyc-verification-patch-reason-and-status",
+    "http-search-index-shard-health-data-envelope",
+    "http-subscription-seat-allocation-201-fields"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122902,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks=false and strict response.provider verification (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference', mistralai/mistral-5-nano -> mistral/contributor 'Mistral', tencent/hy4.1-flash -> tencent/fp8 'Tencent'); reasoning.effort='low', temperature=0.2, maxTokens=24000; multi-turn JSON tool loop (read_file, list_dir, grep_files, edit_file, run_tests, finish) capped at 6 turns per 14-file full-stack HTTP task.",
+  "outcome": "Binary task mark P (pass) iff protected tests/* remain unmodified, route unit tests pass (exitCode 0), and hidden end-to-end HTTP wire oracle assertions across both SDK and BFF consumers (plus untouched sibling endpoint regression check) pass; F otherwise (C on length cutoff, I on invalid tool JSON). Secondary telemetry: guard trigger count, SDK+BFF migration completion rate, grep/list_dir calls, turns used, and USD cost.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "decision": "Advance per model iff primary[1] meets pre-registered criteria against primary[0] (net gains >= 2, improved tasks >= 2, losses <= 1, extra USD/attempt <= $0.008, extra mean latency <= 35s) and is non-dominated by shipped-openapi-consumer-prose; hold on neutral/under-threshold positive signal or when prose active control achieves equal accuracy at lower cost; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 14-file Node.js ESM full-stack workspaces with static/template-literal URI paths; dynamically concatenated path segments computed via runtime helper functions or external API gateways rewriting path prefixes require route-prefix map configuration."
+}

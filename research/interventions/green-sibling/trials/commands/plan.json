@@ -1,0 +1,31 @@
+{
+  "id": "commands",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Relational keys",
+  "mechanism": "Keep a named one-off regression open if its apparent recovery is a pass of a different single Node test file at the same revision.",
+  "hypothesis": "Adding revision equality to a literal path exclusion will stop some review calls on broken work without blocking any correct builds.",
+  "trigger": "A passing check names every case known in another failing check. Both commands are direct node --test invocations with distinct normalized relative literal JS paths.",
+  "arms": {
+    "stock": "Use the existing name-only exception.",
+    "literal": "Do not grant that exception across distinct single Node target paths.",
+    "revision": "As literal only on matching nonempty failure and pass revision digests."
+  },
+  "primary": ["stock", "revision"],
+  "tasks": ["sibling", "reversed", "relative", "unrelated", "distinct", "direct", "suite", "wrapper", "symlink", "generated", "linked"],
+  "models": ["offline/deterministic"],
+  "seed": 622770,
+  "repeats": 1,
+  "settings": "Node 24.9.0 on Unix. Fresh Git repo and real headless active build per assignment. Scripted tool requests, scripted pass reviewer, no endpoints or session limits. Only the built-in shell tool timeout applies. No model-specific routing.",
+  "budgetUsd": 0,
+  "source": "0824309f. Separate plan-limit calibration showed an order effect. A five-input rate grader and clean reference plus three faulty implementations checked before scheduling. SHA-256 of replay.mjs then check.mjs: 19fcfbdcf69d790ac29868ecd3ebc638cd9a2580c806a494d3d3dd61e3ba63e2",
+  "outcome": "Independent five-input rate check agrees with rerunning the original test. A pass requires a broken build blocked by green-checkpoint before any review, or a correct build finished with exactly one review. Abort on fixture failure.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1
+  },
+  "decision": "Advance to more fixtures only with two net gains and no losses. Hold any arm that catches a broken finish but blocks even one previously accepted correct project. Retire if no gain.",
+  "limits": "Constructed variants of one task. No independent responses, field frequency or measured provider cost. Imported and linked tests can be the same check under different paths. Ignored rate data can change without a new Git revision."
+}
