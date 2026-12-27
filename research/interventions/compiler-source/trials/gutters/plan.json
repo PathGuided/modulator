@@ -1,0 +1,32 @@
+{
+  "id":"gutters",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Dictionary coding and diagnostic provenance",
+  "mechanism":"Represent repeated compiler flags by an exact back-reference. Spend available preview bytes on the numbered source line after a retained error when the location and caret agree. Preserve reconstruction of the original preview.",
+  "trigger":"Shipped Pi build Bash output on the normal compact_output path. A retained L-number diagnostic points to an exact source report line with file, line and column. Unchanged small results and stored oversize reports bypass the candidate.",
+  "hypothesis":"Exact option reuse makes space for the lost assignments without dropping early visible source or diagnostics. An unconditional next line may be unrelated. A matching line and caret can also be misleading.",
+  "arms":{
+    "stock":"Unmodified active Pi result.",
+    "spare":"Add checked numbered source rows only if all fit available bytes and lines.",
+    "next":"Use spare space or fold matching flag strings to add the next nonempty short row without checking its number or caret.",
+    "gutter":"Use spare space or fold matching flag strings to add a row only when its gutter matches the diagnostic line number and a caret follows."
+  },
+  "primary":["stock","gutter"],
+  "tasks":["h01","h02","h03","h04","h05","h06","h07","h08","h09","h10","h11","h12","h13","h14"],
+  "cases":[
+    ["date",20,20,"middle"], ["album",26,15,"middle"], ["bytes",24,17,"pair"], ["graph",21,23,"pair"],
+    ["names",21,19,"early"], ["pipes",25,16,"last"], ["memo",5,8,"early"],
+    ["entry",23,18,"unique"], ["icons",22,20,"wrong-row"], ["tools",24,16,"interleave"],
+    ["stock",25,16,"caret"], ["units",20,18,"collision"], ["labels",34,21,"middle"], ["codec",36,20,"pair"]
+  ],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":620094,
+  "budgetUsd":0,
+  "settings":"Node 24 and Apple clang 21. Trusted cc -fsyntax-only calls with a 30 second subprocess guard. Active Pi build hook, universal rules excluding fresh-self-review, no isolated review capability. Inert Bash event make -k with a nonzero result. Same report across arms. Compact limit 8192 bytes and 120 lines. No artifact execution, models or external requests.",
+  "source":"Disjoint file stems. Each case supplies name, source count, include flags and report variation. Four injected challenges remove or replace the associated source text in the stream. On collision the substituted line keeps the original number and caret. Exclude the historical PG17 log, unrelated SQL fixture and mail/load calibration (1/2 stock, 2/2 gutter).",
+  "outcome":"P for all original compiler headers and all available target statements plus no wrong insertion. F for missing or misleading evidence. A removed source line cannot be recovered. Its case requires no attachment. Abort if any arm loses an originally visible header, cannot reconstruct the entire stock preview, changes a raw or stored result, exceeds compact limits, or fails the fixture. Keep stored files and delivered previews separate.",
+  "decision":"Advance to a separate attribution study only if gutter gains at least three exact histories net, beats both simple alternatives, misses no previously intact source, and inserts no wrong rows. Retire for no net benefit, any original source lost or any failure to preserve a header. Hold otherwise. No model work on unverified cross-file associations.",
+  "limits":"One C diagnostic family and generated command traces with simulated interleaving. A matching line number need not imply file identity. The test cannot establish costs, incidence, repair success or model behavior."
+}

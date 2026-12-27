@@ -1,0 +1,52 @@
+{
+  "planHash": "bdc29be9289bb183645dbacadbb477a4d64ccb7a32f010a509b363ed299a2b7f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFPFPPPPFF",
+      "usd": 0,
+      "intact": [0, 0, 0, 0, 3, 3, 4, 0, 0, 0, 0, 0, 0, 0],
+      "wrong": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "kept": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "bytes": [8192, 8192, 8192, 8192, 8192, 8192, 2323, 8192, 8192, 8192, 8192, 8192, null, null]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "spare",
+      "marks": "FFFFFFPFPPPPFF",
+      "usd": 0,
+      "intact": [0, 0, 0, 0, 3, 3, 4, 0, 0, 0, 0, 0, 0, 0],
+      "wrong": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "kept": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "bytes": [8192, 8192, 8192, 8192, 8192, 8192, 2323, 8192, 8192, 8192, 8192, 8192, null, null]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "next",
+      "marks": "PPPPPPPFFFFFFF",
+      "usd": 0,
+      "intact": [4, 4, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0],
+      "wrong": [0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 0, 0],
+      "kept": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "bytes": [2070, 2136, 2296, 2146, 2510, 2481, 2323, 8192, 2382, 2142, 2194, 1958, null, null]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "gutter",
+      "marks": "PPPPPPPFPPPFFF",
+      "usd": 0,
+      "intact": [4, 4, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0],
+      "wrong": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0],
+      "kept": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "bytes": [2070, 2136, 2296, 2146, 2510, 2481, 2323, 8192, 8192, 8192, 8192, 1958, null, null]
+    }
+  ],
+  "size": [12310, 12876, 13230, 14977, 12763, 13069, 2323, 13519, 13912, 12538, 12981, 11694, 22588, 22146],
+  "route": ["compact", "compact", "compact", "compact", "compact", "compact", "raw", "compact", "compact", "compact", "compact", "compact", "stored", "stored"],
+  "wanted": [4, 4, 4, 4, 4, 4, 4, 4, 0, 0, 0, 0, 4, 4],
+  "decision": "hold",
+  "finding": "Numbered source rows raised complete compiler previews from 5/14 to 10/14 while preserving all 56 visible error headers. A same-number interleaving still attached four incorrect statements.",
+  "next": "Separate reversible option compression from source attribution. A matching gutter and caret do not tie a statement to one file in concurrent output. No deployment or paid follow-up on the current rule."
+}
