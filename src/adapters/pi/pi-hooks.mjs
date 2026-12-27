@@ -67,6 +67,7 @@ import { buildExceptionContractNote } from './exception-contract-guard.mjs';
 import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.mjs';
 import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
 import { buildHttpRouteContractNote } from './http-route-guard.mjs';
+import { buildPubSubContractNote } from './pubsub-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -575,6 +576,10 @@ export function createPiHookController({
   const httpRouteKeysSeen = new Set();
   let httpRouteDeliveries = 0;
 
+  // $0-LLM Eugster pub/sub event-contract guard state (universal in active build mode).
+  const pubsubKeysSeen = new Set();
+  let pubsubDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -889,6 +894,8 @@ export function createPiHookController({
     jsonWireDeliveries = 0;
     httpRouteKeysSeen.clear();
     httpRouteDeliveries = 0;
+    pubsubKeysSeen.clear();
+    pubsubDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1295,8 +1302,9 @@ export function createPiHookController({
     const exceptionGuardEnabled = process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0';
     const jsonWireEnabled = process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0';
     const httpRouteEnabled = process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0';
+    const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1674,15 +1682,33 @@ export function createPiHookController({
               allNotes.push(routeHit.text);
             }
           }
+          if (process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0' && pubsubDeliveries < 4) {
+            const pubHit = buildPubSubContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (pubHit && !pubsubKeysSeen.has(pubHit.key)) {
+              pubsubKeysSeen.add(pubHit.key);
+              pubsubDeliveries += 1;
+              allNotes.push(pubHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
-        if (nextText != null && process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
-          const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
-          if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
-            httpRouteKeysSeen.add(routeHit.key);
-            httpRouteDeliveries += 1;
-            allNotes.push(routeHit.text);
+        if (nextText != null) {
+          if (process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
+            const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
+              httpRouteKeysSeen.add(routeHit.key);
+              httpRouteDeliveries += 1;
+              allNotes.push(routeHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0' && pubsubDeliveries < 4) {
+            const pubHit = buildPubSubContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (pubHit && !pubsubKeysSeen.has(pubHit.key)) {
+              pubsubKeysSeen.add(pubHit.key);
+              pubsubDeliveries += 1;
+              allNotes.push(pubHit.text);
+            }
           }
         }
       }
