@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { openPiFileTools } from '../../../src/harness/pi-model.mjs';
 import { prepareReview } from '../../../src/cli/harness.mjs';
 import { snapshot } from './snapshot.mjs';
@@ -184,7 +184,12 @@ async function collect(root, review, arm, intervene) {
 }
 
 export async function trial([baseRef, headRef, action], selected = arms) {
-  const root = mkdtempSync(join(tmpdir(), 'review-snapshot-'));
+  // The artifact pointer consumes preview bytes before its path is normalized.
+  // Match the recorded fixture root length, including mkdtemp's six-byte suffix.
+  const prefix = resolve(tmpdir(), 'review-snapshot-');
+  const padding = 82 - Buffer.byteLength(prefix) - 6;
+  assert(padding >= 0, 'Set TMPDIR to a writable path of at most 59 UTF-8 bytes.');
+  const root = mkdtempSync(prefix + 'x'.repeat(padding));
   try {
     const origin = join(root, 'origin');
     const cwd = join(root, 'review');

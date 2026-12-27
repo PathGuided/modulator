@@ -40,7 +40,7 @@ An **exploratory test after scoring** changed an untracked `.gitattributes` befo
 
 ## Reproduce
 
-Use a full project clone with the historical objects, default Git settings, Node 24.9, installed Pi dependencies and a writable temporary directory. The optional attribute probe requires Git with `--attr-source` support. Run from the repository root.
+Use a full project clone with the historical objects, default Git settings, Node 24.9, installed Pi dependencies and a writable temporary directory. The runner pads the fixture path to match the recorded artifact preview budget. If the resolved temporary directory exceeds 59 UTF-8 bytes, set `TMPDIR` to a shorter writable path. The optional attribute probe requires Git with `--attr-source` support. Run from the repository root.
 
 ```sh
 d=research/interventions/review-snapshot
