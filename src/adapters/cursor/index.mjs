@@ -42,14 +42,20 @@ export const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
 const isOwn = ({ command } = {}) => /[\\/]adapters[\\/]cursor[\\/]hook\.mjs['"]/.test(command ?? '');
 
 /**
- * Whether a `hooks.json` of the project or the user already runs this adapter. The plugin then does nothing.
- * Both can be there on purpose: the Cursor CLI runs the `stop` and prompt hooks only from those files.
+ * Whether a native `hooks.json` already runs this adapter for this event and matcher value.
+ * A partial configuration can add the Cursor CLI's stop hook while the plugin still observes tools.
  */
-export function hasOwnHooks(folders) {
+export function hasOwnHooks(folders, event, value) {
   return folders.some((folder) => {
+    if (!folder || !isAbsolute(folder)) return false;
     try {
       const { hooks } = JSON.parse(readFileSync(join(folder, '.cursor', 'hooks.json'), 'utf8'));
-      return Object.values(hooks).flat().some(isOwn);
+      return hooks?.[event]?.some((entry) => {
+        if (!entry || (entry.type && entry.type !== 'command') || !isOwn(entry)) return false;
+        const { matcher } = entry;
+        if (!matcher || matcher === '*') return true;
+        try { return new RegExp(matcher).test(value); } catch { return false; }
+      }) ?? false;
     } catch {
       return false;
     }

@@ -13,10 +13,13 @@ try {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  const isSecondCopy = process.env.CURSOR_PLUGIN_ROOT && hasOwnHooks([process.env.CURSOR_PROJECT_DIR ?? '', homedir()]);
-  const event = isSecondCopy ? null : readCursorPayload(payload);
+  const event = readCursorPayload(payload);
   const env = { MODULATOR_ROLE: process.argv[2], ...process.env };
-  if (event) output = toCursorOutput(payload.hook_event_name, await handleHook(event, env, CURSOR_HOST));
+  if (event) {
+    const folders = [env.CURSOR_PROJECT_DIR || payload.workspace_roots?.[0], homedir()];
+    const isSecondCopy = env.CURSOR_PLUGIN_ROOT && hasOwnHooks(folders, payload.hook_event_name, payload.tool_name ?? event.hook_event_name);
+    if (!isSecondCopy) output = toCursorOutput(payload.hook_event_name, await handleHook(event, env, CURSOR_HOST));
+  }
 } catch (error) {
   process.stderr.write(`modulator: the hook failed and changed nothing (${error?.stack ?? error})\n`);
 }

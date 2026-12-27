@@ -30,7 +30,7 @@ Modulator can deny a call, but never approves one, so Cursor's own permission pr
 
 Its hooks start in the `build` role, so the checks are on in every session.
 
-The Cursor CLI runs the `stop` hook and the prompt hook only from a `hooks.json` of the project or your home folder. With only the plugin, nothing holds a finish there. For the CLI, use the setup above together with the plugin. The hooks of the plugin then do nothing, so each rule acts once.
+The Cursor CLI runs the `stop` hook and the prompt hook only from a `hooks.json` of the project or your home folder. With only the plugin, nothing holds a finish there. For the CLI, use the setup above together with the plugin. The plugin skips events already covered by the native Modulator hooks and handles the rest.
 
 If you change the role in `hooks.json` to `chat`, `/modulator-build <spec.md>` turns the checks on for that session.
 

@@ -175,6 +175,25 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
     assert.match((await session.hook('sessionStart', { conversation_id: 'conversation-3' })).additional_context, /typecheck/);
   });
 
+  it('keeps plugin tool observations when native Cursor hooks cover only some events and tools', async (t) => {
+    const env = { CURSOR_PLUGIN_ROOT: '/plugin', CURSOR_PROJECT_DIR: undefined };
+    const session = createSession(t, { env });
+    const config = join(session.cwd, '.cursor/hooks.json');
+    writeCursorHooks(config);
+    const { hooks } = JSON.parse(readFileSync(config, 'utf8'));
+    hooks.postToolUse[0].matcher = '^Shell$';
+    writeFileSync(config, JSON.stringify({ version: 1, hooks: { stop: hooks.stop, postToolUse: hooks.postToolUse } }));
+
+    await session.hook('sessionStart');
+    await session.edit('src/app.ts', BAD);
+    assert.deepEqual(await session.stop(), {}, 'the plugin leaves the stop hook to the native config');
+
+    delete env.CURSOR_PLUGIN_ROOT;
+    assert.match((await session.stop()).followup_message, /typecheck/, 'the native stop sees the plugin edit');
+    await session.run('npm run typecheck', 0);
+    assert.deepEqual(await session.stop(1), {}, 'the native stop sees the native check result');
+  });
+
   it('leaves Cursor to its own adapter when Cursor runs the hooks for Claude Code', async (t) => {
     const { cwd, stateDir } = createSession(t);
     const env = { MODULATOR_ROLE: 'build', MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CLAUDE_PROJECT_DIR: cwd };
