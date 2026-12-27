@@ -248,7 +248,7 @@ describe('second-look Python and Go dependency cone', () => {
 
 const java = (pkg, ...lines) => [`package ${pkg};`, ...lines, ''].join('\n');
 
-describe('second-look Java, Kotlin and Rust dependency cone', () => {
+describe('second-look Java, Kotlin, Rust and C# dependency cone', () => {
   it('shows the Java members that added lines reach through a type, with or without an import', () => {
     const cone = coneFor({
       'src/a/b/Foo.java': java('a.b', 'public class Foo {', '  private int n;', '  public Foo(int n) {', '  }',
@@ -354,6 +354,32 @@ describe('second-look Java, Kotlin and Rust dependency cone', () => {
       '  L1: pub struct Match {',
       '  L2: pub end: usize,',
       '  L6: pub fn len(&self) -> usize {',
+    ].join('\n'));
+  });
+
+  it('shows the C# types of visible namespaces, from files that bear their names', () => {
+    const cs = (space, ...lines) => [`namespace ${space};`, ...lines, ''].join('\n');
+    const cone = coneFor({
+      'Model/Video.cs': cs('App.Model', 'public partial class Video', '{', '    public Video(int n) { }', '    void Hidden() { }',
+        '    public bool Same(object other) => true;', '}'),
+      'Model/Video.Extra.cs': cs('App.Model', 'public partial class Video', '{', '    public void Extra() { }', '}'),
+      'Model/Dto.cs': cs('App.Model', 'public class Dto', '{', '    public int Id { get; set; }', '    private int count;', '}'),
+      'Other/Secret.cs': cs('App.Other', 'public class Secret { }'),
+      'Model/Local.cs': cs('App.Model', 'public class Local { }'),
+      'Tests/Model/Fake.cs': cs('App.Model', 'public class Fake { }'),
+      'Api/Use.cs': ['using App.Model;', 'namespace App.Api;', 'class Local { }', 'class Use {', '  void F(Dto? dto, Video v) {',
+        '    var made = new Video(1);', '    v?.Extra();', '    v.Hidden();', '    var id = dto.Id;',
+        '    Secret.Go(); Local.Go(); Fake.Go(); v.Same(null);', '  }', '}', ''].join('\n'),
+    }, { 'Api/Use.cs': 5 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: Model/Dto.cs',
+      '  L2: public class Dto',
+      '  L4: public int Id { get; set; }',
+      '// Untouched imported dependency: Model/Video.cs',
+      '  L4: public Video(int n) { }',
+      '  L6: public bool Same(object other) => true;',
+      '// Untouched imported dependency: Model/Video.Extra.cs',
+      '  L4: public void Extra() { }',
     ].join('\n'));
   });
 });

@@ -25,7 +25,7 @@ const CONE_SKIP_DIRS = new Set([
 ]);
 const RE_CONE_SOURCE = /\.(?:[cm]?[jt]sx?|exs?|py|go|rs|sql)$/i;
 // These get imported definitions only, so they are not among the files searched for callers.
-const RE_CONE_IMPORTS_ONLY = /\.(?:java|kt)$/i;
+const RE_CONE_IMPORTS_ONLY = /\.(?:java|kt|cs)$/i;
 const CONE_KEYWORDS = new Set([
   'if', 'else', 'for', 'while', 'switch', 'case', 'return', 'throw', 'try', 'catch',
   'const', 'let', 'var', 'function', 'class', 'new', 'typeof', 'instanceof', 'require', 'module', 'exports',
@@ -279,7 +279,7 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
         fileSyms.add(m[1]);
       }
     } else if (ext === '.rs') {
-      for (const m of src.matchAll(/^\s*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\b/gm)) {
+      for (const m of src.matchAll(/^[ \t]*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\b/gm)) {
         if (m[1].length >= 3) {
           exportedSymbols.add(m[1]);
           fileSyms.add(m[1]);
