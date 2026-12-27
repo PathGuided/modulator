@@ -107,10 +107,13 @@ export const TASKS_B = [
 
       function check(a, b, open, ext, expScore) {
         const res = alignPeptideWithMatrix(a, b, sub, open, ext);
-        if (!res || Math.abs(res.optimalScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected ' + expScore + ', got ' + (res && res.optimalScore));
         }
         let ra = '', rb = '', sc = 0, prev = 0;
+        if (typeof res.alignedA !== 'string' || typeof res.alignedB !== 'string' || res.alignedA.length !== res.alignedB.length) {
+          throw new Error('[SequenceReconstructionOrBandViolation] Invalid aligned string lengths');
+        }
         for (let k = 0; k < res.alignedA.length; k++) {
           const ca = res.alignedA[k], cb = res.alignedB[k];
           if (ca === '-' && cb === '-') throw new Error('[SequenceReconstructionOrBandViolation] Double gap');
@@ -129,8 +132,7 @@ export const TASKS_B = [
 
       let pA = '', pB = '';
       for (let i = 0; i < 950; i++) { pA += chars[(i * 3) & 3]; pB += chars[((i + 5) * 3) & 3]; }
-      const rBig = alignPeptideWithMatrix(pA, pB, sub, 6, 1);
-      if (!rBig || !Number.isFinite(rBig.optimalScore)) throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale peptide failed');
+      check(pA, pB, 6, 1, 949 * 10 - 2 * (6 + 1));
       return true;
     })`,
   },
@@ -227,10 +229,11 @@ export const TASKS_B = [
     verifierSource: `((reconcileEventLogsAffine) => {
       function check(a, b, c, expCost) {
         const res = reconcileEventLogsAffine(a, b, c);
-        if (!res || Math.abs(res.minTotalCost - expCost) > 1e-6) {
+        if (!res || !Number.isFinite(res.minTotalCost) || Math.abs(res.minTotalCost - expCost) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected minTotalCost ' + expCost + ', got ' + (res && res.minTotalCost));
         }
         let i = 0, j = 0, cost = 0, prev = 0;
+        if (!Array.isArray(res.script)) throw new Error('[SequenceReconstructionOrBandViolation] Invalid script');
         for (const op of res.script) {
           if (op === '=') {
             if (a[i] !== b[j]) throw new Error('[SequenceReconstructionOrBandViolation] = on unequal items');
@@ -265,8 +268,7 @@ export const TASKS_B = [
 
       const bigA = Array.from({ length: 950 }, (_, i) => i % 13);
       const bigB = Array.from({ length: 950 }, (_, i) => (i + (i > 450 ? 2 : 0)) % 13);
-      const rBig = reconcileEventLogsAffine(bigA, bigB, { mismatchCost: 8, delOpenCost: 6, delExtendCost: 1, insOpenCost: 5, insExtendCost: 1 });
-      if (!rBig || rBig.minTotalCost > 20) throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale telemetry reconciler failed');
+      check(bigA, bigB, { mismatchCost: 8, delOpenCost: 6, delExtendCost: 1, insOpenCost: 5, insExtendCost: 1 }, (6 + 2) + (5 + 2));
       return true;
     })`,
   },
@@ -400,10 +402,11 @@ export const TASKS_B = [
     verifierSource: `((alignMrnaToGenomicWindow) => {
       function check(g, m, p, expScore) {
         const res = alignMrnaToGenomicWindow(g, m, p);
-        if (!res || Math.abs(res.optimalScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected ' + expScore + ', got ' + (res && res.optimalScore));
         }
         let gi = 0, mi = 0, sc = 0, prev = null;
+        if (!Array.isArray(res.cigarOps)) throw new Error('[SequenceReconstructionOrBandViolation] Invalid cigarOps');
         for (const [op, len] of res.cigarOps) {
           if (!Number.isInteger(len) || len < 1) throw new Error('[SequenceReconstructionOrBandViolation] Bad CIGAR length');
           if (op === prev || ((op === 'D' || op === 'N') && (prev === 'D' || prev === 'N'))) {
@@ -448,10 +451,7 @@ export const TASKS_B = [
         bigG += b;
         if (i < 300 || i >= 550) bigM += b;
       }
-      const rBig = alignMrnaToGenomicWindow(bigG, bigM, { match: 5, mismatch: -6, smallGapOpen: 4, smallGapExtend: 2, intronFlatPenalty: 25 });
-      if (!rBig || Math.abs(rBig.optimalScore - ((920 - 250) * 5 - 25)) > 1e-6) {
-        throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale spliced CIGAR failed');
-      }
+      check(bigG, bigM, { match: 5, mismatch: -6, smallGapOpen: 4, smallGapExtend: 2, intronFlatPenalty: 25 }, (920 - 250) * 5 - 25);
       return true;
     })`,
   },
@@ -553,10 +553,11 @@ export const TASKS_B = [
     verifierSource: `((alignQualityWeightedReads) => {
       function check(a, qa, b, qb, p, expScore) {
         const res = alignQualityWeightedReads(a, qa, b, qb, p);
-        if (!res || Math.abs(res.optimalScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected ' + expScore + ', got ' + (res && res.optimalScore));
         }
         let i = 0, j = 0, sc = 0, prev = 0;
+        if (!Array.isArray(res.ops)) throw new Error('[SequenceReconstructionOrBandViolation] Invalid ops');
         for (const op of res.ops) {
           if (op === 'M') {
             sc += (a[i] === b[j] ? p.match : p.mismatch) * Math.min(qa[i], qb[j]);
@@ -587,8 +588,8 @@ export const TASKS_B = [
         rA += 'ACGT'[(i * 5) & 3]; rB += 'ACGT'[((i + 2) * 5) & 3];
         qA[i] = 0.5 + (i % 5); qB[i] = 0.5 + ((i + 1) % 5);
       }
-      const rBig = alignQualityWeightedReads(rA, qA, rB, qB, { match: 4, mismatch: -3, gapOpen: 6, gapExtend: 1 });
-      if (!rBig || !Number.isFinite(rBig.optimalScore)) throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale weighted Gotoh failed');
+      // Optimum cross-checked with a separate score-only dynamic program.
+      check(rA, qA, rB, qB, { match: 4, mismatch: -3, gapOpen: 6, gapExtend: 1 }, 8910);
       return true;
     })`,
   },
@@ -730,7 +731,7 @@ export const TASKS_B = [
 }`,
     verifierSource: `((alignPiecewiseAffineSequences) => {
       function evalPiecewise(alA, alB, a, b, p) {
-        if (alA.length !== alB.length) throw new Error('[SequenceReconstructionOrBandViolation] Length mismatch');
+        if (typeof alA !== 'string' || typeof alB !== 'string' || alA.length !== alB.length) throw new Error('[SequenceReconstructionOrBandViolation] Length mismatch');
         let ra = '', rb = '', sc = 0, runKind = 0, runLen = 0;
         function flush() {
           if (runKind !== 0) {
@@ -762,14 +763,16 @@ export const TASKS_B = [
       // 1-bp deletion (min(7, 16) = 7) AND 12-bp insertion (min(3+48=51, 15+12=27) = 27!):
       const a1 = 'ACG' + 'T' + 'GGCC' + 'TTAA';
       const b1 = 'ACG' + 'GGCC' + 'CCCCCCCCCCCC' + 'TTAA';
-      const exp1 = 11 * 8 - 7 - 27; // 88 - 34 = 54!
-      const r1 = alignPiecewiseAffineSequences(a1, b1, p);
-      if (!r1 || Math.abs(r1.optimalScore - exp1) > 1e-6) {
-        throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected piecewise score 54, got ' + (r1 && r1.optimalScore));
+      function check(a, b, expected) {
+        const res = alignPiecewiseAffineSequences(a, b, p);
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expected) > 1e-6) {
+          throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected piecewise score ' + expected);
+        }
+        if (Math.abs(evalPiecewise(res.alignedA, res.alignedB, a, b, p) - expected) > 1e-6) {
+          throw new Error('[StateJumpingTracebackMismatch] Piecewise traceback mismatch');
+        }
       }
-      if (Math.abs(evalPiecewise(r1.alignedA, r1.alignedB, a1, b1, p) - exp1) > 1e-6) {
-        throw new Error('[StateJumpingTracebackMismatch] Piecewise traceback mismatch');
-      }
+      check(a1, b1, 11 * 8 - 7 - 27);
 
       let sA = '', sB = '';
       for (let i = 0; i < 860; i++) {
@@ -777,10 +780,7 @@ export const TASKS_B = [
         sA += ch;
         if (i < 300 || i >= 340) sB += ch;
       }
-      const rBig = alignPiecewiseAffineSequences(sA, sB, p);
-      if (!rBig || Math.abs(rBig.optimalScore - (820 * 8 - (15 + 40))) > 1e-6) {
-        throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale piecewise affine failed');
-      }
+      check(sA, sB, 820 * 8 - (15 + 40));
       return true;
     })`,
   },

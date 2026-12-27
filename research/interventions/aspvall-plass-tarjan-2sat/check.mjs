@@ -45,4 +45,24 @@ for (const task of TASKS) {
   );
 }
 
+// Corrupt one part of a valid answer so unrelated errors cannot mask a false pass.
+for (const [fnName, corrupt] of [
+  ['placeReplicaPairsMinLatency', 'if (args[0] === 4000) delete result.useSecondRack'],
+  ['placeReplicaPairsMinLatency', 'if (args[0] === 4000) result.useSecondRack.fill(false)'],
+  ['resolveDualMajorDepGraph', 'if (result.resolvable) result.selectV2.fill(0)'],
+  ['assignHomeAwayRounds', 'if (args[0] === 3) result.isHome[0] = false'],
+  ['assignHomeAwayRounds', 'if (args[0] === 4000) result.isHome.fill(true)'],
+]) {
+  const task = TASKS.find(t => t.fnName === fnName);
+  const submission = `const reference = ${task.oracleCode};
+    function ${fnName}(...args) {
+      const result = reference(...args);
+      ${corrupt};
+      return result;
+    }`;
+  const verdict = gradeTwoSatSubmission(task, submission);
+  assert.equal(verdict.pass, false, `${fnName} accepted ${corrupt}`);
+  assert.equal(verdict.failureKind, 'scc_polarity_or_constraint_violation', verdict.detail);
+}
+
 console.log('aspvall-plass-tarjan-2sat check passed (10/10 tasks verified).');

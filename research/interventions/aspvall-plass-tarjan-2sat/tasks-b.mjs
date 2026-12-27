@@ -156,7 +156,7 @@ ${SOLVER_CORE}
         }
         if (!exp) return;
         const r = res.reverseDir;
-        if (!Array.isArray(r) || r.length !== n) throw new Error('[SccPolarityOrConstraintViolation] Invalid reverseDir');
+        if (!Array.isArray(r) || r.length !== n || [...r].some(v => typeof v !== 'boolean')) throw new Error('[SccPolarityOrConstraintViolation] Invalid reverseDir');
         for (const [s1, d1, s2, d2] of disj) {
           if (r[s1] !== d1 && r[s2] !== d2) throw new Error('[SccPolarityOrConstraintViolation] Violated junctionFlowDisjunction');
         }
@@ -266,7 +266,7 @@ ${SOLVER_CORE}
         }
         if (!exp) return;
         const b = res.isBackslash;
-        if (!Array.isArray(b) || b.length !== n) throw new Error('[SccPolarityOrConstraintViolation] Invalid isBackslash');
+        if (!Array.isArray(b) || b.length !== n || [...b].some(v => typeof v !== 'boolean')) throw new Error('[SccPolarityOrConstraintViolation] Invalid isBackslash');
         for (const { m1, m2, mode } of coups) {
           if (mode === 'SAME' && b[m1] !== b[m2]) throw new Error('[SccPolarityOrConstraintViolation] SAME failed');
           if (mode === 'OPPOSITE' && b[m1] === b[m2]) throw new Error('[SccPolarityOrConstraintViolation] OPPOSITE failed');
@@ -363,7 +363,7 @@ ${SOLVER_CORE}
         }
         if (!exp) return;
         const s = res.selectV2;
-        if (!Array.isArray(s) || s.length !== n) throw new Error('[SccPolarityOrConstraintViolation] Invalid selectV2');
+        if (!Array.isArray(s) || s.length !== n || [...s].some(v => typeof v !== 'boolean')) throw new Error('[SccPolarityOrConstraintViolation] Invalid selectV2');
         for (const [a, va, b, vb] of imps) if (s[a] === va && s[b] !== vb) throw new Error('[SccPolarityOrConstraintViolation] Violated versionImplication');
         for (const p of pools) {
           let c = 0;
@@ -462,20 +462,29 @@ ${SOLVER_CORE}
   return { feasible: false, minMaxFatigue: null, isHome: null };
 }`,
     verifierSource: `((assignHomeAwayRounds) => {
-      // 4 matches: 0!=1, 1!=2, 2!=0 is impossible if hard, so make fatigue conflicts form asymmetric choices:
-      // m0 pinned true; stadiumCluster([(1, true), (2, true)]);
-      // conflicts: (0=T && 1=F) -> 40, (0=T && 2=F) -> 25!
-      // Cannot make BOTH 1=T and 2=T because of stadiumCluster! Best puts 1=T (avoids 40!) and 2=F (pays 25) => minMaxFatigue = 25!
-      const r1 = assignHomeAwayRounds(
-        3,
-        [[0, true]],
-        [],
-        [[[1, true], [2, true]]],
-        [[0, true, 1, false, 40], [0, true, 2, false, 25]]
-      );
-      if (!r1 || !r1.feasible || r1.minMaxFatigue !== 25 || r1.isHome[1] !== true || r1.isHome[2] !== false) {
-        throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Expected minMaxFatigue=25, got ' + JSON.stringify(r1));
+      function check(n, pins, parity, clusters, conflicts, optimum) {
+        const res = assignHomeAwayRounds(n, pins, parity, clusters, conflicts);
+        if (!res || res.feasible !== true || res.minMaxFatigue !== optimum) {
+          throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Expected minMaxFatigue=' + optimum);
+        }
+        const home = res.isHome;
+        if (!Array.isArray(home) || home.length !== n || [...home].some(v => typeof v !== 'boolean')) {
+          throw new Error('[SccPolarityOrConstraintViolation] Invalid isHome');
+        }
+        if (pins.some(([i, x]) => home[i] !== x) ||
+            parity.some(([i, j, alt]) => (home[i] !== home[j]) !== alt) ||
+            clusters.some(group => group.filter(([i, x]) => home[i] === x).length > 1)) {
+          throw new Error('[SccPolarityOrConstraintViolation] Invalid venue assignment');
+        }
+        let fatigue = 0;
+        for (const [i, x, j, y, score] of conflicts) {
+          if (home[i] === x && home[j] === y) fatigue = Math.max(fatigue, score);
+        }
+        if (fatigue !== optimum) throw new Error('[SccPolarityOrConstraintViolation] Assignment incurs fatigue ' + fatigue);
       }
+
+      check(3, [[0, true]], [], [[[1, true], [2, true]]],
+        [[0, true, 1, false, 40], [0, true, 2, false, 25]], 25);
 
       // Scale: 4,000 matches + 3,800-entry stadiumCluster + 25 distinct fatigue tiers
       const N = 4000;
@@ -483,10 +492,7 @@ ${SOLVER_CORE}
       const conflicts = Array.from({ length: 25 }, (_, k) => [k, false, k, false, (k + 1) * 3]);
       // Notice [k, false, k, false, score] incurs score iff isHome[k] === false!
       // Among 0..24 (all in cluster!), at most ONE can be true, so we set k=24 (score 75) to true, leaving max incurred score = 24 * 3 = 72!
-      const r2 = assignHomeAwayRounds(N, [], [], [cluster], conflicts);
-      if (!r2 || !r2.feasible || r2.minMaxFatigue !== 72) {
-        throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Scale tournament expected 72, got ' + JSON.stringify(r2 && r2.minMaxFatigue));
-      }
+      check(N, [], [], [cluster], conflicts, 72);
       return true;
     })`,
   },
@@ -544,7 +550,7 @@ ${SOLVER_CORE}
         }
         if (!exp) return;
         const a = res.active;
-        if (!Array.isArray(a) || a.length !== n) throw new Error('[SccPolarityOrConstraintViolation] Invalid active');
+        if (!Array.isArray(a) || a.length !== n || [...a].some(v => typeof v !== 'boolean')) throw new Error('[SccPolarityOrConstraintViolation] Invalid active');
         for (const [u, vu, v, vv] of imps) if (a[u] === vu && a[v] !== vv) throw new Error('[SccPolarityOrConstraintViolation] Implication violated');
         for (const [p, q] of diffs) if (a[p] === a[q]) throw new Error('[SccPolarityOrConstraintViolation] Differential pair violated');
         for (const { gateSignal, members } of buses) {

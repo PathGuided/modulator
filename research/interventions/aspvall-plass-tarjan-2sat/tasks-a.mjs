@@ -338,11 +338,10 @@ ${SOLVER_CORE}
         false
       );
 
-      // Scale: 5,200 jobs all sharing emergency backup cell 999999 (plus 4 other 4,800-job shared pools -> O(k^2) times out!)
-      const N = 5200;
+      // Exercise the largest shared cell allowed by the prompt.
+      const N = 5000;
       const bigJobs = Array.from({ length: N }, (_, i) => ({ slot0: i, slot1: 999999 }));
-      // Plus 4 extra dummy cell collisions via jobs 5200..5203? No, keep N=5200: 4 pools of 1,300 isn't big enough; make 1 pool of 5,200 -> 13.5M pairs, AND invoke check twice (satisfiable + unsatisfiable = 27M * 2 = 54M pairs > 1,500ms!)
-      check(bigJobs, [[0, false, 0, false]], true); // forces job 0 into 999999, jobs 1..5199 stay in slot0!
+      check(bigJobs, [[0, false, 0, false]], true);
       check(bigJobs, [[0, false, 0, false], [1, false, 1, false]], false); // forces BOTH job 0 and job 1 into 999999 -> infeasible!
       check(bigJobs, [[2, false, 2, false]], true);
       return true;
@@ -409,7 +408,7 @@ ${SOLVER_CORE}
         }
         if (!exp) return;
         const a = res.activeRoles;
-        if (!Array.isArray(a) || a.length !== n) throw new Error('[SccPolarityOrConstraintViolation] Invalid activeRoles');
+        if (!Array.isArray(a) || a.length !== n || [...a].some(v => typeof v !== 'boolean')) throw new Error('[SccPolarityOrConstraintViolation] Invalid activeRoles');
         for (const [u, v] of imps) if (a[u] && !a[v]) throw new Error('[SccPolarityOrConstraintViolation] Violated implicationGrant');
         for (const [x, y] of mand) if (!a[x] && !a[y]) throw new Error('[SccPolarityOrConstraintViolation] Violated mandatoryEither');
         for (const g of sodGroupsCheck(sods)) {
@@ -491,7 +490,7 @@ ${SOLVER_CORE}
         }
         if (!exp) return;
         const b = res.onBottomLayer;
-        if (!Array.isArray(b) || b.length !== n) throw new Error('[SccPolarityOrConstraintViolation] Invalid onBottomLayer');
+        if (!Array.isArray(b) || b.length !== n || [...b].some(v => typeof v !== 'boolean')) throw new Error('[SccPolarityOrConstraintViolation] Invalid onBottomLayer');
         for (const [u, v] of same) if (b[u] !== b[v]) throw new Error('[SccPolarityOrConstraintViolation] Violated sameLayerLock');
         for (const [u, v] of opp) if (b[u] === b[v]) throw new Error('[SccPolarityOrConstraintViolation] Violated oppositeLayerLock');
         for (const [u, v] of topX) if (!b[u] && !b[v]) throw new Error('[SccPolarityOrConstraintViolation] Top short-circuit');
@@ -599,35 +598,40 @@ ${SOLVER_CORE}
   return { feasible: true, minMaxLatency: mx, useSecondRack: ans };
 }`,
     verifierSource: `((placeReplicaPairsMinLatency) => {
-      // 3 services cycling racks [1,2], [1,3], [2,3]:
-      // Greedy picks s0->1 (false), s1->3 (true), s2->2 (false) => [false, true, false], triggering latency 80!
-      // Optimal picks [true, false, true] (s0->2, s1->1, s2->3) with minMaxLatency = 12!
-      const r1 = placeReplicaPairsMinLatency(
-        3,
-        [[1, 2], [1, 3], [2, 3]],
-        [],
-        [[0, false, 1, true, 80], [1, false, 2, true, 12]]
-      );
-      if (!r1 || !r1.feasible || r1.minMaxLatency !== 12 || JSON.stringify(r1.useSecondRack) !== JSON.stringify([true, false, true])) {
-        throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Expected minMaxLatency=12, got ' + JSON.stringify(r1));
+      function check(choices, pools, links, optimum) {
+        const res = placeReplicaPairsMinLatency(choices.length, choices, pools, links);
+        if (!res || res.feasible !== (optimum !== null) || res.minMaxLatency !== optimum) {
+          throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Expected minMaxLatency=' + optimum);
+        }
+        const use = res.useSecondRack;
+        if (optimum === null) {
+          if (use !== null) throw new Error('[SccPolarityOrConstraintViolation] Expected null placement');
+          return;
+        }
+        if (!Array.isArray(use) || use.length !== choices.length || [...use].some(v => typeof v !== 'boolean')) {
+          throw new Error('[SccPolarityOrConstraintViolation] Invalid useSecondRack');
+        }
+        const racks = new Set(choices.map(([first, second], i) => use[i] ? second : first));
+        if (racks.size !== choices.length || pools.some(pool => pool.filter(r => racks.has(r)).length > 1)) {
+          throw new Error('[SccPolarityOrConstraintViolation] Rack or power pool capacity exceeded');
+        }
+        let latency = 0;
+        for (const [i, x, j, y, ms] of links) {
+          if (use[i] === x && use[j] === y) latency = Math.max(latency, ms);
+        }
+        if (latency !== optimum) throw new Error('[SccPolarityOrConstraintViolation] Placement incurs latency ' + latency);
       }
 
-      // Infeasible when power pool groups racks [1, 2] into capacity-1:
-      const r2 = placeReplicaPairsMinLatency(3, [[1, 2], [1, 3], [2, 3]], [[1, 2]], []);
-      if (!r2 || r2.feasible !== false) throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Expected infeasible on power pool [1,2]');
+      const cycle = [[1, 2], [1, 3], [2, 3]];
+      check(cycle, [], [[0, false, 1, true, 80], [1, false, 2, true, 12]], 12);
+      check(cycle, [[1, 2]], [], null);
 
-      // Scale: 4,000 services + 3,900-rack power pool on backup racks (15 binary search iterations x 3,900-item group -> O(k^2) = 15 * 7.6M = 114M clauses -> TIMEOUT!)
+      // Moving service 19 clears the two largest penalties and uses the only backup in the pool.
       const N = 4000;
       const choices = Array.from({ length: N }, (_, i) => [i, 20000 + i]);
       const pool = Array.from({ length: 3900 }, (_, i) => 20000 + i);
       const links = Array.from({ length: 20 }, (_, k) => [k, false, k + 1, false, (k + 1) * 5]);
-      // Only 1 service among 0..3899 can escape to backup rack (avoiding at most 2 adjacent links!), so max remaining link among 0..19 is 19*5 = 95? Wait:
-      // Link k=19 is [19, false, 20, false, 100]! Moving s20 (or s19) to backup rack breaks link 19 (100) AND link 18 (95) if s19 moves to backup!
-      // Wait: if s19 moves to backup (true), BOTH link 18 ([18,F,19,F,95]) AND link 19 ([19,F,20,F,100]) are avoided, leaving link 17 ([17,F,18,F,90]) as max = 90!!
-      const r3 = placeReplicaPairsMinLatency(N, choices, [pool], links);
-      if (!r3 || !r3.feasible || r3.minMaxLatency !== 90) {
-        throw new Error('[FalseSatisfiabilityOrOptimumVerdict] Scale datacenter expected minMaxLatency=90, got ' + JSON.stringify(r3 && r3.minMaxLatency));
-      }
+      check(choices, [pool], links, 90);
       return true;
     })`,
   },

@@ -88,4 +88,25 @@ for (const task of TASKS) {
   assert.equal(glocalFn(sA, adp, p).optimalScore, bestGlocal);
 }
 
+// Corrupt one part of a valid answer so unrelated errors cannot mask a false pass.
+const badScore = 'bellman_crossover_or_suboptimal_score';
+const badTrace = 'sequence_reconstruction_or_band_violation';
+for (const [fnName, corrupt, expected] of [
+  ['findLocalAffineMotifAlignment', 'delete result.bestScore', badScore],
+  ['findLocalAffineMotifAlignment', 'if (result.bestScore === 0) result.startA = -args[0].length', badTrace],
+  ['reconcileEventLogsAffine', 'if (args[0].length === 950) result.minTotalCost = -1', badScore],
+  ['reconcileEventLogsAffine', 'if (args[0].length === 950) result.script = []', badTrace],
+]) {
+  const task = TASKS.find(t => t.fnName === fnName);
+  const submission = `const reference = ${task.oracleCode};
+    function ${fnName}(...args) {
+      const result = reference(...args);
+      ${corrupt};
+      return result;
+    }`;
+  const verdict = gradeGotohSubmission(task, submission);
+  assert.equal(verdict.pass, false, `${fnName} accepted ${corrupt}`);
+  assert.equal(verdict.failureKind, expected, verdict.detail);
+}
+
 console.log('gotoh-affine-gap-alignment check passed (10/10 tasks verified).');

@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **204** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **205** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 81 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 96 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
-| Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **344** | 28 offline · 174 decision · 114 build · 0 holdout · 28 notes |
+| Proposed / baseline notes only | 12 | 2 with no trials yet, 10 retrospective notes |
+| **Total logged trials** | **345** | 28 offline · 174 decision · 114 build · 0 holdout · 29 notes |
 | **Recorded trial spend** | **$49.54** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (81)
@@ -241,11 +241,12 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
 | [fenwick-order-statistic-lifting](interventions/fenwick-order-statistic-lifting/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Across 30 dynamic order-statistic and prefix-inversion evaluations (M = 65,536, Q = 20,000), 1-based Fenwick BIT + O(log M) bit-lifting scored 14/30… |
 
-## Proposed & Baseline Notes (11)
+## Proposed & Baseline Notes (12)
 
 | Intervention | Trials | Latest | Description / Note |
 | --- | :---: | :---: | --- |
 | [agreement-selection](interventions/agreement-selection/README.md) | 1 | — | Build several times and keep the build the others' tests agree with — Does agreement with other builds' own tests pick out the accepted build? |
+| [blocked-check-finish](interventions/blocked-check-finish/README.md) | 1 | — | Finishing when the project's own check never ran — Would the gate have fired on saved builds? |
 | [calibration-mix](interventions/calibration-mix/README.md) | 1 | — | Does catching injected faults predict which agent errors a check will catch? — A check can catch injected faults and miss every observed error |
 | [discordance-arbitration](interventions/discordance-arbitration/README.md) | 3 | — | Record what several builds do, and put only the differences to a blind vote — Does the blind vote on differences keep the accepted build on two more tasks? |
 | [graduated-assistance](interventions/graduated-assistance/README.md) | 0 | — | Graduated assistance after a failed public check — No trials logged yet. |

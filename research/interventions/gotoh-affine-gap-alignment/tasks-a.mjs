@@ -125,7 +125,7 @@ export const TASKS_A = [
     verifierSource: `((alignGlobalDnaSequences) => {
       function check(a, b, p, expScore) {
         const res = alignGlobalDnaSequences(a, b, p);
-        if (!res || Math.abs(res.optimalScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected score ' + expScore + ', got ' + (res && res.optimalScore));
         }
         const { alignedA, alignedB } = res;
@@ -172,10 +172,7 @@ export const TASKS_A = [
         sA += alph[(i * 7 + 1) & 3];
         sB += alph[((i + (i > 400 ? 17 : 0)) * 7 + 1) & 3];
       }
-      const rBig = alignGlobalDnaSequences(sA, sB, { match: 5, mismatch: -4, gapOpen: 8, gapExtend: 1 });
-      if (!rBig || !Number.isFinite(rBig.optimalScore) || rBig.alignedA.replace(/-/g, '') !== sA) {
-        throw new Error('[SequenceReconstructionOrBandViolation] Scale global DNA failed');
-      }
+      check(sA, sB, { match: 5, mismatch: -4, gapOpen: 8, gapExtend: 1 }, 1019 * 5 - 2 * (8 + 1));
       return true;
     })`,
   },
@@ -316,12 +313,17 @@ export const TASKS_A = [
     verifierSource: `((findLocalAffineMotifAlignment) => {
       function check(a, b, p, expScore) {
         const res = findLocalAffineMotifAlignment(a, b, p);
-        if (!res || Math.abs(res.bestScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.bestScore) || Math.abs(res.bestScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected bestScore ' + expScore + ', got ' + (res && res.bestScore));
+        }
+        for (const [start, end, length] of [[res.startA, res.endA, a.length], [res.startB, res.endB, b.length]]) {
+          if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end > length) {
+            throw new Error('[SequenceReconstructionOrBandViolation] Invalid local endpoints');
+          }
         }
         const subA = a.slice(res.startA, res.endA), subB = b.slice(res.startB, res.endB);
         let ra = '', rb = '', sc = 0, prev = 0;
-        if (res.alignedSubA.length !== res.alignedSubB.length) {
+        if (typeof res.alignedSubA !== 'string' || typeof res.alignedSubB !== 'string' || res.alignedSubA.length !== res.alignedSubB.length) {
           throw new Error('[SequenceReconstructionOrBandViolation] Length mismatch');
         }
         for (let k = 0; k < res.alignedSubA.length; k++) {
@@ -348,8 +350,7 @@ export const TASKS_A = [
       // Scale: 980 x 980
       let sA = '', sB = '';
       for (let i = 0; i < 980; i++) { sA += 'ACGT'[(i * 3) & 3]; sB += 'ACGT'[(i * 3 + (i < 200 || i > 750 ? 2 : 0)) & 3]; }
-      const rBig = findLocalAffineMotifAlignment(sA, sB, { match: 4, mismatch: -5, gapOpen: 8, gapExtend: 1 });
-      if (!rBig || rBig.bestScore < 2000) throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale local motif failed');
+      check(sA, sB, { match: 4, mismatch: -5, gapOpen: 8, gapExtend: 1 }, 976 * 4 - 2 * (8 + 2));
       return true;
     })`,
   },
@@ -483,10 +484,15 @@ export const TASKS_A = [
     verifierSource: `((alignReadOverlapSuffixPrefix) => {
       function check(l, r, p, expScore) {
         const res = alignReadOverlapSuffixPrefix(l, r, p);
-        if (!res || Math.abs(res.overlapScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.overlapScore) || Math.abs(res.overlapScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected overlapScore ' + expScore + ', got ' + (res && res.overlapScore));
         }
+        if (!Number.isInteger(res.startLeft) || res.startLeft < 0 || res.startLeft > l.length ||
+            !Number.isInteger(res.endRight) || res.endRight < 0 || res.endRight > r.length) {
+          throw new Error('[SequenceReconstructionOrBandViolation] Invalid overlap endpoints');
+        }
         let i = res.startLeft, j = 0, sc = 0, prev = 0;
+        if (!Array.isArray(res.ops)) throw new Error('[SequenceReconstructionOrBandViolation] Invalid ops');
         for (const op of res.ops) {
           if (op === 'M') {
             sc += l[i] === r[j] ? p.match : p.mismatch;
@@ -520,8 +526,7 @@ export const TASKS_A = [
 
       let sL = '', sR = '';
       for (let i = 0; i < 960; i++) { sL += 'ACGT'[(i * 5) & 3]; sR += 'ACGT'[((i + 480) * 5) & 3]; }
-      const rBig = alignReadOverlapSuffixPrefix(sL, sR, { match: 5, mismatch: -4, gapOpen: 7, gapExtend: 1 });
-      if (!rBig || rBig.overlapScore < 2000) throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale dovetail failed');
+      check(sL, sR, { match: 5, mismatch: -4, gapOpen: 7, gapExtend: 1 }, 960 * 5);
       return true;
     })`,
   },
@@ -634,12 +639,16 @@ export const TASKS_A = [
     verifierSource: `((fitAdapterIntoReadStream) => {
       function check(host, adp, p, expScore) {
         const res = fitAdapterIntoReadStream(host, adp, p);
-        if (!res || Math.abs(res.optimalScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected optimalScore ' + expScore + ', got ' + (res && res.optimalScore));
+        }
+        if (!Number.isInteger(res.hostStart) || !Number.isInteger(res.hostEnd) ||
+            res.hostStart < 0 || res.hostStart > res.hostEnd || res.hostEnd > host.length) {
+          throw new Error('[SequenceReconstructionOrBandViolation] Invalid host endpoints');
         }
         const subH = host.slice(res.hostStart, res.hostEnd);
         let rh = '', ra = '', sc = 0, prev = 0;
-        if (res.alignedHost.length !== res.alignedAdapter.length) {
+        if (typeof res.alignedHost !== 'string' || typeof res.alignedAdapter !== 'string' || res.alignedHost.length !== res.alignedAdapter.length) {
           throw new Error('[SequenceReconstructionOrBandViolation] Aligned length mismatch');
         }
         for (let k = 0; k < res.alignedHost.length; k++) {
@@ -665,10 +674,7 @@ export const TASKS_A = [
       let bigH = '', bigA = '';
       for (let i = 0; i < 1050; i++) bigH += 'ACGT'[(i * 11) & 3];
       for (let j = 0; j < 800; j++) bigA += 'ACGT'[((j + 120) * 11) & 3];
-      const rBig = fitAdapterIntoReadStream(bigH, bigA, { match: 5, mismatch: -4, gapOpen: 6, gapExtend: 1 });
-      if (!rBig || Math.abs(rBig.optimalScore - 4000) > 1e-6) {
-        throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale adapter fitting failed');
-      }
+      check(bigH, bigA, { match: 5, mismatch: -4, gapOpen: 6, gapExtend: 1 }, 800 * 5);
       return true;
     })`,
   },
@@ -791,10 +797,11 @@ export const TASKS_A = [
           }
           return;
         }
-        if (!res || Math.abs(res.optimalScore - expScore) > 1e-6) {
+        if (!res || !Number.isFinite(res.optimalScore) || Math.abs(res.optimalScore - expScore) > 1e-6) {
           throw new Error('[BellmanCrossoverOrSuboptimalScore] Expected ' + expScore + ', got ' + (res && res.optimalScore));
         }
         let i = 0, j = 0, sc = 0, prev = 0;
+        if (!Array.isArray(res.ops)) throw new Error('[SequenceReconstructionOrBandViolation] Invalid ops');
         for (const op of res.ops) {
           if (op === 'M') { sc += a[i] === b[j] ? p.match : p.mismatch; i++; j++; prev = 0; }
           else if (op === 'D') { sc -= prev === 1 ? p.gapExtend : p.gapOpen + p.gapExtend; i++; prev = 1; }
@@ -823,10 +830,7 @@ export const TASKS_A = [
         bA += ch;
         if (i < 4000 || i >= 4010) bB += ch;
       }
-      const rBig = alignBandedAffineTraces(bA, bB, 35, { match: 4, mismatch: -5, gapOpen: 8, gapExtend: 1 });
-      if (!rBig || Math.abs(rBig.optimalScore - (9190 * 4 - (8 + 10 * 1))) > 1e-6) {
-        throw new Error('[BellmanCrossoverOrSuboptimalScore] Scale banded alignment failed: ' + (rBig && rBig.optimalScore));
-      }
+      check(bA, bB, 35, { match: 4, mismatch: -5, gapOpen: 8, gapExtend: 1 }, 9190 * 4 - (8 + 10));
       return true;
     })`,
   },
