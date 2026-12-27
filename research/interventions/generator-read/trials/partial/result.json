@@ -1,0 +1,71 @@
+{
+  "planHash": "56c81a61068016c536bf76b6574cbdf1b0ef6d0d00b69541848b6836b95325da",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFFFFFPPPPPPPPPPPPP",
+      "usd": 0,
+      "requests": "000000000000000000000000",
+      "trueSignals": 0,
+      "locations": 0,
+      "falseSignals": 0,
+      "repeats": 0,
+      "bytes": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "banner",
+      "marks": "PFPFPFFFPFFPPPFFPFPFPPPP",
+      "usd": 0,
+      "requests": "101010001000001101010000",
+      "trueSignals": 4,
+      "locations": 0,
+      "falseSignals": 4,
+      "repeats": 0,
+      "bytes": 552
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "early",
+      "marks": "PPPPPPFPPPFPPPPPFFFFFFFP",
+      "usd": 0,
+      "requests": "111111011100000011111110",
+      "trueSignals": 9,
+      "locations": 9,
+      "falseSignals": 7,
+      "repeats": 0,
+      "bytes": 992
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "confirmed",
+      "marks": "PFPFPFFFPFFPPPPPPPPPPPPP",
+      "usd": 0,
+      "requests": "101010001000000000000000",
+      "trueSignals": 4,
+      "locations": 4,
+      "falseSignals": 0,
+      "repeats": 0,
+      "bytes": 248
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "writer",
+      "marks": "PPPPPPPPPFFPPPPPPPPPPFPP",
+      "usd": 0,
+      "requests": "111111111000000000000100",
+      "trueSignals": 9,
+      "locations": 9,
+      "falseSignals": 1,
+      "repeats": 0,
+      "bytes": 620
+    }
+  ],
+  "needed": "111111111110000000000000",
+  "stockPostEdit": "111111011101101111111110",
+  "decision": "hold",
+  "finding": "On 24 native Pi read histories, the static writer cue scored 21 against 13 for stock and 15 for early use of the shipped recognizer. It found nine true paths and one unreachable writer. Requiring a hidden marker as well found four paths with no false alert.",
+  "next": "Hold broad writer guidance. Verify that apparent writes can actually happen before testing a wider set of builders. The narrower dual-evidence policy needs independent measurement."
+}
