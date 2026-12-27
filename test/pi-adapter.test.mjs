@@ -1177,7 +1177,7 @@ test('Chat gating, visible off switch, and explicit Review opt-out', async () =>
     controller.attachToPi(rt.pi);
 
     await rt.emit('session_start', { role: 'chat' });
-    assert.equal(rt.uiStatus.get('modulator'), 'modulator: chat/chat');
+    assert.equal(rt.uiStatus.get('modulator'), 'modulator: chat');
 
     // Ordinary chat reply with NO open obligations -> accepted immediately without running build/review gates.
     const chatFinish1 = await controller.onFinishAttempt({ finish_kind: 'reply' }, rt.ctx);

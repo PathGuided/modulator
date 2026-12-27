@@ -363,6 +363,7 @@ To target DSH or OpenCode even when those overrides are set, replace `<state_dir
 | `--modulator-spec <path>` | `MODULATOR_SPEC` / `PI_MODULATOR_SPEC` | *(none)* | Parse and attach a `spec.md` file at startup. The isolated review of a `build` receives its full text as attached; attach it again after editing it. The agent can `read` this file outside the checkout, but no file beside it, while it is attached and unchanged. |
 | *(env only)* | `PI_MODULATOR_INLINE_FAILURES` | `0` | When `modulator-harness` truncates a failed Bash command, the stored file can include up to eight earlier diagnostic excerpts. The preview points to their line range. Set to `1` to also show the first excerpt when it fits without removing compacted text or flagged landmarks. |
 | *(env only)* | `PI_MODULATOR_REMINDER_CHANNEL` | `steer` | Deliver mid-session reminders in Pi and `modulator-harness` as standalone `[Modulator]` steering turns at `turn_end`. Set to `tool_result` to append them to the end of tool results instead. |
+| *(env only)* | `MODULATOR_NOTICES` | `on` | Set to `off` to hide the [activity lines](#activity-lines). |
 | *(env only)* | `MODULATOR_OFF=1` / `PI_MODULATOR_OFF=1` | `0` | Disable Pi extension hooks completely. |
 | *(env only)* | `MODULATOR_TRUST_STORE` / `PI_MODULATOR_TRUST_STORE` | `<stateDir>/trust-store.json` | Override the SHA-256 trust store file path. |
 | *(env only)* | `MODULATOR_RECORDS_DIR` / `PI_MODULATOR_RECORDS_DIR` | `<stateDir>/records` | Override the local JSONL intervention records directory. |
@@ -410,6 +411,7 @@ Choose models other than the build's, best of another family. Modulator warns if
 | Command | Effect |
 | --- | --- |
 | `/modulator` or `/modulator status` | Show active engine, role, model, attached spec, mode, packs, and storage paths. |
+| `/modulator summary` | Show what Modulator did in this session, as [`modulator summary`](#local-cli-modulator) does. The model does not see it. |
 | `/modulator explain` | Show active, overridden, disabled, and rejected rules with pack origins and SHA-256 digests. |
 | `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
 | `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
@@ -422,6 +424,26 @@ Choose models other than the build's, best of another family. Modulator warns if
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
 | `/modulator load <id\|path\|url> [sha256]` | Load an [archived v1 profile](v1-compatibility.md) without restarting Pi. |
 | `/modulator ambient` | Switch to `ambient` role in v1 compatibility mode (maps to `chat` in v2). |
+
+### Activity lines
+
+In the terminal UI, Pi shows one dim line in the chat each time Modulator does something:
+
+```
+Modulator · on. Start with /skill:modulator-spec <goal>
+Modulator · showed the current lines after a failed edit
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+- The lines are for you only. Pi saves them in the session file and does not send them to the model.
+- A time limit on a command gets one line per session for each rule. `/modulator summary` counts them all.
+- If the tool of a check is not installed, a line says once that the finish was not checked, and why.
+- When a build starts that can run a billed [self-review](../README.md#roles-and-model-billing), a line says so once per session. Use `/modulator review-off` to skip the review.
+- There are no lines in `silent` or `off` mode, with `pi -p`, or in JSON and RPC mode. The archived v1 engine has none either.
+- Set `MODULATOR_NOTICES=off` to turn the lines off. Warnings and `/modulator summary` still appear.
+
+The footer shows the role and the checks that would hold a finish now, for example `modulator: build · 1 check open`.
 
 ### Notice in the default role
 

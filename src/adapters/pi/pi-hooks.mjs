@@ -421,6 +421,11 @@ function defaultPhaseForRole(role, reviewDepth = 0) {
   return 'chat';
 }
 
+/** The role for the status line, with the phase only when it says more, such as `build/repair-1`. */
+export function roleAndPhase(role, phase) {
+  return phase === role || phase === defaultPhaseForRole(role) ? role : `${role}/${phase}`;
+}
+
 /**
  * Determine whether the engine currently has any open (unresolved) obligations
  * for `sessionId`. Used to gate ordinary `chat` replies without blocking normal chat.
@@ -478,6 +483,10 @@ export function createPiHookController({
   reviewBrief = null, // Describes the change for a review the user starts. Omit for other reviews.
   onEvent = null,
   onDelivery = null,
+  // For a host that shows the user what Modulator does. An outcome can come with a later event than its decision.
+  onDecision = null, // (event, decision), before anything is delivered.
+  onOutcomes = null, // (outcomes)
+  onNote = null, // A note from a check in this file, which has no rule: (tool).
   onFinishResult = null,
   onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
@@ -658,17 +667,22 @@ export function createPiHookController({
 
   async function evaluateAndDeliver(event, deliveryCtx) {
     const decision = engine.evaluate(event);
+    onDecision?.(event, decision);
     const outcomes = await adapter.applyDecision(decision, event, deliveryCtx);
     if (outcomes.length > 0) {
       engine.reportDelivery(outcomes);
       onDelivery?.(event, decision.actions, outcomes);
+      onOutcomes?.(outcomes);
     }
     return { decision, outcomes };
   }
 
   function settleTells(callId, reason) {
     const { messages, outcomes } = adapter.settleTells(sessionId, callId, reason);
-    if (outcomes.length) engine.reportDelivery(outcomes);
+    if (outcomes.length) {
+      engine.reportDelivery(outcomes);
+      onOutcomes?.(outcomes);
+    }
     return messages;
   }
 
@@ -704,7 +718,7 @@ export function createPiHookController({
     if (currentMode === 'off') return 'modulator: off';
     const modeTag = currentMode === 'silent' ? ' [silent]' : '';
     const reviewTag = adapter.getAllowReviewCalls() ? '' : ' [no-review]';
-    return `modulator: ${role}/${phase}${modeTag}${reviewTag}`;
+    return `modulator: ${roleAndPhase(role, phase)}${modeTag}${reviewTag}`;
   }
 
   function updateUiStatus(ctx) {
@@ -1708,6 +1722,8 @@ export function createPiHookController({
       }
     }
 
+    if (allNotes.length > pendingCallNotes.length + deliveryCtx.appendedToolNotes.length) onNote?.(toolName);
+
     const deliverViaSteer = typeof onUserSteer === 'function';
     const toolNotes = deliverViaSteer ? [] : allNotes;
 
@@ -1959,7 +1975,7 @@ export function createPiHookController({
 
     if (rothermelReason) {
       rothermelRefusals += 1;
-      return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
+      return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
     }
 
     if (deliveryCtx.reviewOutcome) {
@@ -2341,7 +2357,7 @@ export function createPiHookController({
     if (!review.refused) {
       review.refused = true;
       return {
-        accepted: false, refused: true,
+        accepted: false, refused: true, hold: 'findings',
         reason: [
           'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
           ['Fix each correct finding.', fixHelp, rejectionHelp].filter(Boolean).join(' '),
