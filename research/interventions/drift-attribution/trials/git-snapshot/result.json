@@ -1,0 +1,26 @@
+{
+  "planHash": "163c06ca6a143f23c6c54e931da4494b13037e6b46aca095757bd3e8b7522b29",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "perSuite", "marks": "PPPPPFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "paths", "marks": "PFFPPPPFFFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "snapshot", "marks": "PFFPPPPPPFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "abstain", "marks": "FFFFFPPPPPP", "usd": 0 }
+  ],
+  "indistinguishable": [["stable", "ignored"], ["generated", "ignored-generated"]],
+  "errors": {
+    "perSuite": { "wrong": ["untracked", "tracked", "ignored-generated", "ignored", "tracked-rewrite", "untracked-rewrite"], "missed": [] },
+    "paths": { "wrong": ["untracked-rewrite", "tracked-rewrite", "ignored"], "missed": ["generated", "notes"] },
+    "snapshot": { "wrong": ["ignored"], "missed": ["generated", "notes"] },
+    "abstain": { "wrong": [], "missed": ["dirty", "notes", "stable", "existing", "generated"] }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "retire",
+      "finding": "Snapshot equality improved 5/11 to 8/11, with five gains, two losses and one wrong filename. Two disjoint pairs had identical observations and opposite restoration outcomes.",
+      "next": "Retain the regression name. Require independent evidence before associating a file with the failure."
+    }
+  },
+  "finding": "Diff identity detected visible input rewrites but an ignored input produced a stale lead. Unrelated workspace changes hid two useful leads.",
+  "next": "Retire Git equality as sufficient evidence. Measure the value of a regression reminder without file attribution separately."
+}
