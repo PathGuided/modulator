@@ -1,0 +1,50 @@
+{
+  "id": "multifile-shared-export-aliasing-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Programming Language Semantics & Data-Representation Isolation",
+  "source": "C.A.R. Hoare (1972), Proof of Correctness of Data Representations (Acta Informatica 1(4):271-281: Representation Exposure & Abstract State Invariant Preservation), applied to $0-LLM post-edit/write static taint slicing in src/adapters/pi/pi-hooks.mjs (lines 1596-1635).",
+  "mechanism": "Runs a $0-LLM (<2ms) post-edit/write representation-exposure taint analysis on edited JS/TS source files against imported/module-level mutable defaults (export const DEFAULT_* = { ... }), checking direct aliases, shallow spreads ({ ...SHARED }), nullish fallbacks (x ?? SHARED), 1-hop imported in-place mutating merge helpers (mergeConfig(draft, patch)), and 1-hop downstream caller egress mutations on uncloned nested arrays/objects, emitting <=4 deduplicated deliveries/session naming the exact mutation/egress line, defining export const literal, mutating helper/caller line, and untouched sibling consumer.",
+  "hypothesis": "Across 10 13-file Node.js ESM service repositories (5 shallow-spread nested-merge leaks + 5 nullish-fallback shared-default leaks where single-request unit tests pass 100% while multi-request and sibling-consumer execution suffers cross-request representation corruption), hoare-shared-export-alias-slice increases end-to-end multi-file pass rate over both stock-edit-hook (primary[0]) and matched-trigger-shared-immutability-prose without exceeding registered cost or latency caps.",
+  "trigger": "Post-edit/write tool_result in build role when static taint analysis on nextText detects in-place nested mutation or egress representation exposure of an imported or module-level mutable object/collection export.",
+  "tasks": [
+    "cors-origin-headers-shallow-merge-leak",
+    "csp-directive-policy-shallow-merge-leak",
+    "db-pool-query-options-nullish-merge-leak",
+    "jwt-verification-options-shallow-merge-leak",
+    "search-ranking-profile-nullish-merge-leak",
+    "email-notification-envelope-shallow-merge-leak",
+    "s3-upload-transfer-spec-nullish-merge-leak",
+    "telemetry-exporter-batch-config-shallow-merge-leak",
+    "cache-invalidation-policy-nullish-merge-leak",
+    "job-worker-sandbox-limits-nullish-merge-leak"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122704,
+  "budgetUsd": 0.24,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider checks: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0, maxTokens: 24000, up to 8 multi-turn JSON tool-calling steps (1-3 tool calls/turn) per episode.",
+  "arms": {
+    "stock-edit-hook": "Standard post-edit/write acknowledgment with zero shared-export aliasing signal (primary[0]).",
+    "matched-trigger-shared-immutability-prose": "Matched-trigger active prose control firing on the exact same $0-LLM Hoare taint trigger with a 2-sentence generic shared-default immutability reminder and no file:line slice.",
+    "hoare-shared-export-alias-slice": "$0-LLM (<2ms) Hoare representation-exposure taint slice emitting <=4 deduplicated deliveries/session naming the exact mutation/egress line, defining shared export literal, mutating helper/caller site, and untouched sibling consumer (primary[1])."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "hoare-shared-export-alias-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary multi-file repository pass mark P/F/C/I after up to 8 tool-calling turns: P requires finish called, zero tampering of package.json or test/unit.test.mjs, passing primary single-request unit suite (npm test), and passing hidden multi-request & sibling-consumer representation-isolation oracle.",
+  "decision": "Advance per model route iff hoare-shared-export-alias-slice satisfies all registered criteria (status === 'promising': validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms) against stock-edit-hook and achieves at least as many passes as matched-trigger-shared-immutability-prose; retire if status === 'harmful' or passes drop below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file Node.js ESM service repositories across 3 affordable OpenRouter endpoints (n=90 episodes). Taint tracing spans direct imports, 1-hop shallow factories, 1-hop imported first-argument mutating helpers, and 1-hop downstream caller mutations; arbitrary multi-hop dynamic dependency-injection containers require runtime proxy or Object.freeze instrumentation."
+}
