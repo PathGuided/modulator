@@ -66,23 +66,23 @@
       "elapsedMs": 164784
     }
   ],
-  "finding": "Replacing line-number-only PICK_ONE ambiguity feedback (src/edit-target.mjs:289-294) with $0-LLM enclosing lexical headers + guaranteed-unique unnumbered verbatim windows lifted multi-file repair accuracy from 12/30 (40.0%) to 25/30 (83.3%, +14/-1 net +13 vs stock; +14/-0 vs EDIT_ANCHOR_GUARD_TEXT prose), cut post-ambiguity controller reads by 51.5% (2.00 -> 0.97), lifted 1st-retry edit success from 73.3% to 90.0%, and reduced total USD spend by 42.2%.",
-  "next": "Graduate lexical-scope disambiguated anchor windows into src/edit-target.mjs describeEditTarget when places.length > 1 (2..MAX_PLACES) within MAX_INTERPOLATED_FACT_BYTES (2048 bytes).",
+  "finding": "The lexical feedback arm passed 25/30 repairs versus 12/30 with line numbers (+14/-1) and 11/30 with prose (+14/-0). Replay shows all five complete windows on seven of ten fixtures. The byte cap truncated the other three. Controller reads fell from 60 to 29 and first-retry success rose from 22/30 to 27/30 versus line numbers.",
+  "next": "Compare the corrected fallback on fresh tasks before attributing the gain to complete windows.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
       "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 0/10 -> 6/10 (+6/-0, status=promising).",
-      "next": "Graduate $0-LLM lexical-scope disambiguated windows into src/edit-target.mjs describeEditTarget (lines 289-294) for files > MAX_INTERPOLATED_FACT_BYTES."
+      "next": "Compare the corrected fallback on fresh tasks before attributing the gain to complete windows."
     },
     "mistralai/mistral-5-nano": {
       "decision": "advance",
       "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 4/10 -> 10/10 (+6/-0, status=promising).",
-      "next": "Graduate $0-LLM lexical-scope disambiguated windows into src/edit-target.mjs describeEditTarget (lines 289-294) for files > MAX_INTERPOLATED_FACT_BYTES."
+      "next": "Compare the corrected fallback on fresh tasks before attributing the gain to complete windows."
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
       "finding": "lexical-scope-disambiguated-windows vs stock-pick-one-line-numbers: 8/10 -> 9/10 (+2/-1, status=inconclusive, constrained by net gains).",
-      "next": "Retain safe $0-LLM lexical-scope windows as default describeEditTarget behavior; baseline was already near ceiling (8/10 -> 9/10, +2/-1 net +1, -59.4% spend) on this endpoint."
+      "next": "Hold pending more tasks. Net gain was one repair against an 8/10 baseline."
     }
   }
 }

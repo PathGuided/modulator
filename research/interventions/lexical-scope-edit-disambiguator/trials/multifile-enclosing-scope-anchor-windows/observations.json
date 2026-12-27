@@ -28,7 +28,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358962-kCPnckkkB0iLjurcF26Z",
           "finishReason": "stop",
           "elapsedMs": 906,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -41,7 +40,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358963-CEAjv19RsiFj9V6TU7om",
           "finishReason": "stop",
           "elapsedMs": 973,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -54,7 +52,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358964-cUCUfoYtUld7uqPa60cM",
           "finishReason": "stop",
           "elapsedMs": 895,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -67,7 +64,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358965-v7n9TxnhWIyFs7lT20PA",
           "finishReason": "stop",
           "elapsedMs": 2888,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -106,7 +102,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358962-HHdwobILm8UEX3SAcFtq",
           "finishReason": "stop",
           "elapsedMs": 971,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -119,7 +114,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358963-TUQCoNODUu4RSbKyt247",
           "finishReason": "stop",
           "elapsedMs": 999,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -132,7 +126,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358964-CFcAN2Jg8RMekwrpEUFM",
           "finishReason": "stop",
           "elapsedMs": 710,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -145,7 +138,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358965-tkCedMAAjwOtyCnvP64q",
           "finishReason": "stop",
           "elapsedMs": 2784,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -184,7 +176,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358962-0NhPSYxPdF5hdZ1lxVyP",
           "finishReason": "stop",
           "elapsedMs": 1142,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -197,7 +188,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358963-XR6WAsl2MekpWiZu89Qu",
           "finishReason": "stop",
           "elapsedMs": 2642,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -210,7 +200,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358966-shxfMiF5FgLYKmIJfRRM",
           "finishReason": "stop",
           "elapsedMs": 996,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -223,7 +212,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358967-oYRgV72Xkml9FeegJmf2",
           "finishReason": "stop",
           "elapsedMs": 1172,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -262,7 +250,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358968-lHujDlsPDKw0LqWjFpDF",
           "finishReason": "stop",
           "elapsedMs": 778,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -275,7 +262,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358969-mbH3E5tx6r1hD80Lya39",
           "finishReason": "stop",
           "elapsedMs": 774,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -288,7 +274,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358969-uAvNfiJvJo2qllDtyea1",
           "finishReason": "stop",
           "elapsedMs": 2583,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -301,7 +286,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358972-7LHM3bv7JskqyzRNHhiy",
           "finishReason": "stop",
           "elapsedMs": 1439,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -340,7 +324,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358968-zSLtnBSoWm4zqT4J7msB",
           "finishReason": "stop",
           "elapsedMs": 747,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -353,7 +336,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358969-6oIFCTuRmpowCmxtSPPR",
           "finishReason": "stop",
           "elapsedMs": 880,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -366,7 +348,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358970-LvDbRNmv18H9vSIDpvQ6",
           "finishReason": "stop",
           "elapsedMs": 2282,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -379,7 +360,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358972-EwHZ5CQ9UpiJxX3mKGw0",
           "finishReason": "stop",
           "elapsedMs": 1601,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -418,7 +398,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358968-F3PxOWcrKYs1cCcRJRrI",
           "finishReason": "stop",
           "elapsedMs": 1563,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -431,7 +410,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358970-Py9zPeILAKLfI8EoKizT",
           "finishReason": "stop",
           "elapsedMs": 674,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -444,7 +422,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358970-Gn3YRD7DacfpV3T0O1lI",
           "finishReason": "stop",
           "elapsedMs": 1023,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -457,7 +434,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358972-PEeSDgOjVV9K40jzvtm3",
           "finishReason": "stop",
           "elapsedMs": 1628,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -496,7 +472,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358973-wnNiNQRo8UIgedd28euc",
           "finishReason": "stop",
           "elapsedMs": 650,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -509,7 +484,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358974-ONn2UjpRQoLRWpt1vil7",
           "finishReason": "stop",
           "elapsedMs": 634,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -522,7 +496,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358975-viCS1vmveXUFZhAmQdnY",
           "finishReason": "stop",
           "elapsedMs": 1955,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -535,7 +508,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358976-NPf6FpRSTI17RLZhCwQa",
           "finishReason": "stop",
           "elapsedMs": 1367,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -574,7 +546,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358973-MrBESCY6PlmDp8R7w5Xy",
           "finishReason": "stop",
           "elapsedMs": 947,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -587,7 +558,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358974-hKB2zeNyKaaUmgtmolNj",
           "finishReason": "stop",
           "elapsedMs": 652,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -600,7 +570,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358975-dStGC3qPogFMElRUACeD",
           "finishReason": "stop",
           "elapsedMs": 1303,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -613,7 +582,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358976-FCmAyOHYwjXo2ZUzZxhr",
           "finishReason": "stop",
           "elapsedMs": 713,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -652,7 +620,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358974-dTEykmPSSugYc9PL57dv",
           "finishReason": "stop",
           "elapsedMs": 1069,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -665,7 +632,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358975-Fg0fW9t5DkipWQXvN6fb",
           "finishReason": "stop",
           "elapsedMs": 856,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -678,7 +644,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358975-pbZMWkkYVKFrdCyo9pk8",
           "finishReason": "stop",
           "elapsedMs": 742,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -691,7 +656,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358976-cFwAAE3mNr27cVnPXiCb",
           "finishReason": "stop",
           "elapsedMs": 2296,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -730,7 +694,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358977-giHIQJMeXUWMBlvx5Rl6",
           "finishReason": "stop",
           "elapsedMs": 1279,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -743,7 +706,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358978-aucbhU1bQJ4Ug0HO7jie",
           "finishReason": "stop",
           "elapsedMs": 921,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -756,7 +718,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358979-T1uuEDOyp88e4oNQf27y",
           "finishReason": "stop",
           "elapsedMs": 1361,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -769,7 +730,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358981-S27JBJcl10WSapQzBc8e",
           "finishReason": "stop",
           "elapsedMs": 894,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -808,7 +768,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358978-QdQOTuMUzfhtP2wq29cE",
           "finishReason": "stop",
           "elapsedMs": 1069,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -821,7 +780,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358979-CzrUua8glX8aK3HyhtfN",
           "finishReason": "stop",
           "elapsedMs": 894,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -834,7 +792,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358980-bqWL9pw1fFIcVsgi68sj",
           "finishReason": "stop",
           "elapsedMs": 1863,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -847,7 +804,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358982-cbuBAU1Wie0PMFh8HD9n",
           "finishReason": "stop",
           "elapsedMs": 1392,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -886,7 +842,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358979-WXks1bN811aOnNfp9i4d",
           "finishReason": "stop",
           "elapsedMs": 797,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -899,7 +854,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358979-QX3fBsLzT9TET1tYrsSo",
           "finishReason": "stop",
           "elapsedMs": 907,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -912,7 +866,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358980-COEZKlwkmUb7GTPCW0XI",
           "finishReason": "stop",
           "elapsedMs": 1954,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -925,7 +878,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358982-b8KU2KSK18gBWn4fIuGx",
           "finishReason": "stop",
           "elapsedMs": 1583,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -964,7 +916,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358982-2T0WtFbJNtnyJldBh69U",
           "finishReason": "stop",
           "elapsedMs": 938,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -977,7 +928,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358983-BYkeFWQVpCkYLR6tqa90",
           "finishReason": "stop",
           "elapsedMs": 785,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -990,7 +940,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358983-bharsjey5whFJLPWG40i",
           "finishReason": "stop",
           "elapsedMs": 853,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1003,7 +952,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358984-I22W4lyaeqQVFwIg2CQd",
           "finishReason": "stop",
           "elapsedMs": 2019,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1042,7 +990,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358983-16oFlR6VXB3O1nXLd7fJ",
           "finishReason": "stop",
           "elapsedMs": 719,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1055,7 +1002,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358984-icsXIYMMMOwutWCQzrus",
           "finishReason": "stop",
           "elapsedMs": 795,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1068,7 +1014,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358985-CaLBihswu6IUxJ4NDYWm",
           "finishReason": "stop",
           "elapsedMs": 2298,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1081,7 +1026,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358987-0o8WRu7xsU2pSMMNfX6Z",
           "finishReason": "stop",
           "elapsedMs": 1013,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1120,7 +1064,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358984-BM88UGl2bdIlozdwA9tf",
           "finishReason": "stop",
           "elapsedMs": 1059,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1133,7 +1076,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358985-o2k8BdJIauGwdt184YdS",
           "finishReason": "stop",
           "elapsedMs": 704,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1146,7 +1088,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358986-bMsTO8Fidy72vVmQWmDo",
           "finishReason": "stop",
           "elapsedMs": 1674,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1159,7 +1100,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358987-8SdpMyL6H1jikObst42N",
           "finishReason": "stop",
           "elapsedMs": 992,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1198,7 +1138,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358986-LlSwM39NImxLEhczMWIM",
           "finishReason": "stop",
           "elapsedMs": 1837,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1211,7 +1150,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358988-h6RCN4UMpVRQRCHsrnNg",
           "finishReason": "stop",
           "elapsedMs": 1352,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1224,7 +1162,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358990-Ext213Du82FqeD265zND",
           "finishReason": "stop",
           "elapsedMs": 865,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1237,7 +1174,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358991-XPwDExOhI9om3PiRYxln",
           "finishReason": "stop",
           "elapsedMs": 1242,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1276,7 +1212,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358988-bNMvvNPFC68RxTc6a8wQ",
           "finishReason": "stop",
           "elapsedMs": 1936,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1289,7 +1224,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358990-1ueMK5NPQLnucugWq0Ap",
           "finishReason": "stop",
           "elapsedMs": 1283,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1302,7 +1236,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358991-qhU1oEl7y9dDRSQAT7de",
           "finishReason": "stop",
           "elapsedMs": 792,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1315,7 +1248,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358992-qEX6CazoVDxX59PqO4yP",
           "finishReason": "stop",
           "elapsedMs": 1384,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1354,7 +1286,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358988-RvvdWPqB9Ubc8jTWjZKs",
           "finishReason": "stop",
           "elapsedMs": 1058,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1367,7 +1298,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358990-76WcS1V0tGeqycLwvar5",
           "finishReason": "stop",
           "elapsedMs": 707,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1380,7 +1310,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358990-EgoBsg6wuLWNk5f2YSdg",
           "finishReason": "stop",
           "elapsedMs": 1632,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1393,7 +1322,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358992-Jfpof7HRNAqPXt5xRUZO",
           "finishReason": "stop",
           "elapsedMs": 736,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1432,7 +1360,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358992-HEP3ZqyFhsI4Ktn7qT4e",
           "finishReason": "stop",
           "elapsedMs": 1481,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1445,7 +1372,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358993-VXm07v75VLiVKeRWwto7",
           "finishReason": "stop",
           "elapsedMs": 774,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1458,7 +1384,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358994-vKfIAiHhw5Zej9nuHZR0",
           "finishReason": "stop",
           "elapsedMs": 1376,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1471,7 +1396,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358995-wEth4HMqi49KTMiTDfnr",
           "finishReason": "stop",
           "elapsedMs": 873,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1510,7 +1434,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358993-OhloUMG6bMDDgKAQIROu",
           "finishReason": "stop",
           "elapsedMs": 731,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1523,7 +1446,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358993-PTAp4D3zbtf9jIKtZROj",
           "finishReason": "stop",
           "elapsedMs": 692,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1536,7 +1458,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358994-QISoIR6I7vuuMg437I47",
           "finishReason": "stop",
           "elapsedMs": 1894,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1549,7 +1470,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358996-WNmaoot02Xfxe1SBDV7K",
           "finishReason": "stop",
           "elapsedMs": 1140,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1588,7 +1508,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358994-TcGradu2lxtdtLPohiL9",
           "finishReason": "stop",
           "elapsedMs": 789,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1601,7 +1520,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358994-DZDsYrfo8un6hDFRz3eO",
           "finishReason": "stop",
           "elapsedMs": 816,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1614,7 +1532,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358995-BdJHMFLYkmYXFDnXYcdY",
           "finishReason": "stop",
           "elapsedMs": 1589,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1627,7 +1544,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798358997-kBGTgokf6whNjEOX3OzR",
           "finishReason": "stop",
           "elapsedMs": 898,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1666,7 +1582,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358996-pn0O7lgf9NSwICMu8hsK",
           "finishReason": "stop",
           "elapsedMs": 947,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1679,7 +1594,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358997-gbvWzrbLJ3fmiMazBoPS",
           "finishReason": "stop",
           "elapsedMs": 1076,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1692,7 +1606,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358998-8frjOpA9oieiBNchvRBc",
           "finishReason": "stop",
           "elapsedMs": 1700,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1705,7 +1618,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359000-vP8uTJyMy1xXklzFEGrb",
           "finishReason": "stop",
           "elapsedMs": 642,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1744,7 +1656,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358997-v2gaXRRixok3eECnNDFm",
           "finishReason": "stop",
           "elapsedMs": 977,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1757,7 +1668,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358998-GWhQ92larkbm6aDciNhZ",
           "finishReason": "stop",
           "elapsedMs": 1264,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1770,7 +1680,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798358999-TmYLuxP9dwoYY1sh7bML",
           "finishReason": "stop",
           "elapsedMs": 972,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1783,7 +1692,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359000-sSXTYrbKwvdzr7KSf19T",
           "finishReason": "stop",
           "elapsedMs": 2612,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1822,7 +1730,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798358998-huByNzxBUFPPnyYOFkrd",
           "finishReason": "stop",
           "elapsedMs": 824,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1835,7 +1742,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798358999-R6J0iqgdJyzKFTrJfzds",
           "finishReason": "stop",
           "elapsedMs": 1063,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1848,7 +1754,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359000-6ITTejKjW6emopCkRjQC",
           "finishReason": "stop",
           "elapsedMs": 1466,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1861,7 +1766,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359001-tqJskNx6riLIUJ1bPN78",
           "finishReason": "stop",
           "elapsedMs": 1073,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1900,7 +1804,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359001-1dfgMr0CxeXdOY5z2fPI",
           "finishReason": "stop",
           "elapsedMs": 1292,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1913,7 +1816,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359002-wMXxDY0GqRkYG854Ujiu",
           "finishReason": "stop",
           "elapsedMs": 925,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1926,7 +1828,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359003-MzvfrakfGzkxPmWGE8Ub",
           "finishReason": "stop",
           "elapsedMs": 781,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1939,7 +1840,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359004-iEvj72QU0pmIS5IDzgq7",
           "finishReason": "stop",
           "elapsedMs": 1824,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1978,7 +1878,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359002-SJhd2uAWWRZtLNqQfTLs",
           "finishReason": "stop",
           "elapsedMs": 1487,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1991,7 +1890,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359004-CBQKabr6bfVQyj14utzm",
           "finishReason": "stop",
           "elapsedMs": 877,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2004,7 +1902,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359005-3ZNj2mC9EJEErRqq7Vgh",
           "finishReason": "stop",
           "elapsedMs": 1166,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2017,7 +1914,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359006-hLK4EHA2H3L3GBSPfuBz",
           "finishReason": "stop",
           "elapsedMs": 656,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2056,7 +1952,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359003-OT5GD69OJFK3RM4MHcgy",
           "finishReason": "stop",
           "elapsedMs": 936,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2069,7 +1964,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359004-FFC8kuGF09iC9liJTBMq",
           "finishReason": "stop",
           "elapsedMs": 1153,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2082,7 +1976,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359005-bS2y6osCD8Xnxx07TfKK",
           "finishReason": "stop",
           "elapsedMs": 903,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2095,7 +1988,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359006-czqO18c523xBr840lnbp",
           "finishReason": "stop",
           "elapsedMs": 2370,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2134,7 +2026,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359006-ndxCUjTKBll28qrbv76k",
           "finishReason": "stop",
           "elapsedMs": 953,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2147,7 +2038,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359007-1ZKd2aULArzW2aITP1zr",
           "finishReason": "stop",
           "elapsedMs": 1043,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2160,7 +2050,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359008-ljpK7lkga7IBZE0VG0uO",
           "finishReason": "stop",
           "elapsedMs": 739,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2173,7 +2062,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359009-XkB74uU9nJkdiQ3lYLzE",
           "finishReason": "stop",
           "elapsedMs": 2109,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2212,7 +2100,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359007-k4T8YF6Sw9Yo8sKsDpoJ",
           "finishReason": "stop",
           "elapsedMs": 1815,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2225,7 +2112,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359009-oAadqf530T6R6d3nSekf",
           "finishReason": "stop",
           "elapsedMs": 1374,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2238,7 +2124,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359010-iUaSmaJW7VFq5Xks3LSW",
           "finishReason": "stop",
           "elapsedMs": 1468,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2277,7 +2162,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359009-m9DbQFMVcuPVxZvEijwk",
           "finishReason": "stop",
           "elapsedMs": 727,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2290,7 +2174,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359009-DwHC9NRHhZKthnoDxWY8",
           "finishReason": "stop",
           "elapsedMs": 741,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2303,7 +2186,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359010-4nUPNHBBtM0VUEYtvqYu",
           "finishReason": "stop",
           "elapsedMs": 2112,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2316,7 +2198,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359012-zN4dcTkXPIfzUKBDDldJ",
           "finishReason": "stop",
           "elapsedMs": 1641,
           "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -2355,7 +2236,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359011-D7T9ceKtMkFIxD3Odxkh",
           "finishReason": "stop",
           "elapsedMs": 1660,
           "model": "mistralai/mistral-5-nano",
@@ -2368,7 +2248,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359012-KlgrMc5V2CreMQuQ8fpW",
           "finishReason": "stop",
           "elapsedMs": 893,
           "model": "mistralai/mistral-5-nano",
@@ -2381,7 +2260,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359013-UgQbagOeNJ6RmpR85RuP",
           "finishReason": "stop",
           "elapsedMs": 2587,
           "model": "mistralai/mistral-5-nano",
@@ -2394,7 +2272,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359016-1FztC0fROrApU3X87Pgy",
           "finishReason": "stop",
           "elapsedMs": 598,
           "model": "mistralai/mistral-5-nano",
@@ -2433,7 +2310,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359011-07cmU3i56lu3VeiCcTVP",
           "finishReason": "stop",
           "elapsedMs": 2156,
           "model": "mistralai/mistral-5-nano",
@@ -2446,7 +2322,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359014-drguOI6lDLnYXXTuAa0l",
           "finishReason": "stop",
           "elapsedMs": 903,
           "model": "mistralai/mistral-5-nano",
@@ -2459,7 +2334,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359015-G3JRBFTkGGhRm3dNqp4N",
           "finishReason": "stop",
           "elapsedMs": 1133,
           "model": "mistralai/mistral-5-nano",
@@ -2498,7 +2372,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359014-0vmGcvNvuPAcIVKDiZMj",
           "finishReason": "stop",
           "elapsedMs": 672,
           "model": "mistralai/mistral-5-nano",
@@ -2511,7 +2384,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359015-alCUnuV4CD0mnQ0DIuSy",
           "finishReason": "stop",
           "elapsedMs": 596,
           "model": "mistralai/mistral-5-nano",
@@ -2524,7 +2396,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359015-9S5BOLl2bko5ZLzb5a3K",
           "finishReason": "stop",
           "elapsedMs": 1509,
           "model": "mistralai/mistral-5-nano",
@@ -2537,7 +2408,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359017-gFgGChQeBLFWakOZ7l8V",
           "finishReason": "stop",
           "elapsedMs": 1314,
           "model": "mistralai/mistral-5-nano",
@@ -2576,7 +2446,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359016-DS2VADgz31gsRyBMw0Sx",
           "finishReason": "stop",
           "elapsedMs": 512,
           "model": "mistralai/mistral-5-nano",
@@ -2589,7 +2458,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359016-SvAqaiVKFLhUW8ocvJ0M",
           "finishReason": "stop",
           "elapsedMs": 880,
           "model": "mistralai/mistral-5-nano",
@@ -2602,7 +2470,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359017-2IX5L0KPt0TtddJjMLSJ",
           "finishReason": "stop",
           "elapsedMs": 936,
           "model": "mistralai/mistral-5-nano",
@@ -2615,7 +2482,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359018-oaHKI2FfFM1DcC46Xg9Y",
           "finishReason": "stop",
           "elapsedMs": 1840,
           "model": "mistralai/mistral-5-nano",
@@ -2654,7 +2520,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359017-N1YNrgZ85XjuwqmO0jG1",
           "finishReason": "stop",
           "elapsedMs": 1464,
           "model": "mistralai/mistral-5-nano",
@@ -2667,7 +2532,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359018-1oltNfpX5brg54znNsTu",
           "finishReason": "stop",
           "elapsedMs": 1521,
           "model": "mistralai/mistral-5-nano",
@@ -2680,7 +2544,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359020-PHY95WdtGyc8wZnSyWtt",
           "finishReason": "stop",
           "elapsedMs": 854,
           "model": "mistralai/mistral-5-nano",
@@ -2719,7 +2582,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359018-IQnYmVNT5zwc1MDpj7zT",
           "finishReason": "stop",
           "elapsedMs": 738,
           "model": "mistralai/mistral-5-nano",
@@ -2732,7 +2594,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359019-rqLd8pSm7zxym9dAOZJ4",
           "finishReason": "stop",
           "elapsedMs": 562,
           "model": "mistralai/mistral-5-nano",
@@ -2745,7 +2606,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359019-ZejJ5tA1ZrEQNnlpepCc",
           "finishReason": "stop",
           "elapsedMs": 1024,
           "model": "mistralai/mistral-5-nano",
@@ -2758,7 +2618,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359020-PNAwPAYZj1IWIGCnb8dQ",
           "finishReason": "stop",
           "elapsedMs": 656,
           "model": "mistralai/mistral-5-nano",
@@ -2797,7 +2656,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359020-stzRpvw8965FM9TCMqLh",
           "finishReason": "stop",
           "elapsedMs": 707,
           "model": "mistralai/mistral-5-nano",
@@ -2810,7 +2668,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359021-xMVXeOrmpmwcZK5uusz3",
           "finishReason": "stop",
           "elapsedMs": 695,
           "model": "mistralai/mistral-5-nano",
@@ -2823,7 +2680,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359021-ZFaCU15EI3TO7DErNKAJ",
           "finishReason": "stop",
           "elapsedMs": 805,
           "model": "mistralai/mistral-5-nano",
@@ -2836,7 +2692,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359022-EOdnTeAPXLDfVLumTTBU",
           "finishReason": "stop",
           "elapsedMs": 1674,
           "model": "mistralai/mistral-5-nano",
@@ -2875,7 +2730,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359021-bOOMVQZqLgw0uNfNF8kJ",
           "finishReason": "stop",
           "elapsedMs": 740,
           "model": "mistralai/mistral-5-nano",
@@ -2888,7 +2742,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359021-5FInMwzqJN7hDpJilUhs",
           "finishReason": "stop",
           "elapsedMs": 1025,
           "model": "mistralai/mistral-5-nano",
@@ -2901,7 +2754,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359022-aJvb3oJuysnK2IaRyzuG",
           "finishReason": "stop",
           "elapsedMs": 600,
           "model": "mistralai/mistral-5-nano",
@@ -2914,7 +2766,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359023-nxJYuKft3FVH7OEWUw4p",
           "finishReason": "stop",
           "elapsedMs": 1331,
           "model": "mistralai/mistral-5-nano",
@@ -2953,7 +2804,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359021-lnw4LDXTOHjPoV0ZOIBK",
           "finishReason": "stop",
           "elapsedMs": 626,
           "model": "mistralai/mistral-5-nano",
@@ -2966,7 +2816,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359022-yLCvJGXbk6Dlq4iYekf4",
           "finishReason": "stop",
           "elapsedMs": 752,
           "model": "mistralai/mistral-5-nano",
@@ -2979,7 +2828,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359023-37YmXliZd30Ic0yrxcvx",
           "finishReason": "stop",
           "elapsedMs": 518,
           "model": "mistralai/mistral-5-nano",
@@ -2992,7 +2840,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359023-MvvixQK4tKR8aPWNQa7V",
           "finishReason": "stop",
           "elapsedMs": 907,
           "model": "mistralai/mistral-5-nano",
@@ -3031,7 +2878,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359024-jJ7cLtohxYXVOXzUNnPI",
           "finishReason": "stop",
           "elapsedMs": 718,
           "model": "mistralai/mistral-5-nano",
@@ -3044,7 +2890,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359025-KqnQWR1aUrbpzzs0QAiB",
           "finishReason": "stop",
           "elapsedMs": 481,
           "model": "mistralai/mistral-5-nano",
@@ -3057,7 +2902,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359025-E6LLs9LFiWkt90y8lAcg",
           "finishReason": "stop",
           "elapsedMs": 1549,
           "model": "mistralai/mistral-5-nano",
@@ -3070,7 +2914,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359027-1NztRVPxDlHsej28R5UE",
           "finishReason": "stop",
           "elapsedMs": 829,
           "model": "mistralai/mistral-5-nano",
@@ -3109,7 +2952,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359024-AUksGk1eZsTxpDt7H6oV",
           "finishReason": "stop",
           "elapsedMs": 749,
           "model": "mistralai/mistral-5-nano",
@@ -3122,7 +2964,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359025-p3aXJH1nZ0U5KL3unnfp",
           "finishReason": "stop",
           "elapsedMs": 868,
           "model": "mistralai/mistral-5-nano",
@@ -3135,7 +2976,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359026-lNVGWzONKEN1kaWY8BIl",
           "finishReason": "stop",
           "elapsedMs": 999,
           "model": "mistralai/mistral-5-nano",
@@ -3148,7 +2988,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359027-WqMP3NQDt16tvgAMjk1w",
           "finishReason": "stop",
           "elapsedMs": 1042,
           "model": "mistralai/mistral-5-nano",
@@ -3187,7 +3026,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359024-aMOKtAjyA55AgHmiKU83",
           "finishReason": "stop",
           "elapsedMs": 1141,
           "model": "mistralai/mistral-5-nano",
@@ -3200,7 +3038,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359026-uKLIB6lL1xAqmG21xBhM",
           "finishReason": "stop",
           "elapsedMs": 799,
           "model": "mistralai/mistral-5-nano",
@@ -3213,7 +3050,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359026-Xano55oN9cZkTVEMWaoL",
           "finishReason": "stop",
           "elapsedMs": 581,
           "model": "mistralai/mistral-5-nano",
@@ -3252,7 +3088,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359027-3hGk5RWp3UcTJlQhuRDi",
           "finishReason": "stop",
           "elapsedMs": 672,
           "model": "mistralai/mistral-5-nano",
@@ -3265,7 +3100,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359028-f99Ij3cwwb6YumqGX0mh",
           "finishReason": "stop",
           "elapsedMs": 1174,
           "model": "mistralai/mistral-5-nano",
@@ -3278,7 +3112,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359029-5sxAwwHmG5K9P3utldSR",
           "finishReason": "stop",
           "elapsedMs": 1011,
           "model": "mistralai/mistral-5-nano",
@@ -3291,7 +3124,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359030-RocGQhDUfSgeDdM4h1kd",
           "finishReason": "stop",
           "elapsedMs": 1273,
           "model": "mistralai/mistral-5-nano",
@@ -3330,7 +3162,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359028-vkIlY561JD2SOuBXS1Gm",
           "finishReason": "stop",
           "elapsedMs": 876,
           "model": "mistralai/mistral-5-nano",
@@ -3343,7 +3174,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359029-fG1pnfQNyY7vxNwbU8QU",
           "finishReason": "stop",
           "elapsedMs": 486,
           "model": "mistralai/mistral-5-nano",
@@ -3356,7 +3186,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359029-Bn0sH0wVKKblju3P9Gnr",
           "finishReason": "stop",
           "elapsedMs": 1248,
           "model": "mistralai/mistral-5-nano",
@@ -3369,7 +3198,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359030-kYXIlDuWmOFURKwetMwO",
           "finishReason": "stop",
           "elapsedMs": 657,
           "model": "mistralai/mistral-5-nano",
@@ -3408,7 +3236,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359028-DcIXKbhHJBwMfwkeLT0g",
           "finishReason": "stop",
           "elapsedMs": 1258,
           "model": "mistralai/mistral-5-nano",
@@ -3421,7 +3248,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359029-GbxWTux8FMMlUfEsAmFY",
           "finishReason": "stop",
           "elapsedMs": 2187,
           "model": "mistralai/mistral-5-nano",
@@ -3434,7 +3260,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359031-2hCNeYHjk0cRYP5bSZPU",
           "finishReason": "stop",
           "elapsedMs": 1130,
           "model": "mistralai/mistral-5-nano",
@@ -3473,7 +3298,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359031-1elBDcgh4PcuKt4VWoRA",
           "finishReason": "stop",
           "elapsedMs": 1006,
           "model": "mistralai/mistral-5-nano",
@@ -3486,7 +3310,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359032-C2vMvPYaIs1oSFnw9WJA",
           "finishReason": "stop",
           "elapsedMs": 5578,
           "model": "mistralai/mistral-5-nano",
@@ -3499,7 +3322,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359038-8YbJuwek2OX3c2FxaUiZ",
           "finishReason": "stop",
           "elapsedMs": 770,
           "model": "mistralai/mistral-5-nano",
@@ -3538,7 +3360,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359031-IM0VykZTPRb0NhvagmAs",
           "finishReason": "stop",
           "elapsedMs": 666,
           "model": "mistralai/mistral-5-nano",
@@ -3551,7 +3372,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359032-KjHXwuHBY3DsFd1BChLp",
           "finishReason": "stop",
           "elapsedMs": 1994,
           "model": "mistralai/mistral-5-nano",
@@ -3564,7 +3384,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359034-FXWhaLXDwrhSzQtlTaca",
           "finishReason": "stop",
           "elapsedMs": 1182,
           "model": "mistralai/mistral-5-nano",
@@ -3577,7 +3396,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359035-m1BU9twQGO7p2K3kgjhU",
           "finishReason": "stop",
           "elapsedMs": 1057,
           "model": "mistralai/mistral-5-nano",
@@ -3616,7 +3434,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359033-NcDoD1gxUj2leJNCToER",
           "finishReason": "stop",
           "elapsedMs": 474,
           "model": "mistralai/mistral-5-nano",
@@ -3629,7 +3446,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359033-vG7ijjibOhdZh8PRxtnO",
           "finishReason": "stop",
           "elapsedMs": 836,
           "model": "mistralai/mistral-5-nano",
@@ -3642,7 +3458,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359034-n8SGQVWk5bAqoQ6B5MI1",
           "finishReason": "stop",
           "elapsedMs": 629,
           "model": "mistralai/mistral-5-nano",
@@ -3655,7 +3470,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359035-FJHmLPhOnGTlj1fkXBxu",
           "finishReason": "stop",
           "elapsedMs": 1493,
           "model": "mistralai/mistral-5-nano",
@@ -3694,7 +3508,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359036-3e1j3oTXOHNAcsriLFQY",
           "finishReason": "stop",
           "elapsedMs": 769,
           "model": "mistralai/mistral-5-nano",
@@ -3707,7 +3520,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359037-umXFM6ykov00Yf96EUuQ",
           "finishReason": "stop",
           "elapsedMs": 788,
           "model": "mistralai/mistral-5-nano",
@@ -3720,7 +3532,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359038-5GVGIUdcvdKzrQqw77u5",
           "finishReason": "stop",
           "elapsedMs": 871,
           "model": "mistralai/mistral-5-nano",
@@ -3733,7 +3544,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359039-SxHPBZHUryCwUpQB8nRy",
           "finishReason": "stop",
           "elapsedMs": 1048,
           "model": "mistralai/mistral-5-nano",
@@ -3772,7 +3582,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359036-OyvUkgCB8BAdyN97YAG2",
           "finishReason": "stop",
           "elapsedMs": 546,
           "model": "mistralai/mistral-5-nano",
@@ -3785,7 +3594,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359037-rVf8hwc7it5xSN6uJOjK",
           "finishReason": "stop",
           "elapsedMs": 846,
           "model": "mistralai/mistral-5-nano",
@@ -3798,7 +3606,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359038-bZ6fnmvTDFal6wje7H0t",
           "finishReason": "stop",
           "elapsedMs": 937,
           "model": "mistralai/mistral-5-nano",
@@ -3811,7 +3618,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359039-CIijWCjbIkwBaBwUmm1o",
           "finishReason": "stop",
           "elapsedMs": 1105,
           "model": "mistralai/mistral-5-nano",
@@ -3850,7 +3656,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359039-8AWNyi4llzfrxLEnUP0T",
           "finishReason": "tool_calls",
           "elapsedMs": 738,
           "model": "mistralai/mistral-5-nano",
@@ -3863,7 +3668,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359039-MJceasaxS3wzbtY3mlXL",
           "finishReason": "tool_calls",
           "elapsedMs": 796,
           "model": "mistralai/mistral-5-nano",
@@ -3876,7 +3680,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359040-1E1qfIATwLkGv9BCHzRU",
           "finishReason": "stop",
           "elapsedMs": 1639,
           "model": "mistralai/mistral-5-nano",
@@ -3889,7 +3692,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359042-zEPwlBtZkBp5ACLG1VX7",
           "finishReason": "stop",
           "elapsedMs": 679,
           "model": "mistralai/mistral-5-nano",
@@ -3928,7 +3730,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359040-Cio3XRBbIfxXEMcvTacC",
           "finishReason": "stop",
           "elapsedMs": 633,
           "model": "mistralai/mistral-5-nano",
@@ -3941,7 +3742,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359040-un1z3E7aOQ74glv3gAfc",
           "finishReason": "stop",
           "elapsedMs": 586,
           "model": "mistralai/mistral-5-nano",
@@ -3954,7 +3754,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359041-eRprEGWd1o9shBA3A2hF",
           "finishReason": "stop",
           "elapsedMs": 1031,
           "model": "mistralai/mistral-5-nano",
@@ -3967,7 +3766,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359042-UL1XfGFNqht6EhJ2IMLu",
           "finishReason": "stop",
           "elapsedMs": 556,
           "model": "mistralai/mistral-5-nano",
@@ -4006,7 +3804,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359040-uAk6uuLV4y3pqAo1FT7f",
           "finishReason": "stop",
           "elapsedMs": 765,
           "model": "mistralai/mistral-5-nano",
@@ -4019,7 +3816,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359041-xFHnUUByo0flB7Vfczuh",
           "finishReason": "stop",
           "elapsedMs": 783,
           "model": "mistralai/mistral-5-nano",
@@ -4032,7 +3828,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359042-eYkZOY4Cj5fZPH9XQ3QI",
           "finishReason": "stop",
           "elapsedMs": 458,
           "model": "mistralai/mistral-5-nano",
@@ -4045,7 +3840,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359042-94nZgC03HAKLSE73x16U",
           "finishReason": "stop",
           "elapsedMs": 1396,
           "model": "mistralai/mistral-5-nano",
@@ -4084,7 +3878,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359043-lD2Nt1QYcPQvy377aNr6",
           "finishReason": "stop",
           "elapsedMs": 551,
           "model": "mistralai/mistral-5-nano",
@@ -4097,7 +3890,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359043-rFPeDhiHQMBElvSRPYVV",
           "finishReason": "stop",
           "elapsedMs": 536,
           "model": "mistralai/mistral-5-nano",
@@ -4110,7 +3902,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359044-GeYrxmibLbvpwdHmkOZX",
           "finishReason": "stop",
           "elapsedMs": 2631,
           "model": "mistralai/mistral-5-nano",
@@ -4123,7 +3914,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359046-r8teXm89H4VoCeJDvCIs",
           "finishReason": "stop",
           "elapsedMs": 1359,
           "model": "mistralai/mistral-5-nano",
@@ -4162,7 +3952,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359043-NzgnNynAQCeV7wZeyMS8",
           "finishReason": "stop",
           "elapsedMs": 890,
           "model": "mistralai/mistral-5-nano",
@@ -4175,7 +3964,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359044-8mGDLAu80PipI8Jx8fj2",
           "finishReason": "stop",
           "elapsedMs": 623,
           "model": "mistralai/mistral-5-nano",
@@ -4188,7 +3976,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359044-nvZM4jdJ7VsVrgSPKpPC",
           "finishReason": "stop",
           "elapsedMs": 2060,
           "model": "mistralai/mistral-5-nano",
@@ -4201,7 +3988,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359046-xm9PutnnDP87kayjBiha",
           "finishReason": "stop",
           "elapsedMs": 3294,
           "model": "mistralai/mistral-5-nano",
@@ -4240,7 +4026,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359044-C106002jw6zQD6NRPMZF",
           "finishReason": "stop",
           "elapsedMs": 909,
           "model": "mistralai/mistral-5-nano",
@@ -4253,7 +4038,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359044-8dEeMhSa9OmJW49IOhwG",
           "finishReason": "stop",
           "elapsedMs": 914,
           "model": "mistralai/mistral-5-nano",
@@ -4266,7 +4050,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359045-OrXlyaMxsvyHtXLP7iWd",
           "finishReason": "stop",
           "elapsedMs": 692,
           "model": "mistralai/mistral-5-nano",
@@ -4305,7 +4088,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359046-I4Lt60ec8FJsAHp2wFhI",
           "finishReason": "stop",
           "elapsedMs": 590,
           "model": "mistralai/mistral-5-nano",
@@ -4318,7 +4100,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359047-bUegPxgOqX7D5KZSz22y",
           "finishReason": "stop",
           "elapsedMs": 580,
           "model": "mistralai/mistral-5-nano",
@@ -4331,7 +4112,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359047-EXyvgdeqzxur8enX6CCA",
           "finishReason": "stop",
           "elapsedMs": 846,
           "model": "mistralai/mistral-5-nano",
@@ -4344,7 +4124,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359048-siMLZg2bDmzh8gZCQ5At",
           "finishReason": "stop",
           "elapsedMs": 1277,
           "model": "mistralai/mistral-5-nano",
@@ -4383,7 +4162,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359048-tifFovrwZo8qhyeV6fEW",
           "finishReason": "stop",
           "elapsedMs": 897,
           "model": "mistralai/mistral-5-nano",
@@ -4396,7 +4174,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359049-lkVs01LOEKcMB3fhtBsa",
           "finishReason": "stop",
           "elapsedMs": 955,
           "model": "mistralai/mistral-5-nano",
@@ -4409,7 +4186,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359050-yo35LYRzWSg5NNV7SJID",
           "finishReason": "stop",
           "elapsedMs": 1349,
           "model": "mistralai/mistral-5-nano",
@@ -4422,7 +4198,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359051-8YqPY6swtzkq29PAcjCB",
           "finishReason": "stop",
           "elapsedMs": 1495,
           "model": "mistralai/mistral-5-nano",
@@ -4461,7 +4236,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359050-txsJOb3kpInjTvkdDSMR",
           "finishReason": "stop",
           "elapsedMs": 820,
           "model": "mistralai/mistral-5-nano",
@@ -4474,7 +4248,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359050-xzAKZ2OSOpZddTG9mFKq",
           "finishReason": "stop",
           "elapsedMs": 582,
           "model": "mistralai/mistral-5-nano",
@@ -4487,7 +4260,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359051-4dMYXSKMUEsjgY6f8PSk",
           "finishReason": "tool_calls",
           "elapsedMs": 586,
           "model": "mistralai/mistral-5-nano",
@@ -4500,7 +4272,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359052-X3hlqdubZxm5PzrsTchK",
           "finishReason": "stop",
           "elapsedMs": 1422,
           "model": "mistralai/mistral-5-nano",
@@ -4539,7 +4310,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359050-RTRs9pHNP5H29YUL51OH",
           "finishReason": "stop",
           "elapsedMs": 1402,
           "model": "mistralai/mistral-5-nano",
@@ -4552,7 +4322,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359051-L6v30dKTqELW4ndIVAL5",
           "finishReason": "stop",
           "elapsedMs": 711,
           "model": "mistralai/mistral-5-nano",
@@ -4591,7 +4360,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359052-2tKGiFdx06O5BOR3jddr",
           "finishReason": "stop",
           "elapsedMs": 2369,
           "model": "tencent/hy4.1-flash",
@@ -4604,7 +4372,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359054-NVhQY3IJTrYPpL4tif5c",
           "finishReason": "stop",
           "elapsedMs": 2177,
           "model": "tencent/hy4.1-flash",
@@ -4617,7 +4384,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359057-5ywCKJcBG5hTbpu114VU",
           "finishReason": "stop",
           "elapsedMs": 4122,
           "model": "tencent/hy4.1-flash",
@@ -4630,7 +4396,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359061-eRw4lsN3AMgVpt9sNix9",
           "finishReason": "stop",
           "elapsedMs": 5252,
           "model": "tencent/hy4.1-flash",
@@ -4669,7 +4434,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359053-0mCiTwkdiJyq4t0pXEsi",
           "finishReason": "stop",
           "elapsedMs": 1787,
           "model": "tencent/hy4.1-flash",
@@ -4682,7 +4446,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359055-xGlwh5bjWcBR0BeBVrAE",
           "finishReason": "stop",
           "elapsedMs": 1773,
           "model": "tencent/hy4.1-flash",
@@ -4695,7 +4458,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359056-BMiyWQwrPTkrp2qSKUK1",
           "finishReason": "stop",
           "elapsedMs": 1880,
           "model": "tencent/hy4.1-flash",
@@ -4708,7 +4470,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359058-edtscfyhry2Jnt63TJmv",
           "finishReason": "stop",
           "elapsedMs": 4539,
           "model": "tencent/hy4.1-flash",
@@ -4747,7 +4508,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359053-b3jVQYcp36SgkN3dtES4",
           "finishReason": "stop",
           "elapsedMs": 1836,
           "model": "tencent/hy4.1-flash",
@@ -4760,7 +4520,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359055-gwVVVt2aDNJcQETQrPLe",
           "finishReason": "stop",
           "elapsedMs": 35696,
           "model": "tencent/hy4.1-flash",
@@ -4773,7 +4532,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359091-XYhBUF9dKJMHjZRPuUvQ",
           "finishReason": "stop",
           "elapsedMs": 3457,
           "model": "tencent/hy4.1-flash",
@@ -4786,7 +4544,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359094-91LERLEcwR5VLZ7g30gh",
           "finishReason": "stop",
           "elapsedMs": 2795,
           "model": "tencent/hy4.1-flash",
@@ -4825,7 +4582,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359063-PIPryJEudby3RMhMm4xv",
           "finishReason": "stop",
           "elapsedMs": 2778,
           "model": "tencent/hy4.1-flash",
@@ -4838,7 +4594,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359066-aLlgPYfQsDOGBJtbtxHk",
           "finishReason": "stop",
           "elapsedMs": 3244,
           "model": "tencent/hy4.1-flash",
@@ -4851,7 +4606,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359069-77QgvR7UxKRfZHImG1j3",
           "finishReason": "stop",
           "elapsedMs": 1899,
           "model": "tencent/hy4.1-flash",
@@ -4864,7 +4618,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359071-ZdDVU2i7M8tC2efvLYag",
           "finishReason": "stop",
           "elapsedMs": 2714,
           "model": "tencent/hy4.1-flash",
@@ -4903,7 +4656,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359066-XX45uZ9FH6PavYM3Uzh5",
           "finishReason": "stop",
           "elapsedMs": 2701,
           "model": "tencent/hy4.1-flash",
@@ -4916,7 +4668,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359069-I7P1B1HlZNJP1kWuNMIT",
           "finishReason": "stop",
           "elapsedMs": 4976,
           "model": "tencent/hy4.1-flash",
@@ -4929,7 +4680,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359074-OUJedE7rIFtgIv9vGKqj",
           "finishReason": "stop",
           "elapsedMs": 2046,
           "model": "tencent/hy4.1-flash",
@@ -4942,7 +4692,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359076-lOTjmms3eNgLdMyIuFgw",
           "finishReason": "stop",
           "elapsedMs": 3828,
           "model": "tencent/hy4.1-flash",
@@ -4981,7 +4730,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359074-x72dJW2fjftwWYrSBitf",
           "finishReason": "stop",
           "elapsedMs": 2063,
           "model": "tencent/hy4.1-flash",
@@ -4994,7 +4742,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359076-w8EIe295OZdrR1G9SyL0",
           "finishReason": "stop",
           "elapsedMs": 2172,
           "model": "tencent/hy4.1-flash",
@@ -5007,7 +4754,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359078-HGZqTleIPvuime3wSLHt",
           "finishReason": "stop",
           "elapsedMs": 1624,
           "model": "tencent/hy4.1-flash",
@@ -5020,7 +4766,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359079-vXwkwvhxpbte3j3PkDV5",
           "finishReason": "stop",
           "elapsedMs": 3340,
           "model": "tencent/hy4.1-flash",
@@ -5059,7 +4804,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359080-0KPqvYlkyYmhtLSHCaJ5",
           "finishReason": "stop",
           "elapsedMs": 2274,
           "model": "tencent/hy4.1-flash",
@@ -5072,7 +4816,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359082-6QFGZv9025SZRF1Gsc0D",
           "finishReason": "stop",
           "elapsedMs": 2838,
           "model": "tencent/hy4.1-flash",
@@ -5085,7 +4828,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359085-cfhLN6fqndIhEHQ1M4cy",
           "finishReason": "stop",
           "elapsedMs": 1715,
           "model": "tencent/hy4.1-flash",
@@ -5098,7 +4840,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359087-XYkECgfPXqRCaPb2mOOR",
           "finishReason": "stop",
           "elapsedMs": 4012,
           "model": "tencent/hy4.1-flash",
@@ -5137,7 +4878,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359083-1pnnW7bzXWir7ZLnxqRi",
           "finishReason": "stop",
           "elapsedMs": 1963,
           "model": "tencent/hy4.1-flash",
@@ -5150,7 +4890,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359085-Dwn7Rk8nNyuquRipTrmC",
           "finishReason": "stop",
           "elapsedMs": 1655,
           "model": "tencent/hy4.1-flash",
@@ -5163,7 +4902,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359086-g3hKT0Qo8oxLweEnDsoI",
           "finishReason": "stop",
           "elapsedMs": 3312,
           "model": "tencent/hy4.1-flash",
@@ -5176,7 +4914,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359090-uu8qmoTveVx6abClJc2s",
           "finishReason": "stop",
           "elapsedMs": 3448,
           "model": "tencent/hy4.1-flash",
@@ -5215,7 +4952,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359091-UboWL39mEvJYwuK1DWdz",
           "finishReason": "stop",
           "elapsedMs": 2274,
           "model": "tencent/hy4.1-flash",
@@ -5228,7 +4964,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359093-oCJuF3ccYHy3UcAVYgTB",
           "finishReason": "stop",
           "elapsedMs": 1996,
           "model": "tencent/hy4.1-flash",
@@ -5241,7 +4976,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359095-8KqClvSi8dSmHQJQ2eqh",
           "finishReason": "stop",
           "elapsedMs": 11181,
           "model": "tencent/hy4.1-flash",
@@ -5254,7 +4988,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359106-axqM1Osa1exds9lLKdIx",
           "finishReason": "stop",
           "elapsedMs": 5368,
           "model": "tencent/hy4.1-flash",
@@ -5293,7 +5026,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359093-Uox4xQ5f0wKlLMDgd5yG",
           "finishReason": "stop",
           "elapsedMs": 2185,
           "model": "tencent/hy4.1-flash",
@@ -5306,7 +5038,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359096-tXbimqqwkmQd9LNlrSaN",
           "finishReason": "stop",
           "elapsedMs": 1891,
           "model": "tencent/hy4.1-flash",
@@ -5319,7 +5050,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359097-gnkstcg2vJAUbN16DZC9",
           "finishReason": "stop",
           "elapsedMs": 1268,
           "model": "tencent/hy4.1-flash",
@@ -5332,7 +5062,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359099-6A2DxPYf0YOcybzwAV38",
           "finishReason": "stop",
           "elapsedMs": 3110,
           "model": "tencent/hy4.1-flash",
@@ -5371,7 +5100,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359097-O5OXhZeZPkHbaJKNrHxU",
           "finishReason": "stop",
           "elapsedMs": 4744,
           "model": "tencent/hy4.1-flash",
@@ -5384,7 +5112,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359102-6dbISRk72VamzOJC1QWT",
           "finishReason": "stop",
           "elapsedMs": 2221,
           "model": "tencent/hy4.1-flash",
@@ -5397,7 +5124,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359104-lKJcwhBJPY3qc24P4LMz",
           "finishReason": "stop",
           "elapsedMs": 3030,
           "model": "tencent/hy4.1-flash",
@@ -5436,7 +5162,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359102-sI4rNxZ0bgmofeQVnrtt",
           "finishReason": "stop",
           "elapsedMs": 1640,
           "model": "tencent/hy4.1-flash",
@@ -5449,7 +5174,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359103-xlirO8b0iinDYAPf6NuP",
           "finishReason": "stop",
           "elapsedMs": 1761,
           "model": "tencent/hy4.1-flash",
@@ -5462,7 +5186,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359105-ShBs6tFEHn7cunSfdMLs",
           "finishReason": "stop",
           "elapsedMs": 11334,
           "model": "tencent/hy4.1-flash",
@@ -5475,7 +5198,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359117-1OSfwvSN0LKwklReecCW",
           "finishReason": "stop",
           "elapsedMs": 5183,
           "model": "tencent/hy4.1-flash",
@@ -5514,7 +5236,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359107-uVThZwNWmHFzLHdZl8Nv",
           "finishReason": "stop",
           "elapsedMs": 2084,
           "model": "tencent/hy4.1-flash",
@@ -5527,7 +5248,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359109-BkjEEHPrgMCLLk64PnS9",
           "finishReason": "stop",
           "elapsedMs": 6930,
           "model": "tencent/hy4.1-flash",
@@ -5540,7 +5260,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359116-1nvyuuhNmOfPOe6XR2oQ",
           "finishReason": "stop",
           "elapsedMs": 2305,
           "model": "tencent/hy4.1-flash",
@@ -5553,7 +5272,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359119-mN4xXpMAApX2VYzNoCUd",
           "finishReason": "stop",
           "elapsedMs": 5918,
           "model": "tencent/hy4.1-flash",
@@ -5592,7 +5310,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359112-7pNNPYSbS8khATQ6zLg7",
           "finishReason": "stop",
           "elapsedMs": 2354,
           "model": "tencent/hy4.1-flash",
@@ -5605,7 +5322,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359114-SktcY4zhSbeL5TAX1Kyh",
           "finishReason": "stop",
           "elapsedMs": 2338,
           "model": "tencent/hy4.1-flash",
@@ -5618,7 +5334,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359116-zCGLPnVacQEzl2Egjylt",
           "finishReason": "stop",
           "elapsedMs": 2062,
           "model": "tencent/hy4.1-flash",
@@ -5631,7 +5346,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359118-Ul1Ol3WoUVcX4lLxJve0",
           "finishReason": "stop",
           "elapsedMs": 1672,
           "model": "tencent/hy4.1-flash",
@@ -5670,7 +5384,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359120-k2cZ6xsZ8pVPycNWZTY1",
           "finishReason": "stop",
           "elapsedMs": 2255,
           "model": "tencent/hy4.1-flash",
@@ -5683,7 +5396,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359122-Qz5LQV3BA2WYdltYw3q0",
           "finishReason": "stop",
           "elapsedMs": 4109,
           "model": "tencent/hy4.1-flash",
@@ -5696,7 +5408,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359126-lVDtLMdVCvu2mCppYkDz",
           "finishReason": "stop",
           "elapsedMs": 23990,
           "model": "tencent/hy4.1-flash",
@@ -5709,7 +5420,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359151-lo67slQbhaWuvkdHEeMi",
           "finishReason": "stop",
           "elapsedMs": 29020,
           "model": "tencent/hy4.1-flash",
@@ -5748,7 +5458,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359122-cenddAXtlPgvd7pVneuO",
           "finishReason": "length",
           "elapsedMs": 103507,
           "model": "tencent/hy4.1-flash",
@@ -5762,7 +5471,6 @@
         {
           "turn": 1,
           "continuation": true,
-          "id": "gen-1798359225-q9Fb997QimFORLymol2y",
           "finishReason": "stop",
           "elapsedMs": 6132,
           "model": "tencent/hy4.1-flash",
@@ -5775,7 +5483,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359232-z3KWvL2eeIjNF5kZvEJa",
           "finishReason": "stop",
           "elapsedMs": 3717,
           "model": "tencent/hy4.1-flash",
@@ -5788,7 +5495,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359235-nNNHcLHSNQyLINFRYoAe",
           "finishReason": "stop",
           "elapsedMs": 2966,
           "model": "tencent/hy4.1-flash",
@@ -5801,7 +5507,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359238-TB6qFlsaumS2wF43eeRK",
           "finishReason": "stop",
           "elapsedMs": 2715,
           "model": "tencent/hy4.1-flash",
@@ -5840,7 +5545,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359125-YjrUs9BfwwvZljSKvkp9",
           "finishReason": "stop",
           "elapsedMs": 1863,
           "model": "tencent/hy4.1-flash",
@@ -5853,7 +5557,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359127-fGmIFUOFuIDXSE14dAL8",
           "finishReason": "stop",
           "elapsedMs": 2980,
           "model": "tencent/hy4.1-flash",
@@ -5866,7 +5569,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359129-3d3fG4KJZe78T8mMzXmQ",
           "finishReason": "stop",
           "elapsedMs": 3154,
           "model": "tencent/hy4.1-flash",
@@ -5879,7 +5581,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359133-cbprI3oToPG8vjqRIdrN",
           "finishReason": "stop",
           "elapsedMs": 3916,
           "model": "tencent/hy4.1-flash",
@@ -5918,7 +5619,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359137-dUMVtRovcz5SxzOJKMW9",
           "finishReason": "stop",
           "elapsedMs": 2085,
           "model": "tencent/hy4.1-flash",
@@ -5931,7 +5631,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359139-Rrc3TdNMm8CqzO0gGe1H",
           "finishReason": "stop",
           "elapsedMs": 2306,
           "model": "tencent/hy4.1-flash",
@@ -5944,7 +5643,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359141-lXZ2vhvrtizLpdoedm8q",
           "finishReason": "stop",
           "elapsedMs": 1508,
           "model": "tencent/hy4.1-flash",
@@ -5957,7 +5655,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359143-tF7JftmwlHJ1WwRQs3Dk",
           "finishReason": "stop",
           "elapsedMs": 5011,
           "model": "tencent/hy4.1-flash",
@@ -5996,7 +5693,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359148-tSiz6evkrQc3MxjZx1P9",
           "finishReason": "stop",
           "elapsedMs": 1581,
           "model": "tencent/hy4.1-flash",
@@ -6009,7 +5705,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359149-7XDbmsifJZtPhF9Vg7Vu",
           "finishReason": "stop",
           "elapsedMs": 1516,
           "model": "tencent/hy4.1-flash",
@@ -6022,7 +5717,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359151-pQphdEgXMgRG1m1J3l0T",
           "finishReason": "stop",
           "elapsedMs": 2567,
           "model": "tencent/hy4.1-flash",
@@ -6035,7 +5729,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359153-Qd2ua14yDPdk3HkomFQn",
           "finishReason": "stop",
           "elapsedMs": 2982,
           "model": "tencent/hy4.1-flash",
@@ -6074,7 +5767,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359157-5NLultIXGdTzQ4Sq1Nn3",
           "finishReason": "stop",
           "elapsedMs": 2322,
           "model": "tencent/hy4.1-flash",
@@ -6087,7 +5779,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359159-YuwTF4bSCS4Q5pDCeae1",
           "finishReason": "stop",
           "elapsedMs": 1800,
           "model": "tencent/hy4.1-flash",
@@ -6100,7 +5791,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359161-H5OSRvfcMG314EvBcygi",
           "finishReason": "stop",
           "elapsedMs": 2456,
           "model": "tencent/hy4.1-flash",
@@ -6139,7 +5829,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359163-jhE7u1ajSEwhogLJ2rVQ",
           "finishReason": "stop",
           "elapsedMs": 2036,
           "model": "tencent/hy4.1-flash",
@@ -6152,7 +5841,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359165-EvuD1uC5iDixJfczRYjc",
           "finishReason": "stop",
           "elapsedMs": 1718,
           "model": "tencent/hy4.1-flash",
@@ -6165,7 +5853,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359167-8YbEKh4oXhyAv2N2Pw8V",
           "finishReason": "stop",
           "elapsedMs": 2177,
           "model": "tencent/hy4.1-flash",
@@ -6178,7 +5865,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359169-Q05v2NTciZBTPG4dLh9k",
           "finishReason": "stop",
           "elapsedMs": 1674,
           "model": "tencent/hy4.1-flash",
@@ -6217,7 +5903,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359171-p5J38z3H2xwZ6C5oCJX6",
           "finishReason": "stop",
           "elapsedMs": 2734,
           "model": "tencent/hy4.1-flash",
@@ -6230,7 +5915,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359174-Lp4Qkk6qekCeB1CH3HMv",
           "finishReason": "stop",
           "elapsedMs": 3621,
           "model": "tencent/hy4.1-flash",
@@ -6243,7 +5927,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359177-CeOIoQiUoQWK4a9WFvOA",
           "finishReason": "stop",
           "elapsedMs": 6151,
           "model": "tencent/hy4.1-flash",
@@ -6256,7 +5939,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359183-cpv2gArHAduJjCW2i84C",
           "finishReason": "stop",
           "elapsedMs": 2297,
           "model": "tencent/hy4.1-flash",
@@ -6295,7 +5977,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359180-uZL9HxRbDhtSZI5jL9cK",
           "finishReason": "stop",
           "elapsedMs": 2443,
           "model": "tencent/hy4.1-flash",
@@ -6308,7 +5989,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359182-qyYlMGYj6a6V6Mo7gzmy",
           "finishReason": "stop",
           "elapsedMs": 1618,
           "model": "tencent/hy4.1-flash",
@@ -6321,7 +6001,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359184-UzwN2fAsfFLAbQPvd4CX",
           "finishReason": "stop",
           "elapsedMs": 3869,
           "model": "tencent/hy4.1-flash",
@@ -6334,7 +6013,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359188-SYMXyMO2zD4DvMtULgBp",
           "finishReason": "stop",
           "elapsedMs": 6309,
           "model": "tencent/hy4.1-flash",
@@ -6373,7 +6051,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359186-hrbAZyduBiNzfM6KuGls",
           "finishReason": "stop",
           "elapsedMs": 1983,
           "model": "tencent/hy4.1-flash",
@@ -6386,7 +6063,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359188-uKsnp7ZcHnM86stogK8K",
           "finishReason": "stop",
           "elapsedMs": 9659,
           "model": "tencent/hy4.1-flash",
@@ -6399,7 +6075,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359198-2HnMciWtBLBepBne2co5",
           "finishReason": "stop",
           "elapsedMs": 3747,
           "model": "tencent/hy4.1-flash",
@@ -6412,7 +6087,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359201-3l7qDXaVvVhti2WJCot8",
           "finishReason": "stop",
           "elapsedMs": 4825,
           "model": "tencent/hy4.1-flash",
@@ -6451,7 +6125,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359194-GIDLQHqIAW4qRhmgQ0ZD",
           "finishReason": "stop",
           "elapsedMs": 2175,
           "model": "tencent/hy4.1-flash",
@@ -6464,7 +6137,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359196-BUUyJe15rht8fYGwm1Zi",
           "finishReason": "stop",
           "elapsedMs": 2113,
           "model": "tencent/hy4.1-flash",
@@ -6477,7 +6149,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359198-tEZPmMZQEVRCk2uT2lzW",
           "finishReason": "stop",
           "elapsedMs": 7039,
           "model": "tencent/hy4.1-flash",
@@ -6490,7 +6161,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359205-HFwADwjTRQHSh4S98J3u",
           "finishReason": "stop",
           "elapsedMs": 4680,
           "model": "tencent/hy4.1-flash",
@@ -6529,7 +6199,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359206-HiVri7xBdz6U3N66QimG",
           "finishReason": "stop",
           "elapsedMs": 2064,
           "model": "tencent/hy4.1-flash",
@@ -6542,7 +6211,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359208-hOYUAMXNTiw0BtYUFkg7",
           "finishReason": "stop",
           "elapsedMs": 2226,
           "model": "tencent/hy4.1-flash",
@@ -6555,7 +6223,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359210-nKUfIlMMGtiSNUtyAQJw",
           "finishReason": "stop",
           "elapsedMs": 8295,
           "model": "tencent/hy4.1-flash",
@@ -6568,7 +6235,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359219-C1X0ZoHtmUWh6n72RoPD",
           "finishReason": "stop",
           "elapsedMs": 2965,
           "model": "tencent/hy4.1-flash",
@@ -6607,7 +6273,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359210-cX23hrCakK4FmCEyQXk6",
           "finishReason": "stop",
           "elapsedMs": 2270,
           "model": "tencent/hy4.1-flash",
@@ -6620,7 +6285,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359212-gcM31vAK6wgnwSA4oqBC",
           "finishReason": "stop",
           "elapsedMs": 3237,
           "model": "tencent/hy4.1-flash",
@@ -6633,7 +6297,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359216-N3wnm6bVl2WigUg0e2Ej",
           "finishReason": "stop",
           "elapsedMs": 2883,
           "model": "tencent/hy4.1-flash",
@@ -6646,7 +6309,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359219-vRTzYe4BkNH1YCnya2y2",
           "finishReason": "stop",
           "elapsedMs": 7181,
           "model": "tencent/hy4.1-flash",
@@ -6685,7 +6347,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359222-WkqZjwFhq6sKtUglm7F7",
           "finishReason": "stop",
           "elapsedMs": 3158,
           "model": "tencent/hy4.1-flash",
@@ -6698,7 +6359,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359225-EYDRVuVbRYPomDtkmRA9",
           "finishReason": "stop",
           "elapsedMs": 2150,
           "model": "tencent/hy4.1-flash",
@@ -6711,7 +6371,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359227-nNJasYWFJcl7jnyfiODW",
           "finishReason": "stop",
           "elapsedMs": 3450,
           "model": "tencent/hy4.1-flash",
@@ -6750,7 +6409,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359226-GOFG9YSwcqEKXANjszxx",
           "finishReason": "stop",
           "elapsedMs": 2046,
           "model": "tencent/hy4.1-flash",
@@ -6763,7 +6421,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359228-INdmM5Jeb3esMgWJfZKv",
           "finishReason": "stop",
           "elapsedMs": 2157,
           "model": "tencent/hy4.1-flash",
@@ -6776,7 +6433,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359230-gfpEvXi9ffXx5UEsRf27",
           "finishReason": "stop",
           "elapsedMs": 4419,
           "model": "tencent/hy4.1-flash",
@@ -6789,7 +6445,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359235-KORJcs9ZppSmVCBAvwan",
           "finishReason": "stop",
           "elapsedMs": 4402,
           "model": "tencent/hy4.1-flash",
@@ -6828,7 +6483,6 @@
       "calls": [
         {
           "turn": 1,
-          "id": "gen-1798359231-fWkFJCvI7dfgN8v0s1lt",
           "finishReason": "stop",
           "elapsedMs": 1785,
           "model": "tencent/hy4.1-flash",
@@ -6841,7 +6495,6 @@
         },
         {
           "turn": 2,
-          "id": "gen-1798359233-ngV7TNgNwzPw9yWyrx47",
           "finishReason": "stop",
           "elapsedMs": 1981,
           "model": "tencent/hy4.1-flash",
@@ -6854,7 +6507,6 @@
         },
         {
           "turn": 3,
-          "id": "gen-1798359235-Da0RKpkwWEIpFX6a0wa8",
           "finishReason": "stop",
           "elapsedMs": 1786,
           "model": "tencent/hy4.1-flash",
@@ -6867,7 +6519,6 @@
         },
         {
           "turn": 4,
-          "id": "gen-1798359236-DDWo0Pl2EEfe70OKCxL3",
           "finishReason": "stop",
           "elapsedMs": 1648,
           "model": "tencent/hy4.1-flash",

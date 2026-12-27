@@ -66,23 +66,23 @@
       "elapsedMs": 1031972
     }
   ],
-  "finding": "First prospective evaluation of shipped src/junior-protocol.mjs vs $0-LLM post-hoc clause-to-diff finish traceability across 10 12-file brownfield ESM workspaces: shipped upfront junior-protocol ceremony dropped pass rate from 29/30 (96.7%) to 27/30 (90.0%) while inflating USD cost by +58.7% ($0.0436 -> $0.0692) and latency by +35.7% (45.29s -> 61.44s) across 55 modulator_artifact calls (1.33 ceremony-only turns/episode) and still let an omitted secondary clause pass done-certification.json via self-reported booleans. $0-LLM parnas-posthoc-clause-diff-gate matched stock cost ($0.0442 vs $0.0436, -36.1% below shipped junior-protocol) and latency (45.89s vs 45.29s, -25.3% faster than shipped junior-protocol), intercepted 15/15 untested net-new specification clauses at finish, and lifted mistral-5-nano to 10/10 (+1/-0 vs stock, +2/-0 vs shipped junior-protocol), while hitting baseline ceiling (10/10 stock) on deepseek-v4.1-flash (9/10) and hy4.1-flash (8/10, 0 gate triggers on both misses).",
-  "next": "Hold parnas-posthoc-clause-diff-gate on mistral-5-nano (retire on deepseek-v4.1-flash and hy4.1-flash where stock already reached 10/10 ceiling at maxReadsPerTurn=6), and re-audit default activation thresholds of upfront modulator_artifact ceremony in src/junior-protocol.mjs given its +58.7% cost tax and -2 net regression vs stock.",
+  "finding": "Stock passed 29/30 builds. The enabled junior protocol and the post-hoc clause gate each passed 27/30, costing $0.0692 and $0.0442 respectively versus $0.0436 for stock. All specs were below the default activation threshold. The gate flagged C5 and C6 in 15/30 episodes. Each arm had one blind failure after both public checks passed.",
+  "next": "Hold for Mistral pending replication on larger tasks. Retire for DeepSeek and HY4.1 against their 10/10 stock baselines. Evaluate default activation separately.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "parnas-posthoc-clause-diff-gate vs stock-no-junior-protocol: 10/10 -> 9/10 (+0/-1, status=harmful vs 10/10 ceiling; intercepted 7/10 untested C5/C6 finish attempts and saved -25.2% USD vs shipped-upfront-junior-protocol $0.0117 -> $0.0088).",
-      "next": "Do not enable post-hoc clause gate on deepseek-v4.1-flash-1214, which already satisfies all 6 clauses in src/ at 10/10 without ceremony."
+      "finding": "The post-hoc gate passed 9/10 versus 10/10 for stock (+0/-1). It flagged C5 and C6 in seven episodes.",
+      "next": "Retire for this comparison given the loss against stock."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "parnas-posthoc-clause-diff-gate vs stock-no-junior-protocol: 9/10 -> 10/10 (+1/-0 vs stock, +2/-0 vs shipped-upfront-junior-protocol 8/10 at -22.4% lower spend $0.0145 -> $0.0112; intercepted 8/10 untested C5/C6 finish attempts; status=inconclusive under minNetGains=2).",
+      "finding": "The post-hoc gate passed 10/10 versus 9/10 for stock (+1/-0) and 8/10 for the enabled junior protocol (+2/-0). It flagged C5 and C6 in eight episodes. The net gain against stock was below the threshold of two.",
       "next": "Hold on mistral-5-nano pending replication on larger 25+ file repositories where maxReadsPerTurn=6 cannot read the full workspace in 2 turns."
     },
     "tencent/hy4.1-flash": {
       "decision": "retire",
-      "finding": "parnas-posthoc-clause-diff-gate vs stock-no-junior-protocol: 10/10 -> 8/10 (+0/-2 sampling variance before finish — 0 finish-gate refusals fired on either failure; saved -43.6% USD vs shipped-upfront-junior-protocol $0.0430 -> $0.0243).",
-      "next": "Do not enable post-hoc clause gate on tencent/hy4.1-flash, and disable upfront junior-protocol ceremony which increased HY4.1 spend by +69.2% ($0.0254 -> $0.0430) for 10/10 -> 9/10."
+      "finding": "The post-hoc gate passed 8/10 versus 10/10 for stock (+0/-2). Neither failed episode recorded a finish or a gate refusal.",
+      "next": "Retire for this comparison given the two losses against stock."
     }
   }
 }

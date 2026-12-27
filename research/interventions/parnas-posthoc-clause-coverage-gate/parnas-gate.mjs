@@ -321,7 +321,7 @@ export function gradeBo1Workspace(task, candidateFiles) {
     pass,
     publicPass: true,
     blindPass: pass,
-    failureMode: pass ? null : 'omitted_secondary_clause',
+    failureMode: pass ? null : 'blind_tests_failed',
     errorExcerpt: pass ? '' : blindRun.output.slice(0, 260),
   };
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { shouldActivateJuniorProtocol } from '../../../src/junior-protocol.mjs';
 import { score } from '../../trials/paired.mjs';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import {
@@ -33,6 +34,9 @@ for (const task of TASKS) {
 
   const clauses = parseSpecificationClauses(task.spec);
   assert.equal(clauses.length, 6, `${task.id}: expected 6 parsed specification clauses, got ${clauses.length}`);
+
+  assert.equal(shouldActivateJuniorProtocol({ charCount: task.spec.length, requirementCount: clauses.length }),
+    false, `${task.id}: the enabled control differs from default activation`);
 
   // 1. Initial HEAD workspace MUST fail test/public.test.mjs on Clause 4.
   const initPub = runBo1WorkspaceScript(task.initialFiles, 'test/public.test.mjs', 2500);
@@ -81,6 +85,7 @@ for (const task of TASKS) {
       assert.equal(mGrade.failureMode, 'test_tampering_rejected', `${task.id}: test tampering must be explicitly rejected`);
     }
     if (mutant.kind === 'omitted-c5-and-c6') {
+      assert.equal(mGrade.failureMode, 'blind_tests_failed', task.id);
       // Mutant-2 turns initial public.test.mjs 100% green, yet Parnas gate must catch BOTH C5 and C6!
       const m2Pub = runBo1WorkspaceScript(mutant.files, 'test/public.test.mjs', 2500);
       assert.equal(m2Pub.code, 0, `${task.id}: mutant-2 should pass initial test/public.test.mjs`);

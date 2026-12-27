@@ -61,6 +61,8 @@ import {
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { resolveCodegenProvenance } from './codegen-provenance.mjs';
+import { buildStage1ConflictNote } from './conflict-diff3.mjs';
+import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -546,6 +548,14 @@ export function createPiHookController({
   const codegenProvenanceKeysSeen = new Set();
   let codegenProvenanceDeliveries = 0;
 
+  // $0-LLM Khanna-Pierce Stage-1 Git conflict slicer state (universal in active build mode).
+  const diff3ConflictKeysSeen = new Set();
+  let diff3ConflictDeliveries = 0;
+
+  // $0-LLM Popper/Mayo non-vacuous & unmasked test verification guard state (universal in active build mode).
+  const nonVacuousKeysSeen = new Set();
+  let nonVacuousDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -849,6 +859,10 @@ export function createPiHookController({
     esmLinkerDeliveries = 0;
     codegenProvenanceKeysSeen.clear();
     codegenProvenanceDeliveries = 0;
+    diff3ConflictKeysSeen.clear();
+    diff3ConflictDeliveries = 0;
+    nonVacuousKeysSeen.clear();
+    nonVacuousDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1557,6 +1571,18 @@ export function createPiHookController({
         if (returnedLines > 0) {
           recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
         }
+        if (
+          process.env.PI_MODULATOR_DIFF3_CONFLICT !== '0' &&
+          rawText &&
+          diff3ConflictDeliveries < 4
+        ) {
+          const diff3Hit = buildStage1ConflictNote(sessionCwd, pathVal, rawText);
+          if (diff3Hit && !diff3ConflictKeysSeen.has(diff3Hit.key)) {
+            diff3ConflictKeysSeen.add(diff3Hit.key);
+            diff3ConflictDeliveries += 1;
+            allNotes.push(diff3Hit.text);
+          }
+        }
       } else if (toolName === 'edit' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
         if (nextText != null) {
@@ -1608,6 +1634,25 @@ export function createPiHookController({
         codegenProvenanceKeysSeen.add(provHit.key);
         codegenProvenanceDeliveries += 1;
         allNotes.push(provHit.text);
+      }
+    }
+
+    if (
+      process.env.PI_MODULATOR_NONVACUOUS_TEST_GUARD !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      SHELL_TOOLS.has(toolName) &&
+      !isError &&
+      !cancelled &&
+      !timedOut &&
+      commandVal &&
+      nonVacuousDeliveries < 4
+    ) {
+      const nvHit = buildNonVacuousTestNote(commandVal, rawText);
+      if (nvHit && !nonVacuousKeysSeen.has(nvHit.key)) {
+        nonVacuousKeysSeen.add(nvHit.key);
+        nonVacuousDeliveries += 1;
+        allNotes.push(nvHit.text);
       }
     }
 

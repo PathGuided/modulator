@@ -1,0 +1,68 @@
+{
+  "planHash": "5dbe8ff6c3be824927115892e7c9032f463f7da8eca7272e847aa31e2eeccbe8",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFFFFPPPFPFPPPPFFPFFPPPPFPFFPFFFFFPFFPFFFPFPFFFFFFPFPFFPPFFPFFFFPFFPPFPFFFFPPPPFPFFFFPPFFFFFPFPFFFFPFFFFFFFPFFPFFFFPFPFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "pin",
+      "marks": "PFFFFPPPFPFPPPPFFPFFPPPPFPFFPFFFFFPFFPFFFPFPFFFFFFPFPFFPPFFPFFFFPFFPPPPPFFFPPPPFPPFFFPPFFFFFPPPFPFPPFPFFFFFPFFPFFFFPFPFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "nearby",
+      "marks": "PFFFFPPPFPPPPPPPPPFFPPPPPPFFPPFFFFPFFPPPPPFPFFFPFFPFPFFPFPFPFFPPPFPPPPPPFPPPPPPPPPFPPPPPFPFPPPPFPPPPFPPFFPFPPFPPPPPPFPFPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "rescue",
+      "marks": "PFFFFPPPFPFPPPPPPPFFPPPPPPFFPFFFFFPFFPPFPPFPFFFFFFPFPFFPPFFPFFPPPFPPPPPPFPPPPPPPPPFFPPPFFPFPPPPFPPPPFPFFFPFPPFPPFPPPFPFPFP",
+      "usd": 0
+    }
+  ],
+  "stats": {
+    "modulator": {
+      "files": 1552,
+      "calls": 1523,
+      "producers": 99,
+      "sample": 60,
+      "digest": "9ba4133f4db86353f49173bc431f4fae49177110618a198bfb1cbf13fbd9cac8",
+      "included": 44,
+      "baseVisits": 4380,
+      "extraVisits": 1168,
+      "maxExtra": 73
+    },
+    "vitest": {
+      "files": 650,
+      "calls": 1425,
+      "producers": 214,
+      "sample": 60,
+      "digest": "c3dbc5573dd3885072124613beb5a1c84379a3c7b4baf5fa8117f7d034698e74",
+      "included": 30,
+      "baseVisits": 4800,
+      "extraVisits": 2030,
+      "maxExtra": 68
+    },
+    "prettier": {
+      "files": 718,
+      "calls": 10,
+      "producers": 2,
+      "sample": 2,
+      "digest": "2a98313910973a9f45d4798dae00576ca1d4e7e15aaa61e4328108aa76d38c2f",
+      "included": 0,
+      "baseVisits": 116,
+      "extraVisits": 87,
+      "maxExtra": 54
+    }
+  },
+  "decision": "advance",
+  "finding": "The guarded retry showed 30/60 vs 25 Modulator, 41/60 vs 18 Vitest and 1/2 vs 0 Prettier call sites. No lost stock targets. Changing directory order on every scan lost one.",
+  "next": "Test whether seeing recovered callers improves independent behavior. Keep file and line limits and measure metadata overhead before rollout."
+}

@@ -9,6 +9,7 @@ import {
   applyUniqueSearchReplace,
   formatFailedEditForArm,
   gradeBo2Workspace,
+  replayTrialFeedback,
 } from './disambiguator.mjs';
 import { TASKS } from './tasks.mjs';
 
@@ -21,6 +22,7 @@ assert.equal(TASKS.length, 10, 'Expected 10 multi-file BO-2 tasks');
 assert.deepEqual(plan.tasks, TASKS.map(t => t.id), 'plan.tasks must match TASKS order');
 
 let verifiedMutants = 0;
+const partial = new Map([['bo2-04', 1], ['bo2-06', 1], ['bo2-08', 2]]);
 
 for (const task of TASKS) {
   const fileCount = Object.keys(task.initialFiles).length;
@@ -47,8 +49,7 @@ for (const task of TASKS) {
     verifiedMutants += 1;
   }
 
-  // 3. Verify ambiguous edit attempt hits 5 occurrences and $0-LLM lexical-scope disambiguator guarantees
-  //    100% unique verbatim windows within MAX_INTERPOLATED_FACT_BYTES (2048 B) with zero line-number prefixes.
+  // Verify complete blocks in the trial feedback separately from the corrected fallback.
   const attempt = applyUniqueSearchReplace(
     ctrlText,
     `<<<<<<< SEARCH\n${task.ambiguousAttempt.oldText}\n=======\n${task.ambiguousAttempt.newText}\n>>>>>>> REPLACE`,
@@ -64,21 +65,29 @@ for (const task of TASKS) {
   });
   assert.ok(stock.feedbackText.includes('None shown, because the target text could mean several places: lines '));
 
-  const lex = formatFailedEditForArm({
+  const input = {
     arm: 'lexical-scope-disambiguated-windows',
     fileText: ctrlText,
     oldText: task.ambiguousAttempt.oldText,
     errorText: attempt.error,
-  });
-  assert.equal(lex.disambiguatedCount, 5, `${task.id}: expected 5 disambiguated scope windows`);
-  assert.equal(lex.allUnique, true, `${task.id}: every disambiguated verbatim window MUST match uniquely in file!`);
-  assert.ok(
-    lex.byteLength <= MAX_INTERPOLATED_FACT_BYTES,
-    `${task.id}: lexical window bytes ${lex.byteLength} exceeded MAX_INTERPOLATED_FACT_BYTES (${MAX_INTERPOLATED_FACT_BYTES})`,
-  );
-  for (const w of lex.windows) {
-    assert.equal(/^\s*\d+:\s/m.test(w.verbatim), false, `${task.id}: verbatim window must not contain line-number prefixes`);
+  };
+  const replay = replayTrialFeedback(input);
+  const expected = partial.get(task.id.slice(0, 6)) ?? 5;
+  assert.equal(replay.disambiguatedCount, expected, task.id);
+  assert.equal(replay.windows.length, expected, task.id);
+  assert.equal(replay.truncated, expected < 5, task.id);
+  assert.equal(replay.allUnique, expected === 5, task.id);
+  assert.ok(Buffer.byteLength(replay.feedbackText) <= MAX_INTERPOLATED_FACT_BYTES, task.id);
+  for (const w of replay.windows) {
+    assert.ok(replay.feedbackText.includes(w.verbatim), task.id);
+    assert.ok(w.verbatim.includes(input.oldText), task.id);
+    assert.equal(ctrlText.split(w.verbatim).length, 2, task.id);
+    assert.equal(/^\s*\d+:\s/m.test(w.verbatim), false, task.id);
   }
+
+  const corrected = formatFailedEditForArm(input);
+  assert.deepEqual(corrected, expected < 5 ? stock : replay, task.id);
+  assert.ok(Buffer.byteLength(corrected.feedbackText) <= MAX_INTERPOLATED_FACT_BYTES, task.id);
 }
 
 const obsUrl = new URL('observations.json', TRIAL_DIR);
@@ -94,6 +103,6 @@ if (existsSync(obsUrl) && existsSync(resUrl)) {
 }
 
 console.log(
-  `BO-2 check passed: ${TASKS.length} 12-file workspaces (345+ line controllers), ${verifiedMutants} mutants & test-tamper checks rejected, ` +
-  `10/10 lexical-scope disambiguated windows 100% unique & <= ${MAX_INTERPOLATED_FACT_BYTES}B. planHash=${planHash}`,
+  `BO-2 check passed: ${TASKS.length} 12-file workspaces (300+ line controllers), ${verifiedMutants} mutants & test-tamper checks rejected, ` +
+  `7 full payloads and 3 stock fallbacks <= ${MAX_INTERPOLATED_FACT_BYTES}B. planHash=${planHash}`,
 );

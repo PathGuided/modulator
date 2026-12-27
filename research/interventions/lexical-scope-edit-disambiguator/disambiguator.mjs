@@ -187,27 +187,42 @@ function buildGuaranteedUniqueWindow(lines, normFile, place, maxWindowLines = 14
   };
 }
 
+// The registered tasks use repeated, exact whole-line targets. Keep the line-number
+// control from 0d7a3570 even after describeEditTarget gained lexical windows.
+function trialStockFeedback(fileText, oldText, errorText) {
+  if (fileText.length > MAX_INTERPOLATED_FACT_BYTES) {
+    const { places } = locateAmbiguousPlaces(fileText, oldText);
+    if (places.length > 1) {
+      const at = places.slice(0, MAX_PLACES).map(p => p.start + 1).join(', ');
+      const more = places.length > MAX_PLACES ? ` and ${places.length - MAX_PLACES} more places` : '';
+      return `None shown, because the target text could mean several places: lines ${at}${more}. ` +
+        'Read the one you mean, then retry with the exact text and enough lines to make it unique.';
+    }
+  }
+  return describeEditTarget(fileText, { oldText }, errorText).current;
+}
+
 /**
  * Format failed `edit` feedback across the 3 experimental arms of Study BO-2:
- *   1. `stock-pick-one-line-numbers`: exact shipped `describeEditTarget` (src/edit-target.mjs:289-294)
- *   2. `edit-anchor-prose-guard`: shipped `describeEditTarget` + `EDIT_ANCHOR_GUARD_TEXT` (src/habit-guards.mjs:14-15)
- *   3. `lexical-scope-disambiguated-windows`: backward-scanned enclosing lexical scope header + guaranteed-unique
- *      unnumbered verbatim copy-ready anchor windows strictly <= MAX_INTERPOLATED_FACT_BYTES (2048 B).
+ *   1. `stock-pick-one-line-numbers`: historical line-number response
+ *   2. `edit-anchor-prose-guard`: historical response + `EDIT_ANCHOR_GUARD_TEXT` (src/habit-guards.mjs:14-15)
+ *   3. Lexical scope headers with unnumbered context.
+ * Reproduce the trial's byte clamp for offline analysis, including incomplete blocks.
  */
-export function formatFailedEditForArm({ arm, fileText, oldText, errorText }) {
-  const stock = describeEditTarget(fileText, { oldText }, errorText);
+export function replayTrialFeedback({ arm, fileText, oldText, errorText }) {
+  const stock = trialStockFeedback(fileText, oldText, errorText);
 
   if (arm === 'stock-pick-one-line-numbers') {
     return {
-      feedbackText: stock.current,
-      byteLength: Buffer.byteLength(stock.current, 'utf8'),
+      feedbackText: stock,
+      byteLength: Buffer.byteLength(stock, 'utf8'),
       disambiguatedCount: 0,
       allUnique: false,
     };
   }
 
   if (arm === 'edit-anchor-prose-guard') {
-    const combined = `${stock.current}\n${EDIT_ANCHOR_GUARD_TEXT}`;
+    const combined = `${stock}\n${EDIT_ANCHOR_GUARD_TEXT}`;
     return {
       feedbackText: combined,
       byteLength: Buffer.byteLength(combined, 'utf8'),
@@ -220,8 +235,8 @@ export function formatFailedEditForArm({ arm, fileText, oldText, errorText }) {
     const normFile = fileText.replace(/\r\n/g, '\n');
     if (normFile.length <= MAX_INTERPOLATED_FACT_BYTES) {
       return {
-        feedbackText: stock.current,
-        byteLength: Buffer.byteLength(stock.current, 'utf8'),
+        feedbackText: stock,
+        byteLength: Buffer.byteLength(stock, 'utf8'),
         disambiguatedCount: 0,
         allUnique: true,
       };
@@ -230,8 +245,8 @@ export function formatFailedEditForArm({ arm, fileText, oldText, errorText }) {
     const { lines, places } = locateAmbiguousPlaces(normFile, oldText);
     if (places.length <= 1) {
       return {
-        feedbackText: stock.current,
-        byteLength: Buffer.byteLength(stock.current, 'utf8'),
+        feedbackText: stock,
+        byteLength: Buffer.byteLength(stock, 'utf8'),
         disambiguatedCount: 0,
         allUnique: places.length === 1,
       };
@@ -244,6 +259,7 @@ export function formatFailedEditForArm({ arm, fileText, oldText, errorText }) {
     let maxLinesCap = 12;
     let output = '';
     let windows = [];
+    let sections;
 
     for (; maxLinesCap >= 4; maxLinesCap -= 2) {
       windows = shown.map((p, idx) => {
@@ -258,28 +274,39 @@ export function formatFailedEditForArm({ arm, fileText, oldText, errorText }) {
         };
       });
 
-      const sections = windows.map(
+      sections = windows.map(
         w => `[Match ${w.idx}/${w.total} — inside \`${w.header}\` (lines ${w.startLine}-${w.endLine})]\n${w.verbatim}`,
       );
       output = `${intro}\n\n${sections.join('\n\n')}`;
       if (Buffer.byteLength(output, 'utf8') <= MAX_INTERPOLATED_FACT_BYTES) break;
     }
 
-    // Hard byte safety clamp if extreme line lengths still exceed MAX_INTERPOLATED_FACT_BYTES:
-    if (Buffer.byteLength(output, 'utf8') > MAX_INTERPOLATED_FACT_BYTES) {
+    const truncated = Buffer.byteLength(output, 'utf8') > MAX_INTERPOLATED_FACT_BYTES;
+    if (truncated) {
       output = Buffer.from(output, 'utf8').subarray(0, MAX_INTERPOLATED_FACT_BYTES - 4).toString('utf8') + '\n...';
+      windows = windows.filter((_, i) => output.includes(sections[i]));
     }
 
     return {
       feedbackText: output,
       byteLength: Buffer.byteLength(output, 'utf8'),
       disambiguatedCount: windows.length,
-      allUnique: windows.length > 0 && windows.every(w => countOccurrences(normFile, w.verbatim) === 1),
+      allUnique: !truncated && windows.every(w => w.unique),
+      truncated,
       windows,
     };
   }
 
   throw new Error(`Unknown BO-2 arm: ${arm}`);
+}
+
+// For new uses, never invite a SEARCH retry with a partial or ambiguous block.
+export function formatFailedEditForArm(input) {
+  const feedback = replayTrialFeedback(input);
+  if (feedback.windows && !feedback.allUnique) {
+    return replayTrialFeedback({ ...input, arm: 'stock-pick-one-line-numbers' });
+  }
+  return feedback;
 }
 
 export function runBo2WorkspaceScript(filesMap, relScript = 'test/public.test.mjs', timeoutMs = 2500) {

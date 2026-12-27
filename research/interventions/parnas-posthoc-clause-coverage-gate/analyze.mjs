@@ -20,6 +20,9 @@ const obs = JSON.parse(readFileSync(obsUrl, 'utf8'));
 const { outcomes } = obs;
 const scored = score(plan, obs);
 
+// The archived grader used this label for every failure after both public suites passed.
+const failedBlind = o => ['omitted_secondary_clause', 'blind_tests_failed'].includes(o.failureMode);
+
 console.log('\n=== Overall Arm Summary ===');
 for (const arm of Object.keys(plan.arms)) {
   const sub = outcomes.filter(o => o.arm === arm);
@@ -28,11 +31,11 @@ for (const arm of Object.keys(plan.arms)) {
   const usd = sub.reduce((s, o) => s + (o.usd ?? 0), 0);
   const meanTurns = (sub.reduce((s, o) => s + (o.turnsUsed ?? 0), 0) / sub.length).toFixed(2);
   const meanCeremony = (sub.reduce((s, o) => s + (o.ceremonyTurns ?? 0), 0) / sub.length).toFixed(2);
-  const omittedCount = sub.filter(o => o.omittedClauseFailure).length;
+  const blindFailures = sub.filter(failedBlind).length;
   const finishHolds = sub.filter(o => o.finishRefused).length;
   console.log(
     `  ${arm.padEnd(36)} ${String(passes).padStart(2)}/${sub.length} (${((passes / sub.length) * 100).toFixed(1)}%)` +
-    ` | usd=$${usd.toFixed(4)} | turns=${meanTurns} | ceremonyTurns=${meanCeremony} | finishHolds=${finishHolds} | omittedClauseFails=${omittedCount} | cutoffs=${cutoffs}`,
+    ` | usd=$${usd.toFixed(4)} | turns=${meanTurns} | ceremonyTurns=${meanCeremony} | finishHolds=${finishHolds} | blindFailures=${blindFailures} | cutoffs=${cutoffs}`,
   );
 }
 
@@ -45,9 +48,9 @@ for (const m of plan.models) {
     const passes = sub.filter(o => o.mark === 'P').length;
     const meanTurns = (sub.reduce((s, o) => s + (o.turnsUsed ?? 0), 0) / sub.length).toFixed(2);
     const meanCeremony = (sub.reduce((s, o) => s + (o.ceremonyTurns ?? 0), 0) / sub.length).toFixed(2);
-    const omittedCount = sub.filter(o => o.omittedClauseFailure).length;
+    const blindFailures = sub.filter(failedBlind).length;
     console.log(
-      `  ${arm.padEnd(36)} ${passes}/${sub.length} [${row.marks}] | $${row.usd.toFixed(4)} | turns=${meanTurns} | ceremony=${meanCeremony} | omittedClause=${omittedCount}`,
+      `  ${arm.padEnd(36)} ${passes}/${sub.length} [${row.marks}] | $${row.usd.toFixed(4)} | turns=${meanTurns} | ceremony=${meanCeremony} | blindFailures=${blindFailures}`,
     );
   }
 }
