@@ -1,0 +1,42 @@
+{
+  "id": "refresh",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Immutable content reuse",
+  "mechanism": "After Git fetch and before worktree creation, copy the private bare repo for reuse within this batch, keyed by checkout root and full base SHA. Copy it privately into subsequent materializations. Apply current edits, untracked files and installed dependencies each time.",
+  "trigger": "The same builder is being checked with multiple frozen probes during a single replayWitnesses call. Bypass for a single check.",
+  "hypothesis": "Avoid repeated init, config and shallow fetch on an unchanged Git base, while preserving late changes in both directions and the correct review base.",
+  "arms": {
+    "stock": "Fully materialize from scratch every time.",
+    "base": "Cache only the bare repository for this exact checkout and base."
+  },
+  "primary": [
+    "stock",
+    "base"
+  ],
+  "models": [
+    "offline/node"
+  ],
+  "tasks": [
+    "single",
+    "pair",
+    "pairFix",
+    "steady",
+    "tracked",
+    "local",
+    "installed",
+    "corrected",
+    "committed",
+    "pinned",
+    "files",
+    "objects"
+  ],
+  "seed": 753748,
+  "repeats": 2,
+  "budgetUsd": 0,
+  "settings": "Git 2.49 Node 24.9 macOS cp -Rpc. Instrument replay and isolated workspace functions at 9667793d. Serial shuffled paired blocks with adjacent arms, then reverse both task and arm order for second repeat. Retain built-in 60s workspace guard including 10s status, 90s probe timeout. No other limit. No models.",
+  "source": "One scheduling service, 12 variants. Include a fresh commit with default and fixed base, 250 tracked notes, 1 MiB binary, single and double checks and moving inputs. Stale replay calibrated 1/2 on two separate cases, candidate and stock 2/2. Drop stale control after repeatable missed change in probe-template. Keep active writes in all probes.",
+  "outcome": "P for correct current delivery window, base bytes, index, config and failure IDs on every check. Abort on skipped, timeout, lost execution, workspace reuse, builder writes or leaked directories. Record repeated Git operations avoided, hits, time through cleanup less time in scripted external update. Examine both repeats separately as well.",
+  "decision": "Retire on any mismatch against passing stock. Advance to independent replication if all pass, reduce init/config/fetch triplets by at least 50% overall, median paired elapsed ratio on triples at most 0.85, and lower summed triple time in both repeats. Hold otherwise. No deployment decision.",
+  "limits": "One local filesystem under variable concurrent load. Same service across tasks. Ordinary trusted scripts, no adversarial probes or concurrent writes inside a materialization. Runtime needs failure fallback, cancellation and reliable ownership."
+}

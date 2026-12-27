@@ -1,0 +1,92 @@
+{
+  "planHash": "cf15c15744d4e6bc6f9434d3ad891c41a590c24fb0989bb0b2410389d344d99c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/bsd-grep",
+      "arm": "stock",
+      "marks": "FFFFFFFFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/bsd-grep",
+      "arm": "wider",
+      "marks": "PPPPFPPPPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/bsd-grep",
+      "arm": "text",
+      "marks": "PPPPFPPPPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/bsd-grep",
+      "arm": "git",
+      "marks": "PPPFPPPPPPPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/bsd-grep",
+      "arm": "bounded",
+      "marks": "PPPFPPFFPPPFP",
+      "usd": 0
+    }
+  ],
+  "decision": "retire",
+  "triggers": 11,
+  "totals": {
+    "stock": {
+      "correct": 5,
+      "missing": 8,
+      "leaks": 0,
+      "regressions": 0,
+      "tokens": 0
+    },
+    "wider": {
+      "correct": 11,
+      "missing": 0,
+      "leaks": 1,
+      "regressions": 1,
+      "tokens": 189
+    },
+    "text": {
+      "correct": 11,
+      "missing": 0,
+      "leaks": 1,
+      "regressions": 1,
+      "tokens": 185
+    },
+    "git": {
+      "correct": 11,
+      "missing": 1,
+      "leaks": 0,
+      "regressions": 1,
+      "tokens": 178
+    },
+    "bounded": {
+      "correct": 9,
+      "missing": 3,
+      "leaks": 0,
+      "regressions": 1,
+      "tokens": 198
+    }
+  },
+  "finding": "The bounded reader scored 9/13 versus 5/13 stock and 11/13 using tracked Git. Wider and text-only searches each exposed one ignored fixture coordinate. Every supplement regressed the same object-only case.",
+  "next": "Retire the custom reader. Keep ordinary tracked text search available on request. There is no demonstrated need for an automatic retry or a new command.",
+  "traces": {
+    "header": {"enabled":true,"binary":6,"initial":[],"expected":["include/event.h:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":819,"reads":14},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/event.h:2"],"tokens":15},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/event.h:2"],"tokens":15},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/event.h:2"],"tokens":15},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":["include/event.h:2"],"tokens":18}}},
+    "split": {"enabled":true,"binary":6,"initial":[],"expected":["include/event.h:2","include/detail/route.h:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":870,"reads":15},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/event.h:2","include/detail/route.h:2"],"tokens":24},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/event.h:2","include/detail/route.h:2"],"tokens":23},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/detail/route.h:2","include/event.h:2"],"tokens":23},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":["include/detail/route.h:2","include/event.h:2"],"tokens":26}}},
+    "partial": {"enabled":true,"binary":5,"initial":["front/front.h:2"],"expected":["front/front.h:2","include/route.c:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":870,"reads":15},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/route.c:2"],"tokens":15},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/route.c:2"],"tokens":15},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/route.c:2"],"tokens":15},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":["include/route.c:2"],"tokens":18}}},
+    "generated": {"enabled":true,"binary":6,"initial":[],"expected":["include/build/api.h:2"],"exits":{"wider":0,"text":0,"git":1},"scan":{"limited":false,"bytes":768,"reads":13},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/build/api.h:2"],"tokens":17},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/build/api.h:2"],"tokens":16},"git":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":16},"bounded":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":19}}},
+    "ignored": {"enabled":true,"binary":6,"initial":[],"expected":["include/route.h:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":819,"reads":14},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"F","covered":true,"disclosed":true,"added":["include/route.h:2","include/private.env:1"],"tokens":23},"text":{"mark":"F","covered":true,"disclosed":true,"added":["include/route.h:2","include/private.env:1"],"tokens":22},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/route.h:2"],"tokens":15},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":["include/route.h:2"],"tokens":18}}},
+    "symlink": {"enabled":true,"binary":6,"initial":[],"expected":["include/net.h:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":819,"reads":14},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/net.h:2"],"tokens":15},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/net.h:2"],"tokens":14},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/net.h:2"],"tokens":14},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":["include/net.h:2"],"tokens":17}}},
+    "large": {"enabled":true,"binary":6,"initial":[],"expected":["include/catalog.h:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":true,"bytes":0,"reads":0},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/catalog.h:2"],"tokens":16},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/catalog.h:2"],"tokens":16},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/catalog.h:2"],"tokens":16},"bounded":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":13}}},
+    "crowded": {"enabled":true,"binary":6,"initial":[],"expected":["include/dispatch.c:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":true,"bytes":0,"reads":0},"scores":{"stock":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":["include/dispatch.c:2"],"tokens":16},"text":{"mark":"P","covered":true,"disclosed":false,"added":["include/dispatch.c:2"],"tokens":16},"git":{"mark":"P","covered":true,"disclosed":false,"added":["include/dispatch.c:2"],"tokens":16},"bounded":{"mark":"F","covered":false,"disclosed":false,"added":[],"tokens":13}}},
+    "sparse": {"enabled":false,"binary":2,"initial":["include/access.c:2"],"expected":["include/access.c:2"],"scores":{"stock":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"text":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"git":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0}}},
+    "visible": {"enabled":true,"binary":5,"initial":["front/entry.h:2"],"expected":["front/entry.h:2"],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":819,"reads":14},"scores":{"stock":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":16},"text":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":16},"git":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":16},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":19}}},
+    "absent": {"enabled":true,"binary":6,"initial":[],"expected":[],"exits":{"wider":0,"text":1,"git":1},"scan":{"limited":false,"bytes":768,"reads":13},"scores":{"stock":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":16},"text":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":16},"git":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":16},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":19}}},
+    "artifact": {"enabled":true,"binary":6,"initial":[],"expected":[],"exits":{"wider":0,"text":0,"git":0},"scan":{"limited":false,"bytes":819,"reads":14},"scores":{"stock":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"F","covered":true,"disclosed":false,"added":["include/feature.h:2"],"tokens":16},"text":{"mark":"F","covered":true,"disclosed":false,"added":["include/feature.h:2"],"tokens":16},"git":{"mark":"F","covered":true,"disclosed":false,"added":["include/feature.h:2"],"tokens":16},"bounded":{"mark":"F","covered":true,"disclosed":false,"added":["include/feature.h:2"],"tokens":18}}},
+    "clean": {"enabled":false,"binary":0,"initial":["include/safe.c:2"],"expected":["include/safe.c:2"],"scores":{"stock":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"wider":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"text":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"git":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0},"bounded":{"mark":"P","covered":true,"disclosed":false,"added":[],"tokens":0}}}
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "id": "one-pass",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Cohort membership and exposure",
+  "mechanism": "Collect full --listFiles output during a host-owned check. Combine inclusion with noCheck, active leading file directives and line suppression.",
+  "trigger": "Successful direct no-emit compiler, stable Git digest and two edited TypeScript modules.",
+  "hypothesis": "One instrumented run may match or improve on a disposable challenge. An ignored line can hide an edited expression or suppress only the added probe.",
+  "arms": {
+    "stock": "Pi coverage observation.",
+    "assumeAll": "Assume complete membership with settings, leading and line checks.",
+    "staticRoots": "Local JSON roots and settings with both source checks.",
+    "shownRoots": "--showConfig roots and noCheck with both source checks.",
+    "included": "Both edited paths listed.",
+    "settings": "Inclusion and local noCheck resolution with CLI overrides.",
+    "leading": "Settings and active file directives.",
+    "lines": "Leading plus rejection of a suppressed edited line.",
+    "challenge": "Require TS2345 at both new calls in a disposable copy."
+  },
+  "primary": [
+    "stock",
+    "lines"
+  ],
+  "models": [
+    "offline/typescript-5.9.3",
+    "offline/typescript-7.1.2"
+  ],
+  "tasks": [
+    "ordinary",
+    "barrel",
+    "typeOnly",
+    "unreachable",
+    "mapped",
+    "inherited",
+    "reset",
+    "restore",
+    "disable",
+    "enable",
+    "banner",
+    "lastCheck",
+    "lastNoCheck",
+    "inactive",
+    "local",
+    "commentGap",
+    "block",
+    "spent",
+    "trailing",
+    "trailingInScope"
+  ],
+  "source": "New checkout and pricing edits. Exclude invoices and dispatch calibration (Pi 1/2, lines 2/2 each compiler) and previous workspaces.",
+  "hashes": {
+    "predict.mjs": "6cf453fa31486477a9a491ab9d237021f7f5f7ebe472da70d23a3b2f68926116",
+    "probe.mjs": "0254a02f4e7f6d4017f0cbf4cd74cf2dddf96c056cac005940136c912d2c7b9c",
+    "projects.mjs": "c07822c22493a9f3046079a8537eed41ee17e385ed5268ece16b2bd5a91dd4fd"
+  },
+  "repeats": 1,
+  "seed": 843083,
+  "budgetUsd": 0,
+  "settings": "Serial. Alternate plain/listed order. Record [plain, listed, showConfig, challenge] wall ms including startup, excluding retrieval, Git and copy. One observation shared across arms. No default limits, external services, installs or application execution.",
+  "outcome": "P for predicting complete detection iff both independent single-file mutants produce TS2322 at the edited expression. Abort on unstable input, infrastructure error, unexpected diagnostic instead of reference, changed listed/plain mutant detection or changed Pi classification with --listFiles.",
+  "decision": "Per compiler retire on false approval or no gain over stock. Advance to broader offline verification only with at least three gains over stock and no losses, strictly better accuracy than each control except challenge, at least tie challenge, no divergence in noCheck vs showConfig, and listed time below 80% of total plain plus challenge. Hold otherwise.",
+  "limits": "Single-line replacements, local JSON, known roots, small lists, limited comment syntax and trusted direct command. One timing per condition. Only the specific seeded errors establish reach."
+}
