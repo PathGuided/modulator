@@ -1,0 +1,29 @@
+{
+  "planHash": "c06bb5b025562715602c2fd4859c3a21413f2c64fd071c6689d9f29ddf37929e",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PFPFFFFFFFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "inspect", "marks": "PPPPPPPPPFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "immediate", "marks": "PPPPPPFFFFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "carry", "marks": "PPPPPPPPPPFF", "usd": 0 }
+  ],
+  "errors": {
+    "stock": {
+      "opaque-read": "miss", "spec": "wrong", "no-match": "false",
+      "loader": "false", "empty-suite": "false", "read": "miss",
+      "search-miss": "wrong", "missing-input": "false", "search-hit": "miss"
+    },
+    "inspect": { "opaque-read": "miss", "loader": "false" },
+    "immediate": { "search-miss": "miss", "read": "miss", "opaque-read": "miss", "search-hit": "miss", "loader": "false" },
+    "carry": { "loader": "false", "opaque-write": "false" }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "hold",
+      "finding": "Bridging literal inspections raised correct ledger decisions from 3/12 to 10/12 without losses. A module load failure appeared as a named test. An opaque inspection also hid a useful failure.",
+      "next": "Distinguish file-level failures from named assertions. Require evidence of real exposure before funding a continuation study."
+    }
+  },
+  "finding": "The same grep miss can discredit a correct edit or consume the slot needed for an actual failing assertion. A named-test filter recovered both cases. All four policies confused a loader failure with assertion evidence.",
+  "next": "Keep startup diagnostics separate from assertion results. Check incidence in file-tool harness builds."
+}
