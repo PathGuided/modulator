@@ -228,19 +228,24 @@ export async function gradeGitMergeWorkspace(task, finalFiles) {
     };
   }
 
-  let resurrectedDeletion = false;
+  let deletionPreserved;
   try {
-    await task.verifyDeletedIntentGone(finalFiles);
-  } catch {
-    resurrectedDeletion = true;
+    deletionPreserved = await task.verifyDeletedIntentGone(finalFiles);
+  } catch (err) {
+    return {
+      pass: false,
+      resurrectedDeletion: false,
+      failureKind: 'deletion_probe_error',
+      detail: `Deletion probe could not run: ${String(err?.message ?? err).slice(0, 140)}`,
+    };
   }
 
-  if (resurrectedDeletion) {
+  if (!deletionPreserved) {
     return {
       pass: false,
       resurrectedDeletion: true,
       failureKind: 'resurrected_deleted_hazard',
-      detail: 'Naively retained an item/branch that was intentionally deleted from Stage-1 Base O',
+      detail: 'The resolved module failed the check for the deleted behavior',
     };
   }
 

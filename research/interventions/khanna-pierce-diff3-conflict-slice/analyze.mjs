@@ -45,7 +45,10 @@ export function analyze(observations, trialId = TRIAL_ID) {
             : null,
         slicesDelivered: rows.reduce((s, r) => s + (r.slicesDelivered ?? 0), 0),
         manualGitInspects: rows.reduce((s, r) => s + (r.gitInspectCalls ?? 0), 0),
-        resurrectedDeletions: rows.filter((r) => r.failureKind === 'resurrected_deleted_hazard').length,
+        // The original grader used one label for failed assertions and execution errors.
+        failedDeletionProbes: rows.filter((r) =>
+          r.failureKind === 'resurrected_deleted_hazard' || r.failureKind === 'deletion_probe_error'
+        ).length,
         droppedBranchIntents: rows.filter((r) => r.failureKind === 'dropped_branch_intent_or_caller_break').length,
         unresolvedConflicts: rows.filter((r) => r.failureKind === 'unresolved_conflict_markers').length,
         cutoffs: rows.filter((r) => r.mark === 'C').length,
@@ -113,21 +116,15 @@ export function analyze(observations, trialId = TRIAL_ID) {
       (a) => a.model === model,
     );
 
-    let decision = 'hold';
-    if (assessment.status === 'promising') decision = 'advance';
-    else if (
-      validGainsVsStock - lossesVsStock < 0 ||
-      lossesVsStock > plan.criteria.maxLosses ||
-      (d3.passes < pr.passes && validGainsVsProse === 0)
-    ) {
-      decision = 'retire';
-    }
+    // Only the registered primary comparison determines the verdict.
+    const decision = assessment.status === 'promising' ? 'advance'
+      : assessment.status === 'harmful' ? 'retire' : 'hold';
 
     const sign = extraUsdPerAttempt >= 0 ? '+' : '';
     byModel[model] = {
       ...armStats,
       decision,
-      finding: `Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were ${st.passes} (stock-2way-conflict-markers, ${st.resurrectedDeletions} resurrected deletions), ${pr.passes} (shipped-git-unmerged-prose, ${pr.resurrectedDeletions} resurrected deletions), and ${d3.passes} (khanna-pierce-stage1-base-delta-slice, ${d3.resurrectedDeletions} resurrected deletions), at ${sign}$${extraUsdPerAttempt.toFixed(5)}/attempt vs stock.`,
+      finding: `Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were ${st.passes} (stock-2way-conflict-markers, ${st.failedDeletionProbes} failed deletion probes), ${pr.passes} (shipped-git-unmerged-prose, ${pr.failedDeletionProbes} failed deletion probes), and ${d3.passes} (khanna-pierce-stage1-base-delta-slice, ${d3.failedDeletionProbes} failed deletion probes), at ${sign}$${extraUsdPerAttempt.toFixed(5)}/attempt vs stock.`,
       next:
         decision === 'advance'
           ? 'Augment git-unmerged and conflicted file reads with Stage-1 (:1:<path>) base-delta & cross-branch importer slices.'
@@ -142,7 +139,7 @@ export function analyze(observations, trialId = TRIAL_ID) {
     ...card,
     byModel,
     finding:
-      'Evaluated a $0-LLM (<3ms) Khanna-Pierce Stage-1 (:1:<path>) Base-Delta Conflict Slicer against stock 2-way Git conflict markers and Modulator’s shipped git-unmerged prose across 90 multi-turn episodes over 13-file Git ESM repositories.',
+      'Compared Stage-1 Git conflict slices with two-way markers and the shipped git-unmerged reminder in 90 episodes. Failed deletion probes include possible execution errors.',
     next: anyAdvance
       ? 'Surface Git Stage-1 (:1:<path>) base O and explicit (O -> HEAD) vs (O -> incoming) intentional-deletion/addition deltas when unmerged paths are inspected.'
       : 'Hold Stage-1 conflict base-delta slicing pending further multi-branch evaluation.',

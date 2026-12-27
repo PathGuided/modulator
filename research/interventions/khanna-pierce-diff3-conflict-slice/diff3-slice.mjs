@@ -1,4 +1,4 @@
-// $0-LLM (<3ms) Khanna-Kunal-Pierce (2007) Stage-1 Base-Delta Conflict Slicer
+// $0-LLM Khanna-Kunal-Pierce (2007) Stage-1 Base-Delta Conflict Slicer
 // Targets packs/stack/git/pack.json (`git-unmerged`, lines 53-77),
 // src/detectors/git-status.mjs (`GIT_STATUS_CHANGES`, lines 75-84),
 // and src/adapters/pi/observations.mjs (`RE_CONFLICT_MARKER` & `captureGitObservation`, lines 60, 625-635).

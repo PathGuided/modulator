@@ -1,4 +1,4 @@
-// $0-LLM (<2ms) Popper-Mayo Non-Vacuous & Unmasked Test Verification Guard
+// $0-LLM Popper-Mayo Non-Vacuous & Unmasked Test Verification Guard
 // Targets src/adapters/pi/observations.mjs (exitCodeDecides lines 2548-2553 & extractTestRunObservation lines 2650-2675),
 // src/harness/session.mjs (CHECK_HINT line 24, enableProtocol line 89, Exit code 0 line 285),
 // src/detectors/universal-build.mjs (tests_green & edits_unchecked), and packs/universal/pack.json.

@@ -287,9 +287,9 @@
       },
       "decision": "advance",
       "finding": "Non-vacuous multi-file repair passes out of 10 (12-file ESM repos, <=6 turns) were 3 (stock-silent-false-green, 0 false-green premature finishes), 2 (upfront-check-hint-prose, 0 false-green premature finishes), and 5 (mayo-severe-nonvacuous-test-guard, 0 false-green premature finishes), at +$0.00015/attempt vs stock.",
-      "next": "Fix extractTestRunObservation (src/adapters/pi/observations.mjs:2656) to reject 0-test runs and emit masked-pipe/vacuous-0 diagnostics + 1-shot finish hold."
+      "next": "Validate empty and masked test warnings with native runner output and evaluate the finish hold separately."
     }
   },
-  "finding": "Evaluated a $0-LLM (<2ms) Popper-Mayo Non-Vacuous & Unmasked Test Guard for extractTestRunObservation (src/adapters/pi/observations.mjs:2656) against stock silent false-green Exit code 0 and upfront CHECK_HINT prose across 90 multi-turn episodes over 12-file ESM repositories.",
-  "next": "Patch extractTestRunObservation in src/adapters/pi/observations.mjs and add vacuous-0 / masked-pipe tool_result alerts + 1-shot finish gating in universal-build.mjs."
+  "finding": "Compared runtime warnings for empty or masked test runs with silent and upfront controls in 90 simulated Node test episodes. The trial recorded 0 finish holds.",
+  "next": "Test the warnings on fresh tasks with native test output before changing extractTestRunObservation."
 }

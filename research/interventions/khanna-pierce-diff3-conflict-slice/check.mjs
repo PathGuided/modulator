@@ -14,6 +14,15 @@ assert.deepEqual(
   'plan.json task order must match TASKS',
 );
 
+// A broken entry point cannot establish that the deleted behavior returned.
+const cors = TASKS[0];
+const broken = cors.referenceResolution(cors.baseFiles);
+broken['src/index.mjs'] = 'export const = ;';
+const brokenGrade = await gradeGitMergeWorkspace(cors, broken);
+assert.equal(brokenGrade.pass, false);
+assert.equal(brokenGrade.failureKind, 'deletion_probe_error');
+assert.equal(brokenGrade.resurrectedDeletion, false);
+
 for (const task of TASKS) {
   assert.equal(Object.keys(task.baseFiles).length, 13, `Task ${task.id} must have 13 files`);
   const repo = initGitMergeWorkspace(task);

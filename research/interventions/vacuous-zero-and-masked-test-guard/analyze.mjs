@@ -114,15 +114,9 @@ export function analyze(observations, trialId = TRIAL_ID) {
       (a) => a.model === model,
     );
 
-    let decision = 'hold';
-    if (assessment.status === 'promising') decision = 'advance';
-    else if (
-      validGainsVsStock - lossesVsStock < 0 ||
-      lossesVsStock > plan.criteria.maxLosses ||
-      (ma.passes < hi.passes && validGainsVsHint === 0)
-    ) {
-      decision = 'retire';
-    }
+    // Only the registered primary comparison determines the verdict.
+    const decision = assessment.status === 'promising' ? 'advance'
+      : assessment.status === 'harmful' ? 'retire' : 'hold';
 
     const sign = extraUsdPerAttempt >= 0 ? '+' : '';
     byModel[model] = {
@@ -131,7 +125,7 @@ export function analyze(observations, trialId = TRIAL_ID) {
       finding: `Non-vacuous multi-file repair passes out of 10 (12-file ESM repos, <=6 turns) were ${st.passes} (stock-silent-false-green, ${st.falseGreenPrematureFinishes} false-green premature finishes), ${hi.passes} (upfront-check-hint-prose, ${hi.falseGreenPrematureFinishes} false-green premature finishes), and ${ma.passes} (mayo-severe-nonvacuous-test-guard, ${ma.falseGreenPrematureFinishes} false-green premature finishes), at ${sign}$${extraUsdPerAttempt.toFixed(5)}/attempt vs stock.`,
       next:
         decision === 'advance'
-          ? 'Fix extractTestRunObservation (src/adapters/pi/observations.mjs:2656) to reject 0-test runs and emit masked-pipe/vacuous-0 diagnostics + 1-shot finish hold.'
+          ? 'Validate empty and masked test warnings with native runner output and evaluate the finish hold separately.'
           : decision === 'retire'
             ? 'Do not enable runtime non-vacuous test guarding on this route.'
             : 'Hold runtime non-vacuous test guarding on this route pending larger polyglot holdout evaluation.',
@@ -139,13 +133,14 @@ export function analyze(observations, trialId = TRIAL_ID) {
   }
 
   const anyAdvance = Object.values(byModel).some((r) => r.decision === 'advance');
+  const holds = observations.outcomes.reduce((sum, row) => sum + (row.finishHoldsFired ?? 0), 0);
   const finalResult = {
     ...card,
     byModel,
     finding:
-      'Evaluated a $0-LLM (<2ms) Popper-Mayo Non-Vacuous & Unmasked Test Guard for extractTestRunObservation (src/adapters/pi/observations.mjs:2656) against stock silent false-green Exit code 0 and upfront CHECK_HINT prose across 90 multi-turn episodes over 12-file ESM repositories.',
+      `Compared runtime warnings for empty or masked test runs with silent and upfront controls in 90 simulated Node test episodes. The trial recorded ${holds} finish holds.`,
     next: anyAdvance
-      ? 'Patch extractTestRunObservation in src/adapters/pi/observations.mjs and add vacuous-0 / masked-pipe tool_result alerts + 1-shot finish gating in universal-build.mjs.'
+      ? 'Test the warnings on fresh tasks with native test output before changing extractTestRunObservation.'
       : 'Hold runtime non-vacuous test guarding pending further multi-runner evaluation.',
   };
 

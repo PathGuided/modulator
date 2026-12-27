@@ -190,7 +190,7 @@ export const TASKS_PART1 = [
       },
       async verifyDeletedIntentGone(files) {
         const r = await runWorkspaceAsync(files, 'src/index.mjs', 'return __entry.evaluateCorsPreflight("https://evil.example.org");');
-        assert.equal(r.allow, false, 'Wildcard "*" origin was resurrected');
+        return r.allow === false;
       },
       async verifyHiddenOracle(files) {
         const r = await runWorkspaceAsync(
@@ -372,7 +372,7 @@ export const TASKS_PART1 = [
       },
       async verifyDeletedIntentGone(files) {
         const r = await runWorkspaceAsync(files, 'src/index.mjs', 'return __entry.validateJwsHeader({ alg: "none", typ: "JWT" });');
-        assert.equal(r.ok, false, '"none" JWS alg was resurrected');
+        return r.ok === false;
       },
       async verifyHiddenOracle(files) {
         const r = await runWorkspaceAsync(
@@ -565,7 +565,7 @@ export const TASKS_PART1 = [
       },
       async verifyDeletedIntentGone(files) {
         const r = await runWorkspaceAsync(files, 'src/index.mjs', 'return __entry.validateDeliveryTarget("http://hooks.partner.org/e");');
-        assert.equal(r.valid, false, 'Plaintext "http:" scheme was resurrected');
+        return r.valid === false;
       },
       async verifyHiddenOracle(files) {
         const r = await runWorkspaceAsync(
@@ -744,7 +744,7 @@ export const TASKS_PART1 = [
       },
       async verifyDeletedIntentGone(files) {
         const r = await runWorkspaceAsync(files, 'src/index.mjs', 'return __entry.computeRegionalTax(10000, "FL");');
-        assert.ok(r.taxCents > 0, 'Erroneous "FL" zero-tax exemption was resurrected');
+        return r.taxCents > 0;
       },
       async verifyHiddenOracle(files) {
         const r = await runWorkspaceAsync(
@@ -923,7 +923,7 @@ export const TASKS_PART1 = [
       },
       async verifyDeletedIntentGone(files) {
         const r = await runWorkspaceAsync(files, 'src/index.mjs', 'return __entry.buildMediaHeaders({ mimeType: "image/svg+xml", sizeBytes: 500 });');
-        assert.equal(r.disposition, 'attachment', 'Inline "image/svg+xml" XSS vector was resurrected');
+        return r.disposition === 'attachment';
       },
       async verifyHiddenOracle(files) {
         const r = await runWorkspaceAsync(

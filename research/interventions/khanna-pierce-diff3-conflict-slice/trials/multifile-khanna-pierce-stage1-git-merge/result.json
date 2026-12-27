@@ -76,7 +76,7 @@
         "meanTurnsOnPass": null,
         "slicesDelivered": 0,
         "manualGitInspects": 27,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 3,
         "cutoffs": 0,
@@ -95,7 +95,7 @@
         "meanTurnsOnPass": null,
         "slicesDelivered": 10,
         "manualGitInspects": 28,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 3,
         "cutoffs": 0,
@@ -114,7 +114,7 @@
         "meanTurnsOnPass": null,
         "slicesDelivered": 20,
         "manualGitInspects": 21,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 2,
         "cutoffs": 0,
@@ -135,7 +135,7 @@
         "costRatioVsStock": null
       },
       "decision": "hold",
-      "finding": "Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were 0 (stock-2way-conflict-markers, 0 resurrected deletions), 0 (shipped-git-unmerged-prose, 0 resurrected deletions), and 0 (khanna-pierce-stage1-base-delta-slice, 0 resurrected deletions), at +$0.00008/attempt vs stock.",
+      "finding": "Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were 0 (stock-2way-conflict-markers, 0 failed deletion probes), 0 (shipped-git-unmerged-prose, 0 failed deletion probes), and 0 (khanna-pierce-stage1-base-delta-slice, 0 failed deletion probes), at +$0.00008/attempt vs stock.",
       "next": "Hold Stage-1 conflict base-delta slicing on this route pending larger polyglot holdout evaluation."
     },
     "mistralai/mistral-5-nano": {
@@ -147,7 +147,7 @@
         "meanTurnsOnPass": 7,
         "slicesDelivered": 0,
         "manualGitInspects": 58,
-        "resurrectedDeletions": 7,
+        "failedDeletionProbes": 7,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 0,
         "cutoffs": 0,
@@ -166,7 +166,7 @@
         "meanTurnsOnPass": 7,
         "slicesDelivered": 10,
         "manualGitInspects": 77,
-        "resurrectedDeletions": 6,
+        "failedDeletionProbes": 6,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 1,
         "cutoffs": 0,
@@ -185,7 +185,7 @@
         "meanTurnsOnPass": 6.111111111111111,
         "slicesDelivered": 20,
         "manualGitInspects": 26,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 0,
         "cutoffs": 0,
@@ -206,7 +206,7 @@
         "costRatioVsStock": 0.3066575726718075
       },
       "decision": "advance",
-      "finding": "Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were 3 (stock-2way-conflict-markers, 7 resurrected deletions), 3 (shipped-git-unmerged-prose, 6 resurrected deletions), and 9 (khanna-pierce-stage1-base-delta-slice, 0 resurrected deletions), at $-0.00004/attempt vs stock.",
+      "finding": "Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were 3 (stock-2way-conflict-markers, 7 failed deletion probes), 3 (shipped-git-unmerged-prose, 6 failed deletion probes), and 9 (khanna-pierce-stage1-base-delta-slice, 0 failed deletion probes), at $-0.00004/attempt vs stock.",
       "next": "Augment git-unmerged and conflicted file reads with Stage-1 (:1:<path>) base-delta & cross-branch importer slices."
     },
     "tencent/hy4.1-flash": {
@@ -218,7 +218,7 @@
         "meanTurnsOnPass": 7,
         "slicesDelivered": 0,
         "manualGitInspects": 101,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 2,
         "cutoffs": 0,
@@ -237,7 +237,7 @@
         "meanTurnsOnPass": 7,
         "slicesDelivered": 10,
         "manualGitInspects": 107,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 0,
         "cutoffs": 0,
@@ -256,7 +256,7 @@
         "meanTurnsOnPass": 7,
         "slicesDelivered": 20,
         "manualGitInspects": 66,
-        "resurrectedDeletions": 0,
+        "failedDeletionProbes": 0,
         "droppedBranchIntents": 0,
         "unresolvedConflicts": 1,
         "cutoffs": 0,
@@ -276,11 +276,11 @@
         "extraMeanMs": 3936.9,
         "costRatioVsStock": 0.9710891062492593
       },
-      "decision": "retire",
-      "finding": "Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were 8 (stock-2way-conflict-markers, 0 resurrected deletions), 10 (shipped-git-unmerged-prose, 0 resurrected deletions), and 9 (khanna-pierce-stage1-base-delta-slice, 0 resurrected deletions), at +$0.00006/attempt vs stock.",
-      "next": "Do not enable Stage-1 conflict base-delta slicing on this route."
+      "decision": "hold",
+      "finding": "Git 3-way merge passes out of 10 (13-file Git ESM repos, <=7 turns) were 8 (stock-2way-conflict-markers, 0 failed deletion probes), 10 (shipped-git-unmerged-prose, 0 failed deletion probes), and 9 (khanna-pierce-stage1-base-delta-slice, 0 failed deletion probes), at +$0.00006/attempt vs stock.",
+      "next": "Hold Stage-1 conflict base-delta slicing on this route pending larger polyglot holdout evaluation."
     }
   },
-  "finding": "Evaluated a $0-LLM (<3ms) Khanna-Pierce Stage-1 (:1:<path>) Base-Delta Conflict Slicer against stock 2-way Git conflict markers and Modulator’s shipped git-unmerged prose across 90 multi-turn episodes over 13-file Git ESM repositories.",
+  "finding": "Compared Stage-1 Git conflict slices with two-way markers and the shipped git-unmerged reminder in 90 episodes. Failed deletion probes include possible execution errors.",
   "next": "Surface Git Stage-1 (:1:<path>) base O and explicit (O -> HEAD) vs (O -> incoming) intentional-deletion/addition deltas when unmerged paths are inspected."
 }
