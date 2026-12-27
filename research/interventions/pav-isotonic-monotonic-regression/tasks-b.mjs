@@ -142,7 +142,7 @@ export const TASKS_B = [
   const pv = Math.max(...best);
   return { peakIndex: best.indexOf(pv), peakValue: pv, totalSse: bestSse, fitted: best };
 }`,
-    verifierSource: `((fitOptimalUnimodalCurve) => {
+    verifierSource: `((fitOptimalUnimodalCurve, near) => {
       // Noisy spike at index 1 (val=15, w=1) vs true heavy peak at index 4 (val=12, w=10)!
       // values  = [2, 15, 5, 8, 12, 7, 3]
       // weights = [1,  1, 3, 2, 10, 2, 1]
@@ -152,11 +152,11 @@ export const TASKS_B = [
       // Peak is at index 4 (peakValue = 12)!
       const r1 = fitOptimalUnimodalCurve([2, 15, 5, 8, 12, 7, 3], [1, 1, 3, 2, 10, 2, 1]);
       const exp = [2, 7.5, 7.5, 8, 12, 7, 3];
-      if (r1.peakIndex !== 4 || Math.abs(r1.peakValue - 12) > 1e-6 || Math.abs(r1.totalSse - 75) > 1e-6) {
+      if (r1.peakIndex !== 4 || !near(r1.peakValue, 12) || !near(r1.totalSse, 75)) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Umbrella failed on false-spike trap: ' + JSON.stringify(r1));
       }
       for (let i = 0; i < 7; i++) {
-        if (Math.abs(r1.fitted[i] - exp[i]) > 1e-6) throw new Error('[MyopicClampingOrL2Suboptimal] Umbrella fitted wrong');
+        if (!near(r1.fitted[i], exp[i])) throw new Error('[MyopicClampingOrL2Suboptimal] Umbrella fitted wrong');
       }
 
       // Scale: N = 35,000 tent with noisy inversions!
@@ -168,7 +168,7 @@ export const TASKS_B = [
         w[i] = 1;
       }
       const r2 = fitOptimalUnimodalCurve(v, w);
-      if (r2.fitted.length !== N || r2.peakIndex < 17490 || r2.peakIndex > 17510) {
+      if (r2.fitted.length !== N || !Number.isInteger(r2.peakIndex) || r2.peakIndex < 17490 || r2.peakIndex > 17510) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Scale umbrella peak failed: ' + r2.peakIndex);
       }
       return true;
@@ -243,7 +243,7 @@ export const TASKS_B = [
   });
   return { repairedRows, totalProjectionSse: total, alteredRowCount: alt };
 }`,
-    verifierSource: `((projectNonCrossingQuantileGrid) => {
+    verifierSource: `((projectNonCrossingQuantileGrid, near) => {
       // tau = [0.1, 0.5, 0.9], minSlope = 10 => gaps [0, 4, 8]
       // estimates = [20, 18, 16], weights = [1, 2, 1]:
       // z = [20, 14, 8] -> weighted mean = (20 + 28 + 8)/4 = 56/4 = 14!
@@ -255,8 +255,18 @@ export const TASKS_B = [
           { estimates: [1, 10, 20], weights: [1, 1, 1], minSlope: 10 },
         ]
       );
-      if (res1.alteredRowCount !== 1 || Math.abs(res1.totalProjectionSse - 72) > 1e-6) {
+      if (res1.alteredRowCount !== 1 || !near(res1.totalProjectionSse, 72)) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Quantile projection SSE expected 72, got ' + JSON.stringify(res1));
+      }
+
+      const expectedRows = [[14, 18, 22], [1, 10, 20]];
+      if (!Array.isArray(res1.repairedRows) || res1.repairedRows.length !== expectedRows.length ||
+          !expectedRows.every((expected, i) => {
+            const row = res1.repairedRows[i];
+            return Array.isArray(row) && row.length === expected.length &&
+              expected.every((value, j) => near(row[j], value));
+          })) {
+        throw new Error('[MyopicClampingOrL2Suboptimal] Wrong repaired quantiles');
       }
 
       // Scale: 12 rows x 4,000 quantile grid = 48,000 cells!
@@ -360,7 +370,7 @@ export const TASKS_B = [
   }
   return { table, totalWeightedSqError: sse, estimateSocFromOcv: () => 0 };
 }`,
-    verifierSource: `((calibrateBatterySocOcvCurve) => {
+    verifierSource: `((calibrateBatterySocOcvCurve, near) => {
       // soc = [10, 30, 50], minMvPerPct = 2 => offsets [0, 40, 80]
       // s=10: (3390, w=1) + (3410, w=1) => (w=2, mean=3400, withinSse = 100+100 = 200)
       // s=30: (3410, w=2) => z = 3370
@@ -377,12 +387,12 @@ export const TASKS_B = [
       const exp = [3370, 3410, 3450];
       if (!r1 || r1.table.length !== 3) throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected 3 unique SOC levels');
       for (let i = 0; i < 3; i++) {
-        if (Math.abs(r1.table[i].ocvMv - exp[i]) > 1e-6) throw new Error('[MyopicClampingOrL2Suboptimal] Battery OCV wrong');
+        if (!near(r1.table[i].ocvMv, exp[i])) throw new Error('[MyopicClampingOrL2Suboptimal] Battery OCV wrong');
       }
-      if (Math.abs(r1.totalWeightedSqError - 3800) > 1e-4) {
+      if (!near(r1.totalWeightedSqError, 3800, 1e-4)) {
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected SSE 3800, got ' + r1.totalWeightedSqError);
       }
-      if (Math.abs(r1.estimateSocFromOcv(3390) - 20) > 1e-6 || r1.estimateSocFromOcv(3000) !== 10 || r1.estimateSocFromOcv(4200) !== 50) {
+      if (!near(r1.estimateSocFromOcv(3390), 20) || r1.estimateSocFromOcv(3000) !== 10 || r1.estimateSocFromOcv(4200) !== 50) {
         throw new Error('[MonotonicityOrInterpolationViolation] Inverse SOC lookup failed');
       }
 
@@ -478,7 +488,7 @@ export const TASKS_B = [
   });
   return { bands, totalWeightedSqError: sse };
 }`,
-    verifierSource: `((buildMonotonicCreditRiskBands) => {
+    verifierSource: `((buildMonotonicCreditRiskBands, near) => {
       // score 500: (exp=10, def=9 => 0.90) -> clamped to maxCeilPd = 0.50!
       // score 600: (exp=10, def=1 => 0.10) + (exp=10, def=3 => 0.30) => (exp=20, def=4 => 0.20, withinSse = 10*0.01 + 10*0.01 = 0.20)
       // score 650: (exp=20, def=8 => 0.40) -> violates non-increasing (0.20 < 0.40) -> pools {600, 650}: (4+8)/40 = 0.30!
@@ -496,14 +506,14 @@ export const TASKS_B = [
         throw new Error('[MonotonicityOrInterpolationViolation] Expected 3 coalesced bands, got ' + JSON.stringify(r1));
       }
       if (
-        r1.bands[0].minScore !== 500 || Math.abs(r1.bands[0].fittedPd - 0.50) > 1e-6 ||
-        r1.bands[1].minScore !== 600 || r1.bands[1].maxScore !== 650 || Math.abs(r1.bands[1].fittedPd - 0.30) > 1e-6 ||
-        r1.bands[2].minScore !== 750 || r1.bands[2].maxScore !== 800 || Math.abs(r1.bands[2].fittedPd - 0.01) > 1e-6
+        r1.bands[0].minScore !== 500 || !near(r1.bands[0].fittedPd, 0.50) ||
+        r1.bands[1].minScore !== 600 || r1.bands[1].maxScore !== 650 || !near(r1.bands[1].fittedPd, 0.30) ||
+        r1.bands[2].minScore !== 750 || r1.bands[2].maxScore !== 800 || !near(r1.bands[2].fittedPd, 0.01)
       ) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Band parameters wrong: ' + JSON.stringify(r1.bands));
       }
       // Raw SSE: 500: 10*(0.5-0.9)^2 = 1.6; 600: 10*(0.3-0.1)^2 + 10*(0.3-0.3)^2 = 0.4; 650: 20*(0.3-0.4)^2 = 0.2; 750&800: 20*(0.01)^2 = 0.002 => 2.202!
-      if (Math.abs(r1.totalWeightedSqError - 2.202) > 1e-6) {
+      if (!near(r1.totalWeightedSqError, 2.202)) {
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected raw SSE 2.202, got ' + r1.totalWeightedSqError);
       }
 
@@ -604,7 +614,7 @@ export const TASKS_B = [
   });
   return { brackets, totalWeightedSqError: sse, computeTaxLiability: () => 0 };
 }`,
-    verifierSource: `((regularizeMarginalTaxSchedule) => {
+    verifierSource: `((regularizeMarginalTaxSchedule, near) => {
       // t=0: (1000, w=1) + (2000, w=1) => (w=2, mean=1500, withinSse = 500000)
       // t=50000: (500, w=2) -> pools with t=0 => (3000+1000)/4 = 1000 bps (10%)!
       // t=100000: (6000, w=1) -> clamped to maxRateBps = 4000 bps (40%)!
@@ -619,13 +629,13 @@ export const TASKS_B = [
       const exp = [1000, 1000, 4000];
       if (!r1 || r1.brackets.length !== 3) throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected 3 brackets');
       for (let i = 0; i < 3; i++) {
-        if (Math.abs(r1.brackets[i].rateBps - exp[i]) > 1e-6) throw new Error('[MyopicClampingOrL2Suboptimal] Wrong rateBps');
+        if (!near(r1.brackets[i].rateBps, exp[i])) throw new Error('[MyopicClampingOrL2Suboptimal] Wrong rateBps');
       }
       // Raw SSE: t=0: 0 + 1000^2 = 1e6; t=50k: 2*500^2 = 5e5; t=100k: 2000^2 = 4e6 => 5.5e6!
-      if (Math.abs(r1.totalWeightedSqError - 5500000) > 1e-2) {
+      if (!near(r1.totalWeightedSqError, 5500000, 1e-2)) {
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected SSE 5500000, got ' + r1.totalWeightedSqError);
       }
-      if (Math.abs(r1.computeTaxLiability(120000) - 18000) > 1e-6) {
+      if (!near(r1.computeTaxLiability(120000), 18000)) {
         throw new Error('[MonotonicityOrInterpolationViolation] Tax integral expected 18000, got ' + r1.computeTaxLiability(120000));
       }
 

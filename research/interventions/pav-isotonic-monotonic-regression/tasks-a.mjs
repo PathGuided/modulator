@@ -96,7 +96,7 @@ export const TASKS_A = [
   }
   return { knots, calibratedBrierScore: sse / tw, predictProb: () => runMax };
 }`,
-    verifierSource: `((calibrateBinaryClassifierScores) => {
+    verifierSource: `((calibrateBinaryClassifierScores, near) => {
       // Tied rawScore = 0.2 has (1, w=3) and (0, w=1) -> bin (w=4, wy=3 => 0.75)
       // rawScore = 0.5 has (0, w=4) -> (w=4, wy=0 => 0.0) -> pools with 0.2 => (3+0)/8 = 0.375!
       // rawScore = 0.9 has (1, w=2) -> 1.0!
@@ -115,14 +115,14 @@ export const TASKS_A = [
       }
       const exp = [0.375, 0.375, 1.0];
       for (let i = 0; i < 3; i++) {
-        if (Math.abs(cal.knots[i].calibratedProb - exp[i]) > 1e-6) {
+        if (!near(cal.knots[i].calibratedProb, exp[i])) {
           throw new Error('[MyopicClampingOrL2Suboptimal] Wrong calibratedProb: ' + JSON.stringify(cal.knots));
         }
       }
-      if (Math.abs(cal.calibratedBrierScore - 0.1875) > 1e-6) {
+      if (!near(cal.calibratedBrierScore, 0.1875)) {
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected exact raw Brier 0.1875, got ' + cal.calibratedBrierScore);
       }
-      if (Math.abs(cal.predictProb(0.7) - 0.6875) > 1e-6 || cal.predictProb(-5) !== 0.375) {
+      if (!near(cal.predictProb(0.7), 0.6875) || cal.predictProb(-5) !== 0.375) {
         throw new Error('[MonotonicityOrInterpolationViolation] predictProb interpolation failed');
       }
 
@@ -130,12 +130,12 @@ export const TASKS_A = [
       const big = new Array(N);
       for (let i = 0; i < N; i++) big[i] = { rawScore: i, label: i < 22500 ? 1 : 0, sampleWeight: 1 };
       const res = calibrateBinaryClassifierScores(big);
-      if (Math.abs(res.knots[0].calibratedProb - 0.5) > 1e-6 || Math.abs(res.calibratedBrierScore - 0.25) > 1e-6) {
+      if (!near(res.knots[0].calibratedProb, 0.5) || !near(res.calibratedBrierScore, 0.25)) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Scale decreasing step failed');
       }
       let s = 0;
       for (let q = 0; q < 30000; q++) s += res.predictProb(q + 0.5);
-      if (Math.abs(s - 15000) > 1e-4) throw new Error('[MonotonicityOrInterpolationViolation] Scale predict failed');
+      if (!near(s, 15000, 1e-4)) throw new Error('[MonotonicityOrInterpolationViolation] Scale predict failed');
       return true;
     })`,
   },
@@ -230,7 +230,7 @@ export const TASKS_A = [
   });
   return { doseCurve, maxLogLikelihood: ll, maxSafeDoseAtCap: () => null };
 }`,
-    verifierSource: `((fitDoseToxicityMonotonicMle) => {
+    verifierSource: `((fitDoseToxicityMonotonicMle, near) => {
       // d=10: (n=10, k=0) => 0.0
       // d=25: (n=10, k=6) + (n=10, k=4) => (n=20, k=10 => 0.50)
       // d=50: (n=20, k=6 => 0.30) -> pools with d=25 => 16/40 = 0.40!
@@ -251,12 +251,12 @@ export const TASKS_A = [
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected 5 unique doses');
       }
       for (let i = 0; i < 5; i++) {
-        if (Math.abs(r1.doseCurve[i].toxicityProb - expP[i]) > 1e-6 || r1.doseCurve[i].pooledGroupId !== expG[i]) {
+        if (!near(r1.doseCurve[i].toxicityProb, expP[i]) || r1.doseCurve[i].pooledGroupId !== expG[i]) {
           throw new Error('[MyopicClampingOrL2Suboptimal] Wrong Binomial MLE curve: ' + JSON.stringify(r1.doseCurve));
         }
       }
       const expLL = 18 * Math.log(0.36) + 32 * Math.log(0.64);
-      if (Math.abs(r1.maxLogLikelihood - expLL) > 1e-6) {
+      if (!near(r1.maxLogLikelihood, expLL)) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Wrong maxLogLikelihood: ' + r1.maxLogLikelihood);
       }
       if (r1.maxSafeDoseAtCap(0.36) !== 100 || r1.maxSafeDoseAtCap(0.30) !== 10) {
@@ -267,7 +267,9 @@ export const TASKS_A = [
       const big = new Array(N);
       for (let i = 0; i < N; i++) big[i] = { doseMg: i + 1, patients: 20, toxicities: 20 - (i % 21) };
       const r2 = fitDoseToxicityMonotonicMle(big);
-      if (r2.doseCurve.length !== N || r2.doseCurve[0].toxicityProb > r2.doseCurve[N - 1].toxicityProb + 1e-9) {
+      if (r2.doseCurve.length !== N ||
+          !Number.isFinite(r2.doseCurve[0].toxicityProb) || !Number.isFinite(r2.doseCurve[N - 1].toxicityProb) ||
+          r2.doseCurve[0].toxicityProb > r2.doseCurve[N - 1].toxicityProb + 1e-9) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Scale dose MLE failed');
       }
       return true;
@@ -351,7 +353,7 @@ export const TASKS_A = [
   }
   return { schedule, totalWeightedSqError: sse };
 }`,
-    verifierSource: `((fitVolumeDiscountSchedule) => {
+    verifierSource: `((fitVolumeDiscountSchedule, near) => {
       // Tiers q = [10, 50, 100], minDropPerTier = 2:
       // q=10: (p=16, w=1) + (p=24, w=1) => (w=2, mean=20, withinSse = 16+16 = 32)
       // q=50: (p=22, w=2)
@@ -375,11 +377,11 @@ export const TASKS_A = [
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected 3 unique quantity tiers');
       }
       for (let i = 0; i < 3; i++) {
-        if (Math.abs(r1.schedule[i].fittedUnitPrice - exp[i]) > 1e-6) {
+        if (!near(r1.schedule[i].fittedUnitPrice, exp[i])) {
           throw new Error('[MyopicClampingOrL2Suboptimal] Expected [25,23,21], got ' + JSON.stringify(r1.schedule));
         }
       }
-      if (Math.abs(r1.totalWeightedSqError - 132) > 1e-5) {
+      if (!near(r1.totalWeightedSqError, 132, 1e-5)) {
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected totalWeightedSqError=132, got ' + r1.totalWeightedSqError);
       }
 
@@ -387,7 +389,9 @@ export const TASKS_A = [
       const big = new Array(N);
       for (let i = 0; i < N; i++) big[i] = { tierUnits: i + 1, unitPrice: 100 + i * 0.1, dealVolumeWeight: 1 };
       const r2 = fitVolumeDiscountSchedule(big, 0.05);
-      if (r2.schedule.length !== N || r2.schedule[0].fittedUnitPrice - r2.schedule[1].fittedUnitPrice < 0.05 - 1e-9) {
+      if (r2.schedule.length !== N ||
+          !Number.isFinite(r2.schedule[0].fittedUnitPrice) || !Number.isFinite(r2.schedule[1].fittedUnitPrice) ||
+          r2.schedule[0].fittedUnitPrice - r2.schedule[1].fittedUnitPrice < 0.05 - 1e-9) {
         throw new Error('[MonotonicityOrInterpolationViolation] Scale volume discount failed');
       }
       return true;
@@ -464,7 +468,7 @@ export const TASKS_A = [
   });
   return { hazardTable, maxKernelLogLik: ll, totalExpectedDeaths: tot };
 }`,
-    verifierSource: `((estimateMonotonicHazardMle) => {
+    verifierSource: `((estimateMonotonicHazardMle, near) => {
       // age 40: (E=100, d=0) => 0
       // age 50: (E=50, d=6) + (E=50, d=4) => (E=100, d=10 => 0.10)
       // age 60: (E=300, d=10 => 0.0333) -> pools with 50 => (10+10)/(100+300) = 20/400 = 0.05!
@@ -483,11 +487,15 @@ export const TASKS_A = [
         throw new Error('[TiedCovariateOrPythagoreanSseBug] Expected 4 unique ages');
       }
       for (let i = 0; i < 4; i++) {
-        if (Math.abs(r1.hazardTable[i].hazardRate - exp[i]) > 1e-7) {
+        if (!near(r1.hazardTable[i].hazardRate, exp[i], 1e-7)) {
           throw new Error('[MyopicClampingOrL2Suboptimal] Wrong Poisson MLE: ' + JSON.stringify(r1.hazardTable));
         }
       }
-      if (Math.abs(r1.totalExpectedDeaths - 35) > 1e-6) {
+      const expectedKernel = 20 * Math.log(0.05) + 15 * Math.log(0.15) - 35;
+      if (!near(r1.maxKernelLogLik, expectedKernel)) {
+        throw new Error('[MyopicClampingOrL2Suboptimal] Wrong maxKernelLogLik: ' + r1.maxKernelLogLik);
+      }
+      if (!near(r1.totalExpectedDeaths, 35)) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Expected death conservation 35, got ' + r1.totalExpectedDeaths);
       }
 
@@ -495,7 +503,9 @@ export const TASKS_A = [
       const big = new Array(N);
       for (let i = 0; i < N; i++) big[i] = { ageYears: i, personYearsExposure: (i & 3) + 1, observedDeaths: (N - i) % 10 };
       const r2 = estimateMonotonicHazardMle(big);
-      if (r2.hazardTable.length !== N || r2.hazardTable[0].hazardRate > r2.hazardTable[N - 1].hazardRate + 1e-9) {
+      if (r2.hazardTable.length !== N ||
+          !Number.isFinite(r2.hazardTable[0].hazardRate) || !Number.isFinite(r2.hazardTable[N - 1].hazardRate) ||
+          r2.hazardTable[0].hazardRate > r2.hazardTable[N - 1].hazardRate + 1e-9) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Scale Poisson MLE failed');
       }
       return true;
@@ -595,7 +605,7 @@ export const TASKS_A = [
     materializeFit() { return fit.slice(); },
   };
 }`,
-    verifierSource: `((createStreamingIsotonicFitter) => {
+    verifierSource: `((createStreamingIsotonicFitter, near) => {
       const f = createStreamingIsotonicFitter();
       if (f.currentTotalSse() !== 0 || f.currentLastFitted() !== null) {
         throw new Error('[MonotonicityOrInterpolationViolation] Empty fitter failed');
@@ -605,7 +615,7 @@ export const TASKS_A = [
       f.pushPoint(14, 1);
       if (f.currentTotalSse() !== 0 || f.currentBlockCount() !== 2) throw new Error('[MyopicClampingOrL2Suboptimal] Step 2 failed');
       f.pushPoint(6, 2); // pools all 3: (10 + 14 + 12)/4 = 9! SSE = (9-10)^2 + (9-14)^2 + 2*(9-6)^2 = 1 + 25 + 18 = 44!
-      if (Math.abs(f.currentLastFitted() - 9) > 1e-6 || Math.abs(f.currentTotalSse() - 44) > 1e-6 || f.currentBlockCount() !== 1) {
+      if (!near(f.currentLastFitted(), 9) || !near(f.currentTotalSse(), 44) || f.currentBlockCount() !== 1) {
         throw new Error('[MyopicClampingOrL2Suboptimal] Step 3 cascade SSE expected 44, got ' + f.currentTotalSse());
       }
       if (JSON.stringify(f.materializeFit()) !== JSON.stringify([9, 9, 9])) {

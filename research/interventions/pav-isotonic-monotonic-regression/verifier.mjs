@@ -22,7 +22,9 @@ export function runPavaVerifier(code, fnName, verifierSource, timeout = 1500) {
     };
   }
 
-  const wrapped = `(function() {\n${code}\n;\nif (typeof ${fnName} !== 'function') {\n  throw new Error('[RuntimeError] Expected function ${fnName} to be defined');\n}\nreturn (${verifierSource})(${fnName});\n})()`;
+  // Construct the comparison inside the submission's VM realm.
+  const near = '(actual, expected, tolerance = 1e-6) => Number.isFinite(actual) && Math.abs(actual - expected) <= tolerance';
+  const wrapped = `(function() {\n${code}\n;\nif (typeof ${fnName} !== 'function') {\n  throw new Error('[RuntimeError] Expected function ${fnName} to be defined');\n}\nreturn (${verifierSource})(${fnName}, ${near});\n})()`;
 
   const ctx = vm.createContext({
     structuredClone,

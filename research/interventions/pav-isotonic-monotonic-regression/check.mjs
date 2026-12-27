@@ -45,4 +45,19 @@ for (const task of TASKS) {
   );
 }
 
+// Keep all other oracle outputs correct to isolate false passes on required fields.
+for (const [fnName, override] of [
+  ['fitDoseToxicityMonotonicMle', 'maxLogLikelihood: NaN'],
+  ['estimateMonotonicHazardMle', 'maxKernelLogLik: 0'],
+  ['projectNonCrossingQuantileGrid', 'totalProjectionSse: undefined'],
+  ['projectNonCrossingQuantileGrid', 'repairedRows: [[20, 18, 16], [1, 10, 20]]'],
+]) {
+  const task = TASKS.find(t => t.fnName === fnName);
+  const code = `function ${fnName}(...args) {
+    return { ...(${task.oracleCode})(...args), ${override} };
+  }`;
+  const result = gradePavaSubmission(task, code);
+  assert.equal(result.failureKind, 'myopic_clamping_or_l2_suboptimal', `${fnName}: ${override}`);
+}
+
 console.log('pav-isotonic-monotonic-regression check passed (10/10 tasks verified).');
