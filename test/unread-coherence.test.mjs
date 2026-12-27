@@ -77,3 +77,62 @@ test('computeUnreadCoverage computes contiguous unread intervals accurately', ()
   assert.deepEqual(cov.unreadRanges, [[21, 49], [61, 100]]);
   assert.equal(cov.unreadCount, 69);
 });
+
+test('short JS methods cannot fill every peer slot with the next method’s mutation', () => {
+  const prev = [
+    'class Ledger {',
+    '  charge(n) { this.total += n; }',
+    '\n'.repeat(80),
+    ...Array.from({ length: 5 }, (_, i) => `  band${i}(n) { return n * ${i}; }`),
+    '  refund(n) { this.total -= n; }',
+    '  restore(input) {',
+    '    const fields = input.replace(/}/g, "").split(",");',
+    ...Array.from({ length: 40 }, (_, i) => `    if (!fields[${i}]) { return; }`),
+    '    this.total = Number(fields[0]);',
+    '  }',
+    '}',
+  ].join('\n');
+  const next = prev.replace('+= n', '+= Math.round(n)');
+  const dir = new Map([['ledger.mjs', [[1, 4]]]]);
+  const note = buildUnreadCoherenceNote('ledger.mjs', prev, next, dir);
+  assert.match(note.text, /refund\(n\)/);
+  assert.match(note.text, /restore\(input\)/);
+  assert.doesNotMatch(note.text, /band\d/);
+});
+
+test('Python state reads stop at dedent and stay with the owning method', () => {
+  const prev = [
+    'class Link:',
+    '    def insert(self, link):',
+    '        self.next = link',
+    '\n'.repeat(80),
+    '    def size(self):',
+    '        return 1',
+    '    def unlink(self):',
+    '        return self.next',
+  ].join('\n');
+  const next = prev.replace('= link', '= link.next');
+  const dir = new Map([['link.py', [[1, 4]]]]);
+  const note = buildUnreadCoherenceNote('link.py', prev, next, dir);
+  assert.match(note.text, /unlink\(self\)/);
+  assert.doesNotMatch(note.text, /size\(self\)/);
+  recordReadWindow(dir, 'link.py', 87, 88);
+  assert.equal(buildUnreadCoherenceNote('link.py', prev, next, dir), null);
+});
+
+test('Elixir one-line helpers do not inherit calls from a following declaration', () => {
+  const prev = [
+    'defmodule Bills do',
+    '  def charge(n), do: Rates.normalize_cents(n)',
+    '\n'.repeat(80),
+    '  defp band(n), do: n * 2',
+    '  def refund(n) do',
+    '    -Rates.normalize_cents(n)',
+    '  end',
+    'end',
+  ].join('\n');
+  const next = prev.replace('normalize_cents(n)', 'normalize_cents(abs(n))');
+  const note = buildUnreadCoherenceNote('bills.ex', prev, next, new Map([['bills.ex', [[1, 4]]]]));
+  assert.match(note.text, /refund\(n\)/);
+  assert.doesNotMatch(note.text, /band\(n\)/);
+});

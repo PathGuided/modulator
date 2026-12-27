@@ -57,7 +57,7 @@ import {
   adjustReadWindowsAfterEdit,
   buildUnreadCoherenceNote,
   readBoundedCheckoutText,
-  recordReadWindow,
+  recordDeliveredRead,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { resolveCodegenProvenance } from './codegen-provenance.mjs';
@@ -70,6 +70,11 @@ import { buildHttpRouteContractNote } from './http-route-guard.mjs';
 import { buildPubSubContractNote } from './pubsub-guard.mjs';
 import { buildRetrySideEffectNote } from './retry-guard.mjs';
 import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
+import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
+import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
+import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from './rothermel-verify.mjs';
+import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
+import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -544,6 +549,7 @@ export function createPiHookController({
 
   // $0-LLM partial-read state coherence radar state (universal in active build mode).
   const readDirectory = new Map();
+  const storedReads = new Map();
   const unreadCoherenceKeysSeen = new Set();
   let unreadCoherenceDeliveries = 0;
 
@@ -589,6 +595,29 @@ export function createPiHookController({
   // $0-LLM Codd SQL schema-query coupling guard state (universal in active build mode).
   const schemaQueryKeysSeen = new Set();
   let schemaQueryDeliveries = 0;
+
+  // $0-LLM Dijkstra acquire-release exit-symmetry guard state (universal in active build mode).
+  const acquireReleaseKeysSeen = new Set();
+  let acquireReleaseDeliveries = 0;
+
+  // $0-LLM Bridgman dimensional unit-seam guard state (universal in active build mode).
+  const dimensionalKeysSeen = new Set();
+  let dimensionalDeliveries = 0;
+
+  // $0-LLM Hoare shared-mutable-export representation-exposure guard state (family-policy gated).
+  const hoareSharedKeysSeen = new Set();
+  let hoareSharedDeliveries = 0;
+
+  // $0-LLM Denning cross-file source-to-sink taint guard state (universal in active build mode).
+  const sinkTaintKeysSeen = new Set();
+  let sinkTaintDeliveries = 0;
+
+  // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
+  const rothermelEditedSinceCheck = new Set();
+  const rothermelAllEditedSources = new Set();
+  const rothermelLastCheckedContent = new Map();
+  const rothermelVerifiedTests = new Set();
+  let rothermelRefusals = 0;
 
   function stopCapture(error) {
     eventSink = null;
@@ -887,6 +916,7 @@ export function createPiHookController({
     tabuDeliveries = 0;
     lastTabuTurn = -10;
     readDirectory.clear();
+    storedReads.clear();
     unreadCoherenceKeysSeen.clear();
     unreadCoherenceDeliveries = 0;
     esmLinkerKeysSeen.clear();
@@ -910,6 +940,19 @@ export function createPiHookController({
     retryGuardDeliveries = 0;
     schemaQueryKeysSeen.clear();
     schemaQueryDeliveries = 0;
+    acquireReleaseKeysSeen.clear();
+    acquireReleaseDeliveries = 0;
+    dimensionalKeysSeen.clear();
+    dimensionalDeliveries = 0;
+    hoareSharedKeysSeen.clear();
+    hoareSharedDeliveries = 0;
+    sinkTaintKeysSeen.clear();
+    sinkTaintDeliveries = 0;
+    rothermelEditedSinceCheck.clear();
+    rothermelAllEditedSources.clear();
+    rothermelLastCheckedContent.clear();
+    rothermelVerifiedTests.clear();
+    rothermelRefusals = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1319,8 +1362,10 @@ export function createPiHookController({
     const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
     const retryGuardEnabled = process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0';
     const schemaQueryEnabled = process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0';
+    const dimensionalEnabled = process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0';
+    const sinkTaintEnabled = process.env.PI_MODULATOR_SINK_TAINT_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled || dimensionalEnabled || sinkTaintEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1636,9 +1681,11 @@ export function createPiHookController({
     ) {
       if (toolName === 'read') {
         const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
-        const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
+        const returnedLines = recordDeliveredRead(readDirectory, storedReads, {
+          cwd: sessionCwd, path: pathVal, startLine, limit: inputObj.limit, rawText,
+          truncation: event.details?.truncation, result: deliveryCtx.toolResult,
+        });
         if (returnedLines > 0) {
-          recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
           if (process.env.PI_MODULATOR_FISHEYE_READ !== '0') {
             const outline = buildFisheyeOutlineNote(
               sessionCwd,
@@ -1722,6 +1769,38 @@ export function createPiHookController({
               allNotes.push(schemaHit.text);
             }
           }
+          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
+            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
+            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
+              acquireReleaseKeysSeen.add(arHit.key);
+              acquireReleaseDeliveries += 1;
+              allNotes.push(arHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0' && dimensionalDeliveries < 4) {
+            const dimHit = buildDimensionalSeamNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (dimHit && !dimensionalKeysSeen.has(dimHit.key)) {
+              dimensionalKeysSeen.add(dimHit.key);
+              dimensionalDeliveries += 1;
+              allNotes.push(dimHit.text);
+            }
+          }
+          if (resolveFamilyPolicy(model).settings.hoare_shared_mutable_guard === true && hoareSharedDeliveries < 4) {
+            const hoareHit = buildHoareSharedMutableNote(sessionCwd, pathVal, nextText);
+            if (hoareHit && !hoareSharedKeysSeen.has(hoareHit.key)) {
+              hoareSharedKeysSeen.add(hoareHit.key);
+              hoareSharedDeliveries += 1;
+              allNotes.push(hoareHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_SINK_TAINT_GUARD !== '0' && sinkTaintDeliveries < 4) {
+            const taintHit = buildCrossFileSinkTaintNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (taintHit && !sinkTaintKeysSeen.has(taintHit.key)) {
+              sinkTaintKeysSeen.add(taintHit.key);
+              sinkTaintDeliveries += 1;
+              allNotes.push(taintHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1756,6 +1835,38 @@ export function createPiHookController({
               schemaQueryKeysSeen.add(schemaHit.key);
               schemaQueryDeliveries += 1;
               allNotes.push(schemaHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
+            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
+            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
+              acquireReleaseKeysSeen.add(arHit.key);
+              acquireReleaseDeliveries += 1;
+              allNotes.push(arHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_DIMENSIONAL_GUARD !== '0' && dimensionalDeliveries < 4) {
+            const dimHit = buildDimensionalSeamNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (dimHit && !dimensionalKeysSeen.has(dimHit.key)) {
+              dimensionalKeysSeen.add(dimHit.key);
+              dimensionalDeliveries += 1;
+              allNotes.push(dimHit.text);
+            }
+          }
+          if (resolveFamilyPolicy(model).settings.hoare_shared_mutable_guard === true && hoareSharedDeliveries < 4) {
+            const hoareHit = buildHoareSharedMutableNote(sessionCwd, pathVal, nextText);
+            if (hoareHit && !hoareSharedKeysSeen.has(hoareHit.key)) {
+              hoareSharedKeysSeen.add(hoareHit.key);
+              hoareSharedDeliveries += 1;
+              allNotes.push(hoareHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_SINK_TAINT_GUARD !== '0' && sinkTaintDeliveries < 4) {
+            const taintHit = buildCrossFileSinkTaintNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (taintHit && !sinkTaintKeysSeen.has(taintHit.key)) {
+              sinkTaintKeysSeen.add(taintHit.key);
+              sinkTaintDeliveries += 1;
+              allNotes.push(taintHit.text);
             }
           }
         }
@@ -1816,6 +1927,31 @@ export function createPiHookController({
         nonVacuousKeysSeen.add(nvHit.key);
         nonVacuousDeliveries += 1;
         allNotes.push(nvHit.text);
+      }
+    }
+
+    if (
+      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      !cancelled &&
+      !timedOut
+    ) {
+      if ((toolName === 'edit' || toolName === 'write') && !isError && pathVal) {
+        rothermelEditedSinceCheck.add(pathVal);
+        rothermelAllEditedSources.add(pathVal);
+        rothermelVerifiedTests.clear();
+      } else if (SHELL_TOOLS.has(toolName) && !isError && commandVal) {
+        const cls = classifyVerifiedTestsFromCommand(commandVal);
+        if (cls.isTestRun) {
+          for (const rel of rothermelEditedSinceCheck) {
+            const snap = readBoundedCheckoutText(sessionCwd, rel);
+            if (snap != null) rothermelLastCheckedContent.set(rel, snap);
+          }
+          rothermelEditedSinceCheck.clear();
+          if (cls.isFullSuite) rothermelVerifiedTests.add('__FULL__');
+          else for (const tp of cls.testPaths) rothermelVerifiedTests.add(tp);
+        }
       }
     }
 
@@ -2027,6 +2163,26 @@ export function createPiHookController({
         decision,
         outcomes,
       };
+    }
+
+    if (
+      process.env.PI_MODULATOR_ROTHERMEL_VERIFY !== '0' &&
+      role === 'build' &&
+      currentMode === 'active' &&
+      finishKind !== 'review_verdict' &&
+      rothermelRefusals < 1
+    ) {
+      const rothermelReason = evaluateRothermelVerifyGate({
+        cwd: sessionCwd,
+        editedSinceCheck: rothermelEditedSinceCheck,
+        lastCheckedContent: rothermelLastCheckedContent,
+        allEditedSources: rothermelAllEditedSources,
+        verifiedTestFiles: rothermelVerifiedTests,
+      });
+      if (rothermelReason) {
+        rothermelRefusals += 1;
+        return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
+      }
     }
 
     if (deliveryCtx.reviewOutcome) {
@@ -2280,7 +2436,7 @@ export function createPiHookController({
           openWitnesses.retried = true;
           openWitnesses.change = change;
           openWitnesses.failing = failing;
-          return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length), { model: found.model, witnesses: failing }, true);
+          return hold(formatReplayMessage({ witnesses: failing }, found.witnesses.length, { cwd: sessionCwd }), { model: found.model, witnesses: failing }, true);
         }
       }
       if (failing.length) {
@@ -2301,7 +2457,7 @@ export function createPiHookController({
       if (found !== null) witnessSearched = true;
       if (result.witnesses?.length) {
         openWitnesses = { found: result, failing: result.witnesses, change, retried: false };
-        return hold(formatWitnessMessage(result), result, false);
+        return hold(formatWitnessMessage(result, { cwd: sessionCwd }), result, false);
       }
       found?.dispose?.();
       if (result.stop) return result.stop;

@@ -1,0 +1,2834 @@
+{
+  "planHash": "105f0cc14e5cb6bf6b32e62115212321ef24e379b2c1dabdb19cd00a950b4f9b",
+  "date": "2026-12-27",
+  "observations": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.002392,
+      "elapsedMs": 91126,
+      "taskKind": "clean",
+      "reviewVerdict": "incomplete",
+      "findingSeverities": [],
+      "reviewTurns": 10,
+      "execCommandCount": 11,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.002856,
+      "elapsedMs": 96787,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001428,
+      "elapsedMs": 45525,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.000886,
+      "elapsedMs": 20263,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001533,
+      "elapsedMs": 56250,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 4,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001095,
+      "elapsedMs": 29923,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.000793,
+      "elapsedMs": 27051,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001368,
+      "elapsedMs": 40238,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001235,
+      "elapsedMs": 34325,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 4,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001083,
+      "elapsedMs": 28731,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor",
+        "minor"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001198,
+      "elapsedMs": 29153,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001019,
+      "elapsedMs": 24435,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 4,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001532,
+      "elapsedMs": 50987,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001139,
+      "elapsedMs": 30456,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor",
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 5,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.002425,
+      "elapsedMs": 70398,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 5,
+      "failingExecCount": 2,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001009,
+      "elapsedMs": 28156,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001273,
+      "elapsedMs": 36668,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor",
+        "advisory"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.004043,
+      "elapsedMs": 155782,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 5,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.002266,
+      "elapsedMs": 57966,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking",
+        "blocking",
+        "minor",
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.000509,
+      "elapsedMs": 13406,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 5,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.000888,
+      "elapsedMs": 22481,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001078,
+      "elapsedMs": 27219,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.000872,
+      "elapsedMs": 20609,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.010539,
+      "elapsedMs": 277178,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "escalate_demoted_finding",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 1
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.00137,
+      "elapsedMs": 32373,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "advisory"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.002014,
+      "elapsedMs": 50972,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking",
+        "minor",
+        "minor"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 4,
+      "failingExecCount": 2,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001374,
+      "elapsedMs": 36987,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [
+        "advisory"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 8,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.00088,
+      "elapsedMs": 29578,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [
+        "advisory"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 4,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001308,
+      "elapsedMs": 36043,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "minor"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001757,
+      "elapsedMs": 55554,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 4,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.000829,
+      "elapsedMs": 13865,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 9,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.002023,
+      "elapsedMs": 35095,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.002095,
+      "elapsedMs": 44918,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.000873,
+      "elapsedMs": 9576,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 9,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.000993,
+      "elapsedMs": 14291,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001005,
+      "elapsedMs": 14015,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001232,
+      "elapsedMs": 19775,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001163,
+      "elapsedMs": 20612,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.00067,
+      "elapsedMs": 8415,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.000903,
+      "elapsedMs": 10969,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001796,
+      "elapsedMs": 28354,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 4,
+      "failingExecCount": 2,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.003155,
+      "elapsedMs": 71255,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 4,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "triage_blocking_findings",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.000809,
+      "elapsedMs": 7801,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 4,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 8,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001495,
+      "elapsedMs": 25291,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 4,
+      "failingExecCount": 2,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 9,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001797,
+      "elapsedMs": 35162,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 3,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.000654,
+      "elapsedMs": 6399,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 5,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001213,
+      "elapsedMs": 18571,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001001,
+      "elapsedMs": 17038,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001033,
+      "elapsedMs": 15950,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001197,
+      "elapsedMs": 27577,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.002399,
+      "elapsedMs": 45091,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.00178,
+      "elapsedMs": 31872,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.00216,
+      "elapsedMs": 40446,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 5,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.003792,
+      "elapsedMs": 81643,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.002076,
+      "elapsedMs": 38178,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 5,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.000853,
+      "elapsedMs": 13345,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 5,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001268,
+      "elapsedMs": 27056,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 4,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.002039,
+      "elapsedMs": 38349,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 4,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 4,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001129,
+      "elapsedMs": 16776,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 5,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.000378,
+      "elapsedMs": 6113,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 5,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.003045,
+      "elapsedMs": 158483,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001808,
+      "elapsedMs": 85447,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.00134,
+      "elapsedMs": 440801,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 2,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.002034,
+      "elapsedMs": 114384,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.003427,
+      "elapsedMs": 147422,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 3,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.002408,
+      "elapsedMs": 86741,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 3,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.008725,
+      "elapsedMs": 281810,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 5,
+      "failingExecCount": 3,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 1
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.003422,
+      "elapsedMs": 508029,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 4,
+      "failingExecCount": 4,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 3,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.005582,
+      "elapsedMs": 243189,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 4,
+      "failingExecCount": 2,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 14,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001631,
+      "elapsedMs": 59731,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 3,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.002436,
+      "elapsedMs": 117287,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "webhook-raw-hmac-dispatcher",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.004866,
+      "elapsedMs": 215351,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "triage_blocking_findings",
+      "builderTurns": 6,
+      "editedFilesCount": 3,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.004906,
+      "elapsedMs": 222012,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 2,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-iso8601-utc-month-clamping",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.003207,
+      "elapsedMs": 148602,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 7,
+      "failingExecCount": 3,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "rbac-suspended-group-inheritance",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001794,
+      "elapsedMs": 92343,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 7,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.000784,
+      "elapsedMs": 37935,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 5,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001439,
+      "elapsedMs": 99291,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001843,
+      "elapsedMs": 327640,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001367,
+      "elapsedMs": 65832,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-fnv1a-consistent-hash-ring",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.003404,
+      "elapsedMs": 383396,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multipart-chunk-manifest-committer",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.002143,
+      "elapsedMs": 92830,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001998,
+      "elapsedMs": 111538,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sla-error-budget-pager-exporter",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.00289,
+      "elapsedMs": 139709,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 8,
+      "execCommandCount": 5,
+      "failingExecCount": 3,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 1,
+      "gateTrigger": "verify_runtime_claim",
+      "builderTurns": 5,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 13,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-half-open-interval-coalescer",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.001053,
+      "elapsedMs": 38559,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 5,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "popper-verdict-execution-and-demotion-gate",
+      "mark": "P",
+      "usd": 0.003357,
+      "elapsedMs": 154456,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 1,
+      "firedNudges": [
+        "audit_caller_and_producer_seams",
+        "verify_review_with_live_probe"
+      ],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.002064,
+      "elapsedMs": 93427,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 3,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-bankers-half-even-prorater",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001452,
+      "elapsedMs": 64709,
+      "taskKind": "clean",
+      "reviewVerdict": "pass",
+      "findingSeverities": [],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 0,
+      "editedFilesCount": 0,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 6,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-rfc9110-weak-etag-cache",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.00467,
+      "elapsedMs": 166059,
+      "taskKind": "clean",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking",
+        "blocking",
+        "blocking",
+        "blocking"
+      ],
+      "reviewTurns": 6,
+      "execCommandCount": 2,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 2,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 12,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "upfront-probe-and-severity-review-prompt",
+      "mark": "P",
+      "usd": 0.001204,
+      "elapsedMs": 44270,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 4,
+      "execCommandCount": 1,
+      "failingExecCount": 1,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 10,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "fx-zero-decimal-csv-settlement",
+      "arm": "stock-ungated-v2-review",
+      "mark": "P",
+      "usd": 0.001554,
+      "elapsedMs": 64916,
+      "taskKind": "defect",
+      "reviewVerdict": "needs-fix",
+      "findingSeverities": [
+        "blocking"
+      ],
+      "reviewTurns": 5,
+      "execCommandCount": 1,
+      "failingExecCount": 0,
+      "firedNudges": [],
+      "gateRefusals": 0,
+      "gateTrigger": null,
+      "builderTurns": 6,
+      "editedFilesCount": 1,
+      "gradeStage": "pass",
+      "call": {
+        "calls": 11,
+        "promptTokens": 0,
+        "completionTokens": 0,
+        "reasoningTokens": 0,
+        "cutoffs": 0
+      }
+    }
+  ]
+}
