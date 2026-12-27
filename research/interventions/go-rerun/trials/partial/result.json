@@ -1,0 +1,114 @@
+{
+  "planHash": "dfdf6e815647e59741aaf4b1bd084ea9952abfb5ab55e54bf5e5d347cd33c35c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FFPPPPPFFFFPPPPPFFFFPPPPPFFFFPPPPPFF",
+      "usd": 0,
+      "intervened": "000000000000000000000000000000000000"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "repeat",
+      "marks": "PPPFFFPPPPPPFFFPPPPPPFFFPPPPPPFFFPPP",
+      "usd": 0,
+      "intervened": "110111011110111011110111011110111011"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "seen",
+      "marks": "PPPPFFFFPPPPPFFFFPPPPPFFFFPPPPPFFFFP",
+      "usd": 0,
+      "intervened": "110011101110011101110011101110011101"
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "current",
+      "marks": "PPPPFPPPFPPPPFPPPFPPPPFPPPFPPPPFPPPF",
+      "usd": 0,
+      "intervened": "110010010110010010110010010110010010"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FFPPPPPFFFFPPPPPFFFFPPPPPFFFFPPPPPFF",
+      "usd": 0,
+      "intervened": "000000000000000000000000000000000000"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "repeat",
+      "marks": "PPPFFFPPPPPPFFFPPPPPPFFFPPPPPPFFFPPP",
+      "usd": 0,
+      "intervened": "110111011110111011110111011110111011"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "seen",
+      "marks": "PPPPFFFFPPPPPFFFFPPPPPFFFFPPPPPFFFFP",
+      "usd": 0,
+      "intervened": "110011101110011101110011101110011101"
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "current",
+      "marks": "PPPPFPPPFPPPPFPPPFPPPPFPPPFPPPPFPPPF",
+      "usd": 0,
+      "intervened": "110010010110010010110010010110010010"
+    }
+  ],
+  "remaining": [
+    2,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    2,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    2,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Across the same 36 scripted histories, current case evidence targeted 28 finishes correctly against 20 for stock and 24 for repeating the command. It missed four residual defects after a test rename.",
+      "next": "Check the identity of renamed tests before using a name to request a rerun. Establish natural incidence before measuring builder behavior."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Across the same 36 scripted histories, current case evidence targeted 28 finishes correctly against 20 for stock and 24 for repeating the command. It missed four residual defects after a test rename.",
+      "next": "Check the identity of renamed tests before using a name to request a rerun. Establish natural incidence before measuring builder behavior."
+    }
+  },
+  "finding": "The same 36 Go histories gave 28 correct finish decisions with revision-bound case checks, 24 with a repeat request and 20 with stock. The revision rule missed four defects after a test rename.",
+  "next": "Keep the current runtime. Verify whether the next check would actually exercise the unresolved case before triggering any builder follow-up."
+}
