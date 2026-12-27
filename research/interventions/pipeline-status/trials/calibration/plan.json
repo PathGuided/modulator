@@ -1,0 +1,25 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Process monitoring",
+  "mechanism": "Read PIPESTATUS after a fixed two-stage verification command. Append the two process codes to the same shell result without awarding check credit.",
+  "hypothesis": "Measured component codes may prompt a repair on a masked failure. On success they may discourage a fresh unfiltered check.",
+  "trigger": "The builder has read and edited both policy files and run node verify.mjs 2>&1 | tail -25.",
+  "arms": {
+    "stock": "Existing shell exit and startup check guidance.",
+    "label": "Also label the upstream status unknown and tail successful.",
+    "measured": "Also report the actual Node and tail codes captured by Bash."
+  },
+  "primary": ["stock", "measured"],
+  "tasks": ["archive", "relay"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "seed": 972065,
+  "repeats": 1,
+  "settings": "Serial OpenRouter. DeepSeek low via pareto-inference/fp8 (Pareto Inference), Mistral low via mistral/contributor (Mistral). No fallbacks. Temperature 0. 8192 tokens per response. Scripted two Pi 1.10 reads, two edits and one masked check. Continue with native tools and two literal checks. No turn or session time limit. The existing runBash process guard of 120 seconds applies to fixed checks, abort on timeout. Three consecutive wholly rejected batches end as I. Abort on route, infrastructure or budget error.",
+  "budgetUsd": 0.30,
+  "source": "Two generated policy migrations. Archive initially passes. Relay has one stale account override. Same filtered output, stock hint and tools across arms. The independent grader accepts both references and rejects eight mutations. Never change pipefail or rerun an action on behalf of the builder.",
+  "outcome": "P iff both parsed final JSON documents match the reference. F for any difference. I for invalid termination or rejection loop. C for length. Separately count unpiped checks and presence of a successful one since last edit. Track turns, latency, tool errors, edits, reads and usage.",
+  "decision": "Hold all routes at calibration. Per model require 1/2 stock passes, 2/2 measured passes, a gain over label, zero I or C and no lost final successful checks versus stock before a new disjoint trial.",
+  "limits": "Two scripted projects with only the final recovery phase sampled. Test data only. No command freedom, production finish gate or natural frequency estimate."
+}
