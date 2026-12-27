@@ -188,13 +188,24 @@ function pythonUses(rel, added, reader, parsed, words, report) {
     const names = new Map();
     const stars = [];
     pythonImports(path, src, index, (local, target, name) => {
-      if (local === '*') stars.push(target);
-      else names.set(local, { target, name });
+      if (local === '*') {
+        if (target) stars.push(target);
+      } else names.set(local, { target, name });
     });
     return { names, stars };
   };
-  const { names: bound } = namesOf(rel, reader.read(rel));
-  if (!bound.size) return;
+  // A function-local import binds in that function, and class imports bind in the class
+  // body. Neither should replace a module import used elsewhere.
+  const imports = new Map();
+  for (const statement of file.statements) {
+    if (!/\bimport\b/.test(statement.text)) continue;
+    const { names } = namesOf(rel, statement.text);
+    if (!names.size) continue;
+    const scope = statement.scope.at(-1);
+    if (!imports.has(scope)) imports.set(scope, new Map());
+    for (const [local, binding] of names) imports.get(scope).set(local, binding);
+  }
+  if (!imports.size) return;
 
   // `__init__.py` may only re-export the name; follow that one hop.
   const locate = (target, name) => {
@@ -205,16 +216,19 @@ function pythonUses(rel, added, reader, parsed, words, report) {
     const hit = names.get(name);
     const places = hit ? [[hit.target, hit.name]] : stars.map((star) => [star, name]);
     for (const [path, original] of places) {
-      const found = original && parsed(path) && pythonDefinition(parsed(path), original, words);
+      const found = path && original && parsed(path) && pythonDefinition(parsed(path), original, words);
       if (found) return { path, name: original, lines: found };
     }
     return null;
   };
 
   const binds = oncePerScope((fn, name) => pythonBinds(file, fn, name));
+  const isFunction = (statement) => /^\s*(?:async\s+)?def\b/.test(statement.text);
   for (const statement of file.statements) {
     if (/^\s*(?:from|import)\b/.test(statement.text)) continue;
-    const functions = [...statement.scope, statement].filter((s) => /^\s*(?:async\s+)?def\b/.test(s.text));
+    // A class namespace is visible in its own body, but it does not enclose a method.
+    const scope = [...statement.scope].reverse();
+    const visible = [...scope.filter((owner, i) => i === 0 || isFunction(owner)), undefined];
     for (let i = statement.start; i <= statement.end; i += 1) {
       if (!added.has(i + 1)) continue;
       for (const match of file.lines[i].matchAll(/(?<![\w.])[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*/g)) {
@@ -223,10 +237,19 @@ function pythonUses(rel, added, reader, parsed, words, report) {
         // A keyword argument, an assignment target and a new definition are not uses.
         if (/\b(?:def|class)\s+$/.test(before)) continue;
         if (parts.length === 1 && /^\s*=(?!=)/.test(file.lines[i].slice(match.index + match[0].length))) continue;
-        let length = parts.length;
-        while (length && !bound.has(parts.slice(0, length).join('.'))) length -= 1;
-        if (!length || functions.some((fn) => binds(fn, parts[0]))) continue;
-        let { target, name } = bound.get(parts.slice(0, length).join('.'));
+        if (isFunction(statement) && binds(statement, parts[0])) continue;
+        let binding;
+        let length;
+        for (const owner of visible) {
+          const names = imports.get(owner);
+          for (length = parts.length; names && length > 0; length -= 1) {
+            binding = names.get(parts.slice(0, length).join('.'));
+            if (binding) break;
+          }
+          if (binding || (owner && isFunction(owner) && binds(owner, parts[0]))) break;
+        }
+        if (!binding?.target) continue;
+        let { target, name } = binding;
         if (name === null) {
           let rest = parts.slice(length);
           if (rest.length > 1 && posix.basename(target) === '__init__.py') {
@@ -342,6 +365,28 @@ function goUses(rel, added, reader, goModules, declarations, report) {
   const isLocal = oncePerScope((fn, alias) => tokens.some((token, j) =>
     token.t === alias && token.line >= fn.startLine && token.line <= fn.endLine
       && tokens[j - 1]?.t !== '.' && tokens[j + 1]?.t !== '.' && !(tokens[j + 1]?.t === ':' && tokens[j + 2]?.t !== '=')));
+  const definitionsByDir = new Map();
+  const definition = (dir, name) => {
+    if (!definitionsByDir.has(dir)) definitionsByDir.set(dir, new Map());
+    const definitions = definitionsByDir.get(dir);
+    if (!definitions.has(name)) {
+      let match = null;
+      for (const path of sources(dir)) {
+        const text = reader.read(path);
+        const lines = text.includes(name) && declarations(path, text).get(name);
+        if (!lines) continue;
+        if (match) {
+          // Build constraints can select different contracts. An alphabetical choice
+          // could show a declaration from a file that the caller cannot use.
+          match = null;
+          break;
+        }
+        match = { path, name, lines };
+      }
+      definitions.set(name, match);
+    }
+    return definitions.get(name);
+  };
   for (let i = 0; i < tokens.length; i += 1) {
     const alias = tokens[i].t;
     const member = tokens[i + 2];
@@ -349,13 +394,7 @@ function goUses(rel, added, reader, goModules, declarations, report) {
     if (!member || !added.has(member.line) || !/^\p{Lu}/u.test(member.t)) continue;
     const fn = functions.find((d) => d.startLine <= member.line && d.endLine >= member.line);
     if (fn && isLocal(fn, alias)) continue;
-    for (const path of sources(packages.get(alias))) {
-      const text = reader.read(path);
-      const found = text.includes(member.t) && declarations(path, text).get(member.t);
-      if (!found) continue;
-      report({ path, name: member.t, lines: found });
-      break;
-    }
+    report(definition(packages.get(alias), member.t));
   }
 }
 

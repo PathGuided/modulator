@@ -191,7 +191,8 @@ function pythonModule(stem, fileSet) {
   return fileSet.has(init) ? init : null;
 }
 
-// `onName(local, file, name)` reports each bound name; `name` is null when `local` is the module itself.
+// `onName(local, file, name)` reports bindings. A null file marks an unresolved import,
+// and a null name marks a binding to the module itself.
 export function pythonImports(path, src, { fileSet }, onName) {
   const targets = [];
   if (!src.includes('import')) return targets;
@@ -206,31 +207,38 @@ export function pythonImports(path, src, { fileSet }, onName) {
   for (const [, dots, from = '', names, plain] of pythonCode(src).matchAll(RE_PY_IMPORT)) {
     if (plain !== undefined) {
       for (const [name, , alias] of listed(plain)) {
+        let target = null;
         for (const root of roots) {
-          const target = pythonModule(joinPath(root, name.replaceAll('.', '/')), fileSet);
-          if (!target) continue;
-          targets.push(target);
-          onName?.(alias ?? name, target, null);
-          break;
+          target = pythonModule(joinPath(root, name.replaceAll('.', '/')), fileSet);
+          if (target) break;
         }
+        if (target) targets.push(target);
+        onName?.(alias ?? name, target, null);
       }
       continue;
     }
     if (dots.length > dirs.length + 1) continue;
     const bases = dots ? [dirs.slice(0, dirs.length - dots.length + 1).join('/')] : roots;
+    const items = listed(names);
+    let found;
     for (const base of bases) {
       const mod = joinPath(base, from.replaceAll('.', '/'));
       // A listed name is a submodule if there is one, and otherwise comes from the module itself.
-      const found = listed(names).map(([name, , alias]) => {
+      const candidates = items.map(([name, , alias]) => {
         const submodule = name !== '*' && pythonModule(joinPath(mod, name), fileSet);
         return { name, alias, submodule, file: submodule || pythonModule(mod, fileSet) };
-      }).filter(({ file }) => file);
-      if (found.length === 0) continue;
+      });
+      if (!candidates.some(({ file }) => file)) continue;
+      found = candidates;
+      break;
+    }
+    if (found) {
       for (const { name, alias, submodule, file } of found) {
-        targets.push(file);
+        if (file) targets.push(file);
         onName?.(alias ?? name, file, submodule ? null : name);
       }
-      break;
+    } else if (onName) {
+      for (const [name, , alias] of items) onName(alias ?? name, null, name);
     }
   }
   return targets;

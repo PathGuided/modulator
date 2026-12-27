@@ -142,6 +142,44 @@ describe('second-look Python and Go dependency cone', () => {
     ].join('\n'));
   });
 
+  it('resolves Python imports in the scope that uses them', () => {
+    const cone = coneFor({
+      'app.py': [
+        'from production import validate',
+        'def run():',
+        '    return validate("data")',
+        'def sample():',
+        '    from fixtures import validate',
+        '    return validate()',
+        'def unrelated():',
+        '    from other import validate',
+        '',
+      ].join('\n'),
+      'production.py': 'def validate(data: str) -> bool:\n    return bool(data)\n',
+      'fixtures.py': 'def validate() -> None:\n    pass\n',
+      'other.py': 'def validate(required, extra):\n    pass\n',
+    }, { 'app.py': 3 });
+    assert.match(cone, /def validate\(data: str\) -> bool/);
+    assert.match(cone, /def validate\(\) -> None/);
+    assert.doesNotMatch(cone, /other\.py/);
+    const externalCone = coneFor({
+      'app.py': 'from production import validate\ndef external():\n    from installed_package import validate\n    return validate()\n',
+      'production.py': 'def validate(data):\n    return bool(data)\n',
+    }, { 'app.py': 4 });
+    assert.equal(externalCone, '');
+  });
+
+  it('omits ambiguous Go declarations while keeping unique package members', () => {
+    const cone = coneFor({
+      'go.mod': 'module example.com/app\n',
+      'cmd/main_linux.go': 'package main\nimport "example.com/app/store"\nfunc run() { store.Open("data"); store.Close() }\n',
+      'store/open_darwin.go': 'package store\nfunc Open() {}\n',
+      'store/open_linux.go': 'package store\nfunc Open(path string) {}\n',
+      'store/close.go': 'package store\nfunc Close() {}\n',
+    }, { 'cmd/main_linux.go': 3 });
+    assert.equal(cone, '// Untouched imported dependency: store/close.go\n  L2: func Close() {}');
+  });
+
   it('shows the Go definitions that added lines use', () => {
     const cone = coneFor({
       'go.mod': 'module example.com/app\n',
