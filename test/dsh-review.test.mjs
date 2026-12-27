@@ -483,7 +483,7 @@ describe('dsh witness check', POSIX_ONLY, () => {
     run.edit('limit 10\nname y\n');
     assert.equal(await run.stop(), undefined, 'the build is not trapped');
     assert.equal(run.warnings.length, 1);
-    assert.match(run.warnings[0], /finished although these probes of other\/one still fail.*The file lacks "name x"/);
+    assert.match(run.warnings[0], /These probes of other\/one still fail on the version checked.*The file lacks "name x"/);
     assert.deepEqual([run.calls().length, run.left()], [1, []]);
   });
 
@@ -493,6 +493,19 @@ describe('dsh witness check', POSIX_ONLY, () => {
     assert.equal(await run.stop(), undefined);
     assert.match(run.warnings.join(''), /still fail.*The file lacks "limit 10"/);
     assert.deepEqual(run.left(), []);
+  });
+
+  it('reports the first failure while the second witness still holds the build', async t => {
+    const run = await witnessRun(t, {
+      replies: [{ probes: [LIMIT] }, { probes: [NAME] }], env: { DSH_MODULATOR_WITNESS: 'other/one,third/two' },
+    });
+    assert.match(await run.stop(), /other\/one/);
+    assert.match(await run.stop(), /third\/two/);
+    assert.equal(run.warnings.length, 1);
+    assert.match(run.warnings[0], /other\/one still fail.*The file lacks "limit 10"/);
+    assert.doesNotMatch(run.warnings[0], /agent finished/i);
+    run.edit('limit 10\nname x\n');
+    assert.equal(await run.stop(), undefined);
   });
 
   it('lets a second model check the repaired change without the probes of the first', async t => {

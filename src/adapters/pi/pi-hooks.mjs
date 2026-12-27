@@ -2502,7 +2502,7 @@ export function createPiHookController({
         }
       }
       if (failing.length) {
-        warnUser(`The agent finished although these probes of ${found.model} still fail. Check whether the task requires what they expect: ${
+        warnUser(`These probes of ${found.model} still fail on the version checked. Check whether the task requires what they expect: ${
           failing.map(({ summary, runCmd }) => oneLine(summary || runCmd, 300)).join(' | ')}`, ctx);
       }
       dropWitnesses();
