@@ -5,6 +5,7 @@
 
 import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
+import { countBraceDelta } from './fisheye-read.mjs';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
@@ -58,6 +59,41 @@ export function recordReadWindow(readDirectory, relPath, startLine, endLine) {
   if (!relPath || !Number.isFinite(startLine) || !Number.isFinite(endLine) || endLine < startLine) return;
   if (!readDirectory.has(relPath)) readDirectory.set(relPath, []);
   readDirectory.get(relPath).push([Math.max(1, Math.floor(startLine)), Math.floor(endLine)]);
+}
+
+// Pi appends pagination instructions outside the requested range. A stored
+// preview can then retain disjoint source lines within that range.
+export function recordDeliveredRead(readDirectory, storedReads, {
+  cwd, path, startLine, limit, rawText, truncation, result,
+}) {
+  const lines = splitLines(rawText);
+  let count = Math.min(lines.length, Number.isInteger(limit) ? limit : Infinity,
+    truncation?.outputLines ?? Infinity);
+  if (count <= 0) return 0;
+
+  const origin = storedReads.get(path);
+  if (origin) {
+    // A saved read can outlive its checkout revision. Credit a reread only
+    // where the original source still matches the retrieved slice.
+    count = Math.min(count, origin.count - startLine + 1);
+    if (count <= 0) return 0;
+    path = origin.path;
+    startLine += origin.startLine - 1;
+    const current = splitLines(readBoundedCheckoutText(cwd, path));
+    if (lines.slice(0, count).some((line, i) => line !== current[startLine + i - 1])) return 0;
+  } else if (result?.storedArtifactPath) {
+    storedReads.set(result.storedArtifactPath, { path, startLine, count });
+  }
+  if (result?.retainedReadLines) {
+    for (const line of result.retainedReadLines) {
+      if (line > count) continue;
+      const at = startLine + line - 1;
+      recordReadWindow(readDirectory, path, at, at);
+    }
+  } else {
+    recordReadWindow(readDirectory, path, startLine, startLine + count - 1);
+  }
+  return count;
 }
 
 export function adjustReadWindowsAfterEdit(readDirectory, relPath, prevContent, nextContent) {
@@ -160,6 +196,37 @@ function extractModifiedTokens(relPath, prevContent, nextContent) {
   return { stateProps: stateProps.slice(0, 6), sharedTokens: sharedTokens.slice(0, 8) };
 }
 
+// Do not attribute the next method's mutations to its neighbors. Bound the
+// search even for an incomplete declaration in the middle of a repair.
+function peerBody(lines, start, ext) {
+  const limit = Math.min(lines.length, start + 128);
+  const indent = lines[start].search(/\S/);
+  if (ext === '.py' || ext === '.ex') {
+    for (let i = start + 1; i < limit; i++) {
+      const column = lines[i].search(/\S/);
+      if (column < 0 || column > indent || lines[i][column] === '#') continue;
+      if (ext === '.py' || /^\s*(?:end\b|def\w*\s|@)/.test(lines[i])) return lines.slice(start, i);
+    }
+    return lines.slice(start, limit);
+  }
+  if (/^\.[cm]?[jt]sx?$/.test(ext)) {
+    let depth = 0;
+    let opened = false;
+    for (let i = start; i < limit; i++) {
+      const line = i === start ? lines[i].slice(lines[i].indexOf(')') + 1) : lines[i];
+      if (line.includes('{')) opened = true;
+      depth += countBraceDelta(line);
+      // A brace in a regex can throw off the count. Also require a closing
+      // brace at the end of the declaration or on its outer indentation.
+      if (opened && depth <= 0 && (i === start || line.search(/\S/) <= indent) &&
+          /}\s*(?:[,;]\s*)?(?:\/\/.*)?$/.test(line)) {
+        return lines.slice(start, i + 1);
+      }
+    }
+  }
+  return lines.slice(start, start + 32);
+}
+
 function scanUnreadPeers(relPath, nextContent, readMask, stateProps, sharedTokens) {
   const lines = splitLines(nextContent);
   const ext = extname(relPath).toLowerCase();
@@ -194,7 +261,7 @@ function scanUnreadPeers(relPath, nextContent, readMask, stateProps, sharedToken
     }
     if (!name || seenNames.has(name)) continue;
 
-    const bodyLines = lines.slice(i, Math.min(lines.length, i + 32));
+    const bodyLines = peerBody(lines, i, ext);
     const bodyText = bodyLines.join('\n');
 
     if (stateProps.length > 0) {

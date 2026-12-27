@@ -1,0 +1,33 @@
+{
+  "id": "receipts",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Cache locality via late binding",
+  "mechanism": "Replace run-specific transcript paths with the local binding in the preceding offline study, with the working tree held clean. Keep all real state messages.",
+  "trigger": "Harness system message on a resumed build with unchanged state. Use uninterrupted control to check whether provider cache reuse is observable at all.",
+  "hypothesis": "At least 60% of the last prompt is reported cached on immediate continuation with a stable binding. The run-specific path may preclude this.",
+  "arms": {
+    "stock": "Actual transcript path in system message.",
+    "local": "Stable shell reference from the binding screen."
+  },
+  "primary": [
+    "stock",
+    "local"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "relay",
+    "billing"
+  ],
+  "seed": 981543,
+  "repeats": 1,
+  "budgetUsd": 0.15,
+  "settings": "OpenRouter serial, low for each model. DeepSeek V4.1 Flash 1214 on pareto-inference/fp8 only verify Pareto Inference. Mistral 5 Nano on mistral/contributor only verify Mistral. Verify model and provider every call. allow_fallbacks false. Temperature zero, 16384 tokens per response. No time cap. Two requests per exposure from turns two and three of a fixed three-turn harness history. One record per model, task and arm. Abort on model, routing, auth, accounting or input failure. No retries.",
+  "source": "a83e8de9 and active harness code pinned by the binding study. Two new activation catalogs. Uninterrupted relay, resumed billing, both clean. Scripted actions, no model reply enters any command, grader, history or repository. Check task and tool equality after removing path or handle alone. The earlier binding screen is a separate offline result.",
+  "outcome": "P if reported cached input on request two is at least 60% of request one prompt tokens. F otherwise. I for absent cache field or unexpected finish. C for length. Report both charges combined, second request charge and estimated input-only spend at the pinned rates. Never count these as successful builds.",
+  "decision": "Independently nominate a clean-continuation replication only for stock PF and local PP with zero I/C and at least 25% lower estimated input charge on the second billing request. Otherwise hold. No claim for dirty resumes or code quality.",
+  "limits": "Backend-dependent automatic caching with no control over eviction, routing within a provider or interference. One short delay, one catalog per condition, one repeat. Provider billing can vary with output. Estimated input price cannot replace total usage.cost."
+}

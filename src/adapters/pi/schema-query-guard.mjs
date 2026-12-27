@@ -6,10 +6,16 @@
 
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix, relative, resolve } from 'node:path';
+import { isTestFilePath } from '../../habit-guards.mjs';
 
-const SCAN_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.sql']);
+const SCAN_EXTS = new Set([
+  '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx', '.sql',
+  '.py', '.go', '.rs', '.ex', '.exs', '.java', '.kt', '.c', '.h', '.cc', '.cpp', '.hpp', '.cs', '.php', '.sh',
+]);
 const SOURCE_EXT_RE = /\.[cm]?[jt]sx?$/i;
 const TEST_PATH_RE = /(?:^|\/)(?:test|tests|__tests__|fixtures?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+const MIGRATION_PATH_RE = /(?:^|\/)(?:migrations|migrate)\//;
+const SQL_TEXT_RE = /\b(?:INSERT\s+INTO|SELECT|UPDATE|FROM|JOIN|CREATE\s+TABLE)\b/i;
 const SKIP_DIRS = new Set([
   '.git',
   'node_modules',
@@ -27,7 +33,26 @@ const SKIP_DIRS = new Set([
   'tmp',
 ]);
 const MAX_SCAN_FILES = 320;
+const MAX_SCAN_OPENS = 2000;
 const MAX_SCAN_BYTES = 160 * 1024;
+// Another table can have a column of the same name, and names such as `email` are everyday words,
+// so SQL that uses the changed table must be nearby.
+const TABLE_NEAR_LINES = 8;
+
+// Test files (including fixtures and per-language conventions such as _test.go) are never targets.
+function isTestPath(p) {
+  return TEST_PATH_RE.test(p) || isTestFilePath(p);
+}
+
+// JS/TS and .sql files are always collected: JS files without SQL still feed import and constant parsing.
+function isSourceOrSqlPath(p) {
+  return SOURCE_EXT_RE.test(p) || /\.sql$/i.test(p);
+}
+
+// Lines that are comments in the languages in SCAN_EXTS. `#{` and `#[` are interpolation and attributes.
+function isCommentLine(trimmedLine) {
+  return /^(?:\/\/|--|\/\*|\*|#(?![{[]))/.test(trimmedLine);
+}
 
 function normalizePosix(p) {
   return posix.normalize(String(p ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, ''));
@@ -252,7 +277,8 @@ export function diffSqlSchemaTables(prevText, nextText) {
 function collectWorkspaceSqlAndJsFiles(cwd) {
   const files = new Map();
   const stack = [''];
-  while (stack.length > 0 && files.size < MAX_SCAN_FILES) {
+  let opened = 0;
+  while (stack.length > 0 && files.size < MAX_SCAN_FILES && opened < MAX_SCAN_OPENS) {
     const relDir = stack.pop();
     const absDir = relDir ? join(cwd, relDir) : cwd;
     let entries;
@@ -269,15 +295,18 @@ function collectWorkspaceSqlAndJsFiles(cwd) {
         if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) stack.push(rel);
         continue;
       }
-      if (!ent.isFile() || !SCAN_EXTS.has(extname(ent.name).toLowerCase()) || TEST_PATH_RE.test(rel)) {
+      if (!ent.isFile() || !SCAN_EXTS.has(extname(ent.name).toLowerCase()) || isTestPath(rel)) {
         continue;
       }
+      if (opened >= MAX_SCAN_OPENS) break;
       const abs = join(cwd, rel);
       try {
         const st = lstatSync(abs);
         if (st.size > MAX_SCAN_BYTES) continue;
+        opened += 1;
         const text = readFileSync(abs, 'utf8');
-        if (!text.includes('\u0000')) files.set(rel, text);
+        // Non-JS files without SQL are read but not kept, so they do not use the file budget.
+        if (!text.includes('\u0000') && (isSourceOrSqlPath(rel) || SQL_TEXT_RE.test(text))) files.set(rel, text);
       } catch {
         continue;
       }
@@ -304,8 +333,9 @@ function lineNumberAt(text, index) {
   return String(text ?? '').slice(0, Math.max(0, index)).split('\n').length;
 }
 
-function findRemovedColumnProjection(source, colName) {
-  const paramNames = new Set(['input', 'req', 'request', 'params', 'options', 'opts', 'payload']);
+function findRemovedColumnProjection(source, colName, tableName) {
+  // `table.column` is SQL text, not a row read.
+  const paramNames = new Set([tableName, 'input', 'req', 'request', 'params', 'options', 'opts', 'payload']);
   for (const pm of String(source ?? '').matchAll(/\bfunction\s+[A-Za-z_$][\w$]*\s*\(([^)]*)\)/g)) {
     for (const p of pm[1].split(',').map((s) => s.trim().split(/\s*=/)[0].trim())) {
       if (/^[A-Za-z_$][\w$]*$/.test(p)) paramNames.add(p);
@@ -317,7 +347,7 @@ function findRemovedColumnProjection(source, colName) {
   const bracketRe = new RegExp(`\\b([A-Za-z_$][\\w$]*)\\s*\\[\\s*['"\`]${colName}['"\`]\\s*\\]`);
   for (let i = 0; i < lines.length; i += 1) {
     const ln = lines[i].trim();
-    if (!ln || ln.startsWith('//') || ln.startsWith('*')) continue;
+    if (!ln || isCommentLine(ln)) continue;
     const dm = dotRe.exec(ln);
     if (dm && !paramNames.has(dm[1])) return { line: i + 1, snippet: ln.slice(0, 90) };
     const dsm = destructureRe.exec(ln);
@@ -331,7 +361,7 @@ function findRemovedColumnProjection(source, colName) {
 function collectWorkspaceStringConstants(filesMap) {
   const constMap = new Map();
   for (const [p, src] of filesMap.entries()) {
-    if (!SOURCE_EXT_RE.test(p) || TEST_PATH_RE.test(p)) continue;
+    if (!SOURCE_EXT_RE.test(p) || isTestPath(p)) continue;
     for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*['"]([A-Za-z_][\w]*)['"]/g)) {
       constMap.set(m[1], m[2].toLowerCase());
     }
@@ -366,7 +396,7 @@ export function buildSchemaQueryCouplingNote(cwd, rawEditedPath, prevText, nextT
   const rootAbs = resolve(cwd);
   const editedAbs = resolve(rootAbs, rawEditedPath);
   const editedRel = normalizePosix(relative(rootAbs, editedAbs));
-  if (!editedRel || editedRel.startsWith('..') || TEST_PATH_RE.test(editedRel)) {
+  if (!editedRel || editedRel.startsWith('..') || isTestPath(editedRel)) {
     return null;
   }
 
@@ -376,7 +406,7 @@ export function buildSchemaQueryCouplingNote(cwd, rawEditedPath, prevText, nextT
   const constMap = collectWorkspaceStringConstants(filesMap);
   const importersOf = new Map();
   for (const [p, src] of filesMap.entries()) {
-    if (!SOURCE_EXT_RE.test(p) || TEST_PATH_RE.test(p)) continue;
+    if (!SOURCE_EXT_RE.test(p) || isTestPath(p)) continue;
     for (const target of extractRelativeImports(p, src)) {
       const resolved =
         filesMap.has(target)
@@ -405,9 +435,15 @@ export function buildSchemaQueryCouplingNote(cwd, rawEditedPath, prevText, nextT
     );
     const touchesTableSqlRe = new RegExp(`\\b(?:FROM|JOIN|UPDATE)\\s+["'\`]?${tbl}["'\`]?\\b`, 'i');
 
+    const tableNameRe = new RegExp(`\\b${tbl}\\b`, 'i');
+    // Also matches query builders such as From("t"), but not a Python `from t import`.
+    const tableUseRe = new RegExp(`\\b(?:FROM|JOIN|UPDATE|INTO)[\\s("'\`]+${tbl}\\b(?!\\s+import\\b)|\\b${tbl}\\.\\w`, 'i');
+
     for (const [p, rawSrc] of [...filesMap.entries()].sort()) {
-      if (p === editedRel || TEST_PATH_RE.test(p)) continue;
+      // Migrations are history: their INSERTs and columns were correct when they ran, so they are never warning targets.
+      if (p === editedRel || isTestPath(p) || MIGRATION_PATH_RE.test(p)) continue;
       const src = resolveInterpolatedTableNames(rawSrc, constMap);
+      if (!tableNameRe.test(src)) continue;
 
       let im;
       insertRe.lastIndex = 0;
@@ -454,9 +490,10 @@ export function buildSchemaQueryCouplingNote(cwd, rawEditedPath, prevText, nextT
           const wordRe = new RegExp(`\\b${oldCol}\\b`, 'i');
           for (let i = 0; i < lines.length; i += 1) {
             const ln = lines[i].trim();
-            if (!ln || ln.startsWith('//') || ln.startsWith('--')) continue;
+            if (!ln || isCommentLine(ln)) continue;
             if (/^\s*INSERT\s+/i.test(ln)) continue;
-            if (wordRe.test(ln)) {
+            const near = () => lines.slice(Math.max(0, i - TABLE_NEAR_LINES), i + TABLE_NEAR_LINES + 1).join('\n');
+            if (wordRe.test(ln) && tableUseRe.test(near())) {
               findings.push(
                 `- [Stale SQL Query/Projection] ${p}:L${i + 1}: \`${ln.slice(0, 85)}\` still references removed column \`${oldCol}\``,
               );
@@ -474,7 +511,8 @@ export function buildSchemaQueryCouplingNote(cwd, rawEditedPath, prevText, nextT
           const candidateConsumers = [p, ...(importersOf.get(p) ?? [])];
           for (const oldCol of d.removedCols) {
             for (const consumerFile of candidateConsumers) {
-              const proj = findRemovedColumnProjection(filesMap.get(consumerFile) ?? '', oldCol);
+              if (MIGRATION_PATH_RE.test(consumerFile)) continue;
+              const proj = findRemovedColumnProjection(filesMap.get(consumerFile) ?? '', oldCol, tbl);
               if (proj) {
                 const hopDesc =
                   consumerFile === p

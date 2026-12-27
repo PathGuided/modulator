@@ -6,11 +6,13 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { resolveInsideCheckout } from './observations.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
+import { indexLangDecls } from '../lang-decls.mjs';
 
 export const FISHEYE_MIN_LINES = 250;
 export const FISHEYE_EXTRA_LINES = 35;
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_SNAP_LIMIT = 150;
+const MAX_SNAP_BYTES = 50 * 1024; // Pi read's default byte limit.
 
 function splitLines(text) {
   if (typeof text !== 'string' || !text.length) return [];
@@ -33,7 +35,7 @@ function readBoundedFile(cwd, relPath) {
   }
 }
 
-function countBraceDelta(line) {
+export function countBraceDelta(line) {
   let delta = 0;
   let quote = null;
   for (let i = 0; i < line.length; i += 1) {
@@ -56,6 +58,8 @@ function countBraceDelta(line) {
 
 export function indexTopLevelDecls(relPath, lines) {
   const ext = extname(relPath).toLowerCase();
+  const langDecls = indexLangDecls(ext, lines);
+  if (langDecls) return langDecls;
   const decls = [];
   if (ext === '.ex') {
     for (let i = 0; i < lines.length; i += 1) {
@@ -133,11 +137,13 @@ export function computeFisheyeReadSnap(cwd, targetPath, rawOffset, rawLimit) {
   if (!loaded) return null;
   const lines = splitLines(loaded.text);
   const total = lines.length;
-  if (total <= FISHEYE_MIN_LINES) return null;
+  if (total <= FISHEYE_MIN_LINES || rawOffset > total) return null;
 
-  const reqStart = Math.min(total, rawOffset);
-  const reqEnd = Math.min(total, reqStart + rawLimit - 1);
-  const maxLines = Math.min(total, (reqEnd - reqStart + 1) + FISHEYE_EXTRA_LINES);
+  // Only expand the requested range. Pi counts a trailing newline as an
+  // extra empty line and handles offsets beyond EOF itself.
+  const reqStart = rawOffset;
+  const reqEnd = reqStart + rawLimit - 1;
+  const maxLines = rawLimit + FISHEYE_EXTRA_LINES;
 
   const decls = indexTopLevelDecls(loaded.relPath, lines);
   if (decls.length === 0) return null;
@@ -155,6 +161,12 @@ export function computeFisheyeReadSnap(cwd, targetPath, rawOffset, rawLimit) {
 
   const snapLimit = snapEnd - snapStart + 1;
   if (snapStart === reqStart && snapLimit === rawLimit) return null;
+  // A long line in the added context can truncate Pi's output before the
+  // requested offset. Count the original line endings as well.
+  if (Buffer.byteLength(loaded.text) > MAX_SNAP_BYTES) {
+    const expanded = loaded.text.split('\n').slice(snapStart - 1, snapEnd).join('\n');
+    if (Buffer.byteLength(expanded) > MAX_SNAP_BYTES) return null;
+  }
   return { offset: snapStart, limit: snapLimit, totalLines: total };
 }
 

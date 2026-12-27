@@ -1,0 +1,531 @@
+{
+  "planHash": "791371acf93df70f4b8b80eef370990e0ea2f67dcd7b79ee8ae9b1b91e39ddf3",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0008322049439999999,
+      "elapsedMs": 19206,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        16277,
+        15703
+      ],
+      "output": [
+        1073,
+        1025
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "raw": "65107cdc7da7807b725aa1c1410e04768e38a2486498ea3103da1450c1fc64d6",
+          "stock": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "packet": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "bytes": 3191,
+          "extraTokens": 0,
+          "hits": 7,
+          "total": 18,
+          "targets": 3,
+          "needed": 6,
+          "withPrevious": 7
+        },
+        {
+          "raw": "bc5a028b29f598ef9e2835f97083494078889e4d1706a89a1b50b0b08384c08e",
+          "stock": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "packet": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "bytes": 3067,
+          "extraTokens": 0,
+          "hits": 7,
+          "total": 20,
+          "targets": 2,
+          "needed": 5,
+          "withPrevious": 7
+        }
+      ],
+      "costs": [
+        0.00042679918799999996,
+        0.000405405756
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "windows",
+      "marks": "PP",
+      "usd": 0.0009333241559999999,
+      "elapsedMs": 21107,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        17420,
+        16951
+      ],
+      "output": [
+        893,
+        1005
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "raw": "65107cdc7da7807b725aa1c1410e04768e38a2486498ea3103da1450c1fc64d6",
+          "stock": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "packet": "e391e7024dda9c819d6aa1ef21bce6b6cffb3bd5e77e687799efb1c301994a1b",
+          "bytes": 4289,
+          "extraTokens": 366,
+          "hits": 13,
+          "total": 18,
+          "targets": 5,
+          "needed": 6,
+          "withPrevious": 12
+        },
+        {
+          "raw": "bc5a028b29f598ef9e2835f97083494078889e4d1706a89a1b50b0b08384c08e",
+          "stock": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "packet": "c879f77dee6580e30a92b1a619cb44e14bd24f3f352a0ed4e90f9bffdf4ba8f4",
+          "bytes": 4036,
+          "extraTokens": 323,
+          "hits": 13,
+          "total": 20,
+          "targets": 3,
+          "needed": 5,
+          "withPrevious": 12
+        }
+      ],
+      "costs": [
+        0.000512001792,
+        0.00042132236399999997
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "layered",
+      "marks": "PP",
+      "usd": 0.000932074632,
+      "elapsedMs": 19993,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        17709,
+        17177
+      ],
+      "output": [
+        902,
+        987
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "raw": "65107cdc7da7807b725aa1c1410e04768e38a2486498ea3103da1450c1fc64d6",
+          "stock": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "packet": "4b79656e365a13f36652488f4e4d755de0ed78b8152d0581a6c0154c7dde7ee5",
+          "bytes": 4546,
+          "extraTokens": 452,
+          "hits": 18,
+          "total": 18,
+          "targets": 6,
+          "needed": 6,
+          "withPrevious": 10
+        },
+        {
+          "raw": "bc5a028b29f598ef9e2835f97083494078889e4d1706a89a1b50b0b08384c08e",
+          "stock": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "packet": "e2c4266dfe33ce08003e0c596fdfa63ee40f4072b3ff939cd6e0f5131d0498ca",
+          "bytes": 4210,
+          "extraTokens": 381,
+          "hits": 20,
+          "total": 20,
+          "targets": 5,
+          "needed": 5,
+          "withPrevious": 9
+        }
+      ],
+      "costs": [
+        0.00040588448400000004,
+        0.000526190148
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000826296,
+      "elapsedMs": 13074,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        13687,
+        13393
+      ],
+      "output": [
+        658,
+        657
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        5
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        1
+      ],
+      "delivery": [
+        {
+          "raw": "65107cdc7da7807b725aa1c1410e04768e38a2486498ea3103da1450c1fc64d6",
+          "stock": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "packet": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "bytes": 3191,
+          "extraTokens": 0,
+          "hits": 7,
+          "total": 18,
+          "targets": 3,
+          "needed": 6,
+          "withPrevious": 7
+        },
+        {
+          "raw": "bc5a028b29f598ef9e2835f97083494078889e4d1706a89a1b50b0b08384c08e",
+          "stock": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "packet": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "bytes": 3067,
+          "extraTokens": 0,
+          "hits": 7,
+          "total": 20,
+          "targets": 2,
+          "needed": 5,
+          "withPrevious": 7
+        }
+      ],
+      "costs": [
+        0.00044543,
+        0.000380866
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "windows",
+      "marks": "PP",
+      "usd": 0.0008825119999999999,
+      "elapsedMs": 12407,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        15222,
+        14374
+      ],
+      "output": [
+        802,
+        535
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "raw": "65107cdc7da7807b725aa1c1410e04768e38a2486498ea3103da1450c1fc64d6",
+          "stock": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "packet": "e391e7024dda9c819d6aa1ef21bce6b6cffb3bd5e77e687799efb1c301994a1b",
+          "bytes": 4289,
+          "extraTokens": 366,
+          "hits": 13,
+          "total": 18,
+          "targets": 5,
+          "needed": 6,
+          "withPrevious": 12
+        },
+        {
+          "raw": "bc5a028b29f598ef9e2835f97083494078889e4d1706a89a1b50b0b08384c08e",
+          "stock": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "packet": "c879f77dee6580e30a92b1a619cb44e14bd24f3f352a0ed4e90f9bffdf4ba8f4",
+          "bytes": 4036,
+          "extraTokens": 323,
+          "hits": 13,
+          "total": 20,
+          "targets": 3,
+          "needed": 5,
+          "withPrevious": 12
+        }
+      ],
+      "costs": [
+        0.00042298799999999996,
+        0.00045952399999999995
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "layered",
+      "marks": "PP",
+      "usd": 0.000878358,
+      "elapsedMs": 13665,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        15478,
+        15397
+      ],
+      "output": [
+        769,
+        954
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "raw": "65107cdc7da7807b725aa1c1410e04768e38a2486498ea3103da1450c1fc64d6",
+          "stock": "26e8929ff7494dc433bb97d54739b6395f15db51b725cd4989fa0266757c2670",
+          "packet": "4b79656e365a13f36652488f4e4d755de0ed78b8152d0581a6c0154c7dde7ee5",
+          "bytes": 4546,
+          "extraTokens": 452,
+          "hits": 18,
+          "total": 18,
+          "targets": 6,
+          "needed": 6,
+          "withPrevious": 10
+        },
+        {
+          "raw": "bc5a028b29f598ef9e2835f97083494078889e4d1706a89a1b50b0b08384c08e",
+          "stock": "851ba344ee8c4cf245022e850a64434091140f90342a3cb4cec3b7d7798eb2a9",
+          "packet": "e2c4266dfe33ce08003e0c596fdfa63ee40f4072b3ff939cd6e0f5131d0498ca",
+          "bytes": 4210,
+          "extraTokens": 381,
+          "hits": 20,
+          "total": 20,
+          "targets": 5,
+          "needed": 5,
+          "withPrevious": 9
+        }
+      ],
+      "costs": [
+        0.00042978,
+        0.000448578
+      ]
+    }
+  ],
+  "totalUsd": 0.005284769732,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Every arm scored PP in eight calls with eleven reads. Both extensions cost about 12% more.",
+      "next": "Skip the panel on these fixtures. Look for a demonstrated omission after voluntary search."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Every arm scored PP in eight calls with eleven reads. Stock made one extra edit attempt on records. Neither extension saved a call or lowered spend.",
+      "next": "Require evidence of missed changes in actual searches before considering a larger study."
+    }
+  },
+  "finding": "The initial result exposed more targets but every builder started with reads. No arm reduced read count or model turns.",
+  "next": "Keep the existing preview for these tasks. Do not infer behavior on searches with unlisted files."
+}
