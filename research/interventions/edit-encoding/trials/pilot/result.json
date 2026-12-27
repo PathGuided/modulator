@@ -1,0 +1,447 @@
+{
+  "planHash": "70bf64be506e637a059359d57e75162e02fa2db27ec6c1df81ee96425e644838",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001052428608,
+      "elapsedMs": 19547,
+      "reads": [
+        4,
+        5
+      ],
+      "turns": [
+        4,
+        5
+      ],
+      "input": [
+        5871,
+        14105
+      ],
+      "output": [
+        560,
+        1810
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "checks": [
+        2,
+        2
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "bash"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        1
+      ],
+      "delivery": [
+        {
+          "bytes": 409,
+          "hunks": 2,
+          "anchored": 0
+        },
+        {
+          "bytes": 3423,
+          "hunks": 6,
+          "anchored": 0
+        }
+      ],
+      "costs": [
+        0.000266240844,
+        0.000786187764
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "factor",
+      "marks": "PP",
+      "usd": 0.0012442426200000001,
+      "elapsedMs": 27279,
+      "reads": [
+        6,
+        5
+      ],
+      "turns": [
+        6,
+        5
+      ],
+      "input": [
+        10588,
+        13727
+      ],
+      "output": [
+        1055,
+        1825
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        2
+      ],
+      "checks": [
+        2,
+        2
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "bash"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        3,
+        1
+      ],
+      "delivery": [
+        {
+          "bytes": 1075,
+          "hunks": 4,
+          "anchored": 2
+        },
+        {
+          "bytes": 3549,
+          "hunks": 6,
+          "anchored": 0
+        }
+      ],
+      "costs": [
+        0.000427306464,
+        0.000816936156
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "terse",
+      "marks": "PP",
+      "usd": 0.0010327085279999999,
+      "elapsedMs": 21056,
+      "reads": [
+        5,
+        6
+      ],
+      "turns": [
+        5,
+        5
+      ],
+      "input": [
+        6624,
+        13668
+      ],
+      "output": [
+        604,
+        1754
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "checks": [
+        2,
+        2
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "bash"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        1,
+        1
+      ],
+      "delivery": [
+        {
+          "bytes": 425,
+          "hunks": 2,
+          "anchored": 0
+        },
+        {
+          "bytes": 3423,
+          "hunks": 6,
+          "anchored": 0
+        }
+      ],
+      "costs": [
+        0.00030346963199999997,
+        0.000729238896
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000706174,
+      "elapsedMs": 14813,
+      "reads": [
+        2,
+        2
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        4388,
+        9735
+      ],
+      "output": [
+        392,
+        1418
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "bytes": 425,
+          "hunks": 2,
+          "anchored": 0
+        },
+        {
+          "bytes": 3471,
+          "hunks": 6,
+          "anchored": 0
+        }
+      ],
+      "costs": [
+        0.000231336,
+        0.000474838
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "factor",
+      "marks": "PP",
+      "usd": 0.0012368420000000001,
+      "elapsedMs": 22720,
+      "reads": [
+        4,
+        4
+      ],
+      "turns": [
+        6,
+        6
+      ],
+      "input": [
+        8508,
+        23553
+      ],
+      "output": [
+        674,
+        2753
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        4,
+        4
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        2,
+        2
+      ],
+      "delivery": [
+        {
+          "bytes": 1031,
+          "hunks": 4,
+          "anchored": 2
+        },
+        {
+          "bytes": 7338,
+          "hunks": 12,
+          "anchored": 12
+        }
+      ],
+      "costs": [
+        0.00038612,
+        0.000850722
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "terse",
+      "marks": "PP",
+      "usd": 0.000539192,
+      "elapsedMs": 12881,
+      "reads": [
+        3,
+        2
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        4129,
+        8919
+      ],
+      "output": [
+        382,
+        1281
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        0
+      ],
+      "delivery": [
+        {
+          "bytes": 425,
+          "hunks": 2,
+          "anchored": 0
+        },
+        {
+          "bytes": 3471,
+          "hunks": 6,
+          "anchored": 0
+        }
+      ],
+      "costs": [
+        0.00021925799999999998,
+        0.000319934
+      ]
+    }
+  ],
+  "totalUsd": 0.0058115877560000005,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "PP on all three arms. On retention none of six compact edit hunks carried a nonempty context field. Across both tasks factor used 11 turns versus 9 stock.",
+      "next": "No larger panel. Check emitted context before extrapolating potential byte savings."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "PP throughout. On retention factor used 12 hunks for six insertions and incurred two failed tool results. Stock and terse had six hunks and no failed tools.",
+      "next": "Do not change the build editor on this evidence."
+    }
+  },
+  "finding": "Every arm passed both builds on each model. Compact four-field arguments cost more in both families. Terse had the lowest billed total on each model.",
+  "next": "Keep the literal editor. Investigate simpler declarations separately only with evidence of a recurring cost or accuracy gap."
+}
