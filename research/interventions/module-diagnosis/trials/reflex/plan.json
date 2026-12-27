@@ -1,0 +1,50 @@
+{
+  "id": "reflex",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Laboratory reflex testing",
+  "mechanism": "Use the current Node module grammar on the same .mjs text only after the Pi syntax screen flags it. Keep ordinary scope and import checks.",
+  "trigger": "On an unchecked .mjs edit when the active Pi finish gate examines syntax. Two confirmations maximum per attempt, then fall back to stock.",
+  "hypothesis": "Confirming flagged results rescues at least three complete diagnoses without losing a true warning. Checking every eligible file may find missed defects at a higher cost.",
+  "arms": {
+    "stock": "As shipped at c6fb1bae.",
+    "confirm": "Check just positives.",
+    "mute": "Skip .mjs syntax checks.",
+    "all": "Check up to two .mjs files whether flagged or not."
+  },
+  "primary": [
+    "stock",
+    "confirm"
+  ],
+  "models": [
+    "offline/node"
+  ],
+  "tasks": [
+    "shell",
+    "adapter",
+    "settings",
+    "both",
+    "normal",
+    "alias",
+    "dangling",
+    "early",
+    "duplicate",
+    "truncated",
+    "delimiter",
+    "collision",
+    "consumer",
+    "rename",
+    "coverage",
+    "pending",
+    "reject",
+    "pair"
+  ],
+  "repeats": 1,
+  "seed": 183774,
+  "budgetUsd": 0,
+  "settings": "Node 24.9 macOS, local snapshots, randomized paired schedule, serial. No model, no session or grader limits. File-mode cross-check and two distinct calibration tasks before scheduling.",
+  "source": "18 variants of one exporter service after two final edits. Replay the real scoped finish evaluator with a diagnostic callback. No Pi session or user code execution.",
+  "outcome": "Exact syntax paths, import edges and affected tests in one message. Record false and missing syntax diagnoses independently, all losses versus stock, Node child processes and wall time inside the gate. Abort on incomplete jobs or infrastructure errors.",
+  "decision": "Require at least 3 gains, zero lost stock passes, no new false or missed syntax paths, preserved import and test results and mean gate time below 100 ms. Prefer all over qualified confirmation only with at least two additional clean gains and no losses vs confirmation. Advance to behavioral pilot only. Hold if neither qualifies. Mute is diagnostic only.",
+  "limits": "Same parser family as the independent file check. Path and channel only, no diagnostic text judgment. Enriched examples, one service and two-file ceiling. Cannot infer real warning frequency, latency distribution, repair rate or model outcomes."
+}

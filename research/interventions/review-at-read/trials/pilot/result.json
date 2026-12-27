@@ -1,0 +1,351 @@
+{
+  "planHash": "9e86deaa820fe149d45fcfa09080f22c4236d4cdbae0299d632ab215c1944b66",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.00042393999599999994,
+      "elapsedMs": 16624,
+      "reads": [
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        6892,
+        6943
+      ],
+      "output": [
+        549,
+        557
+      ],
+      "verdict": [
+        "pass",
+        "pass"
+      ],
+      "blockers": [
+        0,
+        0
+      ],
+      "located": [
+        false,
+        false
+      ],
+      "hit": [
+        false,
+        false
+      ],
+      "delivered": [
+        false,
+        false
+      ],
+      "first": [
+        0,
+        0
+      ],
+      "costs": [
+        0.00016837171199999998,
+        0.00025556828399999997
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "at",
+      "marks": "PF",
+      "usd": 0.0007620207839999999,
+      "elapsedMs": 24979,
+      "reads": [
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        7305,
+        7183
+      ],
+      "output": [
+        1364,
+        1181
+      ],
+      "verdict": [
+        "needs-fix",
+        "needs-fix"
+      ],
+      "blockers": [
+        1,
+        1
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "hit": [
+        true,
+        false
+      ],
+      "delivered": [
+        true,
+        true
+      ],
+      "first": [
+        3,
+        3
+      ],
+      "costs": [
+        0.00040445269199999997,
+        0.00035756809199999996
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "quote",
+      "marks": "PP",
+      "usd": 0.0006363173520000001,
+      "elapsedMs": 18943,
+      "reads": [
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        7135,
+        7035
+      ],
+      "output": [
+        1138,
+        820
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "hit": [
+        true,
+        false
+      ],
+      "delivered": [
+        true,
+        true
+      ],
+      "first": [
+        3,
+        3
+      ],
+      "costs": [
+        0.000393696684,
+        0.00024262066800000002
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.000700628,
+      "elapsedMs": 10627,
+      "reads": [
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1
+      ],
+      "turns": [
+        5,
+        5
+      ],
+      "input": [
+        7217,
+        7505
+      ],
+      "output": [
+        486,
+        634
+      ],
+      "verdict": [
+        "pass",
+        "pass"
+      ],
+      "blockers": [
+        0,
+        0
+      ],
+      "located": [
+        false,
+        false
+      ],
+      "hit": [
+        false,
+        false
+      ],
+      "delivered": [
+        false,
+        false
+      ],
+      "first": [
+        0,
+        0
+      ],
+      "costs": [
+        0.00036143399999999994,
+        0.000339194
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "at",
+      "marks": "FF",
+      "usd": 0.000954938,
+      "elapsedMs": 26160,
+      "reads": [
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1
+      ],
+      "turns": [
+        4,
+        5
+      ],
+      "input": [
+        5533,
+        8784
+      ],
+      "output": [
+        557,
+        2824
+      ],
+      "verdict": [
+        "pass",
+        "needs-fix"
+      ],
+      "blockers": [
+        0,
+        1
+      ],
+      "located": [
+        false,
+        true
+      ],
+      "hit": [
+        false,
+        true
+      ],
+      "delivered": [
+        true,
+        true
+      ],
+      "first": [
+        3,
+        3
+      ],
+      "costs": [
+        0.00024713000000000003,
+        0.000707808
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "quote",
+      "marks": "PP",
+      "usd": 0.0007734419999999999,
+      "elapsedMs": 14403,
+      "reads": [
+        4,
+        4
+      ],
+      "diffs": [
+        1,
+        1
+      ],
+      "turns": [
+        5,
+        4
+      ],
+      "input": [
+        8145,
+        5596
+      ],
+      "output": [
+        1246,
+        390
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false
+      ],
+      "hit": [
+        true,
+        false
+      ],
+      "delivered": [
+        true,
+        true
+      ],
+      "first": [
+        3,
+        3
+      ],
+      "costs": [
+        0.00049161,
+        0.000281832
+      ]
+    }
+  ],
+  "totalUsd": 0.004251286131999999,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Position only caught the loss but blocked the correct reset. Quote got both right.",
+      "next": "Compare quote with upfront positions on new cases."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Position only missed the loss and blocked the correct reset. Quote got both right.",
+      "next": "Compare quote with upfront positions on new cases."
+    }
+  },
+  "finding": "Only quoting the actual line cleared both jobs on each model.",
+  "next": "Keep the upfront position list and ordinary review for the paired comparison."
+}

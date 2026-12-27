@@ -1,0 +1,57 @@
+{
+  "id": "flags",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Projection versus selection in query processing",
+  "mechanism": "Parse a short list of Node reporter options and paired values before assigning verification credit to explicit file operands.",
+  "trigger": "First finish in active Pi after one native edit and one successful direct node --test command. Two test files import separate clients of the edited source.",
+  "hypothesis": "Treating output-only flags as selectors creates redundant requests. Blindly taking file-looking tokens can grant credit to a filter argument. A positive grammar should reduce unnecessary requests without hiding failures.",
+  "arms": {
+    "stock": "Shipped Rothermel classifier and actual first finish.",
+    "abstain": "Earlier bounded selector on direct literal commands. Withhold all credit when a flag is present.",
+    "simple": "Also accept --test-reporter=spec and --test-reporter=tap, following the earlier file identity grammar.",
+    "drop": "Use any literal path ending in a JavaScript extension as a test operand.",
+    "typed": "Recognize attached and split built-in reporters and stdout/stderr destinations with valid counts. Abstain on other options."
+  },
+  "primary": [
+    "abstain",
+    "typed"
+  ],
+  "tasks": [
+    "tap-separated",
+    "junit-attached",
+    "spec-quoted",
+    "dot-separated",
+    "destination",
+    "paired",
+    "one-file",
+    "one-quoted",
+    "other-file",
+    "other-destination",
+    "include",
+    "exclude",
+    "only",
+    "paired-exclude",
+    "path-value",
+    "regex-value",
+    "selected-one",
+    "skipped-one",
+    "shard",
+    "productive-filter",
+    "productive-skip",
+    "concurrency",
+    "plain-quoted",
+    "plain-both"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 271254,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9, native Pi. One isolated Git build per command shared by shadows, fixed simulated review and three scripted builder replies. Capture first refusal and stop. No model or reasoning setting. No session or grader time limit. Unchanged 120 s Bash command guard. Stop for unexpected edit, delivery error, missing callback, failed command or mismatch between stock and reconstruction.",
+  "source": "Production c6fb1bae. Fresh multi-client examples in cases.mjs. Calibration on separate batch and email clients. Exclude npm, shell chains, custom reporter execution, bare discovery, failed and zero-callback checks. No recovery or review scoring.",
+  "outcome": "P for requesting exactly the downstream files whose quota callbacks did not run, with silence for the empty set. Grade by independent callback logs and separate full-file reruns. Count missed failing files, unnecessary requested paths and messages with surplus paths. Compare paired gains and losses against abstain.",
+  "decision": "Advance to a behavioral pilot only if typed beats abstain and simple by at least two passes each, has no missed failing files and adds no unnecessary paths versus abstain in any build. Retire with a missed failure or no gain over abstain. Otherwise hold.",
+  "limits": "One topology with two clients and controlled paths. A valid filter may still trigger needless repetition. Success and argument shape do not prove execution. No model, latency or prevalence conclusions."
+}

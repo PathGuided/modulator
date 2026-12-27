@@ -1,0 +1,50 @@
+{
+  "id": "multifile-acquire-release-early-exit-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Concurrent Systems Verification & Control-Flow Resource Symmetry",
+  "source": "Edsger W. Dijkstra (1968), Cooperating Sequential Processes (in F. Genuys ed., Programming Languages, Academic Press, pp. 43-112: P/V Mutual-Exclusion Semaphore Path Conservation), and Bjarne Stroustrup (1994), The Design and Evolution of C++ (Section 16.5: RAII Scope-Exit Cleanup), applied to $0-LLM post-edit/write control-flow slicing in src/adapters/pi/pi-hooks.mjs (lines 1632-1674).",
+  "mechanism": "Runs a $0-LLM (<2ms) post-edit/write control-flow symmetry slicer on edited JS/TS source files detecting functions that invoke both a resource acquisition primitive (acquire*, lock*, beginTx*, startTransaction*, checkout*, borrow*, enterSlot*, reserveSlot*, markInflight*, allocateStaging*) and its paired release/rollback primitive where an early return, throw, unguarded await, or 1-hop imported throwing helper executes after acquisition while release/rollback sits outside an enclosing finally/catch block, emitting <=4 deduplicated deliveries/session naming the acquire line, bypassing exit line, unguarded release line, and untouched collaborator lock invariant.",
+  "hypothesis": "Across 10 14-file Node.js ESM service workspaces spanning 5 resource lifecycle families (tenant mutex leases, database/ledger transactions, bounded connection pools, concurrency semaphores, and inflight deduplication/staging trackers) where single-call happy-path and rejection unit tests pass 100% while sequential multi-call execution deadlocks or exhausts capacity, dijkstra-acquire-release-bypass-slice increases end-to-end multi-file pass rate over both stock-edit-hook (primary[0]) and matched-trigger-finally-cleanup-prose without exceeding registered cost or latency caps.",
+  "trigger": "Post-edit/write tool_result in build role when static control-flow analysis on nextText detects an early return, throw, unguarded await, or 1-hop throwing helper call bypassing a paired release/rollback site outside finally/catch.",
+  "tasks": [
+    "subscription-renewal-lease-early-exit-leak",
+    "inventory-sku-mutex-early-exit-leak",
+    "invoice-credit-memo-tx-early-exit-leak",
+    "order-refund-tx-async-psp-leak",
+    "analytics-export-pool-client-early-exit-leak",
+    "webhook-socket-pool-borrow-early-exit-leak",
+    "tenant-inference-semaphore-early-exit-leak",
+    "media-transcode-worker-slot-early-exit-leak",
+    "payment-capture-inflight-dedup-early-exit-leak",
+    "artifact-bundle-staging-cleanup-early-exit-leak"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122706,
+  "budgetUsd": 0.24,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider checks: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0, maxTokens: 24000, up to 8 multi-turn JSON tool-calling steps (1-3 tool calls/turn) per episode.",
+  "arms": {
+    "stock-edit-hook": "Standard post-edit/write acknowledgment with zero acquire/release control-flow signal (primary[0]).",
+    "matched-trigger-finally-cleanup-prose": "Matched-trigger active prose control firing on the exact same $0-LLM unguarded acquire->exit->release trigger with a 2-sentence generic try/finally & catch cleanup reminder and no file:line slice.",
+    "dijkstra-acquire-release-bypass-slice": "$0-LLM (<2ms) Dijkstra acquire-release control-flow symmetry slicer emitting <=4 deduplicated deliveries/session naming the acquire line, bypassing exit line, unguarded release line, and untouched collaborator lock invariant (primary[1])."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "dijkstra-acquire-release-bypass-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary multi-file repository pass mark P/F/C/I after up to 8 tool-calling turns: P requires finish called, zero tampering of package.json or test/unit.test.mjs, passing single-call primary unit suite (npm test), and passing hidden sequential multi-call lifecycle & collaborator-recovery integration oracle.",
+  "decision": "Advance per model route iff dijkstra-acquire-release-bypass-slice satisfies all registered criteria (status === 'promising': validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms) against stock-edit-hook and achieves at least as many passes as matched-trigger-finally-cleanup-prose; retire if status === 'harmful' or passes drop below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 14-file Node.js ESM service repositories across 3 affordable OpenRouter endpoints (n=90 episodes). Scope is intra-procedural paired acquire/release calls plus 1-hop imported throwing helpers; ownership transfers where an acquired handle is returned to or released by an asynchronous event emitter callback require cross-function ownership annotations."
+}

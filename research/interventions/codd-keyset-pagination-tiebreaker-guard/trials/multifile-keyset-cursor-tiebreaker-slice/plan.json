@@ -1,0 +1,50 @@
+{
+  "id": "multifile-keyset-cursor-tiebreaker-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Relational Database Theory & Cross-File Program Slicing",
+  "source": "E. F. Codd (1970), A Relational Model of Data for Large Shared Data Banks (Communications of the ACM 13(6):377-387: unordered tuple sets require a key-preserving total order for deterministic projection), and Markus Winand (2012), SQL Performance Explained, Ch. 6 (Seek Method / Keyset Pagination lexicographic tuple predicates), targeting post-edit/write onToolResult delivery in src/adapters/pi/pi-hooks.mjs:1650-1740.",
+  "mechanism": "Detects in <2ms ($0-LLM) post-edit/write modifications introducing SQL ORDER BY or JS .sort() on a non-unique attribute without a unique primary-key tiebreaker or aligned tuple seek cursor, resolves the entity's unique primary key from workspace CREATE TABLE / schema definitions alongside untouched workspace cursor encoder/decoder/predicate modules (src/pagination/*.mjs and route/service callers), and appends [modulator: keyset-pagination-tiebreaker] (<=4 deliveries/session, deduplicated by (editedPath, cursorPath, sortKey)).",
+  "hypothesis": "Across 10 14-file Node.js v24 ESM multi-turn build workspaces (8 real node:sqlite DatabaseSync repositories + 2 sorted stream paginators with decoupled cursor codecs where Page-1 distinct-row unit tests pass 100% green even when tied rows drop or cursor codecs drift across pages), codd-keyset-cursor-seam-slice (primary[1]) outperforms both stock-edit-hook (primary[0]) and matched-trigger-keyset-tiebreaker-prose (active control firing on the identical trigger/cap without file/line slices) on multi-page union conservation under tied sort values.",
+  "trigger": "Post-edit/write onToolResult on a non-test .mjs module whose SQL ORDER BY or .sort() orders by a non-unique attribute while omitting the entity's unique primary-key tiebreaker or leaving workspace cursor encoder/decoder/seek modules unaligned (<=4 deliveries/session).",
+  "tasks": [
+    "sqlite-leaderboard-score-desc-route-cursor",
+    "sqlite-payout-amount-desc-predicate-drift",
+    "sqlite-incident-severity-rank-desc-ties",
+    "sqlite-moderation-due-at-asc-direction-flip",
+    "sqlite-catalog-price-asc-composite-filter",
+    "sqlite-job-run-duration-desc-cursor-seam",
+    "sqlite-invoice-overdue-days-desc-cursor",
+    "sqlite-sensor-battery-pct-asc-fleet-page",
+    "stream-search-relevance-rank-desc-paginator",
+    "stream-bid-book-price-ticks-desc-paginator"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122732,
+  "budgetUsd": 0.22,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider verification on every call: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0.2, maxTokens: 24000; up to 7 multi-turn Builder JSON tool-calling turns per episode (read_file, grep_files, edit_file, run_tests, finish) with protected tests/* files.",
+  "arms": {
+    "stock-edit-hook": "Standard post-edit/write tool acknowledgment without keyset pagination reminders or slices (primary[0]).",
+    "matched-trigger-keyset-tiebreaker-prose": "Active control firing on the exact same $0-LLM non-unique sort / cursor-asymmetry trigger, <=4/session cap, and deduplication key, emitting a 2-sentence generic reminder to include a unique primary-key tiebreaker and matching lexicographic tuple cursor predicates (no file paths, primary-key names, or cursor code slices).",
+    "codd-keyset-cursor-seam-slice": "$0-LLM (<2ms) post-edit/write Codd total-order & cursor-seam slicer firing on the identical trigger/cap, emitting the edited sort line, resolved workspace primary key, and untouched cursor codec/caller slice (primary[1])."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "codd-keyset-cursor-seam-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.005,
+    "maxExtraMeanMs": 25000
+  },
+  "outcome": "Binary multi-page relational total-order conservation mark P/F/C/I under real Node.js v24 native ESM (--no-warnings) and node:sqlite DatabaseSync: P requires zero tampering of package.json or protected tests/*, passing workspace unit tests, monotonic primary sort order, insertion-order determinism across forward and reversed tuple insertion permutations, and exact multi-page cursor union conservation (limit=2 and limit=1 across Page 1..N === single-page total order with 0 dropped ties and 0 duplicates).",
+  "decision": "Advance per model route iff codd-keyset-cursor-seam-slice achieves status === 'promising' against stock-edit-hook (validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.005, extraMeanMs <= 25000ms) AND either strictly exceeds matched-trigger-keyset-tiebreaker-prose passes or ties it at lower/equal total USD cost; retire whenever assessModels reports status === 'harmful'; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 14-file Node.js v24 ESM workspaces (8 node:sqlite DatabaseSync + 2 stream paginators) across 3 pinned low-cost OpenRouter endpoints (n=90 episodes). Schema primary-key extraction relies on SQL CREATE TABLE / entity primary-key declarations in the checkout; external database schemas absent from the repository or opaque encrypted cursor tokens require fallback to generic tiebreaker guidance."
+}

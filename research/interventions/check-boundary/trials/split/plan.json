@@ -1,0 +1,26 @@
+{
+  "id":"split",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Structured logging and source attribution",
+  "mechanism":"Keep a bounded quote on the original failed Bash step when stepsOf would replace the output with a count. Use the existing named-test parser and decline bare module paths. No edit pairing, hidden pending state or new command.",
+  "trigger":"Compacting a Bash result with a positive exit code, error flag, first text block above 500 characters, and command no longer than 400 characters.",
+  "hypothesis":"When the edit and its check cross different compactions, the command can still carry its failed case through save and resume. A parsed name can recover an actual assertion behind a TODO where the first raw failure marker cannot.",
+  "arms":{
+    "stock":"Shipped compaction record and failed-attempt ledger.",
+    "prefix":"Append the start of the output.",
+    "marker":"Append first TAP, spec or FAIL marker.",
+    "named":"Append first non-file failed case from the existing parser."
+  },
+  "primary":["stock","named"],
+  "models":["offline/node"],
+  "tasks":["split","spec","same","pass","redo","second","twins","todo","noise","loader","pressure"],
+  "repeats":1,
+  "seed":301606,
+  "budgetUsd":0,
+  "source":"90703f06 Pi harness. Synthetic airline bag policy consumed across modules. New histories, excluding calibration gate and bundle (stock 1/2, reference 2/2). Drop pending-edit reconstruction as unsafe after transcript changes. Do not vary preview allocations or replay actions.",
+  "settings":"Node 24.9, Git, macOS. One shared serial active build and saved continuation per task. Two scripted usage crossings at window 8000, empty notes. Replay second cut only on identical delivered messages. Require stock record to match next request, recent suffix unchanged, quotes at most 120 extra characters per eligible command, stock overall record budget. No models or timing.",
+  "outcome":"P if the second request preserves all original steps after removing added quotes and every required command in order, correct exit statuses and corresponding literal failed name. Accept an existing matching failed-attempt ledger for an intact single batch. A passing command must receive no failure quote. A loader error and text from an unrelated command need no assertion name. Count extra excerpts there separately as noise. Stop on infrastructure error, missing requests or mismatched stock replay.",
+  "decision":"Require at least three gains over stock, one over both simple controls, no losses to stock, zero extra excerpts on pass, loader or unrelated tool output, and no displacement of stock steps to advance named to follow-up. If gains exist but that rule fails, hold. Retire on no gains. No production decision.",
+  "limits":"Scripted token usage, no billed summaries, no test of model decisions, frequency or runtime benefit. Quotes remain untrusted historical output. Unknown formats, code loaded by a test and adversarial output are untested."
+}
