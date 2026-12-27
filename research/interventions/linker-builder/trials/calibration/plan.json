@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Failure localization at the Node module boundary",
+  "mechanism": "Recover the caller from a verified Node syntax-error file header. Suppress speculative dynamic CommonJS claims only for simple providers assigning all imported names explicitly.",
+  "hypothesis": "A more accurate Pi note may reveal secondary stale imports and reduce distractions, or make no difference if a builder reads the small service anyway.",
+  "trigger": "One failed node test.mjs in an active build, with real stderr. One project triggers filtering and another triggers caller recovery.",
+  "arms": {
+    "stock": "Current buildEsmLinkerFactsNote with Pi reminder formatting.",
+    "guarded": "Verified header and narrow CommonJS filter with identical formatting."
+  },
+  "primary": ["stock", "guarded"],
+  "tasks": ["dev-js-1", "dev-js-2"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214", "mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 736892,
+  "settings": "OpenRouter single endpoint and no fallback, DeepSeek pareto-inference/fp8 (Pareto Inference), Mistral mistral/contributor (Mistral). Low reasoning, temperature 0, native read and submit functions, 8192 output tokens per request. One session at a time, no turn or time limit. Stop on billing, authentication, pin or reserve failure. Log metadata and outcomes only.",
+  "budgetUsd": 0.06,
+  "source": "Modulator 9b30de6f. Two fresh nine-file development workspaces with three and four import defects across two files each. Excludes all fixtures from linker-evidence. References passed actual Node assertions, individual omissions, wrong exports and paths, syntax additions, altered working bindings, duplicate and outside edits rejected. Exclude direct declaration evidence because it did not improve raw-plus-note coverage over these two simpler changes.",
+  "outcome": "Grade the first complete submission as a production patch. P if all static single named imports match the trusted module, imported symbol and local binding, independent of whitespace and quote style, including untouched imports. F for rejected edits or wrong bindings. I for no submit, malformed submit, mixed submit or three fully invalid read batches. C on token cutoff. Never execute supplied code. Measure total builder turns, reads, rejected requests, provider cost and elapsed milliseconds through submission, excluding setup and grading.",
+  "decision": "Hold on calibration. Per model, consider a separately preregistered panel only for stock exactly 1/2, guarded at least 1/2 and zero invalid or truncated sessions. Inspect any losses first. Stop saturated or floor routes. No default changes.",
+  "limits": "Two disjoint service histories with one failure signal each. Fixed workspace paths, single submission and narrow import grammar. This tests repair from a captured failure, not live Pi editing, arbitrary patch equivalence or natural prevalence."
+}

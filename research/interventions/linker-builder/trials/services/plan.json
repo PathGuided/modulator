@@ -1,0 +1,25 @@
+{
+  "id": "services",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Fault localization and static module contracts",
+  "mechanism": "Restore the importer from a checked syntax-error header, suppress a dynamic CommonJS diagnosis only for explicit assignments in simple modules.",
+  "hypothesis": "A more truthful reminder may prevent editing a working importer or locate additional broken imports. Header recovery can distract from upstream consumers and the default-import suggestion can be valid in more complex modules.",
+  "trigger": "Real Node failures in fresh services with two filter-only, two header-only and two combined exposures. Fixed permissions, native tools, prompt and raw error across each pair.",
+  "arms": {
+    "stock": "Shipped resolver and formatted Pi reminder.",
+    "guarded": "Verified header and guarded CommonJS filter with the same formatting."
+  },
+  "primary": ["stock", "guarded"],
+  "tasks": ["dev-js-3", "dev-js-4", "dev-js-5", "dev-js-6", "dev-js-7", "dev-js-8"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214", "mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 617304,
+  "settings": "OpenRouter with no fallback, Pareto Inference pareto-inference/fp8 for DeepSeek and Mistral mistral/contributor for Mistral. Low reasoning, temperature 0, native read and submit, max_tokens 8192 per turn. One at a time. No turn or time limits. Stop on authentication, billing, reserve or pin failure. No execution of submitted code.",
+  "budgetUsd": 0.24,
+  "source": "Modulator 9b30de6f. Both models qualified at 1/2 stock and 2/2 guarded with no invalids or cutoffs. Exclude both calibration cases and all earlier offline projects. Six fresh services of 8-9 files, two or three production files to repair each. All trusted references pass Node assertions. Each omitted repair, wrong provider, altered working binding and unsafe or duplicate edit failed the static grader before registration.",
+  "outcome": "P when the complete submitted production patch restores all trusted imported symbols, local names and source specifiers under the single-named-binding contract. F on wrong bindings or rejected edits. I on missing or malformed submit, submitting alongside another call or three entirely rejected read batches. C for length. Count attempts to edit working CommonJS imports and default import forms without storing text. Report turns, elapsed builder time, reads, USD and task pairs independently for each route.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxExtraUsdPerAttempt": 0.003, "maxExtraMeanMs": 35000 },
+  "decision": "Advance a route to replication only if the registered criteria are met with no invalid or truncated assignments. Retire if losses exceed valid gains. Otherwise hold. Do not pool across models, calibration or exposure types to claim replication.",
+  "limits": "Selected failures, small services, constrained import grammar, captured initial failure only. A correct external code migration using a different import style can be rejected. The design does not establish unconfined repair performance, natural prevalence or full Pi delivery."
+}
