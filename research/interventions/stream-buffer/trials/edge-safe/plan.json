@@ -1,0 +1,25 @@
+{
+  "id": "edge-safe",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Bounded streaming capture",
+  "mechanism": "Append complete diagnostic lines from the evicted middle to the stored file. Show one record only when it fits without displacing compacted text or flagged landmarks.",
+  "hypothesis": "A separate supplement recovers named failures, source locations and comparison values while preserving diagnostics in both existing windows.",
+  "trigger": "An active headless build offloads a failed shell command whose output exceeded both original windows.",
+  "arms": {
+    "stock": "Production shell, Pi adapter and storage preview at dd92b8df.",
+    "retained": "Same collector windows plus up to eight 1024-byte records and a bounded inline excerpt."
+  },
+  "primary": ["stock", "retained"],
+  "tasks": ["115", "115-2", "115-32", "115-67", "115-111", "215-39", "215-81", "215-151", "215-212", "215"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 27373,
+  "settings": "Node 24.9.0, Git and Bash. New counts and positions on the multi-file TAP rate matrix. Capture the native tests once per change with the existing path and timing normalization. Replay identical reports and status through two scripted turns in fresh Git repositories, grouped by task, stock first. Use the normal 120-second shell guard for cat and status only. No model, paid route, session or grader deadline.",
+  "budgetUsd": 0,
+  "source": "dd92b8dffc49196cc5f365890012dbdb0299967b. Independent 91 and 91-44 calibration gave 1/2 stock, 2/2 retained. Reference passed and three incorrect formulas failed. Four evidence mutations rejected. Previous spacing and larger-end comparisons already show evidence loss or misses. Reuse Go histories separately, outside scoring.",
+  "outcome": "P when the actual stored file contains a failing name, source location and matching expected and actual values together in at least one block in the affected zone. On the two clean runs require no supplement. Count matching pointer excerpts separately, ignoring compacted line-number prefixes. Abort on auth failure, wrong exit status, missing artifact, bad hash, pointer over 4096 bytes, more than 8400 extra stored bytes, changed event excerpt or size, displaced stock file bytes, compacted lines or flagged landmarks.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance the storage fix for three or more additional complete artifacts, no losses, three or more newly visible failure excerpts and no safety violations. Retire on evidence loss. Otherwise hold.",
+  "limits": "One generated project, two clean checks and eight faulty builds. Designed positions measure recoverability. No model acceptance, latency or prevalence claim. No pooling with prior Go histories."
+}
