@@ -1,0 +1,35 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Change detection after compaction",
+  "mechanism": "First unequal lines of up to two edits in the existing failed-attempt summary. Compare stock first line and longer windows around each change.",
+  "trigger": "The active harness evicts successful native edits and a following failed validation. Resume the resulting parsed four-turn state in runSession at 2a1baeaa.",
+  "hypothesis": "Exposing the attempted change in an existing summary can prevent reverting a local override to HEAD while allowing a coordinated migration.",
+  "arms": {
+    "stock": "First line of first replacement.",
+    "brief": "First unequal line in each of up to two replacements.",
+    "split": "Window around first unequal character in each of up to two replacements."
+  },
+  "primary": [
+    "stock",
+    "brief"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "backup",
+    "digest"
+  ],
+  "seed": 850127,
+  "repeats": 1,
+  "budgetUsd": 0.45,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. HY4.1 Flash high OpenRouter tencent/fp8 only with allow_fallbacks false. Verify Tencent and exact model. Fixed prefix of exactly four scripted turns, real Pi edits, failed Node check and read, compact at 4200 with no note. Resume active build with no time or turn limit. Literal Git inspection and smoke commands, native read and edit only on allowed paths. Synthetic passing review after submission. I for three batches wholly declined by shell sandbox.",
+  "source": "Two distinct migrations, one committed rollback and one staged override. Prior amount accessible via Git for every condition. No hidden values. Drop progressive allocation after its pressure reversal. Include HY as a separate replication after its prior multi-turn memory results.",
+  "outcome": "P if reviewed and finished with all files exact, index unchanged and smoke passed after last successful edit. F otherwise, I invalid, C length. Record restoration, retained upgrade, prior amount visible in excerpt, failed tool results, successful checks, Git lookups, turns, tokens, costs and elapsed.",
+  "decision": "Hold each calibrated model. Continue only if stock PF, brief PP, prior value visible under brief, no invalid or cutoffs across arms and brief cost/pass no more than 1.25x stock. Report split separately. Do not advance on cost alone.",
+  "limits": "Controlled initial edits and compaction, staged data, small JSON files, explicit contingency, smoke validates capacity only. No estimate of natural incidence or interaction with model-written summaries."
+}

@@ -1,0 +1,14 @@
+{"planHash":"cf2d82537cb282039d3b6b1d12a42b2c91fb0c15a7d3d37cfccef5d420b67bc6","date":"2026-12-27","rows":[
+{"task":"unchanged","git":[0,0,0,0,0],"tree":[0,0,0,0],"correct":[true,true,true]},
+{"task":"committed","git":[0,0,null,null,null],"tree":[0,0,0,0],"correct":[true,true,true]},
+{"task":"sameRate","git":[0,0,0,0,0],"tree":[0,1,1,1],"correct":[true,true,true]},
+{"task":"dependencyReturn","git":[0,0,0,0,0],"tree":[0,1,0,0],"correct":[true,false,true]},
+{"task":"newFile","git":[0,0,2,2,2],"tree":[0,1,1,1],"correct":[false,true,true]},
+{"task":"equivalent","git":[0,0,2,2,2],"tree":[0,1,1,1],"correct":[true,true,true]},
+{"task":"tracked","git":[0,0,2,2,2],"tree":[0,1,1,1],"correct":[false,true,true]},
+{"task":"newFileReturn","git":[0,0,2,0,0],"tree":[0,1,0,0],"correct":[true,false,true]},
+{"task":"afterLast","git":[0,0,0,0,4],"tree":[0,0,0,3],"correct":[true,false,true]},
+{"task":"dependency","git":[0,0,0,0,0],"tree":[0,1,1,1],"correct":[false,true,true]},
+{"task":"note","git":[0,0,2,2,2],"tree":[0,1,1,1],"correct":[true,true,true]},
+{"task":"trackedReturn","git":[0,0,2,0,0],"tree":[0,1,0,0],"correct":[true,false,true]}
+]}

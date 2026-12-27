@@ -1,0 +1,52 @@
+{
+  "id": "selection",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Incremental build dependencies",
+  "mechanism": "At first successful Node witness replay collect the project script paths in NODE_V8_COVERAGE. Reuse the pass after another repair only if no input appears changed under a candidate selector.",
+  "trigger": "Later changes after a passing frozen witness. Compare regular project files with prior state. Measure replayWitnesses on dcb09573 with fixed trusted inputs only.",
+  "hypothesis": "Conservative handling of non-script changes and file membership can reduce trusted reruns without missing regressions if changed JS files are only used as executable modules.",
+  "arms": {
+    "stock": "Retain historical pass.",
+    "overlap": "Recheck on overlap with paths changed in first repair.",
+    "scripts": "Recheck on changes to observed project scripts.",
+    "broad": "As scripts plus any new, deleted or non-JS path.",
+    "all": "Recheck every changed snapshot."
+  },
+  "primary": [
+    "all",
+    "broad"
+  ],
+  "models": [
+    "offline/node"
+  ],
+  "tasks": [
+    "direct",
+    "incidental",
+    "shared",
+    "harmless",
+    "branch",
+    "other",
+    "cold",
+    "table",
+    "data",
+    "added",
+    "removed",
+    "label",
+    "stale",
+    "docs",
+    "newfile",
+    "combined",
+    "unchanged",
+    "alternate",
+    "offset"
+  ],
+  "repeats": 1,
+  "seed": 751504,
+  "budgetUsd": 0,
+  "settings": "Node 24.9, Git and installed replayWitnesses. Keep production 90-second probe guard for fixed child checks, no study time or turn limit. Alternate order of traced and plain initial runs, then execute one trusted final replay. All policies share the same three measurements per history. No provider.",
+  "source": "Nineteen second changes in one Node carrier service. Two other changes calibrated overlap at 1/2 and broad at 2/2. Include new modules, JSON, runtime data, JS treated as text and a valid alternate fee. Only authored code runs. No live model reliability claim.",
+  "outcome": "P when final retained or rerun outcome agrees with the independent allowed tariff. Count misses, false alarms, reruns and measured projected wall time (one initial replay, plus selected final probes). Report expected reruns and misses at uniform independent 25% audit of changed skips under broad. No sampling needed for exact expectations.",
+  "decision": "Advance broad only with zero missed regressions, no extra false alarms versus all, at least 25% fewer rechecks and lower total observed time. Retire as authority to skip on any missed regression, otherwise hold.",
+  "limits": "One fixture and timing sample per condition. Includes copying and tracing but excludes a production change detector, startup of simultaneous clients and cleanup of archived coverage. Coverage cannot establish absence of a dependency. No runtime changes."
+}

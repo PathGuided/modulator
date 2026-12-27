@@ -1,0 +1,50 @@
+{
+  "id": "multifile-pubsub-subscriber-contract-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Distributed Event Systems & Program Slicing (Patrick Th. Eugster, Pascal A. Felber, Rachid Guerraoui, & Anne-Marie Kermarrec 2003 'The Many Faces of Publish/Subscribe' Space/Flow Decoupling; Mark Weiser 1981 Topic-Mediated Boundary Slicing)",
+  "source": "Patrick Th. Eugster, Pascal A. Felber, Rachid Guerraoui, & Anne-Marie Kermarrec (2003), 'The Many Faces of Publish/Subscribe', ACM Computing Surveys 35(2):114-131; Mark Weiser (1981), 'Program Slicing', IEEE TSE SE-10(4):352-357; PathGuided Modulator src/adapters/pi/pi-hooks.mjs (onToolResult post-edit/write lines 1596-1675)",
+  "mechanism": "Adds a $0-LLM (< 2ms) post-edit/write topic-mediated dependency slicer inside onToolResult (src/adapters/pi/pi-hooks.mjs:1596-1675, <= 4 deliveries/session deduplicated by (editedPath, topicKey)): diffs .emit/.publish/.dispatch/.enqueue sites between prevEditContent and nextContent (resolving shared TOPICS.X / EVENTS.X constants and local payload object literals), detects dropped/restructured top-level payload keys or split/superseded lifecycle topics, scans untouched workspace modules for .on/.once/.subscribe/.register/.handle bindings on the affected topics (which share zero direct ESM import edges with the publisher), and appends a 4-6-line [modulator: pubsub-subscriber-contract] slice naming only broken decoupled listeners.",
+  "hypothesis": "Every existing post-edit and review cone in Modulator (#507, #524, #541, #550, #581, #614) traverses direct or barrel-re-exported ESM import edges, leaving zero-import-edge EventEmitter / domain-bus / job-queue subscribers invisible. When a service edit restructures emitted payload keys or splits a lifecycle topic and standalone publisher unit tests pass 100% green, builders succumb to green-unit-test tunnel vision and call finish while decoupled listeners fail in production app wiring. Delivering an exact $0-LLM topic-mediated subscriber slice at the post-edit boundary outperforms both stock edit acknowledgments and a matched-trigger prose reminder to search for decoupled listeners.",
+  "trigger": "Every successful non-test JS/TS edit or write tool_result in build mode (src/adapters/pi/pi-hooks.mjs:1596-1675) where prevEditContent -> nextContent drops or nests >= 1 top-level emitted payload key or drops/splits an emitted topic that >= 1 untouched workspace listener still subscribes to.",
+  "tasks": [
+    "checkout-invoice-settlement-bus",
+    "saas-subscription-lifecycle-split",
+    "cargo-coldchain-telemetry-alert",
+    "hospital-er-bed-admission-bus",
+    "trading-margin-liquidation-feed",
+    "fleet-geofence-crossing-dispatcher",
+    "ci-artifact-attestation-pipeline",
+    "hotel-housekeeping-turnover-bus",
+    "telecom-sim-roaming-usage-bus",
+    "energy-microgrid-island-transition"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612295,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=32768. Live multi-turn repository build loop (list_files, read_file, grep_files, edit_file, write_file, run_tests, finish; maxTurns=6) over 14-file Node.js ESM repositories where publishers and 2 decoupled domain subscribers share zero direct ESM import edges.",
+  "arms": {
+    "stock-edit-hook": "Current origin/main baseline: standard post-edit/write acknowledgment (import-edge-only guards stay silent across zero-import-edge pub/sub buses).",
+    "matched-trigger-pubsub-prose": "$0-LLM matched-trigger active control: fires on the exact same post-edit pub/sub emission delta trigger with a 2-sentence reminder to search the repository for decoupled event listeners on affected topics and update their payload/topic projections (no file/line slice).",
+    "eugster-pubsub-subscriber-slice": "$0-LLM (< 2ms) topic-mediated pub/sub subscriber slicer appending exact file:line locations and broken payload/topic projections for decoupled workspace listeners."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "eugster-pubsub-subscriber-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 14-file ESM repository pass mark P/F/I/C graded in a real Node.js subprocess requiring both immutable test/unit.test.mjs and full app-wired subscriber integration assertions (create*App()) to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 partial/buggy multi-file mutantPatches failing 0%), alongside green-unit-test tunnel-vision count, subscriber edit count, USD spend, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-edit-hook (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against matched-trigger-pubsub-prose; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 14-file Node.js ESM repositories using EventEmitter, domain pub/sub buses, dispatchers, and topic queues; dynamically computed runtime topic strings (e.g. template literals `user.${id}.updated`) cannot be statically matched without prefix wildcards."
+}

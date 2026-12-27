@@ -1,0 +1,50 @@
+{
+  "id": "reach",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Positive controls for measurement sensitivity",
+  "mechanism": "After a stable successful typecheck command, inject a well-formed impossible type into each changed source in a disposable copy. Require the same command to flag each specific inserted line. Keep actual application files and verification output unchanged.",
+  "trigger": "Two edited tracked TypeScript modules and a trusted local compiler. Direct tsc --noEmit with fixed arguments and stable input digest. No scripts, plugins, emission or model calls.",
+  "hypothesis": "Probing the effective compiler can resolve ambiguous overrides while rejecting apparent passes when a file is skipped. A simple parser correction may be sufficient. Running another compiler costs time.",
+  "arms": {
+    "stock": "Pi observation of the original command, exit, stable digest and configuration coverage.",
+    "stripped": "For classification only, drop exactly one --noCheck false pair if unique. Use original Pi observation otherwise.",
+    "rescue": "Only challenge checks for which stock withheld verification. Trust other stock positives.",
+    "challenge": "Require the compiler to diagnose the added contradiction in both files at the inserted locations."
+  },
+  "primary": [
+    "stock",
+    "challenge"
+  ],
+  "models": [
+    "offline/typescript-5.9.3",
+    "offline/typescript-7.1.2"
+  ],
+  "tasks": [
+    "explicit",
+    "nested",
+    "inherits",
+    "skipped",
+    "disabled",
+    "both",
+    "latest",
+    "directive",
+    "comment",
+    "local",
+    "offscope",
+    "dependency",
+    "ignore",
+    "exclude",
+    "outside",
+    "suppress"
+  ],
+  "casesSha256": "5c136138db14f6ac91240d05e7e96a186691ab9a00682906f5329ae44a140ce5",
+  "repeats": 1,
+  "seed": 126938,
+  "budgetUsd": 0,
+  "settings": "For each compiler and case use an original Git fixture then separate disposable copies for a single two-file challenge and two independent one-file grading mutants. Serial with no time limit. Record process times including startup, excluding copy and Git overhead. All arms share observations. No provider charges.",
+  "source": "Authored configurations, module boundaries and directives in jobs.mjs. Exclude two calibration jobs on other paths. Pi recognized one of two genuine checks per version, while dropping the false pair or challenging reached both. The compiler detected the deliberately broken argument in each affected file.",
+  "outcome": "P for declaring complete semantic coverage iff two separate copies each report TS2345 at the corresponding changed call site when substituting a wrong argument. F incorrect approval or refusal. Abort on infrastructure failure, unstable digest, unexpected diagnostic instead of TS2345 or broken original. Check diagnostics independently from challenge TS2322.",
+  "decision": "Per compiler require zero incorrect approvals, zero lost correct classifications, at least three net gains over stock, strictly more correct than both alternatives and summed extra compiler time no more than twice summed original compiler time. Advance for a bounded integration experiment only. Retire on incorrect approval or no net gain. Hold otherwise.",
+  "limits": "Two small files per case, no source generators or large projects. The check concerns file reach, not general type soundness or verification of behavior. Exact trusted compiler paths and known CLI forms. No production rule changes."
+}
