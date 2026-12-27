@@ -1,0 +1,123 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  findNearestExistingAncestor,
+  rankMissingPathCandidates,
+} from '../src/adapters/missing-path-resolver.mjs';
+import { selectNearbyCheckoutFiles } from '../src/habit-guards.mjs';
+import { captureObservationsForEvent } from '../src/adapters/pi/observations.mjs';
+
+function makeMonorepo() {
+  const dir = mkdtempSync(join(tmpdir(), 'modulator-missing-path-'));
+  mkdirSync(join(dir, 'packages/billing/src'), { recursive: true });
+  mkdirSync(join(dir, 'packages/ledger/src'), { recursive: true });
+  mkdirSync(join(dir, 'src/utils'), { recursive: true });
+
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      name: 'monorepo-root',
+      imports: {
+        '#billing/*': './packages/billing/src/*.mjs',
+      },
+    }),
+  );
+  writeFileSync(
+    join(dir, 'tsconfig.json'),
+    `{
+      // JSONC comment should be tolerated
+      "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+          "@ledger/*": ["packages/ledger/src/*"],
+        }
+      }
+    }`,
+  );
+  writeFileSync(
+    join(dir, 'packages/billing/package.json'),
+    JSON.stringify({ name: '@acme/billing' }),
+  );
+  writeFileSync(
+    join(dir, 'packages/billing/src/seat-prorate.mjs'),
+    'export function computeSeatProration(days) { return days * 10; }\n',
+  );
+  writeFileSync(
+    join(dir, 'packages/ledger/package.json'),
+    JSON.stringify({ name: '@acme/ledger' }),
+  );
+  writeFileSync(
+    join(dir, 'packages/ledger/src/balance_calc.mjs'),
+    'export function calculateBalance(entries) { return entries.length; }\n',
+  );
+  writeFileSync(join(dir, 'src/utils/unrelated.mjs'), 'export const VERSION = 1;\n');
+  return dir;
+}
+
+describe('missing-path alias & morphological stem resolver', () => {
+  it('resolves package.json#imports, tsconfig#paths, workspace pkg names, dist->src, and decompounded stems', () => {
+    const dir = makeMonorepo();
+    try {
+      const allFiles = [
+        'package.json',
+        'tsconfig.json',
+        'packages/billing/package.json',
+        'packages/billing/src/seat-prorate.mjs',
+        'packages/ledger/package.json',
+        'packages/ledger/src/balance_calc.mjs',
+        'src/utils/unrelated.mjs',
+      ];
+
+      // 1. package.json#imports
+      const impHits = rankMissingPathCandidates(allFiles, '#billing/seatProrater', { cwd: dir });
+      assert.equal(impHits[0]?.file, 'packages/billing/src/seat-prorate.mjs');
+
+      // 2. tsconfig.json#paths (JSONC)
+      const tsHits = rankMissingPathCandidates(allFiles, '@ledger/balance_calc', { cwd: dir });
+      assert.equal(tsHits[0]?.file, 'packages/ledger/src/balance_calc.mjs');
+
+      // 3. Monorepo @scope/pkg/subpath
+      const pkgHits = rankMissingPathCandidates(allFiles, '@acme/billing/seat-prorate', { cwd: dir });
+      assert.equal(pkgHits[0]?.file, 'packages/billing/src/seat-prorate.mjs');
+
+      // 4. Compiled dist/ -> package/src
+      const distHits = rankMissingPathCandidates(allFiles, 'dist/seat-prorate.js', { cwd: dir });
+      assert.equal(distHits[0]?.file, 'packages/billing/src/seat-prorate.mjs');
+
+      // 5. camelCase guess in src/ with kebab-case real file under packages/
+      const nearby = selectNearbyCheckoutFiles(allFiles, 'src/billing/seatProrater.mjs', 6, dir);
+      assert.equal(nearby[0], 'packages/billing/src/seat-prorate.mjs');
+
+      // Nearest ancestor never escapes cwd
+      assert.equal(findNearestExistingAncestor(dir, 'packages/billing/nonexistent/deep/file.mjs'), 'packages/billing');
+      assert.equal(findNearestExistingAncestor(dir, '#billing/seatProrater'), '.');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('populates facts.nearby and avoids directory_listing_failed when ENOENT parent dir is absent', () => {
+    const dir = makeMonorepo();
+    try {
+      const obs = captureObservationsForEvent({
+        cwd: dir,
+        eventType: 'tool_result',
+        tool: 'read',
+        path: 'dist/seat-prorate.js',
+        isError: true,
+        outputExcerpt: 'ENOENT: no such file or directory, open dist/seat-prorate.js',
+      });
+      assert.ok(Array.isArray(obs.facts?.nearby), 'facts.nearby should be populated');
+      assert.equal(obs.facts.nearby[0], 'packages/billing/src/seat-prorate.mjs');
+      assert.ok(
+        !(obs.missing_observations ?? []).includes('directory_listing_failed'),
+        'should not emit directory_listing_failed when nearest ancestor exists',
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

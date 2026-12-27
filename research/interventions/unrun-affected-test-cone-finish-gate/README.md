@@ -9,7 +9,7 @@ Comparing [`src/detectors/universal-build.mjs`](../../../src/detectors/universal
    - `green-checkpoint` (`packs/universal/pack.json:393-415`, detector `tests_regressed_twice` / `failedChecksAtFinish` in `src/detectors/universal-build.mjs:62-81`) tracks only checks that *already ran earlier in the session* and then regressed.
    - When a builder fixes a shared module `src/core/<module>.mjs` (preserving its return type while changing a semantic invariant such as slug separator, 1-based page offset, ascending comparator polarity, accounting parentheses sign, or millisecond scale) and runs only `node --test tests/unit/<module>.test.mjs` (`exit 0`), **both detectors stay silent and accept `finish` while existing downstream integration suites (`tests/integration/<consumer>.test.mjs`) in `RDEPS_transitive(changedFiles)` are broken on disk**. In our 90-cell trial (`trials/multifile-rdeps-affected-test-cone-vs-full-suite/`), `stock-any-green-check-finishes` suffered `4` silent downstream regressions (`3/7` shared-upstream tasks on `mistralai/mistral-5-nano`, `1/7` on `deepseek/deepseek-v4.1-flash-1214`), scoring `22/30 (73.3%)`.
 2. **Zero-New-Coverage False-Refusal Tax in Unconditional Full-Suite Gates (`packs/stack/python-pytest/pack.json:53-84`):**
-   - Blacklisting all path-scoped test commands (`exclude_command_patterns`) forces an unscoped full-suite rerun even when the builder edited an **isolated leaf module** (`src/leaves/<leaf>.mjs`, whose single unit test already covers `100%` of `RDEPS_transitive(changedFiles)`) OR when the builder already ran every affected downstream suite and skipped only unrelated batch suites (`tests/unrelated/heavy-batch.test.mjs`). In our trial, `unconditional-full-suite-prose-gate` falsely refused **`9/9 (100%)` of isolated-leaf episodes** plus **`4` shared-upstream `HY4.1 Flash` episodes** that had already verified `100%` of `RDEPS_transitive` (`13/19 = 68.4%` zero-new-coverage refusals), inflating spend by `+39.4%` (`$0.0398 -> $0.0555`) and inducing `3` late-turn cutoffs on `HY4.1 Flash` (`8/10 -> 6/10`).
+   - The unconditional gate refused all nine isolated-leaf finishes and four HY4.1 shared-upstream finishes even though every affected test had passed. These 13 of 19 refusals required a full run that added no coverage of affected suites. The other six refusals involved unrun affected tests.
 
 ## 2. Which concept might explain the failure?
 
@@ -31,7 +31,7 @@ Comparing [`src/detectors/universal-build.mjs`](../../../src/detectors/universal
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
 - **Predicted improvement:** `100%` elimination of unexecuted-downstream-suite regressions on shared-upstream edits, higher multi-file completion accuracy than `stock-any-green-check-finishes`, and lower turn/USD/cutoff cost than `unconditional-full-suite-prose-gate` (`0%` vs `100%` isolated-leaf false refusals).
-- **Where it could miss / boundary conditions:** Static ESM/TS import-DAG `RDEPS_transitive` does not trace dynamic string-interpolated `import(expr)`, dependency-injection containers wired by string name, child-process CLI invocations, or non-JS config/fixture edits (`.json`, `.yaml`, `.sql`); when `changedFiles` contains non-JS config assets or dynamic plugin loaders, falling back to an unscoped suite check is required.
+- **Scope.** The prototype scans static relative imports in `.mjs` and `.js` files and selects `tests/**/*.test.mjs` suites. Dynamic imports, string-based wiring and changes to configuration or fixtures can escape that graph.
 
 ---
 
@@ -67,14 +67,15 @@ Comparing [`src/detectors/universal-build.mjs`](../../../src/detectors/universal
 
 ### Key Mechanism Findings
 
-1. **`21/21 (100%)` Shared-Upstream Completion & `100%` Eradication of Scoped-Test Tunnel Vision:** On `mistralai/mistral-5-nano`, builders ran only `node --test tests/unit/<module>.test.mjs` and called `finish` on Turn 3–4 across `3/7` shared-upstream tasks (`bt2-02`, `bt2-05`, `bt2-07`) plus `1/7` on `deepseek/deepseek-v4.1-flash-1214` (`bt2-07`). `rothermel-rdeps-unrun-test-cone-gate` intercepted every unverified cone (`7/7` holds had genuine unrun downstream affected suites), rescuing `100%` of those episodes (`16/21 -> 21/21`; the sole `1/10` miss on each model was isolated-leaf `bt2-10`'s dangling-`'P2DT'` regex edge case, unrelated to cross-file RDEPS).
-2. **Why Unconditional Full-Suite Bans Harm `HY4.1 Flash` (`8/10 -> 6/10`, `+42.1%` Spend) While `RDEPS` Saves `-58.2%` Spend:** `HY4.1 Flash` proactively executed `unit + integrationA + integrationB` via targeted `run_check` commands while skipping `tests/unrelated/heavy-batch.test.mjs`. `unconditional-full-suite-prose-gate` falsely rejected `finish` on `7/10` `HY4.1` episodes (`3` leaves + `4` already-cone-complete shared tasks), pushing `3` episodes into late-turn CoT length cutoffs (`$0.0444`), whereas `rothermel-rdeps-unrun-test-cone-gate` recognized that `100%` of `RDEPS_transitive(changedFiles)` was already green (`0` false holds, `0` cutoffs, `9/10`, `$0.0186`).
+1. **Shared modules.** Under stock verification, Mistral (`bt2-02`, `bt2-05`, `bt2-07`) and DeepSeek (`bt2-07`) finished after one suite and failed downstream tests. The cone gate held all four corresponding finishes. All seven cone holds had two unrun affected suites and ended in passes. Shared-upstream passes totaled 16/21 for stock and 21/21 for the cone gate.
+2. **HY4.1 Flash.** The full-suite arm scored 6/10 at $0.044419. Its three cutoffs (`bt2-01`, `bt2-03`, `bt2-05`) cost $0.031355 and occurred on turn 2 before any suite ran or `finish` was called. The seven refusals occurred on the other tasks. The cone arm recorded zero refusals and scored 9/10 at $0.018571. All three gains against the full-suite arm were cutoff recoveries. The [observations](trials/multifile-rdeps-affected-test-cone-vs-full-suite/observations.json) do not establish that avoiding refusals caused the pass or spend differences.
 
 ---
 
 ## Limitations & Threats to Validity
 
-- Static import-graph traversal sees relative `.js`/`.mjs`/`.ts` imports and re-exports; workspaces routing calls through dynamic `import(variable)`, event-bus string topics without shared module imports, or JSON/YAML config mutations need fallback rules when `changedFiles` includes non-module assets.
+- The [duration task](tasks-b.mjs) (`bt2-10`) gives a regex that accepts `P2DT`, while the blind test requires an error for a dangling `T`. All nine episodes failed the blind suite. The recorded `blind_edge_case_failed` label does not identify which assertion failed. The original marks include this ambiguity in every arm.
+- The prototype does not scan TypeScript importers. A production implementation would need a fallback for unsupported files and dependencies outside the static graph.
 
 ## Offline Reproduction & Verification
 

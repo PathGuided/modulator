@@ -66,8 +66,8 @@
       "elapsedMs": 928969
     }
   ],
-  "finding": "First prospective evaluation of workload:'repair' thinking escalation on post-verifier reopen turns (5 witness/second-look + 5 isolated-review needs-fix reopens across 10 13-file ESM workspaces): family effects diverged sharply. On deepseek-v4.1-flash-1214, escalating repair low -> high reached 10/10 (100% vs 9/10 stock and 8/10 metacognitive prose) while cutting USD spend by -28.3% ($0.0351 -> $0.0251) and latency by -15.6% by preventing low-effort CoT cutoff loops. Conversely, mistral-5-nano tied at 7/10 (+2/-2, retire) under low -> medium, tencent/hy4.1-flash regressed 9/10 -> 7/10 (+19.9% spend, retire) under low -> high over-refactoring, and 2-sentence metacognitive root-cause repair prose at low effort actively degraded cohort pass rate from 25/30 (83.3%) to 21/30 (70.0%) while inflating spend by +42.9% ($0.0731 -> $0.1045) and doubling cutoffs (2 -> 4).",
-  "next": "Fix src/harness/session.mjs:456 so settled !== null reopens (second-look & witness) route through workload:'repair', keep Mistral and HY4.1 post-verifier repair capped/defaulted at low rather than copying hy-build-min-high onto localized repair turns, hold DeepSeek repair escalation pending lower-ceiling tasks, and ban metacognitive 'pause and trace all callers' repair prose.",
+  "finding": "Across ten scripted repair tasks, higher effort scored 10/10 vs 9/10 on DeepSeek, 7/10 vs 7/10 on Mistral and 7/10 vs 9/10 on HY4.1. DeepSeek recovered a cutoff after a continuation. Two of the three HY4.1 losses had no edits. The low-effort checklist scored 21/30 vs 25/30 without it, with four cutoffs vs two and $0.1045 vs $0.0731 spent. Four of five scripted witness messages differ from replay on the starting files, including a passing assertion on bt1-05. These outcomes describe simulated reopens.",
+  "next": "Repeat with live verifier output before changing session routing. Keep low effort for Mistral and HY4.1 on this task set and retest DeepSeek on harder repairs.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",

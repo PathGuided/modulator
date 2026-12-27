@@ -6,10 +6,9 @@ Inspecting [`src/config/family-policy.mjs`](../../../src/config/family-policy.mj
 
 1. **Unconfigured `workload: 'repair'` Policy Slot (`src/config/family-policy.mjs:15, 22, 80-124`):**
    - `WORKLOADS` (`line 15`) and `WORKLOAD_ENV_VARS` (`line 22`) define `'repair'` (`PI_MODULATOR_REPAIR_THINKING`), yet `DEFAULT_WORKLOAD_THINKING_POLICIES` (`lines 80–124`) specifies **zero** `workloads: ['repair']` rules—leaving post-review repair thinking uncalibrated across `DeepSeek`, `Mistral`, and `Hy`.
-2. **Unrouted `second-look` & `witness` Reopens (`src/harness/session.mjs:338-359, 456`):**
-   - Line `456` dispatches `repairComplete` via:
-     `const request = lastReview?.verdict === 'needs-fix' ? repairComplete : complete;`
-   - Because `secondLook` (`lines 338–355`) and `witnessCheck` (`lines 356–359`) execute only *after* `lastReview.verdict === 'pass'`, calling `reopen(...)` sets `settled` while `lastReview.verdict` remains `'pass'`—so **`repairComplete` is never invoked when `second-look` or `witness` reopens a build with a concrete counterexample**.
+2. **Routing after a second look or witness reopens a build**
+   - In [`session.mjs`](../../../src/harness/session.mjs), the request loop selects `repairComplete` only when `lastReview?.verdict === 'needs-fix'`.
+   - The `reopen` function sets `settled` without changing that verdict. A witness or second look that reopens an accepted finish can therefore leave the next turn on `complete`.
 
 Meanwhile, in disjoint 2-task post-reopen repair calibration (`3/6 = 50.0%` baseline pass rate at `effort: "low"`), builders confronted with a coupled 3-invariant defect after passing initial public tests frequently applied local 1-line symptom patches or hit reasoning-loop cutoffs on non-linear collateral/proration constraints.
 
@@ -21,23 +20,23 @@ Meanwhile, in disjoint 2-task post-reopen repair calibration (`3/6 = 50.0%` base
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
-- **Moment of intervention (`$0` extra prompt tokens):** Fires deterministically on post-verifier reopen turns (`inRepair = lastReview?.verdict === 'needs-fix' || settled !== null`).
+- **Proposed trigger.** The host selects repair effort when `lastReview?.verdict === 'needs-fix' || settled !== null`. The trial simulates this point with five scripted witness prompts and five scripted review findings.
 - **3 Paired Experimental Arms (`kahneman-escalation.mjs` `resolveRepairPolicyForArm`):**
   1. `stock-low-repair` (`primary[0]`): `reasoning.effort = "low"` across all post-falsification repair turns (`<= 5` turns).
-  2. `metacognitive-root-cause-repair-prose` (`$0-LLM` active prose control at `reasoning.effort = "low"`): appends a 2-sentence System-2 root-cause checklist (*"Pause before editing: trace every interacting caller, ledger/conservation invariant, and atomic rollback or idempotency path across sibling modules so fixing this failure does not introduce a collateral co-invariant regression."*).
+  2. `metacognitive-root-cause-repair-prose` (`$0-LLM` active prose control at `reasoning.effort = "low"`): appends a root-cause checklist (*"Pause before editing: trace every interacting caller, ledger/conservation invariant, and atomic rollback or idempotency path across sibling modules so fixing this failure does not introduce a collateral co-invariant regression."*).
   3. `kahneman-system2-repair-escalation` (`primary[1]`): `0` extra prompt words; escalates `workload: 'repair'` `reasoning.effort` from `low -> high` on `deepseek/deepseek-v4.1-flash-1214` and `tencent/hy4.1-flash`, and from `low -> medium` on `mistralai/mistral-5-nano` (respecting Mistral's `#499` `high`-effort CoT ceiling).
 - **What stays fixed:** Identical starting 13-file repository state (already passing `tests/primary.test.mjs` and `tests/regression.test.mjs`), identical verifier reopen finding/witness (`5` `witness` + `5` `isolated-review` reopens), pinned provider routes, temperature (`0.2`), `maxTokens` (`32768`), and 5-turn repair limit.
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
 - **Predicted improvement:** Fewer multi-module co-invariant regressions and fewer stuck-algebra CoT loops than `stock-low-repair`, while outperforming prose-only metacognitive instructions.
-- **Where it can cause harm (confirmed empirically below):** On model families whose `low` setting already allocates ~`8,800` reasoning tokens to a localized counterexample (`tencent/hy4.1-flash`), forcing `effort: "high"` on a narrow post-verifier repair induces **over-refactoring** across sibling files and increases spend/latency (`9/10 -> 7/10`). Conversely, prompt-level metacognitive "pause and trace every caller" prose at `low` effort triggers unexecuted CoT monologues that double cutoffs (`2 -> 4`) and bloat spend by `+42.9%` (`25/30 -> 21/30`).
+- **Possible harm.** Higher effort or an extra prompt could add latency and cost without improving a localized repair. The recorded calls measure outcomes, length stops and usage. They do not reveal how a model reasoned about the repair.
 
 ---
 
 ## v2 Multi-File Runtime Transfer Gate
 
-1. **Exact Modulator Integration Point:** [`src/config/family-policy.mjs`](../../../src/config/family-policy.mjs) (`WORKLOADS` `line 15`, `WORKLOAD_ENV_VARS.repair` `line 22`, `DEFAULT_WORKLOAD_THINKING_POLICIES` `lines 80–124`) and [`src/harness/session.mjs`](../../../src/harness/session.mjs) (`send()` `line 456`: `const inRepair = lastReview?.verdict === 'needs-fix' || settled !== null;` covering `secondLook` `lines 338–355` and `witnessCheck` `lines 356–359`).
+1. **Proposed integration.** Configure `repair` in [`src/config/family-policy.mjs`](../../../src/config/family-policy.mjs) and use the proposed trigger in the request loop in [`src/harness/session.mjs`](../../../src/harness/session.mjs).
 2. **100% Repo-Agnostic Observable Trigger:** Host session state (`lastReview?.verdict === 'needs-fix' || settled !== null`), zero repo-specific config or prompt rewriting.
 3. **Multi-File / Multi-Turn Realism:** Evaluated in a 5-turn multi-file repair loop (`read_file`, `grep_files`, `edit_file`, `run_tests`, `finish`) over **10 disjoint 13-file ESM repositories** (`11` `src/` modules + `tests/primary.test.mjs` + `tests/regression.test.mjs`).
 4. **3-Mutant + Test-Tampering Grader Audit (`check.mjs`):** Verifies offline that all `10/10` starting reopen checkpoints pass public `primary` + `regression` tests, all `10/10` reference repairs pass `100%` (including the blind 3-invariant cross-module integration suite), and all `40/40` multi-file mutants (`10` unrepaired reopen checkpoints, `10` regression-breaking band-aids, `10` public-passing co-invariant band-aids, and `10` `tests/` tampering attempts) score `0%`.
@@ -65,18 +64,28 @@ Meanwhile, in disjoint 2-task post-reopen repair calibration (`3/6 = 50.0%` base
 | `mistralai/mistral-5-nano` (`mistral/contributor`) | `7/10` (`FPPPPFPPFP`) | `7/10` (`FFPPFPPPPP`) | `7/10` (`PFPPPPPFFP`, `medium`) | `+2/-2` | `+2/-2` | `3,650 -> 3,281` (`-10.1%`) | `$0.0108 / $0.0112 / $0.0108` | **`retire`** (`2 > maxLosses=1`) |
 | `tencent/hy4.1-flash` (`tencent/fp8`) | **`9/10` (`PPCPPPPPPP`)** | `6/10` (`PPCCCPFPPP`) | `7/10` (`PCPPPPFPPF`, `high`) | `+0/-3` (`+1 C->P`) | `+3/-2` (`-38.0%` cost) | `8,781 -> 10,432` (`+18.8%`) | `$0.0272 / $0.0526 / $0.0326` | **`retire`** (`low` beats `high` on HY4.1 repair!) |
 
-### Key Production Discoveries for `src/config/family-policy.mjs`
+### Implications for repair effort
 
-1. **Do NOT Copy `hy-build-min-high` (`src/config/family-policy.mjs:107-113`) onto `workload: 'repair'`:** On greenfield/open-ended `build` sessions (`M36`), `HY4.1 Flash` needed `high` (`4/6` vs `1/6` at `low`), **but** on localized post-verifier `repair` turns where a concrete witness counterexample or review finding already pinpoints the defect, `HY4.1 Flash` at **`low` scored `9/10` (`$0.0272`)**, whereas forcing `high` regressed to `7/10` (`$0.0326`, `+19.9%` spend). Extending `session.mjs:456` (`inRepair = lastReview?.verdict === 'needs-fix' || settled !== null`) so `HY4.1` drops from `build: high` down to `repair: low` on post-verifier reopens saves cost while preserving `90%` repair accuracy!
-2. **Extend `mistral-build-max-low` (`src/config/family-policy.mjs:115-123`) to `workloads: ['build', 'repair']`:** Escalating `Mistral 5 Nano` from `low -> medium` produced zero net gain (`7/10 -> 7/10`, `+2/-2`), confirming `low` is Mistral's Pareto cap for `repair` as well as `build`.
-3. **`DeepSeek V4.1` `low -> high` Repair Hit `10/10 (100%)` at `-28.3%` Lower Spend by Eliminating Algebraic CoT Loops:** On `bt1-01` (collateral-haircut fixed-point cure), `DeepSeek` at `low` (and `low + prose`) spiraled into a `32k` reasoning loop (`C`), whereas `high` solved the fixed-point equation cleanly on Turn 2 (`13,592 -> 8,835` mean reasoning tokens, `$0.0351 -> $0.0251`). Scored `hold` because `stock` reached `9/10` and `C -> P` recoveries do not count toward `validGains`.
-4. **Metacognitive "Pause and Trace All Callers" Repair Prose Is Actively Harmful (`25/30 -> 21/30`, `+42.9%` Spend):** Across the cohort, adding a 2-sentence System-2 root-cause prose reminder degraded accuracy by `-13.3 pp` (`HY4.1` `9/10 -> 6/10` at `+93.3%` spend; `DeepSeek` `9/10 -> 8/10`), replicating Track C's finding (`PR #421`) that open-ended root-cause CoT instructions bloat unexecuted monologue tokens and degrade multi-file repair.
+1. **HY4.1 Flash.** High effort scored 7/10 at $0.0326 against 9/10 at $0.0272 for low effort. Of the three losses, `bt1-02` cut off and `bt1-07` failed the blind suite, both with zero files edited. Only `bt1-10` recorded edits (three files). These results favor keeping low effort for this task set. They do not establish excessive refactoring as the cause.
+2. **Mistral 5 Nano.** Medium and low effort both scored 7/10. Two gains and two regressions exceeded the one-loss limit, so the trial retires escalation.
+3. **DeepSeek V4.1.** High effort scored 10/10 at $0.0251 against 9/10 at $0.0351 for low effort. On `bt1-01` both low-effort arms ended in a cutoff. High effort hit the length limit on turn 4, continued and finished on turn 5. The sole gain was a cutoff recovery, which does not count toward `validGains`.
+4. **Repair checklist.** With the reminder at low effort, the cohort passed 21/30 against 25/30 without it. Spend rose from $0.0731 to $0.1045 and cutoffs rose from two to four.
 
 ---
 
 ## Limitations & Next Steps
 
-- `DeepSeek` and `HY4.1` both scored `9/10` on `stock-low-repair` when given `maxRepairTurns = 5` and `maxReadsPerTurn = 5` over 13-file workspaces, leaving limited headroom above `low` on `DeepSeek` (`9/10 -> 10/10`); evaluating `DeepSeek` `low -> high` repair escalation on larger `30+` file repositories will test whether `10/10` and `-28.3%` spend replicate below ceiling.
+The [observations](trials/multifile-post-falsification-repair-thinking/observations.json) compare efforts after the same scripted messages. Replaying the five witness probes against `initialFiles` reproduced only `bt1-09` as written. The first four prompts therefore differ from what a live verifier would have reported.
+
+| Task | Prompt’s claimed result | Replay on the starting workspace |
+| --- | --- | --- |
+| `bt1-01` | Deficit of 1,140 cents | Deficit of 1,020 cents |
+| `bt1-03` | Equity of 100,976 against 101,526 | 100,726 against 101,276, the same 550-unit gap |
+| `bt1-05` | Global tokens reached 60 | The assertion passed with 50 global and 65 local tokens |
+| `bt1-07` | Active holds of −10,000 cents | Active holds of 250 cents |
+| `bt1-09` | Four units still reserved | Four units still reserved |
+
+The original prompts and grades remain part of the trial record. Replicate with live verifier output before estimating the effect of changing session routing. DeepSeek and HY4.1 both started at 9/10, leaving little room for gains.
 
 ## Offline Reproduction & Verification
 

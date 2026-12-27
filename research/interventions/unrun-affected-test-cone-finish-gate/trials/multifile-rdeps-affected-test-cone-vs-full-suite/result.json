@@ -66,8 +66,8 @@
       "elapsedMs": 515037
     }
   ],
-  "finding": "Rothermel-Harrold $0-LLM static ESM import-DAG RDEPS_transitive affected-test-cone selection at finish lifted multi-file pass rate from 22/30 (73.3%) to 27/30 (90.0%, 21/21 = 100% across all shared-upstream tasks), eradicated 100% of unrun-downstream-suite regressions (4 -> 0), cut total USD spend by -23.9% vs stock ($0.0398 -> $0.0303) and -45.4% vs unconditional full-suite finish gating ($0.0555 -> $0.0303), and incurred 0/9 (0%) isolated-leaf false refusals vs 9/9 (100%, 13/19 total zero-new-coverage refusals) under unconditional full-suite gating.",
-  "next": "Advance affected_tests_unrun RDEPS test-cone finish detector on mistral-5-nano (6/10 -> 9/10, +3/-0, promising) and prefer RDEPS test-cone scoping over unconditional full-suite path-filter bans across JS/TS packs.",
+  "finding": "The affected-test gate scored 27/30 vs 22/30 for stock, with 21/21 shared-upstream passes and zero downstream failures vs four. It refused 0/9 isolated-leaf finishes vs 9/9 for the full-suite gate. Arm spend was $0.0303 vs $0.0398 for stock and $0.0555 for the full-suite gate. All three full-suite cutoffs preceded any finish attempt.",
+  "next": "Advance the affected-test gate on Mistral for the tested ESM setting (6/10 to 9/10, three gains and no losses). Evaluate unsupported importers and dynamic dependencies separately.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
@@ -81,8 +81,8 @@
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "rothermel-rdeps-unrun-test-cone-gate vs stock-any-green-check-finishes: 8/10 -> 9/10 (0 valid F->P + 1 C->P recovery, -40.6% spend vs stock $0.0313 -> $0.0186; +3/-0 and -58.2% spend vs unconditional-full-suite $0.0444 -> $0.0186 by avoiding 7 zero-new-coverage refusals and 3 late-turn cutoffs).",
-      "next": "Hold against stock on tencent/hy4.1-flash (baseline already ran downstream affected suites), and avoid unconditional full-suite path-filter bans which caused 3 cutoffs and +42.1% spend bloat on HY4.1."
+      "finding": "HY4.1 scored 9/10 with the cone gate vs 8/10 for stock and 6/10 for the full-suite gate. All gains recovered cutoffs. The three full-suite cutoffs cost $0.031355 of $0.044419 and occurred on turn 2 before any finish attempt. The seven full-suite refusals occurred on other tasks. Cone spend was $0.018571 vs $0.031253 for stock.",
+      "next": "Hold against stock. Replicate before attributing cost or completion differences to the gate."
     }
   }
 }

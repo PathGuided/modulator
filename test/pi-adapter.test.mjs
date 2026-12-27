@@ -1305,6 +1305,7 @@ test('Isolated git worktree Review: probe mutations never touch builder checkout
         assert.equal(readFileSync(join(req.workspacePath, 'src/helper.mjs'), 'utf8'), builderNewFileContent);
 
         if (reviewCallNum === 1) {
+          req.onUsage({ spend_usd: 0.015 });
           assert.equal(readFileSync(join(req.workspacePath, 'src/app.mjs'), 'utf8'), builderAppContent);
 
           // ADVERSARIAL PROBE: mutate tracked file, delete untracked file, write junk, and git reset --hard!
@@ -1413,7 +1414,7 @@ test('Isolated git worktree Review: probe mutations never touch builder checkout
     // Accounting: both review passes charged to parent task spend/time!
     const acct = adapter.getSessionAccounting('sess-review-flow');
     assert.equal(acct.reviewPasses, 2);
-    assert.ok(acct.spentUsd >= 0.025 - 1e-9);
+    assert.ok(Math.abs(acct.spentUsd - 0.025) < 1e-9, 'progress and final usage must not be added together');
     assert.ok(acct.spentMs >= 8000);
 
     // Structured review_result events recorded as replayable input events!
@@ -1437,6 +1438,7 @@ test('Review failure, timeout, non-recursiveness, and exhausted budget ceilings 
       scratchDir: env.scratchDir,
       reviewRunner: async (req) => {
         failedWtPath = req.workspacePath;
+        req.onUsage({ input_tokens: 11, spend_usd: null });
         throw new Error('Upstream model 503');
       },
     });
@@ -1451,6 +1453,8 @@ test('Review failure, timeout, non-recursiveness, and exhausted budget ceilings 
     const failFinish = await failCtrl.onFinishAttempt({ finish_kind: 'completion_tool' });
     assert.equal(failFinish.accepted, false);
     assert.equal(failFinish.reviewResult.verdict, 'failed');
+    assert.equal(failFinish.reviewResult.usage.input_tokens, 11);
+    assert.equal(failFinish.reviewResult.usage.spend_usd, null);
     assert.ok(failedWtPath && !existsSync(failedWtPath), 'Worktree must be cleaned up after runner error');
     assert.equal(failEngine.getRecords()[0].delivery.status, 'failed');
 
@@ -1462,6 +1466,8 @@ test('Review failure, timeout, non-recursiveness, and exhausted budget ceilings 
       reviewTimeoutMs: 40,
       reviewRunner: async (req) => {
         timeoutWtPath = req.workspacePath;
+        req.onUsage({ input_tokens: 10, spend_usd: 0.12 });
+        req.onUsage({ input_tokens: 20, spend_usd: 0.17 });
         await new Promise((resolvePromise) => {
           const t = setTimeout(resolvePromise, 5000);
           t.unref();
@@ -1484,6 +1490,8 @@ test('Review failure, timeout, non-recursiveness, and exhausted budget ceilings 
     const toFinish = await timeoutCtrl.onFinishAttempt({ finish_kind: 'completion_tool' });
     assert.equal(toFinish.accepted, false);
     assert.equal(toFinish.reviewResult.verdict, 'timeout');
+    assert.equal(toFinish.reviewResult.usage.input_tokens, 20);
+    assert.equal(timeoutAdapter.getSessionAccounting('sess-to').spentUsd, 0.17);
     assert.ok(timeoutWtPath && !existsSync(timeoutWtPath), 'Worktree must be cleaned up after timeout');
     assert.equal(timeoutEngine.getRecords()[0].delivery.status, 'failed');
 
@@ -1574,6 +1582,7 @@ test('Cancellation and timeout emit distinct finish events, record unclosed tool
       reviewRunner: async (req) => {
         inFlightWorktree = req.workspacePath;
         reviewStartedResolve();
+        req.onUsage({ output_tokens: 7, spend_usd: 0.05 });
         await new Promise((_res, rej) => {
           req.signal.addEventListener('abort', () => rej(new Error('Aborted by session cancel')), { once: true });
         });
@@ -1611,6 +1620,8 @@ test('Cancellation and timeout emit distinct finish events, record unclosed tool
     assert.match(cancelRes.event.incomplete_reason, /unclosed tool call/);
     assert.equal(finishOutcome.accepted, false);
     assert.equal(finishOutcome.reviewResult.verdict, 'cancelled');
+    assert.equal(finishOutcome.reviewResult.usage.output_tokens, 7);
+    assert.equal(adapter.getSessionAccounting('sess-cancel').spentUsd, 0.05);
     assert.equal(existsSync(inFlightWorktree), false, 'Cancelled review worktree must be cleaned up');
 
     // Timeout observation on a fresh session
@@ -2120,6 +2131,9 @@ test('Review limits include setup, reject overspend and prevent concurrent passe
     launches++;
     return { verdict: 'pass', findings: [], usage: { cost: { total: 1.1 } } };
   };
+  const cancelled = await runIsolatedReview({ ...opts, reviewRunner, signal: AbortSignal.abort() });
+  assert.equal(cancelled.review_result.verdict, 'cancelled');
+  assert.equal(cancelled.spend_usd, 0);
   const timeout = await runIsolatedReview({
     ...opts, reviewRunner, clock: () => now++, budgetLimits: { max_elapsed_ms: 1 },
   });
