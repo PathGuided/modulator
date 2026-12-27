@@ -140,6 +140,11 @@ function pluginFolder(dir, adapter, { manifest, hooks = 'hooks/hooks.json', home
 
 // ---------------- Claude Code ----------------
 
+const CLAUDE_SETUP_VARS = new Set([
+  'MODULATOR_MODE', 'CLAUDE_MODULATOR_MODE', 'MODULATOR_ROLE', 'CLAUDE_MODULATOR_ROLE',
+  'CLAUDE_MODULATOR_AUTO_BUILD', 'MODULATOR_NOTICES',
+]);
+
 function claude({ env, home, projects, root, unreadable }) {
   const config = env.CLAUDE_CONFIG_DIR || join(home, '.claude');
   const files = unique([
@@ -153,7 +158,7 @@ function claude({ env, home, projects, root, unreadable }) {
     const data = readJson(file, unreadable);
     if (!data) continue;
     Object.assign(enabled, data.enabledPlugins);
-    const vars = Object.entries(data.env ?? {}).filter(([name]) => name.includes('MODULATOR'));
+    const vars = Object.entries(data.env ?? {}).filter(([name]) => CLAUDE_SETUP_VARS.has(name));
     // Claude Code runs an identical hook command once, so the target is what tells two apart.
     setups.push(...hookFile(file, 'claude-code', { home, data, kind: 'hooks', env: Object.fromEntries(vars), thirdParty: true }));
     if (data.disableAllHooks === true) notes.push({ off: true, file });
@@ -392,11 +397,11 @@ function dsh({ env, home, unreadable }) {
   const profiles = join(env.DSH_HOME || join(home, '.dsh'), 'profiles');
   const setups = textFile(join(home, 'modulator-patch.yml'), 'dsh', { home, kind: 'patch file', session: true });
   for (const name of listDir(profiles).filter((entry) => entry !== 'node_modules')) {
-    setups.push(...textFile(join(profiles, name, 'cordis.patch.yml'), 'dsh', { home, kind: 'profile patch' }));
+    setups.push(...textFile(join(profiles, name, 'cordis.patch.yml'), 'dsh', { home, kind: 'profile patch', profile: name }));
     const manifest = join(profiles, name, 'package.json');
     const dependencies = Object.keys(readJson(manifest, unreadable)?.dependencies ?? {});
     const found = dependencies.find((dependency) => dependency === PACKAGE || dependency === 'dsh-modulator');
-    if (found) setups.push(setup(manifest, { key: found, kind: 'plugin' }));
+    if (found) setups.push(setup(manifest, { key: found, kind: 'plugin', profile: name }));
   }
   return { setups };
 }

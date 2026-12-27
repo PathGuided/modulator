@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
-  appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
+  appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -107,12 +107,28 @@ test('a plugin whose folder is gone fails', posix, (t) => {
   assert.equal(box.doctor().failures.length, 1);
 });
 
-test('Cursor with its own hooks also runs the Claude Code hooks', posix, (t) => {
+test('Cursor duplicates depend on the third-party setting', posix, (t) => {
   const box = sandbox(t, ['claude', 'cursor-agent']);
   box.write('.claude/settings.json', claudeSettings(hookOf('claude-code')));
   assert.deepEqual(box.doctor().failures, []);
   box.write('.cursor/hooks.json', { version: 1, hooks: { stop: [{ command: `node '${hookOf('cursor')}' build` }] } });
-  assert.equal(box.doctor().failures.length, 1);
+  const report = box.doctor();
+  assert.deepEqual(report.failures, []);
+  assert.ok(report.checks.some(({ status, message }) => status === 'unknown' && message.includes('Include Third-Party')));
+});
+
+test('DeepSeek Harness checks duplicates within the selected profile', posix, (t) => {
+  const box = sandbox(t, ['dsh']);
+  const patch = `plugin: "${join(ROOT, 'src', 'adapters', 'dsh', 'plugin.mjs')}"\n`;
+  box.write('.dsh/profiles/headless/cordis.patch.yml', patch);
+  box.write('.dsh/profiles/terminal/cordis.patch.yml', patch);
+  assert.deepEqual(box.doctor().failures, []);
+
+  box.write('.dsh/profiles/headless/package.json', { dependencies: { '@pathguided/modulator': '*' } });
+  const [duplicate] = box.doctor().failures;
+  assert.match(duplicate.message, /set up twice/);
+  assert.match(duplicate.message, /headless/);
+  assert.doesNotMatch(duplicate.message, /terminal/);
 });
 
 test('Kilo Code that loads the OpenCode plugin and its own fails', posix, (t) => {
@@ -199,7 +215,7 @@ test('old Node.js on PATH, a state folder in the project and broken configs fail
 
 test('neither command prints what else is in a host file', posix, (t) => {
   const box = sandbox(t, ['claude', 'codex']);
-  box.write('.claude/settings.json', claudeSettings(hookOf('claude-code'), { env: { ANTHROPIC_API_KEY: 'sk-secret-1', CLAUDE_MODULATOR_ROLE: 'build' } }));
+  box.write('.claude/settings.json', claudeSettings(hookOf('claude-code'), { env: { ANTHROPIC_API_KEY: 'sk-secret-1', CUSTOM_MODULATOR_API_KEY: 'sk-secret-3', CLAUDE_MODULATOR_ROLE: 'build' } }));
   box.write('.codex/config.toml', 'api_key = "sk-secret-2\n[broken');
   const output = box.doctor().output + box.run('status', '--json').stdout + box.run('status').stdout + box.run('doctor').stdout;
   assert.ok(!output.includes('sk-secret'));
@@ -287,6 +303,36 @@ test('follow reports a combined hold like a host, and once that all its checks p
   assert.equal(poll().length, 1);
   own.write(second('late_pass'));
   assert.deepEqual(poll(), []);
+});
+
+test('follow does not report a pass when retention removes an unresolved hold', (t) => {
+  const box = sandbox(t);
+  const { stateDir, recordsDir, storeFor } = records(box);
+  const own = storeFor(box.project);
+  const poll = createFollower({ recordsDir, stateDir, root: box.project, describeRule: () => undefined });
+  poll();
+  own.write(record('1', { action: 'refuse', target: 'finish' }));
+  own.write(record('2', { seq: 2 }));
+  assert.equal(poll().length, 2);
+  own.prune({ maxRecords: 1 });
+  assert.deepEqual(poll(), []);
+});
+
+test('status and follow skip linked storage files', posix, (t) => {
+  const box = sandbox(t);
+  const { recordsDir, stateDir } = records(box);
+  const file = join(recordsDir, 'session-1.jsonl');
+  const content = box.write('other.jsonl', JSON.stringify(record('1')) + '\n');
+  mkdirSync(recordsDir, { recursive: true });
+  symlinkSync(content, file);
+  box.write(join(recordsDir, 'session-1.project'), realpathSync.native(box.project) + '\n');
+  const poll = createFollower({ recordsDir, stateDir, root: box.project, describeRule: () => undefined });
+  assert.deepEqual(poll(), []);
+  assert.equal(JSON.parse(box.run('status', '--json').stdout).last_session, null);
+
+  unlinkSync(file);
+  box.write(file, JSON.stringify(record('2')) + '\n');
+  assert.equal(poll().length, 1);
 });
 
 test('follow names the host that keeps a session file, also for records without a noted project', (t) => {

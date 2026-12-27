@@ -132,16 +132,23 @@ function checkHost({ id, name, setups, notes, gone, unreadable }) {
   }
 
   const always = active.filter(({ session }) => !session);
-  const keys = new Set(always.map(({ key }) => key));
-  if (keys.size > 1) {
-    const plugin = always.find(({ kind }) => kind === 'plugin');
-    const hooks = always.filter(({ kind }) => kind === 'hooks');
-    checks.push(fail(`${name}: Modulator is set up twice, in ${where(always)}, so its rules can run twice`,
+  const sessionSetups = active.filter(({ session }) => session);
+  const profiles = Map.groupBy(always, ({ profile }) => profile);
+  for (const group of profiles.values()) {
+    const keys = new Set(group.map(({ key }) => key));
+    if (keys.size <= 1) continue;
+    const plugin = group.find(({ kind }) => kind === 'plugin');
+    const hooks = group.filter(({ kind }) => kind === 'hooks');
+    checks.push(fail(`${name}: Modulator is set up twice, in ${where(group)}, so its rules can run twice`,
       plugin && hooks.length ? `Delete the Modulator hooks from ${where(hooks)}, and keep the plugin.` : 'Keep one of them, and remove Modulator from the others.'));
-  } else if (keys.size === 1) {
-    const extra = active.filter((setup) => setup.session && !keys.has(setup.key));
+  }
+  if (always.length) {
+    const keys = new Set(always.map(({ key }) => key));
+    const extra = keys.size === 1 || id === 'dsh' ? sessionSetups.filter(({ key }) => !keys.has(key)) : [];
     if (extra.length) {
-      checks.push(fail(`${name}: sessions started with ${where(extra)} load Modulator a second time`, `Delete ${where(extra)}, and start ${name} without it.`));
+      checks.push(id === 'dsh'
+        ? unknown(`${name}: ${where(extra)} can load Modulator a second time when used with a profile that already loads it`)
+        : fail(`${name}: sessions started with ${where(extra)} load Modulator a second time`, `Delete ${where(extra)}, and start ${name} without it.`));
     }
   }
 
@@ -162,8 +169,7 @@ function checkHosts(hosts) {
   const thirdParty = byId['claude-code'].setups.filter((setup) => setup.thirdParty && setup.active);
   if (thirdParty.length && byId.cursor.present) {
     checks.push(byId.cursor.setups.some(({ active }) => active)
-      ? fail(`Cursor: it also runs the Claude Code hooks in ${where(thirdParty)}, so rules can run twice in Cursor`,
-        'In Cursor, turn off "Include Third-Party Plugins, Skills, and Other Configs", or remove Modulator from .cursor/hooks.json.')
+      ? unknown(`Cursor: rules can run twice if "Include Third-Party Plugins, Skills, and Other Configs" is on. Check that setting before changing the hooks in ${where(thirdParty)}`)
       : none(`Cursor: it can also run the Claude Code hooks in ${where(thirdParty)}`));
   }
   if (byId.strix.present) {
