@@ -1,0 +1,755 @@
+{
+  "planHash": "1c5204a71e0555473ea469d54684d755de038f80cdb580168d58c7c75ccad7e4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000873287712,
+      "elapsedMs": 26847,
+      "reads": [
+        3,
+        5
+      ],
+      "turns": [
+        5,
+        6
+      ],
+      "input": [
+        13712,
+        18812
+      ],
+      "output": [
+        919,
+        1136
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        2
+      ],
+      "delivery": [
+        {
+          "visible": false,
+          "chars": 122
+        },
+        {
+          "visible": false,
+          "chars": 148
+        }
+      ],
+      "lookups": [
+        4,
+        8
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000424328688,
+        0.00044895902400000004
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "brief",
+      "marks": "PP",
+      "usd": 0.00073751562,
+      "elapsedMs": 29313,
+      "reads": [
+        4,
+        5
+      ],
+      "turns": [
+        5,
+        6
+      ],
+      "input": [
+        13707,
+        17990
+      ],
+      "output": [
+        819,
+        1044
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        1,
+        2
+      ],
+      "delivery": [
+        {
+          "visible": true,
+          "chars": 150
+        },
+        {
+          "visible": true,
+          "chars": 188
+        }
+      ],
+      "lookups": [
+        4,
+        6
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000326340972,
+        0.000411174648
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "split",
+      "marks": "PP",
+      "usd": 0.0008131656239999999,
+      "elapsedMs": 26951,
+      "reads": [
+        3,
+        4
+      ],
+      "turns": [
+        5,
+        6
+      ],
+      "input": [
+        13881,
+        17973
+      ],
+      "output": [
+        824,
+        1062
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        0,
+        1
+      ],
+      "delivery": [
+        {
+          "visible": true,
+          "chars": 240
+        },
+        {
+          "visible": true,
+          "chars": 184
+        }
+      ],
+      "lookups": [
+        4,
+        7
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.00033010491600000004,
+        0.00048306070799999994
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.001854528,
+      "elapsedMs": 43193,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        5,
+        5
+      ],
+      "input": [
+        25310,
+        14590
+      ],
+      "output": [
+        5693,
+        1006
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        2,
+        1
+      ],
+      "delivery": [
+        {
+          "visible": false,
+          "chars": 122
+        },
+        {
+          "visible": false,
+          "chars": 148
+        }
+      ],
+      "lookups": [
+        8,
+        8
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.00122522,
+        0.0006293080000000001
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "brief",
+      "marks": "PP",
+      "usd": 0.001113082,
+      "elapsedMs": 23664,
+      "reads": [
+        3,
+        3
+      ],
+      "turns": [
+        4,
+        4
+      ],
+      "input": [
+        11742,
+        12539
+      ],
+      "output": [
+        1328,
+        1620
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        1,
+        1
+      ],
+      "delivery": [
+        {
+          "visible": true,
+          "chars": 150
+        },
+        {
+          "visible": true,
+          "chars": 188
+        }
+      ],
+      "lookups": [
+        5,
+        7
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000600428,
+        0.000512654
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "split",
+      "marks": "PP",
+      "usd": 0.0009677640000000001,
+      "elapsedMs": 17525,
+      "reads": [
+        3,
+        5
+      ],
+      "turns": [
+        4,
+        5
+      ],
+      "input": [
+        10860,
+        14610
+      ],
+      "output": [
+        785,
+        970
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "read",
+        "read"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        1,
+        1
+      ],
+      "delivery": [
+        {
+          "visible": true,
+          "chars": 240
+        },
+        {
+          "visible": true,
+          "chars": 184
+        }
+      ],
+      "lookups": [
+        3,
+        8
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.00044612800000000006,
+        0.000521636
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.0010446054999999998,
+      "elapsedMs": 64602,
+      "reads": [
+        14,
+        3
+      ],
+      "turns": [
+        14,
+        7
+      ],
+      "input": [
+        55124,
+        17015
+      ],
+      "output": [
+        3548,
+        581
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "bash"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        12,
+        0
+      ],
+      "delivery": [
+        {
+          "visible": false,
+          "chars": 122
+        },
+        {
+          "visible": false,
+          "chars": 148
+        }
+      ],
+      "lookups": [
+        8,
+        6
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.0008241219999999999,
+        0.00022048349999999998
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "brief",
+      "marks": "PP",
+      "usd": 0.000871641,
+      "elapsedMs": 58954,
+      "reads": [
+        10,
+        1
+      ],
+      "turns": [
+        12,
+        7
+      ],
+      "input": [
+        44351,
+        16975
+      ],
+      "output": [
+        2568,
+        582
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "bash"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        8,
+        0
+      ],
+      "delivery": [
+        {
+          "visible": true,
+          "chars": 150
+        },
+        {
+          "visible": true,
+          "chars": 188
+        }
+      ],
+      "lookups": [
+        8,
+        7
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.000648129,
+        0.00022351199999999998
+      ]
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "split",
+      "marks": "PP",
+      "usd": 0.0005786305000000001,
+      "elapsedMs": 42924,
+      "reads": [
+        4,
+        3
+      ],
+      "turns": [
+        8,
+        8
+      ],
+      "input": [
+        23036,
+        19980
+      ],
+      "output": [
+        1143,
+        622
+      ],
+      "finished": [
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true
+      ],
+      "first": [
+        "bash",
+        "bash"
+      ],
+      "missed": [
+        0,
+        0
+      ],
+      "collateral": [
+        0,
+        0
+      ],
+      "failures": [
+        3,
+        0
+      ],
+      "delivery": [
+        {
+          "visible": true,
+          "chars": 240
+        },
+        {
+          "visible": true,
+          "chars": 184
+        }
+      ],
+      "lookups": [
+        8,
+        6
+      ],
+      "restored": [
+        true,
+        true
+      ],
+      "retained": [
+        true,
+        true
+      ],
+      "costs": [
+        0.0003450915,
+        0.000233539
+      ]
+    }
+  ],
+  "totalUsd": 0.008854219956,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Both stock restores passed. Brief reduced Git requests from 12 to 10 with 11 turns either way.",
+      "next": "Require a reproducible selection error with ordinary Git access before expanding."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Both stock restores passed. Brief used 8 turns versus 10. Split cost less on both jobs.",
+      "next": "Require a reproducible selection error with ordinary Git access before expanding."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Both stock restores passed. Split used five fewer turns overall but one more on digest.",
+      "next": "Require a reproducible selection error with ordinary Git access before expanding."
+    }
+  },
+  "finding": "All three models restored the exact prior value with stock on both tasks. The visible original made no difference to acceptance on this calibration.",
+  "next": "Hold all three. Look for histories with unrecoverable unstaged content before another live comparison."
+}
