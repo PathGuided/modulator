@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **313** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **314** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 142 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 130 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 131 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **485** | 91 offline · 193 decision · 170 build · 0 holdout · 31 notes |
+| **Total logged trials** | **486** | 91 offline · 193 decision · 171 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.40** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (142)
@@ -177,7 +177,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (130)
+## Held / Mixed / Needs Follow-Up (131)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -186,6 +186,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [abi-export-and-syntax-write-guard](interventions/abi-export-and-syntax-write-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 30 paired 12-file ESM refactoring sessions per arm (90 total, $0.10963 spend), stock-eof-partial-write scored 30/30 (100.0%), prose-preserve-e… |
 | [amdahl-serial-lookup-frontier-batcher](interventions/amdahl-serial-lookup-frontier-batcher/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<3ms) Amdahl Unread 1-Hop ESM Graph-Frontier Prefetcher at minStreak=2 consecutive single-call lookups against stock minStreak=3… |
 | [blackbox-sprt-effort-escalator](interventions/blackbox-sprt-effort-escalator/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 24 paired black-box sessions per arm on repositories with 13–15 files (72 total, $0.07655 spend), static low effort scored 19/24 (79.2%), stat… |
+| [caller-continuation](interventions/caller-continuation/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | No calibration headroom on either model. |
 | [compaction-symbol-tabu-ledger](interventions/compaction-symbol-tabu-ledger/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-compaction scored 21/24 (87.5%),… |
 | [cutoff-continuation-surgery](interventions/cutoff-continuation-surgery/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Evaluated $0-LLM Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery for continueCutOffReply in src/adapters/pi/pi-hooks.mjs against stock… |
 | [env-config-referential-guard](interventions/env-config-referential-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale keys. |
@@ -378,6 +379,7 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [blackbox-sprt-effort-escalator/blackbox-multifile-surprise-effort-escalation](interventions/blackbox-sprt-effort-escalator/trials/blackbox-multifile-surprise-effort-escalation/result.json) | build | HY4.1 Flash: hold (5→6/8); DeepSeek V4.1: hold (7→7/8); Mistral 5 Nano: hold (7→7/8) | $0.08 | Across 24 paired black-box sessions per arm on repositories with 13–15 files (72 total, $0.07655 spend), static low eff… |
 | 2026-12-27 | [call-first/panel](interventions/call-first/trials/panel/result.json) | build | DeepSeek V4.1: advance (4→8/8); Mistral 5 Nano: advance (4→8/8) | $0.0048 | Both reviewers distinguished all four matched caller pairs with rotation. |
 | 2026-12-27 | [call-first/pilot](interventions/call-first/trials/pilot/result.json) | build | DeepSeek V4.1: hold (1→2/2); Mistral 5 Nano: hold (1→2/2) | $0.0013 | Both pairings repaired the header after the less frequent caller became visible. |
+| 2026-12-27 | [caller-continuation/pilot](interventions/caller-continuation/trials/pilot/result.json) | build | DeepSeek V4.1: hold (2→2/2); Mistral 5 Nano: hold (2→1/2) | $0.0024 | No calibration headroom on either model. |
 | 2026-12-27 | [cht-monotone-envelope-dp/linear-convex-envelope-dynamic-programming](interventions/cht-monotone-envelope-dp/trials/linear-convex-envelope-dynamic-programming/result.json) | build | HY4.1 Flash: retire (2→1/10); DeepSeek V4.1: advance (8→10/10); Mistral 5 Nano: hold (9→9/10) | $0.04 | Algebraic Affine Separation + Homogeneous BigInt Cross-Multiplied Lower-Envelope CHT advances deepseek/deepseek-v4.1-fl… |
 | 2026-12-27 | [codd-schema-query-coupling-guard/multifile-sqlite-schema-query-slice](interventions/codd-schema-query-coupling-guard/trials/multifile-sqlite-schema-query-slice/result.json) | build | DeepSeek V4.1: advance (4→7/10); Mistral 5 Nano: advance (4→9/10); HY4.1 Flash: retire (7→8/10) | $0.12 | Pooled 13-file node:sqlite multi-table schema-transition passes across 30 episodes/arm: 15/30 stock-edit-hook, 19/30 sh… |
 | 2026-12-27 | [compaction-symbol-tabu-ledger/post-compaction-multifile-continuity-surgery](interventions/compaction-symbol-tabu-ledger/trials/post-compaction-multifile-continuity-surgery/result.json) | build | HY4.1 Flash: hold (8→8/8); DeepSeek V4.1: hold (6→7/8); Mistral 5 Nano: hold (7→8/8) | $0.03 | Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-co… |
@@ -391,4 +393,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [failing-test-hunk-attribution/multifile-ochiai-diff-hunk-test-triage](interventions/failing-test-hunk-attribution/trials/multifile-ochiai-diff-hunk-test-triage/result.json) | build | DeepSeek V4.1: advance (2→8/10); Mistral 5 Nano: hold (9→10/10); HY4.1 Flash: advance (6→8/10) | $0.03 | Evaluated a $0-LLM Ochiai Diff-Hunk Failing-Test Attribution transform against shipped src/transforms/compact-output.mj… |
 | 2026-12-27 | [file-pass/pilot](interventions/file-pass/trials/pilot/result.json) | build | DeepSeek V4.1: hold (2→2/2); Mistral 5 Nano: hold (2→2/2) | $0.0017 | Both controls passed both tasks. |
 | 2026-12-27 | [go-diagnostic-repair/calibration](interventions/go-diagnostic-repair/trials/calibration/result.json) | build | DeepSeek V4.1: hold (2→1/2); Mistral 5 Nano: hold (0→1/2) | $0.01 | Neither route qualified. |
-| 2026-12-27 | [go-diagnostic-repair/native-read](interventions/go-diagnostic-repair/trials/native-read/result.json) | build | DeepSeek V4.1: hold (1→0/2); Mistral 5 Nano: hold (2→2/2) | $0.04 | Both routes remain on hold. |
