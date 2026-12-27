@@ -60,13 +60,12 @@ export function createWitnessCheck({
 
   async function replay(change) {
     const { found, entry } = open;
-    let skipped = null;
     // Without a change the result is known, and the builder has made its decision.
     if (!change || change !== open.change) {
       const result = await replayWitnesses(found, { root: cwd, signal, remainingMs: remainingMs() });
-      skipped = result.skipped ?? null;
       open.failing = result.witnesses ?? [];
-      const run = skipped ? { skipped } : { still_failing: open.failing.length };
+      const run = result.skipped ? { skipped: result.skipped } : { still_failing: open.failing.length };
+      if (result.invalid) run.invalid = result.invalid;
       entry.replays.push(run);
       log({ phase: 'replay', model: entry.model, ...run });
       if (open.failing.length && !open.retried && !whyNotNow()) {
@@ -75,9 +74,11 @@ export function createWitnessCheck({
         return formatReplayMessage({ witnesses: open.failing }, found.witnesses.length);
       }
     }
-    entry.outcome = skipped ? 'unknown' : open.failing.length ? 'failing' : 'passed';
+    const { skipped, invalid } = entry.replays.at(-1) ?? {};
+    entry.outcome = open.failing.length ? 'failing' : skipped || invalid ? 'unknown' : 'passed';
     entry.still_failing = open.failing.map(describe);
     if (skipped) onWarning(`Witness replay skipped: ${skipped}`);
+    if (invalid) onWarning(`Witness replay for ${entry.model} ended with ${invalid} invalid probe${invalid === 1 ? '' : 's'}.`);
     if (open.failing.length) {
       onWarning(`The build finished although these probes of ${entry.model} still fail. Check whether the task requires what they expect: ${
         open.failing.map(({ summary, runCmd }) => oneLine(summary || runCmd, 300)).join(' | ')}`);
