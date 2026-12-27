@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Value of computation in feedback control",
+  "mechanism": "Set only the builder repair workload to low reasoning after a rejected self-review on an inherited max DeepSeek build.",
+  "hypothesis": "A concrete review finding may reduce the value of further deliberation during repair. A misleading finding may reverse that effect.",
+  "trigger": "Active runSession dispatches repairComplete when the latest self-review verdict is needs-fix. No knowledge of defect or review accuracy.",
+  "arms": {
+    "max": "Inherit max reasoning from the builder for the whole repair.",
+    "low": "Set PI_MODULATOR_REPAIR_THINKING=low for the whole repair."
+  },
+  "primary": ["max", "low"],
+  "tasks": ["dev-js-1", "dev-js-2"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214"],
+  "repeats": 1,
+  "seed": 271278,
+  "settings": "Single active session. OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify exact model and Pareto Inference on each response. Temperature zero, 384000 output tokens per request, no time or turn limit. Reserve $0.15 before each call for full uncached context plus maximum output. Stop on missing billing, wrong route, auth or reserve failure. No retries.",
+  "budgetUsd": 0.30,
+  "source": "Modulator d832e040 active build mode, Pi 1.10.0 file tools and constrained bash. Two fresh five-file service workspaces. Fixed initial writes, green smoke check and isolated reviewer rejection. First review accurate but incomplete, second includes a misleading claim. Follow-up review scripted to pass after diff inspection. Exact same initial provider messages and tools across arms. Omit planning and later-review effort variations studied elsewhere. Both reference fixes passed, four distinct faults per service rejected before registration.",
+  "outcome": "P for a finished reviewed repair passing the entire supported input matrix, F for incorrect behavior or a blocked finish, I for malformed tool arguments or unusable replies, C for provider output length. Count target misses and unrelated regressions separately. Measure all live repair requests including reattempts, wall milliseconds from first repair dispatch through final review, reasoning tokens, reported cost and accepted repair cost. Never execute generated shell text or code.",
+  "decision": "Hold at calibration. Consider a disjoint panel only if max passes exactly one of two, low preserves every max pass without increasing the total number of regressed behaviors, no invalids, infra failures or cutoffs, and either one more acceptance or at least 20% lower USD per accepted repair. Stop this task distribution on saturation.",
+  "limits": "Synthetic prefixes and reviewers, one model, constrained commands and JSON-only changes, two services. No whole-build economics, natural frequency, automated deployment or reviewer quality claim."
+}
