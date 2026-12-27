@@ -1,0 +1,26 @@
+{
+  "id": "delivery",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Optimistic concurrency control",
+  "mechanism": "Revalidate queued native edit mismatch excerpts against the checkout at the end of the batch. Share the selected message across distinct failed files, refresh changed snapshots and omit changed excerpts containing the exact intended replacement.",
+  "hypothesis": "Rechecking at delivery can avoid stale source after later edits without losing unresolved targets when a different line changed. Exact replacement text can be misleading and sharing the budget can omit essential context.",
+  "trigger": "First selected universal edit mismatch on a native single-replacement Pi edit with steering enabled in an active build. At most four distinct paths and the first selected message size.",
+  "arms": {
+    "stock": "Shipped user steer captured on the next provider request. Credit unlabelled excerpt to first failing file.",
+    "split": "Share the delivered byte budget equally across latest per-file snapshots at failure. Label paths and center on the middle of each excerpt.",
+    "invalidate": "Same split with changed or unavailable file snapshots removed before sharing. Check entire file hash.",
+    "refresh": "Same split, recapture changed files and suppress a changed excerpt if the full nonempty replacement text is already in it. Skip unavailable files."
+  },
+  "primary": ["invalidate","refresh"],
+  "models": ["offline/deterministic"],
+  "tasks": ["first","reversed","parallel","three","retry","success","fixed","remaining","both","early","late","unrelated","changed","later","repeated","prior"],
+  "repeats": 1,
+  "seed": 182463,
+  "settings": "No provider or time limit. Native Pi 1.10 tools and active runSession on Node 24. Observe the first request after one batch and terminate after a scripted read. One replay per task with four paired renderings. No generated code execution.",
+  "budgetUsd": 0,
+  "source": "Real files from e619bcbe with scripted seven-line migration attempts in five consumers. Two different consumers calibrated stock 1/2 and each shadow arm 2/2. Reject stale text, wrong line number, wrong file, missing file cue. Prior shingle trial seeded failures with direct feedback. Do not repeat bare-error comparison.",
+  "outcome": "P iff all unresolved files have the exact targeted line at its current number and path, every displayed line matches final contents and no resolved file has a cue. Silence passes only if nothing remains. F otherwise. Abort on unexpected Pi results, final file mismatch or a shadow message larger than stock.",
+  "decision": "Advance refresh to a behavioral screen only for at least two net passes over each comparator, no losses to stock or invalidate, no stale line and no resolved-file cue. Retire if any stale line or if fewer passes than invalidate. Hold otherwise.",
+  "limits": "Conditional stress cases, repeated files and deliberately placed concurrent edits. The same 16 batches supply every arm. No estimate of incidence, action choice or finished patch quality. No new reminder slot or production ledger change."
+}
