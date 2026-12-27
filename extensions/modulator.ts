@@ -554,6 +554,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let v2FinishAccepted = false;
 		let restoreRoleThinking: (() => void) | null = null;
 		let restoreRepairThinking: (() => void) | null = null;
+		// Trial only (research/interventions/plan-turn-reasoning): a lower level until the
+		// build's first successful edit, then the level the build would otherwise use.
+		let planThinkingRestore: ThinkingLevelName | null = null;
 		let explicitModelRole: V2Role | null = null;
 		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
 		let v2MatrixIds: string[] = [];
@@ -862,6 +865,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			clearWorkloadThinking();
 			if (v2Controller && (v2Role === "build" || v2Role === "review")) {
 				restoreRoleThinking = applyV2WorkloadThinking(ctx, v2Role);
+			}
+			planThinkingRestore = null;
+			const planLevel = process.env.PI_MODULATOR_TRIAL_PLAN_THINKING;
+			if (planLevel && v2Controller && v2Role === "build" && v2ReviewDepth === 0 && typeof pi.setThinkingLevel === "function") {
+				const target = pi.getThinkingLevel();
+				pi.setThinkingLevel(planLevel as ThinkingLevelName);
+				if (pi.getThinkingLevel() !== target) planThinkingRestore = target;
 			}
 		};
 
@@ -2111,6 +2121,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// Its own handler, because it must not change the result the model gets.
 		pi.on("tool_result", (event, ctx) => tellChecksOff(event, ctx));
+		pi.on("tool_result", (event) => {
+			if (!planThinkingRestore || event.isError || !EDIT_TOOLS.has(event.toolName)) return;
+			pi.setThinkingLevel(planThinkingRestore);
+			planThinkingRestore = null;
+		});
 
 		pi.on("agent_before_settle", async (event, ctx) => {
 			lastCtx = ctx;
