@@ -13,13 +13,13 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **386** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **387** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 183 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 160 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 161 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **568** | 127 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **569** | 128 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (183)
@@ -218,7 +218,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (160)
+## Held / Mixed / Needs Follow-Up (161)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -365,6 +365,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [interleaved-checks](interventions/interleaved-checks/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Interleaving a successful sibling command can hide a regression from the Pi repair ledger. |
 | [override-probes](interventions/override-probes/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and los… |
 | [probe-base](interventions/probe-base/README.md) | offline | 1 (0/1/0) | node: hold | 2026-12-27 | Both methods passed all 24 batches. |
+| [probe-template](interventions/probe-template/README.md) | offline | 1 (0/1/0) | node: hold | 2026-12-27 | The template preserved all 22 stable batches with a median 43% time saving across 16 stable triples. |
 | [rejection-freshness](interventions/rejection-freshness/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Four of eleven factual rejections no longer passed source validation at acceptance. |
 | [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
 | [resumed-pass](interventions/resumed-pass/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A resumed test failure on an ignored input still reached review and finished. |
