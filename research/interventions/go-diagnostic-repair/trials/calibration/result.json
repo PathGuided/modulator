@@ -1,0 +1,145 @@
+{
+  "planHash": "2ec9ae2ec0bdc9716901ae544b99d192179f5ccbaf3636cee2b5b34a11b67531",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.005994067644,
+      "elapsedMs": 90455,
+      "turns": [
+        8,
+        23
+      ],
+      "reruns": [
+        0,
+        1
+      ],
+      "reasons": [
+        "183 tests passed",
+        "183 tests passed"
+      ],
+      "actions": {
+        "report": 15,
+        "source": 34,
+        "rerun": 1,
+        "submit": 2,
+        "invalid": 4
+      },
+      "tokens": [
+        530219,
+        13156
+      ],
+      "providerMs": 88140
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inline",
+      "marks": "IP",
+      "usd": 0.0032379207479999996,
+      "elapsedMs": 26997,
+      "turns": [
+        4,
+        11
+      ],
+      "reruns": [
+        0,
+        0
+      ],
+      "reasons": [
+        "protocol",
+        "183 tests passed"
+      ],
+      "actions": {
+        "report": 10,
+        "source": 17,
+        "rerun": 0,
+        "submit": 1,
+        "invalid": 5
+      },
+      "tokens": [
+        216807,
+        3412
+      ],
+      "providerMs": 26948
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "II",
+      "usd": 0.002105682,
+      "elapsedMs": 8750,
+      "turns": [
+        1,
+        7
+      ],
+      "reruns": [
+        0,
+        1
+      ],
+      "reasons": [
+        "protocol",
+        "protocol"
+      ],
+      "actions": {
+        "report": 17,
+        "source": 3,
+        "rerun": 1,
+        "submit": 0,
+        "invalid": 6
+      },
+      "tokens": [
+        125385,
+        1013
+      ],
+      "providerMs": 8102
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inline",
+      "marks": "PI",
+      "usd": 0.000452088,
+      "elapsedMs": 2425,
+      "turns": [
+        2,
+        1
+      ],
+      "reruns": [
+        0,
+        0
+      ],
+      "reasons": [
+        "183 tests passed",
+        "protocol"
+      ],
+      "actions": {
+        "report": 1,
+        "source": 3,
+        "rerun": 0,
+        "submit": 1,
+        "invalid": 3
+      },
+      "tokens": [
+        9724,
+        364
+      ],
+      "providerMs": 2409
+    }
+  ],
+  "totalUsd": 0.011789758392,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock 2/2 exceeded the calibration range. Inline 1/2 with one invalid session. On the compound repair both passed in 23 stock turns and 11 inline turns.",
+      "next": "Retain the observed loss. Inspect the request boundary and seek harder independent controls before testing acceptance gains."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock 0/2 and inline 1/2. Three sessions stopped at the invalid-request rule. Two ended on turn one.",
+      "next": "Test whether request-level stopping prevents feedback on a batch. Measure rejection categories before attributing the failures to a model."
+    }
+  },
+  "finding": "Neither route qualified. Four first submissions passed the original suite. Four sessions ended on three invalid tool requests before submission. No scored comparison ran.",
+  "next": "Inspect grouped rejections and validate the interface against native tool behavior before new calibration. Preserve all eight assignments and charges."
+}
