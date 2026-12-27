@@ -91,6 +91,70 @@ function changedSourcePathsFromDiff(diff) {
  * tool-less second look: untouched workspace callers of modified exports and
  * signatures/returns of untouched local dependencies imported by modified files.
  */
+function resolveConeRelativeModule(fromRel, spec, fileMap) {
+  const dir = fromRel.includes('/') ? fromRel.slice(0, fromRel.lastIndexOf('/')) : '';
+  const cand = posix.normalize(dir ? `${dir}/${spec}` : spec);
+  const probes = [
+    cand,
+    `${cand}.js`,
+    `${cand}.mjs`,
+    `${cand}.cjs`,
+    `${cand}.ts`,
+    `${cand}.tsx`,
+    `${cand}/index.js`,
+    `${cand}/index.mjs`,
+    `${cand}/index.ts`,
+  ];
+  return probes.find((p) => fileMap.has(p)) ?? null;
+}
+
+function extractConstDeclarationBlocks(depLines, wantedSyms) {
+  const wantedBlocks = [];
+  const otherBlocks = [];
+
+  for (let i = 0; i < depLines.length; i += 1) {
+    const t = depLines[i].trim();
+    const m = /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/.exec(t);
+    if (!m) continue;
+    const sym = m[1];
+    const block = [`  L${i + 1}: ${t.slice(0, 140)}`];
+
+    let depth = 0;
+    let quote = null;
+    const countDelims = (lineStr) => {
+      for (let k = 0; k < lineStr.length; k += 1) {
+        const ch = lineStr[k];
+        if (quote) {
+          if (ch === '\\') k += 1;
+          else if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === '`') {
+          quote = ch;
+          continue;
+        }
+        if (ch === '/' && lineStr[k + 1] === '/') break;
+        if (ch === '{' || ch === '[' || ch === '(') depth += 1;
+        else if (ch === '}' || ch === ']' || ch === ')') depth = Math.max(0, depth - 1);
+      }
+    };
+    countDelims(t);
+    let endIdx = i;
+    while (depth > 0 && endIdx + 1 < depLines.length && block.length < 6) {
+      endIdx += 1;
+      const nextTrim = depLines[endIdx].trim();
+      if (nextTrim) block.push(`  L${endIdx + 1}: ${nextTrim.slice(0, 140)}`);
+      countDelims(nextTrim);
+    }
+    i = endIdx;
+
+    if (wantedSyms.has(sym)) wantedBlocks.push(...block);
+    else if (/^export\s+/.test(t)) otherBlocks.push(...block);
+  }
+
+  return { wantedBlocks, otherBlocks };
+}
+
 export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = {}) {
   if (!cwd || typeof diff !== 'string' || !diff.trim() || maxLines <= 0) return '';
   const changedPaths = changedSourcePathsFromDiff(diff);
@@ -124,79 +188,207 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
 
   const changedSet = new Set(changedPaths);
   const exportedSymbols = new Set();
-  const importedFiles = new Set();
+  const exportsByFile = new Map();
+  const importedSymsByDep = new Map();
+  const addImportedWanted = (dep, sym) => {
+    if (!importedSymsByDep.has(dep)) importedSymsByDep.set(dep, new Set());
+    if (sym) importedSymsByDep.get(dep).add(sym);
+  };
 
   for (const rel of changedPaths) {
     const src = fileMap.get(rel);
     if (!src) continue;
-    const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
     const ext = extname(rel).toLowerCase();
+    const fileSyms = new Set();
 
     if (/\.[cm]?[jt]sx?$/.test(ext)) {
       for (const m of src.matchAll(/module\.exports\s*=\s*\{([^}]+)\}/g)) {
         for (const tok of m[1].split(',')) {
           const sym = tok.split(':')[0].trim();
-          if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym) && !CONE_KEYWORDS.has(sym)) exportedSymbols.add(sym);
+          if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym) && !CONE_KEYWORDS.has(sym)) {
+            exportedSymbols.add(sym);
+            fileSyms.add(sym);
+          }
         }
       }
       for (const m of src.matchAll(/exports\.([A-Za-z_$][A-Za-z0-9_$]*)\s*=/g)) {
-        if (!CONE_KEYWORDS.has(m[1])) exportedSymbols.add(m[1]);
+        if (!CONE_KEYWORDS.has(m[1])) {
+          exportedSymbols.add(m[1]);
+          fileSyms.add(m[1]);
+        }
       }
       for (const m of src.matchAll(/^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\b/gm)) {
-        if (!CONE_KEYWORDS.has(m[1])) exportedSymbols.add(m[1]);
+        if (!CONE_KEYWORDS.has(m[1])) {
+          exportedSymbols.add(m[1]);
+          fileSyms.add(m[1]);
+        }
+      }
+      for (const m of src.matchAll(/^\s*export\s*\{([^}]+)\}/gm)) {
+        for (const part of m[1].split(',')) {
+          const segs = part.trim().split(/\s+as\s+/).map((s) => s.trim()).filter(Boolean);
+          const exported = segs[1] ?? segs[0];
+          if (exported && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(exported) && !CONE_KEYWORDS.has(exported)) {
+            exportedSymbols.add(exported);
+            fileSyms.add(exported);
+          }
+        }
+      }
+      for (const m of src.matchAll(/^\s*import\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+        const hit = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!hit) continue;
+        addImportedWanted(hit, null);
+        for (const part of m[1].split(',')) {
+          const orig = part.trim().split(/\s+as\s+/)[0]?.trim();
+          if (orig && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(orig)) addImportedWanted(hit, orig);
+        }
+      }
+      for (const m of src.matchAll(/^\s*import\s*\*\s*as\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s*['"](\.[^'"]+)['"]/gm)) {
+        const hit = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!hit) continue;
+        addImportedWanted(hit, null);
+        const ns = m[1];
+        for (const pm of src.matchAll(new RegExp(`\\b${escapeRegExp(ns)}\\.([A-Za-z_$][A-Za-z0-9_$]*)\\b`, 'g'))) {
+          addImportedWanted(hit, pm[1]);
+        }
       }
       for (const m of src.matchAll(/(?:require\(\s*|from\s+)['"](\.[^'"]+)['"]/g)) {
-        const cand = posix.normalize(dir ? `${dir}/${m[1]}` : m[1]);
-        const probes = [cand, `${cand}.js`, `${cand}.mjs`, `${cand}.cjs`, `${cand}.ts`, `${cand}.tsx`, `${cand}/index.js`, `${cand}/index.mjs`, `${cand}/index.ts`];
-        const hit = probes.find((p) => fileMap.has(p));
-        if (hit) importedFiles.add(hit);
+        const hit = resolveConeRelativeModule(rel, m[1], fileMap);
+        if (hit) addImportedWanted(hit, null);
       }
     } else if (ext === '.ex') {
       for (const m of src.matchAll(/^\s*def\s+([a-z_][A-Za-z0-9_?!]*)\s*(?:\(|do\b|,)/gm)) {
-        if (m[1].length >= 3) exportedSymbols.add(m[1]);
+        if (m[1].length >= 3) {
+          exportedSymbols.add(m[1]);
+          fileSyms.add(m[1]);
+        }
       }
     } else if (ext === '.py') {
       for (const m of src.matchAll(/^(?:async\s+)?(?:def|class)\s+([A-Za-z][A-Za-z0-9_]*)\b/gm)) {
-        if (m[1].length >= 3) exportedSymbols.add(m[1]);
+        if (m[1].length >= 3) {
+          exportedSymbols.add(m[1]);
+          fileSyms.add(m[1]);
+        }
       }
     } else if (ext === '.go') {
       for (const m of src.matchAll(/^func\s+(?:\([^)]*\)\s*)?([A-Z][A-Za-z0-9_]*)\s*\(/gm)) {
         exportedSymbols.add(m[1]);
+        fileSyms.add(m[1]);
       }
     } else if (ext === '.rs') {
       for (const m of src.matchAll(/^\s*pub(?:\([^)]*\))?\s+(?:async\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\b/gm)) {
-        if (m[1].length >= 3) exportedSymbols.add(m[1]);
+        if (m[1].length >= 3) {
+          exportedSymbols.add(m[1]);
+          fileSyms.add(m[1]);
+        }
       }
     }
+    exportsByFile.set(rel, fileSyms);
   }
 
-  const outLines = [];
-  const symPatterns = [...exportedSymbols].slice(0, 30).map((sym) => new RegExp(`\\b${escapeRegExp(sym)}\\b`));
+  // Propagate exported symbols across up to 2 barrel re-export hops in untouched JS/TS files
+  const providerExports = new Map();
+  for (const [rel, syms] of exportsByFile.entries()) {
+    const map = new Map();
+    for (const s of syms) map.set(s, { originSym: s, viaBarrel: null });
+    providerExports.set(rel, map);
+  }
 
-  // 1. Untouched sibling callers/consumers referencing modified exports
-  if (symPatterns.length > 0) {
+  const pureBarrelFiles = new Set();
+  for (let hop = 0; hop < 2; hop += 1) {
     for (const [rel, src] of fileMap.entries()) {
-      if (changedSet.has(rel) || outLines.length >= maxLines) continue;
-      const lines = src.split(/\r?\n/);
-      const hitIndices = [];
-      for (let i = 0; i < lines.length; i += 1) {
-        if (symPatterns.some((rx) => rx.test(lines[i]))) hitIndices.push(i);
+      if (changedSet.has(rel) || !/\.[cm]?[jt]sx?$/i.test(extname(rel))) continue;
+      const localFromProvider = new Map();
+      for (const m of src.matchAll(/^\s*import\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+        const target = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!target || !providerExports.has(target)) continue;
+        const pMap = providerExports.get(target);
+        for (const part of m[1].split(',')) {
+          const [orig, local = orig] = part.trim().split(/\s+as\s+/).map((s) => s.trim());
+          if (orig && pMap.has(orig)) {
+            localFromProvider.set(local, { originSym: pMap.get(orig).originSym });
+          }
+        }
       }
-      if (!hitIndices.length) continue;
-      const snippetSet = new Set();
-      for (const idx of hitIndices) {
-        for (let k = Math.max(0, idx - 1); k <= Math.min(lines.length - 1, idx + 4); k += 1) snippetSet.add(k);
+
+      let addedBarrelExport = false;
+      const ensureMap = () => {
+        if (!providerExports.has(rel)) providerExports.set(rel, new Map());
+        return providerExports.get(rel);
+      };
+
+      for (const m of src.matchAll(/^\s*export\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+        const target = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!target || !providerExports.has(target)) continue;
+        const pMap = providerExports.get(target);
+        const rMap = ensureMap();
+        for (const part of m[1].split(',')) {
+          const [orig, alias = orig] = part.trim().split(/\s+as\s+/).map((s) => s.trim());
+          if (orig && pMap.has(orig)) {
+            rMap.set(alias, {
+              originSym: pMap.get(orig).originSym,
+              viaBarrel: `${rel}: ${pMap.get(orig).originSym} as ${alias}`,
+            });
+            addedBarrelExport = true;
+          }
+        }
       }
-      const ordered = [...snippetSet].sort((a, b) => a - b).slice(0, 14);
-      outLines.push(`// Untouched workspace caller/consumer: ${rel}`);
-      for (const k of ordered) outLines.push(`  L${k + 1}: ${lines[k].slice(0, 140)}`);
+
+      for (const m of src.matchAll(/^\s*export\s*\*\s*(?:as\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+)?from\s*['"](\.[^'"]+)['"]/gm)) {
+        const target = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!target || !providerExports.has(target)) continue;
+        const pMap = providerExports.get(target);
+        const rMap = ensureMap();
+        const ns = m[1];
+        if (ns) {
+          for (const [expSym, info] of pMap.entries()) {
+            rMap.set(`${ns}.${expSym}`, {
+              originSym: info.originSym,
+              viaBarrel: `${rel}: * as ${ns} (${info.originSym})`,
+              namespaceSym: ns,
+              memberSym: expSym,
+            });
+          }
+        } else {
+          for (const [expSym, info] of pMap.entries()) {
+            rMap.set(expSym, {
+              originSym: info.originSym,
+              viaBarrel: `${rel}: * (${info.originSym})`,
+            });
+          }
+        }
+        addedBarrelExport = true;
+      }
+
+      for (const m of src.matchAll(/^\s*export\s*\{([^}]+)\}\s*;?\s*$/gm)) {
+        for (const part of m[1].split(',')) {
+          const [local, alias = local] = part.trim().split(/\s+as\s+/).map((s) => s.trim());
+          if (local && localFromProvider.has(local)) {
+            const info = localFromProvider.get(local);
+            ensureMap().set(alias, {
+              originSym: info.originSym,
+              viaBarrel: `${rel}: ${info.originSym} as ${alias}`,
+            });
+            addedBarrelExport = true;
+          }
+        }
+      }
+
+      if (addedBarrelExport) {
+        const nonExportLines = src
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith('//') && !l.startsWith('export ') && !l.startsWith('import '));
+        if (nonExportLines.length === 0) pureBarrelFiles.add(rel);
+      }
     }
   }
 
-  // 2. Untouched imported dependency headers & returns
-  for (const depPath of [...importedFiles].sort()) {
-    if (changedSet.has(depPath) || outLines.length >= maxLines) continue;
+  // 2. Build untouched imported dependency contracts (export const + function/class/return) first so callers never starve them
+  const depSectionLines = [];
+  for (const [depPath, wantedSyms] of [...importedSymsByDep.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (changedSet.has(depPath)) continue;
     const depLines = (fileMap.get(depPath) || '').split(/\r?\n/);
+    const { wantedBlocks, otherBlocks } = extractConstDeclarationBlocks(depLines, wantedSyms);
     const sigLines = [];
     for (let i = 0; i < depLines.length; i += 1) {
       const t = depLines[i].trim();
@@ -204,11 +396,97 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
         sigLines.push(`  L${i + 1}: ${t.slice(0, 140)}`);
       }
     }
-    if (sigLines.length) {
-      outLines.push(`// Untouched imported dependency: ${depPath}`);
-      outLines.push(...sigLines.slice(0, 6));
+    const combined = [...wantedBlocks, ...sigLines, ...otherBlocks].slice(0, 10);
+    if (combined.length > 0) {
+      depSectionLines.push(`// Untouched imported dependency: ${depPath}`, ...combined);
     }
   }
+
+  // 1. Build untouched workspace caller/consumer blocks, prioritizing real 1/2-hop callers over pass-through barrels
+  const directPatterns = [...exportedSymbols].slice(0, 30).map((sym) => new RegExp(`\\b${escapeRegExp(sym)}\\b`));
+  const realCallerBlocks = [];
+  const barrelBlocks = [];
+
+  for (const [rel, src] of fileMap.entries()) {
+    if (changedSet.has(rel)) continue;
+    const localPatterns = [...directPatterns];
+    const viaAnnotations = new Set();
+
+    if (/\.[cm]?[jt]sx?$/i.test(extname(rel))) {
+      for (const m of src.matchAll(/^\s*import\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+        const target = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!target || !providerExports.has(target)) continue;
+        const pMap = providerExports.get(target);
+        for (const part of m[1].split(',')) {
+          const [imported, local = imported] = part.trim().split(/\s+as\s+/).map((s) => s.trim());
+          if (!imported) continue;
+          if (pMap.has(imported)) {
+            const info = pMap.get(imported);
+            localPatterns.push(new RegExp(`\\b${escapeRegExp(local)}\\b`));
+            if (info.viaBarrel) viaAnnotations.add(info.viaBarrel);
+          } else {
+            for (const info of pMap.values()) {
+              if (info.namespaceSym === imported && info.memberSym) {
+                localPatterns.push(new RegExp(`\\b${escapeRegExp(local)}\\.${escapeRegExp(info.memberSym)}\\b`));
+                if (info.viaBarrel) viaAnnotations.add(info.viaBarrel);
+              }
+            }
+          }
+        }
+      }
+      for (const m of src.matchAll(/^\s*import\s*\*\s*as\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s*['"](\.[^'"]+)['"]/gm)) {
+        const target = resolveConeRelativeModule(rel, m[2], fileMap);
+        if (!target || !providerExports.has(target)) continue;
+        const pMap = providerExports.get(target);
+        const ns = m[1];
+        for (const [expSym, info] of pMap.entries()) {
+          if (!expSym.includes('.')) {
+            localPatterns.push(new RegExp(`\\b${escapeRegExp(ns)}\\.${escapeRegExp(expSym)}\\b`));
+            if (info.viaBarrel) viaAnnotations.add(info.viaBarrel);
+          }
+        }
+      }
+    }
+
+    if (localPatterns.length === 0) continue;
+
+    const lines = src.split(/\r?\n/);
+    const hitIndices = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      const trimmed = lines[i].trim();
+      if (!pureBarrelFiles.has(rel) && viaAnnotations.size > 0 && trimmed.startsWith('import ')) continue;
+      if (localPatterns.some((rx) => rx.test(lines[i]))) hitIndices.push(i);
+    }
+    if (!hitIndices.length) continue;
+
+    const snippetSet = new Set();
+    const radiusAfter = pureBarrelFiles.has(rel) ? 1 : 4;
+    for (const idx of hitIndices) {
+      for (let k = Math.max(0, idx - 1); k <= Math.min(lines.length - 1, idx + radiusAfter); k += 1) snippetSet.add(k);
+    }
+    const maxPerCaller = pureBarrelFiles.has(rel) ? 4 : 14;
+    const ordered = [...snippetSet].sort((a, b) => a - b).slice(0, maxPerCaller);
+    const viaSuffix = viaAnnotations.size > 0 ? ` (via ${[...viaAnnotations][0]})` : '';
+    const block = [
+      `// Untouched workspace caller/consumer: ${rel}${viaSuffix}`,
+      ...ordered.map((k) => `  L${k + 1}: ${lines[k].slice(0, 140)}`),
+    ];
+    if (pureBarrelFiles.has(rel)) barrelBlocks.push(block);
+    else realCallerBlocks.push(block);
+  }
+
+  const reservedDepCap = Math.min(depSectionLines.length, Math.min(22, Math.floor(maxLines * 0.42)));
+  const callerBudget = maxLines - reservedDepCap;
+
+  const outCallerLines = [];
+  for (const block of [...realCallerBlocks, ...barrelBlocks]) {
+    if (outCallerLines.length >= callerBudget) break;
+    const avail = callerBudget - outCallerLines.length;
+    if (avail >= 2) outCallerLines.push(...block.slice(0, avail));
+  }
+
+  const remainingForDeps = maxLines - outCallerLines.length;
+  const outLines = [...outCallerLines, ...depSectionLines.slice(0, remainingForDeps)];
 
 const CONE_CALL_HEADER = '// Untouched workspace caller/consumer: ';
 const CONE_DEP_HEADER = '// Untouched imported dependency: ';

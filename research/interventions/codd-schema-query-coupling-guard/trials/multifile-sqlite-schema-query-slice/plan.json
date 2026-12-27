@@ -1,0 +1,50 @@
+{
+  "id": "multifile-sqlite-schema-query-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Relational Database Theory & Multi-File Schema-Query Program Slicing",
+  "source": "Edgar F. Codd (1970), A Relational Model of Data for Large Shared Data Banks (Comm. ACM 13(6):377-387: Projection & Insertion Schema Coupling), and Pramod J. Sadalage & Martin Fowler (2006), Refactoring Databases (Addison-Wesley), generalizing src/adapters/schema-signals.mjs (lines 109-235) and packs/stack/prisma/pack.json (lines 11-36) into post-edit/write delivery in src/adapters/pi/pi-hooks.mjs (lines 1596-1635).",
+  "mechanism": "Replaces framework-narrow prose schema reminders with a repo-agnostic $0-LLM (<2ms) post-edit/write SQL DDL table-diff & workspace query-coupling slicer that diffs prevText vs nextText on CREATE/ALTER TABLE files to extract (table, addedRequiredCols, removedCols, alteredChecks), resolves both literal SQL table names and ${TABLES.<KEY>} string-constant interpolations across untouched workspace modules, and emits <=6 file:L<line> findings identifying unupdated INSERT INTO <table> writers omitting required NOT NULL columns, stale SQL column queries, and 2-hop SELECT * FROM <table> -> row.<removedCol> projectors (<=4 deliveries/session, deduplicated by table diff).",
+  "hypothesis": "Across 10 13-file Node.js v24 node:sqlite (DatabaseSync) multi-table repositories (5 Mode-A added NOT NULL + CHECK columns breaking untouched secondary INSERT writers that contain zero occurrences of the new column token + 5 Mode-B column splits/renames breaking untouched secondary INSERT writers and 2-hop SELECT * -> row.<removedCol> analytics projectors, all passing primary CRUD unit tests), codd-schema-query-coupling-slice increases end-to-end multi-file pass rate over both stock-edit-hook (primary[0]) and matched-trigger shipped-schema-signal-prose without exceeding registered cost or latency caps.",
+  "trigger": "Post-edit/write tool_result in build role when prevEditContent vs nextText introduces added NOT NULL (no DEFAULT) columns, removed/renamed columns, or tightened CHECK constraints in CREATE TABLE / ALTER TABLE DDL.",
+  "tasks": [
+    "orders-jurisdiction-not-null-bulk-importer",
+    "audit-events-classification-not-null-webhook-sink",
+    "api-keys-environment-not-null-rotation-worker",
+    "support-tickets-sla-tier-not-null-email-bridge",
+    "inventory-reservations-channel-not-null-pos-sync",
+    "payout-transfers-gross-fee-split-reconciliation",
+    "telemetry-spans-start-end-epoch-split-slo-rollup",
+    "subscription-seats-included-overage-split-mrr-digest",
+    "job-queue-status-rename-lifecycle-state-monitor",
+    "ad-campaign-spend-impressions-micros-rename-roas"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122703,
+  "budgetUsd": 0.24,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider checks: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0, maxTokens: 24000, up to 8 multi-turn JSON tool-calling steps (1-3 tool calls/turn) per episode executing real node:sqlite DatabaseSync checks.",
+  "arms": {
+    "stock-edit-hook": "Standard post-edit/write acknowledgment with zero SQL/DDL schema signal (primary[0]).",
+    "shipped-schema-signal-prose": "Matched-trigger active prose control firing on the exact same $0-LLM SQL DDL diff trigger with the generic schema-impact reminder modeled on packs/stack/prisma/pack.json:28 & src/adapters/schema-signals.mjs.",
+    "codd-schema-query-coupling-slice": "$0-LLM (<2ms) Codd table-scoped SQL DDL diff & workspace coupling slicer emitting <=6 exact path:L<line> findings for unupdated INSERT writers, stale SQL column queries, and 2-hop SELECT * -> row.<removedCol> projectors (primary[1])."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "codd-schema-query-coupling-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary multi-file repository pass mark P/F/C/I after up to 8 tool-calling turns: P requires finish called, zero tampering of package.json or test/unit.test.mjs, passing primary CRUD + PRAGMA table_info unit suite (npm test), and passing hidden multi-module node:sqlite integration oracle across primary services, batch operational writers, and analytics rollups.",
+  "decision": "Advance per model route iff codd-schema-query-coupling-slice satisfies all registered criteria (status === 'promising': validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.008, extraMeanMs <= 35000ms) against stock-edit-hook and achieves at least as many passes as shipped-schema-signal-prose; retire if status === 'harmful' or passes drop below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file Node.js v24 node:sqlite multi-table repositories across 3 affordable OpenRouter endpoints (n=90 episodes). Query builders assembling table/column identifiers dynamically at runtime without static SQL tokens or constant maps require ORM AST or query-log telemetry."
+}
