@@ -1,0 +1,289 @@
+{
+  "planHash": "3d86b4f40ffba540a6f397109c68805469de59e7d9507f9369a813bddd731d10",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-delayed-diffstat-tracker",
+      "marks": "PPFFFFFPPP",
+      "usd": 0.012380340888,
+      "elapsedMs": 242817
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "immediate-diffstat-prose-warning",
+      "marks": "PFFFFFFFFF",
+      "usd": 0.013599599616,
+      "elapsedMs": 280684
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "zeller-green-transition-hunk-delta",
+      "marks": "FFFPPPFFFF",
+      "usd": 0.008974226304,
+      "elapsedMs": 173883
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-delayed-diffstat-tracker",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.007682994,
+      "elapsedMs": 70987
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "immediate-diffstat-prose-warning",
+      "marks": "FPPPFPPFFF",
+      "usd": 0.009114474,
+      "elapsedMs": 87638
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "zeller-green-transition-hunk-delta",
+      "marks": "FFPPPPPPPP",
+      "usd": 0.008540634,
+      "elapsedMs": 84042
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-delayed-diffstat-tracker",
+      "marks": "FFFFFPFFFC",
+      "usd": 0.0259358015,
+      "elapsedMs": 771820
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "immediate-diffstat-prose-warning",
+      "marks": "PPFPPPFFPP",
+      "usd": 0.018739779499999998,
+      "elapsedMs": 603606
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "zeller-green-transition-hunk-delta",
+      "marks": "PPFFPFFPFF",
+      "usd": 0.0172963015,
+      "elapsedMs": 516015
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "stock-delayed-diffstat-tracker": {
+        "passes": 5,
+        "finishedEpisodes": 5,
+        "turnExhaustedFails": 5,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.8,
+        "meanReadCalls": 8,
+        "meanGitDiffCalls": 1,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 24281.7,
+        "usd": 0.012380340888,
+        "perPass": 0.0024760681776
+      },
+      "immediate-diffstat-prose-warning": {
+        "passes": 1,
+        "finishedEpisodes": 1,
+        "turnExhaustedFails": 9,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.9,
+        "meanReadCalls": 8.3,
+        "meanGitDiffCalls": 1,
+        "meanEditFailures": 0.1,
+        "meanElapsedMs": 28068.4,
+        "usd": 0.013599599616,
+        "perPass": 0.013599599616,
+        "gainsVsStock": 0,
+        "validGainsVsStock": 0,
+        "lossesVsStock": 4
+      },
+      "zeller-green-transition-hunk-delta": {
+        "passes": 3,
+        "finishedEpisodes": 3,
+        "turnExhaustedFails": 7,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.7,
+        "meanReadCalls": 7,
+        "meanGitDiffCalls": 0.2,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 17388.3,
+        "usd": 0.008974226304,
+        "perPass": 0.002991408768,
+        "gainsVsStock": 3,
+        "validGainsVsStock": 3,
+        "lossesVsStock": 5,
+        "gainsVsImmStat": 3,
+        "validGainsVsImmStat": 3,
+        "lossesVsImmStat": 1
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 3,
+        "losses": 5,
+        "improvedTasks": 3,
+        "extraUsdPerAttempt": -0.0003406114583999999,
+        "extraMeanMs": -6893.4000000000015,
+        "reasons": [
+          "net gains",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 5 (stock-delayed-diffstat-tracker: meanReads 8, meanTurns 4.8), 1 (immediate-diffstat-prose-warning: meanReads 8.3, meanTurns 4.9), and 3 (zeller-green-transition-hunk-delta: meanReads 7, meanTurns 4.7; +3 valid / -5 vs stock, +3/-1 vs immStat, $-0.00034/attempt, -6893ms).",
+      "next": "Retire Zeller green-checkpoint transition delta on this route due to regressions below diffstat controls."
+    },
+    "mistralai/mistral-5-nano": {
+      "stock-delayed-diffstat-tracker": {
+        "passes": 1,
+        "finishedEpisodes": 1,
+        "turnExhaustedFails": 9,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 10.7,
+        "meanGitDiffCalls": 0.2,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 7098.7,
+        "usd": 0.007682994,
+        "perPass": 0.007682994
+      },
+      "immediate-diffstat-prose-warning": {
+        "passes": 5,
+        "finishedEpisodes": 5,
+        "turnExhaustedFails": 5,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 7.7,
+        "meanGitDiffCalls": 0.9,
+        "meanEditFailures": 0.2,
+        "meanElapsedMs": 8763.8,
+        "usd": 0.009114474,
+        "perPass": 0.0018228947999999999,
+        "gainsVsStock": 4,
+        "validGainsVsStock": 4,
+        "lossesVsStock": 0
+      },
+      "zeller-green-transition-hunk-delta": {
+        "passes": 8,
+        "finishedEpisodes": 8,
+        "turnExhaustedFails": 2,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 4.7,
+        "meanReadCalls": 7,
+        "meanGitDiffCalls": 0.1,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 8404.2,
+        "usd": 0.008540634,
+        "perPass": 0.00106757925,
+        "gainsVsStock": 8,
+        "validGainsVsStock": 8,
+        "lossesVsStock": 1,
+        "gainsVsImmStat": 4,
+        "validGainsVsImmStat": 4,
+        "lossesVsImmStat": 1
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 8,
+        "losses": 1,
+        "improvedTasks": 8,
+        "extraUsdPerAttempt": 0.00008576399999999997,
+        "extraMeanMs": 1305.500000000001,
+        "reasons": []
+      },
+      "decision": "advance",
+      "finding": "Passes out of 10: 1 (stock-delayed-diffstat-tracker: meanReads 10.7, meanTurns 5), 5 (immediate-diffstat-prose-warning: meanReads 7.7, meanTurns 5), and 8 (zeller-green-transition-hunk-delta: meanReads 7, meanTurns 4.7; +8 valid / -1 vs stock, +4/-1 vs immStat, +$0.00009/attempt, +1306ms).",
+      "next": "Advance $0-LLM cycle-1 Zeller `greenTreeSha..WORKTREE` unified hunk delta + `PASS -> FAIL` check partitioning into `src/hygiene-checkpoint.mjs` (`createGreenCheckpointTracker`)."
+    },
+    "tencent/hy4.1-flash": {
+      "stock-delayed-diffstat-tracker": {
+        "passes": 1,
+        "finishedEpisodes": 1,
+        "turnExhaustedFails": 8,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "meanTurns": 4.7,
+        "meanReadCalls": 10.6,
+        "meanGitDiffCalls": 1.2,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 77182,
+        "usd": 0.0259358015,
+        "perPass": 0.0259358015
+      },
+      "immediate-diffstat-prose-warning": {
+        "passes": 7,
+        "finishedEpisodes": 7,
+        "turnExhaustedFails": 3,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 11.7,
+        "meanGitDiffCalls": 1,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 60360.6,
+        "usd": 0.018739779499999998,
+        "perPass": 0.0026771113571428568,
+        "gainsVsStock": 6,
+        "validGainsVsStock": 5,
+        "lossesVsStock": 0
+      },
+      "zeller-green-transition-hunk-delta": {
+        "passes": 4,
+        "finishedEpisodes": 4,
+        "turnExhaustedFails": 6,
+        "part1RegressionUnrepairedFails": 0,
+        "part2OpenCheckFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "meanTurns": 5,
+        "meanReadCalls": 11.4,
+        "meanGitDiffCalls": 0.8,
+        "meanEditFailures": 0,
+        "meanElapsedMs": 51601.5,
+        "usd": 0.0172963015,
+        "perPass": 0.004324075375,
+        "gainsVsStock": 4,
+        "validGainsVsStock": 4,
+        "lossesVsStock": 1,
+        "gainsVsImmStat": 1,
+        "validGainsVsImmStat": 1,
+        "lossesVsImmStat": 4
+      },
+      "assessment": {
+        "status": "promising",
+        "validGains": 4,
+        "losses": 1,
+        "improvedTasks": 4,
+        "extraUsdPerAttempt": -0.0008639500000000002,
+        "extraMeanMs": -25580.5,
+        "reasons": []
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 1 (stock-delayed-diffstat-tracker: meanReads 10.6, meanTurns 4.7), 7 (immediate-diffstat-prose-warning: meanReads 11.7, meanTurns 5), and 4 (zeller-green-transition-hunk-delta: meanReads 11.4, meanTurns 5; +4 valid / -1 vs stock, +1/-4 vs immStat, $-0.00086/attempt, -25580ms).",
+      "next": "Hold Zeller green-checkpoint transition delta on this route; cap unified hunk payload on large mechanical rename commits."
+    }
+  },
+  "finding": "Pooled 12-file post-regression multi-turn passes across 30 episodes/arm: 7/30 stock-delayed-diffstat-tracker, 13/30 immediate-diffstat-prose-warning, and 15/30 zeller-green-transition-hunk-delta. Route decisions: deepseek/deepseek-v4.1-flash-1214: retire; mistralai/mistral-5-nano: advance; tencent/hy4.1-flash: hold.",
+  "next": "Upgrade `createGreenCheckpointTracker` (`src/hygiene-checkpoint.mjs`, lines 463-554) from `minRegressedCycles = 2` + `git diff --stat` to cycle-1 `git diff -U3 <greenTreeSha>` hunk isolation + `PASS -> FAIL` check partitioning (falling back to `--stat` when `greenTreeSha..WORKTREE` exceeds 120 diff lines)."
+}

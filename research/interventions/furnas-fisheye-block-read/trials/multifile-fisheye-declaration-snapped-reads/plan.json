@@ -1,0 +1,50 @@
+{
+  "id": "multifile-fisheye-declaration-snapped-reads",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Human-computer interaction and generalized Degree-of-Interest views (George W. Furnas, ACM CHI '86, pp. 16-23, 1986: Generalized Fisheye Views `DOI(x | focus) = API(x) - D(x, focus)`) applied to deterministic $0-LLM block-snapped partial file reads on >250-line modules",
+  "mechanism": "Extend Modulator's partial-read handling beyond `widenSmallRead` (`src/transforms/normalize-tool-input.mjs`, lines 189-256, which leaves `knownFileLines > 250` untouched): on partial `read_file(path, start, limit)` calls against `>250`-line source files, deterministically snap `[start .. end]` asymmetrically to the enclosing top-level declaration's `[declStart .. declEnd]` within a bounded `+35`-line budget (`<= 100` source lines, eliminating mid-function guillotine cuts) and append a compressed `<= 12`-line out-of-window top-level declaration skeleton (`DOI` global index).",
+  "hypothesis": "Replacing raw 65-line partial file windows on >250-line modules with $0-LLM Furnas fisheye declaration-snapped windows + compressed out-of-window declaration skeletons increases 11-file multi-turn bug-fix pass rates by >= 2 net valid tasks per model over raw windows within +$0.008/attempt and +35,000ms mean wall time while outperforming token-matched symmetric `+35`-line raw padding.",
+  "trigger": "Any partial `read` / `read_file(path, offset, limit)` tool call on a workspace source file with `knownFileLines > 250` (above `widenSmallRead`'s `max_file_lines = 250` full-read ceiling).",
+  "arms": {
+    "stock-raw-line-window": "Current Modulator behavior on >250-line files (primary[0]): returns exact raw `[start .. start + limit - 1]` lines (`65`-line cap on >250-line files; full file on <=250-line files matching `widenSmallRead`).",
+    "symmetric-raw-line-padding": "Token-matched $0-LLM active control: expands `[start .. start + limit - 1]` symmetrically by `+35` raw source lines (`-18` / `+17` = `100` lines) without snapping to top-level declaration boundaries and without the out-of-window declaration index.",
+    "furnas-fisheye-block-read": "Furnas (1986) Generalized Fisheye block-snapped read (primary[1], $0-LLM deterministic host transform): uses the identical `<= +35` extra source-line budget (`<= 100` lines) to snap `[start .. end]` to the enclosing top-level `function`/`export`/`class` boundaries + appends a `<= 12`-line out-of-window top-level declaration outline with `Lstart-end` coordinates."
+  },
+  "primary": [
+    "stock-raw-line-window",
+    "furnas-fisheye-block-read"
+  ],
+  "tasks": [
+    "cloud-gpu-spot-preemption-billing",
+    "freight-demurrage-detention-tariff",
+    "saas-api-tier-burst-metering",
+    "marketplace-seller-chargeback-reserve",
+    "healthcare-claim-coinsurance-oop",
+    "energy-grid-tou-demand-settlement",
+    "insurance-fleet-telematics-premium",
+    "telecom-roaming-zone-clearing",
+    "adtech-viewability-cpm-reconciliation",
+    "warehouse-coldchain-pallet-storage"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 985201,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8 (Pareto Inference), mistral/contributor (Mistral), and tencent/fp8 (Tencent) respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Reasoning effort `low` across all three routes (matching Modulator's live build defaults #488 and #499), temperature 0, max_tokens 24000, up to 6 live multi-turn tool-calling turns (1 to 5 `<action>` blocks/turn: `list_files`, `read_file`, `grep_files`, `edit_file`, `run_tests`, `finish`) per 11-file ESM repository workspace, bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "Ten prospective 11-file (~1,020-line) JavaScript ESM repositories each centered on a >415-line core service module (`>250` lines) plus controller, background auditor worker, policy, store, adapter, utilities, barrel exports, and `test/unit.test.mjs`, strictly disjoint from the two scratch calibration repositories (calib-bf1-royalty-split-engine, calib-bf1-cdn-bandwidth-overage; baseline `2/6 = 33.3%`, 0 cutoffs). Verified deterministically in check.mjs against 10 multi-file reference patches (100% pass) and 30 multi-file buggy/partial mutant patches (0% pass).",
+  "outcome": "Execute the live multi-turn tool loop (`<= 6` turns after the shared Turn-0 workspace/test/stack-frame read context) in an isolated 11-file ESM workspace and grade the finished workspace in single-realm node:vm across custom `opts` overrides, tier/exemption policy rules, controller quote-and-commit dry-run parity, background auditor rolling window checksums, and survival of all sibling exports. Mark P iff the builder calls `finish` within budget and all 11-file integration checks pass; mark C on length cutoff; mark F otherwise.",
+  "decision": "Evaluate per model route against `stock-raw-line-window` under registered multi-turn criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000), additionally requiring non-inferior passes against `symmetric-raw-line-padding` to advance; retire if losses > validGains against `stock-raw-line-window` or fisheye.passes < Math.min(stock.passes, padded.passes); otherwise hold.",
+  "limits": "Ten 11-file JavaScript ESM multi-turn bug-fix episodes (repeats: 1, 90 multi-turn episodes across three pinned OpenRouter routes). Loses declaration-snapping leverage on monolithic 300-line single-function scripts (where one giant top-level function exceeds the `+35`-line snap cap and no sibling top-level declarations exist outside it) or minified single-line bundles."
+}
