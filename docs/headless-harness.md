@@ -188,7 +188,9 @@ When the build would finish with green finish checks and a passing self-review o
 - If the spec has at least three section headings (numbered ones when there are at least three), the model names up to three sections whose rules the change most likely still breaks.
 - Otherwise, as for a short spec without headings, it names one to three requirements from the spec.
 
-The builder gets these as a targeted check, not as findings: re-read each part, fix what breaks the spec, and *leave code that already follows the specification as it is*. Nothing has to be rejected. If the builder then changes the code, the change is reviewed again as usual. The second look runs at most once per session, and `continue` does not repeat one that a saved session already received.
+The builder uses these suggestions to re-read each part, fix what breaks the spec, and *leave code that already follows the specification as it is*. Nothing has to be rejected. If the builder then changes the code, the change is reviewed again as usual.
+
+A successful second look runs once per session. With `--second-look`, `continue` skips the request if the conversation already contains suggestions. An empty list also counts as a completed check. For that case, `session.json` records the accepted finish. Removing that finish from the history or replacing the saved `task` allows another check. A failed or skipped check can also be tried again.
 
 Thinking above `high` (`xhigh`, `max`) is lowered to `high`, so a second look usually costs a cent or two. Its cost counts toward `--budget` and `cost_usd`, but not toward the builder's `usage`. The harness warns when it is the same model as `--model`.
 
@@ -242,7 +244,9 @@ The result and `events.jsonl` (as `witness` events for each search and replay) r
 }
 ```
 
-`status` is `delivered`, `none` (no confirmed failure) or `skipped` (with `reason`). `outcome` of delivered probes is `passed`, `failing`, `unknown` if they could not be run again, or `open` if the run ended before that. The probes and copies are deleted when the run ends.
+`status` is `delivered`, `none` (no confirmed failure) or `skipped` (with `reason`). The probes and copies are deleted when the run ends.
+
+A delivered check stays `open` until the builder finishes responding. Its `outcome` is `failing` if any probe still fails and `passed` only if all probes pass. A skipped replay or a replay with invalid probes and no confirmed failure leaves the outcome `unknown`. For example, if a repair removes an export a probe imports, the replay records an `invalid` count. Only confirmed failures go back to the builder.
 
 ## Results
 

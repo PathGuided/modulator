@@ -194,6 +194,7 @@ function truncateLineUtf8(line, maxBytes) {
  * @param {string} [payload.text]
  * @param {string} [payload.output]
  * @param {string} [payload.output_excerpt]
+ * @param {string} [payload.tool]
  * @param {boolean} [payload.is_error]
  * @param {number | null} [payload.exit_code]
  * @param {{ max_lines?: number, max_bytes?: number, head_lines?: number, tail_lines?: number }} [params]
@@ -245,6 +246,9 @@ export function compactOutput(payload = {}, params = {}) {
   const header = `[compacted: ${originalLines} lines / ${originalBytes} bytes${status}${isError ? '; is_error=true' : ''}]`;
   const marker = Buffer.byteLength(header) <= maxBytes ? header : '';
   const kept = new Map();
+  // Track complete source lines by position, even when identical text occurs
+  // elsewhere or a diagnostic gets a label in the preview.
+  const retainedReadLines = payload?.tool === 'read' ? [] : null;
   const cascadeNotes = new Map();
   let bytesLeft = maxBytes - Buffer.byteLength(marker);
   let linesLeft = maxLines - (marker ? 1 : 0);
@@ -262,6 +266,7 @@ export function compactOutput(payload = {}, params = {}) {
     if (!bounded && line) return false;
     const bytes = Buffer.byteLength(bounded);
     kept.set(index, prefix + bounded);
+    if (bounded === line) retainedReadLines?.push(index + 1);
     linesLeft--;
     bytesLeft -= overhead + bytes;
     // Count source bytes only, excluding labels and the truncation marker.
@@ -479,6 +484,7 @@ function clusterRuntimeFailureSyndromes(lines) {
     output_bytes: outputBytes,
     output_lines: outputLines,
     preserved_error_lines: preservedErrors,
+    ...(retainedReadLines && { retained_read_lines: retainedReadLines }),
     omitted_lines: originalLines - kept.size,
     omitted_bytes: omittedBytes,
   };
