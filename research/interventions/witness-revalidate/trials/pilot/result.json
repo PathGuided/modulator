@@ -1,0 +1,50 @@
+{
+  "planHash": "cd99392efe1a7581f8a9809d5ba28507329a297213eae46c1dd67c34061c78bb",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFFFFFFFPPPPFFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "selective",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "full",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "counts": {
+    "full": {
+      "runs": 42,
+      "missed": 0,
+      "unknown": 0
+    },
+    "stock": {
+      "runs": 0,
+      "missed": 12,
+      "unknown": 0
+    },
+    "selective": {
+      "runs": 21,
+      "missed": 0,
+      "unknown": 0
+    }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Selective replay matched every final failure set, improving from 6/16 to 16/16. Full replay after drift also reached 16/16 but needed 42 additional executions against 21 selective. Stock missed 12 individual defects in 10 histories.",
+      "next": "Evaluate fingerprint overhead and changes during the extra checks on authorized deterministic probes. Keep unknown on unsupported state."
+    }
+  },
+  "finding": "Selective replay matched every final failure set, improving from 6/16 to 16/16. Full replay after drift also reached 16/16 but needed 42 additional executions against 21 selective. Stock missed 12 individual defects in 10 histories.",
+  "next": "Evaluate fingerprint overhead and changes during the extra checks on authorized deterministic probes. Keep unknown on unsupported state."
+}
