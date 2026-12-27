@@ -1,0 +1,38 @@
+{
+  "id": "replica",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Cache locality via late binding",
+  "mechanism": "Replace run-specific transcript paths with the local binding in the preceding offline study, with the working tree held clean. Keep all real state messages.",
+  "trigger": "A build continues in the same checkout with unchanged Git state. Monitor a changed-state negative control and an uninterrupted control separately.",
+  "hypothesis": "The stable binding will raise observed cache reuse and lower the total continuation charge on at least four out of six stable histories, with no matched hits lost.",
+  "arms": {
+    "stock": "Actual transcript path in system message.",
+    "local": "Stable shell reference from the binding screen."
+  },
+  "primary": [
+    "stock",
+    "local"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "tasks": [
+    "freight",
+    "holiday",
+    "priority",
+    "charge",
+    "credit",
+    "balance",
+    "continuous",
+    "changed"
+  ],
+  "seed": 718345,
+  "repeats": 1,
+  "budgetUsd": 0.25,
+  "settings": "Serial OpenRouter requests for DeepSeek low on pareto-inference/fp8 only with allow_fallbacks false. Verify Pareto Inference and exact model, usage and route for every call. Temperature zero, max_tokens 16384. No wall limit. Two projected requests per four-file harness history. Pause two seconds between requests on charge, credit and balance. Group jobs by task in first schedule order and run stock first on alternating groups, local first otherwise. No retries. Abort on billing, authentication, provider or exposure mismatch.",
+  "source": "Pinned 70e8804a harness at a83e8de9. Eight fresh quote-service histories. Three unchanged clean, three already dirty, one uninterrupted, one transition to dirty. No pilot tasks or replies reused. Actual constrained read and edit scripts, unexecuted provider replies. All paired exposures equal after replacing only the transcript reference.",
+  "outcome": "P on reported cached input on second request >=60% of first prompt. F otherwise, I on missing cache data or unexpected finish, C on output length. Report cache counts, actual full charges on each request, combined cost, estimated input-only charge at 0.0549/0.0011 per million uncached/cached tokens, provider latency. Keep control rows separate.",
+  "decision": "For the first six histories require >=4 gains and no losses on cache threshold, >=4 lower continuation charges, >=25% lower aggregate second request spend AND estimated input charges, lower combined two-request bills, no C/I throughout. Require both arms pass continuous and real Git update remains visible on changed. Advance to delayed autonomous confirmation only, otherwise hold.",
+  "limits": "One provider and workstation. Two-second pause is short. Primed and resumed requests are controlled harness replays. No model actions executed. Cache misses can reflect routing and variable service conditions. No claim for long idle, compaction or patch quality."
+}

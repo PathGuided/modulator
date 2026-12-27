@@ -1,0 +1,46 @@
+{
+  "id": "note",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Version validation",
+  "mechanism": "Require an explicit user-requested untracked note to match successful delivered text from the named file at report.",
+  "hypothesis": "Exact same-path text rejects stale or incomplete evidence missed by the net patch check. Accounting for a direct shell read avoids penalizing valid alternative inspection.",
+  "trigger": "An otherwise accepted hard-protocol report with an explicitly requested current note at an authorized untracked file. Never run a command to obtain a missing read.",
+  "arms": {
+    "stock": "Actual active session acceptance after a test and git diff HEAD.",
+    "either": "Match current bytes by path and fully delivered native text or direct literal cat result.",
+    "full": "Same, limited to native reads.",
+    "presence": "Any successful native read of the requested path."
+  },
+  "primary": [
+    "stock",
+    "either"
+  ],
+  "tasks": [
+    "current",
+    "stale",
+    "reread",
+    "partial",
+    "other",
+    "dot",
+    "restored",
+    "skip",
+    "shell",
+    "staleShell"
+  ],
+  "models": [
+    "offline/scripted"
+  ],
+  "repeats": 1,
+  "seed": 85623,
+  "budgetUsd": 0,
+  "settings": "Local Git and POSIX, Node 24, small regular authored files, stable checkout. No model calls or session limit. Retain existing tool safety limits. Stop on tool or setup failure, disagreement with independent labels or unexpected output. Report extra host queries, metadata probes, file read bytes and elapsed time separately.",
+  "source": "Modulator 67942d19. Ten independent scripted active builds with native Pi 1.10.0 tools. Two disjoint calibration histories, stock correct on one. Real contract test, scripted approving review. All commands and files fixed by the study.",
+  "outcome": "P if accepting a report with the current note fully delivered from the requested path, or refusing a missing, partial or outdated read. F on either error. Actual tool content is checked against known values and transition order, independent of the proposed path and byte comparisons.",
+  "decision": "Advance to further controlled validation only for at least three additional correct decisions over the primary control, strictly better accuracy than every alternative and zero false credit and misses. Retire for any false credit or no net gain over the primary control. Otherwise hold.",
+  "limits": "One application, one known file and an explicit contract stronger than ordinary hard protocol. No claim about general Bash, transformed content, model compliance, universal finish gating or live frequency.",
+  "sha256": {
+    "paths.mjs": "f3154725ce4da95db0198104712f5562e1e0d4665bea916bbb7337f5ce250e9c",
+    "notes.mjs": "59c0c7e9b90f4401911f2093b1c8ffa97ec20b310bba1443ed422a8af575aa27"
+  }
+}

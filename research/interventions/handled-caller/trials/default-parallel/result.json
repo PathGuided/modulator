@@ -1,0 +1,39 @@
+{
+  "planHash": "cfc3932894d199391697407adeb6ee56d126b92e184f3c17127f69bf3cbd3ff1",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFPFPPFFPFFFFFFPFPPFFPFPFFFFPFFFFFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "refresh",
+      "marks": "PPPPPFFFPPFFFPPPPPFFFFPFFFPPPPPFFFPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "typed",
+      "marks": "PPPPPFFFPPFFFPPPPPFFFFPFFFPPPPPFFFPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "positive",
+      "marks": "PPPPPPPPPFPFFPPPPPFPPFFPFPPPPPPPPPPFPFP",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "The positive filter matched the unresolved set on 30/39 traces versus 11/39 stock with 19 gains and zero losses across nine improved tasks. It preserved all 30 delivered live sites.",
+      "next": "The registered synchronous comparison qualifies only for another delivery study. A separate async transition removed useful evidence. Require a stable producer signature first."
+    }
+  },
+  "finding": "Retained 30/30 reported live paths and removed 26/29 stale paths on synchronous changes. A separate async challenge blocks rollout.",
+  "next": "Hold deployment. Validate producer changes before testing continuation behavior."
+}
