@@ -1,0 +1,298 @@
+{
+  "planHash": "1afe0043d0919d0aa70f460e3173cf803497180af7860627a3c224a2f7b90a8d",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0005881437,
+      "elapsedMs": 12571,
+      "tasks": [
+        {
+          "turns": 4,
+          "elapsedMs": 5824,
+          "input": 7746,
+          "output": 293,
+          "cached": 5120,
+          "providerMs": 5672,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"edit"],
+            [2,"green"],
+            [3,"read"]
+          ],
+          "usd": 0.00021413195999999999
+        },
+        {
+          "turns": 4,
+          "elapsedMs": 6747,
+          "input": 12051,
+          "output": 572,
+          "cached": 7680,
+          "providerMs": 6401,
+          "prior": 1,
+          "checks": 2,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"read"],
+            [1,"read"],
+            [1,"red"],
+            [2,"edit"],
+            [3,"green"]
+          ],
+          "usd": 0.00037401174
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "marker",
+      "marks": "PP",
+      "usd": 0.0005213589480000001,
+      "elapsedMs": 11478,
+      "tasks": [
+        {
+          "turns": 3,
+          "elapsedMs": 3564,
+          "input": 5464,
+          "output": 211,
+          "cached": 3072,
+          "providerMs": 3402,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"edit"],
+            [2,"green"]
+          ],
+          "usd": 0.000181029456
+        },
+        {
+          "turns": 5,
+          "elapsedMs": 7914,
+          "input": 12373,
+          "output": 589,
+          "cached": 8704,
+          "providerMs": 7697,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"read"],
+            [1,"read"],
+            [1,"invalid"],
+            [2,"edit"],
+            [3,"green"],
+            [4,"read"],
+            [4,"read"]
+          ],
+          "usd": 0.00034032949200000004
+        }
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "named",
+      "marks": "PP",
+      "usd": 0.000475322004,
+      "elapsedMs": 10317,
+      "tasks": [
+        {
+          "turns": 3,
+          "elapsedMs": 3801,
+          "input": 5444,
+          "output": 222,
+          "cached": 2944,
+          "providerMs": 3655,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"edit"],
+            [2,"green"]
+          ],
+          "usd": 0.000189233712
+        },
+        {
+          "turns": 4,
+          "elapsedMs": 6516,
+          "input": 8653,
+          "output": 488,
+          "cached": 5504,
+          "providerMs": 6350,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"read"],
+            [1,"read"],
+            [2,"edit"],
+            [3,"green"]
+          ],
+          "usd": 0.000286088292
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PF",
+      "usd": 0.0006674459999999999,
+      "elapsedMs": 11114,
+      "tasks": [
+        {
+          "turns": 3,
+          "elapsedMs": 2684,
+          "input": 4678,
+          "output": 313,
+          "cached": 1408,
+          "providerMs": 2518,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"edit"],
+            [2,"green"]
+          ],
+          "usd": 0.00018193999999999998
+        },
+        {
+          "turns": 4,
+          "elapsedMs": 8430,
+          "input": 11509,
+          "output": 886,
+          "cached": 2816,
+          "providerMs": 8045,
+          "prior": 1,
+          "checks": 2,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"read"],
+            [1,"read"],
+            [1,"red"],
+            [2,"edit"],
+            [3,"green"]
+          ],
+          "usd": 0.0004855059999999999
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "marker",
+      "marks": "PF",
+      "usd": 0.001017986,
+      "elapsedMs": 15688,
+      "tasks": [
+        {
+          "turns": 3,
+          "elapsedMs": 3682,
+          "input": 5056,
+          "output": 507,
+          "cached": 1408,
+          "providerMs": 3471,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"edit"],
+            [2,"green"]
+          ],
+          "usd": 0.00022109599999999997
+        },
+        {
+          "turns": 4,
+          "elapsedMs": 12006,
+          "input": 15369,
+          "output": 2564,
+          "cached": 4224,
+          "providerMs": 11520,
+          "prior": 1,
+          "checks": 2,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"read"],
+            [1,"read"],
+            [1,"invalid"],
+            [1,"red"],
+            [2,"edit"],
+            [3,"green"]
+          ],
+          "usd": 0.00079689
+        }
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "named",
+      "marks": "PP",
+      "usd": 0.0007681319999999999,
+      "elapsedMs": 8784,
+      "tasks": [
+        {
+          "turns": 3,
+          "elapsedMs": 5136,
+          "input": 6015,
+          "output": 1072,
+          "cached": 0,
+          "providerMs": 4956,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"edit"],
+            [2,"green"]
+          ],
+          "usd": 0.00038126999999999996
+        },
+        {
+          "turns": 4,
+          "elapsedMs": 3648,
+          "input": 7591,
+          "output": 567,
+          "cached": 0,
+          "providerMs": 3481,
+          "prior": 0,
+          "checks": 1,
+          "first": true,
+          "accepted": true,
+          "actions": [
+            [1,"read"],
+            [1,"read"],
+            [2,"edit"],
+            [3,"green"]
+          ],
+          "usd": 0.00038686199999999997
+        }
+      ]
+    }
+  ],
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Named and marker both met the primary endpoint on both tasks versus 1/2 stock. Named used one fewer turn and cost less than the marker. All repairs passed final acceptance.",
+      "next": "Confirm on fresh services with post-edit checks, preserving the cheaper marker as a control."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Named met the primary endpoint twice versus once each for stock and marker. It avoided one pre-edit suite run while spending more than stock overall. Every final repair passed.",
+      "next": "Confirm with new handoffs and a stale-failure control. Track charges per accepted repair separately."
+    }
+  },
+  "finding": "Both families preserved final correctness and post-edit verification with the named excerpt. Only dispatch separated stock from named on avoiding a pre-edit rerun. Calibration cost $0.004038388652.",
+  "next": "Advance only to fresh confirmation. Include evidence that becomes stale before the live continuation and distinguish requested checks from executed ones."
+}

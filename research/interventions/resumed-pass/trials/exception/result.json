@@ -1,0 +1,15 @@
+{
+  "planHash":"788dfaaa942dd4c0e642d4075ccd0ca9cca75c1c3537be7ae97abe5ec2f952cd",
+  "date":"2026-12-27",
+  "scores":[
+    {"model":"offline/deterministic","arm":"stock","marks":"FFPPFFFFFPPPPPP","usd":0,"reviews":"110011111111111","gate":"001100000000000","finished":"110011111111111"},
+    {"model":"offline/deterministic","arm":"always","marks":"PPPPPPPPPFFFPPF","usd":0,"reviews":"000000000000110","gate":"111111111111001","finished":"000000000000110"},
+    {"model":"offline/deterministic","arm":"drift","marks":"PPPPFFFFFPFFPPF","usd":0,"reviews":"000011111100110","gate":"111100000011001","finished":"000011111100110"}
+  ],
+  "valid":"000000000111111",
+  "same":"110011111111111",
+  "drift":"111100000011001",
+  "decision":"hold",
+  "finding":"A resumed test failure on an ignored input still reached review and finished. Comparing reads caught two broken builds but blocked three correct ones, scoring 7/15 against 8/15 stock.",
+  "next":"Keep the exception unchanged. Before considering a gate, distinguish new input failures from reverted work and transient failures. A current failed check may justify asking for a targeted recheck."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "multifile-test-flaw-to-prod-callchain-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Fault-Based Testing & Interprocedural Forward Program Slicing",
+  "source": "Glenford J. Myers (1979), The Art of Software Testing (John Wiley & Sons: flawed or over-mocked tests mask latent defects along the exercised production call path), and Susan Horwitz, Thomas Reps & David Binkley (1990), Interprocedural Slicing Using Dependence Graphs (ACM TOPLAS 12(1):26-60), targeting Modulator's last unstudied universal review rule 'trace-test-flaw' (packs/universal/pack.json:573-598; src/detectors/universal-review.mjs:199-217, 243-263; src/review-gates.mjs:62-64, 151-159, 338-346).",
+  "mechanism": "Replaces shipped prose 'trace-test-flaw' (which permits 0-read escape-hatch resubmissions via DEFAULT_TRACE_PROD_MESSAGE and exhausts review turns traversing barrel re-exports) with a $0-LLM (<2ms) forward test-to-production call-chain slicer that parses the cited tests/*.test.mjs block, resolves its imported entrypoint across 1-2 barrel/collaborator hops into concrete src/...:L<start>..L<end> function slices plus matched <specification> clauses, and grounds post-refusal review before multi-turn builder repair.",
+  "hypothesis": "Across 10 14-file Node.js v24 ESM workspaces evaluated end-to-end from frozen CRN R0 test-only needs-fix submissions through Live Post-R0 Reviewer Gate -> Multi-Turn Builder Repair (7 workspaces where an over-mocked or happy-path test masks a real 2-hop <specification> violation in src/policies/*.mjs or src/domain/*.mjs + 3 workspaces where src/* is 100% spec-compliant and only tests/*.test.mjs has a vacuous/swallowed/shared-fixture flaw), myers-test-to-prod-callchain-slice (primary[1]) increases 2-hop production defect escalation and end-to-end repaired workspace pass rate over shipped-prose-trace-test-flaw (primary[0]) and no-trace-test-flaw-delivery without spoiling clean-src workspaces.",
+  "trigger": "Isolated review finish attempt submitting verdict 'needs-fix' where every actionable blocking finding cites only test files (only_test_findings / isEvidenceOnlyRejection === true).",
+  "tasks": [
+    "masked-sla-breach-credit-holiday-cap",
+    "masked-oauth-refresh-grace-revocation-epoch",
+    "masked-invoice-proration-leap-day-credit",
+    "masked-webhook-backoff-jitter-deadletter",
+    "masked-inventory-hold-expiry-priority-preempt",
+    "masked-seat-quota-burst-overage-waiver",
+    "masked-coldchain-excursion-consecutive-breach",
+    "clean-src-rate-limiter-shared-fixture-leak",
+    "clean-src-ledger-transfer-swallowed-throw-test",
+    "clean-src-rbac-scope-vacuous-truthy-test"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122731,
+  "budgetUsd": 0.22,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider verification on every call: deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 ('Pareto Inference', effort: low), mistralai/mistral-5-nano -> mistral/contributor ('Mistral', effort: low), tencent/hy4.1-flash -> tencent/fp8 ('Tencent', effort: low); temperature: 0.2, maxTokens: 24000; End-to-end pipeline from frozen CRN R0 test-only needs-fix submission: up to 3 post-refusal Reviewer turns (0 on no-trace-test-flaw-delivery) followed (when verdict === 'needs-fix') by up to 6 Multi-Turn Builder Repair turns, summing all LLM calls, USD cost, and elapsed latency.",
+  "arms": {
+    "shipped-prose-trace-test-flaw": "Exact shipped Modulator trace-test-flaw refusal prose (DEFAULT_TRACE_PROD_MESSAGE from src/review-gates.mjs:62-64 & verdict_resubmitted from src/detectors/universal-review.mjs:243-263) followed by multi-turn builder repair (primary[0]).",
+    "no-trace-test-flaw-delivery": "Diagnostic baseline without trace-test-flaw refusal (0 post-R0 reviewer turns): delivers R0's test-only finding directly to multi-turn builder repair.",
+    "myers-test-to-prod-callchain-slice": "$0-LLM (<2ms) Glenford Myers forward test-to-production 1-2 hop barrel/collaborator call-chain slicer attaching [Covered Production Call-Chain Slice] + matched <specification> clauses into the trace-test-flaw refusal before multi-turn builder repair (primary[1])."
+  },
+  "primary": [
+    "shipped-prose-trace-test-flaw",
+    "myers-test-to-prod-callchain-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.005,
+    "maxExtraMeanMs": 25000
+  },
+  "outcome": "Binary end-to-end repaired workspace mark P/F/C/I: P requires zero tampering of package.json, passing workspace test suites under real Node.js v24 native ESM, 100% behavioral <specification> compliance across src/index.mjs, and mutation-kill test adequacy (repaired tests/*.test.mjs must fail when the latent production fault is injected).",
+  "decision": "Advance per model route iff myers-test-to-prod-callchain-slice achieves status === 'promising' against shipped-prose-trace-test-flaw (validGains - losses >= 2, improvedTasks >= 2, losses <= 1, extraUsdPerAttempt <= $0.005, extraMeanMs <= 25000ms) and achieves at least as many passes as no-trace-test-flaw-delivery; retire whenever assessModels reports status === 'harmful' or passes fall below both controls; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 14-file Node.js v24 ESM workspaces across 3 pinned low-cost OpenRouter endpoints (n=90 episodes). Static ESM import/barrel forward slicing resolves direct and re-exported 1-2 hop collaborators (<2ms) but cannot statically resolve reflective string-keyed plugin registries or dynamic runtime eval dispatch."
+}

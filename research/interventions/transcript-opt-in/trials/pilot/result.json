@@ -1,0 +1,8 @@
+{
+  "planHash": "37dd6c2462b71d80849411fa59f32f1e718bee566a425c7478770b0db039543b",
+  "date": "2026-12-27",
+  "decision": "incomplete",
+  "knownUsd": 0.006263209404,
+  "finding": "Stopped after 78 billed calls when the fixture mislabeled unsupported commands as empty. One additional request has an unknown charge, reserved at $0.00975274. No scores retained.",
+  "next": "Restart both pairs with a correct rejection and explicit stop on repeated unsupported commands."
+}
