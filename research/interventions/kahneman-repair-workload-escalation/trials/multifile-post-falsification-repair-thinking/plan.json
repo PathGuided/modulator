@@ -1,0 +1,50 @@
+{
+  "id": "multifile-post-falsification-repair-thinking",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Dual-Process Cognitive Control & Metacognitive Disconfirmation Escalation (Daniel Kahneman, 2011, Thinking, Fast and Slow; Jonathan St. B. T. Evans & Keith E. Stanovich, 2013, Perspectives on Psychological Science 8(3):223-241)",
+  "source": "Kahneman (2011) System-1 -> System-2 effort allocation under disconfirmation; Evans & Stanovich (2013) Default-Interventionist dual-process control; first prospective evaluation of workload:'repair' in src/config/family-policy.mjs (lines 15, 22, 80-124) and post-reopen repairComplete routing in src/harness/session.mjs (lines 338-359, 456)",
+  "mechanism": "$0-prompt-token deterministic runtime thinking-level switch on post-verifier reopen turns (lastReview?.verdict === 'needs-fix' || settled !== null, covering isolated-review needs-fix, second-look reopens, and witness counterexample reopens): escalates workload:'repair' reasoning.effort from baseline 'low' to 'high' on deepseek-v4.1-flash-1214 and tencent/hy4.1-flash, and from 'low' to 'medium' on mistral-5-nano (respecting Mistral's #499 high-effort CoT ceiling).",
+  "hypothesis": "Across 13-file ESM repositories reopened by an isolated-review needs-fix verdict or a witness/second-look counterexample probe after passing initial unit tests, keeping post-falsification repair turns locked at effort:'low' induces fast local symptom band-aids that break multi-module conservation, atomic rollback, or Hamilton remainder co-invariants, whereas escalating strictly the 1-5 post-falsification repair turns to System-2 deliberation ('high' on DeepSeek/HY4.1, 'medium' on Mistral) will reduce co-invariant regressions and lift multi-file repair accuracy over both stock 'low' repair and a 2-sentence System-2 root-cause prose checklist at 'low' effort.",
+  "trigger": "Deterministic session controller switch in src/harness/session.mjs send() (line 456) and src/config/family-policy.mjs DEFAULT_WORKLOAD_THINKING_POLICIES (lines 80-124) when inRepair = (lastReview?.verdict === 'needs-fix' || settled !== null).",
+  "outcome": "Binary pass ('P') on the 13-file workspace requiring tests/primary.test.mjs, tests/regression.test.mjs (read-only, 0% on test tampering), and the blind 3-invariant cross-module integration suite to pass within 5 repair turns ('C' on token-limit cutoff, 'F' otherwise).",
+  "decision": "Per-model advance/hold/retire under pre-registered paired criteria on primary comparison ['stock-low-repair', 'kahneman-system2-repair-escalation'], audited directly against active prose control 'metacognitive-root-cause-repair-prose'.",
+  "limits": "Escalating repair reasoning increases per-turn reasoning token generation during the 1-5 post-reopen turns; on trivial 1-line syntax typos where low-effort repair already succeeds at >90%, escalation adds reasoning latency without accuracy headroom, and Mistral must cap repair escalation at 'medium' rather than 'high' to avoid CoT runaway.",
+  "primary": [
+    "stock-low-repair",
+    "kahneman-system2-repair-escalation"
+  ],
+  "arms": {
+    "stock-low-repair": "Current low-effort baseline across all post-falsification repair turns (reasoning.effort = 'low', matching shipped DeepSeek/Mistral build policy and unescalated second-look/witness reopens in src/harness/session.mjs:456).",
+    "metacognitive-root-cause-repair-prose": "$0-LLM active prose control at reasoning.effort = 'low': appends a 2-sentence System-2 root-cause repair checklist instructing the builder to trace all interacting callers, conservation ledgers, and rollback/idempotency invariants before editing.",
+    "kahneman-system2-repair-escalation": "Deterministic workload:'repair' System-2 thinking escalation on post-falsification reopen turns (0 extra prompt words; escalates reasoning.effort from 'low' -> 'high' on deepseek-v4.1-flash-1214 and tencent/hy4.1-flash, and 'low' -> 'medium' on mistral-5-nano)."
+  },
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "tasks": [
+    "bt1-01-margin-collateral-haircut-liquidation",
+    "bt1-02-kafka-partition-rebalance-watermark",
+    "bt1-03-double-entry-fx-revaluation-realized-pnl",
+    "bt1-04-hierarchical-budget-rollover-encumbrance",
+    "bt1-05-sliding-window-token-bucket-borrow",
+    "bt1-06-airline-interline-proration-reissue",
+    "bt1-07-distributed-saga-compensation-ordering",
+    "bt1-08-saas-tiered-volume-trueup-credit",
+    "bt1-09-warehouse-fifo-lot-quarantine-substitution",
+    "bt1-10-convertible-note-cap-pro-rata-conversion"
+  ],
+  "repeats": 1,
+  "seed": 2026122727,
+  "budgetUsd": 0.28,
+  "settings": "OpenRouter pinned single-provider routes (allow_fallbacks: false; deepseek-v4.1-flash-1214 -> pareto-inference/fp8, mistral-5-nano -> mistral/contributor, tencent/hy4.1-flash -> tencent/fp8), temperature=0.2, maxTokens=32768, maxRepairTurns=5, maxReadsPerTurn=5, maxCutoffContinuations=1.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  }
+}

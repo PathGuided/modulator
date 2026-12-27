@@ -79,4 +79,55 @@ export function formatLabel(db, id) {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('flags stale SQL in non-JavaScript source files with path and line', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-schema-query-lang-'));
+    try {
+      mkdirSync(join(dir, 'app'), { recursive: true });
+      mkdirSync(join(dir, 'internal/store'), { recursive: true });
+      const schemaBefore = `CREATE TABLE shipments (id INTEGER PRIMARY KEY, weight_grams INTEGER NOT NULL);\n`;
+      const schemaAfter = `CREATE TABLE shipments (id INTEGER PRIMARY KEY, origin_hub TEXT NOT NULL);\n`;
+      writeFileSync(
+        join(dir, 'app/store.py'),
+        `def insert(cur, s):\n    cur.execute("INSERT INTO shipments (weight_grams) VALUES (?)", (s,))\n`,
+      );
+      writeFileSync(
+        join(dir, 'internal/store/store.go'),
+        `package store\n\nfunc Insert(db *sql.DB) {\n\tdb.Exec("INSERT INTO shipments (weight_grams) VALUES (?)")\n}\n`,
+      );
+      const hit = buildSchemaQueryCouplingNote(dir, 'db/schema.sql', schemaBefore, schemaAfter);
+      assert.ok(hit, 'should flag stale INSERT in Python and Go');
+      assert.match(hit.text, /app\/store\.py:L2: .*writes removed column\(s\) \[weight_grams\]/);
+      assert.match(hit.text, /internal\/store\/store\.go:L4: .*writes removed column\(s\) \[weight_grams\]/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not flag test files, migrations, or commented removed columns in non-JavaScript files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-schema-query-skip-'));
+    try {
+      const schemaBefore = `CREATE TABLE shipments (id INTEGER PRIMARY KEY, weight_grams INTEGER NOT NULL);\n`;
+      const schemaAfter = `CREATE TABLE shipments (id INTEGER PRIMARY KEY, origin_hub TEXT NOT NULL);\n`;
+      const staleInsert = `INSERT INTO shipments (weight_grams) VALUES (?)`;
+      const cases = [
+        ['internal/store/store_test.go', `package store\nvar q = "${staleInsert}"\n`],
+        ['app/test_store.py', `q = "${staleInsert}"\n`],
+        ['db/migrations/0001_add_weight.py', `q = "${staleInsert}"\n`],
+        ['db/migrate/0002_add_weight.sh', `sqlite3 db "${staleInsert}"\n`],
+        // The same column name on a different table, in a file that also uses the changed table.
+        ['app/crates.go', `package app\nvar a = "SELECT weight_grams FROM crates"\n${'\n'.repeat(20)}var b = "SELECT id FROM shipments"\n`],
+        ['app/words.py', `from shipments import weight_grams\n${'\n'.repeat(20)}q = "SELECT id FROM shipments"\n`],
+        ['app/comment.py', `q = "SELECT id FROM shipments"\n# legacy: SELECT weight_grams FROM shipments\n`],
+      ];
+      for (const [rel, body] of cases) {
+        mkdirSync(join(dir, rel, '..'), { recursive: true });
+        writeFileSync(join(dir, rel), body);
+      }
+      const hit = buildSchemaQueryCouplingNote(dir, 'db/schema.sql', schemaBefore, schemaAfter);
+      assert.equal(hit, null, hit?.text);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

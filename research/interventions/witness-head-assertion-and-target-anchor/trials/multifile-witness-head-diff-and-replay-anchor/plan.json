@@ -1,0 +1,50 @@
+{
+  "id": "multifile-witness-head-diff-and-replay-anchor",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Automated Program Repair & Diagnostic Information Theory (Andreas Zeller 2009 Why Programs Fail: Cause-Effect Assertion Delta Preservation; Mark Weiser 1981 2-Hop Entrypoint-to-Callee Program Slicing)",
+  "source": "Andreas Zeller (2009), 'Why Programs Fail: A Guide to Systematic Debugging', 2nd ed., Morgan Kaufmann (Assertion State-Delta Preservation); Mark Weiser (1981), 'Program Slicing', ICSE 1981, pp. 439-449; PathGuided Modulator src/adapters/pi/witness.mjs (runProbe lines 311-329; failureOutput, formatWitnessMessage, and formatReplayMessage lines 531-570)",
+  "mechanism": "Upgrades src/adapters/pi/witness.mjs (lines 531-570) in $0-LLM (< 1.5ms) strictly within the existing 1000-char (formatWitnessMessage) and 1500-char (formatReplayMessage) failureOutput budgets: (1) prunes node:internal/* ESM loader stack frames and preserves the top AssertionError header + '+ actual / - expected' field diff + failing probe :line:col + tail summary instead of blind text.slice(-max) tail slicing; (2) includes witness.quote and a <=10-line checkout-safe failing probe assertion window in formatReplayMessage (and when witness.code > 2400 chars in formatWitnessMessage) so builders are never blinded by unreadable outside-checkout /tmp/.../probes/probe-k.mjs paths; and (3) resolves a 1-2-hop Checkout target cone mapping the probe's barrel entrypoint imports (src/index.mjs) to their defining service and internal policy/calculator collaborators.",
+  "hypothesis": "In src/adapters/pi/witness.mjs:536, failureOutput slices text.slice(-1000) / text.slice(-1500), which on Node v24 assert.deepStrictEqual DTO failures (2,000-3,200 chars) cuts off 100% of the AssertionError header, '+ actual / - expected' property delta, and failing probe line while retaining unchanged trailing fields and node:internal/* frames; simultaneously, formatReplayMessage (lines 558-569) drops witness.quote and witness.code while citing Probe: /tmp/.../probes/probe-k.mjs outside the checkout (blocked by checkout-confined read_file). Even widening the tail window to 2,400 chars fails on >2,800-char DTOs and still leaves replay turns without the probe's assertion inputs or 2-hop internal policy targets, whereas $0-LLM head-diff + replay-window + 2-hop callee anchoring exposes the exact violated field delta and internal policy file on Turn 1 within <=1000/1500 chars.",
+  "trigger": "Every [modulator witness] (formatWitnessMessage) and [modulator witness: replay] (formatReplayMessage) delivery in src/adapters/pi/witness.mjs (lines 531-570) when an independent witness probe fails in runProbe.",
+  "tasks": [
+    "freight-ltl-density-accessorial-settlement",
+    "clinical-pharmacy-copay-accumulator-claim",
+    "saas-usage-commit-trueup-invoice",
+    "maritime-demurrage-weather-laytime-statement",
+    "derivatives-span-portfolio-margin-call",
+    "airline-eu261-disruption-compensation",
+    "ecommerce-vat-oss-marketplace-remittance",
+    "insurance-workers-comp-emr-premium",
+    "telecom-5g-slice-sla-credit-settlement",
+    "payroll-401k-match-fica-wagebase"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612311,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=24576. Live checkout-confined multi-turn witness repair loop (list_files, read_file, grep_files, edit_file, write_file, run_tests, finish; maxTurns=3-4) over 14-file Node.js ESM repositories with frozen Common-Random-Numbers W0 probes executed in disposable copies outside the checkout exactly matching runProbe (src/adapters/pi/witness.mjs:311-329).",
+  "arms": {
+    "stock-tail-slice-witness-delivery": "Current origin/main production baseline: exact formatWitnessMessage (failureOutput slice(-1000), clipText(code, 2400)) and formatReplayMessage (failureOutput slice(-1500), omits quote/code, prints outside-checkout /tmp probe path) from src/adapters/pi/witness.mjs:531-570.",
+    "wider-2400char-tail-witness-delivery": "$0-LLM token-budget active control: widens failureOutput tail slice from 1000/1500 to 2400 chars without node:internal/* pruning, head-assertion preservation, replay failing-assertion windowing, or 1-2-hop internal callee cone anchoring.",
+    "head-diff-and-callee-anchored-witness": "$0-LLM (< 1.5ms) head-diff + checkout-safe replay assertion window + 1-2-hop callee cone strictly inside the stock 1000/1500-char failureOutput budgets."
+  },
+  "primary": [
+    "stock-tail-slice-witness-delivery",
+    "head-diff-and-callee-anchored-witness"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 14-file ESM repository pass mark P/F/I/C graded in a real Node.js subprocess requiring immutable test/unit.test.mjs, all frozen W0 witness probes, zero leftover temporary probe files, and hidden multi-scenario integration assertions to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 partial/buggy multi-file mutantPatches failing 0%), alongside turns used, file-read count, blocked outside-checkout /tmp probe reads, USD spend, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-tail-slice-witness-delivery (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against wider-2400char-tail-witness-delivery; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 14-file Node.js ESM repositories under frozen Common-Random-Numbers W0 DTO assertions (2,000-3,200 chars) across both initial >2,400-char matrix witness delivery (Tasks 1-3) and post-compaction witness replay (Tasks 4-10); non-JS/TS polyglot repositories retain full head-diff + replay-window benefits while omitting the JS/TS ESM 2-hop import cone."
+}

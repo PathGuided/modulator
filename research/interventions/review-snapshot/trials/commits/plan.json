@@ -1,0 +1,40 @@
+{
+  "id": "commits",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Materialized database cursors",
+  "mechanism": "Run a fixed tracked diff once against the host-resolved merge base and reviewed commit. Cache at most 512 KiB of UTF-8 output per review in memory. Bind each page to the same commit pair and require the last continuation cursor.",
+  "trigger": "Explicit request for a patch in a prepared CLI review with two immutable commit IDs. No shell interception, path input, unconstrained Git arguments or reliance on project conventions.",
+  "hypothesis": "A bound capture will preserve exact returns against a large Bash buffer with fewer tool calls and less delivered text. It will avoid the mutable page helper's repeated Git work and mixed revisions.",
+  "arms": {
+    "stock": "git diff HEAD through Bash with native Pi pointer reads. Stock 32 Ki UTF-16 code units per end.",
+    "bulk": "Same with 256 Ki code units per end. At least as much space for these patches as the 512 KiB treatment.",
+    "paged": "Actual Pi reviewDiff helper with 60000-character status and diff pages, repeating both Git queries.",
+    "bound": "One 512 KiB bounded UTF-8 capture of the pinned pair. Return 60000-character pages plus commit IDs and use a single-use cursor."
+  },
+  "primary": ["bulk", "bound"],
+  "tasks": ["r01", "r02", "r03", "r04", "r05", "r06", "r07", "r08", "r09", "r10", "r11", "r12"],
+  "cases": [
+    ["e8ede171", "7e3d7559", "static"],
+    ["f33bdb37", "853cb24c", "static"],
+    ["73d79fd0", "5241d3ac", "static"],
+    ["f86d8bc6", "73d79fd0", "same"],
+    ["ac9e8aea", "f86d8bc6", "rename"],
+    ["1d8b20a2", "ac9e8aea", "delete"],
+    ["b463b032", "1d8b20a2", "static"],
+    ["231b092e", "b463b032", "same"],
+    ["496c23ef", "231b092e", "static"],
+    ["400e024d", "496c23ef", "rename"],
+    ["a29306e5", "400e024d", "delete"],
+    ["03001c30", "a29306e5", "static"]
+  ],
+  "models": ["offline/deterministic"],
+  "seed": 925051,
+  "budgetUsd": 0,
+  "repeats": 1,
+  "settings": "Node 24.9, active runSession, stock CLI preparation, native Pi file tools at 504650f8. One disposable staged review per task with a fresh session per arm. Group by task in first-assignment order, arm order as declared, restore between arms. Guard runaway cursors at 30 turns. Preserve stock command deadlines and use the helper's 10-second deadline for the capture. Stop on infrastructure errors.",
+  "source": "Changed src and test .mjs files only. Twelve historical 15-commit first-parent ranges disjoint in commits from prior screen and calibration. Approximate broader sizes inspected before selection. Apply edits to both outermost surviving paths or rename or delete the final path after the first tool response.",
+  "outcome": "P only if the delivered patch equals an independent full git diff HEAD at review preparation, after removing known wrappers. Count tool calls and retrieval Git commands only. Measure UTF-8 bytes of all delivered tool text including notices and status with the absolute artifact path replaced by <artifact>. Separately count current-version matches after mutation.",
+  "decision": "Advance to a behavioral pilot only if bound is exact on all 12 with one Git command each, requires at least 20% fewer total calls and fewer bytes than bulk, and gains at least two exact returns over paged with no extra total calls versus paged. Retire on any in-panel bound failure or excess Git command, otherwise hold.",
+  "limits": "Triggered selection, stationary and deliberately changed review fixtures from a single project. Includes no untracked files, live model verdicts, natural prevalence or wall-time estimate. Oversize captures and stale inputs are separate abstention checks."
+}
