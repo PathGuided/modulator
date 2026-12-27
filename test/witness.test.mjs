@@ -483,7 +483,19 @@ test('a partial repair is held once more with only what still fails, and never a
 test('an agent that keeps its code can finish at once, and the user learns what still fails', { skip }, async t => {
   const run = await build(t, { searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), complete()] });
   assert.equal(run.finishes[1].details.ok, true, run.finishes[1].text);
-  assert.match(run.notices.join(), /finished although these probes of other\/one still fail.*An empty list throws/);
+  assert.match(run.notices.join(), /These probes of other\/one still fail on the version checked.*An empty list throws/);
+});
+
+test('reports the first failure while the second witness still holds the build', { skip }, async t => {
+  const run = await build(t, {
+    env: { PI_MODULATOR_WITNESS: 'other/one,third/two' }, searches: [{ probes: [EMPTY] }, { probes: [MISSING] }],
+    responses: [edit(BUGGY), complete(), complete(), edit(FIXED_ALL), complete()],
+  });
+  assert.equal(run.finishes[1].details.witness.model, 'third/two');
+  assert.equal(run.finishes[2].details.ok, true);
+  assert.equal(run.notices.length, 1);
+  assert.match(run.notices[0], /other\/one still fail.*An empty list throws/);
+  assert.doesNotMatch(run.notices[0], /agent finished/i);
 });
 
 test('a second model checks the repaired change without seeing the first model\'s probes', { skip }, async t => {
