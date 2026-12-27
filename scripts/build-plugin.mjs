@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+// Write the installable plugins into a new folder: node scripts/build-plugin.mjs <out folder>
+//
+// Each host gets a folder of its own. One shared folder cannot work: Claude Code and Antigravity always read
+// `skills/`, but need other command names and tool names in it, and Codex and Cursor read a `hooks/hooks.json`
+// that is meant for Claude Code. With Codex, a shared folder would also ask for a new review of the hooks
+// after a change that only concerns another host.
+// The files are copies, because Codex leaves out symbolic links when it installs a plugin.
+// Pure Node >=22.19 ESM, zero external dependencies.
+
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildAgyHooks } from '../src/adapters/agy/index.mjs';
+import { buildClaudeHooks } from '../src/adapters/claude-code/index.mjs';
+import { CODEX_HOOK_EVENTS } from '../src/adapters/codex/index.mjs';
+import { buildCursorHooks } from '../src/adapters/cursor/index.mjs';
+import { SCHEMA_PATHS } from '../src/contracts/schemas.mjs';
+import { DEFAULT_BUNDLED_PACKS_DIR } from '../src/packs/loader.mjs';
+import { WORKFLOW_COMMANDS } from '../src/workflow/commands.mjs';
+import { renderSpecSkill } from '../src/workflow/spec-skills.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const MANIFEST = {
+  name: 'modulator',
+  version: pkg.version,
+  description: 'Write a spec, build it and review it with your coding agent. Modulator holds the finish of a build until the checks of your project pass.',
+  author: { name: 'PathGuided', url: pkg.homepage },
+  homepage: pkg.homepage,
+  repository: pkg.repository.url.replace(/\.git$/, ''),
+  license: pkg.license,
+};
+const MARKETPLACE = 'pathguided';
+
+/**
+ * One entry for each host. `entry` is the program whose imports the plugin needs, `files` gives the JSON
+ * files of the host, and `skill` is the host for `renderSpecSkill`. Skill names have no prefix where the host
+ * puts the name of the plugin before them. `note` is what the README says about the limits of the host.
+ */
+const TARGETS = {
+  'claude-code': {
+    entry: 'src/adapters/claude-code/hook.mjs',
+    files: (entry) => ({
+      '.claude-plugin/plugin.json': { ...MANIFEST, displayName: 'Modulator' },
+      'hooks/hooks.json': { hooks: buildClaudeHooks(`\${CLAUDE_PLUGIN_ROOT}/${entry}`) },
+    }),
+    skill: {
+      hostName: 'Claude Code', skillName: (name) => name, command: (name) => `/modulator:${name}`,
+      tools: { read: 'Read', edit: 'Edit', write: 'Write', bash: 'Bash', grep: 'Grep', find: 'Glob', oldText: 'old_string' },
+    },
+  },
+  codex: {
+    entry: 'src/adapters/codex/hook.mjs',
+    files: (entry) => ({
+      '.codex-plugin/plugin.json': {
+        ...MANIFEST,
+        hooks: './hooks/codex-hooks.json',
+        interface: { displayName: 'Modulator', shortDescription: 'Spec, build and review with finish checks', developerName: 'PathGuided', category: 'Developer Tools' },
+      },
+      'hooks/codex-hooks.json': {
+        hooks: Object.fromEntries(Object.entries(CODEX_HOOK_EVENTS).map(([event, { matcher, timeout }]) => [event, [{
+          ...(matcher ? { matcher } : {}),
+          hooks: [{ type: 'command', command: `node "\${PLUGIN_ROOT}/${entry}"`, timeout }],
+        }]])),
+      },
+    }),
+    skill: {
+      hostName: 'Codex', skillName: (name) => name, command: (name) => `$modulator:${name}`,
+      tools: { read: 'cat', edit: 'apply_patch', write: 'apply_patch', bash: 'shell', grep: 'rg', find: 'rg --files' },
+    },
+    note: 'Codex asks you to review the hooks at the next start, and again after each update. Until you trust them, `$modulator:build` runs without checks. An update also stops the checks of open sessions, so start a new session after it.',
+    // Codex has its own setting for a skill that only the user starts.
+    skillFiles: { 'agents/openai.yaml': 'policy:\n  allow_implicit_invocation: false\n' },
+  },
+  cursor: {
+    entry: 'src/adapters/cursor/hook.mjs',
+    files: (entry) => ({
+      '.cursor-plugin/plugin.json': { ...MANIFEST, author: { name: MANIFEST.author.name }, hooks: './hooks/cursor-hooks.json' },
+      // Cursor runs `stop` in the folder of the project, so the path must not be relative.
+      'hooks/cursor-hooks.json': { version: 1, hooks: mapValues(buildCursorHooks(`"\${CURSOR_PLUGIN_ROOT}/${entry}"`), (hook) => [hook]) },
+    }),
+    skill: {
+      hostName: 'Cursor', command: (name) => `/modulator-${name}`,
+      tools: { read: 'Read', edit: 'Write', write: 'Write', bash: 'Shell', grep: 'Grep' },
+    },
+    note: 'The Cursor CLI ignores the finish hook of a plugin, so nothing holds the finish there.',
+  },
+  agy: {
+    entry: 'src/adapters/agy/hook.mjs',
+    files: (entry) => ({
+      'plugin.json': { $schema: 'https://antigravity.google/schemas/v1/plugin.json', ...MANIFEST, displayName: 'Modulator' },
+      // `agy` runs hooks in the folder of the plugin and has no variable for it.
+      'hooks.json': buildAgyHooks(`node ./${entry}`),
+    }),
+    skill: {
+      hostName: 'Antigravity CLI', command: (name) => `/modulator-${name}`,
+      tools: { read: 'read_file', edit: 'edit_file', write: 'write_file', bash: 'run_command', grep: 'grep_search', find: 'find_by_name', oldText: 'Target' },
+    },
+    note: 'Start `agy` with `AGY_MODULATOR_ROLE=build agy` to turn the checks on. `/modulator-build` does not do that by itself.',
+  },
+};
+
+function mapValues(object, change) {
+  return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, change(value)]));
+}
+
+// Only the reviews of the Pi extension load this file, and no hook starts one.
+const NOT_NEEDED = ['extensions/modulator.ts'];
+const RE_REFERENCE = /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"\n]+)['"]|new URL\(\s*['"](\.{1,2}\/[^'"\n]+)['"],\s*import\.meta\.url/g;
+
+/** Every file that `entry` can load or start: its imports, and the files that it names relative to itself. */
+function findProgram(entry, found = new Set()) {
+  if (found.has(entry)) return found;
+  found.add(entry);
+  const code = readFileSync(join(ROOT, entry), 'utf8').replace(/^\s*(?:\/?\*|\/\/).*$/gm, '');
+  for (const [, imported, named] of code.matchAll(RE_REFERENCE)) {
+    const path = resolve(ROOT, dirname(entry), imported ?? named);
+    const file = relative(ROOT, path).replaceAll('\\', '/');
+    if (NOT_NEEDED.includes(file) || path.startsWith(DEFAULT_BUNDLED_PACKS_DIR)) continue;
+    if (!/\.m?js$/.test(file)) throw new Error(`${entry} uses ${file}. Add it to this script, or to NOT_NEEDED.`);
+    findProgram(file, found);
+  }
+  return found;
+}
+
+/** The rule packs and schemas, which the program finds next to `src/`. */
+const findData = () => [
+  ...readdirSync(DEFAULT_BUNDLED_PACKS_DIR, { recursive: true }).filter((name) => name.endsWith('.json')).map((name) => join(DEFAULT_BUNDLED_PACKS_DIR, name)),
+  ...Object.values(SCHEMA_PATHS),
+].map((path) => relative(ROOT, path));
+
+const readme = ({ skill: { hostName, command }, note }) => `# Modulator for ${hostName}
+
+Modulator helps ${hostName} implement a spec. During a build, it reminds the agent of open checks and holds the finish until the checks of your project pass.
+
+It needs Node.js ${pkg.engines.node.replace('>=', '')} or later on your \`PATH\`.
+
+| Command | Purpose |
+| --- | --- |
+| \`${command('spec')} <goal>\` | Write a spec |
+| \`${command('build')} <spec.md>\` | Build it |
+| \`${command('review')} <spec.md>\` | Review the result |
+${note ? `\n${note}\n` : ''}
+The plugin starts a local Node.js program when a session starts, before and after tool calls, and when the agent finishes. The program reads the project and runs with your permissions. It can refuse a tool call or hold a finish. It keeps its records in \`~/.local/state/modulator\`, which stays after you remove the plugin. It sends nothing over the network, unless you configure a review by another model.
+
+Set \`MODULATOR_MODE=off\` to turn it off. The [guide](${MANIFEST.repository}/tree/main/docs/adapters) describes the other settings and the limits.
+`;
+
+const out = process.argv[2] && resolve(process.argv[2]);
+if (!out) throw new Error('Usage: node scripts/build-plugin.mjs <out folder>');
+if (existsSync(out) && readdirSync(out).length) throw new Error(`The folder must be new or empty: ${out}`);
+
+function write(file, content) {
+  mkdirSync(dirname(join(out, file)), { recursive: true });
+  writeFileSync(join(out, file), typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`);
+}
+
+for (const [id, target] of Object.entries(TARGETS)) {
+  for (const file of [...findProgram(target.entry), ...findData(), 'LICENSE', 'NOTICE']) cpSync(join(ROOT, file), join(out, id, file));
+  for (const [file, content] of Object.entries(target.files(target.entry))) write(join(id, file), content);
+  for (const name of WORKFLOW_COMMANDS) {
+    const folder = join(id, 'skills', target.skill.skillName?.(name) ?? `modulator-${name}`);
+    write(join(folder, 'SKILL.md'), renderSpecSkill(name, target.skill));
+    for (const [file, content] of Object.entries(target.skillFiles ?? {})) write(join(folder, file), content);
+  }
+  write(join(id, 'README.md'), readme(target));
+}
+
+// Claude Code and Codex install a plugin only through a marketplace file, so the folder is one for both.
+write('.claude-plugin/marketplace.json', {
+  name: MARKETPLACE,
+  owner: { name: 'PathGuided' },
+  description: 'Modulator for coding agents',
+  plugins: [{ name: MANIFEST.name, source: './claude-code', description: MANIFEST.description }],
+});
+write('.agents/plugins/marketplace.json', {
+  name: MARKETPLACE,
+  interface: { displayName: 'PathGuided' },
+  plugins: [{
+    name: MANIFEST.name, source: { source: 'local', path: './codex' },
+    policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' }, category: 'Developer Tools',
+  }],
+});

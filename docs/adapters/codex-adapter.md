@@ -25,6 +25,22 @@ Two other places do not work as well in Codex 0.180:
 - **A profile** (`codex -p`): `codex exec` runs its hooks, but the terminal UI ignores them.
 - **`~/.codex/hooks.json`**: Codex then runs in a shared background server. Whether that server sees the variables of your shell, such as the role, is not verified.
 
+### As a plugin
+
+When switching from the setup above, stop passing the `-c "hooks=$(cat "$HOME/modulator-codex.toml")"` option. If you added the Modulator hook entries to a Codex configuration file, remove those entries before enabling the plugin. Keep your other hooks. Codex runs the old and new registrations for the same events if both are active.
+
+No plugin is published yet. You can build one from a checkout of Modulator and install it from that folder, which must be new:
+
+```sh
+node scripts/build-plugin.mjs ~/modulator-plugins
+codex plugin marketplace add ~/modulator-plugins
+codex plugin add modulator@pathguided
+```
+
+The plugin adds `$modulator:spec`, `$modulator:build` and `$modulator:review`. `$modulator:build spec.md` turns the finish checks on for that session, so you need no role variable.
+
+Codex asks you to review the hooks at the next start, and again after each update. An update also stops the hooks of open sessions with the message `plugin contents changed; hook approval required`, so start a new session after it. `codex plugin remove modulator@pathguided` removes the plugin.
+
 ## Capabilities
 
 | Flag | Value | Mechanism |
@@ -114,5 +130,6 @@ Nothing is written inside the checkout. `codex-sessions/` in the state folder ho
 - Live `codex exec` 0.180.0 sessions on macOS with an open-weight model: a finish held until the type check passed, and a second change in a resumed session. In another session, which was stopped before the build was done, Codex compacted the conversation five times and the hooks kept running.
 - A live `codex exec` build with a review by `codex` and the same open-weight model. The review ran after the type check and passed. Findings that hold a finish are covered only by the tests, with a stand-in reviewer.
 - In the terminal UI of 0.180.0, against a local stand-in for the model: the hook review at the first start, remembered trust, the start message, and your own hooks next to these.
+- The built plugin in the same terminal UI on Linux, also against a stand-in: install, hook review, `$modulator:build`, a held finish, its release after the tests passed, and an update during the session.
 
 Not verified: a session with an OpenAI model, a review from the terminal UI, subagents, the desktop and IDE surfaces, and Windows.

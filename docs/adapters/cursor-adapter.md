@@ -24,6 +24,10 @@ Cursor can also run the hooks in `.claude/settings.json`. If you added Modulator
 
 Modulator can deny a call, but never approves one, so Cursor's own permission prompts stay as they are.
 
+### As a plugin
+
+`node scripts/build-plugin.mjs ~/modulator-plugins` also writes a Cursor plugin to `~/modulator-plugins/cursor`, with the skills `/modulator-spec`, `/modulator-build` and `/modulator-review`. It follows Cursor's documentation and has not run in Cursor. The Cursor CLI ignores the `stop` hook of a plugin, so nothing holds a finish there. Use the setup above for that.
+
 ## Capabilities
 
 | Flag | Value | Mechanism |

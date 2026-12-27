@@ -57,6 +57,18 @@ console.log(JSON.stringify(buildClaudeSettingsSnippet({ role: 'build' }), null, 
 
 Register all six events. Without `PostToolUseFailure`, Modulator never sees a failing command, because Claude Code sends every nonzero exit code there.
 
+### As a plugin
+
+No plugin is published yet. You can build one from a checkout of Modulator and install it from that folder, which must be new:
+
+```sh
+node scripts/build-plugin.mjs ~/modulator-plugins
+claude plugin marketplace add ~/modulator-plugins
+claude plugin install modulator@pathguided
+```
+
+The plugin adds `/modulator:spec`, `/modulator:build` and `/modulator:review`. `/modulator:build spec.md` turns the finish checks on for that session, so you need no role variable. Claude Code copies the plugin, so you can move or delete both folders. Remove the hooks above from your settings first, or both run. `claude plugin uninstall modulator@pathguided` removes the plugin.
+
 ## Capabilities
 
 | Flag | Value | Mechanism |
@@ -245,5 +257,6 @@ Each hook starts a new Node.js process and replays the saved session. On an idle
 - [`test/claude-code-adapter.test.mjs`](../../test/claude-code-adapter.test.mjs) starts the real `hook.mjs` process with hook payloads in real Git checkouts, and uses a stand-in reviewer on `PATH`. The payload shapes come from Claude Code 2.1.358.
 - One headless session (`claude -p`, 2.1.358, macOS) with the generated settings obeyed the denied search, ran the tests, and passed a real `claude` review from the `Stop` hook.
 - [`test/claude-code-witness.test.mjs`](../../test/claude-code-witness.test.mjs) does the same for the witness check, with stand-ins for `pi` and `claude`. The real `claude` 2.1.358 also ran as the witness program against a local stand-in for the API, and could write and run a probe.
+- The built plugin in the terminal UI of 2.1.358 on Linux, against a local stand-in for the model: install, `/modulator:build`, a held finish, its release after the tests passed, and an update during the session.
 
-Not verified: a witness check with a live model, the interactive terminal UI, the desktop and IDE surfaces, Windows, a live compaction, a live finish refusal, and a live `pi` reviewer.
+Not verified: a witness check with a live model, the desktop and IDE surfaces, Windows, a live compaction, a finish refusal with a live model, and a live `pi` reviewer.
