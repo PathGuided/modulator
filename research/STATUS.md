@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **258** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 111 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 111 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **261** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 113 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 112 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 21 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **410** | 58 offline · 184 decision · 137 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$51.66** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **415** | 59 offline · 187 decision · 138 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$53.15** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (111)
+## Advancing / Showing Promise (113)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -37,6 +37,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [kalman-joseph-innovation-gate](interventions/kalman-joseph-innovation-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | All three models advanced under the original checks. |
 | [kocher-constant-time-branchless](interventions/kocher-constant-time-branchless/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.7%, direct) and 16/30 (53.3%,… |
 | [liskov-return-shape-consumer-guard](interventions/liskov-return-shape-consumer-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Liskov Return-Record Width-Subtyping Consumer Guard for post-edit hooks in src/adapters/pi/pi-hooks.mjs against stock-heade… |
+| [plan-turn-reasoning](interventions/plan-turn-reasoning/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | plan-low passed 4 of 5 tasks against 3 for max, at 0.83 times the cost ($0.52 against $0.63) and 0.84 times the wall time. |
 | [second-look-interface-cone](interventions/second-look-interface-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored… |
 | [shamir-modular-field-lagrange](interventions/shamir-modular-field-lagrange/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
 | [stale-read-mental-model-sync](interventions/stale-read-mental-model-sync/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM MESI Partial-Read State-Field Coherence Radar against stock edit_file acknowledgments and a matched-trigger 1-sentence unread-rang… |
@@ -67,6 +68,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [cardelli-esm-linker-diagnostic](interventions/cardelli-esm-linker-diagnostic/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file multi-package Node ESM + CommonJS linker passes across 30 episodes/arm: 10/30 stock-raw-node-linker-stderr, 12/30 esm-resolution-prose… |
 | [compiler-error-dominator-collapse](interventions/compiler-error-dominator-collapse/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM Fault-Propagation Dominator & Cascade-Collapse output transform against shipped src/transforms/compact-output.mjs (raw-middle-cut-… |
 | [diff-wiring-finish-gate](interventions/diff-wiring-finish-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 13-file multi-turn build passes across 30 episodes/arm: 5/30 stock-finish-attempt, 9/30 prose-prefinish-wiring-checklist, and 8/30 determinist… |
+| [edit-batch-freshness](interventions/edit-batch-freshness/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deterministic: advance; Mistral 5 Nano: hold | 2026-12-27 | Refreshing the shared excerpt passed 16/16 batches versus 11/16 invalidating, 9/16 splitting snapshots and 3/16 shipped. |
 | [fuzzy-anchor-edit-recovery](interventions/fuzzy-anchor-edit-recovery/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 9-file multi-turn recovery passes across 30 episodes/arm: 12/30 bare-mismatch-error, 7/30 prose-reread-recovery-reminder, and 29/30 shingle-an… |
 | [go-report-retrieval](interventions/go-report-retrieval/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | On ten development histories, restoring access accounted for all eight additional successes per route. |
 | [gotoh-affine-gap-alignment](interventions/gotoh-affine-gap-alignment/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 global, local, dovetail, glocal, banded, asymmetric, spliced-intron, quality-weighted, and piecewise-concave affine-gap alignment evaluatio… |
@@ -146,7 +148,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (111)
+## Held / Mixed / Needs Follow-Up (112)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -192,6 +194,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [dinic-residual-level-maxflow](interventions/dinic-residual-level-maxflow/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate network-flow and duality passes across 30 cells/arm: 21/30 direct (zBridge 24/30, duality 23/30), 17/30 flow-conservation-mincut-adv… |
 | [earley-aycock-nullable-chart](interventions/earley-aycock-nullable-chart/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Evaluated Earley (1970) + Aycock & Horspool (2002) nullable-precomputed Earley chart parsing against direct synthesis and 1-sentence dynamic-programm… |
 | [furnas-fisheye-block-read](interventions/furnas-fisheye-block-read/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 11-file (>250-line core module) multi-turn passes across 30 episodes/arm: 11/30 stock-raw-line-window, 10/30 symmetric-raw-line-padding, and 1… |
+| [json-navigation](interventions/json-navigation/README.md) | decision | 2 (0/1/1) | DeepSeek V4.1: hold; Mistral 5 Nano: hold/retire | 2026-12-27 | DeepSeek hit the stock ceiling. |
 | [pav-isotonic-monotonic-regression](interventions/pav-isotonic-monotonic-regression/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Across 30 weighted isotonic calibration, exponential-family monotonic MLE, minimum-slope, streaming, and unimodal regression evaluations, Ayer-Brunk-… |
 | [suurballe-disjoint-shortest-paths](interventions/suurballe-disjoint-shortest-paths/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Evaluated Suurballe (1974) + Suurballe-Tarjan (1984) non-negative reduced-cost residual augmentation and opposite-arc cancellation against direct syn… |
 | [adjoint-roundtrip-fuzz](interventions/adjoint-roundtrip-fuzz/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Round-trip fuzzing passed 16/40 jobs versus 13/40 for each control. |

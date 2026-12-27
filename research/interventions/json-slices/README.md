@@ -51,3 +51,7 @@ node research/interventions/json-slices/analyze.mjs
 ```
 
 The disjoint event-schema calibration yielded 1/2 fixed 32-line passes and 2/2 for whole, next and closing-brace ranges. Checks reject shifted, shortened, substituted and corrupted objects. The replay verifies the plan hash and [saved results](trials/records/result.json). A change to Pi's footer or the amount of preview space left after a machine-specific artifact path may change the measured bytes or fallback count.
+
+## Follow-up with builders
+
+[Historical navigation](../json-navigation/README.md) tested whether the simpler index reduced cost per exact answer. Mistral answered three of four questions correctly in each arm and spent 42.9% less per correct answer with the index. It lost one previously correct response after reading the complete target record, so the follow-up retired this version.

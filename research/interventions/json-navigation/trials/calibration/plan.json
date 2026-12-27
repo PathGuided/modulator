@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "stage": "decision",
+  "design": "prospective",
+  "field": "Database indexing",
+  "mechanism": "In spare pointer bytes append a table of unique JSON labels with their offsets and limits up to the next recognized label.",
+  "trigger": "After reading a complete structured file with the ordinary Pi reader, a successful result exceeds the universal storage threshold and the table fits the remaining 4 KiB preview budget.",
+  "hypothesis": "Names and ranges can reduce billed cost per exact answer if builders request only the relevant record. Broad questions may induce costly or incomplete scans.",
+  "arms": {
+    "stock": "Unmodified stored pointer and its existing landmark table.",
+    "named": "Same pointer plus next-start table. No query or target input."
+  },
+  "primary": ["stock","named"],
+  "tasks": ["h01","h02"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 339714,
+  "budgetUsd": 0.15,
+  "settings": "Serial OpenRouter. Only pareto-inference/fp8 (Pareto Inference) for DeepSeek and mistral/contributor (Mistral) for Nano. No fallback, verify model and provider every call. Low reasoning both routes, temperature zero, 8192 generated tokens per response, no time limit. Three consecutive rounds without new read content are invalid. Native Pi 1.10.0 read only. Simulated initial read and storage path. Identical source and follow-up access. No generated code execution.",
+  "source": "Parents of Modulator 91f946f4 (test guard) and 0b1a2715 (exclusively reviewer-role exclusions). Task prompts omit IDs, answers, commits and patches. Reserve separate parents 31ff738b, 02d56d39, 3b786de6 and 8c5aa948 with disjoint target IDs for later assessment. Drop later changes to already covered targets. Whole-artifact availability verified offline.",
+  "outcome": "P for the exact unordered multiset of requested objects including field names and types. F for a wrong array, I for invalid JSON, non-array or stalled reads, C for length. Report cost, turns, elapsed time and first read behavior independently of grading. A focused first read is at most 100 returned lines containing the intended trigger on a single-target question.",
+  "decision": "Hold on calibration. Proceed independently for a route only at stock 1/2, named at least 1/2 and no infrastructure or length failure. Scored phase requires no lost pass, at least 3/4 named including the broad question, at least two focused first reads on distinct singles and at least 15% lower cost per pass to advance to an edit study.",
+  "limits": "A prepared read history and only one available tool. Exact-value answers rather than edits. Two selected historical parents of the same file. No inference about build success or real trigger frequency."
+}

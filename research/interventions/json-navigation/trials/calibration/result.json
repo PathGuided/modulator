@@ -1,0 +1,119 @@
+{
+  "planHash": "e774cbad66533d21e6cfe671577bdd04a53fd2e49c5b735c8220e266da99da35",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.00097970148,
+      "elapsedMs": 10947,
+      "taskTurns": [4, 4],
+      "taskActions": [
+        [
+          {"kind": "range", "start": 1, "lines": 240, "bytes": 6158},
+          {"kind": "range", "start": 241, "lines": 240, "bytes": 6510},
+          {"kind": "range", "start": 481, "lines": 219, "bytes": 5576}
+        ],
+        [
+          {"kind": "range", "start": 1, "lines": 220, "bytes": 5605},
+          {"kind": "range", "start": 221, "lines": 220, "bytes": 5944},
+          {"kind": "range", "start": 441, "lines": 162, "bytes": 4051}
+        ]
+      ],
+      "taskFocused": [false, false],
+      "taskInput": [14821, 13497],
+      "taskOutput": [500, 645],
+      "taskProviderMs": [4893, 6017],
+      "taskElapsedMs": [4912, 6035],
+      "taskUsd": [0.000517160196, 0.000462541284]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "named",
+      "marks": "PP",
+      "usd": 0.0007650863999999999,
+      "elapsedMs": 6592,
+      "taskTurns": [2, 2],
+      "taskActions": [
+        [
+          {"kind": "range", "start": 224, "lines": 75, "bytes": 1930},
+          {"kind": "range", "start": 346, "lines": 55, "bytes": 1666}
+        ],
+        [
+          {"kind": "range", "start": 1, "lines": 200, "bytes": 5193},
+          {"kind": "range", "start": 201, "lines": 200, "bytes": 5340},
+          {"kind": "range", "start": 401, "lines": 201, "bytes": 5119}
+        ]
+      ],
+      "taskFocused": [true, false],
+      "taskInput": [3605, 6823],
+      "taskOutput": [304, 573],
+      "taskProviderMs": [3035, 3521],
+      "taskElapsedMs": [3049, 3543],
+      "taskUsd": [0.00026467289999999996, 0.0005004135]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.000730956,
+      "elapsedMs": 4446,
+      "taskTurns": [3, 2],
+      "taskActions": [
+        [
+          {"kind": "range", "start": 1, "lines": 400, "bytes": 10334},
+          {"kind": "range", "start": 401, "lines": 298, "bytes": 7908}
+        ],
+        [
+          {"kind": "whole", "start": 1, "lines": 602, "bytes": 15492}
+        ]
+      ],
+      "taskFocused": [false, false],
+      "taskInput": [10110, 5688],
+      "taskOutput": [304, 258],
+      "taskProviderMs": [2389, 2019],
+      "taskElapsedMs": [2407, 2039],
+      "taskUsd": [0.0004611, 0.000269856]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "named",
+      "marks": "PP",
+      "usd": 0.000411198,
+      "elapsedMs": 3564,
+      "taskTurns": [2, 2],
+      "taskActions": [
+        [
+          {"kind": "range", "start": 224, "lines": 25, "bytes": 674}
+        ],
+        [
+          {"kind": "range", "start": 1, "lines": 220, "bytes": 5605},
+          {"kind": "range", "start": 221, "lines": 220, "bytes": 5944},
+          {"kind": "range", "start": 441, "lines": 161, "bytes": 4103}
+        ]
+      ],
+      "taskFocused": [true, false],
+      "taskInput": [2159, 6140],
+      "taskOutput": [122, 400],
+      "taskProviderMs": [1292, 2229],
+      "taskElapsedMs": [1313, 2251],
+      "taskUsd": [0.000105318, 0.00030587999999999996]
+    }
+  ],
+  "totalUsd": 0.00288694188,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock and named both 2/2. Named used four turns versus eight.",
+      "next": "Stop at the stock ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock 1/2, named 2/2. The stock loss followed two large reads that included the requested record. No evidence explains the incorrect answer.",
+      "next": "Qualify Mistral for four new histories."
+    }
+  },
+  "finding": "DeepSeek hit the stock ceiling. Mistral qualified with one stock pass and two named passes. No cutoffs.",
+  "next": "Qualify Mistral for four new histories."
+}
