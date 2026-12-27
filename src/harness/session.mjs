@@ -10,7 +10,7 @@ import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
-import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger } from './compaction.mjs';
+import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { REVIEW_PROMPT, splitReport } from './review.mjs';
@@ -490,7 +490,11 @@ export async function runSession({
       const key = reminderKey(message, messages[index - 1]);
       if (key && reminderCalls[key]) steerDetails.set(message, { call_ids: reminderCalls[key] });
     }
-    const result = compact(messages, { window, role, note, reminders: steerDetails, changed: changedFiles(cwd, baseSha ?? 'HEAD') });
+    const result = compact(messages, {
+      window, role, note, reminders: steerDetails,
+      changed: changedFiles(cwd, baseSha ?? 'HEAD'),
+      hunks: worktreeHunks(cwd, baseSha ?? 'HEAD'),
+    });
     if (result) {
       ({ messages, tokens: context } = result);
       // A refused request has already started a turn but added no reply.

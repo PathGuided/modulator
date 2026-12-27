@@ -1,0 +1,41 @@
+{
+  "planHash": "38a996a552282a82de443466c4fae5764e129ea26e06e275348ebc501ca1f70f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "node-24.9.0",
+      "arm": "stock",
+      "marks": "FFFFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "sync",
+      "marks": "PPPPPPPPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "async",
+      "marks": "FPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "Waiting for startup found 4/4 locations but timed out on three of eight passing checks. Background startup found 3/4 and preserved all eight. Retire the handshake.",
+  "next": "Repeat the background risk check before behavioral calibration. Keep profiling opt-in and treat any timing change as a potential regression.",
+  "records": [
+    {"stock": {"timeout": true, "text": "", "ms": 1004, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": true, "full": [{"file": "src/hang0.mjs", "line": 1}, {"file": "test/clock.test.mjs", "line": 2}], "tail": [{"file": "src/hang0.mjs", "line": 1}, {"file": "test/clock.test.mjs", "line": 2}]}, "async": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": true, "full": [{"file": "test/clock.test.mjs", "line": 2}], "tail": [{"file": "test/clock.test.mjs", "line": 2}]}},
+    {"sync": {"timeout": true, "text": "", "ms": 1004, "hunks": [], "captured": true, "full": [{"file": "src/hang25.mjs", "line": 1}], "tail": [{"file": "src/hang25.mjs", "line": 1}]}, "async": {"timeout": true, "text": "", "ms": 1002, "hunks": [], "captured": true, "full": [{"file": "src/hang25.mjs", "line": 1}], "tail": [{"file": "src/hang25.mjs", "line": 1}]}, "stock": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": false, "full": [], "tail": []}},
+    {"async": {"timeout": true, "text": "", "ms": 1003, "hunks": [], "captured": true, "full": [{"file": "src/hang125.mjs", "line": 1}], "tail": [{"file": "src/hang125.mjs", "line": 1}]}, "stock": {"timeout": true, "text": "", "ms": 1003, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": true, "full": [{"file": "src/hang125.mjs", "line": 1}], "tail": [{"file": "src/hang125.mjs", "line": 1}]}},
+    {"stock": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": true, "full": [], "tail": [{"file": "src/hang310.mjs", "line": 1}]}, "async": {"timeout": true, "text": "", "ms": 1004, "hunks": [], "captured": true, "full": [], "tail": [{"file": "src/hang310.mjs", "line": 1}]}},
+    {"sync": {"timeout": false, "text": "done\n", "ms": 928, "hunks": [], "captured": true, "full": [], "tail": []}, "async": {"timeout": false, "text": "done\n", "ms": 877, "hunks": [], "captured": true, "full": [], "tail": []}, "stock": {"timeout": false, "text": "done\n", "ms": 882, "hunks": [], "captured": false, "full": [], "tail": []}},
+    {"async": {"timeout": false, "text": "done\n", "ms": 872, "hunks": [], "captured": true, "full": [], "tail": []}, "stock": {"timeout": false, "text": "done\n", "ms": 872, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": false, "text": "done\n", "ms": 925, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"stock": {"timeout": false, "text": "done\n", "ms": 927, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": false, "text": "done\n", "ms": 980, "hunks": [], "captured": true, "full": [], "tail": []}, "async": {"timeout": false, "text": "done\n", "ms": 941, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"sync": {"timeout": false, "text": "done\n", "ms": 984, "hunks": [], "captured": true, "full": [], "tail": []}, "async": {"timeout": false, "text": "done\n", "ms": 916, "hunks": [], "captured": true, "full": [], "tail": []}, "stock": {"timeout": false, "text": "done\n", "ms": 906, "hunks": [], "captured": false, "full": [], "tail": []}},
+    {"async": {"timeout": false, "text": "done\n", "ms": 938, "hunks": [], "captured": true, "full": [], "tail": []}, "stock": {"timeout": false, "text": "done\n", "ms": 937, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": false, "text": "done\n", "ms": 999, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"stock": {"timeout": false, "text": "done\n", "ms": 949, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": true, "text": "done\n", "ms": 1002, "completionRace": {"status": 0, "signal": null}, "hunks": [], "captured": true, "full": [], "tail": []}, "async": {"timeout": false, "text": "done\n", "ms": 953, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"sync": {"timeout": true, "text": "done\n", "ms": 1005, "hunks": [], "captured": true, "full": [{"file": "src/work915.mjs", "line": 1}, {"file": "test/clock.test.mjs", "line": 2}], "tail": [{"file": "src/work915.mjs", "line": 1}, {"file": "test/clock.test.mjs", "line": 2}]}, "async": {"timeout": false, "text": "done\n", "ms": 992, "hunks": [], "captured": true, "full": [], "tail": []}, "stock": {"timeout": false, "text": "done\n", "ms": 959, "hunks": [], "captured": false, "full": [], "tail": []}},
+    {"async": {"timeout": false, "text": "done\n", "ms": 986, "hunks": [], "captured": true, "full": [], "tail": []}, "stock": {"timeout": false, "text": "done\n", "ms": 985, "hunks": [], "captured": false, "full": [], "tail": []}, "sync": {"timeout": true, "text": "", "ms": 1007, "hunks": [], "captured": true, "full": [], "tail": []}}
+  ]
+}
