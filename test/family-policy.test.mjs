@@ -47,6 +47,7 @@ test('modelFamily classifies all four pinned OpenRouter routes and standard prov
   assert.equal(modelFamily('openrouter-tencent/tencent/hy4.1-flash'), 'Hy');
   assert.equal(modelFamily('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214'), 'DeepSeek');
   assert.equal(modelFamily('openrouter-mistral-contributor/mistralai/mistral-5-nano'), 'Mistral');
+  assert.equal(modelFamily('subq/subq-savant-1.5'), 'SubQ');
   assert.equal(modelFamily('anthropic/claude-opus-5-6'), 'Claude');
   assert.equal(modelFamily(''), null);
   assert.equal(modelFamily(null), null);
