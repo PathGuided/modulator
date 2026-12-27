@@ -36,7 +36,7 @@ const MARKETPLACE = 'pathguided';
 /**
  * One entry for each host. `entry` is the program whose imports the plugin needs, `files` gives the JSON
  * files of the host, and `skill` is the host for `renderSpecSkill`. Skill names have no prefix where the host
- * puts the name of the plugin before them.
+ * puts the name of the plugin before them. `note` is what the README says about the limits of the host.
  */
 const TARGETS = {
   'claude-code': {
@@ -69,6 +69,7 @@ const TARGETS = {
       hostName: 'Codex', skillName: (name) => name, command: (name) => `$modulator:${name}`,
       tools: { read: 'cat', edit: 'apply_patch', write: 'apply_patch', bash: 'shell', grep: 'rg', find: 'rg --files' },
     },
+    note: 'Codex asks you to review the hooks at the next start, and again after each update. Until you trust them, `$modulator:build` runs without checks. An update also stops the checks of open sessions, so start a new session after it.',
     // Codex has its own setting for a skill that only the user starts.
     skillFiles: { 'agents/openai.yaml': 'policy:\n  allow_implicit_invocation: false\n' },
   },
@@ -83,6 +84,7 @@ const TARGETS = {
       hostName: 'Cursor', command: (name) => `/modulator-${name}`,
       tools: { read: 'Read', edit: 'Write', write: 'Write', bash: 'Shell', grep: 'Grep' },
     },
+    note: 'The Cursor CLI ignores the finish hook of a plugin, so nothing holds the finish there.',
   },
   agy: {
     entry: 'src/adapters/agy/hook.mjs',
@@ -95,6 +97,7 @@ const TARGETS = {
       hostName: 'Antigravity CLI', command: (name) => `/modulator-${name}`,
       tools: { read: 'read_file', edit: 'edit_file', write: 'write_file', bash: 'run_command', grep: 'grep_search', find: 'find_by_name', oldText: 'Target' },
     },
+    note: 'Start `agy` with `AGY_MODULATOR_ROLE=build agy` to turn the checks on. `/modulator-build` does not do that by itself.',
   },
 };
 
@@ -127,7 +130,7 @@ const findData = () => [
   ...Object.values(SCHEMA_PATHS),
 ].map((path) => relative(ROOT, path));
 
-const readme = ({ skill: { hostName, command } }) => `# Modulator for ${hostName}
+const readme = ({ skill: { hostName, command }, note }) => `# Modulator for ${hostName}
 
 Modulator helps ${hostName} implement a spec. During a build, it reminds the agent of open checks and holds the finish until the checks of your project pass.
 
@@ -138,7 +141,7 @@ It needs Node.js ${pkg.engines.node.replace('>=', '')} or later on your \`PATH\`
 | \`${command('spec')} <goal>\` | Write a spec |
 | \`${command('build')} <spec.md>\` | Build it |
 | \`${command('review')} <spec.md>\` | Review the result |
-
+${note ? `\n${note}\n` : ''}
 The plugin starts a local Node.js program when a session starts, before and after tool calls, and when the agent finishes. The program reads the project and runs with your permissions. It can refuse a tool call or hold a finish. It keeps its records in \`~/.local/state/modulator\`, which stays after you remove the plugin. It sends nothing over the network, unless you configure a review by another model.
 
 Set \`MODULATOR_MODE=off\` to turn it off. The [guide](${MANIFEST.repository}/tree/main/docs/adapters) describes the other settings and the limits.

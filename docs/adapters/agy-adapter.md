@@ -22,6 +22,17 @@ To use it in one project only, write the plugin to `.agents/plugins/modulator` i
 
 `agy`'s own permission prompts stay as they are. Modulator can deny a call, but never approves one.
 
+### As a plugin with skills
+
+The plugin above runs the hooks from your Modulator folder. To get one that contains all its files, build it from a checkout into a new folder:
+
+```sh
+node scripts/build-plugin.mjs ~/modulator-plugins
+agy plugin install ~/modulator-plugins/agy
+```
+
+It replaces the plugin above and adds the skills `/modulator-spec`, `/modulator-build` and `/modulator-review`. The skills do not turn the finish checks on, so still start with `AGY_MODULATOR_ROLE=build agy`.
+
 ## Capabilities
 
 | Flag | Value | Mechanism |
@@ -85,5 +96,6 @@ Nothing is written inside the checkout. `agy-sessions/` in the state folder hold
 - `agy plugin` lists, disables and enables the plugin in the folder that `init` uses.
 - One live `agy -p` build on macOS with a Gemini model and the plugin in the project: a finish was held, the type check then failed, and the build ended after it passed.
 - In the terminal UI of 1.6.4, with a test hook: the variables reach the hooks, and the model gets the text from `SessionStart` and `PreInvocation`.
+- `agy plugin` validates, installs, updates, lists and removes the built plugin.
 
-Not verified: a session with the plugin in the home folder, a complete build in the terminal UI, live subagents, `agy --hub`, the Antigravity app and IDE, and Windows.
+Not verified: a session with the built plugin or its skills, a session with the plugin in the home folder, a complete build in the terminal UI, live subagents, `agy --hub`, the Antigravity app and IDE, and Windows.
