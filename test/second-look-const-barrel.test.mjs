@@ -93,3 +93,89 @@ export function checkoutRoute(req) {
     }
   });
 });
+
+// Writes `files` and returns the cone for a change that adds each listed file from line `first` on.
+function coneFor(files, changed) {
+  const dir = mkdtempSync(join(tmpdir(), 'modulator-second-look-deps-'));
+  try {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(dir, path, '..'), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    const diff = Object.entries(changed).map(([path, first]) => {
+      const added = files[path].trimEnd().split('\n').slice(first - 1);
+      return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -${first},0 +${first},${added.length} @@\n${added.map((line) => `+${line}`).join('\n')}\n`;
+    }).join('');
+    return extractInterfaceCone(dir, diff);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('second-look Python and Go dependency cone', () => {
+  it('shows the Python definitions that added lines use', () => {
+    const cone = coneFor({
+      'pkg/__init__.py': 'from .impl import Widget\n',
+      'pkg/impl.py': 'class Widget:\n    __slots__ = ()\n    size: int = 0\n',
+      'pkg/limits.py': 'MAX_ROWS = 500\nOUTSIDE = 1\nQUOTED = 2\nSHADOWED = 3\n\ndef clamp(value,\n          low=0):\n    return value\n',
+      'pkg/helper.py': 'def helper():\n    return 1\n',
+      'pkg/job.py': [
+        'from pkg import Widget as W',
+        'from . import limits as lim',
+        'from .helper import helper',
+        'from .limits import OUTSIDE, QUOTED, SHADOWED',
+        'before = OUTSIDE',
+        'def run(SHADOWED):',
+        '    """QUOTED"""  # QUOTED',
+        '    return W(), lim.MAX_ROWS, lim.clamp(1), lim.clamp(2), helper(), SHADOWED',
+        '',
+      ].join('\n'),
+    }, { 'pkg/job.py': 6, 'pkg/helper.py': 1 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: pkg/impl.py',
+      '  L1: class Widget:',
+      '  L3: size: int = 0',
+      '// Untouched imported dependency: pkg/limits.py',
+      '  L6: def clamp(value,',
+      '  L7: low=0):',
+      '  L1: MAX_ROWS = 500',
+    ].join('\n'));
+  });
+
+  it('shows the Go definitions that added lines use', () => {
+    const cone = coneFor({
+      'go.mod': 'module example.com/app\n',
+      'internal/conf/kinds.go': 'package settings\n\ntype Kind int\n\nconst (\n\tKindA Kind = iota\n\tKindB\n)\n\nvar (\n\tOutside = 1\n\tDefault = KindA\n)\n',
+      'internal/conf/open.go': 'package settings\n\n// Open reads.\nfunc Open(path string,\n\tkind Kind) error {\n\treturn nil\n}\n',
+      'internal/store/row.go': 'package store\n\ntype Row struct {\n\tID     int\n\tsecret string\n\tName   string\n}\n',
+      'internal/store/save.go': 'package store\n\nfunc Save() {}\n',
+      'cmd/main.go': [
+        'package main',
+        'import (',
+        '\t"example.com/app/internal/conf"',
+        '\tdb "example.com/app/internal/store"',
+        ')',
+        'var before = settings.Outside',
+        'func run(r db.Row) {',
+        '\tdb.Save()',
+        '\t_ = settings.Open("settings.Outside", settings.KindB) // settings.Outside',
+        '\t_ = settings.Default',
+        '}',
+        'func local(settings fake) { _ = settings.Outside }',
+        '',
+      ].join('\n'),
+    }, { 'cmd/main.go': 7, 'internal/store/save.go': 1 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: internal/conf/kinds.go',
+      '  L7: KindB',
+      '  L12: Default = KindA',
+      '// Untouched imported dependency: internal/conf/open.go',
+      '  L4: func Open(path string,',
+      '  L5: kind Kind) error {',
+      '// Untouched imported dependency: internal/store/row.go',
+      '  L3: type Row struct {',
+      '  L4: ID     int',
+      '  L6: Name   string',
+    ].join('\n'));
+  });
+});
