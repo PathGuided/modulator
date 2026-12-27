@@ -9,6 +9,7 @@ import { createCordisMock, createOpenCode2Host } from '../scripts/stand-in-hosts
 import { attachDshModulator, DSH_COMPATIBLE_DISABLED_RULES } from '../src/adapters/dsh/index.mjs';
 import { createPiAdapter, createPiHookController } from '../src/adapters/pi/index.mjs';
 import { stackFileFacts } from '../src/adapters/stack-signals.mjs';
+import { computePackDigest } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { discoverPacks } from '../src/packs/index.mjs';
@@ -217,9 +218,9 @@ test('a verified generated Go edit has its own reminder after a read and falls b
   const pi = createPiHookController({ cwd: root, role: 'build', adapter, engine: createEngine(options) });
   await pi.onSessionStart({ session_id: 'generated' });
   let id = 0;
-  async function observe(toolName, isError = false) {
+  async function observe(toolName, isError = false, edit = input) {
     await pi.onTurnStart();
-    const event = { toolName, toolCallId: 'go-' + ++id, input: toolName === 'read' ? { path } : input };
+    const event = { toolName, toolCallId: 'go-' + ++id, input: toolName === 'read' ? { path } : edit };
     await pi.onToolCall(event);
     const result = await pi.onToolResult({ ...event, isError, content: [{ type: 'text', text: 'ok' }] });
     return result?.content.at(-1).text;
@@ -230,6 +231,15 @@ test('a verified generated Go edit has its own reminder after a read and falls b
   assert.deepEqual(facts(path, 'edit', input).stack_signals, ['go-generated-edit']);
   assert.match(await observe('edit'), /changed symbol/);
   assert.equal(await observe('edit'), undefined);
+
+  for (const suffix of ['a', 'b', 'c']) {
+    const other = write(`generated-${suffix}.js`, '// @generated DO NOT EDIT\nexport const value = 2;');
+    assert.match(await observe('edit', false, { path: other, oldText: '1;', newText: '2;' }), /generated-file banner/);
+  }
+  write('package.json', { scripts: { codegen: 'node generate.mjs' } });
+  write('generate.mjs', "writeFileSync('api/item.go', source);");
+  assert.match(await observe('edit'), /Generator command: npm run codegen/);
+
   const disabled = createEngine({ ...options, disabledRules: ['go-generated-edit'] });
   assert.deepEqual(stackFileFacts(disabled, root, 'build', 'edit', path, input).stack_signals, ['go-generate']);
   for (const edit of [
@@ -237,6 +247,41 @@ test('a verified generated Go edit has its own reminder after a read and falls b
     { oldText: 'by tool', newText: 'by generate' }, { oldText, newText: 'absent' },
   ]) assert.deepEqual(facts(path, 'edit', edit).stack_signals, ['go-generate']);
   assert.deepEqual(facts(write(path, 'package api\n' + newText), 'edit', input), {});
+});
+
+test('Pi keeps provenance advice when a team overrides the generated Go edit reminder', async t => {
+  const { root, outer, write, registry } = project(t);
+  write('go.mod', 'module example.org/api\n');
+  const oldText = 'type Item struct { Key int }';
+  const newText = 'type Item struct { Key string }';
+  const path = write('api/item.go', generated + oldText);
+  const found = discoverPacks({ registry, repoPath: root, detectStacks: true, includeUniversal: false });
+  assert.ok(found.ok, found.errors.join('\n'));
+  const stack = found.packs.find(({ pack }) => pack.pack_id === 'pathguided-stack-go').pack;
+  const rule = stack.rules.find(({ id }) => id === 'go-generated-edit');
+  const team = {
+    schema_version: stack.schema_version,
+    pack_id: 'example-team',
+    owner: 'example',
+    layer: 'team',
+    version: '1.0.0',
+    rules: [{ ...rule, pack: 'team', do: { tell: 'Record the schema version in the change log.' } }],
+  };
+  const digest = computePackDigest(team);
+  const adapter = createPiAdapter({ cwd: root, scratchDir: join(outer, 'scratch') });
+  const engine = createEngine({
+    registry, capabilities: adapter.getCapabilities(), packs: [stack, { ...team, digest }], approvedTeamDigests: [digest],
+  });
+  const pi = createPiHookController({ cwd: root, role: 'build', adapter, engine });
+  await pi.onSessionStart({ session_id: 'team-generated' });
+  await pi.onTurnStart();
+  const event = { toolName: 'edit', toolCallId: 'team-edit', input: { path, oldText, newText } };
+  await pi.onToolCall(event);
+  write(path, generated + newText);
+  const result = await pi.onToolResult({ ...event, isError: false, content: [{ type: 'text', text: 'ok' }] });
+  const text = result.content.map(block => block.text).join('\n');
+  assert.match(text, /Record the schema version/);
+  assert.match(text, /generated-file banner/);
 });
 
 test('Prisma output needs the same package, generated header and literal output of a client generator', t => {

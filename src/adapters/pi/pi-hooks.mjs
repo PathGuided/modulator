@@ -60,7 +60,7 @@ import {
   recordDeliveredRead,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
-import { resolveCodegenProvenance } from './codegen-provenance.mjs';
+import { GENERATED_EDIT_RULE_PACKS, resolveCodegenProvenance } from './codegen-provenance.mjs';
 import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
@@ -582,6 +582,7 @@ export function createPiHookController({
 
   const fisheyeOutlinesSeen = new Set(); // Once per file revision.
   const guardKeysSeen = new Map(); // What each built-in guard already reported.
+  const packCoveredBanners = new Set();
 
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
@@ -907,6 +908,7 @@ export function createPiHookController({
     storedReads.clear();
     fisheyeOutlinesSeen.clear();
     guardKeysSeen.clear();
+    packCoveredBanners.clear();
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
@@ -1541,7 +1543,7 @@ export function createPiHookController({
       },
     });
 
-    const { outcomes } = await evaluateAndDeliver(v2Event, deliveryCtx, false);
+    const { decision, outcomes } = await evaluateAndDeliver(v2Event, deliveryCtx, false);
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
     if (currentMode === 'silent') {
@@ -1682,7 +1684,22 @@ export function createPiHookController({
       (toolName === 'edit' || toolName === 'write') &&
       pathVal
     ) {
-      addGuardNote(allNotes, 'codegen-provenance', () => resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null));
+      addGuardNote(allNotes, 'codegen-provenance', () => {
+        const hit = resolveCodegenProvenance(sessionCwd, pathVal, tracked?.prevEditContent ?? null);
+        if (!hit?.bannerOnly) return hit;
+        if (packCoveredBanners.has(hit.key)) return null;
+
+        const saidByPack = decision.actions.some(action =>
+          action.action_type === 'tell' &&
+          action.pack_layer === 'stack' &&
+          GENERATED_EDIT_RULE_PACKS.get(action.rule_id) === action.pack_id &&
+          outcomes.some(outcome => outcome.record_id === action.record_id && outcome.status === 'delivered'));
+        if (!saidByPack) return hit;
+
+        // Remember the coverage across edits without spending a provenance note slot.
+        packCoveredBanners.add(hit.key);
+        return null;
+      });
     }
 
     if (

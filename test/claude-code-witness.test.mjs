@@ -340,7 +340,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('gives a probe no credentials and no way to start a model', async (t) => {
-    const body = "import { spawnSync } from 'node:child_process';\nconst pi = spawnSync('pi', ['-p'], { input: 'adversarial verification engineer' });\nconsole.log('KEYS', Object.keys(process.env).filter(name => /TOKEN|KEY/.test(name)).join(), 'PI', pi.status);\nprocess.exit(1);";
+    const body = "import { spawnSync } from 'node:child_process';\nconst pi = spawnSync('pi', ['-p'], { input: 'adversarial verification engineer' });\nconsole.log('KEYS', Object.keys(process.env).filter(name => /TOKEN|KEY(?!RING_BACKEND)/.test(name)).join(), 'PI', pi.status);\nprocess.exit(1);";
     const session = createSession(t, [{ probes: [probe('env', 'Prints', body)] }], {
       CLAUDE_MODULATOR_WITNESS: 'sonnet', ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_OAUTH_TOKEN: 'x',
     });
