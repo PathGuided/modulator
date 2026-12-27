@@ -2,33 +2,33 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
-In `src/config/family-policy.mjs` (`DEFAULT_WORKLOAD_THINKING_POLICIES`, lines 58–101; `resolveWorkloadThinking`, lines 154–239) and `src/harness/session.mjs` (`runCalls`, lines 288–321; `send`, lines 444–456; main turn loop, lines 513–559), `modulator-harness build` resolves a **single static thinking level for the entire multi-turn build session**:
-1. **Static-Low Synthesis Under-Allocation on Zero-Spoiler Multi-File Tickets:** In our prior `phase-adaptive-reasoning-controller` study (`PR #508`), repository `README.md` files summarized domain rules, allowing static floor/low effort to reach near-ceiling (`8/8` on `HY4.1` and `DeepSeek`). When all formula spoilers are stripped from `README.md`, task prompts, and code comments—leaving **13-file zero-spoiler customer incident escalations** whose bugs span 3-hop module chains (`src/` entry $\to$ intermediate coordinator $\to$ leaf policy/ledger module)—uniform `low` effort (`shipped-static-build-effort`) on `tencent/hy4.1-flash` drops from `100%` to **`5/8` (`62.5%`, `$0.00162`/pass, `3,742` mean CoT tokens)**, failing `cdn-origin-shield-stale-if-error`, `ridehail-surge-pool-detour-matcher`, and `warehouse-hazmat-aisle-wave-picker`.
-2. **Static-High Discovery Over-Thinking (`hy-build-min-high`, line 84):** Conversely, clamping every turn of `tencent/hy4.1-flash` to `high` (`static-elevated-all-turns`, matching `hy-build-min-high` in `family-policy.mjs:84–91`) burns heavy CoT on Turn-1 directory listing and Turn-2 initial file triage—stalling **`5/8` (`62.5%`, `$0.00146`/pass, `3,440` mean CoT tokens)** by rescuing `cdn-origin-shield-stale-if-error` and `warehouse-hazmat-aisle-wave-picker` while regressing on `bgp-route-flap-damping-selector` and `insurance-deductible-oop-coordination`. On `deepseek/deepseek-v4.1-flash-1214`, static `medium` on all turns (`7/8`) inflates spend by **`+18.1%`** (`$0.00129` $\to$ `$0.00152`/pass) and latency by **`+19.6%`** (`24.13s` $\to$ `28.86s`) over static `low` (`7/8`) with zero accuracy gain.
+The build harness resolves a single effort setting for the session. In `src/config/family-policy.mjs`, the default build policies set a minimum of high for Hy, a minimum of low for DeepSeek and a maximum of low for Mistral. The study varies effort outside these bounds.
+1. **Static low.** The frozen plan names this arm `shipped-static-build-effort`. It applies low to every model. On Hy it passed 5 of 8 tasks, missing CDN, ridehail and warehouse.
+2. **Static elevated effort.** Hy at high also passed 5 of 8. It gained CDN and warehouse but lost BGP and insurance compared with low. DeepSeek at medium passed the same 7 tasks as low while spending 18.1% more and taking 19.6% longer on average.
 
 ## 2. Which concept might explain the failure?
 
 - **Abraham Wald (1945), ["Sequential Tests of Statistical Hypotheses"](https://doi.org/10.1214/aoms/1177731118), *Annals of Mathematical Statistics* 16(2):117–186** — Under a Sequential Probability Ratio Test (SPRT), an observer maintains a nominal low-cost operating hypothesis $H_0$ (routine 1-file localization) until cumulative diagnostic surprise exceeds an upper threshold (failing test run, edit/tool error, multi-file dirty change set, or $\ge 3$ distinct source files read without a green fix), rejecting $H_0$ in favor of $H_1$ (coupled cross-module interaction requiring deep reasoning).
 - **Karl Johan Åström & Björn Wittenmark (1995), *Adaptive Control* (2nd ed., Addison-Wesley, Ch. 9: Gain Scheduling)** — Operating-point gain scheduling switches controller effort deterministically across observable regime boundaries (recon floor $\to$ nominal low triage $\to$ surprise-triggered high synthesis $\to$ post-green verification cooldown floor) with zero plant-identification LLM calls.
-- *Analogy vs. evidence:* Wald SPRT and gain scheduling motivate gating elevated reasoning strictly on observable host surprise events; empirical evidence comes from 72 paired multi-turn sessions across 8 13-file zero-spoiler CommonJS repositories below.
+- *Analogy vs. evidence:* Wald SPRT and gain scheduling motivate gating elevated reasoning strictly on observable host surprise events; empirical evidence comes from 72 paired multi-turn sessions across eight CommonJS repositories with 13–15 files below.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
 - **What changes (`escalator.mjs` wrapping `send()` in `src/harness/session.mjs` lines 444–456):** Before each turn's OpenRouter request, only the per-turn `reasoning.effort` parameter changes:
-  - `shipped-static-build-effort` (`primary[0]`): static `low` on every turn across all 3 models.
-  - `static-elevated-all-turns` (active high-spend control): static elevated effort on every turn (`high` on `tencent/hy4.1-flash`; `medium` on `deepseek/deepseek-v4.1-flash-1214` and `mistralai/mistral-5-nano`, respecting `#499` against `high` on Mistral).
+  - `shipped-static-build-effort` (`primary[0]`) uses static `low` on every turn across all three models.
+  - `static-elevated-all-turns` uses `high` on Hy and `medium` on DeepSeek and Mistral. This arm matches the Hy minimum and exceeds the Mistral ceiling.
   - `wald-surprise-effort-escalator` (`primary[1]`): `$0-LLM` 3-gear controller (`createWaldSurpriseEscalator` in `escalator.mjs`):
     1. `RECON_FLOOR` (`none` on `HY4.1`/`DeepSeek`; `minimal` on `Mistral`): Turn 1 before any `src/` module has been read (`distinctSourceReads === 0 && !hasEdited`).
     2. `NOMINAL_TRIAGE_LOW` (`low` on all 3 models): initial `1–2` `src/` file reads with zero errors and `< 2` dirty files.
     3. `WALD_SURPRISE_ESCALATED` (`high` on `HY4.1`; `medium` on `DeepSeek` and `Mistral`): triggered immediately whenever `lastTurnHadError`, `lastTestExitCode !== 0`, `dirtyEditedFiles >= 2`, or `distinctSourceReads >= 3` without a verified green fix.
     4. `VERIFIED_COOLDOWN_FLOOR` (`none` / `minimal`): once `hasEdited && lastTestExitCode === 0 && !dirtySinceGreen && !lastTurnHadError`, decays back to floor effort for final confirmation/`finish`.
-- **What stays fixed:** Identical system prompt, identical zero-spoiler customer escalation prompts, identical 13-file CommonJS workspaces (`11` `src/` modules + `README.md` + `test/incident.test.js`), identical 6 tools (`list_files`, `read_file`, `grep_files`, `edit_file`, `run_tests`, `finish`), identical `maxTurns = 8`, `temperature = 0.2`, `maxTokens = 16384`, and identical hidden behavioral integration audits.
+- **Fixed conditions.** Each arm uses the same prompts, files, hidden audits and seven tools (`list_files`, `read_file`, `grep_files`, `git_diff`, `edit_file`, `run_tests`, `finish`). Each session allows eight turns with temperature 0.2 and a limit of 16,384 tokens per turn.
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
 - **Prediction:** `wald-surprise-effort-escalator` improves multi-hop repair accuracy over `shipped-static-build-effort` on models with a positive effort curve (`HY4.1 Flash`) while cutting reasoning tokens and USD/pass below both static `low` churn and `static-elevated-all-turns`.
 - **Nearby harm / reversal regime:**
-  1. **Silent Spec-Gap Bugs Passing Weak Local Tests:** When the local test suite (`run_tests`) already passes after a 1-file edit inside `< 3` source reads—for example `warehouse-hazmat-aisle-wave-picker`, where the local incident test did not exercise mid-wave rollback across two lines sharing a SKU—no diagnostic surprise fires before `VERIFIED_COOLDOWN_FLOOR`, so an unverified edge invariant is not re-audited at elevated effort.
+  1. **Weak local tests.** A quick local pass after a single edit can lower effort before the builder checks a hidden invariant. This is a possible failure mode. All three adaptive warehouse runs actually escalated.
   2. **Models Where `low` Already Saturates Interactive Multi-Turn Synthesis (`DeepSeek V4.1` & `Mistral 5 Nano`):** On endpoints whose `low` effort mode already solves 3-hop invariants once `run_tests` prints concrete assertion diffs (`7/8 = 87.5%`), escalating to `medium` adds `+$0.00020`/pass (`+15.5%`) on `DeepSeek V4.1` without unlocking additional passes.
 
 ---
@@ -41,15 +41,15 @@ In `src/config/family-policy.mjs` (`DEFAULT_WORKLOAD_THINKING_POLICIES`, lines 5
 2. **100% Repo-Agnostic Observable Trigger:**
    - Uses exclusively host tool-loop state: distinct non-test file reads, dirty edited file count since last green test run, latest test command exit code, and last-turn tool/patch error flag. Zero task keywords, file-extension assumptions, or extra LLM calls.
 3. **Multi-File / Multi-Turn Realism:**
-   - Evaluated in live `<= 8`-turn tool-calling sessions across **8 disjoint 13-file CommonJS repositories** (`11` `src/` modules + minimal architecture-free `README.md` `< 420` chars + `test/incident.test.js` = `72` multi-turn sessions total) modeled as zero-spoiler customer production tickets.
+   - The frozen plan and prompts describe 13 files. Counting `package.json`, `README.md`, the incident test and 10–12 source modules gives one repository with 13 files, six with 14 and one with 15. The same discrepancy applies across arms.
 4. **3-Mutant Grader Audit (`check.mjs`):**
-   - `check.mjs` deterministically verifies offline that all `8` baseline workspaces fail `test/incident.test.js` + `hiddenAuditTest`, all `8` clean multi-file `referencePatch` solutions pass `100%`, and **`24/24` distinct buggy multi-file `mutantPatches`** (`3` per task, including local-test-only band-aids) fail `0%`.
+   - `check.mjs` runs each incident test and hidden audit directly against the unpatched files. Both fail on all eight tasks. All eight reference patches pass, and the grader rejects all 24 mutants.
 
 ---
 
 ## Trial Results: `trials/blackbox-multifile-surprise-effort-escalation/`
 
-- **Design:** Prospective paired 3-arm multi-turn build study (`8` 13-file zero-spoiler repositories $\times$ `3` arms $\times$ `3` pinned OpenRouter endpoints = `72` multi-turn sessions; `planHash = 805b9a2222fe724daccb431487e8b3acce9e0bc3c45af9f9873c6a1871a8b4b0`).
+- **Design:** Prospective paired 3-arm multi-turn build study (`8` repositories with 13–15 files $\times$ `3` arms $\times$ `3` pinned OpenRouter endpoints = `72` multi-turn sessions; `planHash = 805b9a2222fe724daccb431487e8b3acce9e0bc3c45af9f9873c6a1871a8b4b0`).
 - **Total Spend:** **`$0.07655`** across all 72 multi-turn sessions (`budgetUsd = $0.30`, `0` cutoffs).
 
 ### Paired Per-Model Multi-Turn Effort-Scheduling Scorecard
@@ -71,15 +71,15 @@ In `src/config/family-policy.mjs` (`DEFAULT_WORKLOAD_THINKING_POLICIES`, lines 5
 
 ### Key Scientific & Runtime Insights
 
-1. **On `tencent/hy4.1-flash`, `wald-surprise-effort-escalator` Beat BOTH Static `low` (`5/8`) AND Static `high` (`5/8`) at `-29.0%` Lower Cost/Pass (`6/8`, `$0.00115`/pass):**
-   - Zero-spoiler 13-file tickets broke the `AZ-1` ceiling on `HY4.1 Flash` (`5/8 = 62.5%` on static `low`). Crucially, Modulator's current static `high` policy (`static-elevated-all-turns`, `5/8`) gained `+2` (`cdn-origin-shield-stale-if-error`, `warehouse-hazmat-aisle-wave-picker`) but lost `-2` (`bgp-route-flap-damping-selector`, `insurance-deductible-oop-coordination`) by burning early turns in deep speculative CoT before reading downstream sibling modules.
-   - Gating `high` strictly on diagnostic surprise (`4.9 / 8.0` escalated turns) lifted `HY4.1 Flash` to **`6/8` (`75.0%`)**—rescuing both `cdn-origin-shield-stale-if-error` and `ridehail-surge-pool-detour-matcher` (which *neither* static `low` nor static `high` solved!) while avoiding static `high`'s regression on `bgp-route-flap-damping-selector`, cutting CoT tokens by **`-25.3%`** vs static `low` (`-18.8%` vs static `high`), latency by **`-12.0%`**, and cost/pass by **`-29.0%`** (`$0.00162` $\to$ `$0.00115`; **`-21.2%`** cheaper than static `high` `$0.00146`). Under pre-registered `plan.criteria` (`minNetGains: 2`), `+2 / -1` (`+1` net gain on `N = 8`) is recorded honestly as **`hold`**, warranting larger `N >= 16` replication on `Hy` specifically.
-2. **Direct Multi-Turn Validation of `deepseek-build-min-low` (`#488`) and `mistral-build-max-low` (`#499`):**
-   - Unlike 1-shot tool-less review/synthesis where `effort=none` collapses, inside an interactive multi-turn `run_tests` loop `DeepSeek V4.1` and `Mistral 5 Nano` at static `low` already solved **`7/8` (`87.5%`)** zero-spoiler 13-file tickets, matching `static-elevated-all-turns` (`7/8`) and `wald-surprise-effort-escalator` (`7/8`). Every model's sole remaining failure on `DeepSeek` and `Mistral` (`warehouse-hazmat-aisle-wave-picker`) stemmed from an unexercised two-line shared-SKU rollback invariant rather than reasoning budget—precisely where **Study BD-1 (`second-look-interface-cone`)** operates.
+1. **Hy passed 6 of 8 with adaptive effort and 5 of 8 with each static setting.**
+   - Against static low, adaptive effort gained CDN and ridehail and lost insurance. Against static high, it gained ridehail and BGP and lost warehouse. Only the adaptive arm solved ridehail. Both adaptive and static high solved CDN.
+   - Adaptive effort cost $0.00115 per pass, compared with $0.00162 at low and $0.00146 at high. The net gain of one against low falls short of the two required to advance.
+2. **DeepSeek and Mistral passed the same 7 of 8 tasks in all three arms.**
+   - Both missed the warehouse audit in every arm. The audit checks that an order fails when SOLV stock has expired and that a later ACID order still succeeds. Each adaptive run recorded 11 source reads and three edits. Hy escalated for five turns, DeepSeek for three and Mistral for two. The recorded failure category does not identify which assertion failed.
 
 ## Limitations & Next Steps
 
-- **Sample Size Power on `Hy` (`N = 8`):** Because `HY4.1 Flash` achieved `+2 / -1` (`6/8` vs `5/8` on both static `low` and static `high`) at `-21%` to `-29%` lower cost/pass, run a dedicated `Hy`-only `N = 16` replication on `20+`-file repositories before replacing static `hy-build-min-high` (`src/config/family-policy.mjs:84`) with `createWaldSurpriseEscalator`, while keeping `DeepSeek` and `Mistral` on their shipped static `low` build policies.
+- All three decisions are `hold`. Replicate the Hy comparison against static high on at least 16 fresh tasks before changing its build policy.
 
 ## Offline Reproduction & Verification
 

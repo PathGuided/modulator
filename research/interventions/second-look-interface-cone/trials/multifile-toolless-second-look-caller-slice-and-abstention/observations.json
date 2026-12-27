@@ -20,8 +20,7 @@
       "outputTokens": 3920,
       "reasoningTokens": 3433,
       "elapsedMs": 34631,
-      "usd": 0.00097,
-      "call": "gen-1798346661-tTgx1CmucVUnQAEEBUH8"
+      "usd": 0.00097
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -41,8 +40,7 @@
       "outputTokens": 3695,
       "reasoningTokens": 2953,
       "elapsedMs": 33085,
-      "usd": 0.000923,
-      "call": "gen-1798346661-gdDPuJxp5ObD4QVQDsaM"
+      "usd": 0.000923
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -62,8 +60,7 @@
       "outputTokens": 2155,
       "reasoningTokens": 1593,
       "elapsedMs": 26664,
-      "usd": 0.000641,
-      "call": "gen-1798346661-OxsKICLwhvx1BrvGERN8"
+      "usd": 0.000641
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -83,8 +80,7 @@
       "outputTokens": 2983,
       "reasoningTokens": 2405,
       "elapsedMs": 29996,
-      "usd": 0.00085,
-      "call": "gen-1798346688-sNWmkgPs2u5n7X1wTUNJ"
+      "usd": 0.00085
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -104,8 +100,7 @@
       "outputTokens": 5644,
       "reasoningTokens": 5170,
       "elapsedMs": 46328,
-      "usd": 0.001332,
-      "call": "gen-1798346694-AFLM4p1t4TcSy7JzUAIZ"
+      "usd": 0.001332
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -125,8 +120,7 @@
       "outputTokens": 1098,
       "reasoningTokens": 323,
       "elapsedMs": 14941,
-      "usd": 0.000447,
-      "call": "gen-1798346696-a2zDM2n0OIHcAhPM0Oeg"
+      "usd": 0.000447
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -146,8 +140,7 @@
       "outputTokens": 2448,
       "reasoningTokens": 1817,
       "elapsedMs": 22936,
-      "usd": 0.000707,
-      "call": "gen-1798346711-rN1WmRXVnSmQszR6m4A9"
+      "usd": 0.000707
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -167,8 +160,7 @@
       "outputTokens": 1916,
       "reasoningTokens": 1379,
       "elapsedMs": 21987,
-      "usd": 0.000549,
-      "call": "gen-1798346718-yHTmkHzU3S1xQIQxGp70"
+      "usd": 0.000549
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -188,8 +180,7 @@
       "outputTokens": 697,
       "reasoningTokens": 196,
       "elapsedMs": 11529,
-      "usd": 0.000326,
-      "call": "gen-1798346734-y4W4ubDHYGlSE5vqLxlR"
+      "usd": 0.000326
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -209,8 +200,7 @@
       "outputTokens": 2391,
       "reasoningTokens": 1601,
       "elapsedMs": 28505,
-      "usd": 0.00069,
-      "call": "gen-1798346740-cNZ7SCPeyf4YCBAMaAI6"
+      "usd": 0.00069
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -230,8 +220,7 @@
       "outputTokens": 1961,
       "reasoningTokens": 1337,
       "elapsedMs": 21465,
-      "usd": 0.000606,
-      "call": "gen-1798346741-A9E4ftUUPPkPTrVg9jK1"
+      "usd": 0.000606
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -251,8 +240,7 @@
       "outputTokens": 5325,
       "reasoningTokens": 3998,
       "elapsedMs": 52725,
-      "usd": 0.001294,
-      "call": "gen-1798346745-pSY2qk8P7cy96YlKvLxk"
+      "usd": 0.001294
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -272,8 +260,7 @@
       "outputTokens": 1378,
       "reasoningTokens": 853,
       "elapsedMs": 22524,
-      "usd": 0.000472,
-      "call": "gen-1798346762-d7hhdd11Tos0SIyDldoK"
+      "usd": 0.000472
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -293,8 +280,7 @@
       "outputTokens": 10300,
       "reasoningTokens": 9634,
       "elapsedMs": 74841,
-      "usd": 0.002389,
-      "call": "gen-1798346768-8ya6SJycAJq21LBIgLTR"
+      "usd": 0.002389
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -314,8 +300,7 @@
       "outputTokens": 815,
       "reasoningTokens": 807,
       "elapsedMs": 6445,
-      "usd": 0.000248,
-      "call": "gen-1798346785-CNkjxImaMoavOlyHCkl9"
+      "usd": 0.000248
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -335,8 +320,7 @@
       "outputTokens": 778,
       "reasoningTokens": 333,
       "elapsedMs": 21517,
-      "usd": 0.000275,
-      "call": "gen-1798346791-hny294dYTRIOY80GNVvz"
+      "usd": 0.000275
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -356,8 +340,7 @@
       "outputTokens": 2108,
       "reasoningTokens": 1305,
       "elapsedMs": 21635,
-      "usd": 0.000583,
-      "call": "gen-1798346798-S94RSiYd7g5NxUXTx7sY"
+      "usd": 0.000583
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -377,8 +360,7 @@
       "outputTokens": 2002,
       "reasoningTokens": 1420,
       "elapsedMs": 41281,
-      "usd": 0.000588,
-      "call": "gen-1798346813-8swqHLA2EnVCM55d5QmP"
+      "usd": 0.000588
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -398,8 +380,7 @@
       "outputTokens": 666,
       "reasoningTokens": 658,
       "elapsedMs": 6082,
-      "usd": 0.000225,
-      "call": "gen-1798346820-oW59QTyaQZP3Agiafju2"
+      "usd": 0.000225
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -419,8 +400,7 @@
       "outputTokens": 2304,
       "reasoningTokens": 1820,
       "elapsedMs": 28420,
-      "usd": 0.00062,
-      "call": "gen-1798346826-17rVVfb9Mf9CME6ZzPDx"
+      "usd": 0.00062
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -440,8 +420,7 @@
       "outputTokens": 4127,
       "reasoningTokens": 3322,
       "elapsedMs": 33787,
-      "usd": 0.001006,
-      "call": "gen-1798346843-O43xi7HbdH54Bwmk9pvb"
+      "usd": 0.001006
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -461,8 +440,7 @@
       "outputTokens": 5688,
       "reasoningTokens": 5680,
       "elapsedMs": 38669,
-      "usd": 0.001308,
-      "call": "gen-1798346854-TapnxPWNSzraMqrTgPTN"
+      "usd": 0.001308
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -482,8 +460,7 @@
       "outputTokens": 1575,
       "reasoningTokens": 988,
       "elapsedMs": 21722,
-      "usd": 0.000512,
-      "call": "gen-1798346854-Wu9sJUO0BzJxQ6FTw8wJ"
+      "usd": 0.000512
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -503,8 +480,7 @@
       "outputTokens": 10154,
       "reasoningTokens": 9562,
       "elapsedMs": 90861,
-      "usd": 0.002337,
-      "call": "gen-1798346876-QD0NXH5vsqMTR35MwQuX"
+      "usd": 0.002337
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -524,8 +500,7 @@
       "outputTokens": 830,
       "reasoningTokens": 181,
       "elapsedMs": 12448,
-      "usd": 0.00031,
-      "call": "gen-1798346877-XlmUKuKnyqVGcSEsXS71"
+      "usd": 0.00031
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -545,8 +520,7 @@
       "outputTokens": 2326,
       "reasoningTokens": 1651,
       "elapsedMs": 24331,
-      "usd": 0.00061,
-      "call": "gen-1798346889-48sXr4jVA97ltMFtEqDS"
+      "usd": 0.00061
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -566,8 +540,7 @@
       "outputTokens": 1497,
       "reasoningTokens": 1028,
       "elapsedMs": 23116,
-      "usd": 0.000453,
-      "call": "gen-1798346892-SqBi0QdOzELGWjYjeSYy"
+      "usd": 0.000453
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -587,8 +560,7 @@
       "outputTokens": 3108,
       "reasoningTokens": 2303,
       "elapsedMs": 27763,
-      "usd": 0.000806,
-      "call": "gen-1798346914-Pz1k9ERclYKbwrFMKB59"
+      "usd": 0.000806
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -608,8 +580,7 @@
       "outputTokens": 1034,
       "reasoningTokens": 1026,
       "elapsedMs": 10857,
-      "usd": 0.000278,
-      "call": "gen-1798346916-kaUct16VLjfgh2kbkwNi"
+      "usd": 0.000278
     },
     {
       "model": "tencent/hy4.1-flash",
@@ -629,8 +600,7 @@
       "outputTokens": 5699,
       "reasoningTokens": 4728,
       "elapsedMs": 47794,
-      "usd": 0.00137,
-      "call": "gen-1798346927-QmU7dDWEvTzVHNS7p9fN"
+      "usd": 0.00137
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -650,8 +620,7 @@
       "outputTokens": 4246,
       "reasoningTokens": 3531,
       "elapsedMs": 18013,
-      "usd": 0.000796,
-      "call": "gen-1798346942-iava1I379RtsrV5kkW7D"
+      "usd": 0.000796
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -671,8 +640,7 @@
       "outputTokens": 593,
       "reasoningTokens": 338,
       "elapsedMs": 1820,
-      "usd": 0.000129,
-      "call": "gen-1798346960-oIxpZDMRu8tH7xCkHLhm"
+      "usd": 0.000129
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -692,8 +660,7 @@
       "outputTokens": 171,
       "reasoningTokens": 164,
       "elapsedMs": 849,
-      "usd": 0.000072,
-      "call": "gen-1798346961-B6CmIqCHGrKAWHQ1xEvb"
+      "usd": 0.000072
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -713,8 +680,7 @@
       "outputTokens": 1431,
       "reasoningTokens": 834,
       "elapsedMs": 7622,
-      "usd": 0.000451,
-      "call": "gen-1798346962-19ZqIkOcRdweHQcfA4tC"
+      "usd": 0.000451
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -734,8 +700,7 @@
       "outputTokens": 1278,
       "reasoningTokens": 606,
       "elapsedMs": 7823,
-      "usd": 0.000395,
-      "call": "gen-1798346967-ILkWRQfj3HRFdaKBsnh4"
+      "usd": 0.000395
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -755,8 +720,7 @@
       "outputTokens": 1141,
       "reasoningTokens": 405,
       "elapsedMs": 6803,
-      "usd": 0.000479,
-      "call": "gen-1798346970-qtYa3p9soxeKEX7xdYpm"
+      "usd": 0.000479
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -776,8 +740,7 @@
       "outputTokens": 2910,
       "reasoningTokens": 2130,
       "elapsedMs": 13097,
-      "usd": 0.000644,
-      "call": "gen-1798346974-21gUznGlfCY1C3OZOqoE"
+      "usd": 0.000644
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -797,8 +760,7 @@
       "outputTokens": 878,
       "reasoningTokens": 187,
       "elapsedMs": 6600,
-      "usd": 0.000343,
-      "call": "gen-1798346974-iWG2ZtzMlBlvzrZPvP2v"
+      "usd": 0.000343
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -818,8 +780,7 @@
       "outputTokens": 201,
       "reasoningTokens": 194,
       "elapsedMs": 840,
-      "usd": 0.000082,
-      "call": "gen-1798346977-VIx207aEtDa06WCmTaB8"
+      "usd": 0.000082
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -839,8 +800,7 @@
       "outputTokens": 1445,
       "reasoningTokens": 524,
       "elapsedMs": 8364,
-      "usd": 0.000519,
-      "call": "gen-1798346978-fFXkIDbnb0wU2byKiBpf"
+      "usd": 0.000519
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -860,8 +820,7 @@
       "outputTokens": 1915,
       "reasoningTokens": 1161,
       "elapsedMs": 12393,
-      "usd": 0.000454,
-      "call": "gen-1798346981-yyg8XFEq0bs6f1rTsdCZ"
+      "usd": 0.000454
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -881,8 +840,7 @@
       "outputTokens": 3530,
       "reasoningTokens": 2759,
       "elapsedMs": 17322,
-      "usd": 0.000739,
-      "call": "gen-1798346986-OO4dPaI0nxO1419uR56e"
+      "usd": 0.000739
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -902,8 +860,7 @@
       "outputTokens": 4097,
       "reasoningTokens": 3327,
       "elapsedMs": 15254,
-      "usd": 0.000719,
-      "call": "gen-1798346987-JtpFzqiGOD7yVbvRfVZo"
+      "usd": 0.000719
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -923,8 +880,7 @@
       "outputTokens": 4770,
       "reasoningTokens": 3917,
       "elapsedMs": 19688,
-      "usd": 0.000819,
-      "call": "gen-1798346993-mAf0bGfW4rhRNvngERa7"
+      "usd": 0.000819
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -944,8 +900,7 @@
       "outputTokens": 3294,
       "reasoningTokens": 2451,
       "elapsedMs": 13719,
-      "usd": 0.00064,
-      "call": "gen-1798347003-1BEVdmhHDJpHg2wH7KwM"
+      "usd": 0.00064
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -965,8 +920,7 @@
       "outputTokens": 743,
       "reasoningTokens": 736,
       "elapsedMs": 3172,
-      "usd": 0.000128,
-      "call": "gen-1798347003-R56omwT9JZBLgL9jYD6e"
+      "usd": 0.000128
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -986,8 +940,7 @@
       "outputTokens": 835,
       "reasoningTokens": 335,
       "elapsedMs": 6767,
-      "usd": 0.000291,
-      "call": "gen-1798347006-Ek1hIo3LM31B9kNbOkqy"
+      "usd": 0.000291
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1007,8 +960,7 @@
       "outputTokens": 4209,
       "reasoningTokens": 4202,
       "elapsedMs": 13375,
-      "usd": 0.000535,
-      "call": "gen-1798347013-DNOoDHg3PLfdzgckYGmf"
+      "usd": 0.000535
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1028,8 +980,7 @@
       "outputTokens": 4207,
       "reasoningTokens": 3146,
       "elapsedMs": 18263,
-      "usd": 0.000816,
-      "call": "gen-1798347013-xeLXYTtnVPNC8fD2Fm50"
+      "usd": 0.000816
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1049,8 +1000,7 @@
       "outputTokens": 968,
       "reasoningTokens": 434,
       "elapsedMs": 7391,
-      "usd": 0.000315,
-      "call": "gen-1798347016-bFNW5Gp7Co3rTMcOIVln"
+      "usd": 0.000315
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1070,8 +1020,7 @@
       "outputTokens": 2331,
       "reasoningTokens": 1172,
       "elapsedMs": 11764,
-      "usd": 0.000573,
-      "call": "gen-1798347024-P3fLRZbRuaH5TkBGnnNz"
+      "usd": 0.000573
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1091,8 +1040,7 @@
       "outputTokens": 4611,
       "reasoningTokens": 3922,
       "elapsedMs": 17179,
-      "usd": 0.000758,
-      "call": "gen-1798347027-8QWh8K5kE1W0wGXUtiMX"
+      "usd": 0.000758
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1112,8 +1060,7 @@
       "outputTokens": 2801,
       "reasoningTokens": 2120,
       "elapsedMs": 11809,
-      "usd": 0.000558,
-      "call": "gen-1798347031-GlXzVpDQOtONcS598ISO"
+      "usd": 0.000558
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1133,8 +1080,7 @@
       "outputTokens": 1734,
       "reasoningTokens": 1124,
       "elapsedMs": 10674,
-      "usd": 0.000423,
-      "call": "gen-1798347036-HrpCYOsy4nTBXP6fOxYk"
+      "usd": 0.000423
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1154,8 +1100,7 @@
       "outputTokens": 3394,
       "reasoningTokens": 2276,
       "elapsedMs": 19475,
-      "usd": 0.000733,
-      "call": "gen-1798347043-niR7HoF6GeBY1o6hamrZ"
+      "usd": 0.000733
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1175,8 +1120,7 @@
       "outputTokens": 3916,
       "reasoningTokens": 3302,
       "elapsedMs": 17303,
-      "usd": 0.000717,
-      "call": "gen-1798347044-3amBLkm0Ujl9PGmYSnSO"
+      "usd": 0.000717
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1196,8 +1140,7 @@
       "outputTokens": 1123,
       "reasoningTokens": 1116,
       "elapsedMs": 4314,
-      "usd": 0.000178,
-      "call": "gen-1798347046-vHrNHhUzqIPMydWxMWH8"
+      "usd": 0.000178
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1217,8 +1160,7 @@
       "outputTokens": 2855,
       "reasoningTokens": 2062,
       "elapsedMs": 12678,
-      "usd": 0.000558,
-      "call": "gen-1798347051-BeFhW6PmNREojZ9mWLqw"
+      "usd": 0.000558
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1238,8 +1180,7 @@
       "outputTokens": 2390,
       "reasoningTokens": 1585,
       "elapsedMs": 10606,
-      "usd": 0.000535,
-      "call": "gen-1798347061-ogqwWJlykgKJZUhz1arE"
+      "usd": 0.000535
     },
     {
       "model": "deepseek/deepseek-v4.1-flash-1214",
@@ -1259,8 +1200,7 @@
       "outputTokens": 990,
       "reasoningTokens": 544,
       "elapsedMs": 6930,
-      "usd": 0.000284,
-      "call": "gen-1798347063-IGj3WmwmFaqxtNK0NIFF"
+      "usd": 0.000284
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1280,8 +1220,7 @@
       "outputTokens": 8252,
       "reasoningTokens": 7742,
       "elapsedMs": 48708,
-      "usd": 0.00149,
-      "call": "gen-1798347063-1VBu05Z4EggCgffMJMaF"
+      "usd": 0.00149
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1301,8 +1240,7 @@
       "outputTokens": 14292,
       "reasoningTokens": 13702,
       "elapsedMs": 100814,
-      "usd": 0.002255,
-      "call": "gen-1798347070-q5ElbqvBX39TvHBonwFl"
+      "usd": 0.002255
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1322,8 +1260,7 @@
       "outputTokens": 13830,
       "reasoningTokens": 13352,
       "elapsedMs": 80846,
-      "usd": 0.002439,
-      "call": "gen-1798347072-32qe2IAWEGYnB0Umgu4B"
+      "usd": 0.002439
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1343,8 +1280,7 @@
       "outputTokens": 6637,
       "reasoningTokens": 6135,
       "elapsedMs": 34730,
-      "usd": 0.001226,
-      "call": "gen-1798347112-cgeX6GeSyFu2rIXaeDST"
+      "usd": 0.001226
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1364,8 +1300,7 @@
       "outputTokens": 11276,
       "reasoningTokens": 10506,
       "elapsedMs": 60788,
-      "usd": 0.002004,
-      "call": "gen-1798347147-VO8b1dmhvOx25izYFDG1"
+      "usd": 0.002004
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1385,8 +1320,7 @@
       "outputTokens": 4872,
       "reasoningTokens": 4864,
       "elapsedMs": 32308,
-      "usd": 0.000727,
-      "call": "gen-1798347152-BqdwaMkixeuSK5RzcNUd"
+      "usd": 0.000727
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1406,8 +1340,7 @@
       "outputTokens": 6239,
       "reasoningTokens": 6231,
       "elapsedMs": 40948,
-      "usd": 0.000925,
-      "call": "gen-1798347170-jWsBPDIluCmVASD8Ms6P"
+      "usd": 0.000925
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1427,8 +1360,7 @@
       "outputTokens": 10268,
       "reasoningTokens": 9511,
       "elapsedMs": 52081,
-      "usd": 0.001907,
-      "call": "gen-1798347185-yXW7o84CMrhujFymJdMC"
+      "usd": 0.001907
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1448,8 +1380,7 @@
       "outputTokens": 8081,
       "reasoningTokens": 7368,
       "elapsedMs": 59161,
-      "usd": 0.001436,
-      "call": "gen-1798347207-AcD1r6ArKuGdyPH2emDQ"
+      "usd": 0.001436
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1469,8 +1400,7 @@
       "outputTokens": 9622,
       "reasoningTokens": 9614,
       "elapsedMs": 49052,
-      "usd": 0.001383,
-      "call": "gen-1798347211-NykjzwCOMJEGrdvKeN5M"
+      "usd": 0.001383
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1490,8 +1420,7 @@
       "outputTokens": 13640,
       "reasoningTokens": 12437,
       "elapsedMs": 84900,
-      "usd": 0.002372,
-      "call": "gen-1798347237-uOaKt7LiYNrUS6idoEeX"
+      "usd": 0.002372
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1511,8 +1440,7 @@
       "outputTokens": 8551,
       "reasoningTokens": 7791,
       "elapsedMs": 47044,
-      "usd": 0.001634,
-      "call": "gen-1798347260-1vwly5AjX3wt08hStC8n"
+      "usd": 0.001634
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1532,8 +1460,7 @@
       "outputTokens": 9792,
       "reasoningTokens": 9206,
       "elapsedMs": 54007,
-      "usd": 0.00163,
-      "call": "gen-1798347267-CVQ9ssLTTFDLsPLCLn42"
+      "usd": 0.00163
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1553,8 +1480,7 @@
       "outputTokens": 7413,
       "reasoningTokens": 6970,
       "elapsedMs": 45731,
-      "usd": 0.001378,
-      "call": "gen-1798347308-XfgPe4SaLrB7Vm1dDZNr"
+      "usd": 0.001378
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1574,8 +1500,7 @@
       "outputTokens": 6662,
       "reasoningTokens": 5697,
       "elapsedMs": 33640,
-      "usd": 0.001471,
-      "call": "gen-1798347321-BSRQ7oDj5KMQzKreTM5I"
+      "usd": 0.001471
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1595,8 +1520,7 @@
       "outputTokens": 11647,
       "reasoningTokens": 11261,
       "elapsedMs": 74115,
-      "usd": 0.001683,
-      "call": "gen-1798347322-mUq7W7K06THhc3hFpZtd"
+      "usd": 0.001683
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1616,8 +1540,7 @@
       "outputTokens": 10332,
       "reasoningTokens": 9526,
       "elapsedMs": 57708,
-      "usd": 0.001785,
-      "call": "gen-1798347353-rJsgVAe6nbijENa4Xqq8"
+      "usd": 0.001785
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1637,8 +1560,7 @@
       "outputTokens": 11262,
       "reasoningTokens": 10624,
       "elapsedMs": 62176,
-      "usd": 0.001976,
-      "call": "gen-1798347354-mH5VaaqWMnblt5Fn8APJ"
+      "usd": 0.001976
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1658,8 +1580,7 @@
       "outputTokens": 2416,
       "reasoningTokens": 1821,
       "elapsedMs": 15403,
-      "usd": 0.000575,
-      "call": "gen-1798347396-9qOjqOyBwx5UHlri9xZL"
+      "usd": 0.000575
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1679,8 +1600,7 @@
       "outputTokens": 4922,
       "reasoningTokens": 4487,
       "elapsedMs": 29042,
-      "usd": 0.001086,
-      "call": "gen-1798347411-3F1oTIlKKDh4oALe8f6S"
+      "usd": 0.001086
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1700,8 +1620,7 @@
       "outputTokens": 12260,
       "reasoningTokens": 11250,
       "elapsedMs": 49934,
-      "usd": 0.002115,
-      "call": "gen-1798347411-JvjkBfUKtVZdr8V0kL4y"
+      "usd": 0.002115
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1721,8 +1640,7 @@
       "outputTokens": 4644,
       "reasoningTokens": 4050,
       "elapsedMs": 22607,
-      "usd": 0.000985,
-      "call": "gen-1798347416-PppGlz5v4CUceIYcArcv"
+      "usd": 0.000985
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1742,8 +1660,7 @@
       "outputTokens": 9049,
       "reasoningTokens": 8558,
       "elapsedMs": 52760,
-      "usd": 0.001691,
-      "call": "gen-1798347439-8xSK5cREel5caNVKbEwi"
+      "usd": 0.001691
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1763,8 +1680,7 @@
       "outputTokens": 4158,
       "reasoningTokens": 3578,
       "elapsedMs": 21281,
-      "usd": 0.000991,
-      "call": "gen-1798347440-YO4pYpNg2UAmZ1OBEU6K"
+      "usd": 0.000991
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1784,8 +1700,7 @@
       "outputTokens": 7545,
       "reasoningTokens": 6961,
       "elapsedMs": 45160,
-      "usd": 0.001421,
-      "call": "gen-1798347461-Qkj0b7R8K2CtT8nVK2nG"
+      "usd": 0.001421
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1805,8 +1720,7 @@
       "outputTokens": 9097,
       "reasoningTokens": 8710,
       "elapsedMs": 61174,
-      "usd": 0.001625,
-      "call": "gen-1798347461-sQpDra3hkkph7xPjLnM3"
+      "usd": 0.001625
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1826,8 +1740,7 @@
       "outputTokens": 3353,
       "reasoningTokens": 2965,
       "elapsedMs": 19531,
-      "usd": 0.000731,
-      "call": "gen-1798347492-ErYXJXempUDADZe8d6iy"
+      "usd": 0.000731
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1847,8 +1760,7 @@
       "outputTokens": 7220,
       "reasoningTokens": 6636,
       "elapsedMs": 46092,
-      "usd": 0.001474,
-      "call": "gen-1798347506-5TrAjV9gHlSAzgSWMWE5"
+      "usd": 0.001474
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1868,8 +1780,7 @@
       "outputTokens": 8834,
       "reasoningTokens": 8234,
       "elapsedMs": 52381,
-      "usd": 0.001637,
-      "call": "gen-1798347511-UYfySAzVeGBVxH1hOrsU"
+      "usd": 0.001637
     },
     {
       "model": "mistralai/mistral-5-nano",
@@ -1889,8 +1800,7 @@
       "outputTokens": 8190,
       "reasoningTokens": 7748,
       "elapsedMs": 51146,
-      "usd": 0.001575,
-      "call": "gen-1798347523-siGyZ3DiwYskRQKgb7H8"
+      "usd": 0.001575
     }
   ]
 }

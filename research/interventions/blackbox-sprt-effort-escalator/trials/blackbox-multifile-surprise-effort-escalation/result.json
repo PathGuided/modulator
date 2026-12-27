@@ -69,20 +69,20 @@
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "shipped-static-low=5/8 ($0.00162/pass, 3742 CoT tok), static-elevated=5/8 ($0.00146/pass, 3440 CoT tok), wald-sprt-escalator=6/8 (+2/-1 vs static-low, $0.00115/pass, 2794 CoT tok [-18.8% vs static-elevated], 4.9/8.0 escalated turns).",
+      "finding": "static-low=5/8 ($0.00162/pass, 3742 CoT tok), static-elevated=5/8 ($0.00146/pass, 3440 CoT tok), wald-sprt-escalator=6/8 (+2/-1 vs static-low, $0.00115/pass, 2794 CoT tok [-18.8% vs static-elevated], 4.9/8.0 escalated turns).",
       "next": "Retain static family-policy build effort or test on larger >20-file holdout repositories before enabling dynamic SPRT escalation."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "shipped-static-low=7/8 ($0.00129/pass, 1464 CoT tok), static-elevated=7/8 ($0.00152/pass, 1909 CoT tok), wald-sprt-escalator=7/8 (+0/-0 vs static-low, $0.00149/pass, 1382 CoT tok [-27.6% vs static-elevated], 4.6/7.4 escalated turns).",
+      "finding": "static-low=7/8 ($0.00129/pass, 1464 CoT tok), static-elevated=7/8 ($0.00152/pass, 1909 CoT tok), wald-sprt-escalator=7/8 (+0/-0 vs static-low, $0.00149/pass, 1382 CoT tok [-27.6% vs static-elevated], 4.6/7.4 escalated turns).",
       "next": "Retain static family-policy build effort or test on larger >20-file holdout repositories before enabling dynamic SPRT escalation."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
-      "finding": "shipped-static-low=7/8 ($0.00123/pass, 2893 CoT tok), static-elevated=7/8 ($0.00104/pass, 2157 CoT tok), wald-sprt-escalator=7/8 (+0/-0 vs static-low, $0.00118/pass, 2519 CoT tok [16.8% vs static-elevated], 2.4/6.4 escalated turns).",
+      "finding": "static-low=7/8 ($0.00123/pass, 2893 CoT tok), static-elevated=7/8 ($0.00104/pass, 2157 CoT tok), wald-sprt-escalator=7/8 (+0/-0 vs static-low, $0.00118/pass, 2519 CoT tok [16.8% vs static-elevated], 2.4/6.4 escalated turns).",
       "next": "Retain static family-policy build effort or test on larger >20-file holdout repositories before enabling dynamic SPRT escalation."
     }
   },
-  "finding": "Across 24 paired 13-file black-box multi-turn sessions per arm (72 total, $0.07655 spend), shipped-static-build-effort scored 19/24 (79.2%), static-elevated-all-turns scored 19/24 (79.2%), and $0-LLM wald-surprise-effort-escalator scored 20/24 (83.3%).",
-  "next": "Adopt per-family Wald diagnostic-surprise effort escalation in src/harness/session.mjs only on model families whose higher effort gear avoids reasoning-bloat degradation."
+  "finding": "Across 24 paired black-box sessions per arm on repositories with 13–15 files (72 total, $0.07655 spend), static low effort scored 19/24 (79.2%), static-elevated-all-turns scored 19/24 (79.2%), and $0-LLM wald-surprise-effort-escalator scored 20/24 (83.3%).",
+  "next": "Retain current build policies. Replicate the Hy comparison against static high effort on fresh tasks before changing defaults."
 }

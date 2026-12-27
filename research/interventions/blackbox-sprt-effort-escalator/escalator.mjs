@@ -15,11 +15,11 @@
  */
 
 export const MODEL_SPRT_GEARS = Object.freeze({
-  // Respects docs/current-pinned-providers.md (`none, low, high`) & family-policy.mjs (`hy-build-min-high`, #455):
+  // Experimental levels bypass production bounds. Hy builds normally require at least high.
   'tencent/hy4.1-flash': Object.freeze({ floor: 'none', nominal: 'low', escalated: 'high' }),
-  // Respects family-policy.mjs (`deepseek-build-min-low`, #488) with medium surprise escalation:
+  // DeepSeek builds normally require at least low.
   'deepseek/deepseek-v4.1-flash-1214': Object.freeze({ floor: 'none', nominal: 'low', escalated: 'medium' }),
-  // Respects family-policy.mjs (`mistral-build-max-low`, #499 — avoids `high` on Mistral!):
+  // Medium exceeds the Mistral build ceiling of low.
   'mistralai/mistral-5-nano': Object.freeze({ floor: 'minimal', nominal: 'low', escalated: 'medium' }),
 });
 

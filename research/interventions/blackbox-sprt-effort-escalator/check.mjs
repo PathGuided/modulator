@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { checkPlan, digest, summarize } from '../../trials/registry.mjs';
 import { createWaldSurpriseEscalator, MODEL_SPRT_GEARS } from './escalator.mjs';
-import { applyFilePatch, gradeBlackboxWorkspace } from './workspace.mjs';
+import { applyFilePatch, gradeBlackboxWorkspace, runWorkspaceTestSuite } from './workspace.mjs';
 import { TASKS, ARMS } from './tasks.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -37,16 +37,16 @@ for (const [model, gears] of Object.entries(MODEL_SPRT_GEARS)) {
   assert.deepEqual(wald.nextTurnDecision(), { gear: 'VERIFIED_COOLDOWN_FLOOR', effort: gears.floor, surprise: false });
 }
 
-// 2. Verify disjointness from ALL scratch calibration tasks, 13-file repository scale, zero README/code spoilers, and 3-Mutant Grader Audit (24/24!)
+// 2. Verify disjointness from ALL scratch calibration tasks, 13–15-file repository scale, zero README/code spoilers, and 3-Mutant Grader Audit (24/24!)
 const FORBIDDEN_CALIBRATION_RE =
   /\b(maritime|demurrage|laytime|podcast|scte35|elevator|counterweight|aquaculture|biofilter|washsale|buildcache|clob|iceberg)\b/i;
-assert.equal(TASKS.length, 8, 'Expected 8 13-file black-box customer incident tasks');
+assert.equal(TASKS.length, 8, 'Expected 8 13–15-file black-box customer incident tasks');
 
 let totalMutantsVerified = 0;
 
 for (const task of TASKS) {
   const paths = Object.keys(task.files);
-  assert.ok(paths.length >= 12 && paths.length <= 15, `${task.id}: expected 12-15 workspace files, got ${paths.length}`);
+  assert.ok(paths.length >= 13 && paths.length <= 15, `${task.id}: expected 13-15 workspace files, got ${paths.length}`);
   const srcCount = paths.filter((p) => p.startsWith('src/')).length;
   assert.ok(srcCount >= 9, `${task.id}: expected >=9 src/ modules, got ${srcCount}`);
 
@@ -55,7 +55,14 @@ for (const task of TASKS) {
   assert.ok(!/\/\/\s*BUG/i.test(JSON.stringify(task.files)), `${task.id}: workspace files must not contain // BUG hint comments`);
   assert.ok(task.files['README.md'].length < 420, `${task.id}: README.md must remain a concise directory map without formula spoilers`);
 
-  // Base unpatched workspace MUST fail
+  // The grader rejects empty patches before running either suite.
+  const incident = paths.find((p) => p.startsWith('test/'));
+  for (const source of [task.files[incident], task.hiddenAuditTest]) {
+    const baseline = runWorkspaceTestSuite(task.files, source);
+    assert.equal(baseline.exitCode, 1, `${task.id}: unpatched fixture unexpectedly passed`);
+    assert.match(baseline.output, /^FAIL .*\n  AssertionError: Expected /m,
+      `${task.id}: expected an incident or audit assertion failure, got ${baseline.output}`);
+  }
   assert.equal(gradeBlackboxWorkspace(task, task.files, { finished: true }).pass, false, `${task.id}: unpatched workspace passed`);
 
   // Clean multi-file referencePatch MUST span >=3 src/ modules and pass 100%
@@ -96,10 +103,10 @@ if (existsSync(obsPath) && existsSync(resPath)) {
   const comparisons = summarize(plan, result);
   assert.equal(comparisons.length, plan.models.length * ARMS.length);
   console.log(
-    `check ok: Wald SPRT escalator verified, 8 13-file black-box workspaces, ${totalMutantsVerified}/24 mutants rejected, ${obs.observations.length} observations & result.json verified`
+    `check ok: Wald SPRT escalator verified, 8 13–15-file black-box workspaces, ${totalMutantsVerified}/24 mutants rejected, ${obs.observations.length} observations & result.json verified`
   );
 } else {
   console.log(
-    `check ok: Wald SPRT escalator verified, 8 13-file black-box workspaces, ${totalMutantsVerified}/24 mutants rejected, planHash=${digest(plan)}`
+    `check ok: Wald SPRT escalator verified, 8 13–15-file black-box workspaces, ${totalMutantsVerified}/24 mutants rejected, planHash=${digest(plan)}`
   );
 }

@@ -82,7 +82,7 @@ for (const model of plan.models) {
 
   byModel[model] = {
     decision,
-    finding: `shipped-static-low=${lowT.passes}/8 (${lowCpp}/pass, ${Math.round(lowT.meanReasoningTokens)} CoT tok), static-elevated=${elevT.passes}/8 (${elevCpp}/pass, ${Math.round(elevT.meanReasoningTokens)} CoT tok), wald-sprt-escalator=${waldT.passes}/8 (+${a.validGains}/-${a.losses} vs static-low, ${waldCpp}/pass, ${Math.round(waldT.meanReasoningTokens)} CoT tok [${cotVsElev} vs static-elevated], ${waldT.meanEscalatedTurns.toFixed(1)}/${waldT.meanTurns.toFixed(1)} escalated turns).`,
+    finding: `static-low=${lowT.passes}/8 (${lowCpp}/pass, ${Math.round(lowT.meanReasoningTokens)} CoT tok), static-elevated=${elevT.passes}/8 (${elevCpp}/pass, ${Math.round(elevT.meanReasoningTokens)} CoT tok), wald-sprt-escalator=${waldT.passes}/8 (+${a.validGains}/-${a.losses} vs static-low, ${waldCpp}/pass, ${Math.round(waldT.meanReasoningTokens)} CoT tok [${cotVsElev} vs static-elevated], ${waldT.meanEscalatedTurns.toFixed(1)}/${waldT.meanTurns.toFixed(1)} escalated turns).`,
     next:
       decision === 'advance'
         ? 'Wire createWaldSurpriseEscalator into src/config/family-policy.mjs and src/harness/session.mjs for multi-file build turns.'
@@ -102,8 +102,8 @@ const result = {
   date: provisional.date,
   scores,
   byModel,
-  finding: `Across 24 paired 13-file black-box multi-turn sessions per arm (72 total, $${totalSpend.toFixed(5)} spend), shipped-static-build-effort scored ${lowTotal}/24 (${((lowTotal / 24) * 100).toFixed(1)}%), static-elevated-all-turns scored ${elevTotal}/24 (${((elevTotal / 24) * 100).toFixed(1)}%), and $0-LLM wald-surprise-effort-escalator scored ${waldTotal}/24 (${((waldTotal / 24) * 100).toFixed(1)}%).`,
-  next: 'Adopt per-family Wald diagnostic-surprise effort escalation in src/harness/session.mjs only on model families whose higher effort gear avoids reasoning-bloat degradation.',
+  finding: `Across 24 paired black-box sessions per arm on repositories with 13–15 files (72 total, $${totalSpend.toFixed(5)} spend), static low effort scored ${lowTotal}/24 (${((lowTotal / 24) * 100).toFixed(1)}%), static-elevated-all-turns scored ${elevTotal}/24 (${((elevTotal / 24) * 100).toFixed(1)}%), and $0-LLM wald-surprise-effort-escalator scored ${waldTotal}/24 (${((waldTotal / 24) * 100).toFixed(1)}%).`,
+  next: 'Retain current build policies. Replicate the Hy comparison against static high effort on fresh tasks before changing defaults.',
 };
 
 summarize(plan, result);
