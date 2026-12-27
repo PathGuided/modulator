@@ -1555,6 +1555,21 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     adapterId: host.adapter_id, cwd: repoPath, env,
     cliFlags: { mode: options.mode, disabledRules: options.disabledRules }, flagSource: 'plugin options',
   });
+  const effectiveMode = settings.mode;
+  if (effectiveMode === 'off') {
+    return {
+      mode: 'off',
+      role: config.role,
+      config: { ...config, mode: 'off' },
+      hooks: {},
+      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }, host),
+      engine: null,
+      resolution: null,
+      recordSink: null,
+      trustStore: null,
+    };
+  }
+
   const { disabledRules } = settings;
   const registry = options.registry ?? createDefaultRegistry();
   const baseCapabilities = options.capabilities ?? buildOpenCodeAdapterCapabilities({}, host);
@@ -1577,21 +1592,6 @@ export async function createOpenCodePluginRuntime(ctx = {}, options = {}, env = 
     throw new Error(
       `${host.name} modulator pack discovery failed:\n- ${nonTeamErrors.map((i) => i.message).join('\n- ')}`,
     );
-  }
-
-  const effectiveMode = settings.mode;
-  if (effectiveMode === 'off') {
-    return {
-      mode: 'off',
-      role: config.role,
-      config: { ...config, mode: 'off' },
-      hooks: {},
-      adapter: createOpenCodeAdapter({ cwd: config.cwd, mode: 'off' }, host),
-      engine: null,
-      resolution: null,
-      recordSink: null,
-      trustStore: null,
-    };
   }
 
   if (!isPathOutsideCheckout(config.stateDir, repoPath)) {

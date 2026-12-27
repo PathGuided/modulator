@@ -535,6 +535,25 @@ async function runCli(cwd, state, argv, openModel) {
   }
 }
 
+test('an empty harness witness setting overrides the shared model with user config enabled', async t => {
+  const { outer, cwd } = setup(t);
+  const spec = join(outer, 'spec.md');
+  writeFileSync(spec, 'Make add() add.');
+  const previous = process.env;
+  t.after(() => { process.env = previous; });
+  process.env = {
+    ...previous, HARNESS_MODULATOR_WITNESS: '', MODULATOR_WITNESS: 'mock/witness', MODULATOR_USER_CONFIG: '',
+  };
+  const opened = [];
+  const { complete } = scripted([fix('+'), text('Fixed.')]);
+  const code = await runCli(cwd, join(outer, 'state'), ['build', spec, '--use-user-config', '--mode', 'off'], (reference) => {
+    opened.push(reference);
+    return { label: 'mock/workhorse', priced: true, complete };
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(opened, [undefined]);
+});
+
 // node --test --test-name-pattern='harness workload levels' test/harness.test.mjs
 test('harness workload levels raise Hy build thinking only in active mode and preserve overrides', async t => {
   const { outer, cwd } = setup(t);

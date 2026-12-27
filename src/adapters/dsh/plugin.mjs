@@ -288,28 +288,44 @@ export function attachDshModulator(ctx, options = {}) {
   const clock = typeof options.clock === 'function' ? options.clock : () => Date.now();
   const strictActivation = options.strictActivation !== false;
 
-  // Visible off switch: register zero mutating hooks and return cleanly.
-  if (cfg.explicitMode === 'off') {
-    return {
-      ok: true,
-      active: false,
-      mode: 'off',
-      role: cfg.role,
-      config: cfg,
-      capabilities: buildDshAdapterCapabilities(),
-      adapter: null,
-      engine: null,
-      recordStore: null,
-      resolution: null,
-      warnings: [],
-      errors: [],
-      issues: [],
-      dispose() {},
-    };
-  }
+  const inactive = () => ({
+    ok: true,
+    active: false,
+    mode: 'off',
+    role: cfg.role,
+    config: cfg,
+    capabilities: buildDshAdapterCapabilities(),
+    adapter: null,
+    engine: null,
+    recordStore: null,
+    resolution: null,
+    warnings: [],
+    errors: [],
+    issues: [],
+    dispose() {},
+  });
+  if (cfg.explicitMode === 'off') return inactive();
+
+  const repoRoot = checkoutRoot(cfg.cwd);
+  // A stand-in for the host, as in `npm run rehearse`, must not act on the user's own configuration.
+  const inDsh = Boolean(cfg.bin || ctx.get?.('profileContext'));
+  const settings = resolveSessionConfig({
+    adapterId: 'dsh', cwd: repoRoot, env, useUserConfig: inDsh && cfg.reviewDepth === 0,
+    cliFlags: {
+      mode: cfg.explicitMode, disabledRules: parseCsvList(options.disabledRules ?? options.disabled_rules),
+      review: options.reviewModel ?? options.review_model, secondLook: options.secondLook ?? options.second_look,
+      witness: options.witness,
+    },
+    flagSource: 'plugin options',
+  });
+  cfg.reviewModel = settings.models.review;
+  cfg.secondLook = settings.models.secondLook;
+  cfg.witness = settings.models.witness;
+
+  const effectiveMode = settings.mode;
+  if (effectiveMode === 'off') return inactive();
 
   // Enforce out-of-repo scratch directory before activating.
-  const repoRoot = checkoutRoot(cfg.cwd);
   const storage = [cfg.stateDir, cfg.scratchDir, cfg.recordsDir, cfg.trustStorePath ?? join(cfg.stateDir, 'trust-store.json')];
   const invalidPath = storage.find(path => !isPathOutsideCheckout(path, repoRoot));
   if (invalidPath) {
@@ -319,21 +335,6 @@ export function attachDshModulator(ctx, options = {}) {
     if (strictActivation) throw err;
     return { ok: false, active: false, errors: [err.message], issues: [], dispose() {} };
   }
-
-  // A stand-in for the host, as in `npm run rehearse`, must not act on the user's own configuration.
-  const inDsh = Boolean(cfg.bin || ctx.get?.('profileContext'));
-  const settings = resolveSessionConfig({
-    adapterId: 'dsh', cwd: repoRoot, env, useUserConfig: inDsh && cfg.reviewDepth === 0,
-    cliFlags: {
-      mode: cfg.explicitMode, disabledRules: options.disabledRules ?? options.disabled_rules,
-      review: options.reviewModel ?? options.review_model, secondLook: options.secondLook ?? options.second_look,
-      witness: options.witness,
-    },
-    flagSource: 'plugin options',
-  });
-  cfg.reviewModel = settings.models.review;
-  cfg.secondLook = settings.models.secondLook;
-  cfg.witness = settings.models.witness;
 
   const registry = options.registry ?? createDefaultRegistry();
   const trustStore =
@@ -351,28 +352,6 @@ export function attachDshModulator(ctx, options = {}) {
     registry,
     includeFailedTeamPacks: true,
   });
-
-  const effectiveMode = settings.mode;
-
-  // If `.modulator/config.json` itself sets mode=off and env/options did not override, honor off.
-  if (effectiveMode === 'off') {
-    return {
-      ok: true,
-      active: false,
-      mode: 'off',
-      role: cfg.role,
-      config: cfg,
-      capabilities: buildDshAdapterCapabilities(),
-      adapter: null,
-      engine: null,
-      recordStore: null,
-      resolution: null,
-      warnings: [],
-      errors: [],
-      issues: [],
-      dispose() {},
-    };
-  }
 
   const { disabledRules, disabledRulesSource } = settings;
 

@@ -61,7 +61,9 @@ const OWN_PROVIDERS = { claude: 'anthropic/', codex: 'openai/' };
 /** The reviewer for a `provider/model[:thinking]` name. The host's own program runs its provider's models, and Pi the others. */
 export function reviewerForModel(name, { reviewer: own }) {
   const provider = OWN_PROVIDERS[own];
-  return name.startsWith(provider) ? reviewer(own, splitThinking(name).model.slice(provider.length)) : reviewer('pi', name);
+  if (!name.startsWith(provider)) return reviewer('pi', name);
+  const { model, thinking } = splitThinking(name);
+  return { ...reviewer(own, model.slice(provider.length)), thinking };
 }
 
 /**
@@ -100,21 +102,24 @@ export function resolveReviewConfig(env = process.env, { envPrefix = 'CLAUDE_MOD
  * Arguments that keep a known reviewer read-only and without the project's hooks, servers and settings.
  * `mcpServers` names the servers that Codex would start. It has no option that turns off all of them.
  */
-export function reviewerArgs({ kind, model }, { mcpServers = [] } = {}) {
+export function reviewerArgs({ kind, model, thinking }, { mcpServers = [] } = {}) {
   if (kind === 'claude') {
+    const effort = ['off', 'minimal'].includes(thinking) ? 'low' : thinking;
     return [
       '-p', '--output-format', 'json', '--json-schema', JSON.stringify(VERDICT_SCHEMA),
       '--tools', 'Read,Grep,Glob', '--setting-sources', 'user', '--settings', '{"disableAllHooks":true}',
       '--strict-mcp-config', '--no-session-persistence', ...(model ? ['--model', model] : []),
+      ...(effort ? ['--effort', effort] : []),
     ];
   }
   if (kind === 'codex') {
     const off = mcpServers.map((name) => `${JSON.stringify(name)}={enabled=false}`).join(',');
+    const effort = thinking === 'off' ? 'none' : thinking;
     return [
       'exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only',
       '--disable', 'hooks', '--disable', 'apps', '--disable', 'plugins',
       '-c', 'approval_policy="never"', '-c', 'web_search="disabled"', '-c', 'project_doc_max_bytes=0', '-c', `mcp_servers={${off}}`,
-      ...(model ? ['--model', model] : []), '-',
+      ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), '-',
     ];
   }
   if (kind === 'pi') {
