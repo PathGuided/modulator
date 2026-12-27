@@ -117,6 +117,18 @@ describe('normalizeWindowsStoredPathInMessage', () => {
 });
 
 describe('buildSparseFenceToc and storeAndReference Landmark TOC', () => {
+  it('credits only complete read lines at their original positions in a preview', () => {
+    const preview = first => storeAndReference({
+      tool: 'read',
+      text: [first, ...Array(34).fill('balance() {}'), '// error detected', 'last() {}'].join('\n'),
+    }, { preview_head_lines: 1, preview_tail_lines: 1, max_preview_bytes: 512 });
+    const repeated = preview('balance() {}');
+    assert.deepEqual(new Set(repeated.retained_read_lines), new Set([1, 36, 37]));
+    const clipped = preview('界'.repeat(200));
+    assert.match(clipped.text, /界…/);
+    assert.ok(!clipped.retained_read_lines.includes(1));
+  });
+
   it('indexes middle sections and discrepancy line offsets within max_preview_bytes', () => {
     const blocks = [];
     for (let s = 1; s <= 12; s += 1) {

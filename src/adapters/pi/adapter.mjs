@@ -192,7 +192,7 @@ function transformOutput({ action, transformDef, cwd, scratchDir, event, retaine
     finalText = defaultCompactOutput(originalText, originalIsError, action.transform_params?.max_lines);
   }
   if (typeof finalText !== 'string' || finalText === originalText) throw new Error('No output change');
-  return { finalText, storedPath };
+  return { finalText, storedPath, retainedReadLines: transformed?.retained_read_lines };
 }
 
 // Reviews judge the text that was attached. A file with other text, or a link in its place, is not
@@ -913,8 +913,9 @@ export function createPiAdapter(options = {}) {
 
           let finalText;
           let storedPath;
+          let retainedReadLines;
           try {
-            ({ finalText, storedPath } = transformOutput({
+            ({ finalText, storedPath, retainedReadLines } = transformOutput({
               action, transformDef, cwd, scratchDir, event,
               retainedFailures: ctx.toolResult?.retainedFailures,
               originalText, originalIsError, content: ctx.toolResult?.content,
@@ -940,6 +941,7 @@ export function createPiAdapter(options = {}) {
             ],
             isError: originalIsError,
             storedArtifactPath: storedPath,
+            ...(retainedReadLines && { retainedReadLines }),
             transformed: true,
           };
 
