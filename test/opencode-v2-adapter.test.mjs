@@ -219,6 +219,29 @@ test('OpenCode 2.x: the build command turns on the checks for that session and i
   assert.equal(await host.idle('other'), undefined);
 });
 
+test('OpenCode 2.x: a reused subagent follows its parent into build mode', async (t) => {
+  const files = makeTypeScriptRepo(t);
+  const host = await startPlugin(t, files, { role: 'chat' });
+  t.after(() => host.cleanup());
+
+  await host.step();
+  await host.step('child');
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 2;\n');
+  await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, 'child');
+  await host.idle('child');
+
+  await host.command('modulator-build', 'spec.md');
+  await host.step();
+  await host.step('child');
+  await host.idle('child');
+  assert.equal(await host.idle(), undefined);
+
+  writeFileSync(join(files.repo, 'a.ts'), 'export const a = 3;\n');
+  await host.call('write', { path: 'a.ts', content: '' }, 'ok', false, undefined, 'child');
+  await host.idle('child');
+  assert.match(await host.idle(), TYPES_OPEN);
+});
+
 test('OpenCode 2.x: lines go to the terminal UI part only, and not in silent mode', async (t) => {
   const files = makeTypeScriptRepo(t);
   const host = await startPlugin(t, files, { role: 'chat' });

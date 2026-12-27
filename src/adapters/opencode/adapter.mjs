@@ -813,7 +813,7 @@ export function createOpenCodeHookController({
   onEvent = null,
   onDelivery = null,
   captureEvents = false,
-  stackOptions = () => ({}),
+  stackOptions = {},
   describeRule = undefined,
   disabledRules = [],
 } = {}) {
@@ -836,6 +836,7 @@ export function createOpenCodeHookController({
   const baseCwd = resolve(cwd);
   let role = initialRole;
 
+  const stackOptionsFor = typeof stackOptions === 'function' ? stackOptions : () => stackOptions;
   const sessionMap = new Map();
   const parents = new Map(); // Subagent session to the session that started it.
   let showActivity = null;
@@ -867,7 +868,7 @@ export function createOpenCodeHookController({
         turnCallIndex: 0,
         awaitingNextTurn: false,
         diffReads: new Map(),
-        stackSession: createStackSession(stackOptions(sessionRole), verified),
+        stackSession: createStackSession(stackOptionsFor(sessionRole), verified),
         pendingUsage: {},
         usageByMessage: new Map(),
         openCalls: new Map(),
@@ -1535,6 +1536,28 @@ export function createOpenCodeHookController({
     emittedEvents.length = 0;
   }
 
+  /** Turn on build for the session and any existing descendants. */
+  function startBuild(sessionID) {
+    const root = getOrCreateSession(sessionID);
+    const changed = root.role !== 'build';
+    const buildSessions = new Set([root.sessionId]);
+    for (const sid of buildSessions) {
+      for (const [child, parent] of parents) {
+        if (parent === sid) buildSessions.add(child);
+      }
+      const st = sessionMap.get(sid);
+      if (!st || st.role === 'build') continue;
+      st.role = 'build';
+      st.phase = defaultPhaseForRole('build');
+      st.stackSession = createStackSession(stackOptionsFor('build'), verified);
+      // Earlier edits are outside this build. Take the baseline at the role transition.
+      if (st.started) {
+        captureObservationsForEvent({ cwd: st.cwd, eventType: 'start', disabledRules, ...st.stackSession.contexts(), role: st.role, elapsedMs: elapsedMs(st), maxElapsedMs });
+      }
+    }
+    return changed;
+  }
+
   const hooks = {
     'chat.message': onChatMessage,
     'experimental.chat.system.transform': onSystemTransform,
@@ -1550,21 +1573,12 @@ export function createOpenCodeHookController({
     finish: onFinish,
     /** Name the session that started a subagent session, before the subagent works. */
     linkSession(sessionID, parentID) {
-      parents.set(sanitizeSessionId(sessionID), sanitizeSessionId(parentID));
+      const sid = sanitizeSessionId(sessionID);
+      const parent = sanitizeSessionId(parentID);
+      parents.set(sid, parent);
+      if (sessionMap.has(sid) && sessionMap.get(parent)?.role === 'build') startBuild(sessionID);
     },
-    /** Turn on the `build` role for one session. Returns false when the session already has it. */
-    startBuild(sessionID) {
-      const st = getOrCreateSession(sessionID);
-      if (st.role === 'build') return false;
-      st.role = 'build';
-      st.phase = defaultPhaseForRole('build');
-      st.stackSession = createStackSession(stackOptions('build'), verified);
-      // Earlier edits are not part of the build, so its checks start from the files as they are now.
-      if (st.started) {
-        captureObservationsForEvent({ cwd: st.cwd, eventType: 'start', disabledRules, ...st.stackSession.contexts(), role: st.role, elapsedMs: elapsedMs(st), maxElapsedMs });
-      }
-      return true;
-    },
+    startBuild,
     /** `show` gets one line about what an event delivered, and the session. It is for the user, never for the model. */
     onActivity(show) {
       showActivity = show;

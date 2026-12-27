@@ -51,7 +51,7 @@ export function createWorkflow({ host, runtime, show }) {
       used.set(sessionID, step);
       if (step !== 'build') return;
       controller.startBuild(sessionID);
-      say(holdsFinish ? 'checks are on. A finish is held until they pass'
+      say(holdsFinish ? 'checks are on. Open checks can hold a finish'
         : `build reminders are on. This version of ${host.name} cannot hold a finish`, sessionID);
     },
   };

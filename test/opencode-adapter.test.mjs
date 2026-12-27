@@ -35,6 +35,7 @@ import {
   captureObservationsForEvent,
   computeOpenCodeCompatibleDisables,
   createOpenCodeAdapter,
+  createOpenCodeHookController,
   createOpenCodePluginRuntime as createRuntime,
   extractOpenCodePath,
   extractTestRunObservation,
@@ -996,6 +997,17 @@ describe('OpenCode v2 Adapter — Hook Delivery, Prefix Stability, Refusal, Sile
     assert.equal(users.config.command['modulator-build'], mine);
     await users.run('s', 'modulator-build');
     assert.deepEqual(users.roles, { s: 'chat' });
+  });
+
+  it('opens a session when a caller supplies a stack options object', async () => {
+    const adapter = createOpenCodeAdapter();
+    const controller = createOpenCodeHookController({
+      adapter,
+      engine: createEngine({ registry: createDefaultRegistry(), capabilities: adapter.getCapabilities() }),
+      stackOptions: { observeTypeScript: false },
+    });
+    await controller.hooks['chat.message']({ sessionID: 'from-object-options' });
+    assert.deepEqual(controller.getSessionIds(), ['from-object-options']);
   });
 
   it('an invalid plugin option is named in the error', () => {

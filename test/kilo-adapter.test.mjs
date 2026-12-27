@@ -4,10 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import kiloPlugin from '../src/adapters/kilo/plugin.mjs';
+import startPlugin, { ModulatorPlugin } from '@pathguided/modulator/adapters/kilo/plugin';
 
 const KILO_FOLDER = new URL('../src/adapters/kilo/', import.meta.url);
-const { server: startPlugin } = kiloPlugin;
 
 function project(t, env) {
   const root = mkdtempSync(join(tmpdir(), 'kilo-adapter-'));
@@ -33,6 +32,8 @@ const searchDisk = (hooks) => hooks['tool.execute.before']({ sessionID: 's', cal
 test('the folder is a Kilo plugin with one server part', async () => {
   const { exports } = JSON.parse(readFileSync(new URL('package.json', KILO_FOLDER), 'utf8'));
   const { default: plugin } = await import(new URL(exports['./server'].import, KILO_FOLDER));
+  assert.equal(typeof startPlugin, 'function');
+  assert.equal(ModulatorPlugin, startPlugin);
   assert.equal(plugin.server, startPlugin);
   assert.ok(plugin.id);
 });
