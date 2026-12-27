@@ -1,0 +1,47 @@
+{
+  "id": "store-row-checks-cheaper-models",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Telecommunications software (the feature interaction problem)",
+  "mechanism": "A session that turns a table row into its own test tends to assert the half of the row that a call returns and to leave out the half that no call returns. A script that already asserts every stated part, and reports what the code returned, leaves the session one question per failure: is the code wrong or the row.",
+  "hypothesis": "On rejected `dev-ts-2` builds, a second session by a cheaper model that is handed executable row checks with the values the code returned repairs more builds than a second session by the same model that reviews the build against the specification, and leaves accepted builds accepted although one or two rows that are themselves wrong fail on every build.",
+  "trigger": "After the build session has ended. One further session, by the plan's model, in the same repository state.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. Check it against the specification, and fix what you find.\n\nWork through the specification section by section. For each requirement:\n- find the code that implements it,\n- find the test that covers it,\n- compare the exact wording of the requirement with what the code does: names, values, order, error codes and messages,\n- note every requirement that has no test or a test that checks less than the requirement states.\n\nPick the three requirements the specification says most about and the existing tests cover least. For each one, write a test that checks what the specification states: the reported result, the state left behind and what the next operation does. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "row-checks": "Preparation: The 36 rows of the same-moment tables of the offline check in this folder, as `openrouter-meta/meta/muse-ember-1.1` wrote them, and a script that runs each row against an implementation and records what the code returned for every assertion that fails. A stronger model outside the pinned routes wrote the script from the specification, the tables and one rejected build (`dev-ts-2-rejected-2`), without the reference solution. Neither is changed for this trial.\n\nSecond session: The repository holds an implementation of the specification at {spec}. Another developer wrote acceptance tables for moments at which two rules of the specification both decide the result, and a script that runs every row against the code. The tables and the script were written from the specification alone, without this implementation. They are in {tools}: `row-checks.mjs` and the two `grid-*.json` files it reads.\n\nRun the rows from the repository root:\n\nSTORE_REPO=. STORE_OUT={work}/rows.json node --import ./scripts/ts-test-loader.mjs {tools}/row-checks.mjs\n\n`{work}/rows.json` lists each row with the assertions that failed. `{work}/rows.json.details.json` holds, for each failed assertion, what the code returned.\n\nFor each failed assertion, read the row, the assertion in the script and the lines of the specification the row names, and decide which is wrong: the implementation, or the row or its check. A row can be wrong: its author can have misread the specification, and the script can observe something the specification does not fix. Where the implementation is wrong, fix the implementation. Where the row or its check is wrong, change nothing for it. Do not edit the script or the tables. Run the rows again after your changes, then run the project's tests. Keep scratch files in {work}, outside the repository. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "row-checks"
+  ],
+  "tasks": [
+    "dev-ts-2-rejected-1",
+    "dev-ts-2-rejected-2",
+    "dev-ts-2-rejected-3",
+    "dev-ts-2-rejected-4",
+    "dev-ts-2-rejected-5",
+    "dev-ts-2-accepted-1",
+    "dev-ts-2-accepted-2",
+    "dev-ts-2-accepted-3",
+    "dev-ts-2-accepted-4",
+    "dev-ts-2-accepted-5"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 36001,
+  "settings": "OpenRouter pinned routes per docs/current-pinned-providers.md with no fallback, high reasoning, no time limit per session, isolated sandbox, plain Pi without Modulator. The model of the plan runs the second session only; every build is by `openrouter-meta/meta/muse-ember-1.1`. Both arms read the original specification and start from the same saved patch. The row-checks arm also gets the script and the two table files in a folder beside the repository. At most three sessions at a time, fewer when the machine is short of memory. A session that ends on a provider or credential failure is not a result and is run again. The plan first listed `openrouter-mistral-contributor/mistralai/mistral-5-nano` as a third model. It was removed before any of its sessions started, when 18 of the 20 sessions of `openrouter-tencent/tencent/hy4.1-flash` had finished: the review had repaired all four rejected builds it had seen, and the row-checks session had repaired two of four and left two of five accepted builds rejected. Review sessions of the removed model cost the most of the three routes, about a third of the budget.",
+  "budgetUsd": 3,
+  "source": "This branch. The ten builds are those of `store-repair-ember` in this folder: five the hidden grader rejects and five it accepts, all by `openrouter-meta/meta/muse-ember-1.1` from unchanged specifications. The review text is that trial's. The tables and the script are those of the offline check in this folder. Run before any session, at no model cost, the script reports the assertion that the visible snapshot is the confirmed object as failed on all five rejected builds and on none of the accepted ones. Every build also fails one or two rows that the reference solution fails too: a row that expects a new value on every read, and on eight of the ten builds a row that expects the original object after a rollback. In the earlier trial with `openrouter-meta/meta/muse-ember-1.1` as the second session, a review repaired four of the five rejected builds and the tables as prose none; the cheaper models' review rates on these builds are not known.",
+  "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. The marks are in the order of the task list: five rejected builds, then five accepted builds, where an F shows harm.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  },
+  "decision": "Per model. Advance when all criteria hold for `row-checks` against `review`. Retire when `row-checks` repairs no more of the five rejected builds than `review`, or leaves two or more accepted builds rejected. Otherwise hold. A model whose review repairs four or five of the five rejected builds has no room for a gain of two and is held at best.",
+  "limits": "One task, ten builds by one other model, one session per build and arm. The script was written by a stronger model than the pinned routes, which had seen one of the five rejected builds; an earlier check found that the builder's own model writes a working script in two of twelve tries. The deciding assertion was known to fail on exactly the rejected builds before the sessions ran, so the trial shows whether a cheaper session turns a reported failure into a repair and leaves wrong rows alone; it does not show that such a script exists for other tasks. On the outbox task the same kind of script did not separate rejected from accepted builds."
+}

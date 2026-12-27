@@ -19,8 +19,8 @@
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **329** | 28 offline · 166 decision · 107 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$48.17** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **330** | 28 offline · 166 decision · 108 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$48.70** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (72)
 
@@ -128,7 +128,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [maranget-decision-tree-exhaustiveness](interventions/maranget-decision-tree-exhaustiveness/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | Across 30 exhaustive Cartesian product-space evaluations, Maranget specificity ordering + total SSA phi-join constructors scored 22/30 vs 26/30 on di… |
 | [reference-edits](interventions/reference-edits/README.md) | build | 5 (0/5/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember 1.1: Correct exports 8 to 8. |
 | [ruff-write-mode](interventions/ruff-write-mode/README.md) | build | 3 (0/2/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember used fewer calls but lost an authorized repair by omitting the remaining diagnostics. |
-| [same-moment-tables](interventions/same-moment-tables/README.md) | build | 5 (0/1/1) | Ember 1.1: hold/retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
+| [same-moment-tables](interventions/same-moment-tables/README.md) | build | 6 (0/1/2) | DeepSeek V4.1: retire; Ember 1.1: hold/retire; HY4.1 Flash: retire | 2026-12-26 | On ten `dev-ts-2` builds a session from same-moment tables repaired none of five rejected builds, where a review repaired four; both kept all five ac… |
 | [scc-rule-interactions](interventions/scc-rule-interactions/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Grouped rules gained no passes and lost two across 16 pairs. |
 | [schmitt-hysteresis](interventions/schmitt-hysteresis/README.md) | build | 1 (0/1/0) | HY4.1 Flash: hold | 2026-12-26 | Hysteresis passed 6/6 tasks versus 5/6 for fixed-cheap. |
 | [stack-repairs](interventions/stack-repairs/README.md) | build | 10 (1/8/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember passed the same projects in every condition. |
