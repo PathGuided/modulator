@@ -778,6 +778,8 @@ export async function runIsolatedReview({
   const controller = new AbortController();
   let timedOut = false;
   let cancelled = false;
+  // Cancellation can settle the race before the reviewer returns its final usage.
+  let reportedUsage;
   let timer = null;
 
   const onParentAbort = () => {
@@ -840,6 +842,7 @@ export async function runIsolatedReview({
             ? Math.max(0, maxSpendUsd - spentUsd)
             : null,
         signal: controller.signal,
+        onUsage(usage) { reportedUsage = usage; },
       }),
     );
     // Prevent unhandled rejection if timeout/abort settles the race first.
@@ -847,7 +850,7 @@ export async function runIsolatedReview({
 
     const rawResult = await Promise.race([runnerPromise, timeoutPromise, abortPromise]);
     const elapsedMs = elapsed();
-    const usage = normalizeUsage(rawResult?.usage, elapsedMs - setupMs);
+    const usage = normalizeUsage(rawResult?.usage ?? reportedUsage, elapsedMs - setupMs);
     usage.elapsed_ms = Math.max(elapsedMs, setupMs + (usage.elapsed_ms ?? 0));
     const spendUsd = typeof usage.spend_usd === 'number' ? usage.spend_usd : 0;
 
@@ -920,13 +923,15 @@ export async function runIsolatedReview({
         ? 'cancelled'
         : 'failed';
     const errMsg = String(err?.message ?? err).slice(0, 2000);
+    const usage = normalizeUsage(reportedUsage, elapsedMs - setupMs);
+    usage.elapsed_ms = elapsedMs;
     const reviewResult = {
       reviewer_session_id: reviewerSessionId,
       verdict,
       findings: [],
       summary: `Isolated review ${verdict}: ${errMsg}`.slice(0, 8000),
       error: errMsg,
-      usage: { elapsed_ms: elapsedMs },
+      usage,
     };
     return {
       ok: false,
@@ -934,7 +939,7 @@ export async function runIsolatedReview({
       failure_reason: errMsg.slice(0, 1000),
       review_result: reviewResult,
       elapsed_ms: elapsedMs,
-      spend_usd: 0,
+      spend_usd: usage.spend_usd ?? 0,
       isolationKind: workspace.kind,
       workspacePath: workspace.workspacePath,
     };

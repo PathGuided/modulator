@@ -173,8 +173,9 @@ export async function runSession({
   // Only an active run gates on a review.
   let lastReview = mode === 'active' ? withFindings(restoredReview) : null;
   let refused = 0;
-  // The size up to the last reply. Results after it are estimated.
-  let context = saved ? estimateTokens(messages) : 0;
+  // Results and reminders after the last reply are counted separately by contextNow.
+  const endOfLastReply = () => messages.findLastIndex(message => message.role === 'assistant') + 1;
+  let context = saved ? estimateTokens(messages.slice(0, endOfLastReply())) : 0;
   let shortenAt = compactAt(contextWindow);
   let report = '';
   log({ type: 'harness_start', timestamp: now(), run: { role, model, mode, baseSha, system, ...(saved && { earlierTurns }) } });
@@ -410,12 +411,18 @@ export async function runSession({
     }
     if (signal.aborted) return null;
     if (attempt.refused) {
-      if (spend.usd >= spend.limit) return null;
+      const reason = attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason;
+      if (spend.usd >= spend.limit) {
+        // A completed review answered this report. Without its repair prompt,
+        // saveSession drops the report and continue loses the verdict with it.
+        if (attempt.reviewResult?.verdict === 'needs-fix') say(reason);
+        return null;
+      }
       if (attempt.reviewBlocked || (attempt.reviewResult && !['pass', 'needs-fix'].includes(attempt.reviewResult.verdict))) {
         return end('blocked', { reason: `Self-review did not complete: ${attempt.reviewResult?.error ?? attempt.reason}` });
       }
       if (attempt.stopped) return end('blocked', { reason: attempt.reason, findings: lastReview.findings });
-      return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
+      return refuse(reason);
     }
     const skipped = attempt.reviewSkipReason ? ` Self-review skipped: ${attempt.reviewSkipReason}.` : '';
     const gates = openGates();
@@ -466,7 +473,7 @@ export async function runSession({
     return reply;
   }
 
-  const contextNow = () => context + estimateTokens(messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1));
+  const contextNow = () => context + estimateTokens(messages.slice(endOfLastReply()));
 
   /** Replace older steps with a record of them. Returns whether the conversation is shorter now. */
   async function shorten(reason) {

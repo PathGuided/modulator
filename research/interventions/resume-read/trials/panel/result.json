@@ -3,6 +3,7 @@
   "date": "2026-12-27",
   "decision": "incomplete",
   "knownUsd": 0.0027172755,
+  "unknownCharges": 1,
   "finding": "The sandbox showed an empty command for unsupported actions. The second build saw 40 failed Bash results in 46 completed turns. Stopped after 58 billed calls. A final send had no receipt. Its cost is unknown, with $0.00690 reserved. No comparisons.",
   "next": "Expose the allowlist, use a truthful refusal, and recalibrate before an independent run."
 }
