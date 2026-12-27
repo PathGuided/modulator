@@ -421,6 +421,11 @@ function defaultPhaseForRole(role, reviewDepth = 0) {
   return 'chat';
 }
 
+/** The role for the status line, with the phase only when it says more, such as `build/repair-1`. */
+export function roleAndPhase(role, phase) {
+  return phase === role || phase === defaultPhaseForRole(role) ? role : `${role}/${phase}`;
+}
+
 /**
  * Determine whether the engine currently has any open (unresolved) obligations
  * for `sessionId`. Used to gate ordinary `chat` replies without blocking normal chat.
@@ -478,6 +483,10 @@ export function createPiHookController({
   reviewBrief = null, // Describes the change for a review the user starts. Omit for other reviews.
   onEvent = null,
   onDelivery = null,
+  // For a host that shows the user what Modulator does. An outcome can come with a later event than its decision.
+  onDecision = null, // (event, decision), before anything is delivered.
+  onOutcomes = null, // (outcomes)
+  onToolResultActivity = null, // (outcomes, tool with a built-in note or null), after handing off the result or steer.
   onFinishResult = null,
   onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
@@ -527,7 +536,7 @@ export function createPiHookController({
   let turnCallIndex = 0;
   let plannedTurnCallCount = 1;
   let pendingTurnTailMessages = [];
-  let pendingUserSteerMessages = [];
+  const pendingUserSteers = [];
   // Role to the IDs of its start rules in the system prompt.
   let systemPromptRules = new Map();
   // The start event of a reload or resume that found this role's start rules in an earlier message.
@@ -656,20 +665,25 @@ export function createPiHookController({
     return event;
   }
 
-  async function evaluateAndDeliver(event, deliveryCtx) {
+  async function evaluateAndDeliver(event, deliveryCtx, reportActivity = true) {
     const decision = engine.evaluate(event);
+    onDecision?.(event, decision);
     const outcomes = await adapter.applyDecision(decision, event, deliveryCtx);
     if (outcomes.length > 0) {
       engine.reportDelivery(outcomes);
       onDelivery?.(event, decision.actions, outcomes);
+      if (reportActivity) onOutcomes?.(outcomes);
     }
     return { decision, outcomes };
   }
 
-  function settleTells(callId, reason) {
+  function settleTells(callId, reason, reportActivity = true) {
     const { messages, outcomes } = adapter.settleTells(sessionId, callId, reason);
-    if (outcomes.length) engine.reportDelivery(outcomes);
-    return messages;
+    if (outcomes.length) {
+      engine.reportDelivery(outcomes);
+      if (reportActivity) onOutcomes?.(outcomes);
+    }
+    return { messages, outcomes };
   }
 
   function abandonPending(reason) {
@@ -704,7 +718,7 @@ export function createPiHookController({
     if (currentMode === 'off') return 'modulator: off';
     const modeTag = currentMode === 'silent' ? ' [silent]' : '';
     const reviewTag = adapter.getAllowReviewCalls() ? '' : ' [no-review]';
-    return `modulator: ${role}/${phase}${modeTag}${reviewTag}`;
+    return `modulator: ${roleAndPhase(role, phase)}${modeTag}${reviewTag}`;
   }
 
   function updateUiStatus(ctx) {
@@ -882,7 +896,7 @@ export function createPiHookController({
     inheritedStart = null;
     systemPromptRules = new Map(adapter.getMode() === 'active' ? [[role, new Set()]] : []);
     openCalls.clear();
-    pendingUserSteerMessages.length = 0;
+    pendingUserSteers.length = 0;
     editedFilesSinceLastVerify.clear();
     passedCaseHistory.clear();
     failedVerifyAttempts.length = 0;
@@ -1144,6 +1158,7 @@ export function createPiHookController({
     if (verb === 'off' || verb === 'silent' || verb === 'active') {
       if (verb !== 'active') {
         abandonPending('Adapter disabled before delivery');
+        pendingUserSteers.length = 0;
         if (verb === 'off') openCalls.clear();
       }
       adapter.setMode(verb);
@@ -1237,14 +1252,12 @@ export function createPiHookController({
 
   function onTurnEnd() {
     plannedTurnCallCount = 1;
-    if (pendingUserSteerMessages.length > 0 && adapter.getMode() === 'active' && typeof onUserSteer === 'function') {
-      const queued = pendingUserSteerMessages.splice(0);
-      const content = formatModulatorNotes(queued.map((item) => item.text));
-      const callIds = [...new Set(queued.map((item) => item.callId).filter(Boolean))];
-      onUserSteer(content, { call_ids: callIds });
-    } else {
-      pendingUserSteerMessages.length = 0;
-    }
+    const queued = pendingUserSteers.splice(0);
+    if (!queued.length || adapter.getMode() !== 'active' || cancellationRecorded) return;
+    const content = formatModulatorNotes(queued.flatMap(({ notes }) => notes));
+    const callIds = [...new Set(queued.map(({ callId }) => callId).filter(Boolean))];
+    onUserSteer(content, { call_ids: callIds });
+    for (const { outcomes, noteTool } of queued) onToolResultActivity?.(outcomes, noteTool);
   }
 
   // Pi returns a blocked call as an immediate error and skips tool_result.
@@ -1528,7 +1541,7 @@ export function createPiHookController({
       },
     });
 
-    await evaluateAndDeliver(v2Event, deliveryCtx);
+    const { outcomes } = await evaluateAndDeliver(v2Event, deliveryCtx, false);
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
     if (currentMode === 'silent') {
@@ -1536,8 +1549,9 @@ export function createPiHookController({
       return undefined;
     }
 
-    const pendingCallNotes = settleTells(callId);
-    const allNotes = [...pendingCallNotes, ...deliveryCtx.appendedToolNotes];
+    const settledTells = settleTells(callId, null, false);
+    const allNotes = [...settledTells.messages, ...deliveryCtx.appendedToolNotes];
+    const initialNoteCount = allNotes.length;
     const wasTransformed = Boolean(deliveryCtx.toolResult?.transformed);
 
     if (
@@ -1708,13 +1722,15 @@ export function createPiHookController({
       }
     }
 
+    const noteTool = allNotes.length > initialNoteCount ? toolName : null;
+    const resultOutcomes = [...outcomes, ...settledTells.outcomes];
     const deliverViaSteer = typeof onUserSteer === 'function';
     const toolNotes = deliverViaSteer ? [] : allNotes;
 
     if (deliverViaSteer && allNotes.length > 0) {
-      for (const text of allNotes) {
-        pendingUserSteerMessages.push({ text, callId });
-      }
+      pendingUserSteers.push({ notes: allNotes, callId, outcomes: resultOutcomes, noteTool });
+    } else {
+      onToolResultActivity?.(resultOutcomes, noteTool);
     }
 
     if (!wasTransformed && toolNotes.length === 0) {
@@ -1959,7 +1975,7 @@ export function createPiHookController({
 
     if (rothermelReason) {
       rothermelRefusals += 1;
-      return { accepted: false, refused: true, reason: rothermelReason, decision, outcomes };
+      return { accepted: false, refused: true, hold: 'verify', reason: rothermelReason, decision, outcomes };
     }
 
     if (deliveryCtx.reviewOutcome) {
@@ -2341,7 +2357,7 @@ export function createPiHookController({
     if (!review.refused) {
       review.refused = true;
       return {
-        accepted: false, refused: true,
+        accepted: false, refused: true, hold: 'findings',
         reason: [
           'Cannot finish yet. These review findings are neither fixed nor rejected:', list, ...problems,
           ['Fix each correct finding.', fixHelp, rejectionHelp].filter(Boolean).join(' '),
@@ -2471,6 +2487,7 @@ export function createPiHookController({
     const finishStatus = kind === 'timeout' ? 'timeout' : 'cancelled';
     cancellationRecorded = true;
     abandonPending(reason || ('Session ' + finishStatus));
+    pendingUserSteers.length = 0;
 
     if (currentMode === 'off') {
       openCalls.clear();
@@ -2523,7 +2540,7 @@ export function createPiHookController({
     pi.on('session_shutdown', () => {
       abandonPending('Session ended before delivery');
       endExtraChecks();
-      pendingUserSteerMessages.length = 0;
+      pendingUserSteers.length = 0;
       openCalls.clear();
       started = false;
     });

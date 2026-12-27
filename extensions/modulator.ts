@@ -20,10 +20,13 @@ import {
 	getAgentDir,
 	parseSkillBlock,
 } from "@earendil-works/pi-coding-agent";
+import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { activityLine, ruleDescriptions } from "../src/adapters/activity-line.mjs";
 import { parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
+import { ACTIVITY_ENTRY, createActivityLog } from "../src/adapters/pi/activity-log.mjs";
 import {
 	buildPiAdapterCapabilities,
 	checkoutRoot,
@@ -37,6 +40,7 @@ import {
 	createPiEventStore,
 	defaultEventsDir,
 	extractPathFromInput,
+	roleAndPhase,
 } from "../src/adapters/pi/pi-hooks.mjs";
 import {
 	REVIEW_TOOLS,
@@ -48,6 +52,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { findWitnesses, replayWitnesses } from "../src/adapters/pi/witness.mjs";
+import { cmdSummary } from "../src/cli/session-summary.mjs";
 import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
@@ -556,6 +561,39 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const v2SessionNextSeq = new Map<string, number>();
 		const v2StoredOutputs = new Map<string, Set<string>>();
 
+		let shownStatus = ""; // The parts of the status line that change while the agent works.
+
+		// Without a renderer, Pi hides these entries, so nothing would be gained by saving them.
+		const canShowLines = typeof pi.registerEntryRenderer === "function";
+		if (canShowLines) {
+			pi.registerEntryRenderer<{ text?: string; summary?: boolean }>(ACTIVITY_ENTRY, (entry, _options, theme) =>
+				entry.data?.summary || v2Settings?.notices === "on" ? new Text(theme.fg("dim", String(entry.data?.text ?? "")), 1, 0) : undefined);
+		}
+
+		/**
+		 * Show text in the chat. Pi keeps custom entries out of the model's context. JSON and RPC output
+		 * would carry them to a program, so only the terminal UI gets them.
+		 */
+		const showInChat = (text: string, metadata: { once?: string; onceKeys?: string[]; summary?: boolean } = {}) => {
+			try {
+				if (lastCtx?.mode !== "tui") return;
+				pi.appendEntry(ACTIVITY_ENTRY, { text, ...metadata });
+			} catch {
+				// The line is not worth the tool result or finish that the caller still has to return.
+			}
+		};
+		const showLine = (line: string, metadata?: { once?: string; onceKeys?: string[] }) => {
+			if (canShowLines && v2Settings?.notices === "on") showInChat(line, metadata);
+		};
+		const wasShown = (ctx: ExtensionContext, once: string) => ctx.sessionManager.getEntries().some((entry) =>
+			entry.type === "custom" && entry.customType === ACTIVITY_ENTRY && (entry.data as { once?: string })?.once === once);
+		const activity = createActivityLog({
+			show: (line, onceKeys) => {
+				showLine(line, onceKeys?.length ? { onceKeys } : undefined);
+			},
+			describeRule: (id) => ruleDescriptions(v2Resolution?.activeRules)(id),
+		});
+
 		// v1 archived profile runtime state
 		let v1Role: V1Role = "ambient";
 		let v1ProfileSource = "deepseek-official-v2";
@@ -641,6 +679,20 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			return `${v1Loaded.profile.profile_id} v${v1Loaded.profile.version ?? "?"} (sha256:${shortSha}…${cacheTag}, ${matchTag})`;
 		};
 
+		/** The parts of the status line that change while the agent works. */
+		const describeWork = () => {
+			const state = v2Controller?.getState?.();
+			const holding = new Set(v2Resolution?.activeRules?.filter(({ rule }: any) => rule.if_ignored).map(({ rule }: any) => rule.id));
+			const open = state && v2Mode === "active"
+				? v2Engine?.getOpenObligations(state.sessionId).filter(({ rule_id: id }: any) => holding.has(id)).length ?? 0 : 0;
+			return { role: roleAndPhase(v2Role, state?.phase ?? v2Role), open };
+		};
+
+		/** Show what the last event did: one line in the chat, and the status line if it changed. */
+		const refreshWorkStatus = (ctx: ExtensionContext) => {
+			if (JSON.stringify(describeWork()) !== shownStatus) showStatus(ctx);
+		};
+
 		const showStatus = (ctx: ExtensionContext) => {
 			if (!ctx.hasUI) return;
 			if (engineKind === "v2") {
@@ -648,16 +700,18 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					ctx.ui.setStatus("modulator", "modulator: off");
 					return;
 				}
-				const phase = v2Controller?.getState?.().phase ?? v2Role;
+				const work = describeWork();
+				shownStatus = JSON.stringify(work);
 				const modeTag = v2Mode === "silent" ? " [silent]" : "";
 				const reviewTag = v2AllowReviewCalls ? "" : " [no-review]";
 				const activeCount = v2Resolution?.activeRules?.length ?? 0;
 				const warnTag = v2Resolution?.warnings?.length ? ` · ${v2Resolution.warnings.length}warn` : "";
 				const errTag = v2ActivationError ? " [error]" : "";
+				const openTag = work.open ? ` · ${work.open} ${work.open === 1 ? "check" : "checks"} open` : "";
 				const specTag = activeSpec ? ` · spec:${activeSpec.requirementCount}req` : "";
 				ctx.ui.setStatus(
 					"modulator",
-					`modulator: ${v2Role}/${phase}${modeTag}${reviewTag} · ${activeCount}rules${warnTag}${errTag}${specTag}`,
+					`modulator: ${work.role}${modeTag}${reviewTag}${openTag} · ${activeCount}rules${warnTag}${errTag}${specTag}`,
 				);
 				return;
 			}
@@ -778,6 +832,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const getSecondLookModel = () => v2Settings?.models.secondLook ?? null;
 		const getWitnessSetting = () => v2Settings?.models.witness ?? null;
 		const getWitnessModels = (): string[] => parseWitnessModels(getWitnessSetting()) ?? [];
+		// The active rules already leave out those that do not run on this model.
+		const canSelfReview = (): boolean =>
+			Boolean(v2Adapter?.getAllowReviewCalls() && v2Resolution.activeRules.some(({ rule }: any) => rule.do.review));
 
 		/** Tell the user once per session that nothing checks the code the agent edits in the default role. */
 		const tellChecksOff = (event: ToolResultEvent, ctx: ExtensionContext) => {
@@ -794,11 +851,30 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const [build, noReview] = ctx.hasUI
 				? ["/modulator build", "/modulator review-off"]
 				: ["--modulator-role build", "--modulator-no-review"];
-			// The active rules already leave out those that do not run on this model.
-			const reviews = v2Adapter?.getAllowReviewCalls() && v2Resolution.activeRules.some(({ rule }: any) => rule.do.review);
+			const reviews = canSelfReview();
 			warn(ctx, `modulator: the build checks are off in chat. Use ${build} to turn them on${
 				reviews ? `; it can also run one self-review, billed by your model provider, unless you use ${noReview}` : ""}.`);
-			pi.appendEntry(CHAT_NOTICE_ENTRY);
+			pi.appendEntry(CHAT_NOTICE_ENTRY, { reviews });
+		};
+
+		/** Tell the user once per session, when a build starts, that it can start a billed review. */
+		const tellReviewBilled = (ctx: ExtensionContext) => {
+			if (engineKind !== "v2" || !v2Controller || v2Role !== "build" || v2Mode !== "active" || v2ReviewDepth > 0) return;
+			// The witness check is a choice of the user, and it replaces the review of the build's own model.
+			if (!canSelfReview() || (getWitnessModels().length && !getReviewModel())) return;
+			const told = ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" &&
+				entry.customType === CHAT_NOTICE_ENTRY && (entry.data as { reviews?: boolean })?.reviews);
+			if (told || wasShown(ctx, "review")) return;
+			showLine(activityLine("this build can run one self-review, billed by your model provider. Use /modulator review-off to skip it"), { once: "review" });
+		};
+
+		/** Tell the user once in each new session that Modulator runs, and how to start. */
+		const tellOn = (ctx: ExtensionContext) => {
+			if (!v2Controller || v2Mode !== "active" || v2ReviewDepth > 0) return;
+			if (wasShown(ctx, "on") || ctx.sessionManager.getEntries().some((entry) => entry.type === "message")) return;
+			// The skills are absent if the user loads only the extension or turns skill commands off.
+			const hasSkill = pi.getCommands().some(({ name }) => name === "skill:modulator-spec");
+			showLine(activityLine(`on. ${hasSkill ? "Start with /skill:modulator-spec <goal>" : "Use /modulator build to turn the build checks on"}`), { once: "on" });
 		};
 
 		const stopV2 = () => {
@@ -904,7 +980,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			const reviewModel = getReviewModel();
 			const reviewer = reviewModel ? splitThinking(reviewModel) : null;
-			const reviewRunner = options.reviewRunner ?? ((params: any) => {
+			const runReview = options.reviewRunner ?? ((params: any) => {
 				const targetModel = reviewer ? reviewer.model : (params.model ?? formatModelLabel(ctx.model));
 				const reviewThinking = resolveWorkloadThinking(targetModel, "review", pi.getThinkingLevel(), {
 					explicitThinking: reviewer?.thinking ?? null,
@@ -913,6 +989,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
+			const reviewRunner = (params: any) => {
+				activity.reviewStarted();
+				return runReview(params);
+			};
 			const warnSameModel = (check: string, reference: string, buildModel: string) => {
 				// A program reads JSON output, for example the parent of a subagent.
 				if (splitThinking(reference).model !== buildModel || (!ctx.hasUI && ctx.mode === "json")) return;
@@ -1088,8 +1168,16 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2Controller = createPiHookController({
 				...study?.hooks,
 				// Both a completion tool and a plain final reply can start or finish a repair.
+				onDecision: activity.decide,
+				onOutcomes: activity.report,
+				onToolResultActivity(outcomes: any[], noteTool: string | null) {
+					activity.report(outcomes);
+					if (noteTool) activity.note(noteTool);
+					activity.flush();
+				},
 				onFinishResult(result: any) {
 					study?.hooks.onFinishResult(result);
+					activity.finish(result);
 					if (result.enteredRepairPhase) {
 						restoreRepairThinking ??= applyV2WorkloadThinking(lastCtx, "repair");
 					} else if (result.accepted) {
@@ -1766,6 +1854,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
+			activity.reset(ctx.sessionManager.getEntries().flatMap((entry) => {
+				if (entry.type !== "custom" || entry.customType !== ACTIVITY_ENTRY) return [];
+				const keys = (entry.data as { onceKeys?: string[] })?.onceKeys;
+				return Array.isArray(keys) ? keys : [];
+			}));
 			previousReviewPasses = 0;
 			v2MatrixIds = [];
 			v2RecordsWarned = false;
@@ -1870,6 +1963,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 				await initializeV2(ctx, { explicitMode });
 				tellUserConfigProblems(ctx);
+				tellOn(ctx);
+				tellReviewBilled(ctx);
 				return;
 			}
 
@@ -1938,6 +2033,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					await v2Controller?.onInput({ text }, ctx);
 					syncRoleThinking(ctx);
 					tellUserConfigProblems(ctx);
+					tellReviewBilled(ctx);
 					syncActiveTools();
 					showStatus(ctx);
 				} else {
@@ -1953,6 +2049,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		pi.on("before_agent_start", async (event, ctx) => {
 			if (engineKind === "v2") {
 				if (!v2Controller) return;
+				tellReviewBilled(ctx);
 				return await v2Controller.onBeforeAgentStart(event, ctx);
 			}
 
@@ -2011,7 +2108,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v1Session.endTurn(calls);
 		});
 
-		pi.on("tool_call", async (event) => {
+		pi.on("tool_call", async (event, ctx) => {
 			if (engineKind === "v2") {
 				if (v2ReviewDepth > 0 && (!v2Controller || v2Mode !== "active" || !REVIEW_TOOLS.includes(event.toolName))) {
 					return { block: true, reason: "Tool unavailable in isolated review." };
@@ -2021,7 +2118,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					return;
 				}
 				v2FinishAccepted = false;
-				return await v2Controller.onToolCall(event);
+				const result = await v2Controller.onToolCall(event);
+				activity.flush();
+				refreshWorkStatus(ctx);
+				return result;
 			}
 
 			if (!v1Session) return;
@@ -2049,13 +2149,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		});
 
-		pi.on("tool_result", async (event) => {
+		pi.on("tool_result", async (event, ctx) => {
 			if (engineKind === "v2") {
 				if (!v2Controller) return;
 				if ((ALL_MODULATOR_TOOLS as readonly string[]).includes(event.toolName)) {
 					return;
 				}
-				return await v2Controller.onToolResult(event);
+				const result = await v2Controller.onToolResult(event);
+				refreshWorkStatus(ctx);
+				return result;
 			}
 
 			if (!v1Session) return;
@@ -2146,10 +2248,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.registerCommand("modulator", {
 			description:
-				"Inspect or control @pathguided/modulator: /modulator [status|explain|off|silent|active|trust [check|list|approve|revoke]|chat|build [spec]|review [spec]|review-off|review-on|stack <names>|spec <path>|load <v1-profile> [sha256]]",
+				"Inspect or control @pathguided/modulator: /modulator [status|summary|explain|off|silent|active|trust [check|list|approve|revoke]|chat|build [spec]|review [spec]|review-off|review-on|stack <names>|spec <path>|load <v1-profile> [sha256]]",
 			getArgumentCompletions: (prefix: string) =>
 				[
 					"status",
+					"summary",
 					"explain",
 					"off",
 					"silent",
@@ -2174,6 +2277,25 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 				if (verb === "status") {
 					ctx.ui.notify(formatStatusReport(ctx), "info");
+					return;
+				}
+
+				if (verb === "summary") {
+					if (engineKind !== "v2" || !v2RecordStore) {
+						ctx.ui.notify(`modulator: no summary, because ${engineKind === "v2" ? "records are not being saved" : "the archived v1 engine saves no records"}`, "warning");
+						return;
+					}
+					const sessionId = v2Controller?.getState().sessionId ?? getSessionId(ctx);
+					let text = "";
+					const write = (chunk: string) => { text += chunk; };
+					cmdSummary({ session: sessionId }, { stdout: write, stderr: write }, {
+						records: v2RecordStore.readAll({ sessionId }),
+						source: v2RecordStore.recordsDir,
+						eventsDir: v2EventStore?.eventsDir ?? null,
+						repoPath: checkoutRoot(ctx.cwd),
+					});
+					if (canShowLines && ctx.mode === "tui") showInChat(text.trimEnd(), { summary: true });
+					else ctx.ui.notify(text.trimEnd(), "info");
 					return;
 				}
 
@@ -2425,6 +2547,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 							await initializeV2(ctx, { explicitMode: v2Mode });
 						}
 						tellUserConfigProblems(ctx);
+						tellReviewBilled(ctx);
 						syncActiveTools();
 						showStatus(ctx);
 						return;
@@ -2440,7 +2563,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				}
 
 				ctx.ui.notify(
-					`Unknown /modulator subcommand '${verb}'. Use: status, explain, off, silent, active, trust, chat, build, review, review-off, review-on, stack, spec, load`,
+					`Unknown /modulator subcommand '${verb}'. Use: status, summary, explain, off, silent, active, trust, chat, build, review, review-off, review-on, stack, spec, load`,
 					"warning",
 				);
 			},

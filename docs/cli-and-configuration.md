@@ -421,6 +421,7 @@ Choose models other than the build's, best of another family. Modulator warns if
 | Command | Effect |
 | --- | --- |
 | `/modulator` or `/modulator status` | Show active engine, role, model, attached spec, mode, packs, and storage paths. |
+| `/modulator summary` | Show what Modulator did in this session, as [`modulator summary`](#local-cli-modulator) does. The model does not see it. |
 | `/modulator explain` | Show active, overridden, disabled, and rejected rules with pack origins and SHA-256 digests. |
 | `/modulator trust [check\|list\|approve [pack-id]\|revoke <pack-id>]` | Check, approve, list, or revoke `.modulator/` team pack digests for the current repository. |
 | `/modulator chat` | Switch to the low-cost `chat` role (`0` start bytes, no finish gates or review sessions). |
@@ -433,6 +434,26 @@ Choose models other than the build's, best of another family. Modulator warns if
 | `/modulator spec [path]` | Parse and attach `spec.md` (omit `path` to clear). |
 | `/modulator load <id\|path\|url> [sha256]` | Load an [archived v1 profile](v1-compatibility.md) without restarting Pi. |
 | `/modulator ambient` | Switch to `ambient` role in v1 compatibility mode (maps to `chat` in v2). |
+
+### Activity lines
+
+In the terminal UI, Pi shows one dim line in the chat each time Modulator does something:
+
+```
+Modulator · on. Start with /skill:modulator-spec <goal>
+Modulator · showed the current lines after a failed edit
+Modulator · finish held: typecheck has not passed since the last edit
+Modulator · checks passed, finish allowed
+```
+
+- The lines are for you only. Pi saves them in the session file and does not send them to the model.
+- A time limit on a command gets one line per session for each rule. `/modulator summary` counts them all.
+- If the tool of a check is not installed, a line says once that the finish was not checked, and why.
+- When a build starts that can run a billed [self-review](../README.md#roles-and-model-billing), a line says so once per session. Use `/modulator review-off` to skip the review.
+- There are no lines in `silent` or `off` mode, with `pi -p`, or in JSON and RPC mode. The archived v1 engine has none either.
+- Use `modulator config set notices off` to hide the lines across sessions, or `MODULATOR_NOTICES=off` for one launch. Warnings and `/modulator summary` still appear.
+
+The footer shows the role and the checks that would hold a finish now, for example `modulator: build · 1 check open`.
 
 ### Notice in the default role
 

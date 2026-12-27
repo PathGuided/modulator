@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- In the terminal UI of Pi, one dim line in the chat says each time what Modulator did, such as why a finish is held and when it passes. The model does not see the lines. `/modulator summary` shows the summary of the session, and the footer shows how many checks are open. The shared `notices` setting controls these lines (`docs/cli-and-configuration.md#activity-lines`).
 - `modulator status` shows the settings of a folder with their sources, the coding agents on the machine and the last session. `modulator doctor` finds setup problems and names a fix for each. `modulator summary --follow` prints one line for each new action, and `modulator --version` prints the version (`docs/troubleshooting.md`).
 - Claude Code and Codex show one short line in the chat each time Modulator acts, for example when it holds a finish and when the checks pass. The model never receives these lines. When a build ends and the tool of a check is not installed, a line says that nothing checked it. `modulator config set notices off` hides them in every session, and `MODULATOR_NOTICES=off` in one. When Modulator runs as a plugin, its build command turns the finish checks on for that session.
 - `modulator config` shows, changes and checks your own config: `path`, `show`, `init`, `set`, `unset` and `validate`. `set` checks a value before it writes and suggests the right name for a typo.

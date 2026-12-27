@@ -194,6 +194,7 @@ async function runV2PiSession({
     const uiStatus = new Map();
     // `pi -p` binds no UI.
     await session.bindExtensions(!ui ? { mode } : {
+      mode,
       uiContext: {
         select: async () => undefined,
         confirm: async () => false,
@@ -349,7 +350,7 @@ test('v2 E2E: default first-install chat mode stays low-cost, gates heavy finish
       run.records.filter((r) => r.opportunity.event_type === 'start' && r.delivery.status === 'delivered').length,
       0,
     );
-    assert.ok(String(run.uiStatus.get('modulator')).includes('chat/chat'));
+    assert.match(run.uiStatus.get('modulator'), /^modulator: chat\b/);
   } finally {
     ws.cleanup();
   }
@@ -3023,6 +3024,97 @@ const writes = (path) => () => piAi.fauxAssistantMessage(
   [piAi.fauxToolCall('write', { path, content: `// ${path}\n` })], { stopReason: 'toolUse' },
 );
 const buildNotices = (run) => run.uiNotices.map((n) => n.message).filter((text) => text.includes('/modulator build'));
+
+// node --test --test-name-pattern='activity lines' test/v2-e2e.test.mjs
+test('activity lines go to the terminal UI only, and leave the requests and the session tree as they were', async () => {
+  const lines = (run) => run.session.sessionManager.getEntries().filter((entry) => entry.customType === 'modulator-activity');
+  const call = (name, args) => () => piAi.fauxAssistantMessage([piAi.fauxToolCall(name, args)], { stopReason: 'toolUse' });
+  const responses = () => [
+    () => piAi.fauxAssistantMessage([
+      piAi.fauxToolCall('read', { path: 'src/none.ts' }), piAi.fauxToolCall('read', { path: 'src/gone.ts' }),
+    ], { stopReason: 'toolUse' }),
+    call('edit', { path: 'src/app.ts', edits: [{ oldText: 'a + b', newText: 'b + a' }] }),
+    reply, reply, reply,
+  ];
+  const build = async (options, prompts = ['/modulator build', 'one', '/modulator summary']) => {
+    const workspace = makeTempGitRepo();
+    try {
+      const run = await runV2PiSession({ workspace, prompts, responses: responses(), ...options });
+      // What a provider gets, without the random call IDs and the temporary folder.
+      const sent = run.contexts.map((ctx) => ctx.messages.map(({ role, sections, content }) => (
+        { role, sections, content: Array.isArray(content) ? content.map(({ id, ...part }) => part) : content })));
+      const requests = JSON.stringify(sent).replaceAll(workspace.outer, '');
+      return { run, requests };
+    } finally {
+      workspace.cleanup();
+    }
+  };
+
+  const { run: shown, requests } = await build({ mode: 'tui' });
+  assert.ok(lines(shown).some(({ data }) => /finish held/.test(data.text)));
+  assert.ok(lines(shown).some(({ data }) => /Modulator session /.test(data.text)), 'summary');
+  for (const { data } of lines(shown)) assert.equal(shown.contexts.some((ctx) => JSON.stringify(ctx).includes(data.text)), false);
+
+  const entries = shown.session.sessionManager.getEntries();
+  assert.deepEqual(shown.session.sessionManager.getBranch().map(({ id }) => id), entries.map(({ id }) => id), 'one branch');
+  const first = entries.findIndex(({ message }) => message?.role === 'assistant');
+  const calls = entries[first].message.content.filter(({ type }) => type === 'toolCall').map(({ id }) => id);
+  const results = entries.slice(first + 1).filter(({ message }) => message).slice(0, 2);
+  assert.deepEqual(results.map(({ message }) => message.toolCallId), calls);
+
+  const off = await build({ mode: 'tui', env: { MODULATOR_NOTICES: 'off' } });
+  assert.deepEqual(lines(off.run).map(({ data }) => data.summary), [true]);
+  assert.equal(off.requests, requests);
+
+  const preferences = makeTempGitRepo();
+  try {
+    const config = join(preferences.outer, 'modulator.json');
+    writeFileSync(config, JSON.stringify({ notices: 'off' }));
+    const run = (env) => runV2PiSession({
+      workspace: preferences, mode: 'tui', env: { MODULATOR_USER_CONFIG: config, ...env },
+    });
+    assert.deepEqual(lines(await run({ MODULATOR_NOTICES: '' })), []);
+    assert.ok(lines(await run({ MODULATOR_NOTICES: 'on' })).some(({ data }) => data.once === 'on'));
+  } finally {
+    preferences.cleanup();
+  }
+  for (const options of [{ mode: 'rpc' }, { mode: 'json', ui: false }, { mode: 'print', ui: false }, { mode: 'tui', env: { MODULATOR_MODE: 'silent' } }]) {
+    assert.deepEqual(lines((await build(options, ['/modulator build'])).run), [], JSON.stringify(options));
+  }
+});
+
+// node --test --test-name-pattern='told once' test/v2-e2e.test.mjs
+test('the user is told once per session that Modulator is on and that a build can start a billed review', async () => {
+  const workspace = makeTempGitRepo();
+  const told = (run) => run.session.sessionManager.getEntries().flatMap((entry) => entry.data?.once ?? []);
+  try {
+    const manager = piAgent.SessionManager.create(workspace.dir, join(workspace.outer, 'sessions'));
+    const first = await runV2PiSession({
+      workspace, mode: 'tui', sessionManager: manager, responses: [reply, reply],
+      prompts: ['/skill:modulator-build one', '/skill:modulator-build two'],
+    });
+    assert.deepEqual(told(first), ['on', 'review']);
+    const resumed = await runV2PiSession({
+      workspace, mode: 'tui', sessionManager: piAgent.SessionManager.open(manager.getSessionFile()),
+      prompts: ['/modulator build'],
+    });
+    assert.deepEqual(told(resumed), ['on', 'review']);
+
+    const startup = await runV2PiSession({
+      workspace, mode: 'tui', env: { MODULATOR_ROLE: 'build' },
+    });
+    assert.deepEqual(told(startup), ['on', 'review']);
+
+    for (const options of [
+      { prompts: ['/modulator review-off', '/modulator build'] },
+      { modelId: 'anthropic/claude-opus-4.8', prompts: ['/modulator build'] },
+      // The notice about the build checks names the review as well.
+      { prompts: ['one', '/modulator build'], responses: [writes('src/a.mjs'), reply] },
+    ]) assert.deepEqual(told(await runV2PiSession({ workspace, mode: 'tui', ...options })), ['on'], JSON.stringify(options));
+  } finally {
+    workspace.cleanup();
+  }
+});
 
 // node --test --test-name-pattern='default chat role' test/v2-e2e.test.mjs
 test('the first source edit in the default chat role tells the user once per session, and never the model', async () => {
