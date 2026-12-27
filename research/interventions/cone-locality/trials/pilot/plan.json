@@ -1,0 +1,24 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Spatial locality",
+  "mechanism": "When the 400-file pool omits the changed producer, recover nearby caller evidence at the existing second look. Use the same prompt builder, parser and delivered feedback format.",
+  "trigger": "End of a candidate policy change with an untouched caller. The full breadth-first pool omits the changed file.",
+  "hypothesis": "A reviewer can spot a unit mismatch with the caller in view and a builder can repair it. A clean change may be reopened or damaged.",
+  "arms": {
+    "stock": "Shipped breadth-first interface cone and explicit abstention.",
+    "rescue": "Same review with guarded local traversal and unchanged output limits."
+  },
+  "primary": ["stock","rescue"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "tasks": ["retention","dispatch"],
+  "seed": 812794,
+  "repeats": 1,
+  "settings": "Model denotes reviewer. Builder is the opposite listed model. Both low, temperature 0, 8192 tokens per reply. Serial pinned OpenRouter via pareto-inference/fp8 (Pareto Inference) or mistral/contributor (Mistral), no fallbacks, verify model and provider. One review then native Pi 1.10 read and edit turns on a flag. No wall or turn cap. Three wholly rejected batches in a row end as I. Stop on infrastructure, pin or budget failure.",
+  "budgetUsd": 0.30,
+  "source": "Two distinct generated three-module policies, each behind 405 catalog modules. Real Git diff and native edit replay. Retention is clean. Dispatch fails to convert minutes to seconds. Both references verified with four mutants each. Pin is byte-identical to stock and not billed. Unconditional locality lost an offline case and is omitted.",
+  "outcome": "P iff all three final files exactly match the specified change. F for any remaining mismatch. I for unparseable review, rejection loop or invalid builder finish. C for length. Count delivered reviews, tool errors, successful edits, total turns, cost and elapsed time including builder.",
+  "decision": "Hold at calibration. Independently require exactly one stock pass, two rescue passes, zero I or C and no extra clean reopen before a separate panel.",
+  "limits": "Enriched scan misses, scripted candidates with a narrow byte-preserving edit scope. This tests the final review phase using in-memory operations. No unrestricted tools or entire production session."
+}

@@ -1,0 +1,31 @@
+{
+  "id": "trees",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Spatial locality",
+  "mechanism": "When the stock 400-file working set contains no changed producer, visit directories with the longest shared prefix first. Reuse the existing lexical interface cone and line budget.",
+  "trigger": "One changed source path at the second-look boundary. A full initial candidate set misses that path. Use only directory entries from the regular traversal.",
+  "hypothesis": "Scanning near the change will recover caller evidence even compared with replacing only the last source in a full set. Always applying locality can displace working evidence.",
+  "arms": {
+    "stock": "Shipped extractInterfaceCone.",
+    "pin": "If available during a local search, replace only the last file with the missing producer.",
+    "nearby": "Always prioritize directories sharing the most leading components with the changed path.",
+    "rescue": "Use nearby only for a full set missing the producer and only if nearby finds that producer."
+  },
+  "primary": ["stock","rescue"],
+  "models": ["offline/deterministic"],
+  "tasks": ["modulator01","modulator02","modulator03","modulator04","modulator05","modulator06","modulator07","modulator08","modulator09","modulator10","modulator11","modulator12","modulator13","modulator14","modulator15","modulator16","modulator17","modulator18","modulator19","modulator20","modulator21","modulator22","modulator23","modulator24","modulator25","modulator26","modulator27","modulator28","modulator29","modulator30","modulator31","modulator32","modulator33","modulator34","modulator35","modulator36","modulator37","modulator38","modulator39","modulator40","modulator41","modulator42","modulator43","modulator44","modulator45","modulator46","modulator47","modulator48","modulator49","modulator50","modulator51","modulator52","modulator53","modulator54","modulator55","modulator56","modulator57","modulator58","modulator59","modulator60","vitest01","vitest02","vitest03","vitest04","vitest05","vitest06","vitest07","vitest08","vitest09","vitest10","vitest11","vitest12","vitest13","vitest14","vitest15","vitest16","vitest17","vitest18","vitest19","vitest20","vitest21","vitest22","vitest23","vitest24","vitest25","vitest26","vitest27","vitest28","vitest29","vitest30","vitest31","vitest32","vitest33","vitest34","vitest35","vitest36","vitest37","vitest38","vitest39","vitest40","vitest41","vitest42","vitest43","vitest44","vitest45","vitest46","vitest47","vitest48","vitest49","vitest50","vitest51","vitest52","vitest53","vitest54","vitest55","vitest56","vitest57","vitest58","vitest59","vitest60","prettier01","prettier02"],
+  "seed": 641982,
+  "repeats": 1,
+  "settings": "No calls or time cap. Same 400 files read and 55 lines rendered at most per arm. Local search uses at most 800 directory visits. Sample regular tracked eligible files only. Probe using the minimal diff header for each producer. No edits, code execution or interpretation of changed symbols.",
+  "budgetUsd": 0,
+  "source": "Pinned regular source files in Modulator src, Vitest packages and Prettier src. Compiler 5.9.2 identifies static relative named imports of direct exported functions and one-line bound call evidence. Order by SHA256 of JSON rows to select one site per producer. Exclude the motivating observations.mjs. Order producers by SHA256 of JSON path and keep up to 60 per project. Only two Prettier producers qualify. Frozen after support and digest inspection, before scanning these samples. Stock calibration 1/2, reference and mutation checks passed.",
+  "digests": {
+    "modulator": "9ba4133f4db86353f49173bc431f4fae49177110618a198bfb1cbf13fbd9cac8",
+    "vitest": "c3dbc5573dd3885072124613beb5a1c84379a3c7b4baf5fa8117f7d034698e74",
+    "prettier": "2a98313910973a9f45d4798dae00576ca1d4e7e15aaa61e4328108aa76d38c2f"
+  },
+  "outcome": "P when the rendered caller context contains the exact selected call line with correct path, line number and content. F otherwise. Verify stock equivalence. Report file coverage and incremental directory visits.",
+  "decision": "Advance rescue to an independent behavior trial if it gains at least five calls over stock and at least two over pin separately in both Modulator and Vitest, with zero stock losses anywhere. Retire if any stock loss or no gain over pin across the two large samples. Otherwise hold. Prettier is descriptive except for losses.",
+  "limits": "One labelled site per producer. Files within projects are related. Tracked source snapshots omit unrelated directory entries. Named ESM exports only. No inference about natural edits, defect detection or accepted builds."
+}
