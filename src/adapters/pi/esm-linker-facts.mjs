@@ -179,7 +179,7 @@ export function inspectCjsExports(source) {
   const staticNamed = new Set();
   let isDynamic = false;
 
-  for (const m of code.matchAll(/\b(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=/g)) {
+  for (const m of code.matchAll(/\b(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)) {
     staticNamed.add(m[1]);
   }
   const objAssign = code.match(/\bmodule\.exports\s*=\s*\{([\s\S]*?)\}\s*;?/);
@@ -187,9 +187,8 @@ export function inspectCjsExports(source) {
     for (const km of objAssign[1].matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?::|,|$)/gm)) {
       staticNamed.add(km[1]);
     }
-  } else if (/\bmodule\.exports\s*=/.test(code)) {
+  } else if (/\bmodule\.exports\s*=(?!=)/.test(code)) {
     isDynamic = true;
-    staticNamed.clear();
   }
 
   const hintKeys = new Set([...staticNamed]);
@@ -328,6 +327,25 @@ function extractEntryCandidates(cwd, outputText) {
     seen.add(res.relPath);
     out.push(res.relPath);
   };
+
+  // Recover standalone Node SyntaxError header URL (e.g., `file:///path/file.mjs:1\nimport ...\n^\nSyntaxError: ...`)
+  const headerRe =
+    /^(file:\/\/[^\r\n]+):(\d+)\r?\n([^\r\n]+)\r?\n[ \t]*\^+\r?\nSyntaxError: (?:Named export '[^']+' not found\. )?The requested module '([^']+)' (?:is a CommonJS module|does not provide an export named ')/gm;
+  for (const hm of outputText.matchAll(headerRe)) {
+    const [, url, lineNo, citedLine, spec] = hm;
+    let filePath;
+    try {
+      filePath = fileURLToPath(url);
+    } catch {
+      continue;
+    }
+    const loaded = readBoundedText(cwd, filePath);
+    if (!loaded) continue;
+    const diskLine = loaded.text.split(/\r?\n/)[Number(lineNo) - 1];
+    if (diskLine !== citedLine) continue;
+    if (!parseEsmImports(citedLine).some((imp) => imp.spec === spec)) continue;
+    tryAdd(url);
+  }
 
   for (const m of outputText.matchAll(/\bimported from\s+([^\s\r\n'"]+)/g)) tryAdd(m[1]);
   for (const m of outputText.matchAll(/\bat\s+(?:[^\s()]+\s+\()?((?:file:\/\/|\/|\.?\/)?[^\s():\r\n]+\.(?:mjs|js|cjs))(?:[:\d)]|$)/g)) {
