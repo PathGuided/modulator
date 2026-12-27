@@ -1,0 +1,88 @@
+{
+  "planHash": "88a43d4150c0493e80c23b4ef16e267df75ab5d96bc6aa66e681f8965bcc70d2",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-edit-hook",
+      "marks": "FFPPFFPPPP",
+      "usd": 0.004338,
+      "elapsedMs": 135825
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "matched-trigger-dimensional-unit-prose",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.005252,
+      "elapsedMs": 145923
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bridgman-dimensional-seam-slice",
+      "marks": "FFPPPPPPPP",
+      "usd": 0.004612,
+      "elapsedMs": 145821
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-edit-hook",
+      "marks": "FFFFFFFFFP",
+      "usd": 0.001202,
+      "elapsedMs": 42667
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "matched-trigger-dimensional-unit-prose",
+      "marks": "PPPPPFFPPP",
+      "usd": 0.00373,
+      "elapsedMs": 82603
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bridgman-dimensional-seam-slice",
+      "marks": "FPPPFFPPPP",
+      "usd": 0.00275,
+      "elapsedMs": 62062
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-edit-hook",
+      "marks": "PFPPCFPPPP",
+      "usd": 0.008387,
+      "elapsedMs": 335482
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "matched-trigger-dimensional-unit-prose",
+      "marks": "PFFPFFPPPP",
+      "usd": 0.005225,
+      "elapsedMs": 272711
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bridgman-dimensional-seam-slice",
+      "marks": "PFPPFPPPPP",
+      "usd": 0.005938,
+      "elapsedMs": 281474
+    }
+  ],
+  "finding": "Across 30 paired 14-file dimensional scale-factor builds per arm (90 episodes, $0.0414 total across TIME, MONEY, RATE, and STORAGE seams), stock-edit-hook passed 14/30, matched-trigger-dimensional-unit-prose passed 23/30, and bridgman-dimensional-seam-slice passed 23/30 (0 advance, 3 hold, 0 retire).",
+  "next": "Hold slice graduation; evaluate lightweight dimensional-conflict trigger dose where prose active control matched accuracy.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock edit hook passed 6/10 ($0.0043, local unit green 8/10), matched-trigger dimensional prose passed 9/10 ($0.0053, local unit green 10/10), and Bridgman dimensional seam slice passed 8/10 ($0.0046, local unit green 8/10; gains=2, losses=0).",
+      "next": "Hold slice dose; lightweight dimensional-unit conflict prose trigger matched or exceeded accuracy at lower cost on this endpoint."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock edit hook passed 1/10 ($0.0012, local unit green 10/10), matched-trigger dimensional prose passed 8/10 ($0.0037, local unit green 9/10), and Bridgman dimensional seam slice passed 7/10 ($0.0027, local unit green 10/10; gains=6, losses=0).",
+      "next": "Hold slice dose; lightweight dimensional-unit conflict prose trigger matched or exceeded accuracy at lower cost on this endpoint."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Stock edit hook passed 7/10 ($0.0084, local unit green 9/10), matched-trigger dimensional prose passed 6/10 ($0.0052, local unit green 9/10), and Bridgman dimensional seam slice passed 8/10 ($0.0059, local unit green 9/10; gains=1, losses=0).",
+      "next": "Keep under observation; positive/neutral signal did not clear the >=2 net-gain advancement threshold over active control."
+    }
+  }
+}

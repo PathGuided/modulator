@@ -1,0 +1,88 @@
+{
+  "planHash": "6b4927c797fb1f6dd5cba560cc3e1029baaf161707af7bc4791740785529cb78",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped-regex-escalate-advisory-refusal",
+      "marks": "FFFFPFPPPP",
+      "usd": 0.00147,
+      "elapsedMs": 46973
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "no-advisory-escalation",
+      "marks": "FFFFFFPPPP",
+      "usd": 0,
+      "elapsedMs": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "entailed-dual-anchor-advisory-promotion",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001594,
+      "elapsedMs": 37512
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped-regex-escalate-advisory-refusal",
+      "marks": "FFFPPPPPPP",
+      "usd": 0.001253,
+      "elapsedMs": 35659
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "no-advisory-escalation",
+      "marks": "FFFFFFPPPP",
+      "usd": 0,
+      "elapsedMs": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "entailed-dual-anchor-advisory-promotion",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.001255,
+      "elapsedMs": 23192
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "shipped-regex-escalate-advisory-refusal",
+      "marks": "FFFFFFPPPP",
+      "usd": 0.001425,
+      "elapsedMs": 73793
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "no-advisory-escalation",
+      "marks": "FFFFFFPPPP",
+      "usd": 0,
+      "elapsedMs": 0
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "entailed-dual-anchor-advisory-promotion",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002083,
+      "elapsedMs": 107021
+    }
+  ],
+  "finding": "Across 30 paired 14-file review-escalation + repair episodes per arm (90 episodes, $0.0091 total), shipped-regex-escalate-advisory-refusal passed 16/30, no-advisory-escalation passed 12/30, and entailed-dual-anchor-advisory-promotion passed 30/30 (3 advance, 0 hold, 0 retire).",
+  "next": "Graduate $0-LLM Neyman-Pearson dual-anchor (verified checkout source locus + <specification> clause entailment) advisory promotion into src/detectors/universal-review.mjs and src/review-gates.mjs.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Shipped regex escalate-advisory passed 5/10 ($0.0015; defectiveRescued=1/6, cleanPreserved=4/4, cleanFalseReopens=0/4), no-advisory-escalation passed 4/10 ($0.0000; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), and entailed dual-anchor advisory promotion passed 10/10 ($0.0016; defectiveRescued=6/6, cleanPreserved=4/4, cleanFalseReopens=0/4; gains=5, losses=0).",
+      "next": "Replace regex-only defect_marked_advisory refusal turns in packs/universal/pack.json:599-625, src/detectors/universal-review.mjs:219-240, and src/review-gates.mjs:276-290 with $0-LLM dual-anchor source + specification entailment promotion."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Shipped regex escalate-advisory passed 7/10 ($0.0013; defectiveRescued=3/6, cleanPreserved=4/4, cleanFalseReopens=0/4), no-advisory-escalation passed 4/10 ($0.0000; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), and entailed dual-anchor advisory promotion passed 10/10 ($0.0013; defectiveRescued=6/6, cleanPreserved=4/4, cleanFalseReopens=0/4; gains=3, losses=0).",
+      "next": "Replace regex-only defect_marked_advisory refusal turns in packs/universal/pack.json:599-625, src/detectors/universal-review.mjs:219-240, and src/review-gates.mjs:276-290 with $0-LLM dual-anchor source + specification entailment promotion."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Shipped regex escalate-advisory passed 4/10 ($0.0014; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), no-advisory-escalation passed 4/10 ($0.0000; defectiveRescued=0/6, cleanPreserved=4/4, cleanFalseReopens=0/4), and entailed dual-anchor advisory promotion passed 10/10 ($0.0021; defectiveRescued=6/6, cleanPreserved=4/4, cleanFalseReopens=0/4; gains=6, losses=0).",
+      "next": "Replace regex-only defect_marked_advisory refusal turns in packs/universal/pack.json:599-625, src/detectors/universal-review.mjs:219-240, and src/review-gates.mjs:276-290 with $0-LLM dual-anchor source + specification entailment promotion."
+    }
+  }
+}
