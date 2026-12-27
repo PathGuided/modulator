@@ -284,6 +284,18 @@ test('unread peers belong to the same qualified type as the edit', () => {
       'void A::Queue::Reset() { head = 0; }',
       'namespace B {', 'void Queue::Unrelated() { this->head = 0; }', '}',
     ], '    return head;', '    return head + 1;', 'void A::Queue::Reset() { head = 0; } — mutates: head'],
+    ['src/Queue.cs', [
+      'class Queue {', '  int head;', '  int Read() {', '    return head;', '  }',
+      ...OWNED_PAD, '  void Reset() { head = 0; }', '}',
+      'class Queue<T> {', '  int head;', '  Queue() { head = 1; }', '  void Unrelated() { head = 0; }', '}',
+      'class Queue<K, V> {', '  int head;', '  void Unrelated() { head = 0; }', '}',
+    ], '    return head;', '    return head + 1;', 'void Reset() { head = 0; } — mutates: head'],
+    ['src/queue.cpp', [
+      'namespace A {', 'class Queue {', '  int head;',
+      '  int Read() {', '    return head;', '  }',
+      '  void Reset();', '};', '}', ...OWNED_PAD,
+      'void ::A::Queue::Reset() { head = 0; }',
+    ], '    return head;', '    return head + 1;', 'void ::A::Queue::Reset() { head = 0; } — mutates: head'],
   ];
   for (const [path, lines, from, to, writer] of cases) {
     assert.deepEqual(ownedPeers(path, lines, from, to), [writer], path);

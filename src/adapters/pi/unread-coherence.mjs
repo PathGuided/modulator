@@ -381,11 +381,12 @@ function typeBodies(kind, tokens, mate) {
     if (!opensType(i)) continue;
     let name = at(i - 1) === 'new' ? at(i) : '';
     let named = Boolean(name);
+    let arity = 0; // C# tells `Queue<T>` from `Queue`
     // The body is the first `{`; a `;` or `=` first means there is none.
     for (let k = i + 1; k < tokens.length; k += 1) {
       const t = at(k);
       if (t === '{') {
-        if (name && types.at(-1)?.open !== k) types.push({ name, open: k, close: mate[k] ?? tokens.length });
+        if (name && types.at(-1)?.open !== k) types.push({ name, arity, open: k, close: mate[k] ?? tokens.length });
         break;
       }
       // Stopping at the next one keeps the whole pass linear.
@@ -394,8 +395,13 @@ function typeBodies(kind, tokens, mate) {
         // In C++ a parameter list here makes it a function which returns the type.
         if (kind === 'cpp' && t === '(' && named) break;
         k = mate[k] ?? tokens.length;
-      } else if (/^(?::|<|where|extends|implements)$/.test(t)) named = true;
-      else if (!named && NAME.test(t) && t !== 'final' && !TYPE_WORD.test(t)) name = t;
+      } else if (/^(?::|<|where|extends|implements)$/.test(t)) {
+        if (kind === 'cs' && t === '<' && !named) {
+          for (let j = k + 1; j < tokens.length && !/^[>{;]$/.test(at(j)); j += 1) arity += at(j) === ',';
+          arity += 1;
+        }
+        named = true;
+      } else if (!named && NAME.test(t) && t !== 'final' && !TYPE_WORD.test(t)) name = t;
     }
   }
   return types;
@@ -434,7 +440,7 @@ function typedScopes(kind, tokens, mate, types) {
     if (scope) {
       if (scope.name) {
         scope.namespace = parent?.namespace ?? fileNamespace;
-        const name = scope.name === 'class' ? `class@${i}` : scope.name;
+        const name = scope.name === 'class' ? `class@${i}` : scope.name + (scope.arity ? `\`${scope.arity}` : '');
         scope.type = qualifiedName(parent?.type ?? scope.namespace, name);
       }
       around.push(scope);
@@ -443,6 +449,9 @@ function typedScopes(kind, tokens, mate, types) {
   }
   return scopeAt;
 }
+
+// Words that end a return type or stand before it, and so never qualify a name.
+const CPP_BUILTIN = /^(?:void|bool|char|char8_t|char16_t|char32_t|wchar_t|short|int|long|signed|unsigned|float|double|auto|const|volatile|inline|constexpr|consteval)$/;
 
 // Resolve out-of-line C++ methods to the same qualified identity as inline methods.
 function cppOwner(tokens, end, namespace, knownTypes) {
@@ -461,6 +470,8 @@ function cppOwner(tokens, end, namespace, knownTypes) {
     parts.unshift(at(i));
     if (at(i - 1) !== '::') break;
     i -= 2;
+    // `void ::A::Queue::Reset()` starts at the global scope.
+    if (CPP_BUILTIN.test(at(i)) || !(NAME.test(at(i)) || at(i) === '>')) return parts.join('::');
   }
   const name = parts.join('::');
   const local = qualifiedName(namespace, name);
@@ -495,7 +506,7 @@ function typedMethods(kind, decls, tokens, mate, first, fieldDecls) {
       type = cppOwner(tokens, i - 2, namespace, knownTypes);
     }
     if (!type) continue;
-    const ctor = kind === 'php' ? /^__construct$/i.test(decl.name) : decl.name === type.split('::').at(-1);
+    const ctor = kind === 'php' ? /^__construct$/i.test(decl.name) : decl.name === type.split('::').at(-1).replace(/`\d+$/, '');
     methods.push({ ...decl, type, ctor });
   }
   return methods;
