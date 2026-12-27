@@ -1,0 +1,59 @@
+{
+  "planHash": "78e67a2820c646eeff0a20350329f779647af16efe858b35563c6af17bae3b37",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "node-24.9.0",
+      "arm": "stock",
+      "marks": "FFFFFFFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "static",
+      "marks": "FFFFFFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "full",
+      "marks": "FPPPFFPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "leaf",
+      "marks": "FPFFPFPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "stack",
+      "marks": "FPPPPFPPPFPP",
+      "usd": 0
+    },
+    {
+      "model": "node-24.9.0",
+      "arm": "mixed",
+      "marks": "FPPPPFPPPFPP",
+      "usd": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "9/12 with two frames, 7/12 with one and 6/12 with changed hunks. Both caller fixes recovered. Slow correct work also triggered a hint. No observed exit or output changes.",
+  "next": "Measure observer-induced timeouts before considering behavior calibration. Never infer that a hot function is defective.",
+  "records": [
+    {"plain": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": true, "full": [{"file": "test/integration.test.mjs", "line": 1}], "tail": [{"file": "test/integration.test.mjs", "line": 1}]}},
+    {"plain": {"timeout": true, "text": "", "ms": 1001, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": true, "full": [{"file": "src/scan.mjs", "line": 1}, {"file": "test/integration.test.mjs", "line": 1}], "tail": [{"file": "src/scan.mjs", "line": 1}, {"file": "test/integration.test.mjs", "line": 1}]}},
+    {"plain": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1007, "hunks": [], "captured": true, "full": [{"file": "src/frame.mjs", "line": 1}, {"file": "src/parse.mjs", "line": 2}], "tail": [{"file": "src/frame.mjs", "line": 1}, {"file": "src/parse.mjs", "line": 2}]}},
+    {"plain": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": true, "full": [{"file": "src/buffer.mjs", "line": 1}, {"file": "src/chunks.mjs", "line": 2}], "tail": [{"file": "src/buffer.mjs", "line": 1}, {"file": "src/chunks.mjs", "line": 2}]}},
+    {"plain": {"timeout": true, "text": "ok 1 - startup\n", "ms": 1004, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "ok 1 - startup\n", "ms": 1005, "hunks": [], "captured": true, "full": [], "tail": [{"file": "src/late.mjs", "line": 1}]}},
+    {"plain": {"timeout": true, "text": "", "ms": 1009, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": true, "full": [{"file": "src/pair.mjs", "line": 2}, {"file": "test/integration.test.mjs", "line": 1}], "tail": [{"file": "src/pair.mjs", "line": 2}, {"file": "test/integration.test.mjs", "line": 1}]}},
+    {"plain": {"timeout": true, "text": "ok 1 - startup\n", "ms": 1005, "hunks": ["src/change.mjs"], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "ok 1 - startup\n", "ms": 1004, "hunks": ["src/change.mjs"], "captured": true, "full": [{"file": "src/change.mjs", "line": 1}, {"file": "test/integration.test.mjs", "line": 1}], "tail": [{"file": "src/change.mjs", "line": 1}, {"file": "test/integration.test.mjs", "line": 1}]}},
+    {"plain": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1003, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"plain": {"timeout": true, "text": "", "ms": 1005, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1006, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"plain": {"timeout": true, "text": "", "ms": 1009, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": true, "text": "", "ms": 1009, "hunks": [], "captured": true, "full": [{"file": "src/slow.mjs", "line": 1}, {"file": "test/integration.test.mjs", "line": 1}], "tail": [{"file": "src/slow.mjs", "line": 1}, {"file": "test/integration.test.mjs", "line": 1}]}},
+    {"plain": {"timeout": false, "text": "", "ms": 918, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": false, "text": "", "ms": 983, "hunks": [], "captured": true, "full": [], "tail": []}},
+    {"plain": {"timeout": false, "text": "", "ms": 64, "hunks": [], "captured": false, "full": [], "tail": []}, "sampled": {"timeout": false, "text": "", "ms": 118, "hunks": [], "captured": false, "full": [], "tail": []}}
+  ]
+}
