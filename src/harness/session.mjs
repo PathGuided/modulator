@@ -14,7 +14,7 @@ import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteReques
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
 import { REVIEW_PROMPT, splitReport } from './review.mjs';
-import { reminderKey, SESSION_VERSION } from './saved-session.mjs';
+import { reminderKey, secondLookAbstention, SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
 import { WITNESS_REPAIR_MS, createWitnessCheck } from './witness.mjs';
 
@@ -110,7 +110,8 @@ export async function runSession({
   if (role !== 'build') witness = null;
   const reviewReplaced = mode === 'active' && Boolean(witness?.replacesReview);
   let settled = null; // The accepted finish that a second look or witness reopened.
-  const earlierSecondLook = saved?.messages.some(({ role: from, content }) => from === 'user' &&
+  let secondLookAbstainedAt = saved?.secondLookAbstainedAt;
+  const earlierSecondLook = secondLookAbstainedAt != null || saved?.messages.some(({ role: from, content }) => from === 'user' &&
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
@@ -195,6 +196,7 @@ export async function runSession({
     const complete = unanswered ? messages.slice(0, -1) : messages;
     writeFileSync(join(runDir, 'session.json'), JSON.stringify({
       version: SESSION_VERSION, startCommit: baseSha, task, messages: complete, ...(events && { events }),
+      secondLookAbstention: secondLookAbstention(baseSha, task, events, secondLookAbstainedAt),
       ledger: savedLedger(complete[1]),
       ...(Object.keys(reminderCalls).length && { reminderCalls }),
       ...(events && compactedTurns && { compactedTurns }),
@@ -351,6 +353,7 @@ export async function runSession({
           remainingMs: remainingMs(),
         });
       secondLookRecord = record;
+      if (record.status === 'abstained') secondLookAbstainedAt = turn;
       log({ type: 'second_look', timestamp: now(), ...record });
       if (!message && record.status !== 'abstained') onWarning(`Second look ${record.status}: ${record.reason ?? record.error}`);
       if (cancelled()) return null;
@@ -411,12 +414,18 @@ export async function runSession({
     }
     if (signal.aborted) return null;
     if (attempt.refused) {
-      if (spend.usd >= spend.limit) return null;
+      const reason = attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason;
+      if (spend.usd >= spend.limit) {
+        // A completed review answered this report. Without its repair prompt,
+        // saveSession drops the report and continue loses the verdict with it.
+        if (attempt.reviewResult?.verdict === 'needs-fix') say(reason);
+        return null;
+      }
       if (attempt.reviewBlocked || (attempt.reviewResult && !['pass', 'needs-fix'].includes(attempt.reviewResult.verdict))) {
         return end('blocked', { reason: `Self-review did not complete: ${attempt.reviewResult?.error ?? attempt.reason}` });
       }
       if (attempt.stopped) return end('blocked', { reason: attempt.reason, findings: lastReview.findings });
-      return refuse(attempt.ruleIds?.length ? `${attempt.reason}\n${CHECK_HINT}` : attempt.reason);
+      return refuse(reason);
     }
     const skipped = attempt.reviewSkipReason ? ` Self-review skipped: ${attempt.reviewSkipReason}.` : '';
     const gates = openGates();

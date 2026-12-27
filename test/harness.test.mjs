@@ -381,9 +381,13 @@ test('a committed change must be uncommitted so it can be reviewed', async t => 
 });
 
 test('self-reviews count toward the spending limit', async t => {
+  const repo = setup(t);
   const { complete } = scripted([fix('+'), text('Done.'), bash('git diff HEAD')], 0.4);
-  const result = await build(setup(t), complete);
+  const result = await build(repo, complete);
   assert.equal(result.outcome, 'out-of-budget');
+  const saved = readSession(sessionFile(repo), PI_TOOLS);
+  assert.equal(saved.messages.at(-1).role, 'toolResult', 'an unfinished review has no repair prompt');
+  assert.ok(!saved.events.some(event => event.review_result));
 });
 
 test('the time limit stops a running command', async t => {
@@ -653,6 +657,41 @@ const steerText = context => {
   return typeof m.content === 'string' ? m.content : m.content.map(block => block.text).join('\n');
 };
 
+for (const suffix of ['\n', '']) {
+  test(`Pi read pagination reaches EOF ${suffix ? 'with' : 'without'} a final newline`, async t => {
+    const repo = setup(t);
+    const path = 'catalog.mjs';
+    const source = Array.from({ length: 105 }, (_, i) =>
+      `export function entry_${i}() {\n  return ${i};\n}`).join('\n') + suffix;
+    writeFileSync(join(repo.cwd, path), source);
+    const page = (offset, limit) => call('read', { path, offset, limit });
+    const { complete } = scripted([page(281, 40), page(315, 1), page(316, 1), page(317, 40)]);
+    const result = await build(repo, complete, { createFileTools, maxTurns: 4 });
+    assert.equal(result.outcome, 'turn-limit');
+    const [tail, tiny, next, beyond] = readSession(sessionFile(repo), PI_TOOLS).messages
+      .filter(message => message.role === 'toolResult');
+    assert.match(tail.content[0].text, /return 104;/);
+    assert.doesNotMatch(tail.content[0].text, /Use offset=/, 'the final page covers the entire tail');
+    assert.match(tiny.content[0].text, /entry_104/, 'the tiny page still expands to its declaration');
+    assert.equal(next.isError, !suffix);
+    assert.doesNotMatch(next.content[0].text, /entry_104|Use offset=/, 'the next page cannot repeat the tail');
+    assert.equal(beyond.isError, true);
+  });
+}
+
+test('a tiny Pi read can advance past a line larger than the read byte cap', async t => {
+  const repo = setup(t);
+  const path = 'catalog.mjs';
+  const source = '\n'.repeat(250) + `export function last() {\n  return "${'界'.repeat(18000)}";\n}`;
+  writeFileSync(join(repo.cwd, path), source);
+  const { complete } = scripted([call('read', { path, offset: 253, limit: 1 })]);
+  const result = await build(repo, complete, { createFileTools, maxTurns: 1 });
+  assert.equal(result.outcome, 'turn-limit');
+  const last = readSession(sessionFile(repo), PI_TOOLS).messages.at(-1);
+  assert.equal(last.role, 'toolResult');
+  assert.equal(last.content[0].text, '}');
+});
+
 test('a failed Pi edit shows the model the current file and a corrected edit finishes', async t => {
   const repo = setup(t);
   const { complete, contexts } = scripted([
@@ -672,6 +711,50 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
   assert.equal(lastToolResult(contexts[3]).isError, false);
   assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
 });
+
+for (const view of ['preview', 'saved slice', 'stale slice', 'page footer']) {
+  test(`Pi state reminders credit only visible ledger methods after a ${view}`, async t => {
+    const repo = setup(t);
+    const path = 'ledger.mjs';
+    const rates = Array.from({ length: 150 }, (_, i) => `    [${i}, ${i / 100}],`);
+    const source = [
+      'export class Ledger {',
+      '  constructor() { this.total = 0; }',
+      '  charge(amount) { this.total += amount; }',
+      '  static rates = new Map([', ...rates, '  ]);',
+      '  refund(amount) { this.total -= amount; }',
+      '  static credits = new Map([', ...rates, '  ]);',
+      '  balance() { return this.total; }',
+      '}',
+    ].join('\n');
+    writeFileSync(join(repo.cwd, path), source);
+    const steps = [call('read', { path })];
+    if (view === 'saved slice' || view === 'stale slice') {
+      steps.push(context => {
+        if (view === 'stale slice') writeFileSync(join(repo.cwd, path), source.replace('refund(', 'reimburse('));
+        return call('read', { path: lastToolResult(context).details.storedArtifactPath, offset: 156, limit: 1 });
+      });
+    } else if (view === 'page footer') {
+      steps.push(call('read', { path, offset: 150, limit: 5 }));
+    }
+    const edits = [{ oldText: 'this.total += amount;', newText: 'this.total += Math.round(amount);' }];
+    steps.push(call('edit', { path, edits }), call('read', { path: 'add.mjs' }));
+    const { complete, contexts } = scripted(steps);
+    const result = await build(repo, complete, { createFileTools, maxTurns: steps.length });
+    assert.equal(result.outcome, 'turn-limit');
+    assert.match(resultText(contexts[1]), /output stored outside checkout/);
+    assert.match(resultText(contexts[1]), /charge\(amount\)/);
+    assert.match(resultText(contexts[1]), /balance\(\)/);
+    assert.doesNotMatch(resultText(contexts[1]), /refund\(amount\)/);
+    if (view.endsWith('slice')) assert.match(resultText(contexts[2]), /refund\(amount\)/);
+    if (view === 'page footer') assert.match(resultText(contexts[2]), /Use offset=155/);
+    assert.equal(lastToolResult(contexts.at(-1)).isError, false);
+    const note = steerText(contexts.at(-1));
+    if (view === 'saved slice') assert.doesNotMatch(note, /State coherence radar/);
+    else assert.match(note, view === 'stale slice' ? /L156: reimburse\(amount\)/ : /L156: refund\(amount\)/);
+    assert.doesNotMatch(note, /L\d+: (?:charge|balance|constructor)\(/);
+  });
+}
 
 test('a file changed with the Pi write tool needs a new TypeScript check', async t => {
   const repo = setup(t);
@@ -931,6 +1014,31 @@ test('a continued session keeps its review count and open findings', async t => 
   assert.equal(result.findings[0].summary, 'multiplies');
   assert.equal(steps.length, 1, 'no second review was paid for');
 });
+
+for (const [limit, passes] of [[0.75, 2], [0.60, 1]]) {
+  test(`a completed rejection survives a spending stop at $${limit}`, async t => {
+    const repo = setup(t);
+    configure(repo, { budgets: { retries: { max_review_passes_per_session: passes } } });
+    const first = scripted([fix('*'), text('Done.'), text(REJECT)], 0.25);
+    const stopped = await build(repo, first.complete, { spend: { usd: 0, limit } });
+    assert.equal(stopped.outcome, 'out-of-budget');
+    assert.equal(first.contexts.length, 3, 'no repair request after reaching the limit');
+
+    const repair = scripted([fix('+'), text('Fixed.')]);
+    const reviewer = scripted([text(PASS)]);
+    const result = await resume(repo, reviewer.complete, { repairComplete: repair.complete });
+    assert.equal(repair.contexts.length, 2, 'continue uses the repair policy');
+    assert.match(repair.contexts[0].messages.at(-1).content, /multiplies/);
+    assert.equal(reviewer.contexts.length, passes - 1, 'the completed review consumed one pass');
+    if (passes === 1) {
+      assert.equal(result.outcome, 'blocked');
+      assert.match(result.reason, /limit on automatic reviews/);
+    } else {
+      assert.equal(result.outcome, 'finished', result.reason);
+      assert.equal(result.reviewed, true);
+    }
+  });
+}
 
 test('a follow-up without changes does not need another review', async t => {
   const repo = setup(t);

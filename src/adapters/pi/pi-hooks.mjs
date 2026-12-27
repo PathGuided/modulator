@@ -57,7 +57,7 @@ import {
   adjustReadWindowsAfterEdit,
   buildUnreadCoherenceNote,
   readBoundedCheckoutText,
-  recordReadWindow,
+  recordDeliveredRead,
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { resolveCodegenProvenance } from './codegen-provenance.mjs';
@@ -66,6 +66,11 @@ import { buildNonVacuousTestNote } from './nonvacuous-test-guard.mjs';
 import { buildExceptionContractNote } from './exception-contract-guard.mjs';
 import { buildFisheyeOutlineNote, computeFisheyeReadSnap } from './fisheye-read.mjs';
 import { buildJsonWireBoundaryNote } from './json-wire-guard.mjs';
+import { buildHttpRouteContractNote } from './http-route-guard.mjs';
+import { buildPubSubContractNote } from './pubsub-guard.mjs';
+import { buildRetrySideEffectNote } from './retry-guard.mjs';
+import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
+import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -540,6 +545,7 @@ export function createPiHookController({
 
   // $0-LLM partial-read state coherence radar state (universal in active build mode).
   const readDirectory = new Map();
+  const storedReads = new Map();
   const unreadCoherenceKeysSeen = new Set();
   let unreadCoherenceDeliveries = 0;
 
@@ -569,6 +575,26 @@ export function createPiHookController({
   // $0-LLM Herlihy-Liskov JSON wire-boundary guard state (universal in active build mode).
   const jsonWireKeysSeen = new Set();
   let jsonWireDeliveries = 0;
+
+  // $0-LLM Fielding HTTP route-to-consumer contract guard state (universal in active build mode).
+  const httpRouteKeysSeen = new Set();
+  let httpRouteDeliveries = 0;
+
+  // $0-LLM Eugster pub/sub event-contract guard state (universal in active build mode).
+  const pubsubKeysSeen = new Set();
+  let pubsubDeliveries = 0;
+
+  // $0-LLM Helland retry side-effect amplification guard state (universal in active build mode).
+  const retryGuardKeysSeen = new Set();
+  let retryGuardDeliveries = 0;
+
+  // $0-LLM Codd SQL schema-query coupling guard state (universal in active build mode).
+  const schemaQueryKeysSeen = new Set();
+  let schemaQueryDeliveries = 0;
+
+  // $0-LLM Dijkstra acquire-release exit-symmetry guard state (universal in active build mode).
+  const acquireReleaseKeysSeen = new Set();
+  let acquireReleaseDeliveries = 0;
 
   function stopCapture(error) {
     eventSink = null;
@@ -867,6 +893,7 @@ export function createPiHookController({
     tabuDeliveries = 0;
     lastTabuTurn = -10;
     readDirectory.clear();
+    storedReads.clear();
     unreadCoherenceKeysSeen.clear();
     unreadCoherenceDeliveries = 0;
     esmLinkerKeysSeen.clear();
@@ -882,6 +909,16 @@ export function createPiHookController({
     fisheyeOutlinesSeen.clear();
     jsonWireKeysSeen.clear();
     jsonWireDeliveries = 0;
+    httpRouteKeysSeen.clear();
+    httpRouteDeliveries = 0;
+    pubsubKeysSeen.clear();
+    pubsubDeliveries = 0;
+    retryGuardKeysSeen.clear();
+    retryGuardDeliveries = 0;
+    schemaQueryKeysSeen.clear();
+    schemaQueryDeliveries = 0;
+    acquireReleaseKeysSeen.clear();
+    acquireReleaseDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1287,8 +1324,12 @@ export function createPiHookController({
     const codegenProvenanceEnabled = process.env.PI_MODULATOR_CODEGEN_PROVENANCE !== '0';
     const exceptionGuardEnabled = process.env.PI_MODULATOR_EXCEPTION_CONTRACT_GUARD !== '0';
     const jsonWireEnabled = process.env.PI_MODULATOR_JSON_WIRE_GUARD !== '0';
+    const httpRouteEnabled = process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0';
+    const pubsubEnabled = process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0';
+    const retryGuardEnabled = process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0';
+    const schemaQueryEnabled = process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0';
     const prevEditContent =
-      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled) &&
+      (unreadCoherenceEnabled || codegenProvenanceEnabled || exceptionGuardEnabled || jsonWireEnabled || httpRouteEnabled || pubsubEnabled || retryGuardEnabled || schemaQueryEnabled) &&
       role === 'build' &&
       currentMode === 'active' &&
       (toolName === 'edit' || toolName === 'write') &&
@@ -1604,9 +1645,11 @@ export function createPiHookController({
     ) {
       if (toolName === 'read') {
         const startLine = Number.isInteger(inputObj.offset) && inputObj.offset >= 1 ? inputObj.offset : 1;
-        const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
+        const returnedLines = recordDeliveredRead(readDirectory, storedReads, {
+          cwd: sessionCwd, path: pathVal, startLine, limit: inputObj.limit, rawText,
+          truncation: event.details?.truncation, result: deliveryCtx.toolResult,
+        });
         if (returnedLines > 0) {
-          recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
           if (process.env.PI_MODULATOR_FISHEYE_READ !== '0') {
             const outline = buildFisheyeOutlineNote(
               sessionCwd,
@@ -1656,6 +1699,90 @@ export function createPiHookController({
               jsonWireKeysSeen.add(wireHit.key);
               jsonWireDeliveries += 1;
               allNotes.push(wireHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
+            const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
+              httpRouteKeysSeen.add(routeHit.key);
+              httpRouteDeliveries += 1;
+              allNotes.push(routeHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0' && pubsubDeliveries < 4) {
+            const pubHit = buildPubSubContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (pubHit && !pubsubKeysSeen.has(pubHit.key)) {
+              pubsubKeysSeen.add(pubHit.key);
+              pubsubDeliveries += 1;
+              allNotes.push(pubHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0' && retryGuardDeliveries < 4) {
+            const retryHit = buildRetrySideEffectNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (retryHit && !retryGuardKeysSeen.has(retryHit.key)) {
+              retryGuardKeysSeen.add(retryHit.key);
+              retryGuardDeliveries += 1;
+              allNotes.push(retryHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0' && schemaQueryDeliveries < 4) {
+            const schemaHit = buildSchemaQueryCouplingNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (schemaHit && !schemaQueryKeysSeen.has(schemaHit.key)) {
+              schemaQueryKeysSeen.add(schemaHit.key);
+              schemaQueryDeliveries += 1;
+              allNotes.push(schemaHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
+            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
+            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
+              acquireReleaseKeysSeen.add(arHit.key);
+              acquireReleaseDeliveries += 1;
+              allNotes.push(arHit.text);
+            }
+          }
+        }
+      } else if (toolName === 'write' && tracked?.prevEditContent != null) {
+        const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
+        if (nextText != null) {
+          if (process.env.PI_MODULATOR_HTTP_ROUTE_GUARD !== '0' && httpRouteDeliveries < 4) {
+            const routeHit = buildHttpRouteContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (routeHit && !httpRouteKeysSeen.has(routeHit.key)) {
+              httpRouteKeysSeen.add(routeHit.key);
+              httpRouteDeliveries += 1;
+              allNotes.push(routeHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_PUBSUB_CONTRACT_GUARD !== '0' && pubsubDeliveries < 4) {
+            const pubHit = buildPubSubContractNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (pubHit && !pubsubKeysSeen.has(pubHit.key)) {
+              pubsubKeysSeen.add(pubHit.key);
+              pubsubDeliveries += 1;
+              allNotes.push(pubHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_RETRY_IDEMPOTENCY_GUARD !== '0' && retryGuardDeliveries < 4) {
+            const retryHit = buildRetrySideEffectNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (retryHit && !retryGuardKeysSeen.has(retryHit.key)) {
+              retryGuardKeysSeen.add(retryHit.key);
+              retryGuardDeliveries += 1;
+              allNotes.push(retryHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_SCHEMA_QUERY_GUARD !== '0' && schemaQueryDeliveries < 4) {
+            const schemaHit = buildSchemaQueryCouplingNote(sessionCwd, pathVal, tracked.prevEditContent, nextText);
+            if (schemaHit && !schemaQueryKeysSeen.has(schemaHit.key)) {
+              schemaQueryKeysSeen.add(schemaHit.key);
+              schemaQueryDeliveries += 1;
+              allNotes.push(schemaHit.text);
+            }
+          }
+          if (process.env.PI_MODULATOR_ACQUIRE_RELEASE_GUARD !== '0' && acquireReleaseDeliveries < 4) {
+            const arHit = buildAcquireReleaseExitNote(sessionCwd, pathVal, nextText);
+            if (arHit && !acquireReleaseKeysSeen.has(arHit.key)) {
+              acquireReleaseKeysSeen.add(arHit.key);
+              acquireReleaseDeliveries += 1;
+              allNotes.push(arHit.text);
             }
           }
         }
