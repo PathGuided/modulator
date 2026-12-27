@@ -1,0 +1,27 @@
+{
+  "id": "settle",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Longitudinal measurement and baseline timing",
+  "mechanism": "Replace the last-seen revision used to infer a single implicit Pi fix with the revision at delivery when the finding file still matches its isolated copy. Retain the original review identity for explicit answers.",
+  "trigger": "One open blocking finding in an isolated needs-fix review and a known delivery snapshot. Never use probe outcomes or scenario IDs to decide.",
+  "hypothesis": "Unrelated changes made before verdict delivery can masquerade as repairs. A conditional delivery checkpoint should reject more broken services while preserving post-verdict fixes in other files.",
+  "arms": {
+    "stock": "Active default Pi build controller with universal pack.",
+    "path": "Do not infer a fix on changed revision alone if the cited file is still identical to its isolated snapshot.",
+    "arrival": "Use the complete revision at verdict delivery as the last-seen checkpoint for inferring fixes.",
+    "conditional": "Use the delivery checkpoint only if the cited file remains identical. A changed file may already contain an operator fix."
+  },
+  "primary": ["stock", "conditional"],
+  "tasks": ["untouched", "readme", "added", "unrelated", "recorded", "together", "upstream", "declared", "adjacent", "later", "direct", "peer", "lateNoise", "unchangedCommit"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 55931,
+  "budgetUsd": 0,
+  "settings": "Serial, one freshly initialized Git checkout per cell. Native Pi 1.10.0 edits, Node 24 smoke checks and active build finish controller with Mistral 5 Nano label. One scripted isolated review, its delivery and the next finish. No API calls, session timeouts or generated code. Record replay elapsed time including setup and grading for context only.",
+  "source": "ab94b84e. Pi passing verdict drift check in test/pi-adapter.test.mjs, commit during verdict delivery in test/session-commits.test.mjs and the one-finding repair rule. Excludes passing reviews and earlier citation validation. Stock 1/2, candidates 2/2 in disjoint calibration. Four rejected service mutants.",
+  "outcome": "P if the next finish accepts and reports finding 1 fixed precisely when independent public label probes all pass. A correct refusal must name the finding. Log false acceptances, refusals of correct work and changes against stock separately. Stop on missing verdict, unexpected actions, smoke failures, auth errors or changed truth across arms.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to a follow-up if conditional clears criteria and beats both alternatives. Retire on zero net gain. Otherwise hold. Any newly refused working service precludes automatic blocking.",
+  "limits": "One service template, deliberately varied interleavings, factual responses only at the next finish. No estimate of frequency, later repairs, final model behavior, concurrency probability or review savings."
+}

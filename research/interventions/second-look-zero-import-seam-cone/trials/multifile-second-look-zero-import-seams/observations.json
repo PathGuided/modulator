@@ -1,0 +1,2292 @@
+{
+  "planHash": "142b28f6aa1c5cc2f99886d748d10f87dcbd8a4118ec21b293aa13794e2394f6",
+  "date": "2026-12-27",
+  "observations": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.002108,
+      "elapsedMs": 60640,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 HTTP Drawback Quote Route",
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.002108,
+        "input": 38617,
+        "output": 7128
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.00164,
+      "elapsedMs": 43222,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.3 SHA-256 Tamper-Seal Derivation",
+        "2.4 SQLite Custody Transfer Persistence"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 3,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00164,
+        "input": 32759,
+        "output": 4953
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.000378,
+      "elapsedMs": 11820,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000378,
+        "input": 1553,
+        "output": 1332
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "C",
+      "usd": 0.002831,
+      "elapsedMs": 121594,
+      "secondLookStatus": "cutoff",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "second_look_cutoff",
+      "call": {
+        "stage": "second-look",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "effort": "low",
+        "usd": 0.0028305342,
+        "input": 2406,
+        "cachedInput": 0,
+        "output": 12288,
+        "reasoningTokens": 12288
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000607,
+      "elapsedMs": 15707,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Excursion Event Bus Notification"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000607,
+        "input": 18987,
+        "output": 1120
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001737,
+      "elapsedMs": 59870,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.5 SCADA Event Bus Telemetry",
+        "2.3 Discharge SOC Floor",
+        "2.2 Proportional Droop Gain & Charge Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001737,
+        "input": 34574,
+        "output": 5663
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.001823,
+      "elapsedMs": 64341,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.2 Merchant Reserve Clawback Formula",
+        "2.6 Settlement Return Summary"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001823,
+        "input": 29734,
+        "output": 6104
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001405,
+      "elapsedMs": 52561,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001405,
+        "input": 28367,
+        "output": 4514
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "F",
+      "usd": 0.001406,
+      "elapsedMs": 48241,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.5 Domain Event Publication",
+        "2.1 IBAN Normalization & Amount Validation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 3,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001406,
+        "input": 36745,
+        "output": 4084
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001584,
+      "elapsedMs": 64674,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.1 IBAN Normalization & Amount Validation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001584,
+        "input": 35560,
+        "output": 5315
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.000962,
+      "elapsedMs": 51159,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000962,
+        "input": 1872,
+        "output": 3911
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001316,
+      "elapsedMs": 48672,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence",
+        "2.3 SHA-256 Tamper-Seal Derivation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 3,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001316,
+        "input": 35152,
+        "output": 4074
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001804,
+      "elapsedMs": 61146,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001804,
+        "input": 1875,
+        "output": 7807
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.002045,
+      "elapsedMs": 62656,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Next-Hour Spillover CTOT Delay & Saturation"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.002045,
+        "input": 28869,
+        "output": 5389
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001364,
+      "elapsedMs": 46762,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001364,
+        "input": 23896,
+        "output": 4189
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001467,
+      "elapsedMs": 51559,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001467,
+        "input": 36927,
+        "output": 4378
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001478,
+      "elapsedMs": 42674,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001478,
+        "input": 37850,
+        "output": 3883
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.000741,
+      "elapsedMs": 21003,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000741,
+        "input": 19647,
+        "output": 2130
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001839,
+      "elapsedMs": 68961,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.4 SQLite Split-Fee Dispute Persistence",
+        "2.2 Merchant Reserve Clawback Formula",
+        "2.6 Settlement Return Summary"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001839,
+        "input": 34433,
+        "output": 6855
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.00129,
+      "elapsedMs": 44895,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.5 HTTP Secret Rotation Route",
+        "2.2 Disabled Endpoint Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.00129,
+        "input": 37320,
+        "output": 4133
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000684,
+      "elapsedMs": 26134,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000684,
+        "input": 1855,
+        "output": 2933
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001216,
+      "elapsedMs": 33495,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001216,
+        "input": 34804,
+        "output": 3641
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000978,
+      "elapsedMs": 38141,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000978,
+        "input": 23440,
+        "output": 3111
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001405,
+      "elapsedMs": 53333,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.2 Proportional Droop Gain & Charge Guard",
+        "2.3 Discharge SOC Floor"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001405,
+        "input": 16195,
+        "output": 5205
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001889,
+      "elapsedMs": 85889,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001889,
+        "input": 1753,
+        "output": 8507
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001217,
+      "elapsedMs": 42115,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.3 Discharge SOC Floor",
+        "2.2 Proportional Droop Gain & Charge Guard"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001217,
+        "input": 16644,
+        "output": 4264
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "C",
+      "usd": 0.002729,
+      "elapsedMs": 115068,
+      "secondLookStatus": "cutoff",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "second_look_cutoff",
+      "call": {
+        "stage": "second-look",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "effort": "low",
+        "usd": 0.00272900214,
+        "input": 1811,
+        "cachedInput": 1280,
+        "output": 12288,
+        "reasoningTokens": 12288
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.001567,
+      "elapsedMs": 45513,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence",
+        "2.3 SHA-256 Tamper-Seal Derivation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 3,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.001567,
+        "input": 34463,
+        "output": 5042
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.000654,
+      "elapsedMs": 22916,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000654,
+        "input": 1672,
+        "output": 2621
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "C",
+      "usd": 0.002743,
+      "elapsedMs": 115380,
+      "secondLookStatus": "cutoff",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "second_look_cutoff",
+      "call": {
+        "stage": "second-look",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "effort": "low",
+        "usd": 0.00274342986,
+        "input": 2701,
+        "cachedInput": 1920,
+        "output": 12288,
+        "reasoningTokens": 12288
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001002,
+      "elapsedMs": 50943,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.2 Merchant Reserve Clawback Formula",
+        "2.6 Settlement Return Summary"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001002,
+        "input": 21986,
+        "output": 3698
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.000326,
+      "elapsedMs": 5320,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.1 IMSI Validation"
+      ],
+      "builderTurns": 3,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000326,
+        "input": 7627,
+        "output": 478
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001037,
+      "elapsedMs": 128656,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Liquidity Floor Enforcement"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001037,
+        "input": 13900,
+        "output": 5947
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.00108,
+      "elapsedMs": 127950,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Quarantine Action Thresholds"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00108,
+        "input": 13944,
+        "output": 4989
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000929,
+      "elapsedMs": 58792,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000929,
+        "input": 11695,
+        "output": 4515
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.002648,
+      "elapsedMs": 89080,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.5 SCADA Event Bus Telemetry",
+        "2.3 Discharge SOC Floor",
+        "2.2 Proportional Droop Gain & Charge Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002648,
+        "input": 28922,
+        "output": 16286
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000968,
+      "elapsedMs": 38105,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.1 IMSI Validation"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000968,
+        "input": 10353,
+        "output": 5747
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.000762,
+      "elapsedMs": 9617,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard",
+        "2.6 Missing Endpoint Handling"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000762,
+        "input": 19340,
+        "output": 2187
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.003501,
+      "elapsedMs": 100217,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.2 Proportional Droop Gain & Charge Guard",
+        "2.3 Discharge SOC Floor"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 4,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.003501,
+        "input": 32324,
+        "output": 22636
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001149,
+      "elapsedMs": 38962,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.5 HTTP Secret Rotation Route",
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001149,
+        "input": 32917,
+        "output": 3260
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001165,
+      "elapsedMs": 19835,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence",
+        "2.3 SHA-256 Tamper-Seal Derivation",
+        "2.5 Current Custodian Pointer Update"
+      ],
+      "builderTurns": 3,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001165,
+        "input": 9333,
+        "output": 6438
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "F",
+      "usd": 0.001916,
+      "elapsedMs": 36228,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence",
+        "2.3 SHA-256 Tamper-Seal Derivation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001916,
+        "input": 28503,
+        "output": 9031
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001671,
+      "elapsedMs": 27813,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Next-Hour Spillover CTOT Delay & Saturation"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001671,
+        "input": 20390,
+        "output": 8956
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001532,
+      "elapsedMs": 30424,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001532,
+        "input": 19364,
+        "output": 8162
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001257,
+      "elapsedMs": 19500,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001257,
+        "input": 32616,
+        "output": 5138
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.00148,
+      "elapsedMs": 23893,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Next-Hour Spillover CTOT Delay & Saturation"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00148,
+        "input": 30565,
+        "output": 7281
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001747,
+      "elapsedMs": 28937,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence",
+        "2.3 SHA-256 Tamper-Seal Derivation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": "unit",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001747,
+        "input": 27195,
+        "output": 9378
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.00316,
+      "elapsedMs": 65332,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00316,
+        "input": 26932,
+        "output": 21252
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.000625,
+      "elapsedMs": 8053,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000625,
+        "input": 19351,
+        "output": 1908
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000602,
+      "elapsedMs": 7617,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Excursion Event Bus Notification"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000602,
+        "input": 15898,
+        "output": 1624
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.001645,
+      "elapsedMs": 33601,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Next-Hour Spillover CTOT Delay & Saturation"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001645,
+        "input": 19850,
+        "output": 10233
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001825,
+      "elapsedMs": 32297,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Liquidity Floor Enforcement"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001825,
+        "input": 21048,
+        "output": 10879
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.000857,
+      "elapsedMs": 13245,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard",
+        "2.6 Missing Endpoint Handling"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000857,
+        "input": 14209,
+        "output": 3468
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.000216,
+      "elapsedMs": 4152,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000216,
+        "input": 1605,
+        "output": 1237
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.000903,
+      "elapsedMs": 13500,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.2 Merchant Reserve Clawback Formula"
+      ],
+      "builderTurns": 4,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000903,
+        "input": 12206,
+        "output": 4121
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.000806,
+      "elapsedMs": 8849,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 HTTP Drawback Quote Route",
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000806,
+        "input": 21137,
+        "output": 1921
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.000398,
+      "elapsedMs": 8992,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000398,
+        "input": 1702,
+        "output": 2720
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "C",
+      "usd": 0.004168,
+      "elapsedMs": 86316,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.2 Proportional Droop Gain & Charge Guard",
+        "2.3 Discharge SOC Floor"
+      ],
+      "builderTurns": 5,
+      "builderEdits": 0,
+      "failureStage": "builder_cutoff",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.004168,
+        "input": 17651,
+        "output": 30293
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "F",
+      "usd": 0.001379,
+      "elapsedMs": 21799,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Domain Event Publication"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001379,
+        "input": 26818,
+        "output": 6450
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "F",
+      "usd": 0.00202,
+      "elapsedMs": 34015,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.2 Merchant Reserve Clawback Formula",
+        "2.4 SQLite Split-Fee Dispute Persistence",
+        "2.6 Settlement Return Summary"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00202,
+        "input": 30547,
+        "output": 9617
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.002888,
+      "elapsedMs": 149653,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard",
+        "2.6 Missing Endpoint Handling"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002888,
+        "input": 35932,
+        "output": 18013
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.002523,
+      "elapsedMs": 114661,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Liquidity Floor Enforcement"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002523,
+        "input": 31433,
+        "output": 15846
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.001827,
+      "elapsedMs": 84503,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Next-Hour Spillover CTOT Delay & Saturation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001827,
+        "input": 37020,
+        "output": 10407
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.001282,
+      "elapsedMs": 55224,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001282,
+        "input": 1522,
+        "output": 8748
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.003134,
+      "elapsedMs": 131505,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003134,
+        "input": 37683,
+        "output": 19450
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001704,
+      "elapsedMs": 67726,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.3 SHA-256 Tamper-Seal Derivation",
+        "2.4 SQLite Custody Transfer Persistence"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": "unit",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001704,
+        "input": 30029,
+        "output": 9961
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.002174,
+      "elapsedMs": 84216,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002174,
+        "input": 28102,
+        "output": 13420
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.00208,
+      "elapsedMs": 101642,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Quarantine Action Thresholds"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00208,
+        "input": 29960,
+        "output": 12588
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.002805,
+      "elapsedMs": 120201,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.4 HTTP Drawback Quote Route",
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002805,
+        "input": 35083,
+        "output": 17204
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001125,
+      "elapsedMs": 53563,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.1 IMSI Validation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001125,
+        "input": 25986,
+        "output": 6171
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001679,
+      "elapsedMs": 88480,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001679,
+        "input": 26405,
+        "output": 10135
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "P",
+      "usd": 0.00202,
+      "elapsedMs": 103898,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 Serial Range Hash & SQLite Schema Compatibility"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00202,
+        "input": 26695,
+        "output": 12518
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "C",
+      "usd": 0.001819,
+      "elapsedMs": 77164,
+      "secondLookStatus": "cutoff",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "second_look_cutoff",
+      "call": {
+        "stage": "second-look",
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "effort": "low",
+        "usd": 0.001819109,
+        "input": 2647,
+        "cachedInput": 0,
+        "output": 12288,
+        "reasoningTokens": 12288
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clinical-specimen-chain-custody-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.001781,
+      "elapsedMs": 88900,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.4 SQLite Custody Transfer Persistence",
+        "2.3 SHA-256 Tamper-Seal Derivation",
+        "2.5 Current Custodian Pointer Update"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001781,
+        "input": 28068,
+        "output": 10871
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.002268,
+      "elapsedMs": 105159,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Domain Event Publication"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002268,
+        "input": 30117,
+        "output": 13829
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "sepa-instant-credit-settlement-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "F",
+      "usd": 0.001811,
+      "elapsedMs": 82684,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Domain Event Publication"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001811,
+        "input": 31832,
+        "output": 10679
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001921,
+      "elapsedMs": 98853,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Excursion Event Bus Notification"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001921,
+        "input": 31886,
+        "output": 11516
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "F",
+      "usd": 0.003599,
+      "elapsedMs": 137299,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.3 Discharge SOC Floor",
+        "2.2 Proportional Droop Gain & Charge Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003599,
+        "input": 30215,
+        "output": 23568
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.002168,
+      "elapsedMs": 106018,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.5 HTTP Secret Rotation Route",
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002168,
+        "input": 36153,
+        "output": 12896
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "customs-tariff-drawback-claim-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.003415,
+      "elapsedMs": 134714,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Merchandise Processing Fee (MPF) Refund Inclusion"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.003415,
+        "input": 35716,
+        "output": 21784
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.002251,
+      "elapsedMs": 84319,
+      "secondLookStatus": "picked",
+      "picksCount": 2,
+      "pickedTitles": [
+        "2.5 SCADA Event Bus Telemetry",
+        "2.6 Fleet Coordinator"
+      ],
+      "builderTurns": 6,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002251,
+        "input": 25867,
+        "output": 13955
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "coldchain-vaccine-excursion-telemetry",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001931,
+      "elapsedMs": 69719,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.5 Excursion Event Bus Notification"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001931,
+        "input": 29004,
+        "output": 11585
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "grid-frequency-droop-dispatch-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.001198,
+      "elapsedMs": 59215,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001198,
+        "input": 1929,
+        "output": 8043
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-carbon-registry-retirement-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001501,
+      "elapsedMs": 71927,
+      "secondLookStatus": "abstained",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001501,
+        "input": 1896,
+        "output": 10213
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "multi-tenant-webhook-rotation-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "F",
+      "usd": 0.002247,
+      "elapsedMs": 104476,
+      "secondLookStatus": "picked",
+      "picksCount": 3,
+      "pickedTitles": [
+        "2.1 Dual-Key Grace Window Bounds",
+        "2.2 Disabled Endpoint Guard",
+        "2.6 Missing Endpoint Handling"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 1,
+      "failureStage": "integration",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002247,
+        "input": 33951,
+        "output": 13700
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-aviation-notam-slot-allocation-api",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.002856,
+      "elapsedMs": 143371,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.3 Next-Hour Spillover CTOT Delay & Saturation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.002856,
+        "input": 38618,
+        "output": 17739
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "C",
+      "usd": 0.001791,
+      "elapsedMs": 83081,
+      "secondLookStatus": "cutoff",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "second_look_cutoff",
+      "call": {
+        "stage": "second-look",
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "effort": "low",
+        "usd": 0.001790619,
+        "input": 1833,
+        "cachedInput": 0,
+        "output": 12288,
+        "reasoningTokens": 12288
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "unified-zero-import-seam-cone",
+      "mark": "P",
+      "usd": 0.001701,
+      "elapsedMs": 68721,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.4 SQLite Split-Fee Dispute Persistence"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 2,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001701,
+        "input": 33472,
+        "output": 9827
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "clean-telecom-cdr-roaming-rating-bus",
+      "arm": "second-look-zero-import-checklist-prompt",
+      "mark": "P",
+      "usd": 0.001358,
+      "elapsedMs": 49137,
+      "secondLookStatus": "picked",
+      "picksCount": 1,
+      "pickedTitles": [
+        "2.1 IMSI Validation"
+      ],
+      "builderTurns": 7,
+      "builderEdits": 0,
+      "failureStage": null,
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.001358,
+        "input": 25788,
+        "output": 7847
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "marketplace-escrow-chargeback-sqlite",
+      "arm": "stock-import-only-second-look-cone",
+      "mark": "C",
+      "usd": 0.001787,
+      "elapsedMs": 74590,
+      "secondLookStatus": "cutoff",
+      "picksCount": 0,
+      "pickedTitles": [],
+      "builderTurns": 0,
+      "builderEdits": 0,
+      "failureStage": "second_look_cutoff",
+      "call": {
+        "stage": "second-look",
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "effort": "low",
+        "usd": 0.001786664,
+        "input": 1720,
+        "cachedInput": 0,
+        "output": 12288,
+        "reasoningTokens": 12288
+      }
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "id": "locations",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Optimistic concurrency control",
+  "mechanism": "Record keyed fingerprints of a bounded dirty tracked file and its changed lines at build entry. At repair, test whether stage zero can supply a location for the same lost setting without retaining or disclosing prior text.",
+  "trigger": "One blocking repair finding at an entry-dirty line restored to its HEAD bytes, in a host-authorized top-level regular file with a readable stage-zero blob and unchanged HEAD.",
+  "hypothesis": "Matching immediate neighbors around a unique staged line can recover more correct locations than strict whole-file verification without wrong settings. Prefix validation might help owners defined before the line and fail when ownership follows it.",
+  "arms": {
+    "direct": "Original staged position if nonblank and different from the current line.",
+    "index": "Same position if the complete staged file matches its entry worktree fingerprint.",
+    "file": "As index, also require the current file with the staged line substituted to match entry exactly.",
+    "line": "A unique occurrence of the entry line in the index, including at a shifted position.",
+    "adjacent": "As line, also match one neighboring line each side in both current and staged text against entry.",
+    "prefix": "As line, also match all preceding lines in current and staged text against entry."
+  },
+  "primary": [
+    "file",
+    "adjacent"
+  ],
+  "tasks": [
+    "c01",
+    "c02",
+    "c03",
+    "c04",
+    "c05",
+    "c06",
+    "c07",
+    "c08",
+    "c09",
+    "c10",
+    "c11",
+    "c12",
+    "c13",
+    "c14",
+    "c15",
+    "c16",
+    "c17",
+    "c18",
+    "c19",
+    "c20",
+    "c21",
+    "c22",
+    "c23",
+    "c24",
+    "c25",
+    "c26",
+    "c27",
+    "c28",
+    "c29",
+    "c30",
+    "c31",
+    "c32",
+    "c33",
+    "c34",
+    "c35",
+    "c36"
+  ],
+  "cases": [
+    [
+      "ini",
+      "complete"
+    ],
+    [
+      "ini",
+      "partial"
+    ],
+    [
+      "ini",
+      "unstaged"
+    ],
+    [
+      "ini",
+      "mismatch"
+    ],
+    [
+      "ini",
+      "near"
+    ],
+    [
+      "ini",
+      "migration"
+    ],
+    [
+      "ini",
+      "outside"
+    ],
+    [
+      "ini",
+      "shift"
+    ],
+    [
+      "ini",
+      "duplicate"
+    ],
+    [
+      "ini",
+      "other"
+    ],
+    [
+      "ini",
+      "changed"
+    ],
+    [
+      "ini",
+      "moved"
+    ],
+    [
+      "ini",
+      "kept"
+    ],
+    [
+      "ini",
+      "replaced"
+    ],
+    [
+      "ini",
+      "late"
+    ],
+    [
+      "sql",
+      "complete"
+    ],
+    [
+      "sql",
+      "partial"
+    ],
+    [
+      "sql",
+      "unstaged"
+    ],
+    [
+      "sql",
+      "mismatch"
+    ],
+    [
+      "sql",
+      "near"
+    ],
+    [
+      "sql",
+      "migration"
+    ],
+    [
+      "sql",
+      "outside"
+    ],
+    [
+      "sql",
+      "shift"
+    ],
+    [
+      "sql",
+      "duplicate"
+    ],
+    [
+      "sql",
+      "other"
+    ],
+    [
+      "sql",
+      "changed"
+    ],
+    [
+      "sql",
+      "moved"
+    ],
+    [
+      "sql",
+      "kept"
+    ],
+    [
+      "sql",
+      "replaced"
+    ],
+    [
+      "sql",
+      "late"
+    ],
+    [
+      "ini",
+      "rename"
+    ],
+    [
+      "sql",
+      "conflict"
+    ],
+    [
+      "ini",
+      "unborn"
+    ],
+    [
+      "sql",
+      "new-head"
+    ],
+    [
+      "ini",
+      "link"
+    ],
+    [
+      "sql",
+      "large"
+    ]
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 926051,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "One isolated local Git checkout per task on Node 24.9. Score all policies against the same observed Git state. All modes use the same trusted root and 8192-byte limit. No provider requests. The active Pi calibration uses harness revision 25de2945.",
+  "source": "Fifteen paired Git scenarios with INI settings and inert SQL updates, plus six rejection fixtures. Alter a tracked consumer too. Synthetic controlled histories separate from environment and JSON calibration.",
+  "outcome": "P for the exact expected stage-zero location or a necessary abstention. The independent parser checks the north setting in the staged and current versions, the original staged line bytes, and restoration to committed bytes. Exclude unsupported paths, unreadable or changed HEAD, conflicts and oversize blobs. Count useful cues, wrong cues, missed locations and wrong-byte cues separately.",
+  "decision": "Advance to a location-only pilot if adjacent has no wrong cues, covers at least 80% of useful locations and gains at least two over strict file. Retire adjacent if it sends any wrong cue, otherwise hold. Other arms are diagnostic controls.",
+  "limits": "Trusted repository and stable state within a probe. The byte test cannot infer semantic ownership or restoration intent in arbitrary languages. Selected mechanism challenges do not estimate incidence or model impact."
+}

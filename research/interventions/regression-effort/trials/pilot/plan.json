@@ -1,0 +1,33 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Feedback control",
+  "mechanism": "On one request right after an edit fixes a named TAP test but breaks a different one, use high reasoning instead of inherited low. Return to low on later requests.",
+  "trigger": "Two complete flat TAP 13 results with the same test names and command across an observed successful write. Compare the first such pair at the handoff only.",
+  "hypothesis": "A one-request increase after a reversal could preserve more dispatch requirements than static low, without escalating on ordinary incomplete work.",
+  "arms": {
+    "stock": "DeepSeek build low throughout.",
+    "reversal": "High on the first live request only if both a regression and a fix are observed.",
+    "failure": "High on the first live request for any remaining failure after the write."
+  },
+  "primary": [
+    "stock",
+    "reversal"
+  ],
+  "tasks": [
+    "returns",
+    "freight"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "seed": 91143,
+  "repeats": 1,
+  "budgetUsd": 0.25,
+  "settings": "DeepSeek only for a build with inherited low and supported high. Provider only pareto-inference/fp8, allow_fallbacks false. Verify model and Pareto Inference on every call. Temperature 0, 16384 tokens/response. Serial, no session deadline. Retain Bash 120s sandbox guard. Execute only trusted literal commands and file tools restricted to project data. End as F after five disallowed commands. No retries on provider error.",
+  "source": "31b4e84d active build session, scripted initial reads, real test before and after a native migration write. Independent live builders finish the task. A scripted reviewer reads the diff and passes. Two separate reference histories calibrated the detector and a minimal fallback-only repair at 1/2, no provider calibration. Six independent builds, including coincident effort levels to measure variation.",
+  "outcome": "P requires correct ordered groups and fallback settings, agreement with independent route table for all keys, a successful test after edits, and reviewed completion. F otherwise. Invalid output I and response length C. Record levels, token use, cost, denied commands and elapsed time.",
+  "decision": "Advance only if reversal passes both tasks and rescues a returns failure over static low without any invalids or cutoffs. Also require no loss against broad escalation and at most 25% higher cost per accepted build than static low if defined. Hold on ceiling or inconclusive result. Retire on losses without gains.",
+  "limits": "One reversal and one ordinary remaining failure. Single family, constrained fixture, scripted initial edit. Do not infer performance or speed from two paired cases. Omit Mistral above its ceiling and Hy below its floor."
+}
