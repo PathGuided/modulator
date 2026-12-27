@@ -73,6 +73,7 @@ import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
 import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from './rothermel-verify.mjs';
+import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -602,6 +603,10 @@ export function createPiHookController({
   const dimensionalKeysSeen = new Set();
   let dimensionalDeliveries = 0;
 
+  // $0-LLM Hoare shared-mutable-export representation-exposure guard state (family-policy gated).
+  const hoareSharedKeysSeen = new Set();
+  let hoareSharedDeliveries = 0;
+
   // $0-LLM Rothermel scoped verify-after-edit & RDEPS affected test cone state (1-shot finish gate).
   const rothermelEditedSinceCheck = new Set();
   const rothermelAllEditedSources = new Set();
@@ -934,6 +939,8 @@ export function createPiHookController({
     acquireReleaseDeliveries = 0;
     dimensionalKeysSeen.clear();
     dimensionalDeliveries = 0;
+    hoareSharedKeysSeen.clear();
+    hoareSharedDeliveries = 0;
     rothermelEditedSinceCheck.clear();
     rothermelAllEditedSources.clear();
     rothermelLastCheckedContent.clear();
@@ -1770,6 +1777,14 @@ export function createPiHookController({
               allNotes.push(dimHit.text);
             }
           }
+          if (resolveFamilyPolicy(model).settings.hoare_shared_mutable_guard === true && hoareSharedDeliveries < 4) {
+            const hoareHit = buildHoareSharedMutableNote(sessionCwd, pathVal, nextText);
+            if (hoareHit && !hoareSharedKeysSeen.has(hoareHit.key)) {
+              hoareSharedKeysSeen.add(hoareHit.key);
+              hoareSharedDeliveries += 1;
+              allNotes.push(hoareHit.text);
+            }
+          }
         }
       } else if (toolName === 'write' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
@@ -1820,6 +1835,14 @@ export function createPiHookController({
               dimensionalKeysSeen.add(dimHit.key);
               dimensionalDeliveries += 1;
               allNotes.push(dimHit.text);
+            }
+          }
+          if (resolveFamilyPolicy(model).settings.hoare_shared_mutable_guard === true && hoareSharedDeliveries < 4) {
+            const hoareHit = buildHoareSharedMutableNote(sessionCwd, pathVal, nextText);
+            if (hoareHit && !hoareSharedKeysSeen.has(hoareHit.key)) {
+              hoareSharedKeysSeen.add(hoareHit.key);
+              hoareSharedDeliveries += 1;
+              allNotes.push(hoareHit.text);
             }
           }
         }
