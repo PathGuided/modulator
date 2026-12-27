@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **329** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 149 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **331** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 150 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 139 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 26 | All current verdicts are `retire` |
+| Retired (negative results) | 27 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **506** | 96 offline · 193 decision · 186 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$55.17** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **508** | 96 offline · 193 decision · 188 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$55.26** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (149)
+## Advancing / Showing Promise (150)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -40,6 +40,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [fielding-http-route-consumer-guard](interventions/fielding-http-route-consumer-guard/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; HY4.1 Flash: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | In multifile-unprompted-http-route-consumer-tunnel-vision across 30 paired 14-file full-stack HTTP contract migrations per arm (90 episodes, $0.0239… |
 | [file-pass](interventions/file-pass/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; node-24.9.0: advance | 2026-12-27 | 18/20 decisions with ten recovered misses and no false alerts. |
 | [goodenough-exception-catch-guard](interventions/goodenough-exception-catch-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Goodenough Exception-Contract & Nullable->Throw Post-Edit Boundary Guard (src/adapters/pi/pi-hooks.mjs:1560-1615) against s… |
+| [herlihy-json-wire-boundary-guard](interventions/herlihy-json-wire-boundary-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Evaluated a $0-LLM (<2ms) Herlihy-Liskov JSON Wire-Boundary Representation Guard (src/adapters/pi/pi-hooks.mjs:1590-1645) against stock post-edit hoo… |
 | [hoare-shared-mutable-export-guard](interventions/hoare-shared-mutable-export-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file Node.js ESM shared-export aliasing passes across 30 episodes/arm: 16/30 stock-edit-hook, 24/30 matched-trigger-shared-immutability-pro… |
 | [jackson-zave-codebase-spec-check](interventions/jackson-zave-codebase-spec-check/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 24 paired end-to-end check-spec + 12-file ESM build pipelines per arm (72 total, $0.15275 spend), vacuum-spec-only-check scored 7/24 (29.2%),… |
 | [kalman-joseph-innovation-gate](interventions/kalman-joseph-innovation-gate/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | All three models advanced under the original checks. |
@@ -330,13 +331,14 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (26)
+## Retired / Negative Results (27)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
 | Intervention | Stage | Trials (Adv / Hold / Ret) | Model Standings | Latest | Takeaway |
 | --- | --- | :---: | --- | :---: | --- |
 | [option-builder](interventions/option-builder/README.md) | build | 1 (0/0/1) | DeepSeek V4.1: retire; Mistral 5 Nano: retire | 2026-12-27 | Both routes reached 2/2 stock. |
+| [untracked-noindex-review-diff](interventions/untracked-noindex-review-diff/README.md) | build | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Evaluated streaming git diff --no-index hunks for untracked non-ignored files inside reviewDiff(cwd, offset) (src/adapters/pi/spawn-review.mjs:21-54)… |
 | [compositional-verification](interventions/compositional-verification/README.md) | build | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire | 2026-12-26 | Composition cost 3.3× as much per pass overall, with 3/4 passes versus 4/4 for single-call generation. |
 | [deviation-guide-words](interventions/deviation-guide-words/README.md) | build | 2 (0/0/2) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | A second session that applies deviation guide words to each requirement repaired no more builds than a second session that reviews requirement by req… |
 | [rule-proximity](interventions/rule-proximity/README.md) | build | 3 (0/0/3) | Ember 1.1: retire; HY4.1 Flash: retire | 2026-12-26 | Worked boundary examples beside the copied lines did not produce more accepted builds, so by the rule set beforehand they are retired as tested. |
