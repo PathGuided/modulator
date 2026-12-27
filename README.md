@@ -193,7 +193,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 | [Cline CLI](docs/adapters/cline-adapter.md) | `3.0.77` | Terminal UI and headless | Yes | Yes | Yes | Built in | No | No | 14 |
 | [Cursor](docs/adapters/cursor-adapter.md) | CLI `2026.12.23` | Hooks, not yet checked with a model | Yes | Yes | Yes | Built in | No | No | 14 |
 | [omp](docs/adapters/omp-adapter.md) | `19.8.14` | `omp -p` | Yes | Yes | Yes | Built in | No | No | 14 |
-| [Strix](docs/adapters/strix-adapter.md) | `1.8.1` | Headless scans of a local folder | Yes | Yes | Yes | Built in | No | No | 14 |
+| [Strix](docs/adapters/strix-adapter.md) (experimental) | `1.8.1` | Headless scans of a local folder | Yes | Yes | Yes | Built in | No | No | 14 |
 | [Kilo Code](docs/adapters/kilo-adapter.md) | `7.11.3` | `kilo run` | Yes | Yes | No | No | No | No | 10 |
 | [OpenCode 1.x](docs/adapters/opencode-adapter.md) | `1.18.31` | `opencode run` | Yes | Yes | No | No | No | No | 10 |
 
