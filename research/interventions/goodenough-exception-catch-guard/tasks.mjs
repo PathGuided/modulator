@@ -1,0 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TASKS_PART1 } from './tasks-part1.mjs';
+import { TASKS_PART2 } from './tasks-part2.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const TRIAL_ID = 'multifile-goodenough-exception-contract-radar';
+export const TASKS = [...TASKS_PART1, ...TASKS_PART2];
+
+export function readTrialJson(name, trialId = TRIAL_ID) {
+  return JSON.parse(readFileSync(join(HERE, 'trials', trialId, `${name}.json`), 'utf8'));
+}
