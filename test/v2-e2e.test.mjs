@@ -2596,6 +2596,9 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.deepEqual(paths.map(path => readFileSync(path, 'utf8').trim()), ['one', 'two']);
   if (process.platform !== 'win32') assert.ok(paths.every(path => (statSync(path).mode & 0o077) === 0));
   assert.equal(run.gitStatus, '');
+  const promptText = JSON.stringify(run.contexts[0]);
+  assert.match(promptText, /modulator_artifact/);
+  assert.doesNotMatch(promptText, /Use modulator_artifact with kind='matrix'|before editing production files on medium or hard specs/);
 });
 
 // node --test --test-name-pattern='v2 rejects an invalid matrix' test/v2-e2e.test.mjs
