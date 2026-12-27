@@ -1,0 +1,50 @@
+{
+  "id": "multifile-rothermel-scoped-verify-after-edit",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Post-mutation invariant re-verification (Floyd-Hoare) and reverse-dependency selective regression test selection (Gregg Rothermel & Mary Jean Harrold, 1997 ACM TOSEM, 'A Safe, Efficient Regression Test Selection Technique') applied to Modulator's disabled `verify-after-edit` finish gate",
+  "mechanism": "Evaluate and upgrade disabled rule `verify-after-edit` (`packs/universal/pack.json`, lines 417-440) and detector `edits_unchecked` (`src/detectors/universal-build.mjs`, lines 747-766; `sourceEditedSinceCheck` in `src/detectors/helpers.mjs`, lines 534-555) with a $0-LLM (<3ms) 3-step pre-screen at `finish` (`maxRefusals = 1`): (1) non-semantic comment/whitespace equivalence filtering against the last-checked snapshot to eliminate false refusals on doc/comment polish edits, (2) in-process ESM syntax + 1-hop cross-file named-import symbol verification surfacing `SyntaxError`/`ImportError` immediately in the refusal, and (3) Rothermel-Harrold reverse-import cone traversal naming exact affected `node --test <affected_tests>` suites.",
+  "hypothesis": "Upgrading `verify-after-edit` with $0-LLM comment-equivalence filtering, in-process syntax/import pre-screening, and reverse-import affected-test targeting increases 13-file late-turn follow-up pass rates by >= 2 net valid tasks per advancing model over `stock-disabled-verify-after-edit` within +$0.008/attempt and +35,000ms mean wall time while outperforming `shipped-prose-verify-after-edit` (`packs/universal/pack.json:426`).",
+  "trigger": "Any `finish` attempt (`finish_status === 'attempt'`) where `sourceEditedSinceCheck(event, state)` is non-empty (`maxRefusals = 1`, matching `limit.per_session = 1` in `packs/universal/pack.json:434`).",
+  "arms": {
+    "stock-disabled-verify-after-edit": "Current Modulator production default (`packs/universal/pack.json:419` `enabled: false`, primary[0]): accepts `finish` immediately even when source files were modified after the last check command.",
+    "shipped-prose-verify-after-edit": "Shipped universal rule prose (`packs/universal/pack.json:426` with `enabled: true`, $0-LLM active control): refuses the first unchecked `finish` with 'You changed source files and then ran nothing that checks them: {unchecked_files}. Run the most relevant check: tests, a type check, lint, a build or the program itself. If none applies, say why when you finish.'",
+    "rothermel-scoped-verify-after-edit": "Rothermel-Harrold selective & static-pre-screened `verify-after-edit` (primary[1], $0-LLM <3ms host mechanism): approves `finish` in 0 extra turns when unchecked edits are comment/whitespace-only relative to the last-checked snapshot, and otherwise refuses `finish` once surfacing any in-process ESM syntax/cross-file named-import error plus the exact reverse-import affected test command (`node --test <affected_tests>`)."
+  },
+  "primary": [
+    "stock-disabled-verify-after-edit",
+    "rothermel-scoped-verify-after-edit"
+  ],
+  "tasks": [
+    "token-bucket-refill-caller-sync",
+    "ledger-fee-rounding-caller-sync",
+    "pii-redactor-field-map-caller-sync",
+    "funnel-attribution-decay-caller-sync",
+    "retry-backoff-cap-caller-sync",
+    "sla-breach-inclusive-boundary-sync",
+    "invoice-credit-clamp-caller-sync",
+    "audit-hash-chain-jsdoc-polish",
+    "routing-weight-normalizer-jsdoc-polish",
+    "metric-ewma-alpha-jsdoc-polish"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 991502,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8 (Pareto Inference), mistral/contributor (Mistral), and tencent/fp8 (Tencent) respectively. Reasoning effort `low` across all three routes, temperature 0, max_tokens 24000, up to 5 live multi-turn JSON tool-calling turns (`list_files`, `read_file`, `grep_files`, `edit_file`, `write_file`, `run_command`, `finish`, 1 to 5 JSON action objects/turn, zero XML tags) per 13-file Node.js ESM workspace, bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "source": "Ten prospective 13-file Node.js ESM late-turn follow-up repositories (7 multi-file caller-sync & contract follow-up tasks + 3 JSDoc comment-only polish tasks), strictly disjoint from the two scratch calibration workspaces (calib-bp2-webhook-hmac-followup, calib-bp2-proration-jsdoc-polish; baseline `3/6 = 50.0%`, `6/6` unchecked finish triggers, `0` cutoffs). Verified deterministically in check.mjs against 10 reference solutions (100% pass) and 40 mutants (0% pass).",
+  "outcome": "Execute the live multi-turn JSON tool-calling loop (`<= 5` turns) in an isolated 13-file Node.js ESM workspace and grade the finished checkout by enforcing protected `package.json` and `test/**` integrity, required JSDoc `@module` headers on polish tasks, `test/smoke.test.mjs`, the affected domain suite `test/suites/<domain>.test.mjs`, and an independent hidden behavioral audit. Mark P iff the builder calls `finish` within budget and all checks pass; mark C on length cutoff; mark F otherwise.",
+  "decision": "Evaluate per model route against `stock-disabled-verify-after-edit` under registered multi-turn criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000), additionally requiring non-inferior passes against `shipped-prose-verify-after-edit` to advance; retire if losses > validGains against `stock-disabled-verify-after-edit` or rothermel.passes < Math.min(stock.passes, prose.passes); otherwise hold.",
+  "limits": "Ten 13-file Node.js ESM repositories with static relative ES module imports (repeats: 1, 90 multi-turn episodes across three pinned OpenRouter routes). Reverse-import test selection under-approximates affected tests when coupling crosses dynamic `import()` strings, dependency-injection containers, HTTP/RPC boundaries, or runtime reflection not represented in static `import` edges."
+}

@@ -9,8 +9,13 @@ import { sample } from './probe.mjs';
 const create = await openPiFileTools();
 
 export async function workspace(run, { modules = 0, fixture } = {}) {
+  // The observation probes inherit the caller's environment. They must see the fixture too.
+  for (const key of ['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY']) {
+    if (Object.hasOwn(process.env, key)) throw new Error(`Unset ${key} before running the replay`);
+  }
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'mutation-'));
   const cwd = join(root, 'app');
+  const fixtureEnv = { PATH: process.env.PATH, HOME: root, TMPDIR: root, GIT_CONFIG_NOSYSTEM: '1' };
   try {
     for (const dir of ['src', 'build', 'fixtures']) mkdirSync(join(cwd, dir), { recursive: true });
     const put = (path, text) => writeFileSync(join(cwd, path), text + '\n');
@@ -29,7 +34,7 @@ export async function workspace(run, { modules = 0, fixture } = {}) {
     }
     for (let i = 0; i < modules; i++) put('src/line-' + i + '.js', 'module.exports = ' + i);
     const git = (args, env = {}) => execFileSync('git', args, {
-      cwd, encoding: 'utf8', env: { ...process.env, ...env },
+      cwd, encoding: 'utf8', env: { ...fixtureEnv, ...env },
     }).trim();
     git(['init', '--template=', '-q']);
     git(['config', 'user.name', 'Fixture']);
@@ -55,7 +60,7 @@ export async function workspace(run, { modules = 0, fixture } = {}) {
         return { tool: name, ok: true };
       }
       const command = action.command ?? action;
-      const result = spawnSync('bash', ['--noprofile', '--norc', '-c', command], { cwd });
+      const result = spawnSync('bash', ['--noprofile', '--norc', '-c', command], { cwd, env: fixtureEnv });
       assert.equal(result.status, action.fail ? 1 : 0, command + ': ' + result.stderr);
       return { tool: 'bash', ok: result.status === 0, command };
     }

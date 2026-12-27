@@ -1,0 +1,28 @@
+{
+  "id": "first-check",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Association rules in software evolution",
+  "mechanism": "Suggest an existing test path using prior commits in which that test and the edited sources changed together.",
+  "hypothesis": "Past associations can expose relationships missing from names and static imports. Incidental edits to common suites may crowd out a more relevant file.",
+  "trigger": "Source edit paths are known before the first independent check, with local history available.",
+  "arms": {
+    "path": "Exact basename then best Dice overlap of lowercased path tokens, then frequency.",
+    "history": "Sum shared source count divided by source and test counts per commit, divided by square root of test frequency across history. Break ties or fall back with imports.",
+    "imports": "Shortest reverse path through relative literal from or import specifiers, then path.",
+    "recent": "Most recent commit sharing a source and this test, then imports.",
+    "frequency": "Most edits across the history window regardless of source.",
+    "stem": "Exact basename then frequency."
+  },
+  "primary": ["path", "history"],
+  "tasks": ["fix-01","fix-02","fix-03","fix-04","fix-05","fix-06","fix-07","fix-08","fix-09","fix-10","fix-11","fix-12","fix-13","fix-14","fix-15","fix-16","fix-17","fix-18","fix-19","fix-20","fix-21","fix-22","fix-23","fix-24","fix-25","fix-26","fix-27","fix-28","fix-29","fix-30","fix-31","fix-32","fix-33","fix-34","fix-35","fix-36","fix-37","fix-38","fix-39","fix-40","fix-41","fix-42","fix-43","fix-44","fix-45","fix-46","fix-47","fix-48","fix-49","fix-50","fix-51","fix-52","fix-53","fix-54","fix-55","fix-56","fix-57","fix-58","fix-59","fix-60"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 8125,
+  "settings": "Local Node and Git, no model or time limits. Each fix supplies only its changed src paths plus the parent tree and previous 128 first-parent nonmerge commits touching src or test. Rank parent test/**/*.test.mjs paths before revealing labels. Last tie is lexical everywhere. No test execution for ranking. Abort on bad calibration, missing history, duplicate paths, leakage or incomplete schedule.",
+  "budgetUsd": 0,
+  "source": "Fresh ranking on historical Modulator commits at 20ef6008f587e975cc0c865f2f669687f873fd7f. First-parent nonmerge commits matching ^fix touching src. Exclude newest 14, then take 60 in order, score oldest first. The two initial calibration fixes e4f6103f and 5550ead9 both matched path. Expanded to all 12 explored fixes before freezing, path 6/12, no cutoffs. Two more recent fixes excluded for possible prior exposure. No same-batch reordering or check suppression.",
+  "outcome": "P if first pick is a modified existing test file, F otherwise, including no modified label or new files only. Also record top two, files missed, temporal halves, multi-source fixes and exact expected change from replacing second pick with one uniform remaining file. Report actual test behavior separately only if safely inspectable.",
+  "decision": "Advance to behavioral validation only for at least six net gains over path, fewer than four paired losses against path, no deficit against path in either chronological half and strictly more top-one and top-two hits than every alternative. Hold if ahead of every control at top one but another condition fails. Otherwise retire.",
+  "limits": "One repository, chronological replay with overlapping parent histories. The developer's test edit is a retrieval target. It need not detect a regression and missing it need not mean a bug escapes. No session, model, timing or savings claims."
+}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calibration } from './cases.mjs';
 import { arms, sample } from './probe.mjs';
@@ -17,6 +17,19 @@ for (const [id, example] of Object.entries(calibration)) {
   for (const key of ['full', 'status', 'fingerprint']) assert.equal(switched[key], 2);
 }
 console.log('Two calibration runs, native 1/2. Early, late, missing and spurious switches rejected.');
+
+// A hook can export the caller's index even when Git runs in a different directory.
+await workspace(async ({ cwd }) => {
+  const index = join(cwd, '.git', 'index');
+  const before = readFileSync(index);
+  try {
+    process.env.GIT_INDEX_FILE = index;
+    await assert.rejects(workspace(() => {}), /GIT_INDEX_FILE/);
+    assert.deepEqual(readFileSync(index), before);
+  } finally {
+    delete process.env.GIT_INDEX_FILE;
+  }
+}, { fixture: 'clock' });
 
 // Refuse partial observations. No budget case contributes to a trial mark.
 await workspace(async ({ cwd, base }) => {

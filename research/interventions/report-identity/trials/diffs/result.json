@@ -1,0 +1,46 @@
+{
+  "planHash": "fb7882ae9fbb561a04629b6628edde7d23da1b9d3d09f95397b2a7ae2fcff001",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFFFFFPPPP",
+      "usd": 0,
+      "retained": "000000000000",
+      "wrong": "000000000000",
+      "labelBytesExcludingPath": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "header",
+      "marks": "PPPPPPPPFFFF",
+      "usd": 0,
+      "retained": "111111111111",
+      "wrong": "000000001111",
+      "labelBytesExcludingPath": [95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "bound",
+      "marks": "PPPPPPPPFFFP",
+      "usd": 0,
+      "retained": "111111111110",
+      "wrong": "000000001110",
+      "labelBytesExcludingPath": [34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 0]
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "verified",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0,
+      "retained": "111111110000",
+      "wrong": "000000000000",
+      "labelBytesExcludingPath": [34, 34, 34, 34, 34, 34, 34, 34, 0, 0, 0, 0]
+    }
+  ],
+  "files": [7, 6, 7, 8, 7, 4, 6, 7, 3, 5, 5, 4],
+  "decision": "advance",
+  "finding": "A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. Copying the first header recovered all eight too but kept all four challenged addresses.",
+  "next": "Check whether real sessions need an evicted report before any model trial. The forced histories cannot establish how often the recovery helps."
+}

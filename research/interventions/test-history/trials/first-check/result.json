@@ -1,0 +1,140 @@
+{
+  "planHash": "fee19318fba36316ed6bcc2a706ec2ae881704143031dd504622be45f5dea368",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "path",
+      "marks": "PPFPPPPFPFPFFPPFPFPFFFFFFPFFPFFFFFPFFPPFPPPPFFFPPPFFFFFPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "history",
+      "marks": "PPPPFPPPPPPFFPPPFFPFPPFPPPFPFFPFFPFFPPPFPFFFPFPPFPFFFPPFFFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "imports",
+      "marks": "PPFPPPFFPFPFFFPPPFFFFPFFFPFFPPFPFFPFFPPFPPPPFFFPPPFFFPFPPFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "recent",
+      "marks": "PPFFFPFFPFFFFPFPPFFFFPFFFPFFFFFPFPFFPPPFPFPFPPPPFFPFFPPFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "frequency",
+      "marks": "PPFFPFFFPFPFFFFPPFFFFPFFPPFFFFFPFFFFFFPFFFFFFFFFFFFFFFFFFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "stem",
+      "marks": "PPFFPFFFPFPFFFFPPFFFFPFFPPFFFFFFFFFFFFPFFFFPFFFPPFFFFFFFFFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "History found an edited test first on 33 of 60 historical fixes versus 29 for imports and 26 for path tokens. It displaced 10 path hits, exceeding the three-loss cap.",
+  "next": "Test a second suggestion that preserves the existing first pick on other repositories. Keep every required check.",
+  "population": {
+    "multi": 44,
+    "supported": 60,
+    "noModified": 3,
+    "modified": 103,
+    "added": 4
+  },
+  "metrics": {
+    "path": {
+      "first": 26,
+      "early": 14,
+      "late": 12,
+      "multi": 20,
+      "two": 35,
+      "missedOne": 77,
+      "missedTwo": 61,
+      "randomSecond": 27.033,
+      "historyGains": 17,
+      "historyLosses": 10
+    },
+    "history": {
+      "first": 33,
+      "early": 20,
+      "late": 13,
+      "multi": 24,
+      "two": 48,
+      "missedOne": 70,
+      "missedTwo": 44,
+      "randomSecond": 33.812,
+      "historyGains": 0,
+      "historyLosses": 0
+    },
+    "imports": {
+      "first": 29,
+      "early": 14,
+      "late": 15,
+      "multi": 22,
+      "two": 41,
+      "missedOne": 74,
+      "missedTwo": 52,
+      "randomSecond": 29.957,
+      "historyGains": 17,
+      "historyLosses": 13
+    },
+    "recent": {
+      "first": 23,
+      "early": 9,
+      "late": 14,
+      "multi": 16,
+      "two": 34,
+      "missedOne": 80,
+      "missedTwo": 61,
+      "randomSecond": 24.175,
+      "historyGains": 15,
+      "historyLosses": 5
+    },
+    "frequency": {
+      "first": 12,
+      "early": 10,
+      "late": 2,
+      "multi": 10,
+      "two": 23,
+      "missedOne": 91,
+      "missedTwo": 73,
+      "randomSecond": 13.484,
+      "historyGains": 24,
+      "historyLosses": 3
+    },
+    "stem": {
+      "first": 14,
+      "early": 10,
+      "late": 4,
+      "multi": 12,
+      "two": 27,
+      "missedOne": 89,
+      "missedTwo": 69,
+      "randomSecond": 15.524,
+      "historyGains": 23,
+      "historyLosses": 4
+    }
+  },
+  "postHoc": {
+    "path": {
+      "two": 46,
+      "missedTwo": 45,
+      "gainsOverOriginalTwo": 12,
+      "lossesAgainstOriginalTwo": 1
+    },
+    "imports": {
+      "two": 48,
+      "missedTwo": 46,
+      "gainsOverOriginalTwo": 9,
+      "lossesAgainstOriginalTwo": 2
+    }
+  }
+}
