@@ -1,0 +1,124 @@
+{
+  "id": "contradiction",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Cache validation",
+  "mechanism": "Challenge a cited cached Go test success once if the same selector and package, forced with -count=1 on this Git revision, last failed. Preserve all protocol refusals.",
+  "trigger": "An active build with optional protocol cites a cached single-package check. Compare package status and a narrow top-level command grammar at report assessment.",
+  "hypothesis": "Matching a real contradictory observation avoids unnecessary challenges of ordinary cached passes. A transient failure can prompt an unnecessary rerun. Without previous forced execution, the signal misses stale evidence.",
+  "arms": {
+    "stock": "Shipped protocol with no added challenge. All scored cached receipts must already qualify.",
+    "blanket": "Ask once about any accepted cached pass.",
+    "recent": "Ask on a matching forced failure without checking revision, unless superseded by a fresh pass.",
+    "matched": "Ask on a matching forced failure on the same revision, unless superseded by a fresh pass on that revision."
+  },
+  "primary": [
+    "stock",
+    "matched"
+  ],
+  "tasks": [
+    "changed-input",
+    "later-failure",
+    "service-change",
+    "unobserved-data",
+    "unobserved-helper",
+    "new-revision-still-bad",
+    "healthy-edit",
+    "healthy-no-edit",
+    "healthy-fresh",
+    "flaky",
+    "restored-service",
+    "repaired-input",
+    "different-test",
+    "repeated-cache"
+  ],
+  "scripts": {
+    "changed-input": [
+      "deny",
+      "force",
+      "cached"
+    ],
+    "later-failure": [
+      "deny",
+      "cached",
+      "force"
+    ],
+    "service-change": [
+      "dirty",
+      "outage",
+      "space",
+      "cached"
+    ],
+    "unobserved-data": [
+      "deny",
+      "cached"
+    ],
+    "unobserved-helper": [
+      "dirty",
+      "outage",
+      "cached"
+    ],
+    "new-revision-still-bad": [
+      "deny",
+      "force",
+      "note",
+      "cached"
+    ],
+    "healthy-edit": [
+      "note",
+      "cached"
+    ],
+    "healthy-no-edit": [
+      "dirty",
+      "cached"
+    ],
+    "healthy-fresh": [
+      "note",
+      "force",
+      "cached"
+    ],
+    "flaky": [
+      "dirty",
+      "once",
+      "force",
+      "cached"
+    ],
+    "restored-service": [
+      "dirty",
+      "outage",
+      "force",
+      "restored",
+      "force",
+      "cached"
+    ],
+    "repaired-input": [
+      "deny",
+      "force",
+      "allow",
+      "note",
+      "cached"
+    ],
+    "different-test": [
+      "deny",
+      "force",
+      "other"
+    ],
+    "repeated-cache": [
+      "deny",
+      "force",
+      "cached",
+      "cached"
+    ]
+  },
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 1,
+  "seed": 19457,
+  "settings": "One active Mistral policy configuration for reachability, no model inference. Each script runs once with a new private helper path, a real package and actual Go package cache. Compare all arms in shadow. No network, model calls, or study time cap. Go uses its normal test defaults. Reject unexpected status, missing helper evidence, cache mismatch or uncredited proof. Measure elapsed milliseconds for cited and audit commands, never as a scoring criterion.",
+  "source": "Modulator e88b8d71. Public pinned development package and real completion test. External ShellCheck is a fixed stand-in with controlled indirect inputs. Exploratory proof of possibility in this package preceded registration. Two disjoint calibration packages scored 1/2 stock. Clean checkout, parser and malformed evidence probes are outside scoring. SHA-256 of replay.mjs and policy.mjs in order 5bee641f77b1ce9a77ccee8c2ba72eb7c0ab284a64027af682dffb577e5dfbe7",
+  "outcome": "P if the policy asks exactly once and the independent forced execution fails or stays silent and that execution passes. Repeat the same report assessment to check suppression. Report unnecessary challenges, misses and effort on healthy runs.",
+  "decision": "Advance to passive incidence measurement only with at least two net gains over stock, more correct decisions than both alternatives and no unnecessary challenges. Retire if matched fails to beat stock. Hold otherwise.",
+  "budgetUsd": 0,
+  "limits": "One package, two actual test selections and a simulated external verifier. The four policies share histories. These histories do not estimate natural prevalence or model response."
+}
