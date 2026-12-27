@@ -522,6 +522,21 @@ test('explain --adapter claude-code turns the review on only with a reviewer', (
   assert.ok(second.active.includes('second-look') && !second.active.includes('fresh-self-review'));
 });
 
+test('explain reports the host reviewer command that overrides the saved model', (t) => {
+  const ws = makeTempWorkspace('modulator-explain-review-command-');
+  t.after(ws.cleanup);
+  const userConfig = join(ws.stateDir, 'user.json');
+  mkdirSync(ws.stateDir, { recursive: true });
+  writeFileSync(userConfig, JSON.stringify({ review_model: 'anthropic/sonnet' }));
+  const res = runCliProcess(['explain', '--adapter', 'claude-code', '--repo', ws.repo, '--state-dir', ws.stateDir, '--json'], {
+    env: { MODULATOR_ROLE: 'build', MODULATOR_USER_CONFIG: userConfig, CLAUDE_MODULATOR_REVIEW_CMD: 'custom-review' },
+  });
+  assert.equal(res.code, 0, res.stderr);
+  const { settings } = JSON.parse(res.stdout);
+  assert.equal(settings.models.review, 'custom-review');
+  assert.equal(settings.sources.models.review, 'CLAUDE_MODULATOR_REVIEW_CMD');
+});
+
 // node --test --test-name-pattern='explain --adapter codex' test/cli-adapters.test.mjs
 test('explain --adapter codex excludes defaults but checks explicit replacements', (t) => {
   const ws = makeTempWorkspace('modulator-explain-codex-');

@@ -405,7 +405,21 @@ function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered, se
     settings ??= resolveSessionConfig({ adapterId: adapterName, cwd: root });
     const cfg = resolveHookConfig(process.env, host);
     const prepared = prepareClaudeReviews(cfg, process.env, root, settings, discovered?.packs, host);
-    if (discovered) discovered.packs = prepared.packs;
+    if (discovered) {
+      discovered.packs = prepared.packs;
+      const checksEnabled = settings.mode === 'active' && (cfg.role === 'build' || cfg.autoBuild);
+      for (const [check, ...names] of [['review', 'REVIEW_CMD', 'REVIEW_MODEL'], ['secondLook', 'SECOND_LOOK']]) {
+        const explicit = names.map(name => `${host.envPrefix}_${name}`).filter(name => process.env[name]?.trim());
+        const reviewer = checksEnabled ? cfg[check] : null;
+        if (!reviewer) {
+          settings.models[check] = null;
+          delete settings.sources.models[check];
+        } else if (explicit.length) {
+          settings.models[check] = [reviewer.program, reviewer.model].filter(Boolean).join(':');
+          settings.sources.models[check] = explicit.join(', ');
+        }
+      }
+    }
     limits = prepared.limits;
     adapterRules = host.disabledRules?.(cfg) ?? {};
   }

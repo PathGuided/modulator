@@ -1,5 +1,5 @@
 // Find the bundled stack packs that match a project's files.
-import { readdirSync } from 'node:fs';
+import { opendirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
 import { bazelFiles, valdiBuild } from '../adapters/web-signals.mjs';
@@ -71,20 +71,27 @@ function listFolders(root) {
   for (let depth = 0; depth <= MAX_WALK_FOLDERS_DOWN && folders.length; depth += 1) {
     const next = [];
     for (const folder of folders) {
-      let children;
+      const children = [];
       try {
-        children = readdirSync(join(root, folder), { withFileTypes: true });
-      } catch {
-        continue; // No permission.
-      }
+        const dir = opendirSync(join(root, folder));
+        try {
+          while (entries < MAX_WALK_ENTRIES) {
+            const child = dir.readSync();
+            if (!child) break;
+            children.push(child);
+            entries += 1;
+          }
+        } finally {
+          dir.closeSync();
+        }
+      } catch { /* The directory may be unreadable or removed. */ }
       for (const child of children.sort((a, b) => (a.name < b.name ? -1 : 1))) {
-        entries += 1;
-        if (entries > MAX_WALK_ENTRIES) return found;
         const path = posix.join(folder, child.name);
         if (child.isDirectory()) {
           if (!child.name.startsWith('.') && !SKIPPED_FOLDERS.has(child.name) && !UNTRACKED_FOLDERS.has(child.name)) next.push(path);
         } else if (child.name.endsWith('.tf') || (folder && wanted.has(child.name))) found.push(path);
       }
+      if (entries === MAX_WALK_ENTRIES) return found;
     }
     folders = next;
   }

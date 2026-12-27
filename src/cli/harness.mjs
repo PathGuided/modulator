@@ -215,7 +215,9 @@ async function run(argv, openModel, cancel) {
   if (role === 'review' && values['second-look'] !== undefined) throw new Error('--second-look applies to build and continue.');
   if (values['second-look'] !== undefined && !values['second-look'].trim()) throw new Error('--second-look needs a model, such as openai/gpt-5.5-mini.');
   if (role === 'review' && values.witness !== undefined) throw new Error('--witness applies to build and continue.');
-  const witnessSetting = role === 'build' ? values.witness ?? (process.env.MODULATOR_WITNESS?.trim() || null) : null;
+  const witnessSetting = role === 'build'
+    ? values.witness ?? (settings ? null : process.env.MODULATOR_WITNESS?.trim() || null)
+    : null;
   const witnessNames = witnessSetting === null ? [] : parseWitnessModels(witnessSetting);
   if (!witnessNames) {
     throw new Error(`${values.witness === undefined ? 'MODULATOR_WITNESS' : '--witness'} needs one or two provider/model[:thinking] or self names separated by a comma, got "${witnessSetting}".`);
