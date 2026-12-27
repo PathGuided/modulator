@@ -19,7 +19,7 @@
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **329** | 28 offline · 166 decision · 107 build · 0 holdout · 28 notes |
+| **Total logged trials** | **330** | 28 offline · 166 decision · 108 build · 0 holdout · 28 notes |
 | **Recorded trial spend** | **$48.17** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (72)
@@ -121,7 +121,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [defect-scenario-sessions](interventions/defect-scenario-sessions/README.md) | build | 2 (0/1/0) | Ember 1.1: hold | 2026-12-26 | Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review left nine accepted builds; two r… |
 | [double-entry-contracts](interventions/double-entry-contracts/README.md) | build | 2 (0/1/0) | DeepSeek V4.1: retire; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Of 32 builds per arm, 15 passed the oracle with trial-balance checks, 21 with smoke tests and 21 with extended tests. |
 | [external-trial-balance-gate](interventions/external-trial-balance-gate/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Excluding the flawed FX oracle, trial balance passed 22/28, return checks 21/28 and smoke 23/28. |
-| [fault-sweep](interventions/fault-sweep/README.md) | build | 4 (0/1/2) | Ember 1.1: hold/retire; HY4.1 Flash: retire | 2026-12-26 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make writes fail and compare a retry w… |
+| [fault-sweep](interventions/fault-sweep/README.md) | build | 5 (0/1/2) | Ember 1.1: hold/retire; HY4.1 Flash: retire | 2026-12-26 | On three new rejected builds that fail the hidden check for a write that failed once, a second session told to make writes fail and compare a retry w… |
 | [incremental-types](interventions/incremental-types/README.md) | build | 2 (1/1/0) | Mistral 5 Nano: hold | 2026-12-26 | Full and optional KEEP passed 28 and 27 of 28. |
 | [langsec-canonical-boundary](interventions/langsec-canonical-boundary/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-26 | With ambiguous header trimming in one task, canonical-recognizer-firewall passed 15/40 services versus 14/40 for defensive-everywhere and 15/40 for d… |
 | [lemire-monotonic-deque-window](interventions/lemire-monotonic-deque-window/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Across 30 streaming window evaluations (N = 45,000, W = 15,000 and 360x360 2D matrices), Lemire cursor-indexed monotonic deques scored 24/30 vs 14/30… |

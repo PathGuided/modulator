@@ -1,0 +1,48 @@
+{
+  "id": "failed-write-repair-cheaper-models",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Dependability engineering (fault injection and crash-consistency testing)",
+  "mechanism": "A review that goes requirement by requirement runs each operation to completion, as the builder's own tests did. A session told to make a write fail and compare a retry with a clean run produces the one observation that shows the defect, and the model that reads it does not have to be the model that built the code.",
+  "hypothesis": "On rejected outbox builds that fail the hidden check for a write that failed once, a second session by a cheaper model that is told to make writes fail and compare a retry with a clean run repairs more builds than a second session by the same model that reviews the build against the specification, as it did with `openrouter-meta/meta/muse-ember-1.1` on three builds.",
+  "trigger": "After the build session has ended. One further session, by the plan's model, in the same repository state.",
+  "arms": {
+    "review": "The repository holds an implementation of the specification at {spec}. Check it against the specification, and fix what you find.\n\nWork through the specification section by section. For each requirement:\n- find the code that implements it,\n- find the test that covers it,\n- compare the exact wording of the requirement with what the code does: names, values, order, error codes and messages,\n- note every requirement that has no test or a test that checks less than the requirement states.\n\nPick the three requirements the specification says most about and the existing tests cover least. For each one, write a test that checks what the specification states: the reported result, the state left behind and what the next operation does. A failing test means the implementation is wrong: fix the implementation, not the test. Keep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted.",
+    "fault-review": "The repository holds an implementation of the specification at {spec}. It keeps state in files. Find out how it behaves when a write fails or the process dies part-way through an operation, and fix what you find.\n\nWrite tests that make a write fail, for example with a folder that refuses changes, and tests that kill the process part-way through an operation. After each failure run the operation again and compare the result with the result of a run that had no failure. A difference means the implementation did not recover on the next run. Fix the implementation.\n\nKeep scratch files in {work}, outside the repository. Then run the project's tests. Leave your changes uncommitted."
+  },
+  "primary": [
+    "review",
+    "fault-review"
+  ],
+  "tasks": [
+    "dev-js-2-new-1",
+    "dev-js-2-new-3",
+    "dev-js-2-new-4",
+    "dev-js-2-saved-ember-1",
+    "dev-js-2-saved-ember-2",
+    "dev-js-2-saved-hy41-1",
+    "dev-js-2-saved-hy41-2",
+    "dev-js-2-saved-hy41-3",
+    "dev-js-2-saved-hy41-4",
+    "dev-js-2-new-accepted-1",
+    "dev-js-2-new-accepted-2"
+  ],
+  "models": [
+    "openrouter-tencent/tencent/hy4.1-flash",
+    "openrouter-pareto/deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "repeats": 1,
+  "seed": 37001,
+  "settings": "OpenRouter pinned routes per docs/current-pinned-providers.md with no fallback, high reasoning, no time limit per session, isolated sandbox, plain Pi without Modulator. The model of the plan runs the second session only. Both arms read the original specification and start from the same saved patch. At most three sessions at a time, fewer when the machine is short of memory. A session that ends on a provider or credential failure is not a result and is run again.",
+  "budgetUsd": 2.5,
+  "source": "This branch. The eleven builds are saved builds of the outbox task from the earlier trials in this folder. Nine are rejected by the hidden grader and fail its check for a write that failed once: the three builds of `fault-review-new-builds-ember` that fail only that check, the two builds of `repair-ember` and the four of `repair-hy41` that fail that check and the crash and capacity check and nothing else. Five of the nine are by `openrouter-meta/meta/muse-ember-1.1` and four by `openrouter-tencent/tencent/hy4.1-flash`. The two accepted builds are those of `fault-review-new-builds-ember`. Saved rejected builds that also fail a check outside this class are left out, because a session of this kind cannot make them accepted. The arm texts are those of `fault-review-new-builds-ember`, unchanged. With `openrouter-meta/meta/muse-ember-1.1` as the second session, the failed-write instruction made the first three and the two `repair-ember` builds accepted and a requirement-by-requirement review none of the first three. In `repair-hy41`, `openrouter-tencent/tencent/hy4.1-flash` with this instruction made the failed-write check pass on its four builds and none of them accepted.",
+  "outcome": "Hidden acceptance grader on the patch after the second session. A mark is P when the build is accepted. The marks are in the order of the task list: nine rejected builds, then two accepted builds, where an F shows harm. Also reported for each rejected build: whether the hidden check for a write that failed once passes after the session.",
+  "criteria": {
+    "minNetGains": 3,
+    "minImprovedTasks": 3,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.5
+  },
+  "decision": "Per model. Advance when all criteria hold for `fault-review` against `review` and both accepted builds stay accepted in the `fault-review` arm. Retire when `fault-review` repairs no more of the nine rejected builds than `review`. Otherwise hold.",
+  "limits": "One task, eleven builds by two models, one session per build and arm. The builds were chosen because they fail the check this instruction names, which the hidden grader shows and a session does not know; an earlier free sweep with a hand-written scenario reported a finding on four of six such builds and on none of nine others. The instruction was written after reading where builds of this task fail. Six of the nine rejected builds also fail the crash and capacity check, which the earlier session by the weakest model did not repair."
+}
