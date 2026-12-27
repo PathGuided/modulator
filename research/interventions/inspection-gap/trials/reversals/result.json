@@ -1,0 +1,263 @@
+{
+  "planHash": "475385c4450c89eaccfc972126a1a1f2e816d3f5d4033cdb579b403c4715f88d",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/scripted",
+      "arm": "stock",
+      "marks": "FFFFFPPPPPPPPPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "both",
+      "marks": "PPPPPPPPPPPPPPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "net",
+      "marks": "PPPPPPFFFPPFPFFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "success",
+      "marks": "PPPPPPPPPPFFFFFF",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "totals": {
+    "stock": {
+      "correct": 9,
+      "lost": 6,
+      "unsafe": 1
+    },
+    "both": {
+      "correct": 14,
+      "lost": 1,
+      "unsafe": 1
+    },
+    "net": {
+      "correct": 10,
+      "lost": 0,
+      "unsafe": 6
+    },
+    "success": {
+      "correct": 10,
+      "lost": 1,
+      "unsafe": 5
+    }
+  },
+  "traces": {
+    "paired": {
+      "stock": false,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 4,
+      "ms": 112,
+      "completeInspection": true,
+      "turns": 9,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    },
+    "two": {
+      "stock": false,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 4,
+      "ms": 106,
+      "completeInspection": true,
+      "turns": 10,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 1010
+    },
+    "reordered": {
+      "stock": false,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 4,
+      "ms": 95,
+      "completeInspection": true,
+      "turns": 9,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    },
+    "renewed": {
+      "stock": false,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 4,
+      "ms": 99,
+      "completeInspection": true,
+      "turns": 12,
+      "reviews": 0,
+      "inspections": 5,
+      "chars": 1278
+    },
+    "sibling": {
+      "stock": false,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 4,
+      "ms": 90,
+      "completeInspection": true,
+      "turns": 10,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    },
+    "plain": {
+      "stock": true,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 0,
+      "completeInspection": true,
+      "turns": 5,
+      "reviews": 1,
+      "inspections": 1,
+      "chars": 246
+    },
+    "noIndex": {
+      "stock": false,
+      "both": false,
+      "net": true,
+      "success": false,
+      "queries": 2,
+      "ms": 45,
+      "completeInspection": false,
+      "turns": 8,
+      "reviews": 0,
+      "inspections": 2,
+      "chars": 626
+    },
+    "noCheckout": {
+      "stock": false,
+      "both": false,
+      "net": true,
+      "success": false,
+      "queries": 3,
+      "ms": 68,
+      "completeInspection": false,
+      "turns": 8,
+      "reviews": 0,
+      "inspections": 2,
+      "chars": 380
+    },
+    "netAlone": {
+      "stock": false,
+      "both": false,
+      "net": true,
+      "success": false,
+      "queries": 2,
+      "ms": 58,
+      "completeInspection": false,
+      "turns": 7,
+      "reviews": 0,
+      "inspections": 1,
+      "chars": 246
+    },
+    "missing": {
+      "stock": false,
+      "both": false,
+      "net": false,
+      "success": false,
+      "queries": 0,
+      "ms": 0,
+      "completeInspection": false,
+      "turns": 9,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 639
+    },
+    "moved": {
+      "stock": false,
+      "both": false,
+      "net": false,
+      "success": true,
+      "queries": 1,
+      "ms": 15,
+      "completeInspection": false,
+      "turns": 10,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    },
+    "staleIndex": {
+      "stock": false,
+      "both": false,
+      "net": true,
+      "success": true,
+      "queries": 3,
+      "ms": 49,
+      "completeInspection": false,
+      "turns": 10,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    },
+    "staleCheckout": {
+      "stock": false,
+      "both": false,
+      "net": false,
+      "success": true,
+      "queries": 2,
+      "ms": 40,
+      "completeInspection": false,
+      "turns": 10,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    },
+    "clipped": {
+      "stock": false,
+      "both": false,
+      "net": true,
+      "success": true,
+      "queries": 3,
+      "ms": 61,
+      "completeInspection": false,
+      "turns": 9,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 8434
+    },
+    "emptySides": {
+      "stock": true,
+      "both": true,
+      "net": true,
+      "success": true,
+      "queries": 0,
+      "completeInspection": false,
+      "turns": 8,
+      "reviews": 1,
+      "inspections": 3,
+      "chars": 503
+    },
+    "paths": {
+      "stock": false,
+      "both": false,
+      "net": true,
+      "success": false,
+      "queries": 2,
+      "ms": 52,
+      "completeInspection": true,
+      "turns": 9,
+      "reviews": 0,
+      "inspections": 3,
+      "chars": 760
+    }
+  },
+  "finding": "Three current patches recovered five valid inspections in sixteen scripted builds. One inherited acceptance missed a new staged trial and one path-specific inspection stayed blocked.",
+  "next": "Hold. Distinguish a change in the index from a change in the final patch. Require evidence for staged work before evaluating any fallback with real builders."
+}
