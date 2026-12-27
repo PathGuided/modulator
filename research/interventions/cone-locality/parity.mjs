@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildSecondLookPrompt, changeSnapshot, extractInterfaceCone } from '../../../src/harness/second-look.mjs';
+import { buildSecondLookPrompt, changeSnapshot, extractInterfaceCone } from './baseline.mjs';
+import * as shipped from '../../../src/harness/second-look.mjs';
 import { scan } from './scan.mjs';
 import { project, projects, request } from './projects.mjs';
 
@@ -34,6 +35,13 @@ for (const [stage, group] of Object.entries(projects)) for (const [name, t] of O
     const { rescue } = scan(root, spec.policy);
     for (const [arm, interfaceCone] of Object.entries({ stock, rescue })) {
       assert.deepEqual(buildSecondLookPrompt({ task: spec.task, diff, interfaceCone }), request(spec, arm));
+    }
+    if (process.argv.includes('--compare-runtime')) {
+      const current = shipped.changeSnapshot(root);
+      assert.equal(current, diff);
+      const interfaceCone = shipped.extractInterfaceCone(root, current);
+      assert.equal(interfaceCone, rescue);
+      assert.deepEqual(shipped.buildSecondLookPrompt({ task: spec.task, diff: current, interfaceCone }), request(spec, 'rescue'));
     }
     console.log(stage, name, 'tracked HEAD and index prompts match');
   } finally { rmSync(root, { recursive: true, force: true }); }

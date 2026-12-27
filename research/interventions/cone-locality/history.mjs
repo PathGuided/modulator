@@ -1,7 +1,7 @@
 // Exploratory incidence only, separate from all scored probes.
 import { execFileSync } from 'node:child_process';
 import { isTestFilePath } from '../../../src/habit-guards.mjs';
-import { extractInterfaceCone } from '../../../src/harness/second-look.mjs';
+import { extractInterfaceCone } from './baseline.mjs';
 import { snapshot, trees } from './trees.mjs';
 import { scan } from './scan.mjs';
 import assert from 'node:assert/strict';

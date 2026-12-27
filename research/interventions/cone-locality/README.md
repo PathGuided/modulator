@@ -89,3 +89,16 @@ node "$study/history.mjs"
 ```
 
 The checks require Git and Pi 1.10.0. The optional history count also uses the compiler dependency above and needs project history. For a billed rerun set `OPENROUTER_API_KEY` in the environment and pass a trial ID and unused private JSONL path outside the checkout to `node "$study/run.mjs"`. Supply the same two arguments to `score-live.mjs` for a fresh reconstruction. Score arrays follow plan order. Tool logs and raw replies stay out of the repository.
+
+### Baseline after deployment
+
+[The production scanner gained the single-file fallback](https://github.com/PathGuided/modulator/pull/592). The fixture and replay commands now load the original `src/harness/second-look.mjs` directly from the pinned Modulator Git revision above. Git must have that commit locally. The pinned module still uses the checkout's helper imports. Score-only audits need no historical blob. The plans and recorded outcomes are unchanged.
+
+To check a checkout that includes the fallback against the registered rescue output, add `--compare-runtime` to the collector checks. The tracked parity check also compares the current production prompt and full change snapshot.
+
+```sh
+node "$study/check.mjs" --compare-runtime
+node "$study/check-live.mjs" --compare-runtime
+node "$study/parity.mjs" --compare-runtime
+REPOS="$scratch" node "$study/analyze.mjs" --replay --compare-runtime
+```

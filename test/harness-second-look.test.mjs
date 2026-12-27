@@ -2,7 +2,7 @@
 // Run one case: node --test --test-name-pattern="<name>" test/harness-second-look.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -396,4 +396,26 @@ test('extractInterfaceCone includes untouched callers and imported helpers in th
   assert.match(built.prompt, /<interface_cone>/);
   assert.match(built.prompt, /caller\.mjs/);
   assert.match(built.prompt, /abstain with \{"sections":\[\]\}/);
+});
+
+test('extractInterfaceCone uses locality fallback when >400 files hide a single changed producer and its sibling caller', async t => {
+  const repo = setup(t);
+  mkdirSync(join(repo.cwd, 'aaa'), { recursive: true });
+  for (let i = 0; i < 405; i += 1) {
+    writeFileSync(join(repo.cwd, `aaa/filler_${String(i).padStart(3, '0')}.mjs`), `export const f${i} = ${i};\n`);
+  }
+  mkdirSync(join(repo.cwd, 'zzz/billing'), { recursive: true });
+  writeFileSync(join(repo.cwd, 'zzz/billing/price.mjs'), 'export function calcPrice(n) { return n * 10; }\n');
+  writeFileSync(
+    join(repo.cwd, 'zzz/billing/invoice.mjs'),
+    "import { calcPrice } from './price.mjs';\nexport function makeInvoice(n) { return calcPrice(n) + 5; }\n",
+  );
+  git(repo.cwd, 'add', '.');
+  git(repo.cwd, 'commit', '-qm', 'add large repo with deep billing dir');
+
+  writeFileSync(join(repo.cwd, 'zzz/billing/price.mjs'), 'export function calcPrice(n, tax = 0) { return n * 10 + tax; }\n');
+  const diff = changeSnapshot(repo.cwd);
+  const cone = extractInterfaceCone(repo.cwd, diff);
+  assert.match(cone, /Untouched workspace caller\/consumer: zzz\/billing\/invoice\.mjs/);
+  assert.match(cone, /calcPrice\(n\) \+ 5/);
 });

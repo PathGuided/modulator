@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
-import { formatSecondLookMessage, parseSecondLookPicks } from '../../../src/harness/second-look.mjs';
+import { formatSecondLookMessage, parseSecondLookPicks } from './baseline.mjs';
 import { tools, editor } from '../pipeline-status/editor.mjs';
 import { project, request } from './projects.mjs';
 

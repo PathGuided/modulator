@@ -1,13 +1,9 @@
 // Instrument the trusted, checked-in collector. No sampled source is loaded
 // as code and the production renderer remains unchanged.
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { extractInterfaceCone } from '../../../src/harness/second-look.mjs';
+import { extractInterfaceCone as production } from '../../../src/harness/second-look.mjs';
+import { extractInterfaceCone, original, loadVariant } from './baseline.mjs';
 
-const target = new URL('../../../src/harness/second-look.mjs', import.meta.url);
-const url = target.href + '?locality';
-const original = readFileSync(target, 'utf8');
 const patch = (s, from, to) => {
   assert.equal(s.split(from).length, 2);
   return s.replace(from, () => to);
@@ -22,14 +18,7 @@ variant = patch(variant, 'const dir = queue.shift();', `
     stats.visits++;
     const dir = queue.shift();`);
 variant = patch(variant, 'const allFiles = collectConeFiles(cwd);', 'const allFiles = cwd;');
-const hook = registerHooks({
-  load(id, context, next) {
-    if (id !== url) return next(id, context);
-    return { format: 'module', shortCircuit: true, source: variant };
-  },
-});
-const instrument = await import(url);
-hook.deregister();
+const instrument = await loadVariant('locality-experiment', variant);
 
 export function scan(root, producer) {
   const dirs = producer.split('/').slice(0, -1);
@@ -55,5 +44,8 @@ export function scan(root, producer) {
     result[key] = text;
   }
   assert.equal(result.stock, extractInterfaceCone(root, diff));
+  if (process.argv.includes('--compare-runtime')) {
+    assert.equal(production(root, diff), result.rescue, 'Production differs on ' + producer);
+  }
   return result;
 }

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { scan } from './scan.mjs';
-import { extractInterfaceCone, buildSecondLookPrompt } from '../../../src/harness/second-look.mjs';
+import { extractInterfaceCone, buildSecondLookPrompt } from './baseline.mjs';
 
 const panel = {};
 function pair(name, requirement, old, draft, repair, args, plain, alternate, examples) {
