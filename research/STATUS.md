@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **308** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 138 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **309** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 139 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 129 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 26 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **478** | 89 offline · 193 decision · 165 build · 0 holdout · 31 notes |
+| **Total logged trials** | **479** | 90 offline · 193 decision · 165 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$54.15** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (138)
+## Advancing / Showing Promise (139)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -153,6 +153,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [linker-evidence](interventions/linker-evidence/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact Pi linker notes rose from 6 to 18 of 20. |
 | [loader-path](interventions/loader-path/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | An install argument matched to a loader report gave 11/14 correct candidate decisions versus 8/14 for sibling inference alone. |
 | [loop-sample](interventions/loop-sample/README.md) | offline | 3 (3/0/0) | node-24.9.0: advance | 2026-12-27 | 9/12 with two frames, 7/12 with one and 6/12 with changed hunks. |
+| [pnpm-owners](interventions/pnpm-owners/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
 | [stem-ranking](interventions/stem-ranking/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Word overlap put 306/327 intended names first versus 250 for edit distance and 304 for exact word sets. |
