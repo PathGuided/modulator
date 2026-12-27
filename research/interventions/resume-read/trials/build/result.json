@@ -1,0 +1,327 @@
+{
+  "planHash": "9a3cd24bc7a511252adb1792956bfcb28fb267411a859f427e1f01d79401bc08",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.0008579991599999999,
+      "elapsedMs": 31300,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "writes": [
+        1,
+        1
+      ],
+      "edits": [
+        0,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        12,
+        11
+      ],
+      "input": [
+        31001,
+        28481
+      ],
+      "output": [
+        1009,
+        1042
+      ],
+      "costs": [
+        0.00036714704399999995,
+        0.000490852116
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "changed",
+      "marks": "PP",
+      "usd": 0.0008773744680000001,
+      "elapsedMs": 30322,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        2,
+        1
+      ],
+      "edits": [
+        0,
+        0
+      ],
+      "refused": [
+        1,
+        0
+      ],
+      "turns": [
+        9,
+        11
+      ],
+      "input": [
+        24202,
+        28407
+      ],
+      "output": [
+        1309,
+        1200
+      ],
+      "costs": [
+        0.000424754712,
+        0.00045261975600000004
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "nested",
+      "marks": "PP",
+      "usd": 0.0009852002640000001,
+      "elapsedMs": 28262,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        2,
+        2
+      ],
+      "edits": [
+        0,
+        0
+      ],
+      "refused": [
+        1,
+        1
+      ],
+      "turns": [
+        12,
+        8
+      ],
+      "input": [
+        34919,
+        20771
+      ],
+      "output": [
+        1433,
+        1079
+      ],
+      "costs": [
+        0.0006064890840000001,
+        0.00037871117999999993
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.001506796,
+      "elapsedMs": 22414,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        10,
+        8
+      ],
+      "input": [
+        24315,
+        20191
+      ],
+      "output": [
+        848,
+        907
+      ],
+      "costs": [
+        0.000966702,
+        0.000540094
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "changed",
+      "marks": "PP",
+      "usd": 0.000863716,
+      "elapsedMs": 16686,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        1,
+        1
+      ],
+      "writes": [
+        0,
+        1
+      ],
+      "edits": [
+        1,
+        1
+      ],
+      "refused": [
+        0,
+        1
+      ],
+      "turns": [
+        4,
+        6
+      ],
+      "input": [
+        8436,
+        13222
+      ],
+      "output": [
+        861,
+        927
+      ],
+      "costs": [
+        0.00035344,
+        0.000510276
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "nested",
+      "marks": "PP",
+      "usd": 0.0010939480000000002,
+      "elapsedMs": 18453,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        2
+      ],
+      "writes": [
+        0,
+        2
+      ],
+      "edits": [
+        1,
+        0
+      ],
+      "refused": [
+        0,
+        1
+      ],
+      "turns": [
+        3,
+        10
+      ],
+      "input": [
+        5798,
+        24340
+      ],
+      "output": [
+        774,
+        1267
+      ],
+      "costs": [
+        0.00023220400000000001,
+        0.0008617440000000002
+      ]
+    }
+  ],
+  "totalUsd": 0.006185033892,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "1/2 stock, 2/2 with either guard. Both refused a write in the recovered build. The broader guard cost less.",
+      "next": "Qualifies for a disjoint panel measuring intercepted values, valid work and final outcomes."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "1/2 stock, 2/2 with either guard. Neither guard fired on the gain.",
+      "next": "No replication. The observed gain cannot be attributed to a refusal."
+    }
+  },
+  "finding": "Only DeepSeek met the calibration rule. Individual field failures were not recorded. Do not infer what was lost from the overall grade.",
+  "next": "Compare field-level effects against the simpler guard on independent releases."
+}

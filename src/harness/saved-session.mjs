@@ -207,6 +207,19 @@ function eventsFromMessages(messages) {
   return { turns: turn, events };
 }
 
+// A clean second look leaves no message. Bind it to the task and the accepted
+// finish so a shortened or unrelated history can still get its own check.
+export function secondLookAbstention(startCommit, task, events, turn) {
+  if (!Number.isSafeInteger(turn)) return;
+  const finish = events?.find(event => event.turn === turn && event.role === 'build' &&
+    event.type === 'finish' && event.finish_status === 'accepted');
+  if (!finish) return;
+  const key = sha256Prefixed(JSON.stringify([
+    startCommit, task, turn, finish.session_id, finish.timestamp, finish.observations?.git?.diff_sha256,
+  ]));
+  return { turn, key };
+}
+
 /**
  * Check a parsed session. `tools` names the tools that this run offers.
  * `observed` is false when Modulator's state must be rebuilt from messages alone.
@@ -229,11 +242,15 @@ export function parseSession(session, tools) {
   if (!Number.isSafeInteger(compactedTurns) || compactedTurns < 0 || compactedTurns > Number.MAX_SAFE_INTEGER - messages.length) {
     throw new Error('"compactedTurns" must be a nonnegative safe turn count.');
   }
+  const history = observed ? readEvents(session.events, messages, compactedTurns) : eventsFromMessages(messages);
+  const prior = session.secondLookAbstention;
+  const abstention = secondLookAbstention(session.startCommit, task, history.events, prior?.turn);
   return {
     startCommit: session.startCommit, task, messages, observed,
     ...(Object.keys(reminderCalls).length && { reminderCalls }),
     ...(compactedTurns && { compactedTurns }),
-    ...(observed ? readEvents(session.events, messages, compactedTurns) : eventsFromMessages(messages)),
+    ...(abstention && abstention.key === prior.key && { secondLookAbstainedAt: abstention.turn }),
+    ...history,
   };
 }
 
