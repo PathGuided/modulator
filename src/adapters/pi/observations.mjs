@@ -32,6 +32,7 @@ import { checkSourceEnd, sourceLanguage } from '../../source-end.mjs';
 import { applyFlutterResult, flutterCommand, flutterEmptySuite, flutterLauncherMissing, flutterProof } from '../flutter-check.mjs';
 import { observeProjects, projectScope, projectSnapshot } from '../project-coverage.mjs';
 import { describeChecks } from '../check-commands.mjs';
+import { buildHubTopologySummary } from '../hub-topology.mjs';
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
@@ -706,12 +707,15 @@ export function projectNodeVersion(cwd, { execPath = process.execPath, version =
   }
 }
 
-/** The `facts` of a start event: the runtime, the Git state and the project's checks. */
+/** The `facts` of a start event: the runtime, the Git state, the project's checks, and hub topology. */
 export function startFacts(cwd, git) {
   const node = projectNodeVersion(cwd);
   const state = [...(node ? [`node ${node}`] : []), ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
   const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
-  return [state, checks].filter(Boolean).join('\n');
+  const topology = process.env.PI_MODULATOR_HUB_TOPOLOGY !== '0'
+    ? buildHubTopologySummary(cwd, { maxBytes: 420 })
+    : '';
+  return [state, checks, topology].filter(Boolean).join('\n');
 }
 
 /**

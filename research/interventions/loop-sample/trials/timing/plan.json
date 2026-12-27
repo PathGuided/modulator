@@ -1,0 +1,43 @@
+{
+  "id": "timing",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Observer effects in statistical profiling",
+  "hypothesis": "Starting the worker asynchronously reduces observer-induced timeouts but loses functions that were already running.",
+  "mechanism": "Change only whether the Node preload awaits the inspector startup acknowledgment.",
+  "trigger": "Opted-in direct check with an explicit one-second hard kill. Only reveal sampled frames on timeout.",
+  "arms": {
+    "stock": "Unmodified command, no locations.",
+    "sync": "Await startup as in locations, tail stack of at most two files.",
+    "async": "Start same profiler in background. No startup wait."
+  },
+  "primary": [
+    "stock",
+    "sync"
+  ],
+  "models": [
+    "node-24.9.0"
+  ],
+  "tasks": [
+    "hang0",
+    "hang25",
+    "hang125",
+    "hang310",
+    "work820",
+    "wait820",
+    "work865",
+    "wait865",
+    "work895",
+    "wait895",
+    "work915",
+    "wait915"
+  ],
+  "seed": 482233,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9.0 on local host, sequential, rotate execution order by task index. One second SIGKILL per command by design. No session deadline or network.",
+  "source": "12 fresh multi-file control and hang scenarios from stress.mjs. Four loop onset times and four near-deadline durations with two forms of work. Exclude calibration tasks and earlier locations fixtures. Omit static arm since there are no edits. Three arms x 12 actual executions.",
+  "outcome": "P for original complete output and clean exit on finite checks or correct repair file within two displayed locations and no output on planted hang. Measure transitions and elapsed ms for each. Treat any stock failure on a finite check as unrecovered uncertainty, never credit it as a gain.",
+  "decision": "For each profile require zero timeouts on passing checks, all eight stock controls complete and >=3 of 4 locations on hangs to advance. Retire when any stock control regresses or no hang locations recovered, hold otherwise. Overall advance if either advances, retire if both retire, else hold.",
+  "limits": "One host with intentionally small margins. This tests whether a green can turn red, not prevalence or general overhead. Does not support re-running commands automatically."
+}

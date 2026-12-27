@@ -1,0 +1,50 @@
+{
+  "id": "multifile-post-compaction-worktree-hunk-anchor",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Distributed State Snapshots & Program Slicing (K. Mani Chandy & Leslie Lamport 1985 Consistent Global State Snapshots vs. Lossy Activity Counters; Mark Weiser 1981 Interface Slicing)",
+  "source": "K. Mani Chandy & Leslie Lamport (1985), 'Distributed Snapshots: Determining Global States of Distributed Systems', ACM TOCS 3(1):63-75; PathGuided Modulator src/harness/compaction.mjs (HOW_TO_READ line 40, changedFiles lines 96-107, describeCall lines 118-123, and compact header line 375, on top of graduated #523 read/tabu ledger)",
+  "mechanism": "Upgrades changedFiles(cwd, base = 'HEAD') in src/harness/compaction.mjs (lines 96-107 & 375) with a $0-LLM (< 3ms) bounded (<= 2,600 chars) worktree state anchor during compact(): alongside git diff --stat=120, emits compact git diff -U1 hunks for modified tracked files, flags untouched exported functions still remaining in partially edited multi-method modules ([untouched exports in <file>: ...]), and extracts top-level export declarations + return-object property shapes (<= 14 lines/file) for untracked (new) modules created via write.",
+  "hypothesis": "When emergency or mid-build compaction (note = '') strips edit oldText/newText and write content (src/harness/compaction.mjs:40, 118-123), bare git diff --stat=120 + '<path> (new)' (even with #523's evicted read/tabu ledger active) hides which sibling methods in a partially migrated multi-method module remain unmigrated and hides exact export/return shapes of untracked (new) helpers created via write—forcing builders either to skip unmigrated methods, guess wrong helper property names, or burn post-compaction turns re-reading their own dirty worktree. Replacing lossy --stat histograms with a bounded Chandy-Lamport worktree diff-hunk + untracked-export snapshot improves post-compaction completion accuracy while cutting dirty-file re-reads.",
+  "trigger": "Every context compaction invocation inside src/harness/compaction.mjs (compact() -> changedFiles(cwd, base), lines 96-107 & 375, including both proactive threshold compactions and 413 request_too_large emergency shorten('refused') compactions) whenever git status/diff against base is non-empty.",
+  "tasks": [
+    "stripe-dispute-evidence-bundle",
+    "fhir-medication-dosage-normalizer",
+    "kafka-partition-watermark-lag",
+    "airline-baggage-interline-prorate",
+    "oauth-dpop-proof-thumbprint",
+    "warehouse-fefo-coldchain-lot",
+    "grid-demand-response-curtailment",
+    "cdn-surrogate-key-purge-fanout",
+    "clinical-trial-cohort-randomizer",
+    "customs-hs6-de-minimis-tariff"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612291,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=32768. Each episode materializes a real 14-file Git ESM repository at a mid-migration dirty working-tree checkpoint (1 untracked (new) helper module, 1 partially migrated 3-method service module with 2 methods still unmigrated, and 2 untouched downstream consumer modules) compacted via real compact() from src/harness/compaction.mjs (note='', #523 evicted read/tabu ledger active in all 3 arms), followed by a bounded multi-turn post-compaction continuation loop (list_files, git_diff, read_file, grep_files, edit_file, write_file, run_tests, finish; maxTurns=3).",
+  "arms": {
+    "stock-compaction-diff-stat": "Current origin/main production baseline: exact changedFiles(cwd, 'HEAD') (git diff --stat=120 + ' <path> (new)') and compact() (with #523 evicted read/tabu ledger) from src/harness/compaction.mjs.",
+    "compaction-inspect-diff-prose-reminder": "$0-LLM active prompt control: stock changedFiles(cwd, 'HEAD') + compact() plus an explicit [harness] reminder instructing the builder to run git_diff or read_file on modified and (new) files before assuming partial edits are complete.",
+    "chandy-lamport-worktree-hunk-anchor": "$0-LLM (< 3ms) changedFilesWithHunkAnchor(cwd, 'HEAD', { maxChars: 2600 }): appends compact git diff -U1 hunks, untouched sibling export markers on partially edited files, and export/return-shape signatures of untracked (new) modules."
+  },
+  "primary": [
+    "stock-compaction-diff-stat",
+    "chandy-lamport-worktree-hunk-anchor"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 14-file Git ESM repository pass mark P/F/I/C graded in a real Node.js subprocess requiring immutable test/unit.test.mjs and hidden cross-module integration tests across all 3 service methods and both downstream consumers to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 buggy/incomplete multi-file mutantPatches failing 0%), alongside post-compaction dirty/new file re-read count, USD spend, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-compaction-diff-stat (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against compaction-inspect-diff-prose-reminder; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 14-file Node.js ESM Git repositories resuming from emergency mid-migration compaction (note='', maxTurns=3 remaining); massive >20-file binary or generated lockfile diffs truncate cleanly to the 2,600-character hunk cap."
+}
