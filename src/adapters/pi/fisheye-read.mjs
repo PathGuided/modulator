@@ -95,30 +95,6 @@ export function indexTopLevelDecls(relPath, lines) {
     }
     return decls;
   }
-  if (/\.(?:js|mjs|cjs|ts|tsx|jsx)$/.test(ext)) {
-    let i = 0;
-    while (i < lines.length) {
-      const line = lines[i];
-      const m = /^(export\s+)?(async\s+)?(function|class)\s+([A-Za-z_$][\w$]*)/.exec(line);
-      if (m) {
-        const startLine = i + 1;
-        const sig = line.replace(/\s*\{\s*$/, '').trim().slice(0, 88);
-        let depth = 0;
-        let seenBrace = false;
-        let j = i;
-        for (; j < lines.length; j += 1) {
-          if (lines[j].includes('{')) seenBrace = true;
-          depth += countBraceDelta(lines[j]);
-          if (seenBrace && depth <= 0) break;
-        }
-        const endLine = Math.min(lines.length, j + 1);
-        decls.push({ name: m[4], startLine, endLine, sig });
-        i = j + 1;
-        continue;
-      }
-      i += 1;
-    }
-  }
   return decls;
 }
 
@@ -186,7 +162,9 @@ export function buildFisheyeOutlineNote(cwd, targetPath, startLine, endLine, see
   if (outOfWindow.length < 3) return null;
 
   if (seenOutlines) seenOutlines.add(key);
-  const shown = outOfWindow.slice(0, 10).map((d) => `  L${d.startLine}-L${d.endLine}: ${d.sig}`);
+  // `minor` entries give up their place first; the listing stays in file order.
+  const listed = new Set([...outOfWindow].sort((a, b) => Boolean(a.minor) - Boolean(b.minor)).slice(0, 10));
+  const shown = outOfWindow.filter((d) => listed.has(d)).map((d) => `  L${d.startLine}-L${d.endLine}: ${d.sig}`);
   const more = outOfWindow.length > 10 ? `\n  (+${outOfWindow.length - 10} more declarations)` : '';
   return `[Fisheye declaration outline ${loaded.relPath} (${lines.length} lines) — out-of-window symbols]\n${shown.join('\n')}${more}`;
 }

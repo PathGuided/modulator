@@ -1,6 +1,8 @@
-// Declaration index for Go, Rust, C/C++ and Java. One pass blanks comments, literals and
-// preprocessor lines across the whole file; a second matches braces on what is left.
-// A wrong end is worse than no entry, so unbalanced braces yield no declarations at all.
+// Declaration index for Go, Rust, C/C++, Java and JavaScript/TypeScript. A wrong end is worse
+// than no entry, so a file that does not balance yields no declarations at all.
+// For the first four, one pass blanks comments, literals and preprocessor lines across the
+// whole file and a second matches braces on what is left. JavaScript and TypeScript need
+// regex, template and JSX context, so they have their own lexer and statement reader below.
 
 const GO = { quotes: '"\'`', decl: goDecl };
 const RUST = {
@@ -333,14 +335,460 @@ function followsBareMacroCall(head, token) {
   return /^[A-Z][A-Z0-9_]+$/.test(head[open - 1]?.t ?? '');
 }
 
-/** The code as [{ t, line }] with comments and literals gone, or null for other extensions. */
+// --- JavaScript and TypeScript ---
+
+const JS_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']);
+const JS_MAX_NESTING = 100; // of templates and JSX, which the lexer reads recursively
+const CLASS_SPLIT_LINES = 60; // a longer class or namespace is listed by its members
+
+// Sticky patterns, each tried at the lexer position.
+const JS_SPACE = /(?:\s+|\/\/.*|\/\*[\s\S]*?\*\/)+/y;
+const JS_WORD = /#?[\p{L}\p{Nl}_$][\p{L}\p{N}\p{M}\p{Pc}$\u200c\u200d]*/uy;
+const JS_NUMBER = /\.?\d(?:[eE][+-]|[\w.])*/y;
+const JS_SOLO = '(){}[];,:'; // never part of a longer token
+const JS_PUNCT = /=>|\.\.\.|\?\.(?!\d)|\+\+|--|&&|\|\||\?\?|[\s\S]/y;
+const JS_STRING = /'(?:[^'\\\n]|\\[\s\S])*'|"(?:[^"\\\n]|\\[\s\S])*"/y;
+const JS_REGEX = /\/(?![*/])(?:[^\\/[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/y;
+const JS_TEMPLATE_TEXT = /(?:[^`\\$]|\\[\s\S]|\$(?!\{))*/y;
+const JSX_NAME = /[\p{L}_$][\p{L}\p{N}_$.:-]*/uy;
+const JSX_STRING = /"[^"]*"|'[^']*'/y;
+const JSX_TEXT = /[^<>{}]*/y;
+
+const WORD = /^#?[\p{L}\p{Nl}_$]/u;
+const NUMBER = /^\.?\d/;
+const VALUE_AFTER = new Set('return typeof instanceof in of new delete void throw case do else yield await default extends'.split(' '));
+const BLOCK_AFTER = new Set([')', '=>', ';', '{', '}', '>', 'else', 'do']);
+const CLOSERS = new Map([[')', '('], [']', '['], ['}', '{']]);
+// Words that cannot end a statement, and words that continue one from a new line.
+const OPEN_WORDS = new Set(('const let var new typeof keyof extends implements instanceof in as satisfies export default ' +
+  'await delete infer readonly function class enum interface else').split(' '));
+const CONTINUE_WORDS = new Set('in instanceof extends implements else catch finally while from'.split(' '));
+const DECL_WORDS = new Set('export import const let var function class interface type enum declare abstract namespace async'.split(' '));
+// A `{` after one of these opens an object type, not a body.
+const TYPE_AFTER = new Set([':', '|', '&', '<', ',', '=>', '(', '[', '?', '=', 'extends', 'is', 'infer', 'keyof', 'readonly']);
+const MEMBER_MODIFIERS = new Set('public private protected static readonly abstract override async declare accessor get set *'.split(' '));
+
+// Whether a value may start here, which decides between a regex or JSX element and an operator.
+function expectsValue(tokens) {
+  const prev = tokens.at(-1);
+  if (!prev) return true;
+  const { t } = prev;
+  if (t === '"' || NUMBER.test(t)) return false;
+  if (WORD.test(t)) return VALUE_AFTER.has(t) && tokens.at(-2)?.t !== '.';
+  if (t === ')') return prev.opener.control;
+  if (t === '}') return !prev.opener.object;
+  if (t === '!') return !prev.postfix;
+  return t !== ']' && t !== '++' && t !== '--';
+}
+
+// Code tokens of the file. A string, template, regex or JSX element is one `"` token, and each
+// opening bracket holds the index of its `mate`. Throws SyntaxError on anything unterminated,
+// and RangeError past the nesting limit, which also stops the retries in `element`.
+function lexJs(text, jsx) {
+  let pos = text.startsWith('#!') ? text.indexOf('\n') + 1 || text.length : 0;
+  let nesting = 0;
+  const notJsx = new Set();
+  const match = (pattern) => {
+    pattern.lastIndex = pos;
+    if (!pattern.test(text)) return null; // `test` allocates no match array
+    const from = pos;
+    pos = pattern.lastIndex;
+    return text.slice(from, pos);
+  };
+  const fail = () => { throw new SyntaxError('unlexable'); };
+  const nest = (read) => {
+    nesting += 1;
+    if (nesting > JS_MAX_NESTING) throw new RangeError('nested too deeply');
+    read();
+    nesting -= 1;
+  };
+  const expect = (literal) => {
+    if (!text.startsWith(literal, pos)) fail();
+    pos += literal.length;
+  };
+
+  // Reads to the end of the text, or to the `}` closing an enclosing `${` or JSX `{`.
+  function code(nested) {
+    const tokens = [];
+    const open = [];
+    for (;;) {
+      const next = text.charCodeAt(pos);
+      if (next <= 32 || next === 47 || next > 127) match(JS_SPACE); // whitespace or `/`
+      if (pos >= text.length) {
+        if (nested || open.length) fail();
+        return tokens;
+      }
+      const from = pos;
+      const ch = text[pos];
+      let t = '"';
+      let string;
+      if (ch === '"' || ch === "'") string = match(JS_STRING) ?? fail();
+      else if (ch === '`') nest(template);
+      else if (text.startsWith('/*', pos)) fail();
+      else if (JS_SOLO.includes(ch)) {
+        t = ch;
+        pos += 1;
+      } else if (!(ch === '/' && expectsValue(tokens) && match(JS_REGEX)) &&
+          !(ch === '<' && jsx && expectsValue(tokens) && element())) {
+        t = match(JS_WORD) ?? match(JS_NUMBER) ?? match(JS_PUNCT);
+      }
+      const prev = tokens.at(-1);
+      const token = { t, from, to: pos, text: string };
+      if (t === '!') token.postfix = prev?.to === from && !expectsValue(tokens);
+      if (t === '(' || t === '[' || t === '{') {
+        token.control = /^(?:if|while|for|with)$/.test(prev?.t) || (prev?.t === 'await' && tokens.at(-2)?.t === 'for');
+        token.object = Boolean(prev) && !BLOCK_AFTER.has(prev.t) && expectsValue(tokens);
+        open.push(token);
+      } else if (CLOSERS.has(t)) {
+        const opener = open.pop();
+        if (!opener && nested && t === '}') return tokens;
+        if (opener?.t !== CLOSERS.get(t)) fail();
+        opener.mate = tokens.length;
+        token.opener = opener;
+      }
+      tokens.push(token);
+    }
+  }
+
+  function template() {
+    pos += 1;
+    for (;;) {
+      match(JS_TEMPLATE_TEXT);
+      if (text[pos] === '`') break;
+      expect('${');
+      code(true);
+    }
+    pos += 1;
+  }
+
+  // Consumes a JSX element, or nothing when `<` turns out to be something else, such as the
+  // type parameters of `<T,>(x: T) => x`.
+  function element() {
+    const from = pos;
+    const outer = nesting;
+    if (notJsx.has(from)) return false;
+    try {
+      nest(jsxElement);
+      return true;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      notJsx.add(from);
+      pos = from;
+      nesting = outer;
+      return false;
+    }
+  }
+
+  function jsxElement() {
+    expect('<');
+    match(JS_SPACE);
+    const name = match(JSX_NAME) ?? '';
+    if (name) {
+      for (let depth = text[pos] === '<' ? 1 : 0; depth; ) { // type arguments
+        pos += 1;
+        if (pos >= text.length) fail();
+        if (text[pos] === '<') depth += 1;
+        else if (text[pos] === '>' && text[pos - 1] !== '=') depth -= 1;
+        if (!depth) pos += 1;
+      }
+      for (;;) {
+        match(JS_SPACE);
+        if (text.startsWith('/>', pos)) {
+          pos += 2;
+          return;
+        }
+        if (text[pos] === '>') break;
+        if (text[pos] === '{') {
+          pos += 1;
+          code(true);
+          continue;
+        }
+        if (!match(JSX_NAME)) fail();
+        match(JS_SPACE);
+        if (text[pos] !== '=') continue;
+        pos += 1;
+        match(JS_SPACE);
+        if (text[pos] === '{') {
+          pos += 1;
+          code(true);
+        } else if (text[pos] === '<') nest(jsxElement);
+        else if (!match(JSX_STRING)) fail();
+      }
+    }
+    expect('>');
+    for (;;) {
+      match(JSX_TEXT);
+      if (text[pos] === '{') {
+        pos += 1;
+        code(true);
+      } else if (text.startsWith('</', pos)) {
+        pos += 2;
+        match(JS_SPACE);
+        if ((match(JSX_NAME) ?? '') !== name) fail();
+        match(JS_SPACE);
+        expect('>');
+        return;
+      } else if (text[pos] === '<') nest(jsxElement);
+      else fail();
+    }
+  }
+
+  const tokens = code(false);
+  let row = 1;
+  let newline = text.indexOf('\n');
+  const rowAt = (offset) => {
+    for (; newline >= 0 && newline < offset; newline = text.indexOf('\n', newline + 1)) row += 1;
+    return row;
+  };
+  for (const token of tokens) {
+    token.line = rowAt(token.from);
+    token.end = rowAt(token.to - 1);
+  }
+  return tokens;
+}
+
+// Top-level declarations only. `minor` marks data and type entries, which an outline that
+// cannot show everything drops first.
+function jsDecls(tokens, lines) {
+  const decls = [];
+  const t = (i) => tokens[i]?.t ?? '';
+  const sameLine = (i) => tokens[i + 1]?.line === tokens[i].end;
+  const skip = (i) => tokens[i]?.mate ?? i; // the last token of the group starting at `i`
+
+  const afterAngles = (i, stop) => {
+    for (let depth = 0; i < stop; i = skip(i) + 1) {
+      if (t(i) === '<') depth += 1;
+      else if (t(i) === '>' && (depth -= 1) === 0) return i + 1;
+    }
+    return stop;
+  };
+
+  // Whether a statement without a semicolon ends after token `i`.
+  const breaksAfter = (i) => {
+    const next = tokens[i + 1];
+    if (!next) return true;
+    if (next.line === tokens[i].end) return false;
+    const s = next.t;
+    if (!(WORD.test(s) || NUMBER.test(s) || /^(?:"|@|\+\+|--)$/.test(s)) || CONTINUE_WORDS.has(s)) return false;
+    const last = t(i);
+    if (last === '>') return DECL_WORDS.has(s); // closes type arguments, or compares
+    if (last === '!') return Boolean(tokens[i].postfix);
+    if (/^(?:\)|\]|\}|"|\+\+|--)$/.test(last) || NUMBER.test(last)) return true;
+    if (!WORD.test(last)) return false;
+    return !OPEN_WORDS.has(last) || t(i - 1) === '.' || t(i - 1) === '?.' || (last === 'const' && t(i - 1) === 'as');
+  };
+
+  const statementEnd = (i, stop) => {
+    for (; i < stop; i += 1) {
+      i = skip(i);
+      if (t(i) === ';' || breaksAfter(i)) return i;
+    }
+    return stop - 1;
+  };
+
+  // The `{` opening a body after a heritage clause or return type, or -1 when there is none.
+  const bodyBrace = (i, stop) => {
+    for (; i < stop; i += 1) {
+      if (t(i) === '{' && !TYPE_AFTER.has(t(i - 1))) return i;
+      i = skip(i);
+      if (t(i) === ';' || (t(i + 1) !== '{' && breaksAfter(i))) break;
+    }
+    return -1;
+  };
+
+  // The body after the parameter list opening at `i`, or -1 for an overload or abstract one.
+  const functionBody = (i, stop) => {
+    if (t(i) !== '(') return -1;
+    const after = skip(i) + 1;
+    if (t(after) === '{') return after;
+    return t(after) === ':' ? bodyBrace(after + 1, stop) : -1;
+  };
+
+  // A function, arrow or class, or one call taking one, such as `memo(() => {})`.
+  const isFunction = (i, stop, wrapped) => {
+    if (t(i) === 'async' && t(i + 1) !== '=>') i += 1;
+    if (t(i) === 'class') return true;
+    if (t(i) === 'function') {
+      while (i < stop && t(i) !== '(') i += 1;
+      const body = functionBody(i, stop);
+      return body < 0 || t(skip(body) + 1) !== '('; // an immediately called function is not one
+    }
+    if (WORD.test(t(i)) && t(i + 1) === '=>') return true;
+    const params = t(i) === '<' ? afterAngles(i, stop) : i;
+    if (t(params) === '(') {
+      let after = skip(params) + 1;
+      if (t(after) === ':') while (after < stop && t(after) !== '=>') after = skip(after) + 1;
+      return after < stop && t(after) === '=>';
+    }
+    if (wrapped || !WORD.test(t(i))) return false;
+    let open = i + 1;
+    while ((t(open) === '.' || t(open) === '?.') && WORD.test(t(open + 1))) open += 2;
+    if (t(open) === '<') open = afterAngles(open, stop);
+    if (t(open) !== '(') return false;
+    const close = skip(open);
+    if (close < stop - 1 && !/^(?:;|as|satisfies)$/.test(t(close + 1))) return false;
+    for (let k = open + 1; k < close; k += 1) {
+      if (isFunction(k, close, true)) return true;
+      while (k < close && t(k) !== ',') k = skip(k) + 1;
+    }
+    return false;
+  };
+
+  // The token after the `=`, ignoring type parameter defaults in the annotation before it.
+  const initializer = (i, end) => {
+    for (let angles = 0; i <= end; i = skip(i) + 1) {
+      if (t(i) === '<') angles += 1;
+      else if (t(i) === '>') angles -= 1;
+      else if (t(i) === '=' && !angles) return i + 1;
+    }
+    return -1;
+  };
+
+  const afterDecorators = (i) => {
+    while (t(i) === '@') {
+      i += 2;
+      while (t(i) === '.') i += 2;
+      if (t(i) === '(') i = skip(i) + 1;
+    }
+    return i;
+  };
+
+  const emit = (name, at, from, to, minor) => {
+    const startLine = tokens[from].line;
+    const sig = lines.slice(startLine - 1, tokens[at].line).map((l) => l.trim()).join(' ')
+      .replace(/\s*(?:=>\s*)?\{$/, '').slice(0, 88);
+    decls.push({ name, startLine, endLine: tokens[to].end, sig, ...(minor && { minor: true }) });
+  };
+
+  // A class or namespace: one entry, or its members when it is too long ever to be shown whole.
+  const container = (name, at, from, body, members) => {
+    const close = skip(body);
+    const count = decls.length;
+    if (tokens[close].end - tokens[from].line >= CLASS_SPLIT_LINES) members(body + 1, close);
+    if (decls.length === count) emit(name, at, from, close);
+  };
+
+  const classMembers = (i, stop) => {
+    for (; i < stop; i += 1) {
+      const from = afterDecorators(i);
+      i = from;
+      while (MEMBER_MODIFIERS.has(t(i)) && i + 1 < stop && !/^[(=;:<?!]$/.test(t(i + 1))) i += 1;
+      if (t(i) === '{') { i = skip(i); continue; } // static block
+      if (t(i) === ';') continue;
+      const nameEnd = skip(i);
+      const name = tokens.slice(i, nameEnd + 1).map((token) => token.text ?? token.t).join('');
+      let params = nameEnd + 1;
+      if (t(params) === '?' || t(params) === '!') params += 1;
+      if (t(params) === '<') params = afterAngles(params, stop);
+      const body = functionBody(params, stop);
+      if (body >= 0) {
+        emit(name, i, from, skip(body));
+        i = skip(body);
+        continue;
+      }
+      const end = statementEnd(t(params) === '(' ? skip(params) : nameEnd, stop);
+      const value = t(params) === '(' ? -1 : initializer(nameEnd + 1, end);
+      if (value >= 0 && isFunction(value, end + 1)) emit(name, i, from, end);
+      i = end;
+    }
+  };
+
+  // Reads the statement at `i`, records it if it declares something, and returns its last token.
+  const statement = (i, stop) => {
+    const from = afterDecorators(i);
+    let k = from;
+    if (t(k) === 'export') k += 1;
+    const isDefault = k > from && t(k) === 'default';
+    if (isDefault) k += 1;
+    while (/^(?:declare|abstract|async)$/.test(t(k)) && WORD.test(t(k + 1)) && sameLine(k)) k += 1;
+    const word = t(k);
+    const named = WORD.test(t(k + 1)) && sameLine(k);
+
+    if (word === 'function') {
+      let at = t(k + 1) === '*' ? k + 2 : k + 1;
+      const name = WORD.test(t(at)) ? t(at) : null;
+      let params = name ? at + 1 : at;
+      if (t(params) === '<') params = afterAngles(params, stop);
+      const body = functionBody(params, stop);
+      if (body < 0) return statementEnd(t(params) === '(' ? skip(params) : k, stop); // overload
+      if (!name) at = k;
+      emit(name ?? 'default', at, from, skip(body));
+      return skip(body);
+    }
+    if (word === 'class' || (word === 'interface' && named)) {
+      const at = WORD.test(t(k + 1)) && !/^(?:extends|implements)$/.test(t(k + 1)) ? k + 1 : k;
+      const body = bodyBrace(k + 1, stop);
+      if (body < 0) return statementEnd(k, stop);
+      const name = at > k ? t(at) : 'default';
+      if (word === 'class') container(name, at, from, body, classMembers);
+      else emit(name, at, from, skip(body), true);
+      return skip(body);
+    }
+    const isEnum = word === 'const' && t(k + 1) === 'enum';
+    if ((word === 'enum' && named) || isEnum) {
+      const at = k + (isEnum ? 2 : 1);
+      if (t(at + 1) === '{') {
+        emit(t(at), at, from, skip(at + 1), true);
+        return skip(at + 1);
+      }
+    }
+    const isModule = /^(?:namespace|module)$/.test(word) && (named || (t(k + 1) === '"' && sameLine(k)));
+    if (isModule || (word === 'global' && t(k + 1) === '{')) {
+      let body = k + 1;
+      while (body < stop && (WORD.test(t(body)) || t(body) === '.' || t(body) === '"')) body += 1;
+      if (t(body) !== '{') return statementEnd(k, stop);
+      const name = tokens.slice(isModule ? k + 1 : k, body).map((token) => token.text ?? token.t).join('');
+      container(name, k, from, body, walk);
+      return skip(body);
+    }
+    const end = statementEnd(k, stop);
+    const long = tokens[end].end - tokens[from].line >= 2;
+    if (word === 'type' && named && /^[=<]$/.test(t(k + 2))) {
+      if (long) emit(t(k + 1), k + 1, from, end, true);
+    } else if (word === 'const' || word === 'let' || word === 'var') {
+      const value = initializer(k + 1, end);
+      if (value < 0) return end;
+      let at = k + 1;
+      // A destructuring pattern is named after its first binding.
+      if (!WORD.test(t(at))) while (at < skip(k + 1) && !(WORD.test(t(at)) && t(at + 1) !== ':')) at += 1;
+      const code = isFunction(value, end + 1);
+      if (code || (word === 'const' && long)) emit(t(at), at, from, end, !code);
+    } else if (isDefault) {
+      const code = isFunction(k, end + 1);
+      if (code || long) emit('default', k, from, end, !code);
+    }
+    return end;
+  };
+
+  function walk(i, stop) {
+    for (; i < stop; i += 1) i = statement(i, stop);
+  }
+
+  walk(0, tokens.length);
+  return decls;
+}
+
+function indexJsDecls(ext, lines) {
+  try {
+    return jsDecls(lexJs(lines.join('\n'), !/^\.[mc]?ts$/.test(ext)), lines);
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof RangeError) return [];
+    throw error;
+  }
+}
+
+/**
+ * The code as [{ t, line }] with comments and literals gone, or null for other extensions,
+ * including JavaScript and TypeScript, which do not use this scanner.
+ */
 export function langTokens(ext, lines) {
   const lang = LANGS[ext];
   return lang ? tokenize(blankNonCode(lines, lang), lang) : null;
 }
 
-/** Returns [{ name, startLine, endLine, sig }] (1-based, inclusive), or null for other extensions. */
+/** Returns [{ name, startLine, endLine, sig, minor? }] (1-based, inclusive), or null for other extensions. */
 export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines)) {
+  if (JS_EXTENSIONS.has(ext)) return indexJsDecls(ext, lines);
   const lang = LANGS[ext];
   if (!lang) return null;
   const decls = [];
