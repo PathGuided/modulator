@@ -342,6 +342,11 @@ export function searchPrompt({ task, witnessDir }) {
       '   - Boundary limits, ordering, and how several rules combine.',
       '   - Faults, retries, cancellation, cleanup, and whether asynchronous work ends.',
       '   - Path and input checks, immutability, and state that must stay consistent over repeated operations.',
+      ...(process.env.TRIAL_WITNESS_CASEWORK ? [
+        '   The `casework` command is installed. Run `casework` to list its checks. It varies one input of a command and reports a reproducible counterexample:',
+        '   `casework check boundary --limit N -- <command> {value}` for an inclusive maximum, `check optional-dir` for an empty or absent directory,',
+        '   `check combinations` for several rules on one input, `check integers` for a property over a range. Use it to search; still save each finding as a probe.',
+      ] : []),
       `3. For each suspected violation write one small, self-contained probe, ${MAX_WITNESSES} at most, in the language and with the test runner or interpreter that this repository already uses. Save it in ${JSON.stringify(witnessDir)}. If it must be inside the repository to import code or to run, copy it to a new path there too, and give that path as rel_dest. Use no absolute paths, no network, and no other helper files.`,
       '4. Run each probe from the root of the repository. Keep it only if it compiles and loads cleanly, ends within a minute, and fails on an assertion that an explicit requirement of the task supports. Do not assert illustrative examples or internal details that the task does not specify. Drop every probe that passes or cannot run.',
       '5. If the implementation follows the task, keep no probe and return {"witnesses": []}. That is a normal result.',
