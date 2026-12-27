@@ -1,0 +1,474 @@
+{
+  "planHash": "1c2fa8d7e2bef2946b85f84d025ea89009d2f97515a7a253b74d79b2bc0894ab",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FPFFPPFP",
+      "usd": 0.001295800308,
+      "elapsedMs": 44989,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "writes": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "edits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        5,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "input": [
+        6395,
+        12025,
+        6068,
+        6021,
+        6136,
+        6140,
+        5619,
+        5621
+      ],
+      "output": [
+        454,
+        791,
+        388,
+        349,
+        408,
+        437,
+        384,
+        379
+      ],
+      "diff": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 3,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old",
+        "old",
+        "old",
+        "old",
+        "third",
+        "old",
+        "third"
+      ],
+      "costs": [
+        0.000182204316,
+        0.00028294362,
+        0.000115325136,
+        0.000145500372,
+        0.00015788361600000002,
+        0.000164471616,
+        0.00013111657200000001,
+        0.00011635506000000001
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "names",
+      "marks": "FPPFPPPP",
+      "usd": 0.00131544792,
+      "elapsedMs": 50147,
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "writes": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "edits": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "refused": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        5,
+        3,
+        3,
+        3,
+        3,
+        5,
+        3
+      ],
+      "input": [
+        6476,
+        12093,
+        6304,
+        6177,
+        6223,
+        6205,
+        10444,
+        5686
+      ],
+      "output": [
+        471,
+        672,
+        477,
+        432,
+        419,
+        458,
+        508,
+        352
+      ],
+      "diff": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ],
+      "delivered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "audit": [
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 3,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 3,
+            "before": "current",
+            "attempted": "current",
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "third",
+            "blocked": false,
+            "after": "third"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old",
+        "current",
+        "old",
+        "old",
+        "third",
+        "current",
+        "third"
+      ],
+      "costs": [
+        0.00014906448,
+        0.000267431076,
+        0.000182259216,
+        0.00013097163600000002,
+        0.00013064223600000002,
+        0.000138218436,
+        0.000175319856,
+        0.000141540984
+      ]
+    }
+  ],
+  "totalUsd": 0.002611248228,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Names recovered delivery-scalar and notify-key without losing a pass. All four requested replacements passed in both arms. Cost per acceptance fell 32%.",
+      "next": "Independently replicate the names-only marker in resumed DeepSeek builds with broader source edits and unchanged files."
+    }
+  },
+  "finding": "The file list recovered two of four first-turn field losses across two schemas. Every build passed smoke, including six incorrect builds.",
+  "next": "Keep disabled pending independent replication. Probe first-turn loss on whole writes."
+}

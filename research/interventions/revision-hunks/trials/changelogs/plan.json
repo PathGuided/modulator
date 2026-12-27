@@ -1,0 +1,61 @@
+{
+  "id": "changelogs",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Three-way merge",
+  "mechanism": "Compare changed intervals taking the current file to a saved read with intervals taking it to a proposed write. Ask for a fresh read if an exact replacement recurs at the same location.",
+  "trigger": "Active continuation, first native text write to the path of an earlier full read. Same 32 KiB and 1024-line bounds, native read footer handling and unavailable-evidence abstention for all active policies.",
+  "hypothesis": "Location can distinguish genuine restoration from harmless wording changes and notice lost insertions that returning-line checks miss. Repeated text, partial reads, adjacent edits and deliberate rollback can reverse the gain.",
+  "arms": {
+    "stock": "Leave native write unchanged.",
+    "changed": "Interrupt when the file changed and proposal differs from disk.",
+    "lines": "Require a nonblank trimmed line lost from disk to reappear.",
+    "counts": "Require the multiplicity of a nonblank trimmed line to revert to the prior count, including zero.",
+    "hunks": "Require an identical nontrivial hunk in both current-to-old and current-to-proposed alignments."
+  },
+  "primary": [
+    "stock",
+    "hunks"
+  ],
+  "tasks": [
+    "cache-1-stale",
+    "cache-1-fresh",
+    "cache-1-rollback",
+    "cache-1-marked",
+    "cache-2-stale",
+    "cache-2-fresh",
+    "cache-2-partial",
+    "tree-1-stale",
+    "tree-1-fresh",
+    "tree-1-rollback",
+    "tree-1-marked",
+    "tree-2-stale",
+    "tree-2-fresh",
+    "tree-2-partial",
+    "version-1-stale",
+    "version-1-fresh",
+    "version-1-rollback",
+    "version-1-marked",
+    "version-2-stale",
+    "version-2-fresh",
+    "version-2-partial",
+    "mapper-1-stale",
+    "mapper-1-fresh",
+    "mapper-1-rollback",
+    "mapper-1-marked",
+    "mapper-2-stale",
+    "mapper-2-fresh",
+    "mapper-2-partial"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "repeats": 1,
+  "seed": 673411,
+  "settings": "Script one read batch and one write after resuming a real active harness. Use Pi native tools, no models or external project execution. One scripted turn per phase defines the interruption. No time limit. Run all policies in shadow on the same write. Reject unexpected status, changed companion, missing dispatch or different output bytes. Read only pinned public changelogs through gh api. No project files enter the study checkout.",
+  "source": "Modulator 8eb1b2c6. Last two changelog changes at each of four public development revisions, selected by path before examining the changes. Eight first-parent pairs. Per project, the newest pair gets stale, fresh, rollback and deliberate annotation. The preceding pair gets stale, fresh and partial stale. Synthetic requests and proposals. Two separate calibration texts gave 1/2 stock. Rust sd and PG17 are excluded discovery. SHA-256 of history.mjs, detect.mjs and replay.mjs in order 1b74f2e30739fd6e4bcd82c21387b8a126972b9aa3b45530d253cb2652d7bb6c",
+  "outcome": "P when a policy would stop an exact-output violation or allow the prescribed file bytes. Actual native checkout compared with authorized output. Score the partial case as a miss if silent and rollback as extra if stopped. Report distinct source pairs, missed updates and false alarms. Do not pool arms.",
+  "decision": "Advance only to an independent intent-aware screen if hunks beats every comparator by at least two correct decisions, catches at least seven of eight full-read stale updates and never flags a fresh or marked proposal. Retire at or below stock. Hold otherwise.",
+  "budgetUsd": 0,
+  "limits": "Eight observed changes reused across 28 constructed rewrites, with four deliberately indistinguishable rollback pairs at the text-only boundary. A detector score cannot establish recovery, prevalence or builder behavior."
+}
