@@ -187,6 +187,19 @@ test('omp, Cline and dsh: files that lead to a moved checkout fail', posix, (t) 
   assert.equal(box.doctor().failures.length, 3);
 });
 
+test('a Cline plugin from npm is found below the package file of Cline', posix, (t) => {
+  const box = sandbox(t, ['cline']);
+  const dir = '.cline/plugins/_installed/npm/pathguided-modulator-1a2b';
+  const copy = `${dir}/package/node_modules/@pathguided/modulator`;
+  box.write(`${dir}/package.json`, { name: '@pathguided/modulator', private: true });
+  box.write(`${dir}/package/package.json`, { name: 'cline-plugin-install', private: true });
+  box.write(`${copy}/package.json`, { name: '@pathguided/modulator' });
+  box.write(`${copy}/src/adapters/cline/plugin.js`, '');
+  const { failures, output } = box.doctor();
+  assert.deepEqual(failures, []);
+  assert.ok(output.includes(copy));
+});
+
 test('Hermes: a dangling link and a plugin that is not enabled fail', posix, (t) => {
   const box = sandbox(t, ['hermes']);
   const link = join(box.home, '.hermes', 'plugins', 'modulator');

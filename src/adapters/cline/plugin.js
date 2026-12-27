@@ -5,6 +5,7 @@
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { clineCommands } from './commands.mjs';
 import { readClineToolEvents } from './observations.mjs';
 
 const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
@@ -153,7 +154,11 @@ export function createClinePlugin() {
       ctx.emitEvent?.('steer_message', { prompt: block });
     },
   };
-  return { name: 'modulator', manifest: { capabilities: ['hooks'] }, setup: (_, context) => { ctx = context; }, hooks };
+  function setup(api, context) {
+    ctx = context;
+    for (const command of clineCommands()) api.registerCommand?.(command);
+  }
+  return { name: 'modulator', manifest: { capabilities: ['hooks', 'commands'] }, setup, hooks };
 }
 
 export const modulator = createClinePlugin();

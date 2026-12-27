@@ -6,21 +6,41 @@ Cline runs plugins in its CLI, not in the extensions for VS Code and JetBrains, 
 
 ## Setup
 
-`modulator init` prints two commands. The first writes `.cline/plugins/modulator.js` in the project folder, and the second starts a build:
-
-```sh
-CLINE_MODULATOR_ROLE=build cline
-```
-
-The file holds the path of your installation, so do not commit it. To use Modulator in every project, move it to `~/.cline/plugins/`.
-
-Without a checkout of Modulator, Cline can install the plugin for every project itself. Repeat the command with `--force` to update it:
+Use Cline CLI 3. Cline CLI 2 has no plugin command. Install the plugin for every project:
 
 ```sh
 cline plugin install https://github.com/PathGuided/modulator.git
 ```
 
-Without the variable, a session has the `chat` role, with only the safety and recovery rules.
+To update it, run the command again with `--force`. To remove it, run `cline plugin uninstall modulator`.
+
+From a checkout of Modulator, `modulator init` prints a command that writes `.cline/plugins/modulator.js` in the project folder. That file holds the path of your installation, so do not commit it.
+
+## Build a spec
+
+| Command | What it does |
+| --- | --- |
+| `/modulator-spec <goal>` | Writes a `spec.md` for the goal |
+| `/modulator-build <spec.md>` | Turns the finish checks on for this session and implements the spec |
+| `/modulator-review <spec.md> [git range]` | Reviews the changes against the spec, in the same session |
+
+In the terminal UI, type the command. On the command line, put the command and its argument in one pair of quotes:
+
+```sh
+cline "/modulator-build spec.md"
+```
+
+Cline does not run plugin commands there, so the hook adds the skill to your prompt in active mode. Cline reads a command name without an argument as one of its own commands.
+
+Without the build command, a session has the `chat` role, with only the safety and recovery rules. `CLINE_MODULATOR_ROLE=build` also turns the checks on. Set `CLINE_MODULATOR_MODE=off` to disable the hooks, including the checks and the skill added to a command-line prompt. Commands you explicitly run in the terminal UI still provide their skills.
+
+The plugin does not give Cline the skills in `skills/`. Those are written for Pi.
+
+## What you see
+
+The plugin shows no line about what Modulator did. Cline 3.0.77 gives a plugin no way to show a line that the model does not get. The only such text is the reply to a command that you type.
+
+To see the lines, run `modulator summary --follow` in a second terminal, in the project folder. `cline plugin install` does not put `modulator` on your `PATH`. From a checkout, run `node <checkout>/src/cli/modulator.mjs summary --follow`.
 
 If the `node` on your `PATH` is older than 22.19, set `CLINE_MODULATOR_NODE` to the path of a newer one. When a check cannot run, the plugin asks the model once to tell you that the rules are not in force, and the session continues without them.
 
@@ -71,6 +91,7 @@ A session writes nothing inside the checkout. `cline-sessions/` in the state fol
 ## What is verified
 
 - [`test/cline-adapter.test.mjs`](../../test/cline-adapter.test.mjs) runs the real plugin and `hook.mjs` in Git checkouts with events in the format of Cline 3.0.77.
-- Two live builds on Linux, one with a prompt on the command line and one in the terminal UI: each finish was held until the type check passed, and the build then ended. In the first, a failed read also got a reminder. The installation as a package loaded and ran, from a local folder.
+- Cline 3.0.77 on Linux with npm 12 and a local mock model: installs from a local folder, a Git URL and a packed npm package; a build with the command on the command line, and one in the terminal UI. A wrong path got a reminder. Each finish was held until the type check passed, and the build then ended.
+- Earlier, two builds with a live model on Linux, one in each mode, without the commands.
 
-Not verified: live subagents, a live compaction, Plan mode, `--zen`, the ACP mode, and Windows.
+Not verified: `/modulator-spec` and `/modulator-review` with a model, live subagents, a live compaction, Plan mode, `--zen`, the ACP mode, the editor extensions, and Windows.

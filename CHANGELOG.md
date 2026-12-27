@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The Cline plugin has the commands `/modulator-spec`, `/modulator-build` and `/modulator-review`. The build command turns the finish checks on for that session, in the terminal UI and as a prompt on the command line. The plugin no longer offers Cline the skills that are written for Pi (`docs/adapters/cline-adapter.md`).
 - `node scripts/build-plugin.mjs <new folder>` builds an installable plugin with the hooks and the `spec`, `build` and `review` skills for Claude Code, Codex, Cursor and the Antigravity CLI. No plugin is published yet.
 - In the terminal UI of Pi, one dim line in the chat says each time what Modulator did, such as why a finish is held and when it passes. The model does not see the lines. `/modulator summary` shows the summary of the session, and the footer shows how many checks are open. The shared `notices` setting controls these lines (`docs/cli-and-configuration.md#activity-lines`).
 - `modulator status` shows the settings of a folder with their sources, the coding agents on the machine and the last session. `modulator doctor` finds setup problems and names a fix for each. `modulator summary --follow` prints one line for each new action, and `modulator --version` prints the version (`docs/troubleshooting.md`).

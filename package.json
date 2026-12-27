@@ -16,6 +16,7 @@
     "opencode",
     "opencode-plugin",
     "hermes-agent",
+    "cline",
     "llm"
   ],
   "files": [
@@ -103,7 +104,8 @@
           "./src/adapters/cline/plugin.js"
         ],
         "capabilities": [
-          "hooks"
+          "hooks",
+          "commands"
         ]
       }
     ]

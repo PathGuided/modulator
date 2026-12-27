@@ -368,9 +368,15 @@ function kilo(ctx) {
 
 /** Copies of the package that `cline plugin install` made. */
 function installedCopies(dir, depth = 5) {
-  if (readJson(join(dir, 'package.json'))?.name === PACKAGE) return [dir];
+  // From npm, the copy is in node_modules, below a private package file of Cline that has the same name.
+  const copy = [join(dir, 'node_modules', PACKAGE), dir].find((path) => {
+    const manifest = readJson(join(path, 'package.json'));
+    return manifest?.name === PACKAGE && !manifest.private;
+  });
+  if (copy) return [copy];
   if (!depth) return [];
-  return listDir(dir).filter((name) => name !== '.tmp').flatMap((name) => installedCopies(join(dir, name), depth - 1));
+  return listDir(dir).filter((name) => name !== '.tmp' && name !== 'node_modules')
+    .flatMap((name) => installedCopies(join(dir, name), depth - 1));
 }
 
 function cline({ env, home, projects }) {
