@@ -1,0 +1,196 @@
+{
+  "id": "allocation",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Progressive transmission",
+  "mechanism": "Reserve complete path and failure names from newest to oldest. Only then allocate the first unequal lines of up to two replacements to each attempt while space remains. Preserve prior slices and total ledger budget.",
+  "trigger": "collectLedger on an evicted native edit followed by failed validation, at 2f27f024. Reuse its existing association and failure extraction.",
+  "hypothesis": "Keeping labels before allocating optional detail recovers more unbroken failure identities than compact excerpts alone. It can displace the latest full attempt.",
+  "arms": {
+    "stock": "Current first-line summary.",
+    "split": "First difference windows for up to two replacements as in the previous study.",
+    "brief": "First unequal lines for up to two replacements.",
+    "progressive": "Compact lines subject to the shared reservation."
+  },
+  "primary": [
+    "stock",
+    "progressive"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "tasks": [
+    "set-1",
+    "set-2",
+    "set-3",
+    "set-4",
+    "set-5",
+    "set-6",
+    "set-7",
+    "set-8",
+    "set-9",
+    "set-10",
+    "set-11",
+    "set-12",
+    "set-13",
+    "set-14",
+    "set-15",
+    "set-16",
+    "set-17",
+    "set-18"
+  ],
+  "cases": [
+    {
+      "shape": "short",
+      "count": 2,
+      "reads": 0,
+      "window": 1600,
+      "pass": false,
+      "seed": 1
+    },
+    {
+      "shape": "short",
+      "count": 2,
+      "reads": 0,
+      "window": 2150,
+      "pass": false,
+      "seed": 2
+    },
+    {
+      "shape": "wrapped",
+      "count": 2,
+      "reads": 0,
+      "window": 1700,
+      "pass": false,
+      "seed": 3
+    },
+    {
+      "shape": "wrapped",
+      "count": 2,
+      "reads": 0,
+      "window": 2400,
+      "pass": false,
+      "seed": 4
+    },
+    {
+      "shape": "two",
+      "count": 2,
+      "reads": 1,
+      "window": 2150,
+      "pass": false,
+      "seed": 5
+    },
+    {
+      "shape": "two",
+      "count": 2,
+      "reads": 1,
+      "window": 3000,
+      "pass": false,
+      "seed": 6
+    },
+    {
+      "shape": "long",
+      "count": 2,
+      "reads": 0,
+      "window": 2010,
+      "pass": false,
+      "seed": 7
+    },
+    {
+      "shape": "long",
+      "count": 3,
+      "reads": 1,
+      "window": 2750,
+      "pass": false,
+      "seed": 8
+    },
+    {
+      "shape": "wrapped",
+      "count": 3,
+      "reads": 2,
+      "window": 2850,
+      "pass": false,
+      "seed": 9
+    },
+    {
+      "shape": "mixed",
+      "count": 3,
+      "reads": 0,
+      "window": 2130,
+      "pass": false,
+      "seed": 10
+    },
+    {
+      "shape": "mixed",
+      "count": 4,
+      "reads": 1,
+      "window": 3000,
+      "pass": false,
+      "seed": 11
+    },
+    {
+      "shape": "short",
+      "count": 3,
+      "reads": 1,
+      "window": 2230,
+      "pass": false,
+      "seed": 12
+    },
+    {
+      "shape": "two",
+      "count": 4,
+      "reads": 0,
+      "window": 3800,
+      "pass": false,
+      "seed": 13
+    },
+    {
+      "shape": "wrapped",
+      "count": 5,
+      "reads": 2,
+      "window": 3900,
+      "pass": false,
+      "seed": 14
+    },
+    {
+      "shape": "long",
+      "count": 4,
+      "reads": 1,
+      "window": 4000,
+      "pass": false,
+      "seed": 15
+    },
+    {
+      "shape": "mixed",
+      "count": 2,
+      "reads": 0,
+      "window": 2000,
+      "pass": true,
+      "seed": 16
+    },
+    {
+      "shape": "short",
+      "count": 2,
+      "reads": 2,
+      "window": 2100,
+      "pass": true,
+      "seed": 17
+    },
+    {
+      "shape": "two",
+      "count": 3,
+      "reads": 1,
+      "window": 2900,
+      "pass": true,
+      "seed": 18
+    }
+  ],
+  "repeats": 1,
+  "seed": 671215,
+  "budgetUsd": 0,
+  "settings": "Node 24 and Pi 1.10. No time limits or model calls. Real editor and Node tests on fixed synthetic carrier files. Force compaction under specified context window and verify that the saved ledger round-trips.",
+  "source": "Two held-apart single-edit calibrations, stock PF and progressive PP. Vary surrounding context, number of carriers, symbol pressure, key width, replacement ordering and final success. All arms share each history. Only new attempts occur, with no carried entries.",
+  "outcome": "P when every failing test has exactly one visible complete attempt with the file, field, old and new weights and exact failure name. A passing test must have no attempt. Record complete counts, labels and latest completeness per history. Enforce total budget and same declaration slices.",
+  "decision": "Advance to a behavioral screen only if progressive gains at least two P versus stock with no lost P, adds at least two exact labels over brief, loses no complete latest attempt versus brief or stock, and never adds a passing test. Retire progressive on fewer complete attempts than brief without label gains. Hold otherwise.",
+  "limits": "Constructed workloads using the same template. More labels do not prove repair success. Fixed headers consume space. No attempt to reconstruct content after shortening."
+}
