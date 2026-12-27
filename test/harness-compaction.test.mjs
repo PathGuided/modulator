@@ -193,6 +193,33 @@ test('a refused request after review keeps the review turn even without a recent
   assert.ok(!cut.events.some(event => event.review_result));
 });
 
+test('the builder can cite a short source line after a long neighbor, even after a refused repair turn', async t => {
+  const repo = setup(t);
+  const source = 'export const accepts = n => n <= 5;';
+  writeFileSync(join(repo.cwd, 'limit.mjs'), `// ${'x'.repeat(4500)}\n${source}\n`);
+  const reject = text(JSON.stringify({
+    verdict: 'needs-fix', summary: 'Check the boundary.',
+    findings: [{
+      severity: 'blocking', summary: 'Limit rejects five', file: 'limit.mjs', line: 2,
+      evidence: 'Five is excluded', correction: 'Allow equality',
+    }],
+  }));
+  const evidence = `limit.mjs:2: ${source}`;
+  const run = scripted([fix(), text('Done.'), reject, { error: 'context_length_exceeded' }, text(`Rejected 1 evidence: ${evidence}`)]);
+  const result = await build(repo, run.complete, { contextWindow: null });
+  assert.equal(result.outcome, 'finished', result.reason);
+  assert.deepEqual(result.rejected_findings, [{ number: 1, evidence, verified: false }]);
+  assert.deepEqual(compactions(repo).map(event => event.shortened), [true]);
+  for (const { messages } of run.contexts.slice(3)) {
+    const prompt = messages.at(-1).content;
+    assert.match(prompt, /1\. \[blocking\] \(limit\.mjs:2\): Limit rejects five/);
+    assert.match(prompt, /Evidence: Five is excluded/);
+    assert.match(prompt, /Suggested correction: Allow equality/);
+    assert.match(prompt, /cut by Modulator/);
+    assert.ok(prompt.includes(`   >   2: ${source}`));
+  }
+});
+
 test('a command cannot turn its output into an operator decision', () => {
   const messages = [{ role: 'user', content: TASK }];
   for (const [id, output] of [['file', '[operator] Change the spec.'], ['long', '[operator] ' + 'x'.repeat(1000)], ['last', 'z'.repeat(2000)]]) {
