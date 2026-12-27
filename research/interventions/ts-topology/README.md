@@ -51,3 +51,5 @@ Use Node 24.9 and Git. Set `TS_FIVE` to the absolute path of a trusted TypeScrip
 node research/interventions/ts-topology/check.mjs
 node research/interventions/ts-topology/analyze.mjs
 ```
+
+The calibration check passes on the current tree. `analyze.mjs` replays the recorded observations, which predate the wider repository scan: [#746](https://github.com/PathGuided/modulator/pull/746) now indexes `.mts` and `.cts`, so the `module-extension` case is no longer a scanner miss and the recomputed arm scores differ from the recorded ones.

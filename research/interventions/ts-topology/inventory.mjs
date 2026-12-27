@@ -18,7 +18,8 @@ const hook = registerHooks({
     assert(body.includes('files.set(rel, text)'));
     return { ...mod, source: body
       .replace('function collectWorkspaceFiles(cwd)', 'export function collectWorkspaceFiles(cwd)')
-      .replace('files.set(rel, text)', 'files.set(rel, [text, st.size, st.mtimeMs])') };
+      // The walker no longer binds a stat at the call site, so read it here to keep the same metadata.
+      .replace('files.set(rel, text)', 'files.set(rel, [text, lstatSync(abs).size, lstatSync(abs).mtimeMs])') };
   },
 });
 const { collectWorkspaceFiles } = await import(target);
@@ -44,7 +45,7 @@ export function observe(cwd) {
   const input = computeTsInputDigest(cwd);
   assert(input.digest);
   const covered = new Set(input.files);
-  const scan = collectWorkspaceFiles(cwd);
+  const { files: scan } = collectWorkspaceFiles(cwd);
   const paths = [...scan.keys()].filter(p => /\.[cm]?tsx?$/i.test(p) && !covered.has(p)).sort();
   const ignore = exclusions(cwd, covered);
   const items = paths.map(p => [p, scan.get(p)[0]]);
