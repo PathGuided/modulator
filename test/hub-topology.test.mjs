@@ -338,3 +338,15 @@ test('buildHubTopologySummary passes unclosed shell heredocs in linear time', (t
   assert.match(buildHubTopologySummary(root), /lib\.sh \(in=3\)/);
   assert.ok(performance.now() - started < 1000);
 });
+
+test('buildHubTopologySummary keeps shell source edges after bit shifts and quoted heredocs', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'lib.sh': 'load() { :; }\n',
+    'off.sh': '',
+    'a.sh': 'n=2\nmask=$((1 << n))\n. ./lib.sh\n',
+    'b.sh': 'n=2\n(( mask = 1 << n )); . ./lib.sh\n',
+    'c.sh': "cat <<'END-TEXT'\r\n. ./off.sh\r\nEND-TEXT\r\n. ./lib.sh\r\n",
+  }));
+  assert.match(summary, /lib\.sh \(in=3\)/);
+  assert.doesNotMatch(summary, /off\.sh/);
+});
