@@ -1,0 +1,28 @@
+{
+  "id": "owner-source",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Dependency tracking in incremental compilation",
+  "mechanism": "Before carrying forward a stale-version symbol list, compare its display and the source of its owning declaration and reachable local bindings. Use a trusted host parser and original read provenance.",
+  "hypothesis": "Resolved bindings preserve useful context after independent changes and reject behavior changes invisible in displayed guard text. Checking spellings can misidentify dependencies. Checking just the owner can miss a change in an upstream variable.",
+  "trigger": "An evicted JavaScript read survives as a symbol block in the final shortened conversation. Only attempt syntax-based recovery on full reads with a matching projection in a changed file.",
+  "arms": {
+    "stock": "Keep actual shipped symbol blocks.",
+    "version": "Keep only if full read text equals the current file.",
+    "projection": "Keep when regenerating the shipped block on the live file produces identical text.",
+    "declaration": "Keep unchanged versions. Also keep matching projections with the exact same enclosing function or class source.",
+    "closure": "Additionally require exact matching local dependencies by transitive identifier spelling for recovery.",
+    "resolved": "For changed files with matching projections, compare comment-free printed owner and transitively bound local declarations in source order."
+  },
+  "primary": ["version", "resolved"],
+  "tasks": ["notes","independent","shift","class-note","method-swap","duplicate-method","normalize","clipped","direct","transitive","initializer","shadowed","inside-comment","partial","moved","restore","changed","reread"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 528523,
+  "settings": "One two-module scripted workspace per history, 12000-token window, one or two real compactions and identical surviving lists for all filters. Execute only synthetic fixture modules in the grader. No network or model calls. Node 24 and trusted TypeScript 5.9.3.",
+  "budgetUsd": 0,
+  "source": "Shipped compactor at 434cb8b4b8f8379d9e4292673135521f716964da. Previous work showed losses from file-wide and edit-event invalidation. Omit edit-event filtering. Retain whole-file validation as the conservative comparison and stock as a harm check. Disjoint calibration modules seats and hours passed 1/2 on stock. Reference accepted, three mutants rejected.",
+  "outcome": "P requires the original sibling plus exactly the viable charge receipt in rendering order. Keep a reread as current, or a previous receipt when the path exists and behavior still agrees for all integers 0 through 40. Drop removed or changed behavior. Fail for missing, obsolete or duplicate receipts. Abort on unexpected projection provenance or execution error.",
+  "decision": "Advance a parser policy to broader replay with at least three gains and zero losses against version, zero losses against stock and no incorrect retention. Hold with gains below this bar, retire with none.",
+  "limits": "Finite behavior probes of generated modules with one top-level owner. Include targeted falsifiers and controls. Results do not measure runtime integration, model use, prevalence, behavior outside the probe domain or semantic equivalence."
+}

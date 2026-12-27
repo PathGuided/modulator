@@ -1,0 +1,264 @@
+{
+  "planHash": "8b9808b16ead7fa775913f602fb2a47a5eb04f2107777121dd68a88f96622659",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PPPPFFFFFFFPPFFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "version",
+      "marks": "FFFFPPPPPPPFFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "projection",
+      "marks": "PPPPFFFFFFFPPFPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "declaration",
+      "marks": "PPPPPPPPFFPPFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "closure",
+      "marks": "PPPPPPPPPPPFFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "resolved",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "receipts": {
+    "notes": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "prior units",
+      "resolved": "prior units"
+    },
+    "independent": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "prior units",
+      "resolved": "prior units"
+    },
+    "shift": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "prior units",
+      "resolved": "prior units"
+    },
+    "class-note": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "prior units",
+      "resolved": "prior units"
+    },
+    "method-swap": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "duplicate-method": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "normalize": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "clipped": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "direct": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "transitive": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "initializer": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "shadowed": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "units",
+      "resolved": "prior units"
+    },
+    "inside-comment": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "prior units"
+    },
+    "partial": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "prior units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "moved": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "restore": {
+      "expected": "prior units",
+      "stock": "prior units",
+      "version": "prior units",
+      "projection": "prior units",
+      "declaration": "prior units",
+      "closure": "prior units",
+      "resolved": "prior units"
+    },
+    "changed": {
+      "expected": "units",
+      "stock": "prior units",
+      "version": "units",
+      "projection": "units",
+      "declaration": "units",
+      "closure": "units",
+      "resolved": "units"
+    },
+    "reread": {
+      "expected": "units current",
+      "stock": "prior units current",
+      "version": "units current",
+      "projection": "units current",
+      "declaration": "units current",
+      "closure": "units current",
+      "resolved": "units current"
+    }
+  },
+  "comparisons": [
+    {
+      "arm": "declaration",
+      "gains": [
+        "notes",
+        "independent",
+        "shift",
+        "class-note",
+        "shadowed"
+      ],
+      "losses": [
+        "direct",
+        "transitive"
+      ],
+      "stockLosses": [
+        "inside-comment"
+      ],
+      "incorrect": [
+        "direct",
+        "transitive"
+      ],
+      "decision": "hold"
+    },
+    {
+      "arm": "closure",
+      "gains": [
+        "notes",
+        "independent",
+        "shift",
+        "class-note"
+      ],
+      "losses": [],
+      "stockLosses": [
+        "shadowed",
+        "inside-comment"
+      ],
+      "incorrect": [],
+      "decision": "hold"
+    },
+    {
+      "arm": "resolved",
+      "gains": [
+        "notes",
+        "independent",
+        "shift",
+        "class-note",
+        "shadowed",
+        "inside-comment"
+      ],
+      "losses": [],
+      "stockLosses": [],
+      "incorrect": [],
+      "decision": "advance"
+    }
+  ],
+  "decision": "advance",
+  "finding": "The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. A separate object shorthand probe exposed an incorrect retention after scoring. Block deployment.",
+  "next": "Advance to independent falsification of local binding resolution. Verify shorthand properties, dynamic access and multiple owners before any builder trial."
+}
