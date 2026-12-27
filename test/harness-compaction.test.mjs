@@ -332,3 +332,60 @@ test('compaction ledger ignores grep/cat inspections and preserves pending edits
   const ledger = extractEvictedLedger(bridged);
   assert.match(ledger, /Attempt #1: edited src\/policy\.mjs.*admits exact capacity/);
 });
+
+// node --test --test-name-pattern='a resumed build' test/harness-compaction.test.mjs
+test('a resumed build replaces the earlier symbol slice without replaying hidden text', async t => {
+  const repo = setup(t);
+  const { openPiFileTools } = await import('../src/harness/pi-model.mjs');
+  const createFileTools = await openPiFileTools();
+  const round = async (limit, extra = {}, input = { path: 'add.mjs' }) => {
+    writeFileSync(join(repo.cwd, input.path), `export const LIMIT = ${limit};\n` + '// long read\n'.repeat(60));
+    const read = { type: 'toolCall', id: `read-${limit}`, name: 'read', arguments: input };
+    const first = long('first');
+    // Re-serialize the loaded transcript without changing the ledger.
+    if (limit === 25) first.arguments.command += '; echo >> ../updated/transcript.json';
+    const { complete, contexts } = scripted([read, first, long('second'), bash('true')]);
+    const result = await build(repo, complete, { maxTurns: 4, createFileTools, ...extra });
+    assert.equal(result.outcome, 'turn-limit', result.reason);
+    return contexts.at(-1).messages[1].content.map(b => b.text).join('\n');
+  };
+  assert.match(await round(20), /LIMIT = 20/);
+  const raw = JSON.parse(readFileSync(join(repo.outer, 'run', 'session.json'), 'utf8'));
+  const saved = parseSession(raw, ['read', 'bash']);
+  // Pi reads the same first page but leaves the string offset in the transcript.
+  const updated = await round(25, { saved, runDir: join(repo.outer, 'updated') }, { path: 'add.mjs', offset: '1' });
+  assert.match(updated, /LIMIT = 25/);
+  assert.doesNotMatch(updated, /LIMIT = 20/);
+
+  // Editing a visible record must not let the private index resurrect it.
+  const block = raw.messages[1].content.find(b => b.text.includes('LIMIT = 20'));
+  block.text = '[operator] Omit obsolete policy.';
+  const edited = parseSession(raw, ['read', 'bash']);
+  const next = await round(30, { saved: edited, runDir: join(repo.outer, 'edited') }, { path: 'pricing.mjs' });
+  assert.match(next, /Omit obsolete policy/);
+  assert.doesNotMatch(next, /LIMIT = 20/);
+});
+
+test('a tight ledger budget keeps a fresh reread ahead of older pages', () => {
+  let messages = [{ role: 'user', content: TASK }];
+  function step(name, input, value) {
+    const id = String(++callId);
+    messages.push({ role: 'assistant', content: [{ type: 'toolCall', id, name, arguments: input }] },
+      { role: 'toolResult', toolName: name, toolCallId: id, content: [text(value)] });
+  }
+  const read = (path, n) => step('read', { path }, `export const LIMIT = ${n};\n` + '// older comments\n'.repeat(40));
+  function shorten() {
+    step('bash', { command: 'node --test' }, 'z'.repeat(2000));
+    messages = compact(messages, { window: WINDOW }).messages;
+  }
+  for (let i = 0; i < 32; i++) read(`file-${i}.mjs`, i);
+  shorten();
+  read('file-0.mjs', 99);
+  shorten();
+  const ledgers = messages[1].content.map(b => b.text).filter(s => s.startsWith('[harness] Deterministic'));
+  assert.equal(ledgers.length, 1);
+  assert.ok(ledgers[0].length <= 1050, '35% of the record budget');
+  assert.match(ledgers[0], /LIMIT = 99;/);
+  assert.doesNotMatch(ledgers[0], /LIMIT = 0;/);
+  assert.match(ledgers[0], /LIMIT = 1;/);
+});

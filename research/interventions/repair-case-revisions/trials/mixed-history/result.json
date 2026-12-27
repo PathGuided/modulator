@@ -1,0 +1,56 @@
+{
+  "planHash": "dd46249a7b6c3b03a2725f5422d57d03384b784648a31f6a5e5d8fbc18dfbc80",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "shipped",
+      "marks": "PPPPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "revision",
+      "marks": "FFPFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "recovery",
+      "marks": "PPPPFPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "shipped",
+      "marks": "PPPPFFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "revision",
+      "marks": "FFPFPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "recovery",
+      "marks": "PPPPFPPPPP",
+      "usd": 0
+    }
+  ],
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Scoped prior-pass recovery scored 9/10 against 7/10 shipped with two gains and no losses. Any prior outcome scored 7/10 with three new false regressions and is retired. The restricted rule changed no alerts across four matched archived sessions. Exclude a fifth with an initial pre-edit attempt.",
+      "next": "Pilot only the restricted recovery arm on fresh builds that exercise this trigger. Retain current defaults until final patches and spending are measured."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Scoped prior-pass recovery scored 9/10 against 7/10 shipped with two gains and no losses. Any prior outcome scored 7/10 with three new false regressions and is retired. The restricted rule changed no alerts across five matched archived sessions. None used the explicit Node target syntax.",
+      "next": "Pilot only the restricted recovery arm on fresh builds that exercise this trigger. Retain current defaults until final patches and spending are measured."
+    }
+  },
+  "finding": "Requiring a prior pass for extra alerts raised exact Pi deliveries from 7/10 to 9/10 per policy with no losses. Recovering from any observed result falsely called three existing failures regressions.",
+  "next": "Keep direct alerts intact. Test scoped prior-pass recovery on fresh builds with interleaved explicit Node checks before any default change."
+}

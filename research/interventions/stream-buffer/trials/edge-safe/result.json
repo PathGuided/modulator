@@ -1,0 +1,21 @@
+{
+  "planHash": "d5cff83bcc5def3a4627bad74ab7e7349dd4d12b1a982c9ee3d045a66aa66609",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PPFFPFFFPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "retained", "marks": "PPPPPPPPPP", "usd": 0 }
+  ],
+  "pointerScores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PFFFFFFFFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "retained", "marks": "PFPPFPPPFP", "usd": 0 }
+  ],
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "All five cases missing from storage gained both a complete artifact record and a visible excerpt. Both clean controls remained unchanged. No stock file bytes, compacted text or flagged landmarks were lost.",
+      "next": "Retain the bounded supplement at the storage boundary. Evaluate repair efficacy separately."
+    }
+  },
+  "finding": "Keeping the original windows and appending failure records lifted artifact recovery from 5/10 to 10/10. Preview checks rose from 2/10 to 7/10, including two clean controls in both arms.",
+  "next": "Advance diagnostic retention. Keep model acceptance and cost effects separate."
+}

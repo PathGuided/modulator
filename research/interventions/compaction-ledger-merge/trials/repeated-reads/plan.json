@@ -1,0 +1,25 @@
+{
+  "id": "repeated-reads",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Cache replacement",
+  "mechanism": "Carry forward only the visible structured entries behind a compaction ledger. Replace the previous excerpt on another qualifying read of the same path at the same starting line. Preserve disjoint pages and cap the combined failed attempts at six.",
+  "hypothesis": "An ordered merge removes obsolete and duplicate code excerpts without erasing an unrelated module or a still useful earlier failed check.",
+  "trigger": "A headless harness with file tools shortens a multi-file history again after a previous compaction.",
+  "arms": {
+    "stock": "Run the shipped compact() at dd92b8df, which flattens earlier records unchanged.",
+    "merge": "Run compact() with the bounded ledger carried as structured entries. Maintain one ledger and use the same file tools, shell results, compaction limits and protected text."
+  },
+  "primary": ["stock", "merge"],
+  "tasks": ["rewrite", "repeat", "restore", "triple", "failed", "short", "comment", "disjoint", "same-page", "repair", "saturated", "resume"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 12792,
+  "settings": "Node 24. One fresh pair of modules per job. Scripted tool turns and shell output in a 12000 token window. Two or three compactions per history. No model, route, effort, time limit or network.",
+  "budgetUsd": 0,
+  "source": "dd92b8dffc49196cc5f365890012dbdb0299967b. Two disjoint calibration modules outside the panel scored 1/2 on stock. Reference accepted and four mutants rejected. SHA-256 of replay.mjs fd4b3d4103b32a4a79d5bf373236a54a196417b4221d47fbc9402ff366493483 and grade.mjs d2e2d2b9f115b8da42250185d93cf3a113c4152ec5f624ec34c01e6e3963a2b9.",
+  "outcome": "P requires exactly the expected visible declarations across both modules, plus the ordered last six failed repairs or all failures if fewer. Count duplicate values as failures. Ignore block count and length when grading. Abort on malformed output, lost task or operator text, or a setup error.",
+  "criteria": { "minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1 },
+  "decision": "Advance a deterministic harness correction only after two or more gains, no regressions, one merged ledger per history and zero misses on the merged arm. Hold with any gains below this bar. Retire with none.",
+  "limits": "Purpose-built stress cases. The oracle measures historical read and repair evidence, not current file contents, model behavior, prevalence, cost savings or patch acceptance. A different starting line may select an overlapping window."
+}

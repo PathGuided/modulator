@@ -1,0 +1,56 @@
+{
+  "planHash": "474b3196f164b1dbd1e7181001ab11007847ce96a816e74988a3a112dcedb636",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FFFFPPPPFFFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "merge",
+      "marks": "PPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "gains": [
+    "rewrite",
+    "repeat",
+    "restore",
+    "triple",
+    "same-page",
+    "repair",
+    "saturated",
+    "resume"
+  ],
+  "losses": [],
+  "chars": {
+    "stock": 5614,
+    "merge": 3547
+  },
+  "finding": "Repeated compaction kept conflicting or duplicate code after rereads. The merge preserved the expected history in all 12 fixtures and reduced total final ledger text from 5,614 to 3,547 characters.",
+  "next": "Keep the correction scoped to harness records with structured entries. Overlapping reads at different starting lines need separate evidence.",
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "The harness corrected eight misses with zero lost passes and one final ledger per history. No model ran.",
+      "next": "Keep the correction scoped to harness records with structured entries. Overlapping reads at different starting lines need separate evidence."
+    }
+  },
+  "records": {
+    "repair": {"merge": {"slices": ["core.LIMIT=20", "core.STEP=3", "legacy.LIMIT=90"], "failures": [10, 20], "blocks": 1, "chars": 494}, "stock": {"slices": ["core.LIMIT=10", "core.LIMIT=20", "core.STEP=3", "core.STEP=3", "legacy.LIMIT=90"], "failures": [10, 20], "blocks": 2, "chars": 779}},
+    "rewrite": {"stock": {"slices": ["core.LIMIT=10", "core.LIMIT=20", "core.STEP=3", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 2, "chars": 403}, "merge": {"slices": ["core.LIMIT=20", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}},
+    "failed": {"merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}, "stock": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}},
+    "resume": {"stock": {"slices": ["core.LIMIT=10", "core.LIMIT=20", "core.STEP=3", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 2, "chars": 403}, "merge": {"slices": ["core.LIMIT=20", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}},
+    "repeat": {"merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}, "stock": {"slices": ["core.LIMIT=10", "core.LIMIT=10", "core.STEP=3", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 2, "chars": 403}},
+    "saturated": {"stock": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [10, 12, 13, 14, 15, 16, 17], "blocks": 2, "chars": 1086}, "merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [12, 13, 14, 15, 16, 17], "blocks": 1, "chars": 822}},
+    "comment": {"merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}, "stock": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}},
+    "restore": {"merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}, "stock": {"slices": ["core.LIMIT=10", "core.LIMIT=10", "core.LIMIT=20", "core.STEP=3", "core.STEP=3", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 3, "chars": 582}},
+    "same-page": {"merge": {"slices": ["core.LIMIT=20", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 199}, "stock": {"slices": ["core.LIMIT=10", "core.LIMIT=20", "legacy.LIMIT=90"], "failures": [], "blocks": 2, "chars": 353}},
+    "disjoint": {"stock": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 2, "chars": 351}, "merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 240}},
+    "short": {"stock": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}, "merge": {"slices": ["core.LIMIT=10", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}},
+    "triple": {"stock": {"slices": ["core.LIMIT=10", "core.LIMIT=20", "core.LIMIT=30", "core.STEP=3", "core.STEP=3", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 3, "chars": 582}, "merge": {"slices": ["core.LIMIT=30", "core.STEP=3", "legacy.LIMIT=90"], "failures": [], "blocks": 1, "chars": 224}}
+  }
+}
