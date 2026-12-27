@@ -1,0 +1,33 @@
+{
+  "id":"runs",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Lossless dictionary coding of repeated command arguments",
+  "mechanism":"Before omitting any ordinary compacted Bash rows, factor exact compiler option strings or the common argument runs before and after literal changes. Return a full decodable packet only if shorter than stock. No source attribution.",
+  "trigger":"Active Pi build result on compact_output with at least two simple compiler invocations. Skip stored results, short raw outputs, collisions, line excess and changes that cannot fit.",
+  "hypothesis":"Long repeated command options can be represented once even when each unit has a different define. Recovering the full stream will also preserve more failing command and diagnostic pairs. Disjoint commands, early errors and low repetition leave little room.",
+  "arms":{
+    "stock":"Current Pi delivery.",
+    "whole":"Dictionary of repeated whole option strings before -c or -fsyntax-only.",
+    "front":"Only the longest common run of initial arguments across the compiler commands.",
+    "edges":"Shortest of whole, front and a common prefix plus common suffix of whole arguments around literal differences. References require at least 32 characters per run before trimming spaces."
+  },
+  "primary":["stock","edges"],
+  "tasks":["r01","r02","r03","r04","r05","r06","r07","r08","r09","r10","r11","r12","r13","r14","r15","r16"],
+  "cases":[
+    ["olive",18,22,"same"], ["prism",19,24,"twins"], ["stone",20,24,"vary"],
+    ["chart",19,25,"first"], ["plane",21,22,"last"], ["alias",19,25,"insert"],
+    ["gauge",20,25,"swap"], ["flint",18,24,"early"], ["ridge",20,24,"success"],
+    ["motor",20,25,"utf8"], ["block",18,24,"scatter"], ["sound",18,23,"collision"],
+    ["cache",19,22,"many"], ["track",7,14,"vary"], ["scale",30,24,"vary"], ["large",18,20,"padding"]
+  ],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":620102,
+  "budgetUsd":0,
+  "source":"Fresh C projects specified by stem, translation units, include path count and report variation. Active Pi replay through the compiler-source adapter. Exclude the PG17 discovery archives and lumen/rivet controls (stock 1/2, edges 2/2).",
+  "settings":"Node 24 and Apple clang 21. Trusted cc -fsyntax-only per unit with 30 second subprocess guard. No source execution. No model or network. Same transcript, exit status and stock limit of 8192 bytes and 120 lines for all candidates. No turn or token cutoffs.",
+  "outcome":"P for exact full raw bytes in the first result or by independent dictionary expansion. F if any raw text is unrecoverable, including unchanged pointer results. Verify pointer artifacts separately. Count intact failing command with its full diagnostic headline and count headlines alone. Successful builds have neither. Forbid any rewrite without full byte recovery, unchanged compact status, unchanged non-command lines and suffixes, shorter delivery and compliance with both budgets. Abort on infrastructure failure.",
+  "decision":"Advance only to testing comprehension if edges gains at least three complete reports over stock, beats whole and front separately, adds at least two failing command and headline pairs, and loses no headline, pair or complete result. Retire if there is no completion gain or any loss. Hold otherwise.",
+  "limits":"Selected stress reports, no estimate of trigger frequency or consumer comprehension. A complete log can still move the first error lower. No production or agent improvement is inferred."
+}
