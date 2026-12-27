@@ -1,0 +1,37 @@
+{
+  "id":"staged",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Dynamic linking",
+  "mechanism":"Relate a loader's executable prefix to an earlier literal install argument. Offer one unverified sibling library layout without touching any reported path.",
+  "trigger":"A complete dyld missing-file stanza names an absolute program under bin and an absolute library under a different lib directory. Ignore a location already tried. At most one note per program and library pair, four per session.",
+  "hypothesis":"An observed build argument can prevent unrelated nested or relocated library suggestions, but dropping uncorroborated candidates can hide real copies. Matching path names cannot prove compatible contents.",
+  "arms":{
+    "stock":"Existing raw result without a sibling candidate.",
+    "failure":"Join only on a failed Bash call, using the macOS spelling rule.",
+    "sibling":"Infer a sibling from directory names alone.",
+    "nested":"Infer a sibling only when the staged prefix ends in the original installation prefix.",
+    "literal":"Join a prior literal configure --prefix or make install DESTDIR to the executable directory.",
+    "joined":"As literal, with /private/tmp and /tmp treated as spelling variants for comparison only."
+  },
+  "primary":["stock","joined"],
+  "tasks":["p01","p02","p03","p04","p05","p06","p07","p08","p09","p10","p11","p12","p13","p14"],
+  "cases":[
+    ["tide","dest","copy",false,"alias"], ["gale","prefix","copy",false,"alias"],
+    ["quill","prefix","copy",false,"repeat"], ["book","dest","copy",true],
+    ["pine","prefix","copy",true,"alias"], ["brass","none","copy",true],
+    ["beech","unrelated","missing",false], ["delta","none","different",true],
+    ["chalk","unrelated","different",false,"alias"], ["larch","none","missing",true,"repeat"],
+    ["clay","prefix","missing",false], ["lime","dest","different",true],
+    ["rose","prefix","missing",true,"tried"], ["thorn","dest","missing",false,"permissions"]
+  ],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":604534,
+  "budgetUsd":0,
+  "settings":"macOS, Apple clang 21, otool -L and Node 24. Two trusted sources per fixture, plus a replacement provider for wrong-file cases. Thirty second safety guard per tool. No generated artifact execution. All arms share one staged tree and event history.",
+  "source":"Separate constructed packages. Each case names the library stem, install-history shape, planted file type, shell error bit and optional diagnostic variation. Native Mach-O references with synthetic loader stanzas. Exclude both historical PG17 streams and calibration atlas and maple. Calibration gave 1/2 stock and 2/2 joined.",
+  "outcome":"P for exactly one correctly located candidate if a byte-identical sibling exists, otherwise no suggestions. F for any omission, wrong address, repeat or unhelpful suggestion. Halt on altered original result, compiler failure or metadata mismatch. Record notice bytes and absolute false leads by arm.",
+  "decision":"Advance only to independent evidence collection if joined has at least four useful candidates, strictly beats all controls on exact histories, prevents at least two false sibling suggestions net of newly missed libraries and makes at most two false suggestions. Retire if no gain over stock or sibling. Hold otherwise. No automatic action or model trial based on synthetic evidence alone.",
+  "limits":"One platform, controlled installation layouts, one trial per selected condition, no actual loader execution, no behavioral or frequency estimate. Identical files may still be unusable. A notice can steer an agent to a stale or incompatible provider."
+}
