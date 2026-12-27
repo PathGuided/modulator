@@ -531,7 +531,7 @@ return {
       '"} }',
       '"@',
       "  $i = @'",
-      "'@ }",
+      "  '@ }",
       "'@",
       '}',
       "FILTER b($x) { '}''}' }",
@@ -704,4 +704,56 @@ test('indexTopLevelDecls leaves out SQL statements whose end is not marked', () 
 test('indexTopLevelDecls reads a shell arithmetic loop with a brace body', () => {
   const lines = ['f() {', '  for ((i = 0; i < ${#a[@]}; i++)) {', '    echo $((i + 1))', '  }', '}'];
   assert.deepEqual(indexTopLevelDecls('a.sh', lines).map((d) => [d.name, d.startLine, d.endLine]), [['f', 1, 5]]);
+});
+
+test('indexTopLevelDecls treats inherited property names as ordinary shell words', () => {
+  const lines = [
+    'constructor() {',
+    '  printf "%s\\n" __proto__',
+    '}',
+    'run() {',
+    '  constructor',
+    '}',
+  ];
+  const decls = indexTopLevelDecls('a.sh', lines);
+  assert.deepEqual(decls.map((d) => [d.name, d.startLine, d.endLine]), [
+    ['constructor', 1, 3],
+    ['run', 4, 6],
+  ]);
+});
+
+test('indexTopLevelDecls closes empty PowerShell here-strings at the next line', () => {
+  const lines = [
+    'function First {',
+    '  $double = @"',
+    '"@',
+    "  $single = @'",
+    "'@",
+    '}',
+    'function Second {',
+    '  $text = @"',
+    '  content',
+    '"@',
+    '}',
+  ];
+  const decls = indexTopLevelDecls('a.ps1', lines);
+  assert.deepEqual(decls.map((d) => [d.name, d.startLine, d.endLine]), [
+    ['First', 1, 6],
+    ['Second', 7, 11],
+  ]);
+});
+
+test('indexTopLevelDecls reads Lua whitespace escapes without losing line numbers', () => {
+  const lines = ['function first()', '  return "start\\z', '    end"', 'end'];
+  const decls = indexTopLevelDecls('a.lua', lines);
+  assert.deepEqual(decls.map((d) => [d.name, d.startLine, d.endLine]), [['first', 1, 4]]);
+  assert.deepEqual(indexTopLevelDecls('a.lua', ['function open()', '  return "start\\z', 'end']), []);
+});
+
+test('indexTopLevelDecls reads CSS hash text and SCSS interpolation in strings', () => {
+  const css = ['.literal {', '  content: "#{ text";', '}'];
+  const scss = ['.interpolated {', '  content: "##{$color}";', '}'];
+  assert.deepEqual(indexTopLevelDecls('a.css', css).map((d) => [d.name, d.startLine, d.endLine]), [['.literal', 1, 3]]);
+  assert.deepEqual(indexTopLevelDecls('a.scss', scss).map((d) => [d.name, d.startLine, d.endLine]), [['.interpolated', 1, 3]]);
+  assert.deepEqual(indexTopLevelDecls('a.scss', ['.open {', '  content: "#{$color}', '}']), []);
 });

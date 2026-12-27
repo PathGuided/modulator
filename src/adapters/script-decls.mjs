@@ -20,7 +20,7 @@ function* linedMatches(text, pattern) {
 
 // Blanks, comments, long strings, strings, words and the rest. A comment or string that
 // does not end is left as its opening alone.
-const LUA = /\s+|--\[(=*)\[[\s\S]*?\]\1\]|--\[=*\[|--.*|\[(=*)\[[\s\S]*?\]\2\]|\[=*\[|"(?:[^"\\\n]|\\z\s*(?!\s)|\\[\s\S])*"|'(?:[^'\\\n]|\\z\s*(?!\s)|\\[\s\S])*'|[\w\u0080-\uffff]+|\.{2,3}|[=~<>]=|::|[\s\S]/g;
+const LUA = /\s+|--\[(=*)\[[\s\S]*?\]\1\]|--\[=*\[|--.*|\[(=*)\[[\s\S]*?\]\2\]|\[=*\[|"(?:[^"\\\n]|\\z\s*(?!\s)|\\(?!z)[\s\S])*"|'(?:[^'\\\n]|\\z\s*(?!\s)|\\(?!z)[\s\S])*'|[\w\u0080-\uffff]+|\.{2,3}|[=~<>]=|::|[\s\S]/g;
 const LUA_CLOSE = new Map([['(', ')'], ['{', '}'], ['[', ']'], ['if', 'end'], ['do', 'end'], ['function', 'end'], ['repeat', 'until']]);
 const LUA_ENDS = new Set(LUA_CLOSE.values());
 
@@ -133,7 +133,7 @@ function shellDecls(lines) {
     } else if (mode === 'code' && t === '`' && top.close === '`') {
       stack.pop();
       command = false;
-    } else if (SHELL_OPENS[t]) {
+    } else if (Object.hasOwn(SHELL_OPENS, t)) {
       command = t === '$(' || t === '`';
       stack.push({ close: SHELL_OPENS[t], value: command });
     } else if (mode !== 'code') {
@@ -190,7 +190,7 @@ function shellDecls(lines) {
 }
 
 // Blanks, comments, here-strings, strings, `${name}`, escapes, brackets and words.
-const PS_CODE = /\s+|<#[\s\S]*?#>|<#|#.*|@"[ \t]*\n[\s\S]*?\n"@|@'[ \t]*\n[\s\S]*?\n'@|@["'](?=[ \t]*\n)|'[^']*(?:''[^']*)*'|\$\{[^{}`]*(?:`[\s\S][^{}`]*)*\}|`[\s\S]|--%.*|[(){}[\]"';,|&=<>]|[^\s#(){}[\]"';,|&=<>`][^\s(){}[\]"';,|&=<>`]*|[\s\S]/y;
+const PS_CODE = /\s+|<#[\s\S]*?#>|<#|#.*|@"[ \t]*\n(?:[^\n]*\n)*?"@|@'[ \t]*\n(?:[^\n]*\n)*?'@|@["'](?=[ \t]*\n)|'[^']*(?:''[^']*)*'|\$\{[^{}`]*(?:`[\s\S][^{}`]*)*\}|`[\s\S]|--%.*|[(){}[\]"';,|&=<>]|[^\s#(){}[\]"';,|&=<>`][^\s(){}[\]"';,|&=<>`]*|[\s\S]/y;
 const PS_TEXT = /`[\s\S]|""|\$\(|"|[^"`$]+|\$/y;
 const PS_CLOSE = new Map([['(', ')'], ['{', '}'], ['[', ']']]);
 
@@ -337,8 +337,13 @@ function sqlDecls(lines) {
 }
 
 // Blanks, comments, strings, unquoted url(), interpolation, words and the rest.
-const CSS = /\s+|\/\*[\s\S]*?\*\/|\/\*|"(?:#\{(?:[^{}"']|"[^"\n]*"|'[^'\n]*')*\}|[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|url\(\s*[^\s"'()#][^\s()]*\s*\)|#\{|\\[\s\S]|[\w-]+|[\s\S]/g;
-const SCSS = new RegExp(`\\/\\/.*|${CSS.source}`, 'g');
+const CSS_TOKENS = /\s+|\/\*[\s\S]*?\*\/|\/\*|'(?:[^'\\\n]|\\[\s\S])*'|url\(\s*[^\s"'()#][^\s()]*\s*\)|#\{|\\[\s\S]|[\w-]+|[\s\S]/;
+const CSS_STRING = /"(?:[^"\\\n]|\\[\s\S])*"/;
+// A hash followed by an opening brace can only start interpolation inside an SCSS string.
+const SCSS_STRING = /"(?:#\{(?:[^{}"']|"[^"\n]*"|'[^'\n]*')*\}|[^"#\\\n]|#(?!\{)|\\[\s\S])*"/;
+const SCSS_COMMENT = /\/\/.*/;
+const CSS = new RegExp([CSS_STRING, CSS_TOKENS].map((pattern) => pattern.source).join('|'), 'g');
+const SCSS = new RegExp([SCSS_COMMENT, SCSS_STRING, CSS_TOKENS].map((pattern) => pattern.source).join('|'), 'g');
 const CSS_GROUP_LINES = 60; // a longer @media, @layer or @supports block is listed by its rules
 
 function cssDecls(lines, comments = CSS) {
