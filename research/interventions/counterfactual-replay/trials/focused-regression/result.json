@@ -1,0 +1,22 @@
+{
+  "planHash": "1c8da805d50c470a473bae7921deacf4eea77b86a0baac3ba88821ddc45eae1f",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "imports", "marks": "FPFPFPFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "replay", "marks": "PPPPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "widen", "marks": "FPPPPPPP", "usd": 0 }
+  ],
+  "extraSuites": { "imports": 0, "replay": 24, "widen": 40 },
+  "worst": 3,
+  "wrong": 0,
+  "rollback": "FPFPFPFP",
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Isolated reversals identified 8/8 mutated files versus 4/8 from focused imports and 7/8 from all five suites. No replay losses or wrong attributions. Restoring the old file lost a required behavior on all four helper changes.",
+      "next": "Check trigger frequency and execution cost on real builds before a paid repair study. Keep reversals isolated."
+    }
+  },
+  "finding": "Single-file replay identified all eight injected faults in three extra focused suite runs each. The wider test suite missed one. Full rollback broke four of eight completed features.",
+  "next": "Measure real session opportunities. Only test as diagnostic evidence."
+}
