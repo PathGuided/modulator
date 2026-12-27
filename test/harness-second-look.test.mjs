@@ -268,6 +268,44 @@ test('a continued session does not ask for a second look again', async t => {
   assert.match(result.second_look.reason, /already had a second look/);
 });
 
+test('a clean second look survives follow-ups only while the same task and accepted finish are retained', async t => {
+  const repo = setup(t);
+  const look = scripted([text({ requirements: [] })]);
+  const first = scripted([fix('+'), text('Done.'), text(PASS)]);
+  const result = await build(repo, first.complete, { secondLook: lookAt(look) });
+  assert.equal(result.second_look.status, 'abstained');
+
+  const snapshot = run => JSON.parse(readFileSync(join(repo.outer, run, 'session.json'), 'utf8'));
+  const original = snapshot('run');
+  const followUp = { role: 'user', content: 'Did you verify the change?' };
+  async function resume(run, session, steps, expectedLooks) {
+    const file = join(repo.outer, 'follow-up.json');
+    writeFileSync(file, JSON.stringify(session));
+    const saved = readSession(file, ['bash']);
+    const script = scripted(steps);
+    const nextLook = scripted([text({ requirements: [] })]);
+    const next = await build(repo, script.complete, {
+      saved, runDir: join(repo.outer, run), secondLook: lookAt(nextLook),
+    });
+    assert.equal(next.outcome, 'finished', next.reason);
+    assert.equal(next.reviewed, true);
+    assert.equal(script.steps.length, 0, run);
+    assert.equal(nextLook.contexts.length, expectedLooks, run);
+    assert.equal(next.second_look.status, expectedLooks ? 'abstained' : 'skipped', run);
+  }
+
+  original.messages.push(followUp);
+  await resume('unchanged', original, [text('Yes.')], 0);
+  await resume('new-task', { ...original, task: 'Check integer addition.' }, [text('Done.')], 1);
+  const unrelated = original.events.map(event => ({ ...event, session_id: 'different-run' }));
+  await resume('other-history', { ...original, events: unrelated }, [text('Done.')], 1);
+  await resume('rewound', { ...original, messages: original.messages.slice(0, -2) }, [text('Done.'), text(PASS)], 1);
+
+  const next = snapshot('unchanged');
+  next.messages.push(followUp);
+  await resume('new-change', next, [bash('echo "// verified" >> add.mjs'), text('Done.'), text(PASS)], 0);
+});
+
 test('the second-look helpers pick sections, parse replies and build a frozen diff', t => {
   assert.deepEqual(specSections(SPEC), ['1.1 Inputs', '1.2 Errors', '1.3 Output']);
   assert.deepEqual(specSections('## A\n## B'), ['A', 'B']);

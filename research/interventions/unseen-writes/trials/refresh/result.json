@@ -1,0 +1,13 @@
+{
+  "planHash":"6b2ade0bd9e839ed6ae814164935d7d26529272cf678f614af2719d329b936b7",
+  "date":"2026-12-27",
+  "scores":[
+    {"model":"offline/deterministic","arm":"stock","marks":"PPPFFFFFF","usd":0,"refused":"000000000","changed":"111111111","blocks":"122002222"},
+    {"model":"offline/deterministic","arm":"single","marks":"PFFPPPPPP","usd":0,"refused":"011111111","changed":"100000000","blocks":"122002222"},
+    {"model":"offline/deterministic","arm":"any","marks":"PPPPPFPFF","usd":0,"refused":"000110100","changed":"111001011","blocks":"122002222"},
+    {"model":"offline/deterministic","arm":"first","marks":"PPPPPPPPF","usd":0,"refused":"000111110","changed":"111000001","blocks":"122002222"}
+  ],
+  "decision":"advance",
+  "finding":"Recognizing a full read beside harness status corrected two false refusals but allowed one destructive overwrite. It scored 8/9 against 7/9 for the single-block rule.",
+  "next":"Use the first block for read recognition in controlled studies. Keep the write guard experimental. Verify recovery and user intent across later edits before testing deployment."
+}

@@ -1,0 +1,88 @@
+{
+  "planHash": "108a6e577ed04ddb4e8d008c062859bea2634d49a300e54a09a09b9e28385740",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-low-repair",
+      "marks": "CPPPPPPPPP",
+      "usd": 0.03508,
+      "elapsedMs": 723504
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "metacognitive-root-cause-repair-prose",
+      "marks": "CPPPPPPFPP",
+      "usd": 0.040762,
+      "elapsedMs": 939054
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "kahneman-system2-repair-escalation",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.025134,
+      "elapsedMs": 610614
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-low-repair",
+      "marks": "FPPPPFPPFP",
+      "usd": 0.010842,
+      "elapsedMs": 226028
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "metacognitive-root-cause-repair-prose",
+      "marks": "FFPPFPPPPP",
+      "usd": 0.011158,
+      "elapsedMs": 214074
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "kahneman-system2-repair-escalation",
+      "marks": "PFPPPPPFFP",
+      "usd": 0.010832,
+      "elapsedMs": 196923
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-low-repair",
+      "marks": "PPCPPPPPPP",
+      "usd": 0.027196,
+      "elapsedMs": 823454
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "metacognitive-root-cause-repair-prose",
+      "marks": "PPCCCPFPPP",
+      "usd": 0.052557,
+      "elapsedMs": 1232595
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "kahneman-system2-repair-escalation",
+      "marks": "PCPPPPFPPF",
+      "usd": 0.032604,
+      "elapsedMs": 928969
+    }
+  ],
+  "finding": "Across ten scripted repair tasks, higher effort scored 10/10 vs 9/10 on DeepSeek, 7/10 vs 7/10 on Mistral and 7/10 vs 9/10 on HY4.1. DeepSeek recovered a cutoff after a continuation. Two of the three HY4.1 losses had no edits. The low-effort checklist scored 21/30 vs 25/30 without it, with four cutoffs vs two and $0.1045 vs $0.0731 spent. Four of five scripted witness messages differ from replay on the starting files, including a passing assertion on bt1-05. These outcomes describe simulated reopens.",
+  "next": "Repeat with live verifier output before changing session routing. Keep low effort for Mistral and HY4.1 on this task set and retest DeepSeek on harder repairs.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "kahneman-system2-repair-escalation vs stock-low-repair: 9/10 -> 10/10 (0 valid F->P + 1 C->P cutoff elimination, 0 losses, -28.3% spend $0.0351 -> $0.0251, -15.6% latency; +2/-0 and -38.3% spend vs metacognitive-root-cause-repair-prose 8/10; status=inconclusive under minNetGains=2).",
+      "next": "Hold workload:['repair'] high-effort escalation on DeepSeek V4.1 pending replication on harder multi-file repairs below 90% baseline ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "kahneman-system2-repair-escalation vs stock-low-repair: 7/10 -> 7/10 (+2/-2, $0.0108 -> $0.0108, mean reasoning tokens 3650 -> 3281; status=harmful due to 2 > maxLosses=1).",
+      "next": "Extend mistral-build-max-low in src/config/family-policy.mjs (lines 115-123) to cover workloads:['build', 'repair'] so Mistral post-verifier repairs stay capped at low."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "retire",
+      "finding": "kahneman-system2-repair-escalation vs stock-low-repair: 9/10 -> 7/10 (0 valid F->P + 1 C->P / -3 regressions, +19.9% spend $0.0272 -> $0.0326; still outperformed metacognitive-root-cause-repair-prose 6/10 @ $0.0526; status=harmful).",
+      "next": "Keep HY4.1 post-verifier workload:['repair'] at low effort (9/10 @ $0.0272) rather than inheriting hy-build-min-high onto localized counterexample/review repairs."
+    }
+  }
+}

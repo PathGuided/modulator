@@ -1,0 +1,54 @@
+{
+  "planHash": "71ebc8e271f4909ce7d5f8824d637c2a9514e5e636dffa6eb2fe2cff5858494c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFFPPPPFFFPFFFPPPPFF",
+      "usd": 0,
+      "bytes": 0,
+      "extra": 0,
+      "missed": 11
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "changed",
+      "marks": "PPPFPFFPPPFPFPFPFFPP",
+      "usd": 0,
+      "bytes": 1021,
+      "extra": 8,
+      "missed": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "fresh",
+      "marks": "PPPFPPFPPPFPPPFPFPPP",
+      "usd": 0,
+      "bytes": 895,
+      "extra": 5,
+      "missed": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "whole",
+      "marks": "PPPPPPFPPFPPPFPPPPPP",
+      "usd": 0,
+      "bytes": 543,
+      "extra": 1,
+      "missed": 2
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "visible",
+      "marks": "PPPPPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "bytes": 602,
+      "extra": 0,
+      "missed": 0
+    }
+  ],
+  "decision": "advance",
+  "finding": "In 20 shared scripted Pi histories the visible policy recovered all 11 names with no extras. Exact sets were 20/20 versus 12/20 for changed paths, 15/20 after excluding full refreshes, 17/20 for whole reads and 10/20 for silence. A later unscored duplicate-line counterexample defeats the detector.",
+  "next": "Compare a position-aware variant on duplicate text and measure natural incidence before a behavioral pilot. No deployment or model recommendation."
+}
