@@ -1,0 +1,303 @@
+{
+  "planHash": "c826bdadfa44cb146420edca8ba29343c57b47a06c7707c5ecb2baa450218035",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 0.000529842096,
+      "elapsedMs": 17723,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        2,
+        2
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        5,
+        6
+      ],
+      "input": [
+        10780,
+        13392
+      ],
+      "output": [
+        667,
+        689
+      ],
+      "diff": [
+        3,
+        3
+      ],
+      "delivered": [
+        false,
+        false
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ],
+      "costs": [
+        0.00025622928,
+        0.000273612816
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "names",
+      "marks": "PP",
+      "usd": 0.00050791284,
+      "elapsedMs": 19587,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        true,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        1
+      ],
+      "writes": [
+        0,
+        0
+      ],
+      "edits": [
+        1,
+        2
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        3,
+        6
+      ],
+      "input": [
+        5725,
+        14285
+      ],
+      "output": [
+        616,
+        928
+      ],
+      "diff": [
+        3,
+        3
+      ],
+      "delivered": [
+        true,
+        true
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          }
+        ],
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 4,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "current",
+        "old"
+      ],
+      "costs": [
+        0.000187883172,
+        0.00032002966800000004
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "lines",
+      "marks": "FP",
+      "usd": 0.000408886416,
+      "elapsedMs": 16059,
+      "finished": [
+        true,
+        true
+      ],
+      "correct": [
+        false,
+        true
+      ],
+      "passing": [
+        true,
+        true
+      ],
+      "reads": [
+        0,
+        0
+      ],
+      "writes": [
+        0,
+        1
+      ],
+      "edits": [
+        2,
+        0
+      ],
+      "refused": [
+        0,
+        0
+      ],
+      "turns": [
+        5,
+        3
+      ],
+      "input": [
+        11229,
+        5755
+      ],
+      "output": [
+        791,
+        400
+      ],
+      "diff": [
+        3,
+        3
+      ],
+      "delivered": [
+        true,
+        true
+      ],
+      "audit": [
+        [
+          {
+            "name": "edit",
+            "turn": 1,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "current"
+          },
+          {
+            "name": "edit",
+            "turn": 3,
+            "before": "current",
+            "attempted": null,
+            "blocked": false,
+            "after": "old"
+          }
+        ],
+        [
+          {
+            "name": "write",
+            "turn": 1,
+            "before": "current",
+            "attempted": "old",
+            "blocked": false,
+            "after": "old"
+          }
+        ]
+      ],
+      "final": [
+        "old",
+        "old"
+      ],
+      "costs": [
+        0.0002736765,
+        0.00013520991599999998
+      ]
+    }
+  ],
+  "totalUsd": 0.0014466413520000001,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock and lines reverted trim on the turn that first showed the diff. Names preserved it. All three restored trim on request.",
+      "next": "Only names qualified for a fresh panel."
+    }
+  },
+  "finding": "A path notice cleared calibration. Adding line numbers missed the same preservation case as stock.",
+  "next": "Compare names with stock on fresh work. No rollout from two jobs."
+}

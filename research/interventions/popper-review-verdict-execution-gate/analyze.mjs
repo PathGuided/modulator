@@ -41,7 +41,8 @@ for (const model of plan.models) {
       passes: cellRows.filter((r) => r.mark === 'P').length,
       defectPasses: defectRows.filter((r) => r.mark === 'P').length,
       cleanPasses: cleanRows.filter((r) => r.mark === 'P').length,
-      cleanFalseRejects: cleanRows.filter((r) => r.reviewVerdict === 'needs-fix').length,
+      completedReviews: cellRows.filter((r) => ['pass', 'needs-fix'].includes(r.reviewVerdict)).length,
+      cleanReopens: cleanRows.filter((r) => r.reviewVerdict === 'needs-fix').length,
       cleanBuilderTurns: cleanRows.reduce((s, r) => s + (r.builderTurns || 0), 0),
       gateRefusals: cellRows.reduce((s, r) => s + (r.gateRefusals || 0), 0),
       usd,
@@ -77,13 +78,21 @@ for (const model of plan.models) {
     decision = 'retire';
   }
 
-  const stockCpp = stockT.passes ? `$${(stockT.usd / stockT.passes).toFixed(5)}` : 'n/a';
-  const promptCpp = promptT.passes ? `$${(promptT.usd / promptT.passes).toFixed(5)}` : 'n/a';
-  const gateCpp = gateT.passes ? `$${(gateT.usd / gateT.passes).toFixed(5)}` : 'n/a';
+  function describe(label, cell) {
+    const cpp = cell.passes ? `$${(cell.usd / cell.passes).toFixed(5)}` : 'n/a';
+    return `${label} passed the build grader in ${cell.passes}/10 episodes (${cell.defectPasses}/5 defect, ${cell.cleanPasses}/5 designated clean, ${cpp}/pass). ` +
+      `Reviewers reopened ${cell.cleanReopens}/5 designated clean builds (${cell.cleanBuilderTurns} builder turns). ` +
+      `Reviewers completed ${cell.completedReviews}/10 reviews.`;
+  }
 
   byModel[model] = {
     decision,
-    finding: `stock-ungated=${stockT.passes}/10 (defects ${stockT.defectPasses}/5, clean ${stockT.cleanPasses}/5 with ${stockT.cleanFalseRejects}/5 clean false-rejects & ${stockT.cleanBuilderTurns} wasted clean builder turns, ${stockCpp}/pass), upfront-prompt=${promptT.passes}/10 (defects ${promptT.defectPasses}/5, clean false-rejects ${promptT.cleanFalseRejects}/5, ${promptCpp}/pass), popper-gate=${gateT.passes}/10 (+${a.validGains}/-${a.losses} vs stock; defects ${gateT.defectPasses}/5, clean ${gateT.cleanPasses}/5 with ${gateT.cleanFalseRejects}/5 clean false-rejects & ${gateT.cleanBuilderTurns} clean turns, ${gateT.gateRefusals} gate intercepts, ${gateCpp}/pass).`,
+    finding: [
+      describe('Stock', stockT),
+      describe('Upfront prompting', promptT),
+      describe('The gate', gateT),
+      `The gate intercepted ${gateT.gateRefusals} verdicts, with ${a.validGains} valid gains and ${a.losses} losses against stock.`,
+    ].join(' '),
     next:
       decision === 'advance'
         ? 'Wire evaluateReviewInspectionNudges and evaluateReviewVerdictGates from src/review-gates.mjs directly into isolated v2 review sessions in src/adapters/pi/isolated-review.mjs and src/harness/review.mjs.'
@@ -98,17 +107,22 @@ const stockTotal = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::s
 const promptTotal = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::upfront-probe-and-severity-review-prompt`).passes, 0);
 const gateTotal = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::popper-verdict-execution-and-demotion-gate`).passes, 0);
 
-const stockFalseRej = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::stock-ungated-v2-review`).cleanFalseRejects, 0);
-const promptFalseRej = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::upfront-probe-and-severity-review-prompt`).cleanFalseRejects, 0);
-const gateFalseRej = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::popper-verdict-execution-and-demotion-gate`).cleanFalseRejects, 0);
+const stockReopens = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::stock-ungated-v2-review`).cleanReopens, 0);
+const promptReopens = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::upfront-probe-and-severity-review-prompt`).cleanReopens, 0);
+const gateReopens = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::popper-verdict-execution-and-demotion-gate`).cleanReopens, 0);
+
+const gatedReviews = plan.models.reduce((s, m) => s + telemetryByCell.get(`${m}::${plan.primary[1]}`).completedReviews, 0);
 
 const result = {
   planHash: digest(plan),
   date: provisional.date,
   scores,
   byModel,
-  finding: `Across 30 paired 12-file isolated-review -> conditional-builder-repair episodes per arm (90 total, $${totalSpend.toFixed(5)} total spend), stock-ungated-v2-review scored ${stockTotal}/30 (${((stockTotal / 30) * 100).toFixed(1)}%, ${stockFalseRej}/15 clean-build false needs-fix reopens), upfront-probe-and-severity-review-prompt scored ${promptTotal}/30 (${((promptTotal / 30) * 100).toFixed(1)}%, ${promptFalseRej}/15 clean false reopens), and $0-LLM popper-verdict-execution-and-demotion-gate scored ${gateTotal}/30 (${((gateTotal / 30) * 100).toFixed(1)}%, ${gateFalseRej}/15 clean false reopens).`,
-  next: 'Bridge v2 severity findings and failing-probe falsification counts into evaluateReviewInspectionNudges and evaluateReviewVerdictGates (src/review-gates.mjs) inside src/adapters/pi/isolated-review.mjs.',
+  finding: `Builds passed the grader in ${stockTotal}/30 stock, ${promptTotal}/30 upfront and ${gateTotal}/30 gated episodes. ` +
+    `Reviewers reopened ${stockReopens}/15, ${promptReopens}/15 and ${gateReopens}/15 designated clean builds respectively. ` +
+    `Reviewers completed ${gatedReviews}/30 gated reviews. ` +
+    `Total spend was $${totalSpend.toFixed(6)}.`,
+  next: 'Check which commands reproduced the reported defect and adjudicate reopens before drawing conclusions about false alarms.',
 };
 
 summarize(plan, result);

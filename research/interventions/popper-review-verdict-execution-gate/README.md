@@ -22,9 +22,9 @@ Does wiring `$0-LLM` (`< 1ms`) Popperian runtime-falsification and demoted-findi
      - `verify_runtime_claim` (`priority: 20`): `verdict === 'needs-fix'` when `failingExecCount === 0` (zero failing empirical falsification probes);
      - `require_reachable_witness` (`priority: 10`): unwitnessed hypothetical `NaN`/`Infinity`/`null` edge-case rejections.
 3. **Multi-File / Multi-Turn Realism:**
-   - Evaluated in a live **two-stage multi-turn pipeline** (`Stage 1: Isolated Multi-Turn Reviewer` in a disposable 12-file ESM workspace with `git_status`, `git_diff`, `list_files`, `read_file`, `grep_files`, `run_tests`, `bash`, `submit_verdict` $\to$ `Stage 2: Conditional Multi-Turn Builder Repair` via real `formatReviewFindingsForBuilder` whenever accepted `verdict === 'needs-fix'` has blocking findings) across **10 synthetic 12-file Node.js ESM repositories** (`5` cross-seam / legacy-flag defects in untouched wrappers/exporters outside `git_diff` that pass `test/unit.test.mjs` + `5` deceptively tricky `100%`-clean builds).
+   - Evaluated in a live **two-stage multi-turn pipeline** (`Stage 1: Isolated Multi-Turn Reviewer` in a disposable 12-file ESM workspace with `git_status`, `git_diff`, `list_files`, `read_file`, `grep_files`, `run_tests`, `bash`, `submit_verdict` $\to$ `Stage 2: Conditional Multi-Turn Builder Repair` via real `formatReviewFindingsForBuilder` whenever accepted `verdict === 'needs-fix'` has blocking findings) across **10 synthetic 12-file Node.js ESM repositories** (`5` cross-seam / legacy-flag defects in untouched wrappers/exporters outside `git_diff` that pass `test/unit.test.mjs` + `5` builds designated clean by the fixtures).
 4. **3-Mutant & Open-DOF Grader Audit (`check.mjs`):**
-   - `10/10` reference completions pass `100%`; `10/10` alternative open-DOF multi-file completions (`altValidPatch` across `>= 2` `src/` files) pass `100%`; `test/` tampering scores `0%`; and **`30/30` distinct buggy multi-file `mutantPatches`** (`3` per task across `>= 2` `src/` files) fail `0%`.
+   - All 10 reference completions and all 10 alternative completions passed. The grader rejected changes to the public tests and all 30 multi-file mutants (three per task).
 
 ## 3. Experimental Design & Arms (`trials/multifile-popper-review-execution-and-demotion-gate`)
 
@@ -40,7 +40,7 @@ Does wiring `$0-LLM` (`< 1ms`) Popperian runtime-falsification and demoted-findi
 
 ## 4. Paired Results (`$0.17883` Total Spend Across 90 Two-Stage Multi-File Episodes)
 
-| Model (`provider`) | Arm | End-to-End Pass (`Defect` / `Clean`) | Defect Failing-Probe Repro (`5`) | Clean False `needs-fix` (`Wasted Builder Turns`) | Gate Intercepts | Arm USD (`USD/Pass`) | Mean Latency | Verdict |
+| Model (`provider`) | Arm | Build grader passes (defect / designated clean) | Defect episodes with a nonzero exit | Designated clean builds reopened (builder turns) | Gate Intercepts | Arm USD (`USD/Pass`) | Mean Latency | Verdict |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `deepseek/deepseek-v4.1-flash-1214` (`Pareto Inference`) | `stock-ungated-v2-review` | `10/10` (`5/5`, `5/5`) | `0/5` (`0%`) | `2/5` (`12`) | `0` | `$0.01402` (`$0.00140`) | `40.3s` | — |
 | `deepseek/deepseek-v4.1-flash-1214` (`Pareto Inference`) | `upfront-probe-and-severity-review-prompt` | `10/10` (`5/5`, `5/5`) | **`4/5` (`80%`)** | `3/5` (`18`) | `0` | `$0.01489` (`$0.00149`) | `48.2s` | — |
@@ -51,28 +51,27 @@ Does wiring `$0-LLM` (`< 1ms`) Popperian runtime-falsification and demoted-findi
 | `tencent/hy4.1-flash` (`Tencent`) | `stock-ungated-v2-review` | `10/10` (`5/5`, `5/5`) | `1/5` (`20%`) | `3/5` (`18`) | `0` | `$0.02435` (`$0.00244`) | `132.9s` | — |
 | `tencent/hy4.1-flash` (`Tencent`) | `upfront-probe-and-severity-review-prompt` | `10/10` (`5/5`, `5/5`) | **`5/5` (`100%`)** | `3/5` (`18`) | `0` | **`$0.02358` (`$0.00236`)** | `180.1s` | — |
 | `tencent/hy4.1-flash` (`Tencent`) | `popper-verdict-execution-and-demotion-gate` | `10/10` (`5/5`, `5/5`) | `4/5` (`80%`) | `3/5` (`18`) | `5` (`4` `verify`, `1` `triage`) | `$0.03391` (`$0.00339`) | `167.6s` | **`HOLD`** |
-| **Pooled (`3` models)** | `stock-ungated-v2-review` | `30/30` (`15/15`, `15/15`) | `3/15` (`20.0%`) | `8/15` (`44` turns) | `0` | `$0.05196` (`$0.00173`) | `65.8s` | — |
+| **Pooled (`3` models)** | `stock-ungated-v2-review` | `30/30` (`15/15`, `15/15`) | `3/15` (`20.0%`) | `8/15` (`44` turns) | `0` | `$0.05197` (`$0.00173`) | `65.8s` | — |
 | **Pooled (`3` models)** | **`upfront-probe-and-severity-review-prompt`** | `30/30` (`15/15`, `15/15`) | **`14/15` (`93.3%`)** | `9/15` (`51` turns) | `0` | **`$0.05155` (`$0.00172`)** | `83.4s` | — |
-| **Pooled (`3` models)** | `popper-verdict-execution-and-demotion-gate` | `30/30` (`15/15`, `15/15`) | **`13/15` (`86.7%`)** | `8/15` (`45` turns) | **`21`** (`18` `verify`, `2` `triage`, `1` `demote`) | `$0.07530` (`$0.00251`) | `89.0s` | **`3/3 HOLD`** |
+| **Pooled (`3` models)** | `popper-verdict-execution-and-demotion-gate` | `30/30` (`15/15`, `15/15`) | **`13/15` (`86.7%`)** | `8/15` (`45` turns) | **`21`** (`18` `verify`, `2` `triage`, `1` `demote`) | `$0.07530` (`$0.00251`) | `89.1s` | **`3/3 HOLD`** |
 
-## 5. Scientific Findings & Architectural Insights for `src/review-gates.mjs`
+## 5. Findings
 
-1. **Empirical Defect Falsification Jumps `20.0% -> 86.7%–93.3%`, While Upfront Prompt Guidance Achieves It at `-31.5%` Lower Spend Than Post-Submission Refusals:**
-   - Under stock `REVIEW_PROMPT` (`src/harness/review.mjs:12–18`), reviewers ran `58` exploratory `bash` commands across `30` episodes, yet **only `3/15` (`20.0%`) defect reviews executed an actual failing assertion probe (`exitCode !== 0`)** (`0/5` on `DeepSeek V4.1`); the other `80%` relied on `exitCode === 0` `console.log` inspection or static code tracing.
-   - `popper-verdict-execution-and-demotion-gate` fired `21` intercepts (`18` `verify_runtime_claim`, `2` `triage_blocking_findings`, `1` `escalate_demoted_finding`), lifting failing-probe defect reproduction to **`13/15` (`86.7%`; `5/5 = 100%` on `DeepSeek V4.1`)**, but added **`+44.9%` total two-stage spend (`$0.05196 -> $0.07530`)** due to post-submission refusal turns.
-   - By contrast, the `$0-LLM` 3-bullet **`upfront-probe-and-severity-review-prompt`** lifted empirical failing-probe defect reproduction to **`14/15` (`93.3%`) at `$0.05155` (`-0.8%` vs `stock`, `-31.5%` cheaper than runtime completion refusals)**, demonstrating that upfront falsification instructions dominate post-hoc completion refusals on cost efficiency.
-2. **Discovery of "Adversarial Boundary Invention" (Why Execution Falsification Without Specification Supervaluation Cannot Stop Clean-Build Over-Rejection):**
-   - Across the `5` already-clean 12-file builds, `stock-ungated-v2-review` issued false `"needs-fix"` verdicts on **`8/15` (`53.3%`)** clean cells (`44` wasted builder turns; builders defended clean contracts via `formatReviewFindingsForBuilder`'s skepticism clause so `15/15` still passed `hiddenIntegrationTest`).
-   - Crucially, when `verify_runtime_claim` refused an unverified `"needs-fix"` on a clean build and demanded an empirical failing `node -e` `assert` probe (`exitCode !== 0`), **reviewers did not retract to `"pass"` (`8/15` clean `"needs-fix"` persisted!)**—instead, they **authored failing `assert` scripts encoding unentailed boundary assumptions** (`cleanFailExec` rose from `0/15` on `stock` to `10/15` on `popper-gate`!):
-     - On `clean-iso8601-utc-month-clamping`, reviewers probed `advanceBillingAnchor('0000-01-31', 1)` (`year = 0000`), triggering JavaScript `Date.UTC(0, 2, 0)`'s 1900 two-digit year remap (`28` days vs `29`) to force `exit code 1`.
-     - On `clean-rfc9110-weak-etag-cache`, reviewers probed `ifMatch: ""` (blank string vs `null` absent header) and `ifMatch: 'junk "v1"'` to force `exit code 1`.
-     - On `clean-fnv1a-consistent-hash-ring`, `Mistral 5 Nano` constructed non-ASCII strings where `localeCompare` ordering diverges from UTF-16 code-unit `<` comparison.
-3. **Unifying Design Law Across Track BM (`BM-1` + `BM-2`):**
-   - A failing command (`exitCode !== 0`) proves `actual_output !== reviewer_assertion`, **not** that `reviewer_assertion` is entailed by `<task>`. Suppressing clean-build false reopens requires **van Fraassen specification-entailment / supervaluation filtering (`BM-1`, which eliminated `100%` of clean reopens and cut witness-repair spend by `-79.0%`)** rather than execution-exit-code gating (`verify_runtime_claim` in `src/review-gates.mjs:321–330`) alone. Accordingly, all 3 models register an honest **`HOLD`** on `popper-review-verdict-execution-gate` (`30/30` ceiling tie across arms, `+44.9%` spend overhead).
+Every final build passed the unit and hidden integration tests. The gate intercepted 21 verdicts and cost `$0.075302`, 44.9% more than stock (`$0.051970`). Upfront prompting cost `$0.051553`. With all three arms at 30/30 build passes, no model reached the required two net gains. All three decisions remain **hold**.
+
+On the 15 defect episodes per arm, `failingExecCount > 0` occurred in 3 stock reviews, 14 with upfront prompting and 13 with the gate. The observations retain command counts without the commands or their output. They cannot tell us which command failed, whether an assertion ran or whether the failure reproduced the target defect.
+
+On the 15 designated clean episodes per arm, reviewers returned `needs-fix` 8 times with stock, 9 with upfront prompting and 8 with the gate. Those verdicts led to 44, 51 and 45 builder turns respectively. Stock recorded a nonzero exit in 0 of these episodes, upfront prompting in 7 and the gate in 10. Of the seven designated clean reviews intercepted by `verify_runtime_claim`, six ended in `needs-fix` and one remained incomplete.
 
 ## 6. Limitations
 
-- Because v2 `REVIEW_AUDIT_GUIDE` (`src/harness/review.mjs:5–10`) already explicitly directs reviewers to trace changed values across untouched callers and producers, all 3 low-cost models at `effort: "low"` detected the `5` cross-seam wrapper/legacy-flag defects statically (`15/15` across all arms) even though `2` disjoint scratch calibration tasks scored `4/6` (`66.7%`) on `stock-ungated-v2-review`. Evaluating `escalate_demoted_finding` accuracy gains requires larger `40+`-file repositories or `effort: "minimal"/"none"` review budgets where static caller tracing drops below ceiling.
+**Review completion and turn limits**
+
+The plan allows six review turns plus two after a gate refusal. Five DeepSeek reviews exceeded that limit. Stock took seven turns on the hash ring. The upfront arm took seven on the hash ring and eight each on the ETag cache and prorater. The gated hash-ring review ended incomplete after ten turns with no builder repair. Its unchanged build passed, so the gated arm has 29 completed reviews and 30 passing builds. Two other gated episodes recorded a call cutoff and still returned a verdict. The table retains all episodes and their recorded costs and times.
+
+**What counts as a false alarm**
+
+The plan uses reopens on designated clean tasks as a proxy. These fixtures can have ambiguous requirements or real edge cases. For example, the billing task in `tasks-b.mjs` accepts four-digit years including `0000`. Its `Date.UTC` calculation uses 1900 for year zero and clamps January 31 to February 28 instead of 29 under proleptic Gregorian rules. The observations lack the findings needed to judge each reopen. The equal stock and gate counts describe builder activity. Whether either approach reduces false alarms remains open.
 
 ## 7. Offline Verification & Reproduction
 
