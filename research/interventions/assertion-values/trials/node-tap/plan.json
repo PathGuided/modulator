@@ -1,0 +1,26 @@
+{
+  "id": "node-tap",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Diagnostic evidence preservation",
+  "mechanism": "Reserve space inside a failed shell preview for complete scalar comparisons tied to the enclosing named Node TAP failure.",
+  "hypothesis": "Compact previews can preserve failed case names but lose the paired values. Reserving complete comparisons should retain more evidence than removing Node internal frames alone.",
+  "trigger": "Uncolored Node TAP failure in the default shell compaction range, below the 300-line or 16 KiB offload threshold.",
+  "arms": {
+    "stock": "Current compactOutput at 120 lines and 8192 bytes.",
+    "frames": "Remove node:internal and node:async_hooks frames, then run compactOutput with the same limits.",
+    "pairs": "Prepend complete named numeric comparisons when two representations agree and names are distinct. Charge the excerpt to the same line and byte limits. Fall back to stock if a name would be displaced."
+  },
+  "primary": ["stock", "pairs"],
+  "tasks": ["pallets", "boxes", "jars", "coils", "trays", "sacks", "bins", "spools"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 940018,
+  "settings": "Node 24.9.0, explicit TAP reporter, four modules and a test entry per project, eight to ten failures. One command result per project shared by all arms in schedule order. No model, time, turn or response caps. The preview limits are the shipped shell settings.",
+  "budgetUsd": 0,
+  "source": "025ab1c7, projects.mjs scenarios. Reference and three faulty calculators audited separately. Disjoint parcels and crates calibration yielded 1/2 stock and 2/2 pairs. Exclude the exploratory #511 layouts and the artificial 32-line comparison. The trial varies assertion placement and count in one synthetic project template.",
+  "outcome": "P when every failed title survives and all numeric mismatches are visible under the correct case via a literal inequality or adjacent expected and actual fields. F for any loss or wrong pair. Count missing names, absent pairs and false associations separately. Record losses of distinct application and test frame locations seen in stock. Abort on any unexpected exit, parser mismatch, out-of-range input, grader error or budget violation.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to live feasibility if pairs gains at least two passes over stock, loses none, beats frames, retains all failed titles and displaces no source or test frame locations visible in stock. Retire on a wrong association. Otherwise hold.",
+  "limits": "No model delivery, representative incidence, actual repair outcome or measured end-to-end savings. Scalar strictEqual only. Adjacent fields can be forged. The test layouts are related. One native result per project."
+}
