@@ -1,6 +1,8 @@
 // Finds where a failed `edit` was aimed and describes the current text there.
 // Pure and linear in the size of the file and the edit.
 
+import { extname } from 'node:path';
+import { indexLangDecls } from './adapters/lang-decls.mjs';
 import { MAX_INTERPOLATED_FACT_BYTES } from './contracts/constants.mjs';
 
 const CONTEXT_LINES = 10;
@@ -253,7 +255,7 @@ export function noEditTarget(reason, advice = FIND_IT) {
  * @returns {{ current: string, start?: number, end?: number, content: string, whole: boolean }}
  *   `start` and `end` are 1-based and absent when `current` holds no text of the file.
  */
-export function describeEditTarget(text, input, error) {
+export function describeEditTarget(text, input, error, path = '') {
   const none = (...why) => ({ current: noEditTarget(...why), content: '', whole: false });
   if (text.includes('\0')) return none('the file is not plain text');
 
@@ -292,7 +294,6 @@ const DECL_PATTERNS = [
   /^\s*(?:export\s+)?(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/,
   /^\s*(?:static\s+)?(?:async\s+)?(?!if\b|for\b|while\b|switch\b|catch\b|return\b)([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*\{\s*$/,
   /^\s*(?:defp?\s+[a-z_][a-z0-9_?!]*|defmodule\s+[A-Z][\w.]*|def\s+[A-Za-z_]\w*\s*\(|func\s+(?:\([^)]*\)\s*)?[A-Za-z_]\w*\s*\(|pub\s+(?:async\s+)?fn\s+[A-Za-z_]\w*)/,
-  /^\s*case\s+[^:]+:/,
 ];
 
 function countTextOccurrences(haystack, needle) {
@@ -308,13 +309,23 @@ function countTextOccurrences(haystack, needle) {
   return count;
 }
 
-function findEnclosingLexicalHeader(lines, fromIdx) {
-  for (let i = Math.min(fromIdx, lines.length - 1); i >= 0; i -= 1) {
-    const raw = lines[i];
-    for (const re of DECL_PATTERNS) {
-      if (re.test(raw)) {
-        return raw.trim().replace(/\s*\{\s*$/, '').slice(0, 88);
-      }
+// The declaration around line `at`, or null when the index has none there. Without an index
+// for the file, the nearest header above stands in for it; in Python, where functions nest
+// without one, it must also be less indented.
+function enclosingHeader(lines, decls, at, nests) {
+  if (decls?.length) {
+    return decls.findLast((d) => d.startLine <= at + 1 && d.endLine > at)?.sig ?? null;
+  }
+  let indent = Infinity;
+  for (let i = Math.min(at, lines.length - 1); i >= 0 && indent > 0; i -= 1) {
+    const here = lines[i].search(/\S/);
+    if (nests) {
+      // A line such as `) -> int:` closes a signature that began further up.
+      if (here < 0 || here >= indent || (i !== at && /^\s*[)\]}]/.test(lines[i]))) continue;
+      indent = here;
+    }
+    if (DECL_PATTERNS.some((re) => re.test(lines[i]))) {
+      return lines[i].trim().replace(/\s*\{\s*$/, '').slice(0, 88);
     }
   }
   return 'top-level module scope';
@@ -355,7 +366,8 @@ function buildUniqueDisambiguationWindow(lines, normFile, place, maxWindowLines)
   };
 }
 
-function formatDisambiguatedPlaces(lines, normFile, places, targetName, at, more) {
+function formatDisambiguatedPlaces(lines, normFile, places, targetName, at, more, path) {
+  const decls = indexLangDecls(extname(path).toLowerCase(), lines);
   const shown = places.slice(0, MAX_PLACES);
   const intro =
     `${targetName} could mean several places: lines ${at}${more}. ` +
@@ -363,14 +375,13 @@ function formatDisambiguatedPlaces(lines, normFile, places, targetName, at, more
 
   for (let maxWindowLines = 12; maxWindowLines >= 4; maxWindowLines -= 2) {
     const windows = shown.map((p, idx) => {
-      const pStart = p.start ?? p.first;
-      const header = findEnclosingLexicalHeader(lines, pStart);
+      const header = enclosingHeader(lines, decls, p.first ?? p.start, path.endsWith('.py'));
       const win = buildUniqueDisambiguationWindow(lines, normFile, p, maxWindowLines);
       return { idx: idx + 1, total: places.length, header, ...win };
     });
     if (!windows.some((w) => w.unique)) return null;
     const sections = windows.map(
-      (w) => `[Match ${w.idx}/${w.total} — inside \`${w.header}\` (lines ${w.startLine}-${w.endLine})]\n${w.verbatim}`,
+      (w) => `[Match ${w.idx}/${w.total} ${w.header ? `— inside \`${w.header}\` ` : ''}(lines ${w.startLine}-${w.endLine})]\n${w.verbatim}`,
     );
     const candidate = `${intro}\n\n${sections.join('\n\n')}`;
     if (bytes(candidate) <= MAX_INTERPOLATED_FACT_BYTES) return candidate;
@@ -382,7 +393,7 @@ function formatDisambiguatedPlaces(lines, normFile, places, targetName, at, more
     const more = places.length > MAX_PLACES ? ` and ${places.length - MAX_PLACES} more places` : '';
     const at = places.slice(0, MAX_PLACES).map(({ first }) => first + 1).join(', ');
     const normFile = lines.join('\n');
-    const disambiguated = formatDisambiguatedPlaces(lines, normFile, places, target.name, at, more);
+    const disambiguated = formatDisambiguatedPlaces(lines, normFile, places, target.name, at, more, path);
     if (disambiguated) return { current: disambiguated, content: '', whole: false };
     return none(`${target.name} could mean several places: lines ${at}${more}`, PICK_ONE);
   }

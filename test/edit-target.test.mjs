@@ -167,4 +167,41 @@ describe('failed edit target', () => {
     assert.ok(Buffer.byteLength(result.current, 'utf8') <= 2048);
     assert.equal(result.content, '');
   });
+
+  it('names the declaration that holds each match, not the nearest header above it', () => {
+    const hint = (path, file, target) => describeEditTarget(file.join('\n'), { oldText: target, newText: '' }, '', path).current;
+    const typescript = hint('a.ts', [
+      'export async function first(',
+      '  request: Request,',
+      '): Promise<Response> {',
+      '  return sendReply(request);',
+      '}',
+      ...filler(60),
+      'export async function second(',
+      '  request: Request,',
+      '): Promise<Response> {',
+      '  const inner = () => { return 1; };',
+      '  return sendReply(request);',
+      '}',
+      ...filler(60, 100),
+      '  return sendReply(request);',
+    ], '  return sendReply(request);');
+    assert.match(typescript, /1\/3 — inside `export async function first\(` \(/);
+    assert.match(typescript, /2\/3 — inside `export async function second\(` \(/);
+    assert.match(typescript, /3\/3 \(lines/);
+
+    const python = hint('a.py', [
+      'def first(',
+      '    a,',
+      ') -> int:',
+      '    def helper(b):',
+      '        return b',
+      '    return compute(helper)',
+      ...filler(120).map((line) => `# ${line}`),
+      'value = compute(helper)',
+      'return compute(helper)',
+    ], 'compute(helper)');
+    assert.match(python, /1\/\d+ — inside `def first\(`/);
+    assert.match(python, /inside `top-level module scope`/);
+  });
 });

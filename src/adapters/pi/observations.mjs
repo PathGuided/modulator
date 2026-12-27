@@ -333,7 +333,7 @@ export function captureEditTarget(cwd, targetPath, input, error) {
     const current = missing === 'file_excerpt_too_large' ? noEditTarget('the file is larger than 1 MiB') : null;
     return { excerpt: null, current, missing };
   }
-  const { current, start, end, content, whole } = describeEditTarget(text, input, error);
+  const { current, start, end, content, whole } = describeEditTarget(text, input, error, relPath);
   const excerpt = {
     path: relPath.slice(0, 4096),
     ...(start && { start_line: start, end_line: end }),
