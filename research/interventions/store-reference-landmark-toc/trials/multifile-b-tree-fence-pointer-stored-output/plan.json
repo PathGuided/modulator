@@ -1,0 +1,50 @@
+{
+  "id": "multifile-b-tree-fence-pointer-stored-output",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Database storage indexing & external block directories (Rudolf Bayer & Edward M. McCreight, Acta Informatica 1(3):173-189, 1972 [Organization and Maintenance of Large Ordered Indices]; sparse B-tree fence-key line-offset indexing for O(1) random-access seeks into oversized tool outputs stored outside checkout)",
+  "mechanism": "Extend src/transforms/store-and-reference.mjs (storeAndReference, lines 101-185) with a $0-LLM (<1ms) Sparse Fence-Key Block Directory within the exact same <=4,096-byte preview ceiling: scan the oversized external tool output for repo-agnostic structural block boundaries (^#{1,4}, ^===, ^diff --git, ^# Subtest:, or fixed-stride B-tree page fences), record up to 14 compact 1-indexed line-range fence entries (L0002..L1740) with block-level discrepancy line pointers ([flags=N, first=L...]) without inlining block bodies, and pair with compact head/tail windows so read_file(storedPath, offset, limit) jumps directly to middle sections in 1 turn instead of O(B) sequential paging.",
+  "hypothesis": "Across 10 multi-turn repository debugging episodes (<=6 turns of read_file, grep_files, edit_file, run_verify, finish) over 13-file JavaScript ESM workspaces whose Turn-1 verification runner produces ~1,724-line TAP subtest, compliance section, or golden-snapshot diff outputs stored outside checkout via store_and_reference, b-tree-fence-landmark-toc raises verified multi-file repair pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over shipped src/transforms/store-and-reference.mjs (stock-head-tail-pointer), while outperforming or matching byte-matched-wider-preview at equal or smaller preview byte size and reducing sequential stored-file reads.",
+  "trigger": "An oversized tool_result routed through src/transforms/store-and-reference.mjs (storeAndReference) exceeds inline preview limits (>=60 lines) and is written to an external scratch artifact outside repoRoot.",
+  "arms": {
+    "stock-head-tail-pointer": "Shipped src/transforms/store-and-reference.mjs baseline ({ preview_head_lines: 15, preview_tail_lines: 25, max_preview_bytes: 4096 }): stores full output outside checkout and returns head/tail extract without a middle section line-offset directory.",
+    "byte-matched-wider-preview": "Byte-budget-matched $0-LLM active control ({ preview_head_lines: 30, preview_tail_lines: 35, max_preview_bytes: 4096 }): uses the exact same <=4,096-byte preview ceiling to show wider contiguous head and tail slices without sparse B-tree fence pointers.",
+    "b-tree-fence-landmark-toc": "$0-LLM B-Tree Sparse Fence-Key Block Directory transform (<=4,096 bytes, strictly <= byte-matched-wider-preview bytes): embeds a <=14-line 1-indexed structural section & first-flag line-offset TOC alongside compact head/tail windows for O(1) random-access read_file seeks."
+  },
+  "primary": [
+    "stock-head-tail-pointer",
+    "b-tree-fence-landmark-toc"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "freight-demurrage-subtest-stored-log",
+    "oauth-pkce-subtest-stored-log",
+    "warehouse-coldchain-subtest-stored-log",
+    "royalty-split-subtest-stored-log",
+    "hipaa-retention-compliance-stored-audit",
+    "carbon-ledger-compliance-stored-audit",
+    "airline-rebooking-compliance-stored-audit",
+    "cdn-cachekey-golden-stored-diff",
+    "feature-rollout-golden-stored-diff",
+    "search-snippet-golden-stored-diff"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19720173,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low, temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (read_file with 1-indexed offset & limit <=280 across workspace and external stored artifacts, grep_files over workspace checkout, edit_file, run_verify, finish; up to 4 batched actions/turn, max 6 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 13-file JavaScript ESM repository workspaces (130 source files total spanning port freight demurrage, OAuth2 leeway & scope canonicalization, pharma cold-chain telemetry, publishing royalty splits, HIPAA archive governance, carbon credit retirement, EU261 flight compensation, CDN cache-key normalization, half-open feature-flag rollouts, and search snippet rendering) emitting ~1,724-line external stored outputs across TAP subtests, compliance audits, and golden-snapshot diffs; strictly disjoint from scratch calibration workspaces (cal-bg1v3-escrow-audit-1450lines, cal-bg1v3-metering-audit-1450lines) and external holdouts.",
+  "outcome": "A pass (P) requires the final 13-file workspace after <=6 tool turns to pass all 14 blocks of the verification suite (exit_code=0, 0 discrepancies) and pass an independent hidden multi-file behavioral oracle inside single-realm node:vm (timeout 1,500ms). Record P/F/I/C marks, turnsUsed, storedFileReads, firstStoredReadOffset, storedLinesRead, workspaceReads, editsApplied, failureKind taxonomy, total episode USD cost, and wall-clock latency.",
+  "decision": "Evaluate b-tree-fence-landmark-toc against stock-head-tail-pointer using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) plus non-inferiority against byte-matched-wider-preview. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file ESM repositories with ~1,724-line external stored verification artifacts (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Homogeneous unindexed single-line CSV/NDJSON numeric dumps where every row is structurally identical without section headers or discrepancy tokens and the task requires computing a global aggregate across all rows rather than random-access seeking to specific blocks."
+}

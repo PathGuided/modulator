@@ -1,0 +1,50 @@
+{
+  "id": "multifile-lynch-hub-centrality-fact-sheet",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Urban wayfinding & directed network centrality (Kevin Lynch, The Image of the City, MIT Press, 1960 [districts, nodes/hubs, landmarks, paths]; Linton C. Freeman, Social Networks 1(3):215-239, 1978 [In-Degree Centrality]) applied to Turn-1 repository orientation",
+  "mechanism": "Extend src/env-fact-sheet.mjs (collectEnvFactSheet & formatEnvFactSheet, lines 62-180) with a $0-LLM (<4ms) Turn-1 Lynch Wayfinding & Hub-Centrality Topology Sheet strictly within <=420 characters (inside shipped ENV_FACT_SHEET_MAX_CHARS = 480 and <= char-matched-flat-filelist length): inspect package.json runnable script names, summarize 2-level directory districts with file counts, and compute static ES-module import fan-in (inDegree) to surface the Top-4 High-In-Degree Hub Modules (path[in=N]{topExports}) at session start.",
+  "hypothesis": "Across 10 multi-turn feature/bug episodes (<=5 turns of list_dir, read_file, grep_files, edit_file, run_script, finish) over unfamiliar 16-file multi-directory JavaScript ESM repositories coupling a high-in-degree primary invariant hub ([in=7]) with a secondary policy/codec hub ([in=4]) and domain service, lynch-hub-topology-sheet raises verified multi-file completion pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over shipped src/env-fact-sheet.mjs (stock-env-fact-sheet), while outperforming or matching char-matched-flat-filelist at equal or smaller character count and reducing blind orientation discovery calls.",
+  "trigger": "Session start (Turn-1 environment fact-sheet generation in src/env-fact-sheet.mjs when buildEnvFactSheet runs on a repository checkout).",
+  "arms": {
+    "stock-env-fact-sheet": "Shipped src/env-fact-sheet.mjs baseline (formatEnvFactSheet, <=420 chars): emits host OS/arch/Node, repo: node marker, tmpdir, and git HEAD without runnable scripts, directory districts, or import-hub centrality.",
+    "char-matched-flat-filelist": "Character-budget-matched $0-LLM active control (<=420 chars): pairs compact host/git metadata with an alphabetical flat workspace file list truncated at the exact <=420-character budget, without package.json scripts or static in-degree hub ranking.",
+    "lynch-hub-topology-sheet": "$0-LLM (<4ms) Lynch Wayfinding & In-Degree Hub Topology Sheet (<=420 chars, strictly <= char-matched-flat-filelist char count): emits compact host/git metadata, package.json runnable scripts, 2-level directory districts dir(count), and Top-4 High-In-Degree Hub Modules path[in=N]{exports}."
+  },
+  "primary": [
+    "stock-env-fact-sheet",
+    "lynch-hub-topology-sheet"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "merchant-instant-payout-ceiling-topology",
+    "tenant-rate-burst-quota-topology",
+    "distributed-lease-renewal-ttl-topology",
+    "bgp-med-failover-preference-topology",
+    "double-entry-fx-settlement-topology",
+    "webhook-hmac-replay-window-topology",
+    "incident-p1-escalation-sla-topology",
+    "tiered-seat-proration-credit-topology",
+    "jwt-audience-claim-rotation-topology",
+    "hazmat-airfreight-lithium-cap-topology"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19601978,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low, temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (list_dir, read_file, grep_files, edit_file, run_script, finish; up to 4 batched actions/turn, max 5 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 16-file multi-directory JavaScript ESM repository workspaces (160 files total across instant merchant payouts, enterprise RPM rate governing, distributed lease fencing, BGP MED route selection, FX double-entry settlement, signed webhook replay windows, P0 on-call SLAs, tiered seat proration, RFC 7519 multi-audience JWT exchange, and IATA hazmat air-cargo booking); strictly disjoint from scratch calibration workspaces (cal-bg2-rebate-hub-3000bps, cal-bg2-ingress-payload-cap-64k) and external holdouts.",
+  "outcome": "A pass (P) requires the final 16-file workspace after <=5 tool turns to preserve read-only verifier files untouched, pass the repository's custom package.json verification script, and pass an independent hidden multi-caller behavioral oracle testing both primary ([in=7]) and secondary ([in=4]) hub invariants across sibling consumers inside single-realm node:vm (timeout 1,500ms). Record P/F/I/C marks, turnsUsed, discoveryCalls (list_dir + package.json reads), hubReadsOnTurn1, totalReads, editsApplied, failureKind taxonomy, total episode USD cost, and wall-clock latency.",
+  "decision": "Evaluate lynch-hub-topology-sheet against stock-env-fact-sheet using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) plus non-inferiority against char-matched-flat-filelist. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 16-file ESM repositories (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Pure leaf-script or dynamically wired DI/plugin repositories where modules are loaded via runtime string reflection rather than static import declarations and the defect sits inside a 0-in-degree standalone leaf file, making static in-degree hub ranking uninformative relative to direct text search."
+}
