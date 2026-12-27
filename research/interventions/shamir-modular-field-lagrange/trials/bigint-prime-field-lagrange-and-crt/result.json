@@ -1,0 +1,88 @@
+{
+  "planHash": "661fccc730744f26a837a4c3624bd665c69c40dee91df14878f626fdfccf5a2f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PPPFPPPFPP",
+      "usd": 0.0018702085000000001,
+      "elapsedMs": 60614
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "modular-arithmetic-precision-advice",
+      "marks": "FFPFFFPFFP",
+      "usd": 0.0022255779999999998,
+      "elapsedMs": 75786
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "bigint-field-lagrange-crt-ring",
+      "marks": "FPPFPPPPPP",
+      "usd": 0.002288352,
+      "elapsedMs": 63635
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "PFPPPPPFFF",
+      "usd": 0.0031436838,
+      "elapsedMs": 87150
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "modular-arithmetic-precision-advice",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.00295359804,
+      "elapsedMs": 74527
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "bigint-field-lagrange-crt-ring",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.003387734064,
+      "elapsedMs": 78172
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004530606,
+      "elapsedMs": 101637
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "modular-arithmetic-precision-advice",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.0047997000000000005,
+      "elapsedMs": 112981
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "bigint-field-lagrange-crt-ring",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.006850800000000001,
+      "elapsedMs": 144615
+    }
+  ],
+  "finding": "Exact BigInt Modular Ring Lifting (with explicit ingress/egress boundary conversion), Extended-GCD Inversion, and Overdetermined Lagrange/CRT Verification advances deepseek/deepseek-v4.1-flash-1214 from 6/10 (direct) and 9/10 (advice) to 10/10 (100%, +4 valid gains, 0 losses, 95% CI [+3.1%, +76.9%], 0.65x cost/pass, -10.3% latency). Crucially, 1-sentence modular-arithmetic-precision-advice collapsed tencent/hy4.1-flash from 8/10 to 3/10 (-50 pp) by inducing unprojected BigInt egress leaks (123n !== 123 and JSON BigInt throws), which the explicit ingress-lift/egress-project ring boundary recovered back to 8/10 (hold vs direct); mistralai/mistral-5-nano hit 10/10 ceiling across all 3 arms (retire due to +51.2% ceiling token cost). Total 90-cell spend: $0.0321 (0/90 cutoffs).",
+  "next": "Advance bigint-field-lagrange-crt-ring on deepseek/deepseek-v4.1-flash-1214 for modular cryptography, Shamir secret sharing, and CRT/RNS tasks; hold on tencent/hy4.1-flash (preferring explicit ingress/egress ring projection over generic precision advice whenever BigInt is prompted); and retire on mistralai/mistral-5-nano where unguided synthesis already reaches 10/10.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Ties direct at 8/10 (+1 rescue on beaver-multiplication-triple-verifier, -1 temporal dead-zone slip on reed-solomon-erasure-packet-decoder) while outperforming modular-arithmetic-precision-advice by +50 pp (3/10 -> 8/10, +6 gains / 1 loss): generic arbitrary-precision advice caused HY4.1 Flash to leak raw BigInt values across Number API boundaries, whereas explicit ingress/egress ring projection prevented BigInt egress leaks.",
+      "next": "Hold against direct on tencent/hy4.1-flash, and never deploy generic arbitrary-precision prose advice without an explicit ingress-BigInt / egress-Number boundary rule."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 6/10 on direct (2 BigInt/Number mixing throws, 1 unprojected BigInt sub-share leak, 1 Fermat a^(m-2) failure on composite CRT modulus 2147483645) and 9/10 on advice (1 BigInt egress leak) to 10/10 (100%, +4 valid gains, 0 losses, 95% CI [+3.1%, +76.9%]) at 0.65x cost/pass ($0.000524 -> $0.000339) and -10.3% latency.",
+      "next": "Ship bigint-field-lagrange-crt-ring for modular secret sharing, polynomial interpolation, finite-field linear algebra, and CRT/RNS codecs on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Hits 10/10 (100%, 0 cutoffs) across direct ($0.00453), advice ($0.00480), and bigint-field-lagrange-crt-ring ($0.00685, 1.51x cost/pass, +42.3% latency).",
+      "next": "Retire on mistralai/mistral-5-nano to avoid +51.2% prompt/reasoning cost overhead on tasks where unguided minimal-effort synthesis is already at 10/10 ceiling."
+    }
+  }
+}

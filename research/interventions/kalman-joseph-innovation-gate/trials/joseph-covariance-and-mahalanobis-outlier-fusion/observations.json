@@ -1,0 +1,2256 @@
+{
+  "planHash": "596f36ed0b9fdd8c71b804c46de3f08e6d89600b58831e1c6a80c0c83fe3ea9f",
+  "date": "2026-12-27",
+  "outcomes": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0003455845,
+      "elapsedMs": 7543,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0003455845,
+        "input": 926,
+        "output": 2229,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000215611,
+      "elapsedMs": 6367,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000215611,
+        "input": 452,
+        "output": 1422,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.00023873,
+      "elapsedMs": 8104,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00023873,
+        "input": 679,
+        "output": 1530,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0002368115,
+      "elapsedMs": 5768,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002368115,
+        "input": 853,
+        "output": 1473,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000290454,
+      "elapsedMs": 7120,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000290454,
+        "input": 1081,
+        "output": 1798,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000312229,
+      "elapsedMs": 7939,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000312229,
+        "input": 539,
+        "output": 2088,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.000422517,
+      "elapsedMs": 10033,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000422517,
+        "input": 575,
+        "output": 2864,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0001903545,
+      "elapsedMs": 5531,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001903545,
+        "input": 465,
+        "output": 1239,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000269116,
+      "elapsedMs": 5876,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000269116,
+        "input": 937,
+        "output": 1682,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000310627,
+      "elapsedMs": 6345,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000310627,
+        "input": 991,
+        "output": 1964,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0002344585,
+      "elapsedMs": 7305,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002344585,
+        "input": 569,
+        "output": 1527,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0001839915,
+      "elapsedMs": 4990,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0001839915,
+        "input": 508,
+        "output": 1183,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0002540975,
+      "elapsedMs": 7266,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002540975,
+        "input": 536,
+        "output": 1675,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0002035815,
+      "elapsedMs": 5638,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002035815,
+        "input": 586,
+        "output": 1303,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0004724215,
+      "elapsedMs": 11712,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0004724215,
+        "input": 640,
+        "output": 3203,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.0002243,
+      "elapsedMs": 5068,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002243,
+        "input": 909,
+        "output": 1370,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000208121,
+      "elapsedMs": 5939,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000208121,
+        "input": 519,
+        "output": 1352,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0002683805,
+      "elapsedMs": 5374,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002683805,
+        "input": 920,
+        "output": 1681,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000185891,
+      "elapsedMs": 6378,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000185891,
+        "input": 486,
+        "output": 1202,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000206391,
+      "elapsedMs": 6683,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000206391,
+        "input": 590,
+        "output": 1322,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0002971365,
+      "elapsedMs": 7345,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "fusion_dynamics_mismatch",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002971365,
+        "input": 730,
+        "output": 1933,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.000252976,
+      "elapsedMs": 8269,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000252976,
+        "input": 516,
+        "output": 1672,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.0002684925,
+      "elapsedMs": 6120,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002684925,
+        "input": 867,
+        "output": 1695,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0002166895,
+      "elapsedMs": 5530,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002166895,
+        "input": 535,
+        "output": 1409,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0002936525,
+      "elapsedMs": 7881,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002936525,
+        "input": 502,
+        "output": 1965,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000346829,
+      "elapsedMs": 8364,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000346829,
+        "input": 524,
+        "output": 2338,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0002467125,
+      "elapsedMs": 5843,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002467125,
+        "input": 887,
+        "output": 1535,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.000284114,
+      "elapsedMs": 7615,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.000284114,
+        "input": 940,
+        "output": 1788,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0002498095,
+      "elapsedMs": 5792,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.0002498095,
+        "input": 558,
+        "output": 1639,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.00039856,
+      "elapsedMs": 8309,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "tencent/hy4.1-flash",
+        "pin": "tencent/fp8",
+        "provider": "Tencent",
+        "usd": 0.00039856,
+        "input": 589,
+        "output": 2690,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0003313764,
+      "elapsedMs": 6879,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003313764,
+        "input": 468,
+        "output": 1392,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0005581134,
+      "elapsedMs": 10517,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "streaming_20k_timeout_or_drift",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005581134,
+        "input": 734,
+        "output": 2358,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0004103226,
+      "elapsedMs": 7817,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004103226,
+        "input": 506,
+        "output": 1742,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0005257773,
+      "elapsedMs": 10775,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005257773,
+        "input": 537,
+        "output": 2260,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0005140287,
+      "elapsedMs": 18748,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005140287,
+        "input": 507,
+        "output": 2214,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0005548194,
+      "elapsedMs": 27605,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005548194,
+        "input": 922,
+        "output": 2296,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0003891312,
+      "elapsedMs": 7920,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003891312,
+        "input": 456,
+        "output": 1658,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0003340665,
+      "elapsedMs": 6639,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003340665,
+        "input": 537,
+        "output": 1387,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0002901465,
+      "elapsedMs": 5819,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0002901465,
+        "input": 525,
+        "output": 1190,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.0005443335,
+      "elapsedMs": 11042,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "streaming_20k_timeout_or_drift",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005443335,
+        "input": 1099,
+        "output": 2204,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0003264354,
+      "elapsedMs": 5894,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "fusion_dynamics_mismatch",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003264354,
+        "input": 542,
+        "output": 1351,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.0005259969,
+      "elapsedMs": 9606,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005259969,
+        "input": 953,
+        "output": 2157,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0004284945,
+      "elapsedMs": 8210,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004284945,
+        "input": 941,
+        "output": 1716,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0007490556,
+      "elapsedMs": 14636,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0007490556,
+        "input": 576,
+        "output": 3267,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.000521532432,
+      "elapsedMs": 10147,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "streaming_20k_timeout_or_drift",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000521532432,
+        "input": 872,
+        "output": 2251,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0003787002,
+      "elapsedMs": 7610,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0003787002,
+        "input": 586,
+        "output": 1578,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0004066992,
+      "elapsedMs": 8268,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004066992,
+        "input": 588,
+        "output": 1705,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0004022523,
+      "elapsedMs": 7204,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004022523,
+        "input": 907,
+        "output": 1605,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.0005545449,
+      "elapsedMs": 10983,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005545449,
+        "input": 525,
+        "output": 2394,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0004442508,
+      "elapsedMs": 8599,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004442508,
+        "input": 884,
+        "output": 1802,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.0004371687,
+      "elapsedMs": 8985,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "streaming_20k_timeout_or_drift",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004371687,
+        "input": 683,
+        "output": 1820,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.000487768932,
+      "elapsedMs": 10602,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "streaming_20k_timeout_or_drift",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000487768932,
+        "input": 941,
+        "output": 2080,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0004135068,
+      "elapsedMs": 8622,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004135068,
+        "input": 576,
+        "output": 1739,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0004825161,
+      "elapsedMs": 10043,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004825161,
+        "input": 953,
+        "output": 1959,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.0004531995,
+      "elapsedMs": 8803,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004531995,
+        "input": 519,
+        "output": 1934,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.000559962432,
+      "elapsedMs": 11329,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000559962432,
+        "input": 588,
+        "output": 2497,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0006439221,
+      "elapsedMs": 12450,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0006439221,
+        "input": 557,
+        "output": 2793,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000289579932,
+      "elapsedMs": 6300,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.000289579932,
+        "input": 491,
+        "output": 1290,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.0004948137,
+      "elapsedMs": 9937,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0004948137,
+        "input": 637,
+        "output": 2094,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.0005592114,
+      "elapsedMs": 11820,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "pin": "pareto-inference/fp8",
+        "provider": "Pareto Inference",
+        "usd": 0.0005592114,
+        "input": 1002,
+        "output": 2296,
+        "reasoningTokens": 0
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000572988,
+      "elapsedMs": 12229,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000572988,
+        "input": 914,
+        "output": 4455,
+        "reasoningTokens": 2594
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000265668,
+      "elapsedMs": 6887,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000265668,
+        "input": 474,
+        "output": 2048,
+        "reasoningTokens": 1045
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.000597054,
+      "elapsedMs": 14018,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000597054,
+        "input": 547,
+        "output": 4784,
+        "reasoningTokens": 3063
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000342066,
+      "elapsedMs": 7905,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000342066,
+        "input": 513,
+        "output": 2671,
+        "reasoningTokens": 1427
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.000671658,
+      "elapsedMs": 15090,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000671658,
+        "input": 629,
+        "output": 5377,
+        "reasoningTokens": 3300
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.00036498,
+      "elapsedMs": 7706,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00036498,
+        "input": 490,
+        "output": 2870,
+        "reasoningTokens": 1754
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000310848,
+      "elapsedMs": 7304,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000310848,
+        "input": 504,
+        "output": 2414,
+        "reasoningTokens": 1334
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.00025326,
+      "elapsedMs": 5317,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00025326,
+        "input": 450,
+        "output": 1953,
+        "reasoningTokens": 1024
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000376344,
+      "elapsedMs": 8879,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000376344,
+        "input": 672,
+        "output": 2901,
+        "reasoningTokens": 1521
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "chirp-radar-range-accel-target-tracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.001299366,
+      "elapsedMs": 27188,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001299366,
+        "input": 563,
+        "output": 10631,
+        "reasoningTokens": 8183
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.00145824,
+      "elapsedMs": 34879,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00145824,
+        "input": 500,
+        "output": 11977,
+        "reasoningTokens": 10484
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000422364,
+      "elapsedMs": 10483,
+      "gates": {
+        "g1": false,
+        "g2": false,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "runtime_throw",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000422364,
+        "input": 522,
+        "output": 3337,
+        "reasoningTokens": 1942
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "F",
+      "usd": 0.000420546,
+      "elapsedMs": 8834,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": false,
+        "g4": true
+      },
+      "primaryFault": "fusion_dynamics_mismatch",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000420546,
+        "input": 1073,
+        "output": 3129,
+        "reasoningTokens": 1509
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.001978866,
+      "elapsedMs": 62266,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001978866,
+        "input": 573,
+        "output": 16290,
+        "reasoningTokens": 12544
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000293196,
+      "elapsedMs": 6754,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000293196,
+        "input": 578,
+        "output": 2241,
+        "reasoningTokens": 1157
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.00029181,
+      "elapsedMs": 5505,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00029181,
+        "input": 925,
+        "output": 2108,
+        "reasoningTokens": 954
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "P",
+      "usd": 0.001301388,
+      "elapsedMs": 29090,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.001301388,
+        "input": 574,
+        "output": 10644,
+        "reasoningTokens": 8989
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "uav-altimeter-baro-lidar-tracker",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000252048,
+      "elapsedMs": 6421,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000252048,
+        "input": 524,
+        "output": 1917,
+        "reasoningTokens": 791
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.00045969,
+      "elapsedMs": 10221,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": false,
+        "g4": false
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00045969,
+        "input": 525,
+        "output": 3647,
+        "reasoningTokens": 2444
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.00081339,
+      "elapsedMs": 19814,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00081339,
+        "input": 555,
+        "output": 6584,
+        "reasoningTokens": 4986
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "datacenter-cpu-thermal-power-kalman",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000431022,
+      "elapsedMs": 10001,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000431022,
+        "input": 851,
+        "output": 3294,
+        "reasoningTokens": 2175
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "gnss-doppler-2d-maritime-vessel",
+      "arm": "kalman-numerical-stability-advice",
+      "mark": "F",
+      "usd": 0.002053884,
+      "elapsedMs": 48426,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": false
+      },
+      "primaryFault": "streaming_20k_timeout_or_drift",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.002053884,
+        "input": 722,
+        "output": 16863,
+        "reasoningTokens": 13721
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "satellite-attitude-gyro-startracker",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000321012,
+      "elapsedMs": 6112,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000321012,
+        "input": 906,
+        "output": 2358,
+        "reasoningTokens": 1229
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "precision-cnc-spindle-wear-kalman",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.00041616,
+      "elapsedMs": 8217,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.00041616,
+        "input": 980,
+        "output": 3125,
+        "reasoningTokens": 1827
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000485436,
+      "elapsedMs": 12868,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000485436,
+        "input": 898,
+        "output": 3731,
+        "reasoningTokens": 2348
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000346842,
+      "elapsedMs": 7521,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000346842,
+        "input": 841,
+        "output": 2596,
+        "reasoningTokens": 1330
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "surgical-catheter-em-fluoroscopy-fusion",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000828528,
+      "elapsedMs": 19074,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000828528,
+        "input": 924,
+        "output": 6581,
+        "reasoningTokens": 4931
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "autonomous-rov-depth-buoyancy-estimator",
+      "arm": "direct",
+      "mark": "P",
+      "usd": 0.000305712,
+      "elapsedMs": 7246,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000305712,
+        "input": 496,
+        "output": 2374,
+        "reasoningTokens": 1379
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "cloud-autoscaler-rps-trend-filter",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "mark": "P",
+      "usd": 0.000361872,
+      "elapsedMs": 6899,
+      "gates": {
+        "g1": true,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "pass",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000361872,
+        "input": 876,
+        "output": 2709,
+        "reasoningTokens": 1521
+      }
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "repeat": 1,
+      "task": "seismic-borehole-tilt-strain-estimator",
+      "arm": "direct",
+      "mark": "F",
+      "usd": 0.000241998,
+      "elapsedMs": 5882,
+      "gates": {
+        "g1": false,
+        "g2": true,
+        "g3": true,
+        "g4": true
+      },
+      "primaryFault": "non_psd_or_asymmetric_cov",
+      "call": {
+        "model": "mistralai/mistral-5-nano",
+        "pin": "mistral/contributor",
+        "provider": "Mistral",
+        "usd": 0.000241998,
+        "input": 439,
+        "output": 1863,
+        "reasoningTokens": 977
+      }
+    }
+  ]
+}

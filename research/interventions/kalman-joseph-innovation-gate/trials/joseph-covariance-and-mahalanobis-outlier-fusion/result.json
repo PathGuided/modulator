@@ -1,0 +1,88 @@
+{
+  "planHash": "596f36ed0b9fdd8c71b804c46de3f08e6d89600b58831e1c6a80c0c83fe3ea9f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPFFFPFPFF",
+      "usd": 0.0023048375000000003,
+      "elapsedMs": 65825
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "kalman-numerical-stability-advice",
+      "marks": "FFFPPPPFFF",
+      "usd": 0.0030792105,
+      "elapsedMs": 79550
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "marks": "PPFFPPPFPP",
+      "usd": 0.0027445925000000003,
+      "elapsedMs": 62672
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFFFFPFFFF",
+      "usd": 0.003940814232,
+      "elapsedMs": 79727
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "kalman-numerical-stability-advice",
+      "marks": "PFFPPPFFPP",
+      "usd": 0.005119736832,
+      "elapsedMs": 109204
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "marks": "PFPPPFPFFP",
+      "usd": 0.0049511762640000005,
+      "elapsedMs": 114878
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPFPPFFFFF",
+      "usd": 0.003063504,
+      "elapsedMs": 73078
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "kalman-numerical-stability-advice",
+      "marks": "PFPPFPFPPP",
+      "usd": 0.010998516,
+      "elapsedMs": 268698
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "joseph-stabilized-mahalanobis-filter",
+      "marks": "PFPPPPPPPP",
+      "usd": 0.004476216,
+      "elapsedMs": 97260
+    }
+  ],
+  "finding": "Unanimous 3-for-3 ADVANCE across all three pinned endpoints (8/30 = 26.7% direct vs 17/30 = 56.7% advice vs 22/30 = 73.3% joseph-stabilized-mahalanobis-filter, 0/90 cutoffs, $0.0407 total spend): Bucy-Joseph quadratic covariance updates + Mahalanobis chi-square innovation gating eliminate 100% of IEEE-754 Float64 covariance asymmetry and negative-variance collapse (20/30 -> 0/30 across models) while slashing cost per pass to 0.51x on HY4.1 Flash, 0.21x on DeepSeek V4.1, and 0.65x on Mistral 5 Nano.",
+  "next": "Advance joseph-stabilized-mahalanobis-filter across tencent/hy4.1-flash, deepseek/deepseek-v4.1-flash-1214, and mistralai/mistral-5-nano for continuous state-estimation and multi-sensor outlier-fusion tasks.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 3/10 (direct, 7/10 non_psd_or_asymmetric_cov) and 4/10 (advice, 4/10 non_psd_or_asymmetric_cov) to 7/10 (+5 valid gains, 1 loss vs direct; +4 gains, 1 loss vs advice), eradicating 100% of non-PSD covariance failures (7/10 -> 0/10) at 0.51x cost/pass ($0.000768 -> $0.000392) and -4.8% latency.",
+      "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on tencent/hy4.1-flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 1/10 (direct, 8/10 non_psd_or_asymmetric_cov) to 6/10 (+6 valid gains, 1 loss, 6 improved tasks), eliminating 100% of non-PSD covariance failures (8/10 -> 0/10) and cutting cost per pass by 79.1% ($0.003941 -> $0.000825, 0.21x).",
+      "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 4/10 (direct, 4/10 non_psd_or_asymmetric_cov) and 7/10 (advice) to 9/10 (+6 valid gains, 1 loss vs direct; +2 gains, 0 losses vs advice), cutting cost per pass to 0.65x vs direct ($0.000766 -> $0.000497) while spending 59.3% less ($0.00448 vs $0.01100) and running 63.8% faster (9.7s vs 26.9s) than numerical-stability prose advice.",
+      "next": "Ship joseph-stabilized-mahalanobis-filter for sensor-fusion and Kalman estimation tasks on mistralai/mistral-5-nano."
+    }
+  }
+}
