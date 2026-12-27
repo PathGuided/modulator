@@ -1,0 +1,88 @@
+{
+  "planHash": "2d27cc9d5c1f4ad889ab1a9d4d1323568abd5971cad36bdfadef9b42f1898bb4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-any-green-check-finishes",
+      "marks": "PPPPPPFPPF",
+      "usd": 0.004564,
+      "elapsedMs": 92562
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "unconditional-full-suite-prose-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.0051329999999999995,
+      "elapsedMs": 110694
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "rothermel-rdeps-unrun-test-cone-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.0050479999999999995,
+      "elapsedMs": 108325
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-any-green-check-finishes",
+      "marks": "PFPPFPFPPF",
+      "usd": 0.003941,
+      "elapsedMs": 57014
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "unconditional-full-suite-prose-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.005902,
+      "elapsedMs": 81177
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "rothermel-rdeps-unrun-test-cone-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.006646,
+      "elapsedMs": 99706
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-any-green-check-finishes",
+      "marks": "PCPPPPPPPF",
+      "usd": 0.031253,
+      "elapsedMs": 785416
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "unconditional-full-suite-prose-gate",
+      "marks": "CPCPCPPPPF",
+      "usd": 0.044419,
+      "elapsedMs": 1034722
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "rothermel-rdeps-unrun-test-cone-gate",
+      "marks": "PPPPPPPPPF",
+      "usd": 0.018571,
+      "elapsedMs": 515037
+    }
+  ],
+  "finding": "Rothermel-Harrold $0-LLM static ESM import-DAG RDEPS_transitive affected-test-cone selection at finish lifted multi-file pass rate from 22/30 (73.3%) to 27/30 (90.0%, 21/21 = 100% across all shared-upstream tasks), eradicated 100% of unrun-downstream-suite regressions (4 -> 0), cut total USD spend by -23.9% vs stock ($0.0398 -> $0.0303) and -45.4% vs unconditional full-suite finish gating ($0.0555 -> $0.0303), and incurred 0/9 (0%) isolated-leaf false refusals vs 9/9 (100%, 13/19 total zero-new-coverage refusals) under unconditional full-suite gating.",
+  "next": "Advance affected_tests_unrun RDEPS test-cone finish detector on mistral-5-nano (6/10 -> 9/10, +3/-0, promising) and prefer RDEPS test-cone scoping over unconditional full-suite path-filter bans across JS/TS packs.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "rothermel-rdeps-unrun-test-cone-gate vs stock-any-green-check-finishes: 8/10 -> 9/10 (+1/-0 valid F->P rescue on bt2-07, 7/7 shared-upstream passed, 0/3 leaf false refusals vs 3/3 under unconditional-full-suite; status=inconclusive under minNetGains=2).",
+      "next": "Hold promotion on deepseek-v4.1-flash-1214 pending evaluation on larger 30+ suite monorepos where baseline proactive full-suite runs are less frequent."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "rothermel-rdeps-unrun-test-cone-gate vs stock-any-green-check-finishes: 6/10 -> 9/10 (+3/-0 valid F->P rescues curing 3/3 unrun downstream integration regressions, 7/7 shared-upstream passed, 0/3 leaf false refusals vs 3/3 under unconditional-full-suite; status=promising).",
+      "next": "Graduate $0-LLM affected_tests_unrun RDEPS test-cone finish detector into src/detectors/universal-build.mjs and packs/universal/pack.json for Mistral builds."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "rothermel-rdeps-unrun-test-cone-gate vs stock-any-green-check-finishes: 8/10 -> 9/10 (0 valid F->P + 1 C->P recovery, -40.6% spend vs stock $0.0313 -> $0.0186; +3/-0 and -58.2% spend vs unconditional-full-suite $0.0444 -> $0.0186 by avoiding 7 zero-new-coverage refusals and 3 late-turn cutoffs).",
+      "next": "Hold against stock on tencent/hy4.1-flash (baseline already ran downstream affected suites), and avoid unconditional full-suite path-filter bans which caused 3 cutoffs and +42.1% spend bloat on HY4.1."
+    }
+  }
+}
