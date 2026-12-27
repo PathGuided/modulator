@@ -145,54 +145,97 @@ function extractNestedKeysFromObjectLiteral(objLiteralText) {
 }
 
 function findExportedMutableConstantsInFile(defFile, defSource) {
-  const lines = String(defSource ?? '').split('\n');
+  const src = String(defSource ?? '');
+  const lines = src.split('\n');
   const out = new Map(); // constName -> info
+  let braceDepth = 0;
+  let inBlockComment = false;
+  let lineOffset = 0;
+
   for (let i = 0; i < lines.length; i++) {
-    const m = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]*)$/.exec(
-      lines[i],
-    );
-    if (!m) continue;
-    const symName = m[1];
-    const isExported = /^\s*export\s+/.test(lines[i]);
-    const offset = lines.slice(0, i).join('\n').length + (i > 0 ? 1 : 0) + lines[i].indexOf('=');
-    const rhs = defSource.slice(offset + 1).trimStart();
-    if (rhs.startsWith('Object.freeze(') && !/:\s*[\[{]/.test(rhs.slice(0, 320))) {
-      continue;
-    }
-    if (rhs.startsWith('{')) {
-      const lit = extractBalancedBlock(rhs, 0, '{', '}');
-      const { allKeys, nestedKeys } = extractNestedKeysFromObjectLiteral(lit);
-      out.set(symName, {
-        origSym: symName,
-        isExported,
-        defFile,
-        defLine: i + 1,
-        defSnippet: lines[i].trim().slice(0, 95),
-        kind: 'object',
-        allKeys,
-        nestedKeys,
-      });
-    } else if (rhs.startsWith('[')) {
-      let elemNestedKeys = new Set();
-      if (rhs.startsWith('[')) {
-        const arrLit = extractBalancedBlock(rhs, 0, '[', ']');
-        const firstBrace = arrLit.indexOf('{');
-        if (firstBrace >= 0) {
-          const firstElem = extractBalancedBlock(arrLit, firstBrace, '{', '}');
-          elemNestedKeys = extractNestedKeysFromObjectLiteral(firstElem).nestedKeys;
+    const line = lines[i];
+    const startDepth = braceDepth;
+
+    if (startDepth === 0 && !inBlockComment) {
+      const m = /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]*)$/.exec(
+        line,
+      );
+      if (m) {
+        const symName = m[1];
+        const isExported = /^\s*export\s+/.test(line);
+        const offset = lineOffset + line.indexOf('=');
+        const rhs = src.slice(offset + 1).trimStart();
+        if (!(rhs.startsWith('Object.freeze(') && !/:\s*[\[{]/.test(rhs.slice(0, 320)))) {
+          if (rhs.startsWith('{')) {
+            const lit = extractBalancedBlock(rhs, 0, '{', '}');
+            const { allKeys, nestedKeys } = extractNestedKeysFromObjectLiteral(lit);
+            out.set(symName, {
+              origSym: symName,
+              isExported,
+              defFile,
+              defLine: i + 1,
+              defSnippet: line.trim().slice(0, 95),
+              kind: 'object',
+              allKeys,
+              nestedKeys,
+            });
+          } else if (rhs.startsWith('[')) {
+            let elemNestedKeys = new Set();
+            const arrLit = extractBalancedBlock(rhs, 0, '[', ']');
+            const firstBrace = arrLit.indexOf('{');
+            if (firstBrace >= 0) {
+              const firstElem = extractBalancedBlock(arrLit, firstBrace, '{', '}');
+              elemNestedKeys = extractNestedKeysFromObjectLiteral(firstElem).nestedKeys;
+            }
+            out.set(symName, {
+              origSym: symName,
+              isExported,
+              defFile,
+              defLine: i + 1,
+              defSnippet: line.trim().slice(0, 95),
+              kind: 'collection',
+              allKeys: new Set(),
+              nestedKeys: elemNestedKeys,
+            });
+          }
         }
       }
-      out.set(symName, {
-        origSym: symName,
-        isExported,
-        defFile,
-        defLine: i + 1,
-        defSnippet: lines[i].trim().slice(0, 95),
-        kind: 'collection',
-        allKeys: new Set(),
-        nestedKeys: elemNestedKeys,
-      });
     }
+
+    // Advance braceDepth across `line`, skipping strings and comments so local vars inside functions are never treated as module-level shared exports.
+    let quote = null;
+    let esc = false;
+    for (let j = 0; j < line.length; j++) {
+      const c = line[j];
+      const next = line[j + 1];
+      if (inBlockComment) {
+        if (c === '*' && next === '/') {
+          inBlockComment = false;
+          j += 1;
+        }
+        continue;
+      }
+      if (quote) {
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === quote) quote = null;
+        continue;
+      }
+      if (c === '/' && next === '/') break;
+      if (c === '/' && next === '*') {
+        inBlockComment = true;
+        j += 1;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        quote = c;
+        continue;
+      }
+      if (c === '{') braceDepth += 1;
+      else if (c === '}') braceDepth = Math.max(0, braceDepth - 1);
+    }
+
+    lineOffset += line.length + 1;
   }
   return out;
 }

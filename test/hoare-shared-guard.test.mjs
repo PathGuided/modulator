@@ -54,6 +54,29 @@ export function saveSession(id, val) {
 }
 `;
       assert.equal(buildHoareSharedMutableNote(dir, 'src/services/policy.mjs', mapUse), null);
+
+      // Fresh local object created inside a factory function is NOT a module-level shared export
+      writeFileSync(
+        join(dir, 'src/config/state.mjs'),
+        `export function openState(directory) {
+  const merged = { directory, sources: {} };
+  return { state: merged };
+}
+`,
+      );
+      const localFactoryUse = `import { openState } from '../config/state.mjs';
+export function recordCursor(dir, cursor) {
+  const ctx = openState(dir);
+  ctx.state.sources[cursor.key] = cursor;
+  return ctx;
+}
+`;
+      writeFileSync(join(dir, 'src/services/collector.mjs'), localFactoryUse);
+      assert.equal(
+        buildHoareSharedMutableNote(dir, 'src/services/collector.mjs', localFactoryUse),
+        null,
+        'must not flag fresh local objects created inside factory functions as module-level shared defaults',
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

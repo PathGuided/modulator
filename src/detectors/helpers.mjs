@@ -113,7 +113,7 @@ export const RE_MIX_NO_RESULT =
 export const RE_ELIXIR_NON_CHECK_CMD = new RegExp(RE_MIX_NO_RESULT.source + String.raw`|(?:^|\s)--no-compile(?=[=\s]|$)`);
 
 // Settings that change where Mix builds or whether it goes online, not what it checks.
-const RE_MIX_SETTING = /^(?:MIX_ENV|MIX_OFFLINE|HEX_OFFLINE|MIX_BUILD_PATH|MIX_BUILD_ROOT|MIX_DEPS_PATH)=[\w./:@+-]+$/;
+const RE_MIX_SETTING = /^(?:MIX_ENV|MIX_OFFLINE|HEX_OFFLINE|MIX_BUILD_PATH|MIX_BUILD_ROOT|MIX_DEPS_PATH|HEX_HOME|MIX_HOME|MIX_QUIET)=[\w./:@+-]+$/;
 
 // Accept one simple Mix check, or several joined by `&&`. The shell parser removes wrappers
 // that preserve the exit status and `2>&1`, and marks a pipe or `;` that can hide a failure.
