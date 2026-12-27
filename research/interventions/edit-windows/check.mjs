@@ -34,3 +34,15 @@ for (const [body, edits, error] of [
   [source.replace('notifyFirst', 'X'.repeat(2300)), selected, message],
 ]) assert.equal(hint(body, edits, error), null);
 console.log('Two revised calibration inputs, four mutations and eight rejection cases passed.');
+
+// Post-panel reversal. Compact choices can identify byte positions without
+// telling a caller that was asked to change "safe" which function that is.
+const { describeEditTarget } = await import('../../../src/edit-target.mjs');
+const shorter = ['fast', 'safe'].map((name, i) =>
+  'export function ' + name + '() {\n  commonStep();\n  sendResponse();\n  return ' + i + ';\n}\n').join('') +
+  '// filler\n'.repeat(300) + selected[0].oldText;
+const lexical = describeEditTarget(shorter, { edits: selected }, message).current;
+const compact = hint(shorter, selected, message);
+assert(lexical.includes('function safe()') && lexical.includes('function fast()'));
+assert(compact && !/safe|fast/.test(compact));
+console.log('Separate ownership check lost both enclosing function names.');
