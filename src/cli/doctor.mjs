@@ -270,7 +270,7 @@ export function cmdStatus(flags, io, { root, cwd, stateDir, recordsDir, env = pr
   }
   const row = (name, value, source) => `  ${name.padEnd(12)} ${value}${source ? `  [${source}]` : ''}`;
   const names = (list) => list.join(', ') || 'none';
-  const { mode, role, stacks, opinions, disabled_rules: off } = settings;
+  const { mode, role, notices, stacks, opinions, disabled_rules: off } = settings;
   const lines = [
     `Modulator ${VERSION}`,
     `Project: ${root}`,
@@ -278,6 +278,7 @@ export function cmdStatus(flags, io, { root, cwd, stateDir, recordsDir, env = pr
     `Settings, as ${adapter} would read them from this shell (--adapter <host> shows another):`,
     row('mode', mode.value, mode.source),
     row('role', role.value, role.source),
+    row('notices', notices.value, notices.source),
     row('stacks', names(stacks.value), stacks.source),
     row('opinions', names(opinions.value), opinions.source),
     ...(off.value.length ? off.value.map((id) => row('rule off', id, off.source[id])) : [row('rules off', 'none')]),

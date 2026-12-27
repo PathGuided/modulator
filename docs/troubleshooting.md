@@ -47,7 +47,7 @@ modulator status
 
 It shows:
 
-- The mode, the role, the stacks, the opinions, the disabled rules and the models, each with its source. The settings are those that Pi reads from this shell. Use `--adapter claude-code`, or another host, to see what that host reads. A host can also get settings from its own setup, and a build command in a session changes the role of that session only.
+- The mode, the role, the activity-notice preference, the stacks, the opinions, the disabled rules and the models, each with its source. The settings are those that Pi reads from this shell. Use `--adapter claude-code`, or another host, to see what that host reads. A host can also get settings from its own setup, and a build command in a session changes the role of that session only.
 - The coding agents on this machine, and the setup of Modulator in each.
 - The last recorded session in this project.
 

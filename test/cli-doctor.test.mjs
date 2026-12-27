@@ -350,9 +350,11 @@ test('status shows the last session of this project only', posix, (t) => {
   const { storeFor } = records(box);
   storeFor(box.project).write(record('1', { session: 'mine' }));
   storeFor(join(box.base, 'other')).write(record('2', { session: 'theirs' }));
+  box.env.MODULATOR_NOTICES = 'off';
   const status = JSON.parse(box.run('status', '--json').stdout);
   assert.equal(status.last_session.session_id, 'mine');
   assert.equal(status.settings.role.value, 'chat');
+  assert.deepEqual(status.settings.notices, { value: 'off', source: 'MODULATOR_NOTICES' });
 });
 
 test('follow ends on Ctrl+C', posix, async (t) => {
