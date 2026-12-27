@@ -5,8 +5,8 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { clipText, createIsolatedWorkspace } from '../pi/isolated-review.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
@@ -84,8 +84,28 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
 }
 
 /**
+ * The command that starts the `dsh` that runs now, as `{ bin, args }`, or null if this program is not
+ * recognisably `dsh`. Its package is a Node script, and `argv[1]` is the name that started it: the
+ * script or a link to it. That `dsh` need not be on the PATH.
+ */
+export function runningDsh({ argv = process.argv, execPath = process.execPath } = {}) {
+  try {
+    const entry = realpathSync(argv[1]);
+    let dir = dirname(entry);
+    while (!existsSync(join(dir, 'package.json')) && dir !== dirname(dir)) dir = dirname(dir);
+    const { name, bin } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    // An update can remove the folder of the Node.js that runs.
+    if (name !== '@deepseek-ai/dsh' || resolve(dir, bin.dsh) !== entry || !statSync(execPath).isFile()) return null;
+    return { bin: execPath, args: [entry] };
+  } catch {
+    return null; // No script, a deleted one, or no readable package.
+  }
+}
+
+/**
  * Give `input` to one headless `dsh` run. Resolves to `{ text, usage }` for a completed run and to
- * `{ error, usage }` for any other. `host` is `{ bin, env, overlays, providers, stateDir, dshHome }`.
+ * `{ error, usage }` for any other. `host` is `{ bin, args, env, overlays, providers, stateDir, dshHome }`,
+ * where the optional `args` go before those of the run.
  * With `writableDir`, the run may write there and in its workspace. Otherwise it may not write.
  */
 export function runDsh({ host, input, workspacePath, containerPath, selection, mode, signal, writableDir = null }) {
@@ -102,18 +122,19 @@ export function runDsh({ host, input, workspacePath, containerPath, selection, m
     ...(writableDir ? ['--permission-mode', 'workspace-write', '--add-dir', writableDir] : ['--permission-mode', 'read-only']),
     '--approval-policy', 'never', '--json', '-',
   ];
+  const program = host.args?.[0] ?? host.bin; // The name in error messages: `dsh`, not Node.js.
   return new Promise(done => {
     if (signal?.aborted) return done({ error: 'cancelled' });
     let child;
     try {
-      child = spawnPi(host.bin, args, {
+      child = spawnPi(host.bin, [...(host.args ?? []), ...args], {
         cwd: workspacePath,
         env: childEnvironment(host.env, { workspacePath, stateDir: host.stateDir, dshHome: host.dshHome, mode }),
         detached: process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     } catch (error) {
-      return done({ error: `${host.bin} did not start: ${error.message}` });
+      return done({ error: `${program} did not start: ${error.message}` });
     }
     const abort = () => stopPi(child);
     signal?.addEventListener('abort', abort, { once: true });
@@ -144,7 +165,7 @@ export function runDsh({ host, input, workspacePath, containerPath, selection, m
       }
     });
     child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-500); });
-    child.once('error', error => finish({ error: `${host.bin} did not start: ${error.message}` }));
+    child.once('error', error => finish({ error: `${program} did not start: ${error.message}` }));
     // A server that a probe left running would keep the output open.
     if (writableDir) child.once('exit', () => stopPi(child));
     child.once('close', (code, killedBy) => {
@@ -153,7 +174,7 @@ export function runDsh({ host, input, workspacePath, containerPath, selection, m
       if (code === 0 && final?.reason?.kind === 'completed') return finish({ text: String(final.text ?? ''), usage });
       const reason = final?.reason?.kind && final.reason.kind !== 'completed' ? `ended with "${final.reason.kind}"`
         : `exited with ${code ?? killedBy}`;
-      finish({ error: `${host.bin} ${reason}. ${hostError ?? stderr.trim()}`.trim(), usage });
+      finish({ error: `${program} ${reason}. ${hostError ?? stderr.trim()}`.trim(), usage });
     });
   });
 }
