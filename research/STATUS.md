@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **339** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **340** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 156 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 141 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 142 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 27 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **516** | 99 offline · 193 decision · 193 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$55.45** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **518** | 99 offline · 193 decision · 195 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$55.46** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (156)
 
@@ -191,7 +191,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (141)
+## Held / Mixed / Needs Follow-Up (142)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -222,6 +222,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [review-repair-effort](interventions/review-repair-effort/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | DeepSeek passed both active harness repairs at max and low without regressions. |
 | [roaring-hybrid-bitmap-containers](interventions/roaring-hybrid-bitmap-containers/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | The original Roaring screen recorded 17/30 passes for each chunked prompt versus 8/30 direct. |
 | [stamp-review-interface-brief](interventions/stamp-review-interface-brief/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | STAMP scored 28/30 versus 27/30 for stock and 30/30 for prose under a grader that could credit the SVG path alone. |
+| [transcript-opt-in](interventions/transcript-opt-in/README.md) | build | 2 (0/1/0) | DeepSeek V4.1: hold | 2026-12-27 | Hold for DeepSeek. Both arms scored FF. The explicit reference preserved the resumed prefix, but only the uninterrupted stock build applied the edit.… |
 | [weiser-review-unread-seam-tracer](interventions/weiser-review-unread-seam-tracer/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Pooled 14-file two-stage (Isolated Review -> Builder Repair) passes across 30 episodes/arm: 19/30 stock-no-trace-callers, 22/30 shipped-prose-trace-c… |
 | [weiser-runtime-stack-callchain-slice](interventions/weiser-runtime-stack-callchain-slice/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Evaluated a $0-LLM (<2ms) Weiser 3-Frame Runtime Call-Chain Thin Slicer (src/adapters/pi/pi-hooks.mjs:1577-1595) against stock raw TypeError stack tr… |
 | [witness-frozen-packet-supervaluation](interventions/witness-frozen-packet-supervaluation/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Across 30 paired 12-file frozen-W0 witness-repair episodes per arm (90 total, $0.06007 total spend), stock-unfiltered-witness-packet scored 27/30 (90… |
