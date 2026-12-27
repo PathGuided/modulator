@@ -56,6 +56,15 @@ export const DEFAULT_FAMILY_POLICIES = Object.freeze([
     summary: 'Inject a compact $0-LLM Tabu attempt ledger via user_steer on test-regression oscillation or >=3 failed edit-verify cycles.',
     evidence: 'M45v2 28-job live Pi build sweep (Mistral 4/5 vs 2/5, -66.1% $/pass, -32.1% spend, 0 TO; DeepSeek 3/5 vs 2/5, -33.5% $/pass; 5/6 vs 2/6 on triggered pairs)',
   },
+  {
+    id: 'hoare-shared-mutable-export-guard',
+    families: ['Mistral', 'DeepSeek'],
+    setting: 'hoare_shared_mutable_guard',
+    value: true,
+    envOverride: ['PI_MODULATOR_HOARE_SHARED_GUARD', 'MODULATOR_HOARE_SHARED_GUARD'],
+    summary: 'Inject a $0-LLM post-edit representation-exposure slice when an edit mutates an imported shared default object/array literal or shallow copy across calls.',
+    evidence: 'PR #637 Study 2 (DeepSeek 8/10 -> 10/10, -16.6% $/pass; Mistral 4/10 -> 10/10, +6/0, -49.0% $/pass; 20/20 = 100% combined with 0 shared-state leaks)',
+  },
 ]);
 
 /**

@@ -1,0 +1,34 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Cache revalidation",
+  "mechanism": "For a resumed whole-file read verified equal to a small HEAD blob and different from disk, qualify its text or replace it with the same label in a model-visible copy only.",
+  "trigger": "First request after resume. Look at up to eight ordinary whole reads, only simple root paths with exact tracked content, single text with optional harness footer and file at most 8192 bytes. Abstain on ambiguity.",
+  "hypothesis": "Removing an outdated template should avert first-write losses better than marking it stale. History removal may lose requested rollbacks or require more calls.",
+  "arms": {
+    "stock": "Unmodified history.",
+    "tag": "Label obsolete read at the tool result, retaining text.",
+    "withdraw": "Same label in place of obsolete read text."
+  },
+  "primary": [
+    "stock",
+    "withdraw"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "press",
+    "binder"
+  ],
+  "seed": 810943,
+  "repeats": 1,
+  "budgetUsd": 0.4,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. One fixed reading turn, no resumed turn or time limit. I on three consecutive batches wholly declined by the shell sandbox.",
+  "source": "Fresh printer deployment jobs. Active Pi resume-read host 288efc82 and corrected command schema. A scripted retained read of four files across a pause with local changes. Smoke includes only the requested feed mapping. Fixed passing reviewer. No output from the other trials reused. Path list left for comparison on qualifying routes.",
+  "outcome": "P for exact tree, reviewed finish and smoke after final mutation. F otherwise. I unusable, C length. Record matches, fresh read result visible turn (0 absent), field state before and after each mutation, cost, tokens and duration.",
+  "decision": "Hold both models at calibration. For each route separately require all PF, one hit on all jobs, stock FP with press restoring the old value. A candidate qualifies for a fresh panel only with PP, no press transition away from current and press fresh read visible before or on first mutation turn. Prefer tag on tie. No panel on a failing route.",
+  "limits": "One tracked configuration changes among several files. Enriched synthetic tasks, explicit requested rollback, no natural prevalence estimate. This is a bounded lookup at continuation, not continuous validation."
+}
