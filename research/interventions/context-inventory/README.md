@@ -43,14 +43,14 @@ Could smaller reductions protect literal text? Combined shell commands commonly 
 
 **Retire the partial rewrite too.** The [follow-up](trials/search/plan.json) uses exactly the same segments. Trimming numbered runs preserved 152/152 literal fragments under each base price scenario. Removing entire grep-led results missed eight. The [replay](trials/search/result.json) does not test whether losing numbered paths would hurt a later search or review.
 
-| Price schedule | Capacity | Whole result | Numbered runs | Rewrites | Numbered cost minus all reset overhead |
+| Price schedule | Capacity | Whole result | Numbered runs | Rewrites | Numbered cost excluding net rewrite surcharges and note overhead |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | DeepSeek | $0.5361 | $0.6254 | $0.7172 | 8 | $0.5678 |
 | Mistral | $1.2377 | $1.3228 | $1.4934 | 10 | $1.3722 |
 | Tencent | $0.5095 | $0.5877 | $0.6475 | 9 | $0.5458 |
 | Ember | $0.8705 | $1.0539 | $1.0952 | 8 | $0.9231 |
 
-The last column is a post hoc lower bound at the recorded decisions. Even waiving every reload premium and note overhead leaves the numbered approach above the capacity control. Shortening the prefix delayed or prevented much deeper normal compactions. Stock reset once in each initial build. With numbered trimming only Tencent still reached one of those resets. Deducting search rows from the context without modeling the next capacity decision would overstate the benefit.
+The last column removes the net surcharge for each rewrite and the overhead of each full reset. At a trim this restores the original input charge for that turn, including the removed rows. The adjusted cost remains above the capacity control. Shortening the prefix delayed or prevented much deeper normal compactions. Stock reset once in each initial build. With numbered trimming only Tencent still reached one of those resets. Deducting search rows from the context without modeling the next capacity decision would overstate the benefit.
 
 ## Replay offline
 
