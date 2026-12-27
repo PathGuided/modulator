@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **393** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 184 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **395** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 185 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 165 | Current hold or inconclusive verdict without a current advance |
-| Retired (negative results) | 29 | All current verdicts are `retire` |
+| Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **575** | 133 offline · 195 decision · 216 build · 0 holdout · 31 notes |
+| **Total logged trials** | **577** | 135 offline · 195 decision · 216 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.48** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (184)
+## Advancing / Showing Promise (185)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -185,6 +185,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [module-diagnosis](interventions/module-diagnosis/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | Confirmation raised exact Pi finish diagnoses from 8 to 14 of 18 with zero losses and all independent findings intact. |
 | [pnpm-owners](interventions/pnpm-owners/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
+| [repair-preview](interventions/repair-preview/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The first difference window passed seven of ten histories versus three for stock and four for the first differing line. |
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
 | [reporter-scope](interventions/reporter-scope/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 24 active scripted builds, typed reporter options scored 18 versus 8 for abstaining on flags and 9 for the TAP/spec exception. |
 | [restored-census](interventions/restored-census/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. |
@@ -391,7 +392,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [niche-routing](interventions/niche-routing/README.md) | offline | 2 (0/2/0) | router: hold | 2026-12-26 | The pilot table passed 118/120, losing two passes and gaining one versus fixed Flash. |
 | [profile-transfer](interventions/profile-transfer/README.md) | offline | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | Ember chose the same interfaces under both policies. |
 
-## Retired / Negative Results (29)
+## Retired / Negative Results (30)
 
 Ideas that did not beat control or caused regressions. Preserved here so future work does not repeat them.
 
@@ -414,6 +415,7 @@ Ideas that did not beat control or caused regressions. Preserved here so future 
 | [section-sharded-witness](interventions/section-sharded-witness/README.md) | build | 1 (0/0/1) | cross-family-hy41-ember: retire | 2026-12-25 | Rescued 2/7 monolithic misses (js-f04 and js-f06; 0/2 Rust) with 0/3 passing controls broken, avg 4.1m, $0.0486/run (~2x monolithic cost) and extra p… |
 | [clean-room-oracle-fuzz](interventions/clean-room-oracle-fuzz/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; Ember 1.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Blind oracle fuzzing passed 30/48 jobs versus 41/48 with code-visible probes and 29/48 with blind probes. |
 | [fenwick-order-statistic-lifting](interventions/fenwick-order-statistic-lifting/README.md) | decision | 1 (0/0/1) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-26 | Across 30 dynamic order-statistic and prefix-inversion evaluations (M = 65,536, Q = 20,000), 1-based Fenwick BIT + O(log M) bit-lifting scored 14/30… |
+| [binary-search](interventions/binary-search/README.md) | offline | 1 (0/0/1) | bsd-grep: retire | 2026-12-27 | The bounded reader scored 9/13 versus 5/13 stock and 11/13 using tracked Git. |
 | [context-inventory](interventions/context-inventory/README.md) | offline | 2 (0/0/2) | prices-deepseek: retire; prices-ember: retire; prices-mistral: retire; prices-tencent: retire | 2026-12-27 | Repricing identical recorded turns favors earlier resets. |
 | [covering-index](interventions/covering-index/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Both singleton digit-normalized lines and a forward excerpt delivered both sides of every change in 6/14 reports, versus 1/14 stock. |
 | [drift-attribution](interventions/drift-attribution/README.md) | offline | 1 (0/0/1) | deterministic: retire | 2026-12-27 | Diff identity detected visible input rewrites but an ignored input produced a stale lead. |
