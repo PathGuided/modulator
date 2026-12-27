@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **392** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 184 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **393** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 185 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 164 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 29 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **574** | 133 offline · 195 decision · 215 build · 0 holdout · 31 notes |
+| **Total logged trials** | **575** | 134 offline · 195 decision · 215 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (184)
+## Advancing / Showing Promise (185)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -185,6 +185,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [module-diagnosis](interventions/module-diagnosis/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | Confirmation raised exact Pi finish diagnoses from 8 to 14 of 18 with zero losses and all independent findings intact. |
 | [pnpm-owners](interventions/pnpm-owners/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The joined selector localized 14/20 exact manifest sets against 7 with no paths and 12 with a quoted-string scan minus declarations. |
 | [reminder-specificity](interventions/reminder-specificity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Matching the recommended response recovered all three mismatches without losing any of five useful drafts. |
+| [repair-preview](interventions/repair-preview/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The first difference window passed seven of ten histories versus three for stock and four for the first differing line. |
 | [report-identity](interventions/report-identity/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | A bound, byte-checked path recovered 8/8 earlier working diffs after shortening versus 0/8 with stock. |
 | [reporter-scope](interventions/reporter-scope/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | On 24 active scripted builds, typed reporter options scored 18 versus 8 for abstaining on flags and 9 for the TAP/spec exception. |
 | [restored-census](interventions/restored-census/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Skipping stored previews stopped seven wrong quotes and kept all seven correct quotes in 16 controlled readings. |
