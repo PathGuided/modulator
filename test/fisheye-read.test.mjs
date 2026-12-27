@@ -762,3 +762,9 @@ test('indexTopLevelDecls shows a SQL name written below CREATE', () => {
   const [decl] = indexTopLevelDecls('a.sql', ['CREATE OR REPLACE PROCEDURE', 'jobs.run(id int)', 'LANGUAGE sql AS $$', '  SELECT 1;', '$$;']);
   assert.equal(decl.sig, 'CREATE OR REPLACE PROCEDURE jobs.run(id int)');
 });
+
+test('indexTopLevelDecls reads a minified line in linear time', () => {
+  const started = performance.now();
+  assert.equal(indexTopLevelDecls('a.js', ['function a(){} '.repeat(10_000)]).length, 10_000);
+  assert.ok(performance.now() - started < 1000);
+});

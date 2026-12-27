@@ -66,6 +66,9 @@ CSHARP.token = new RegExp(`@[\\p{L}_][\\p{L}\\p{N}_]*|${C_TOKEN.source}`, 'gu');
 KOTLIN.token = new RegExp(`\`[^\`]*\`|${TOKEN.source}`, 'gu');
 C.token = C_TOKEN;
 
+// A signature needs only the start of a line. Reading a minified line once per function takes seconds.
+const startOfLine = (line) => line.slice(0, 400).trim();
+
 // Returns the lines with everything that is not code replaced by spaces (columns kept).
 function blankNonCode(lines, lang) {
   let close = null; // delimiter of the open string literal
@@ -585,7 +588,7 @@ function kotlinDecls(tokens, lines) {
 
   const emit = (name, at, from, to) => {
     const startLine = tokens[from].line;
-    const sig = lines.slice(startLine - 1, tokens[at].line).map((l) => l.trim()).join(' ')
+    const sig = lines.slice(startLine - 1, tokens[at].line).map(startOfLine).join(' ')
       .replace(/\s*\{$/, '').slice(0, 88);
     decls.push({ name: name.replaceAll('`', ''), startLine, endLine: tokens[to].line, sig });
   };
@@ -977,7 +980,7 @@ function jsDecls(tokens, lines, includeNested) {
 
   const emit = (name, at, from, to, minor) => {
     const startLine = tokens[from].line;
-    const sig = lines.slice(startLine - 1, tokens[at].line).map((l) => l.trim()).join(' ')
+    const sig = lines.slice(startLine - 1, tokens[at].line).map(startOfLine).join(' ')
       .replace(/\s*(?:=>\s*)?\{$/, '').slice(0, 88);
     decls.push({ name, startLine, endLine: tokens[to].end, sig, ...(minor && { minor: true }) });
   };
@@ -1132,7 +1135,7 @@ export function indexLangDecls(ext, lines, tokens = langTokens(ext, lines), { in
 
   const emit = (name, at, endLine) => {
     const startLine = head[0].line;
-    const sig = lines.slice(startLine - 1, at.line).map((l) => l.trim()).join(' ')
+    const sig = lines.slice(startLine - 1, at.line).map(startOfLine).join(' ')
       .replace(/\s*\{$/, '').slice(0, 88);
     decls.push({ name, startLine, endLine, sig });
   };
