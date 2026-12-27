@@ -1,0 +1,50 @@
+{
+  "id": "multifile-retry-sideeffect-amplification-guard",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Distributed Transactions & Program Slicing (Pat Helland 2012 'Idempotence Is Not a Medical Condition'; Hector Garcia-Molina & Kenneth Salem 1987 Sagas & Compensating Rollback)",
+  "source": "Pat Helland (2012), 'Idempotence Is Not a Medical Condition', Communications of the ACM 55(5):56-65; Hector Garcia-Molina & Kenneth Salem (1987), 'Sagas', ACM SIGMOD Record 16(3):249-259; PathGuided Modulator src/adapters/pi/pi-hooks.mjs (onToolResult post-edit/write lines 1596-1675)",
+  "mechanism": "Adds a $0-LLM (< 2ms) post-edit/write 1-2-hop retry-scope taint slicer inside onToolResult (src/adapters/pi/pi-hooks.mjs:1596-1675, <= 4 deliveries/session deduplicated by (editedPath, mode:collaboratorSymbol)): detects newly introduced or modified bounded retry scopes (for/while attempt loops with try/catch or withRetry/retry callbacks), chases 1-2-hop direct and barrel-re-exported collaborators invoked inside (Mode A: Kx retry side-effect amplification) or immediately before (Mode B: uncompensated pre-retry mutation on terminal failure) the retry loop, inspects collaborator definitions on disk for non-idempotent state mutations (+=, -=, ++, .push, .set, .add), unused idempotencyKey parameters, and sibling compensating exports (release*/rollback*/refund*/abort*/cancel*), and appends a 4-6-line [modulator: retry-sideeffect-amplification] slice.",
+  "hypothesis": "When builders add bounded retry resilience around flaky external gateways, local unit tests verifying retry count and return envelopes pass 100% green even when 1-2-hop barrel-imported collaborators inside the retry scope multiply ledger debits, inventory reservations, quotas, sequence numbers, or outbox emissions Kx across transient failures—or leak pre-allocated state when all retry attempts fail. None of Modulator's existing post-edit guards (#507, #541, #550, #586, #614) fires because export arity, return shape, sync/async signature, and thrown error classes are unchanged. Delivering an exact 1-2-hop collaborator mutation & compensator slice at post-edit time outperforms both stock edit acknowledgments and a matched-trigger prose idempotency reminder.",
+  "trigger": "Every successful non-test JS/TS edit or write tool_result in build mode (src/adapters/pi/pi-hooks.mjs:1596-1675) introducing or modifying a retry scope that invokes (or follows an uncompensated pre-retry call to) a 1-2-hop imported collaborator containing state-mutating operations without idempotency-key deduplication or invoked compensation.",
+  "tasks": [
+    "wire-payout-ach-rail-retry",
+    "warehouse-carrier-label-retry",
+    "llm-inference-token-quota-retry",
+    "customs-export-declaration-retry",
+    "pharmacy-eprescribe-ncpdp-retry",
+    "airline-gds-seat-ticketing-retry",
+    "cloud-gpu-spot-provision-retry",
+    "payroll-tax-eftps-remittance-retry",
+    "marketplace-escrow-capture-retry",
+    "telecom-number-port-npac-retry"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612297,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=32768. Live multi-turn repository build loop (list_files, read_file, grep_files, edit_file, write_file, run_tests, finish; maxTurns=7) over 13-file Node.js ESM repositories spanning 5 1-hop barrel-aliased collaborator workflows and 5 2-hop staging-helper collaborator workflows.",
+  "arms": {
+    "stock-edit-hook": "Current origin/main baseline: standard post-edit/write acknowledgment.",
+    "matched-trigger-retry-idempotency-prose": "$0-LLM matched-trigger active control: fires on the exact same post-edit retry-scope + mutating-collaborator trigger with a 2-sentence reminder to verify retry idempotency and terminal-failure rollback (no file/line collaborator slice).",
+    "helland-retry-collaborator-mutation-slice": "$0-LLM (< 2ms) 1-2-hop collaborator mutation & compensator slicer appending exact defining file:line state-mutation snippets, unused idempotency parameters, and sibling compensating exports."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "helland-retry-collaborator-mutation-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 13-file ESM repository pass mark P/F/I/C graded in a real Node.js subprocess requiring both immutable test/unit.test.mjs and hidden multi-collaborator conservation assertions (exact 1x mutation after 2 transient errors + 1 success, and 0 net leaked mutation after exhausted or permanent failures; audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 buggy multi-file mutantPatches failing 0%), alongside silent side-effect leak count, USD spend, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-edit-hook (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against matched-trigger-retry-idempotency-prose; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 13-file Node.js ESM repositories with 1-2-hop relative/barrel ESM collaborator imports; external npm SDK mutations or >3-hop dynamic dependency-injection containers cannot be statically inspected without runtime proxy instrumentation."
+}

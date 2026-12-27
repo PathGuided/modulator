@@ -1,0 +1,18 @@
+{
+  "planHash":"4f8ec547cc1dc238d5da60722575b6b97df1aeec387bdce5bb809ba884b0c5d4",
+  "date":"2026-12-27",
+  "scores":[
+    {"model":"offline/deterministic","arm":"original","marks":"PPFFFFFFFFFFPPPPPFFF","usd":0,"ids":["a","a","","","","","","","","a","a","a","","","","","","","",""]},
+    {"model":"offline/deterministic","arm":"nested","marks":"PPPPPFFFFFFFPPPPPPPF","usd":0,"ids":["a","a","a","a","a","","","","","a","a","a","","","","","","a","a",""]},
+    {"model":"offline/deterministic","arm":"latest","marks":"PPPPPFFFFPPFPPPPPPPF","usd":0,"ids":["a","a","a","a","a","","","","","","","","","","","","","a","a",""]},
+    {"model":"offline/deterministic","arm":"plain","marks":"PPPPPPPPPPPPPPPFPPPP","usd":0,"ids":["a","a","a","a","a","a","a","a","a","","","b","","","","a","","a","a","a"]},
+    {"model":"offline/deterministic","arm":"event","marks":"PPPPPPPPPPPPPPPPPFPF","usd":0,"ids":["a","a","a","a","a","a","a","a","a","","","b","","","","","","","a",""]},
+    {"model":"offline/deterministic","arm":"receipt","marks":"PPPPPPPPPPPPPPPPPFPF","usd":0,"ids":["a","a","a","a","a","a","a","a","a","","","b","","","","","","","a",""]}
+  ],
+  "raw":"11111111111111100110",
+  "status":"01111111111111111101",
+  "size":[4477,7481,4654,5294,4349,1077,1189,1033,5120,689,4002,1007,3539,3142,1028,3634,2645,7349,6560,7056],
+  "decision":"advance",
+  "finding":"Matching existing native events tied new fingerprints at 18/20 and avoided a false label on a redacted transcript. Plain mismatch reached 19/20 but also flagged an unchanged stored preview in a separate probe.",
+  "next":"Replicate event validation before a builder study. Keep labels on transformed previews out of scope and compare whether historical copies still need warnings after a fresh read."
+}

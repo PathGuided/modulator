@@ -1,0 +1,50 @@
+{
+  "id": "multifile-async-toctou-lost-update-slice",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Database Concurrency Control & Event-Loop Coroutine Slicing (Jim Gray et al. 1976 Granularity of Locks and Degrees of Consistency; Eswaran, Gray, Lorie & Traiger 1976 Predicate Locks & Serializability; Mark Weiser 1981 Program Slicing)",
+  "source": "Jim Gray, Franco Putzolu, Irving Traiger, Bradford Wade & Vera Watson (1976), 'Granularity of Locks and Degrees of Consistency in a Shared Data Base', Modelling in Data Base Management Systems (IFIP), pp. 365-394; K. P. Eswaran, J. N. Gray, R. A. Lorie & I. L. Traiger (1976), 'The Notions of Consistency and Predicate Locks in a Database System', CACM 19(11):624-633; Mark Weiser (1981), 'Program Slicing', ICSE / IEEE TSE SE-10(4):352-357; PathGuided Modulator src/adapters/pi/pi-hooks.mjs (lines 1650-1740)",
+  "mechanism": "A <2ms $0-LLM post-edit/write async-interleaving slicer in onToolResult (src/adapters/pi/pi-hooks.mjs, capped at <=4 deliveries/session and deduplicated by (editedPath, fnName, storeSym)) detects async functions executing an unlocked keyed read/check (get*/find*/has*/load*/SELECT) followed across >=1 await suspension boundary by a non-CAS state write (set*/save*/update*/put*/mark*/non-conditional UPDATE) when workspace repo/infra modules expose an unused atomic CAS/conditional-update or per-key mutex (withKeyLock/withLock) primitive, surfacing both the interleaved read -> await -> write lines and the untouched atomic/lock primitive signatures.",
+  "hypothesis": "In Node.js ESM backends, sequential unit tests execute R1 -> await -> W1 -> R2 serially and pass 100% green even when await yields the event loop to concurrent in-flight Promise.all requests (causing double-spend, double-redemption, capacity over-allocation, and lost updates). Because untouched atomic CAS helpers (src/repos/*-atomic.mjs, *-cas.mjs) and key mutexes (src/infra/key-mutex.mjs) sit outside the CRUD service file being extended, builders overlook them under stock-edit-hook and must search blind under generic async-atomicity prose, whereas surfacing the exact interleaved read -> await -> write lines alongside untouched workspace atomic/lock primitive signatures eliminates silent concurrent TOCTOU races without false positives on locked or CAS code.",
+  "trigger": "onToolResult post-edit/write hook in src/adapters/pi/pi-hooks.mjs (lines 1650-1740) when a non-test JS/TS edit produces an unlocked async Read/Check -> await -> Non-CAS Stale-Write sequence in a workspace exposing unused atomic CAS or per-key lock primitives.",
+  "tasks": [
+    "prepaid-wallet-payout-disbursement",
+    "single-use-promo-voucher-redemption",
+    "flash-sale-sku-inventory-reservation",
+    "tenant-api-token-bucket-budget",
+    "optimistic-contract-clause-editor",
+    "oauth-refresh-token-rotation-family",
+    "concert-seat-block-hold-allocator",
+    "giftcard-split-tender-checkout",
+    "ci-runner-concurrency-lease-pool",
+    "loyalty-points-tier-reward-claim"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 2026122732,
+  "budgetUsd": 0.25,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false, reasoning: { effort: 'low' }, temperature: 0.2, and strict response.provider verification on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'). Multi-turn tool-calling build loop (maxTurns=9, maxTokens=16384, native OpenAI tools list_files, read_file, grep_search, edit_file, write_file, run_tests, finish with deterministic DSML fallback). Post-edit/write hook capped at <=4 deliveries/session with identical (editedPath, fnName, storeSym) deduplication across active control and primary slice arms.",
+  "arms": {
+    "stock-edit-hook": "Production baseline: standard post-edit/write acknowledgment without async TOCTOU interleaving notes.",
+    "matched-trigger-async-atomicity-prose": "Matched-trigger active control: fires on the exact same $0-LLM unlocked read -> await -> stale-write trigger (<=4/session, identical deduplication key) with a 2-sentence generic reminder warning that await yields to concurrent requests and advising atomic CAS / conditional updates or per-key locking (no file/line slice or primitive signatures).",
+    "gray-toctou-atomic-primitive-slice": "<2ms $0-LLM post-edit/write async-interleaving slicer (<=4/session, deduplicated by (editedPath, fnName, storeSym)) emitting [modulator: async-toctou-lost-update] with exact interleaved Read/Check -> await -> Stale-Write lines and untouched workspace atomic CAS / withKeyLock primitive signatures."
+  },
+  "primary": [
+    "stock-edit-hook",
+    "gray-toctou-atomic-primitive-slice"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 45000
+  },
+  "outcome": "Binary end-to-end 14-file Node.js v24 ESM repository pass mark P/F/I/C graded in real node --no-warnings subprocesses requiring BOTH immutable sequential test/unit.test.mjs AND hidden concurrent Promise.all conservation/exclusivity/lost-update integration suites (using built-in node:sqlite DatabaseSync on 5 tasks) to pass (audited against 10/10 atomic CAS referencePatches passing 100% with 0 false positives, 10/10 open-DOF withKeyLock altValidPatches passing 100% with 0 false positives, test tampering failing 0%, and 30/30 multi-file mutantPatches failing 0%), alongside total session USD, silent TOCTOU race rate, and latency.",
+  "decision": "Per-model advance requires status === 'promising' under plan.criteria against stock-edit-hook (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=45s extra mean latency) AND non-inferior pass count against matched-trigger-async-atomicity-prose; retire whenever assessModels reports status === 'harmful'; hold otherwise.",
+  "limits": "Evaluates 10 self-contained 14-file Node.js v24 ESM service repositories where concurrent Promise.all traffic shares an in-process repository or node:sqlite handle; multi-node distributed transactions requiring external Redis Redlock or PostgreSQL SELECT ... FOR UPDATE across pooled connections require external transaction primitives."
+}
