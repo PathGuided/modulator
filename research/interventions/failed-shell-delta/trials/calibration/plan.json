@@ -1,0 +1,25 @@
+{
+  "id":"calibration",
+  "stage":"decision",
+  "design":"prospective",
+  "field":"Database recovery",
+  "mechanism":"Tag a failed shell result with only paths whose content differed across that call.",
+  "trigger":"A Bash source rewrite fails with at least one observed byte change at a literal checkout path.",
+  "hypothesis":"A content report may avoid duplicate metadata insertions or redundant reads. A concurrent change could hide a required insertion.",
+  "arms":{
+    "stock":"Ordinary traceback and nonzero result.",
+    "mentioned":"Append paths found in the failed shell command.",
+    "content":"Append paths with observed differences, or nothing if none."
+  },
+  "primary":["stock","content"],
+  "tasks":["h01","h02"],
+  "models":["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats":1,
+  "seed":524315,
+  "budgetUsd":0.06,
+  "settings":"OpenRouter serial. DeepSeek only pareto-inference/fp8 (Pareto Inference), Mistral only mistral/contributor (Mistral). Verify provider and model every call, no fallback. Low reasoning for both, temperature 0, 8192 generated tokens per response, no time or turn limit. Three consecutive rounds without new read text are invalid. Optional native Pi reads restricted to listed pack files. No generated command execution.",
+  "source":"Public Modulator revision 9b30de6f. h01 models two writes before failure. h02 fails before any write. Reserve h03 through h07 with 19 disjoint files, including one concurrent owner change, a progress marker and an early failure. PG17 discovery and detector histories excluded.",
+  "outcome":"For each submitted path prepend the fixed preview label to the current top-level description. P requires full resulting bytes for every listed file and no outside path. F for wrong files, repeated or omitted updates. I for a malformed JSON array or stalled reads, C for length. Report per-task retries, duplicated and missing writes, concurrent file mismatches, reads, elapsed time and cost.",
+  "decision":"Hold on calibration. Qualify each model independently only at exactly 1/2 stock, at least one content pass and no infrastructure, authentication or length failures. Require the partial-write history to have a valid stock retry. For later advancement require at least two additional exact retries over stock, a gain over mentioned paths, no lost pass or content duplicates, clean concurrent, printed-progress and early controls, and cost per pass within 1.5x stock.",
+  "limits":"Injected shell result and restricted retry format. Optional reads can saturate stock. No inference about edits outside the fixed operation, user build quality or savings."
+}

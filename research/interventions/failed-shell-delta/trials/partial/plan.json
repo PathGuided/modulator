@@ -1,0 +1,34 @@
+{
+  "id": "partial",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Database recovery",
+  "mechanism": "Keep a before-image digest of literal source operands for a shell rewrite. On a failed result, identify exactly which files differ across the call, without attempting a rollback.",
+  "trigger": "Shipped Bash argument extraction and shell rewrite signal, at most eight distinct recognized literal names up to 180 characters each, regular checkout files up to 512 KiB per observation. Suppress reports on success.",
+  "hypothesis": "After a failed edit, listing only observed differences avoids naming untouched files and works when a file already had unstaged changes or the new contents have the same size.",
+  "arms": {
+    "stock": "Shipped shell rewrite detector, no path list.",
+    "mentioned": "Report all literal candidates on failure.",
+    "dirty": "Report candidates with unstaged changes after the failure.",
+    "newly": "Report candidates newly in the unstaged set.",
+    "size": "Report candidates with altered byte length.",
+    "metadata": "Report candidates with altered size, inode or mtime.",
+    "content": "Report candidates with distinct SHA256 digests on the two observations."
+  },
+  "primary": ["stock","content"],
+  "tasks": ["d01","d02","d03","d04","d05","d06","d07","d08","d09","d10","d11","d12","d13","d14","d15"],
+  "cases": [
+    ["95a06297","two"], ["fc51afde","dirty"], ["aa381644","dirty-all"], ["e7552e7d","prefix"], ["e4f6103f","two"],
+    ["025ab1c7","early"], ["c8f1e3b9","noop"], ["b930153d","rewrite"], ["50478601","restore"], ["46d8f519","dirty-early"],
+    ["a0af19d4","success"], ["c63b5cf0","alias"], ["f48ef616","dirty-all"], ["8f2a8de5","rewrite"], ["ebe38223","same-size"]
+  ],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 815321,
+  "budgetUsd": 0,
+  "settings": "Node 24.9, isolated staged Git checkout of the first three modified src or test MJS files, or two if fewer. Apply trusted byte transitions for the given scenario. Share one observation pair across all arms. No command execution from the history, model calls, turn or time limits.",
+  "source": "Public Git revisions with injected edit sequences. Deliberate challenges, including a same-length child selected by blob size. Calibration cde82ee1 prefix and d6cbb86d early gave 1/2 stock and 2/2 content. Exclude the three retrospectively reviewed PG17 reconstructions from scoring.",
+  "outcome": "P for an exact set of fixture files differing across a failed call, or silence on success. F for any omitted, repeated or extra name. Compare raw buffers from the full fixture inventory independently of the candidate extractor. Halt on fixture error. Count spurious and missed names and message bytes by arm.",
+  "decision": "Advance only to a non-executable retry screen if content gains at least four stock passes net, has no spurious names or stock losses, and beats every simple control in exact sets. Retire for any spurious name, lost stock pass or no gain. Hold otherwise.",
+  "limits": "Enriched single-repository detector challenges with simulated edits. No evidence of frequency, behavioral lift, model-specific value, file isolation or causal attribution. The trigger cannot identify computed-only names. PG17 is motivation and source visibility evidence only."
+}

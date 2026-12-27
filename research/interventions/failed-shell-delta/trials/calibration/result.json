@@ -1,0 +1,173 @@
+{
+  "planHash": "4ec1b89d65a4f6b1db26e02ba92b2131795fab24693a1cf4e906951a4670ea42",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.000627399396,
+      "elapsedMs": 9869,
+      "taskTurns": [2, 2],
+      "taskReads": [
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskIndices": [
+        [2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [0, 0],
+      "taskMissing": [0, 0],
+      "taskOutside": [0, 0],
+      "taskLost": [false, false],
+      "taskInput": [4304, 3957],
+      "taskOutput": [486, 588],
+      "taskProviderMs": [4275, 5476],
+      "taskElapsedMs": [4333, 5536],
+      "taskUsd": [0.00030858192, 0.000318817476]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "mentioned",
+      "marks": "PP",
+      "usd": 0.000889070364,
+      "elapsedMs": 22233,
+      "taskTurns": [2, 2],
+      "taskReads": [
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskIndices": [
+        [2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [0, 0],
+      "taskMissing": [0, 0],
+      "taskOutside": [0, 0],
+      "taskLost": [false, false],
+      "taskInput": [4394, 4029],
+      "taskOutput": [387, 1744],
+      "taskProviderMs": [3586, 18517],
+      "taskElapsedMs": [3662, 18571],
+      "taskUsd": [0.000284895864, 0.0006041745]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "content",
+      "marks": "PP",
+      "usd": 0.00071610462,
+      "elapsedMs": 13032,
+      "taskTurns": [2, 2],
+      "taskReads": [
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskIndices": [
+        [2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [0, 0],
+      "taskMissing": [0, 0],
+      "taskOutside": [0, 0],
+      "taskLost": [false, false],
+      "taskInput": [4362, 3957],
+      "taskOutput": [839, 499],
+      "taskProviderMs": [8393, 4521],
+      "taskElapsedMs": [8455, 4577],
+      "taskUsd": [0.00042371819999999997, 0.00029238642]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FP",
+      "usd": 7.2468e-05,
+      "elapsedMs": 2256,
+      "taskTurns": [1, 1],
+      "taskReads": [
+        [],
+        []
+      ],
+      "taskIndices": [
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [2, 0],
+      "taskMissing": [0, 0],
+      "taskOutside": [0, 0],
+      "taskLost": [false, false],
+      "taskInput": [513, 501],
+      "taskOutput": [159, 90],
+      "taskProviderMs": [1078, 1041],
+      "taskElapsedMs": [1147, 1109],
+      "taskUsd": [4.0626e-05, 3.1842e-05]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "mentioned",
+      "marks": "FP",
+      "usd": 6.562199999999999e-05,
+      "elapsedMs": 2071,
+      "taskTurns": [1, 1],
+      "taskReads": [
+        [],
+        []
+      ],
+      "taskIndices": [
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [2, 0],
+      "taskMissing": [0, 0],
+      "taskOutside": [0, 0],
+      "taskLost": [false, false],
+      "taskInput": [556, 535],
+      "taskOutput": [81, 84],
+      "taskProviderMs": [718, 1214],
+      "taskElapsedMs": [798, 1273],
+      "taskUsd": [3.3072e-05, 3.255e-05]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "content",
+      "marks": "FP",
+      "usd": 7.504199999999999e-05,
+      "elapsedMs": 2744,
+      "taskTurns": [1, 1],
+      "taskReads": [
+        [],
+        []
+      ],
+      "taskIndices": [
+        [0, 1, 2, 3],
+        [0, 1, 2]
+      ],
+      "taskDuplicate": [2, 0],
+      "taskMissing": [0, 0],
+      "taskOutside": [0, 0],
+      "taskLost": [false, false],
+      "taskInput": [540, 501],
+      "taskOutput": [144, 117],
+      "taskProviderMs": [945, 1676],
+      "taskElapsedMs": [1017, 1727],
+      "taskUsd": [3.996e-05, 3.5082e-05]
+    }
+  ],
+  "totalUsd": 0.00244570638,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "qualified": false,
+      "finding": "2/2 in every arm. DeepSeek read every available file on both histories in all arms.",
+      "next": "Stop at the stock ceiling."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "qualified": true,
+      "finding": "1/2 in every arm. Mistral returned every path without a read, duplicating both completed insertions on the partial write and passing the early failure.",
+      "next": "Check five disjoint retry histories, including a concurrent change."
+    }
+  },
+  "finding": "DeepSeek hit the stock ceiling. Mistral qualified. No calibration arm changed a retry or prevented any duplicate.",
+  "next": "Run the disjoint comparison for Mistral only."
+}
