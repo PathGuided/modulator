@@ -1,13 +1,15 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CLAUDE_CODE_HOST, handleHook } from '../src/adapters/claude-code/hook.mjs';
 import { AGY_HOST } from '../src/adapters/agy/index.mjs';
 import { CODEX_HOST } from '../src/adapters/codex/index.mjs';
+import { createIsolatedWorkspace } from '../src/adapters/pi/isolated-review.mjs';
+import { captureBuildBaseline } from '../src/adapters/pi/session-commits.mjs';
 
 // One case: node --test --test-name-pattern='<name>' test/hook-activity.test.mjs
 const FILES = { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'app.py': 'x = 1\n', 'spec.md': '# Spec\n' };
@@ -23,6 +25,13 @@ function createSession(t, { host = CLAUDE_CODE_HOST, env = {} } = {}) {
   git('init', '-q', '-b', 'main');
   git('add', '-A');
   git('commit', '-qm', 'base');
+  // The rule holds a finish only where pytest is installed. The check reads the PATH of this process.
+  const bin = join(outer, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'pytest'), '#!/bin/sh\n', { mode: 0o755 });
+  const path = process.env.PATH;
+  process.env.PATH = bin + delimiter + path;
+  t.after(() => { process.env.PATH = path; });
   let calls = 0;
   const settings = {
     PATH: process.env.PATH, HOME: outer, MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: join(outer, 'state'),
@@ -36,7 +45,7 @@ function createSession(t, { host = CLAUDE_CODE_HOST, env = {} } = {}) {
     return hook('PostToolUse', { ...fields, tool_response: response });
   };
   return {
-    repo, hook, settings,
+    repo, outer, hook, settings,
     start: (source = 'startup') => hook('SessionStart', { source }),
     prompt: (prompt) => hook('UserPromptSubmit', { prompt }),
     stop: (stop_hook_active = false) => hook('Stop', { stop_hook_active }),
@@ -50,6 +59,21 @@ function createSession(t, { host = CLAUDE_CODE_HOST, env = {} } = {}) {
 const line = (output) => /^Modulator · .*$/m.exec(output.systemMessage ?? '')?.[0] ?? null;
 
 describe('the build command in the hooks', () => {
+  it('shows a reviewer only the edits of the build beside untouched links that the copy omits', { skip: process.platform === 'win32' }, (t) => {
+    const { repo, outer } = createSession(t);
+    const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+    symlinkSync('missing', join(repo, 'dangling'));
+    symlinkSync(outer, join(repo, 'outside [1]'));
+    writeFileSync(join(repo, 'spec.md'), '# Earlier edit\n');
+    const store = join(outer, 'baseline');
+    const baseline = { repo: store, ...captureBuildBaseline(repo, git('rev-parse', 'HEAD'), store) };
+    writeFileSync(join(repo, 'app.py'), 'x = 2\n');
+    const copy = createIsolatedWorkspace({ cwd: repo, scratchDir: join(outer, 'scratch'), baseline });
+    t.after(copy.cleanup);
+    assert.deepEqual(copy.omittedLinks.sort(), ['dangling', 'outside [1]']);
+    assert.equal(execFileSync('git', ['diff', '--name-only', 'HEAD'], { cwd: copy.workspacePath, encoding: 'utf8' }), 'app.py\n');
+  });
+
   it('holds a finish until the check passes, without any role setting', async (t) => {
     const session = createSession(t);
     await session.start();

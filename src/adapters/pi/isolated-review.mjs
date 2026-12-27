@@ -172,6 +172,16 @@ export function createIsolatedWorkspace({
         // Keep the final files and compare them with the dirty tree captured at build start.
         run(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', baseline.repo, baseline.commit], { env });
         run(workspace, ['reset', '--mixed', baseline.commit], { env });
+        if (omittedLinks.length) {
+          // The copy leaves these links out, so its base must not have them. They would look deleted.
+          run(workspace, ['rm', '--cached', '--quiet', '--ignore-unmatch', '--pathspec-from-file=-', '--pathspec-file-nul'], {
+            env: { ...env, GIT_LITERAL_PATHSPECS: '1' }, input: omittedLinks.join('\0'),
+          });
+          const tree = run(workspace, ['write-tree'], { env }).trim();
+          const commit = run(workspace, ['-c', 'user.name=Modulator', '-c', 'user.email=modulator@localhost',
+            'commit-tree', tree, '-m', 'Build command baseline'], { env }).trim();
+          run(workspace, ['reset', '--soft', commit], { env });
+        }
       }
       // The copy contains only the base, patch and non-ignored untracked files.
       // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
