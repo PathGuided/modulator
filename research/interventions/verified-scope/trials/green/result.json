@@ -1,0 +1,63 @@
+{
+  "planHash": "1929b2bdaf501288c21455e7198fc29818a6b6665779ea7bbd15e3a4b7c01865",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "PFFFPFPFFFPPFPPPFPPFPF",
+      "usd": 0,
+      "requested": "1000101000001000100100",
+      "redundant": 3,
+      "missedFailures": 7,
+      "bytes": 774
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "unquote",
+      "marks": "PPPFPFPFFFPPFPPPFPPPPP",
+      "usd": 0,
+      "requested": "1110101000001000100001",
+      "redundant": 2,
+      "missedFailures": 5,
+      "bytes": 1032
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "request",
+      "marks": "PPPPPPPPPPFFFFFFFFFFFP",
+      "usd": 0,
+      "requested": "1111111111111111111111",
+      "redundant": 11,
+      "missedFailures": 0,
+      "bytes": 2838
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "literal",
+      "marks": "PPPPPPPPPPPPPFFFFFFPPP",
+      "usd": 0,
+      "requested": "1111111111000111111001",
+      "redundant": 6,
+      "missedFailures": 0,
+      "bytes": 2193
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "selector",
+      "marks": "PPPPPPPPPPPPPPPPPFFPPP",
+      "usd": 0,
+      "requested": "1111111111000000011001",
+      "redundant": 2,
+      "missedFailures": 0,
+      "bytes": 1677
+    }
+  ],
+  "exercised": "0000000000111111111100",
+  "runnable": "1111111111111111111101",
+  "failed": "1111111111000000000000",
+  "stockBuilderCalls": 72,
+  "decision": "hold",
+  "finding": "In 22 scripted active builds, stock scored 11 and missed seven of ten failing reruns. The bounded selector scored 20 and missed none. It corrected eleven decisions but added two redundant requests for a productive name filter and a TAP reporter flag, exceeding the one-request limit.",
+  "next": "Keep the runtime unchanged. Test whether output-only reporter flags can be distinguished from true selection filters on new commands. Separately assess behavior and cost on natural builds before any rollout."
+}

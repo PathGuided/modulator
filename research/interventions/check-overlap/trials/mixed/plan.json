@@ -1,0 +1,27 @@
+{
+  "id": "mixed",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Event-time stream processing",
+  "mechanism": "Keep the active stock finish decision. For a successful overlapping edit followed by a passing Bash result, consider withholding that check's credit when an earlier TAP success streamed while the file still had the old bytes.",
+  "trigger": "Successful native edit and Bash verification in the same Pi parallel batch. A partial output observation is available before edit completion. No scenario IDs, private test instrumentation or final checks used in policy.",
+  "hypothesis": "An early TAP pass might recover stale checks with less unnecessary verification than rejecting every overlapping result.",
+  "arms": {
+    "stock": "Current Pi active finish refusal for an affected test.",
+    "overlap": "Also flag a green check already running when the edit completed.",
+    "output": "Also flag overlap only if nonempty output was seen while the edited file still matched its prior snapshot.",
+    "tap": "Also flag overlap only if an ok TAP line had streamed while the file was still on its old snapshot."
+  },
+  "primary": ["stock", "tap"],
+  "tasks": ["archive", "bundle", "message", "checkout", "reminder", "pickup", "promotion", "ticket", "inventory", "report", "invoice", "delivery"],
+  "models": ["offline/pi"],
+  "repeats": 2,
+  "seed": 3619,
+  "budgetUsd": 0,
+  "settings": "Pi 1.10.0, active extension, no review, default parallel execution, Mistral 5 Nano label low, scripted SDK model, trusted native edit and node --test. Edit first in block one, Bash first in block two. Run one stream per task and block at first scheduled assignment. Compare every warning on that stream. No session deadlines. Controlled fixtures have a 20-second safety guard on each synchronization wait plus two output throttle periods for delivery. Abort on any guard hit, auth failure, tool failure or unexpected probe.",
+  "source": "a83e8de9. readback-reminders reports Ember mixed checks and edits. Twelve histories from one service, nine controlled interleavings and three free races. Two separate calibration histories gave stock 1/2, TAP 2/2. Four service mutants rejected. Exclude sequential headless delivery.",
+  "outcome": "P if the candidate rerun flag exactly matches whether the green assertion saw an obsolete service limit. Separately count broken final checks, stale passes with both green, false flags on fresh tests and repeat-order disagreements. No automatic retry, original model behavior or incidence estimated.",
+  "criteria": {"minNetGains": 3, "minImprovedTasks": 3, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance only to a notification pilot if TAP meets criteria, outperforms blanket overlap and early output on correct actions, and misses no broken final checks. Retire on no gain over stock, otherwise hold. No automated rerun or finish block if any false flag.",
+  "limits": "The driver controls edit timing in nine scenarios to expose races. It observes SDK events and scores extra flags without changing actual credit or delivering a new message. Tool order is not an independent project."
+}

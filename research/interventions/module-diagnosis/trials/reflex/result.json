@@ -1,0 +1,654 @@
+{
+  "planHash": "639a0d3917910905503a41a3177afabdcbdcbd8a838eb33c8c1da6a2ea287bac",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/node",
+      "arm": "stock",
+      "marks": "FFFFPPFFFPPPFPFPPF",
+      "usd": 0,
+      "elapsedMs": 16.764872000000878,
+      "extra": 7,
+      "missed": 5,
+      "gains": 0,
+      "losses": 0,
+      "processes": 0,
+      "intact": true
+    },
+    {
+      "model": "offline/node",
+      "arm": "confirm",
+      "marks": "PPPPPPFFFPPPPPPPPF",
+      "usd": 0,
+      "elapsedMs": 722.2944610000002,
+      "extra": 0,
+      "missed": 5,
+      "gains": 6,
+      "losses": 0,
+      "processes": 11,
+      "intact": true
+    },
+    {
+      "model": "offline/node",
+      "arm": "mute",
+      "marks": "PPPPPPFFFFFFPPPPFF",
+      "usd": 0,
+      "elapsedMs": 36.397209000000146,
+      "extra": 0,
+      "missed": 9,
+      "gains": 6,
+      "losses": 4,
+      "processes": 0,
+      "intact": true
+    },
+    {
+      "model": "offline/node",
+      "arm": "all",
+      "marks": "PPPPPPPPPPPPPPPPPP",
+      "usd": 0,
+      "elapsedMs": 2288.8557510000005,
+      "extra": 0,
+      "missed": 0,
+      "gains": 10,
+      "losses": 0,
+      "processes": 36,
+      "intact": true
+    }
+  ],
+  "observed": [
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 5.371667000000002
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 2,
+      "elapsedMs": 147.366166
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 6.495833000000005
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 175.20875
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 1.5932090000000017
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 2,
+      "elapsedMs": 136.23100000000005
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 1.8400000000000318
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 76.80458299999998
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.2448330000000851
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 1.7111659999999347
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.6036249999999654
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.5314999999999372
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.7852920000000267
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 2.338416999999936
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.566041000000041
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.1485419999999067
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.979041000000052
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.6705840000000762
+    },
+    {
+      "syntax": [
+        "bin/export.mjs",
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.414957999999956
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.7814160000000356
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.4424589999999853
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.3054580000000442
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.0597500000000082
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 118.103208
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.5515000000000327
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 0.9502090000000862
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 142.34804200000008
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 0.6445000000001073
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.8702499999999418
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 129.9766669999999
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.2112500000000637
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 141.457625
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.453166999999894
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.275041999999985
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 121.42979200000013
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.5439160000000811
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.1597919999999249
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.7130409999999756
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 2.364665999999943
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 2.5992919999998776
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 55.52345799999989
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.2689580000001115
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 2,
+      "elapsedMs": 121.19754200000011
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 119.0540840000001
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 2.2065410000000156
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 123.71904199999994
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.0829160000000684
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.9282499999999345
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 51.591042000000016
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.4841670000000704
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.5359169999999267
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.5828339999998207
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 105.8946669999998
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.6216250000002219
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 110.84908399999995
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 114.45083400000021
+    },
+    {
+      "syntax": [],
+      "imports": [
+        "bin/export.mjs format lib/format.mjs"
+      ],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 66.89833399999998
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 2.523666999999932
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 64.85412499999984
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 120.0335
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 1,
+      "elapsedMs": 107.70566700000018
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 50.76204100000041
+    },
+    {
+      "syntax": [
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 1,
+      "elapsedMs": 60.38466700000026
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.1690419999999904
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 1.3580000000001746
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 1,
+      "elapsedMs": 66.84450000000015
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 121.22974999999997
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 92.69208299999991
+    },
+    {
+      "syntax": [
+        "bin/export.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 0,
+      "elapsedMs": 0.7500830000003589
+    },
+    {
+      "syntax": [
+        "bin/export.mjs",
+        "lib/format.mjs"
+      ],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 130.74966600000016
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [
+        "test/format.test.mjs"
+      ],
+      "calls": 0,
+      "elapsedMs": 0.5066249999999854
+    },
+    {
+      "syntax": [],
+      "imports": [],
+      "tests": [],
+      "calls": 2,
+      "elapsedMs": 127.71333300000015
+    }
+  ],
+  "prefer": "confirm",
+  "decision": "advance",
+  "finding": "Confirmation raised exact Pi finish diagnoses from 8 to 14 of 18 with zero losses and all independent findings intact. Checking both modules scored 18 but exceeded 100 ms mean.",
+  "next": "Compare a single parser batch and test actual builder responses before changing defaults."
+}
