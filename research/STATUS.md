@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **373** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 175 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **375** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 177 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 155 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 28 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **554** | 116 offline · 195 decision · 212 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$56.27** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **556** | 116 offline · 195 decision · 214 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$56.47** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (175)
+## Advancing / Showing Promise (177)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -37,6 +37,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [cone-locality](interventions/cone-locality/README.md) | build | 3 (2/1/0) | DeepSeek V4.1: advance + hold; deterministic: advance; Mistral 5 Nano: hold | 2026-12-27 | DeepSeek review with Mistral follow-up went from 5/8 to 8/8. |
 | [delayed-prefix](interventions/delayed-prefix/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | DeepSeek passed all services. |
 | [denning-crossfile-sink-taint-guard](interventions/denning-crossfile-sink-taint-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file multi-turn feature build episodes per arm (90 total, $0.05591 total spend), stock-edit-hook scored 7/30 (23.3%, shipping 23/… |
+| [dijkstra-acquire-release-exit-guard](interventions/dijkstra-acquire-release-exit-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 14-file Node.js ESM acquire-release lifecycle passes across 30 episodes/arm: 11/30 stock-edit-hook, 25/30 matched-trigger-finally-cleanup-pros… |
 | [dijkstra-tricolor-gc-write-barrier](interventions/dijkstra-tricolor-gc-write-barrier/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremen… |
 | [entailed-advisory-review-escalator](interventions/entailed-advisory-review-escalator/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file review-escalation + repair episodes per arm (90 episodes, $0.0091 total), the synthetic regex reassessment control passed 16… |
 | [eugster-pubsub-event-contract-guard](interventions/eugster-pubsub-event-contract-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file zero-import-edge pub/sub ESM repository builds per arm (90 total, $0.06278 total spend), stock-edit-hook scored 14/30 (46.7%… |
@@ -63,6 +64,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [resume-boundary](interventions/resume-boundary/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold | 2026-12-27 | The file list recovered two of four first-turn field losses across two schemas. |
 | [resume-read](interventions/resume-read/README.md) | build | 4 (1/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold; pi-1.10.0: advance | 2026-12-27 | The nested comparison blocked 11/13 destructive writes with 2/13 unnecessary refusals. |
 | [review-at-read](interventions/review-at-read/README.md) | build | 2 (1/1/0) | DeepSeek V4.1: advance + hold; Mistral 5 Nano: advance + hold | 2026-12-27 | Both routes approved all four requested resets with quotes and gained at least three loss detections versus stock. |
+| [second-look-const-and-barrel-cone](interventions/second-look-const-and-barrel-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Pooled 14-file tool-less second-look + builder repair passes across 30 episodes/arm: 16/30 stock-1hop-function-only-cone (55L), 17/30 wider-95line-1h… |
 | [second-look-interface-cone](interventions/second-look-interface-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Across 30 paired 11-file cross-model second-look + builder follow-up sessions per arm (90 total, $0.08403 spend), stock-diff-only-second-look scored… |
 | [second-look-zero-import-seam-cone](interventions/second-look-zero-import-seam-cone/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file Node.js v24 ESM second-look + conditional builder repair episodes per arm (90 total, $0.15032 spend), stock-import-only-seco… |
 | [shamir-modular-field-lagrange](interventions/shamir-modular-field-lagrange/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | Direct, advice and guided builds passed 24, 22 and 28 of 30 tasks respectively. |
