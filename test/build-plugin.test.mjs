@@ -83,6 +83,12 @@ describe('the built plugins', () => {
     assert.equal(existsSync(join(out, 'hermes', 'package.json')), false, 'Hermes would install npm packages');
   });
 
+  it('give the Hermes manifest the Modulator release version', () => {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    const manifest = readFileSync(join(out, 'hermes', 'plugin.yaml'), 'utf8');
+    assert.equal(/^version: (.+)$/m.exec(manifest)?.[1], version);
+  });
+
   it('give dsh a package whose plugin loads, with the text of every command', async () => {
     const { exports } = readJson('dsh', 'package.json');
     assert.equal(typeof (await import(pathToFileURL(join(out, 'dsh', exports['.'])))).apply, 'function');

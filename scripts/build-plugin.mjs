@@ -105,8 +105,12 @@ const TARGETS = {
   },
   hermes: {
     entry: 'src/adapters/hermes/bridge.mjs',
-    copy: Object.fromEntries(['plugin.yaml', '__init__.py', 'review.py', 'commands'].map((name) => [`src/adapters/hermes/${name}`, name])),
-    files: () => ({}), // Hermes reads `plugin.yaml`. A `package.json` here would make it install npm packages.
+    copy: Object.fromEntries(['__init__.py', 'review.py', 'commands'].map((name) => [`src/adapters/hermes/${name}`, name])),
+    // Hermes reads `plugin.yaml`. A `package.json` here would make it install npm packages.
+    files: () => ({
+      'plugin.yaml': readFileSync(join(ROOT, 'src/adapters/hermes/plugin.yaml'), 'utf8')
+        .replace(/^version: .+$/m, `version: ${pkg.version}`),
+    }),
     skill: { hostName: 'Hermes', command: (name) => `/modulator:${name}` },
     runs: 'The plugin starts a local Node.js program in the project of a session. It can refuse a tool call or hold a finish. At the end of a build, a read-only reviewer checks the change with your Hermes model, and your provider bills it.',
   },
