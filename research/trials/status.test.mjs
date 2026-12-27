@@ -148,6 +148,14 @@ test('replication scores retain historical pairs and count only new charges acro
   assert.equal(summary.unknownCharges, 1);
 });
 
+test('scored trials include unscored run costs and report missing charges separately', () => {
+  const trial = [...studies()].find(entry => entry.key === 'factorial-grids/validator-repair-cheaper-models');
+  const summary = summarizeStatus([trial]);
+  // The 60 marks cost $2.4604. Twelve excluded runs cost another $0.27.
+  assert.equal(summary.totalUsd, 2.7304);
+  assert.equal(summary.unknownCharges, 6);
+});
+
 test('registry --status renders cleanly from the live intervention catalog', () => {
   const entries = [...studies()];
   const summary = summarizeStatus(entries);
