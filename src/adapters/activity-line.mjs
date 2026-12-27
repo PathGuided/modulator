@@ -1,0 +1,88 @@
+// One short line for the user each time Modulator does something, such as
+// "Modulator · finish held: typecheck has not passed since the last edit".
+// The line is only for the user. A host that cannot keep it away from the model must not show it.
+// Pure Node >=22.19 ESM, zero external dependencies.
+
+const PREFIX = 'Modulator · ';
+const MAX_DETAIL_CHARS = 110;
+
+/** What a delivered action did, for the bundled rules that act often. The description of a rule covers the others. */
+const DONE = Object.freeze({
+  'edit-mismatch': 'showed the current lines after a failed edit',
+  'missing-path': 'listed nearby files after a wrong path',
+  'recover-truncated-write': 'reported an incomplete file',
+  'use-edit-tools': 'suggested the edit tools instead of a shell command',
+  'batch-calls': 'suggested running independent calls together',
+  'green-checkpoint': 'reported a check that passed before and now fails',
+  'diff-hygiene': 'reported leftovers in the changes',
+  'limit-root-search-time': 'set a time limit on a search of the whole disk',
+  'limit-test-time': 'set a time limit on a check',
+  'limit-command-time': 'set a time limit on a command',
+  'offload-large-output': 'stored a large output outside the chat',
+  'shell-output-compact': 'shortened a long output',
+  'block-root-traversal': 'blocked a search outside the project',
+  'fresh-self-review': 'started a review of the changes',
+});
+
+/** Why a finish is held. */
+const OPEN = Object.freeze({
+  'ts-typecheck-before-finish': 'typecheck has not passed since the last edit',
+  'python-mypy-before-finish': 'mypy has not passed since the last edit',
+  'python-pytest-before-finish': 'the tests have not passed since the last edit',
+  'go-check-before-finish': 'no Go check has passed since the last edit',
+  'rust-check-before-finish': 'no Cargo check has passed since the last edit',
+  'elixir-compile-and-test-before-finish': 'no Mix check has passed since the last edit',
+  'flutter-check-before-finish': 'no Flutter check has passed since the last edit',
+  'green-checkpoint': 'a check that passed before now fails',
+  'diff-hygiene': 'the changes still have leftovers',
+  'verify-after-edit': 'nothing has checked the last edit',
+  'inspect-diff': 'the changes were not read again',
+});
+
+/** Reduce text to a short part of one line. It can come from a team pack, so it must not control the terminal. */
+function clip(text) {
+  const line = String(text).replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().replace(/[.:]$/, '');
+  return line.length <= MAX_DETAIL_CHARS ? line : `${line.slice(0, MAX_DETAIL_CHARS - 1).trimEnd()}…`;
+}
+
+const lowerFirst = (text) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
+
+function describeAction({ rule_id: id, action_type: type, target }, describeRule) {
+  if (type === 'refuse' && target === 'finish') return { held: OPEN[id] ?? clip(lowerFirst(describeRule(id) || `rule ${id}`)) };
+  if (DONE[id]) return { text: DONE[id] };
+  const about = clip(lowerFirst(describeRule(id) || `rule ${id}`));
+  if (type === 'refuse') return { text: `blocked a call: ${about}` };
+  if (type === 'review') return { text: DONE['fresh-self-review'] };
+  return { text: `${type === 'change' ? 'changed a call or its output' : 'reminder'}: ${about}` };
+}
+
+/** Put the prefix in front of what happened. */
+export const activityLine = (text) => `${PREFIX}${text}`;
+
+/** Whether the user wants the lines. `MODULATOR_NOTICES=off` turns them off in every host. */
+export const showsActivity = (env = process.env) => !/^(?:off|0|false|no)$/i.test(env.MODULATOR_NOTICES?.trim() ?? '');
+
+/**
+ * The line for one event, or null when Modulator did nothing that the user should see.
+ * Several actions share one line. Text at the start of a session is background, so it gets no line.
+ *
+ * @param {object[]} actions The actions of an engine decision
+ * @param {{ rule_id: string, status: string }[]} outcomes What the adapter reported for them
+ * @param {{ eventType?: string, describeRule?: (id: string) => string | undefined }} [options]
+ *   `describeRule` returns the description of a rule, for the rules that have no phrase here.
+ */
+export function describeActivity(actions = [], outcomes = [], { eventType, describeRule = () => undefined } = {}) {
+  if (eventType === 'start') return null;
+  const delivered = new Set(outcomes.filter(({ status }) => status === 'delivered').map(({ rule_id: id }) => id));
+  const parts = actions.filter(({ rule_id: id }) => delivered.has(id)).map((action) => describeAction(action, describeRule));
+  const unique = (key) => [...new Set(parts.map((part) => part[key]).filter(Boolean))];
+  const held = unique('held');
+  const all = [...unique('text'), ...(held.length ? [`finish held: ${held.join('; ')}`] : [])];
+  return all.length ? activityLine(all.join('; ')) : null;
+}
+
+/** A lookup for `describeRule` from the `activeRules` of a pack resolution. */
+export function ruleDescriptions(activeRules = []) {
+  const byId = new Map(activeRules.map(({ rule }) => [rule.id, rule.description]));
+  return (id) => byId.get(id);
+}
