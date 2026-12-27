@@ -93,6 +93,17 @@ test('buildHubTopologySummary stops after its directory limit, shallowest first'
   assert.doesNotMatch(summary, /far\.mjs/);
 });
 
+test('buildHubTopologySummary reads Java and Kotlin source roots past the directory limit', (t) => {
+  const root = repo(t, {
+    'app/src/main/kotlin/org/demo/core/Store.kt': 'package org.demo.core\nclass Store\n',
+    ...Object.fromEntries(['A', 'B', 'C'].map((n) => [
+      `app/src/main/kotlin/org/demo/${n}.kt`, `package org.demo\nimport org.demo.core.Store\nclass ${n}\n`,
+    ])),
+  });
+  for (let i = 0; i < 400; i++) mkdirSync(join(root, `app/src/main/m${1000 + i}`), { recursive: true });
+  assert.match(buildHubTopologySummary(root), /core\/Store\.kt \(in=3\)/);
+});
+
 test('buildHubTopologySummary resolves Python absolute, relative and package imports', (t) => {
   const summary = buildHubTopologySummary(repo(t, {
     'app/__init__.py': 'def boot():\n    pass\n',
@@ -149,4 +160,169 @@ test('buildHubTopologySummary resolves C includes and skips ambiguous or system 
   }));
   assert.match(summary, /- src\/util\/log\.h \(in=5\)$/m);
   assert.doesNotMatch(summary, /config\.h|stdio\.h|only\.h/);
+});
+
+test('buildHubTopologySummary resolves Java and Kotlin imports by path suffix and package', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'core/src/main/java/a/b/Store.java': '/* x */\npackage a.b;\npublic class Store {\n  public void save() {}\n}\n',
+    'app/src/a/b/Util.kt': 'package a.b\nfun help() {}\n',
+    'one/a/b/Twin.java': 'package a.b;\n',
+    'two/a/b/Twin.java': 'package a.b;\n',
+    'other/a/b/Wrong.java': '/*\npackage a.b;\n*/\npackage local.other;\n',
+    'app/A.java': 'import a.b.Store;\nimport a.b.Twin;\nimport a.b.Wrong;\nclass A {}\n',
+    'app/B.java': 'import static a.b.Store.save;\nimport a.b.Twin;\nimport a.b.Util;\nimport a.b.Wrong;\n',
+    'app/C.kt': '@file:OptIn(X::class)\nimport a.b.Store as S\nimport a.b.Util\nimport a.b.help\n',
+    'app/D.kt': '/*\nimport a.b.Util\n*/\nimport a.b.*\n',
+  }));
+  assert.match(summary, /- core\/src\/main\/java\/a\/b\/Store\.java \(in=3\) \[save\]/);
+  assert.match(summary, /- app\/src\/a\/b\/Util\.kt \(in=2\) \[help\]/);
+  assert.doesNotMatch(summary, /Twin|Wrong/);
+});
+
+test('buildHubTopologySummary resolves Rust crate, super, child and workspace paths', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'Cargo.toml': '[workspace]\nmembers = ["kit"]\n',
+    'kit/Cargo.toml': '[package]\nname = "my-kit"\n',
+    'kit/src/lib.rs': 'pub mod store;\npub mod only_declared;\nmod b;\n',
+    'kit/src/only_declared.rs': '',
+    'kit/src/store/mod.rs': 'pub fn open() {}\npub struct Row;\n',
+    'kit/src/a.rs': 'use crate::{store::{self, Row}, missing};\n',
+    'kit/src/b.rs': 'use super::store::open;\nuse crate::only_declared::Y;\n#[cfg(test)]\nmod tests {\n    use super::*;\n}\n',
+    'app/Cargo.toml': '[package]\nname = "app"\n',
+    'app/src/main.rs': '// use my_kit::only_declared;\nuse my_kit::store::Row;\nmod one;\nmod two;\nuse one::X;\n',
+    'app/src/one.rs': '',
+    'app/src/two.rs': 'use crate::one::X;\n',
+  }));
+  assert.match(summary, /- kit\/src\/store\/mod\.rs \(in=3\) \[open, Row\]/);
+  assert.match(summary, /- app\/src\/one\.rs \(in=2\)/);
+  assert.doesNotMatch(summary, /only_declared|lib\.rs/);
+});
+
+test('buildHubTopologySummary resolves PHP use through PSR-4 or a unique suffix, and require', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'composer.json': JSON.stringify({
+      autoload: { 'psr-4': { 'App\\': ['code/', { toString: null }] } },
+      'autoload-dev': { 'psr-4': { 'App\\': ['tests/', 'code/'] } },
+    }),
+    'code/Models/User.php': '<?php\nclass User {\n  public function name() {}\n  private function hidden() {}\n}\n',
+    'lib/Acme/Log.php': '<?php\n',
+    'boot.php': '<?php\n',
+    'x/Acme/Twin.php': '<?php\n',
+    'y/Acme/Twin.php': '<?php\n',
+    'code/A.php': "<?php\nuse App\\Models\\User;\nuse Acme\\{Log, Twin};\nrequire __DIR__ . '/../boot.php';\n",
+    'code/B.php': "<?php\nuse App\\Models\\{User as U};\nuse Acme\\Log;\nuse Acme\\Twin;\nrequire_once '../boot.php';\n",
+    'code/C.php': "<?php\n/*\nuse Acme\\Log;\n*/\n$s = <<<EOT\nuse App\\Models\\User;\nEOT;\n",
+  }));
+  assert.match(summary, /- code\/Models\/User\.php \(in=2\) \[name\]/);
+  // C.php names both only in a comment and a heredoc.
+  assert.match(summary, /- lib\/Acme\/Log\.php \(in=2\)/);
+  assert.match(summary, /- boot\.php \(in=2\)/);
+  assert.doesNotMatch(summary, /Twin/);
+});
+
+test('buildHubTopologySummary skips crate root imports when Rust has both a library and a binary', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'Cargo.toml': '[package]\nname = "app"\n',
+    'src/lib.rs': 'pub fn library() {}',
+    'src/main.rs': 'mod a;\nmod b;\nstruct CliArgs;\nfn main() {}',
+    'src/a.rs': 'use crate::CliArgs;',
+    'src/b.rs': 'use crate::CliArgs;',
+  }));
+  assert.doesNotMatch(summary, /lib\.rs|main\.rs/);
+});
+
+test('buildHubTopologySummary resolves Lua requires but not installed libraries', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'kit/util.lua': 'local _M = {}\nfunction _M.pack() end\n',
+    'kit/db/init.lua': '',
+    'kit/cjson.lua': '',
+    'kit/off.lua': '',
+    'a.lua': 'local u = require "kit.util"\nlocal c = require "cjson"\nrequire("kit.db")\n-- require "kit.off"\n',
+    'b.lua': 'pcall(require, "kit.util")\nlocal c = require "cjson"\n--[[\nrequire "kit.off"\n]]\nrequire "kit.db"\n',
+    'c.lua': 'require "kit.off"\nrequire("kit.off." .. name)\n',
+  }));
+  assert.match(summary, /- kit\/util\.lua \(in=2\) \[pack\]/);
+  assert.match(summary, /- kit\/db\/init\.lua \(in=2\)/);
+  assert.doesNotMatch(summary, /cjson|off\.lua/);
+});
+
+test('buildHubTopologySummary resolves shell source paths, also after a variable', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'lib/log.sh': 'say() { echo; }\n',
+    'lib/env.bash': '',
+    'x/twin.sh': '',
+    'y/twin.sh': '',
+    'bin/a.sh': 'source "$ROOT/lib/log.sh"\n. ../lib/env.bash\n. "$ROOT/twin.sh"\n',
+    'bin/b.sh': '. "$(dirname "$0")/../lib/log.sh"\n[ -f x ] && . "${DIR}/env.bash"\n. "$ROOT/twin.sh"\n# old; . ./c.sh\n',
+    'bin/c.sh': 'source "$1"\n',
+    'bin/d.sh': '# old; . ./c.sh\n',
+  }));
+  assert.match(summary, /- lib\/log\.sh \(in=2\) \[say\]/);
+  assert.match(summary, /- lib\/env\.bash \(in=2\)/);
+  assert.doesNotMatch(summary, /twin\.sh|c\.sh/);
+});
+
+test('buildHubTopologySummary skips shell source commands in strings and heredoc bodies', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'lib/off.sh': '',
+    'lib/on.sh': '',
+    'bin/a.sh': 'echo "example; source lib/off.sh"\nsource ../lib/on.sh\n',
+    'bin/b.sh': "cat <<-'EOF'\n\tsource lib/off.sh\n\tEOF\nsource ../lib/on.sh\n",
+  }));
+  assert.match(summary, /lib\/on\.sh \(in=2\)/);
+  assert.doesNotMatch(summary, /off\.sh/);
+});
+
+test('buildHubTopologySummary resolves PowerShell dot-sourcing and Import-Module paths', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'src/Log.ps1': 'function Write-Line {}\n',
+    'src/Kit/Kit.psm1': '',
+    'src/Off.ps1': '',
+    'src/Twin.psm1': '',
+    'src/Twin/Twin.psm1': '',
+    'tests/a.ps1': '. $PSScriptRoot\\..\\src\\Log.ps1\nImport-Module "$PSScriptRoot/../src/Kit" -Force\nImport-Module "$PSScriptRoot/../src/Twin"\n',
+    'tests/b.ps1': '. "$PSScriptRoot/../src/Log.ps1"\nImport-Module -Name $PSScriptRoot\\..\\src\\Kit\\Kit.psm1\nImport-Module "$PSScriptRoot/../src/Twin"\n',
+    'tests/c.ps1': '<#\n. $PSScriptRoot/../src/Off.ps1\n#>\n. $path\nImport-Module Off\n',
+    'tests/d.ps1': '. $PSScriptRoot/../src/Off.ps1\n',
+  }));
+  assert.match(summary, /- src\/Log\.ps1 \(in=2\) \[Write-Line\]/);
+  assert.match(summary, /- src\/Kit\/Kit\.psm1 \(in=2\)/);
+  assert.doesNotMatch(summary, /Off|Twin\.psm1/);
+});
+
+test('buildHubTopologySummary resolves SCSS partials and skips ambiguous ones', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'scss/_tokens.scss': '@mixin tokens {}\n',
+    'scss/forms/_index.scss': '',
+    'scss/twin.scss': '',
+    'scss/_twin.scss': '',
+    'scss/a.scss': '@use "tokens" as *;\n@forward "forms";\n@use "twin";\n@use "sass:math";\n',
+    'scss/b.scss': '@import "tokens", "twin",\n  "forms";\n',
+    'scss/_gone.scss': '',
+    'scss/c.scss': '// @use "gone";\n/* @import "gone"; */\n@import "twin";\n',
+    'scss/d.scss': '@use "gone";\n',
+  }));
+  assert.match(summary, /- scss\/_tokens\.scss \(in=2\) \[tokens\]/);
+  assert.match(summary, /- scss\/forms\/_index\.scss \(in=2\)/);
+  assert.doesNotMatch(summary, /twin|gone/);
+});
+
+test('buildHubTopologySummary skips relative imports that leave the checkout', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'outside.sh': '',
+    '_outside.scss': '',
+    'bin/a.sh': 'source ../../outside.sh\n',
+    'bin/b.sh': '. ../../outside.sh\n',
+    'scss/a.scss': '@use "../../outside";\n',
+    'scss/b.scss': '@forward "../../outside";\n',
+  }));
+  assert.doesNotMatch(summary, /outside\.(?:sh|scss)/);
+});
+
+test('buildHubTopologySummary leaves out the added languages when they are a few helper files', (t) => {
+  const files = { 'src/store.mjs': '', 'tools/log.sh': '', 'tools/a.sh': '. ./log.sh\n', 'tools/b.sh': '. ./log.sh\n' };
+  for (let i = 0; i < 28; i++) files[`src/f${10 + i}.mjs`] = i < 2 ? "import './store.mjs';\n" : '';
+  const summary = buildHubTopologySummary(repo(t, files));
+  assert.match(summary, /- src\/store\.mjs \(in=2\)/);
+  assert.doesNotMatch(summary, /tools/);
 });
