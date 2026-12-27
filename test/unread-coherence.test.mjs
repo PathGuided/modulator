@@ -318,6 +318,26 @@ test('PHP property names can match methods and only __construct names the constr
   ]);
 });
 
+test('C# generic parameter attributes do not count toward type arity', () => {
+  const lines = [
+    'class Queue<[Marker(1, 2)] T> {',
+    '  int head;',
+    '  int Read() {',
+    '    return head;',
+    '  }',
+    ...OWNED_PAD,
+    '  void Reset() { head = 0; }',
+    '}',
+    'class Queue<K, V> {',
+    '  int head;',
+    '  void Unrelated() { head = 0; }',
+    '}',
+  ];
+  assert.deepEqual(ownedPeers('src/Queue.cs', lines, '    return head;', '    return head + 1;'), [
+    'void Reset() { head = 0; } — mutates: head',
+  ]);
+});
+
 test('C# finds fields before the final declarator and lists ordinary __construct methods', () => {
   const lines = [
     'class Queue {', '  int head, tail;',

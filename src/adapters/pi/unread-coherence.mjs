@@ -397,8 +397,11 @@ function typeBodies(kind, tokens, mate) {
         k = mate[k] ?? tokens.length;
       } else if (/^(?::|<|where|extends|implements)$/.test(t)) {
         if (kind === 'cs' && t === '<' && !named) {
-          for (let j = k + 1; j < tokens.length && !/^[>{;]$/.test(at(j)); j += 1) arity += at(j) === ',';
-          arity += 1;
+          arity = 1;
+          for (let j = k + 1; j < tokens.length && !/^[>{;]$/.test(at(j)); j += 1) {
+            if (at(j) === '[') j = mate[j] ?? tokens.length;
+            else if (at(j) === ',') arity += 1;
+          }
         }
         named = true;
       } else if (!named && NAME.test(t) && t !== 'final' && !TYPE_WORD.test(t)) name = t;
