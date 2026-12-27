@@ -582,14 +582,34 @@ function importBindings(rel, { raw, tokens }, imports, publicOnly = false) {
   return { bindings, lines };
 }
 
+// Read only namespace declarations and unaliased namespace imports from code tokens.
+function csharpDirectives(tokens) {
+  const directives = [];
+  tokens.forEach(({ t, line }, i) => {
+    if ((t !== 'using' && t !== 'namespace') || !RE_NAME.test(tokens[i + 1]?.t ?? '')) return;
+    const parts = [tokens[i + 1].t];
+    let end = i + 2;
+    while (tokens[end]?.t === '.' && RE_NAME.test(tokens[end + 1]?.t ?? '')) {
+      parts.push(tokens[end + 1].t);
+      end += 2;
+    }
+    const terminator = tokens[end]?.t;
+    if (terminator === ';' || (t === 'namespace' && terminator === '{')) {
+      directives.push({ kind: t, parts, from: line, to: tokens[end].line });
+    }
+  });
+  return directives;
+}
+
 // A C# `using` binds no names. A type is looked up in the files named after it, and bound when
 // those that declare it do so in one namespace that this file sees.
-function bindNamespaces(rel, src, { tokens }, named, own, parsed) {
+function bindNamespaces(rel, { tokens }, named, own, parsed) {
   const visible = new Set(['']);
-  for (const [, space] of src.matchAll(/^[ \t\uFEFF]*(?:global[^\S\n]+)?using[^\S\n]+([\w.]+)[^\S\n]*;/gm)) visible.add(space);
-  for (const [, space] of src.matchAll(/^[ \t\uFEFF]*namespace[^\S\n]+([\w.]+)/gm)) {
-    const parts = space.split('.').slice(0, 16);
-    parts.forEach((part, i) => visible.add(parts.slice(0, i + 1).join('.')));
+  const lines = new Set();
+  for (const { kind, parts, from, to } of csharpDirectives(tokens)) {
+    if (kind === 'using') visible.add(parts.join('.'));
+    else parts.slice(0, 16).forEach((part, i) => visible.add(parts.slice(0, i + 1).join('.')));
+    for (let line = from; line <= to; line += 1) lines.add(line);
   }
   const bindings = new Map();
   for (const name of new Set(tokens.map((token) => token.t))) {
@@ -598,8 +618,6 @@ function bindNamespaces(rel, src, { tokens }, named, own, parsed) {
     const declaring = files.filter((path) => path !== rel && parsed(path)?.types.has(name) && visible.has(parsed(path).space));
     if (new Set(declaring.map((path) => parsed(path).space)).size === 1) bindings.set(name, declaring.map((path) => ({ path, name })));
   }
-  const lines = new Set(tokens.filter(({ t, line }, i) => /^(?:using|namespace)$/.test(t) && tokens[i - 1]?.line !== line)
-    .map((token) => token.line));
   return { bindings, lines };
 }
 
@@ -683,7 +701,7 @@ function typedUses(rel, added, reader, imports, parsed, named, report) {
   const csharp = ext === '.cs';
   const ownTypes = new Set(file.types.filter((type) => !type.impl).map((type) => type.name));
   const own = new Set([...ownTypes, ...file.decls.map((decl) => decl.name)]);
-  const { bindings, lines } = csharp ? bindNamespaces(rel, src, file, named, own, parsed) : importBindings(rel, file, imports);
+  const { bindings, lines } = csharp ? bindNamespaces(rel, file, named, own, parsed) : importBindings(rel, file, imports);
   if (ext === '.java' || ext === '.kt') bindSamePackage(rel, src, file, imports, own, bindings);
   if (!bindings.size) return;
   const receiver = receiverTypes(ext, file);
@@ -775,11 +793,15 @@ export function findConeDependencies(cwd, diff, { changedPaths, fileMap, maxFile
   const typed = memo((path) => {
     const src = reader.read(path);
     if (src === null) return null;
-    const file = typedFile(extname(path).toLowerCase(), src);
+    const ext = extname(path).toLowerCase();
+    const file = typedFile(ext, src);
+    const namespace = ext === '.cs'
+      ? csharpDirectives(file.tokens).find(({ kind }) => kind === 'namespace')
+      : undefined;
     let reexports;
     return {
       types: new Set(file.types.map((type) => type.name)),
-      space: /^[ \t\uFEFF]*namespace[^\S\n]+([\w.]+)/m.exec(src)?.[1] ?? '',
+      space: namespace?.parts.join('.') ?? '',
       definitions: definitionsOf(file, accessed),
       reexports: () => (reexports ??= importBindings(path, file, imports, true).bindings),
     };

@@ -357,6 +357,27 @@ describe('second-look Java, Kotlin, Rust and C# dependency cone', () => {
     ].join('\n'));
   });
 
+  it('ignores commented-out C# namespace directives in both callers and dependencies', () => {
+    const cone = coneFor({
+      'Real/Parser.cs': ['namespace App.Real;', 'public class Parser {',
+        '  public static int Read() => 1;', '}', ''].join('\n'),
+      'Wrong/Parser.cs': ['namespace App.Wrong;', 'public class Parser {',
+        '  public static int Read() => 2;', '}', ''].join('\n'),
+      'Real/Writer.cs': ['/*', 'namespace App.Hidden;', '*/', 'namespace App.Real;',
+        'public class Writer {', '  public static void Write() { }', '}', ''].join('\n'),
+      'Api/Use.cs': ['using App.Real;', '/*', 'using App.Wrong;', '*/', 'namespace App.Api;',
+        'class Use {', '  void Run() {', '    Writer.Write(); Parser.Read();', '  }', '}', ''].join('\n'),
+    }, { 'Api/Use.cs': 8 });
+    assert.equal(cone, [
+      '// Untouched imported dependency: Real/Parser.cs',
+      '  L2: public class Parser {',
+      '  L3: public static int Read() => 1;',
+      '// Untouched imported dependency: Real/Writer.cs',
+      '  L5: public class Writer {',
+      '  L6: public static void Write() { }',
+    ].join('\n'));
+  });
+
   it('shows the C# types of visible namespaces, from files that bear their names', () => {
     const cs = (space, ...lines) => [`namespace ${space};`, ...lines, ''].join('\n');
     const cone = coneFor({
