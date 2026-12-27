@@ -20,6 +20,7 @@ import {
   computeStageBudget,
   createSeededRng,
   credentialsToHoldBack,
+  inheritedModulatorVariables,
   DEFAULT_PARITY_TOOLS,
   detectInfraError,
   evaluateFailClosedBlindGrade,
@@ -1383,6 +1384,16 @@ test('ab.mjs: holds back credentials unless they belong to the model provider or
   assert.deepEqual(kept('huggingface/model'), ['HF_TOKEN']);
   assert.deepEqual(kept('local/model', ['DATABASE_URL']), ['DATABASE_URL']);
   assert.ok(credentialsToHoldBack(env, 'local/model').every(name => !['PATH', 'HOME', 'KEYBOARD', 'MONKEY', 'AWS_REGION', 'PROXY_URL'].includes(name)));
+});
+
+// node --test --test-name-pattern='inherited Modulator settings' test/ab.test.mjs
+test('ab.mjs: inherited Modulator settings are named by prefix only', () => {
+  const env = {
+    PI_MODULATOR_WITNESS: 'x', MODULATOR_FAMILY_POLICY: 'off', DSH_MODULATOR_MODE: 'x', OPENCODE_MODULATOR_MODE: 'x',
+    TRIAL_MODULATOR_LEVEL: 'low', PATH: '/bin', GH_TOKEN: 'x',
+  };
+  assert.deepEqual(inheritedModulatorVariables(env),
+    ['DSH_MODULATOR_MODE', 'MODULATOR_FAMILY_POLICY', 'OPENCODE_MODULATOR_MODE', 'PI_MODULATOR_WITNESS']);
 });
 
 // node --test --test-name-pattern='standalone vanilla' test/ab.test.mjs
