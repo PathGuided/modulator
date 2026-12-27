@@ -1,0 +1,53 @@
+{
+  "id": "replay",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Lexical binding and relative module resolution",
+  "mechanism": "Use a frozen probe's declared execution location to resolve its relative import. Separately suppress possible member and shadowed callee matches.",
+  "trigger": "Failing Node probes in Pi initial and replay formatters with cwd. Compare checkout target lines. No witness search or generated commands.",
+  "hypothesis": "Destination-relative import resolution should avoid duplicate root services without hurting root probes. Narrow direct calls may improve precision at a cost in genuine calls.",
+  "arms": {
+    "stock": "Actual Pi initial and replay messages.",
+    "relative": "Resolve a relative probe import from the directory of its execution destination.",
+    "entry": "Use the destination but omit nested callees.",
+    "member": "Use the destination and exclude immediate member calls from callee matches.",
+    "direct": "Use the destination, strip comments and strings, and require a single standalone direct call with no same-name parameter."
+  },
+  "primary": [
+    "stock",
+    "relative"
+  ],
+  "tasks": [
+    "shop-alias",
+    "warehouse-star",
+    "tenant-policy",
+    "second-hop",
+    "same-export",
+    "package-member",
+    "package-both",
+    "package-local",
+    "root-policy",
+    "root-same-export",
+    "other-object",
+    "nested-method",
+    "callback-scope",
+    "same-parameter",
+    "comment",
+    "literal",
+    "double",
+    "object-key",
+    "interpolation",
+    "helper-baseline"
+  ],
+  "models": [
+    "offline/deterministic"
+  ],
+  "seed": 271324,
+  "repeats": 1,
+  "budgetUsd": 0,
+  "settings": "Node 24.9 at 70e8804a. Real replayWitnesses in disposable Git copies with trusted fixture code. Share each replay across five policies. No model, session or grader time limit. Keep the stock per-probe 90 second runaway guard. Stop on invalid probe, missing coverage or disagreement between initial and replay target lists.",
+  "source": "Fresh multi-file cases in cases.mjs. Separate direct and nested calibration projects. Include aliases, same-name exports, member expressions, comments, shadows and valid calls with repeated names. Exclude unsupported dynamic imports, untrusted commands and projects beyond the file scan bound.",
+  "outcome": "P only for exact sorted sets of exported function definition locations reached in the failing probe as recorded by V8. Count wrong and missed locations, total suggestion bytes, and paired decisions. Clipping and navigation are outside this screen.",
+  "decision": "Advance relative to independent navigation testing with at least four gains over stock and no loss or newly wrong location. Retire for no net gain. Otherwise hold. Pursue direct as a further restriction only if it beats member by two decisions and loses no genuine location from relative.",
+  "limits": "Small acyclic ESM examples, one exported function per line and one probe per run. Dynamic reachability need not equal static relevance. No workload incidence, production parser change, autonomous repair or cross-host claim."
+}

@@ -1,0 +1,32 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Late binding and human factors",
+  "mechanism": "Require a precise first line to enable a local Bash reference to the current transcript. Avoid changing ordinary commands and fall back to the path on shell conflicts.",
+  "trigger": "Active build with a saved transcript. In a compatible environment, bind only on # use current transcript followed by a newline. No repository signals needed.",
+  "hypothesis": "A builder can opt into the stable reference on its first editing attempt without losing the migration, changing the prior transcript or forgoing prefix reuse before the edit.",
+  "arms": {
+    "stock": "Current path in the system prompt.",
+    "explicit": "Stable quoted variable and first-line instruction from the shell study."
+  },
+  "primary": [
+    "stock",
+    "explicit"
+  ],
+  "tasks": [
+    "shipping",
+    "insurance"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214"
+  ],
+  "seed": 300184,
+  "repeats": 1,
+  "budgetUsd": 0.25,
+  "settings": "DeepSeek low, provider only pareto-inference/fp8, allow_fallbacks false. Require exact model and Pareto Inference every response. Temperature 0. Up to 16384 tokens per call. Serial. Two scripted reads, saving and continuing only on insurance before the live builder takes over. No session time or turn limit after handoff. Keep 120s guard for literal approved commands. Preserve all tool calls for grading. No model-written shell code executed. Fail closed on auth, transport, accounting, pin or host error.",
+  "source": "Active session and Bash, Pi 1.10.0, trusted literal transcript editor plus existing file tools. A scripted pass reviewer reads the diff. Grade data changes, active transcript, previous session and the next model request independently.",
+  "outcome": "P for finished reviewed migration with correct behavior, exactly one editor request before writes, successful node test.mjs after final edits, editor request applied to the active transcript, unchanged prior transcript when resumed, edit visible to next model request and preserved prefix up to the previous request after both reads. F otherwise, I for invalid output, C for length. Report core usability, retries, prefix, accepted migrations, turns, latency and complete charges separately. The prefix is a local request comparison, independent of cache availability.",
+  "decision": "Advance to broader compatibility testing only with stock PF, explicit PP, no invalids or cutoffs, all four migrations accepted with prior transcript intact, both stock editor commands usable on first attempt and no additional editor calls on explicit. Any first attempt regression holds. No speed or savings threshold on this compatibility screen.",
+  "limits": "Two tasks, editor specifically requested and trusted, one provider and service template. No evidence on spontaneous editor use or savings during normal work. Skip Mistral after uninterrupted misses, avoid unsafe unconditional binding. The transcript edit itself can invalidate later caching."
+}

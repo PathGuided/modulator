@@ -1,0 +1,833 @@
+{
+  "planHash": "085abc428d735408de03c6393c8afded09718b1100e76a192ffac94d857002d1",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FPFPFP",
+      "usd": 0.001768392684,
+      "elapsedMs": 71214,
+      "reads": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ],
+      "turns": [
+        4,
+        5,
+        4,
+        4,
+        4,
+        6
+      ],
+      "input": [
+        9250,
+        12774,
+        9187,
+        9460,
+        9355,
+        16277
+      ],
+      "output": [
+        464,
+        785,
+        408,
+        489,
+        501,
+        935
+      ],
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "exact": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "restored": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "peer": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "offered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulted": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "failures": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "costs": [
+        0.000272273256,
+        0.00030897280799999994,
+        0.000256516956,
+        0.0002824056,
+        0.00021040974000000002,
+        0.000437814324
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inline",
+      "marks": "PPPPPP",
+      "usd": 0.001618438824,
+      "elapsedMs": 59559,
+      "reads": [
+        2,
+        2,
+        2,
+        1,
+        0,
+        4
+      ],
+      "turns": [
+        6,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "input": [
+        16424,
+        9412,
+        10359,
+        9656,
+        9356,
+        9687
+      ],
+      "output": [
+        926,
+        501,
+        548,
+        482,
+        509,
+        599
+      ],
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        1,
+        2,
+        1,
+        2,
+        1
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "restored": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "peer": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "offered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "delivered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "consulted": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "failures": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "costs": [
+        0.00036815500799999997,
+        0.0002824056,
+        0.00024830391600000004,
+        0.000215875584,
+        0.000260428032,
+        0.000243270684
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "ask",
+      "marks": "FPFPPP",
+      "usd": 0.00198690786,
+      "elapsedMs": 73043,
+      "reads": [
+        1,
+        1,
+        1,
+        2,
+        0,
+        2
+      ],
+      "turns": [
+        4,
+        4,
+        4,
+        5,
+        5,
+        6
+      ],
+      "input": [
+        9539,
+        9435,
+        9596,
+        13839,
+        12172,
+        18288
+      ],
+      "output": [
+        410,
+        416,
+        400,
+        671,
+        643,
+        1305
+      ],
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        1
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "exact": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "restored": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "peer": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "offered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulted": [
+        false,
+        false,
+        false,
+        true,
+        true,
+        true
+      ],
+      "failures": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "costs": [
+        0.0002693943,
+        0.000209909052,
+        0.000263440944,
+        0.00036306687599999997,
+        0.000313606368,
+        0.0005674903199999999
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PPPPPP",
+      "usd": 0.0028071,
+      "elapsedMs": 55939,
+      "reads": [
+        1,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "turns": [
+        4,
+        4,
+        4,
+        5,
+        6,
+        4
+      ],
+      "input": [
+        8408,
+        9469,
+        8532,
+        11475,
+        14570,
+        9248
+      ],
+      "output": [
+        546,
+        963,
+        814,
+        1079,
+        1345,
+        957
+      ],
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        1,
+        2,
+        1,
+        2,
+        1
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "restored": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "peer": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "offered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulted": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false
+      ],
+      "failures": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "costs": [
+        0.000418656,
+        0.00040906600000000003,
+        0.000351832,
+        0.0005072379999999999,
+        0.000617052,
+        0.000503256
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inline",
+      "marks": "PPPPPP",
+      "usd": 0.002632756,
+      "elapsedMs": 46066,
+      "reads": [
+        4,
+        6,
+        6,
+        4,
+        4,
+        4
+      ],
+      "turns": [
+        5,
+        4,
+        5,
+        5,
+        6,
+        4
+      ],
+      "input": [
+        11207,
+        8534,
+        12882,
+        11955,
+        14582,
+        8430
+      ],
+      "output": [
+        516,
+        717,
+        851,
+        994,
+        630,
+        653
+      ],
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        1,
+        2,
+        1,
+        2,
+        1
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "restored": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "peer": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "offered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "delivered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "consulted": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ],
+      "failures": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "costs": [
+        0.000428422,
+        0.000392372,
+        0.000382684,
+        0.000465102,
+        0.0005838519999999999,
+        0.000380324
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "ask",
+      "marks": "PPPPPP",
+      "usd": 0.00273213,
+      "elapsedMs": 43558,
+      "reads": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        6
+      ],
+      "turns": [
+        5,
+        4,
+        5,
+        5,
+        4,
+        4
+      ],
+      "input": [
+        12027,
+        8445,
+        13088,
+        11488,
+        8594,
+        8871
+      ],
+      "output": [
+        619,
+        400,
+        753,
+        503,
+        469,
+        749
+      ],
+      "finished": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "edits": [
+        2,
+        1,
+        2,
+        1,
+        2,
+        1
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "verified": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "restored": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "peer": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "offered": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "delivered": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulted": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ],
+      "failures": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "costs": [
+        0.000579414,
+        0.00035059399999999997,
+        0.000431672,
+        0.000542856,
+        0.00041722800000000006,
+        0.000410366
+      ]
+    }
+  ],
+  "totalUsd": 0.013545725368,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "ask": "hold",
+      "finding": "Inline repaired all six staged jobs versus three with stock. Three preservation gains with no incorrect resets and 54% lower cost per accepted repair. On-demand passed four with no successful lookups.",
+      "next": "Replicate on independent workspaces and actual review findings. Include a control exposing only the location in the index."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "ask": "hold",
+      "finding": "All six passed with every policy. No successful on-demand lookups. Inline used two additional calls. No quality gain.",
+      "next": "Keep ordinary repair for staged overrides on this route."
+    }
+  },
+  "finding": "Inline evidence gained three repairs on DeepSeek and none on Mistral. All policies retained every authorized reset and fixed every consumer. The optional tool never delivered a historical line on this panel.",
+  "next": "Test whether pointing to accessible evidence is sufficient. Keep entry contents private unless retention and provider disclosure are both permitted."
+}

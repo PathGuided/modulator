@@ -1,0 +1,25 @@
+{
+  "planHash": "3d41cef0db76c01abc3b364a2e307da1c1cac13cd105b5a9193119f97d9ec3c4",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FFFFFFFPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "early", "marks": "FFFFFFFPPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "late", "marks": "FFFFFFPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "reserve", "marks": "PPPPPPPPPP", "usd": 0 }
+  ],
+  "counts": {
+    "stock": { "turns": 45, "starts": 9, "lost": 7, "hiddenFindings": 3, "acceptedBroken": 3, "changedOrder": 0 },
+    "early": { "turns": 43, "starts": 8, "lost": 0, "hiddenFindings": 0, "acceptedBroken": 0, "changedOrder": 1 },
+    "late": { "turns": 45, "starts": 2, "lost": 0, "hiddenFindings": 0, "acceptedBroken": 3, "changedOrder": 0 },
+    "reserve": { "turns": 45, "starts": 8, "lost": 0, "hiddenFindings": 0, "acceptedBroken": 0, "changedOrder": 0 }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Deferring selection matched 10/10 scripted histories against 3/10 stock, with seven gains, no losses and the same non-review action order. Stock discarded seven reviews and accepted three services that failed the boundary probe.",
+      "next": "Review a runtime change that records pending verification before selection, including replay, cancellation, changed snapshots and custom review budgets."
+    }
+  },
+  "finding": "The default allowance was consumed on seven refused attempts. Six retried. Deferring selection delivered reviews on those six retries and avoided one abandoned review.",
+  "next": "Advance to integration review. No model or provider effect was measured."
+}
