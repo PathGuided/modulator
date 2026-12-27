@@ -3,7 +3,7 @@
 ## Mandatory Transfer Gate Alignment
 
 1. **Exact Modulator Integration Point:** `src/transforms/compact-output.mjs` (`compactOutput` / `COMPACT_OUTPUT_TRANSFORM`) and `src/detectors/universal-build.mjs` (`collectTestChecks` / `failedChecksAtFinish`).
-2. **100% Repo-Agnostic Observable Trigger:** Activates strictly when a test-runner shell command exits non-zero with verbose failing output exceeding `max_lines`, consuming **only** standard host signals already observed by Modulator: test stdout stack frames (`file:line:col`), `git diff -U0 HEAD` modified hunk intervals, and `collectTestChecks` session pass/fail history (`$0` LLM tokens, `0` directory-name heuristics).
+2. **Planned trigger.** A failing test command exceeds 32 lines while the workspace has modified hunks and earlier passing tests. The prototype formats every `run_tests` result, including short and successful reruns. Both experimental arms reduce a passing run to a one-line summary. The observed token savings therefore include any differences in rerun formatting.
 3. **Multi-File / Multi-Turn Realism:** Evaluated inside an autonomous multi-turn tool-calling loop (`read_file`, `grep_files`, `edit_file`, `run_tests`, `finish`, up to `5` turns with multi-action batching) over **13-file JavaScript ESM repository workspaces** (`130` files across `10` workspaces, `90` multi-turn episodes).
 4. **3-Mutant Grader Audit (`check.mjs`):** Every workspace's multi-file behavioral grader is verified offline to pass `100%` on a clean multi-file repair patch and fail (`0%`) on **3 distinct realistic partial/band-aid multi-file mutant patches** (`30/30` mutants caught: regression-only fix leaving the open feature requirement failing; target-only fix leaving the 10-test regression failing; and `HEAD`-revert band-aid breaking the newly added helper option verified by post-suite contract oracle).
 
@@ -11,7 +11,7 @@
 
 ## 1. Observed Failure & Evidence
 
-When an agent works mid-PR across a multi-file repository where `3` modified hunks in `git diff HEAD` exist simultaneously—one shared helper hunk having introduced a subtle regression that breaks `10` previously-passing tests across `4` downstream suites (`tests/01-*`, `tests/02-*`, `tests/04-*`, `tests/05-*`) while `1` separate target acceptance test in a middle suite (`tests/03-*`) remains open—shipped `src/transforms/compact-output.mjs` (lines 106–109) slices diagnostic lines inward from the outer ends (`lo++, hi--`). Even stripping `[PASS]/ok` and `[INFO]` lines (`failures-only-log-strip`) leaves the `32`-line window saturated by the first `4–5` duplicate regressed stack traces in `tests/01-*` and `tests/02-*`, hiding `tests/03-*` until a second test cycle and failing to pinpoint which frame in each `4`-hop stack overlaps the culprit `git diff` hunk.
+The ten workspaces start with three changed files and three or four hunks. A shared helper breaks ten previously passing tests across four suites. A separate acceptance test in `tests/03-*` already failed at HEAD. In all ten initial outputs, stock compaction and log stripping fill the 32-line budget without showing the middle suite. Hunk attribution shows both failures in 13 lines.
 
 - **Disjoint Multi-Turn Calibration Evidence:** Across 2 disjoint 12-file workspaces (`cal-bc1-currency-ledger-triage`, `cal-bc1-jwt-claims-triage`), `stock-compact-test-stdout` passed `3/6 (50.0%)` (`0` cutoffs).
 - **Prospective Trial Evidence ([`trials/multifile-ochiai-diff-hunk-test-triage/`](trials/multifile-ochiai-diff-hunk-test-triage/)):** Across `30` paired 13-file repository episodes per arm, `stock-compact-test-stdout` passed **`17/30 (56.7%)`** and `failures-only-log-strip` passed **`20/30 (66.7%)`**.
@@ -21,7 +21,7 @@ When an agent works mid-PR across a multi-file repository where `3` modified hun
 - **Sources:**
   - James A. Jones & Mary Jean Harrold (2005), *"Empirical evaluation of the Tarantula automatic fault-localization technique"*, *20th IEEE/ACM ASE*, 273–282 (and Abreu et al. 2007 Ochiai spectrum similarity coefficient).
   - Xiaoxia Ren, Fenil Shah, Frank Tip, Barbara G. Ryder, & Ophelia Chesley (2004), *"Chianti: A tool for change impact analysis of Java programs"*, *ACM OOPSLA*, 432–448.
-- **Analogy vs. Evidence:** Classical Ochiai fault localization ranks every statement in a program using full-matrix coverage instrumentation; in an agent runtime output transform, instrumenting arbitrary language runtimes is impractical, whereas intersecting **emitted stack frames** against **`git diff HEAD` modified hunks** and **`collectTestChecks` regression history** costs `$0` and `< 1ms`. Partitioning failing checks into `[NEW REGRESSIONS]` vs `[OPEN TARGET FAILURES]`, ranking modified diff hunks by $S_{\text{Ochiai}}(h) = \text{regHits}(h) / \sqrt{N_{\text{reg}} \cdot \text{failHits}(h)}$ (`1.00` on the shared root helper hunk vs `0.71` on an intermediate caller's benign refactor hunk vs `0.00` on the target feature stub), and collapsing the `10` duplicate regression traces onto `1` root hunk summary surfaces **both** faults on Turn 1 in `~16` lines (`<= 32`-line budget).
+- **Scoring.** The prototype uses stack frames as a proxy for execution coverage. It ranks each hunk by `regHits / sqrt(regressionCount × failHits)`, counting each failing test once per hunk. The shared helper scores 1.00 because all ten regressions traverse it and the open target does not. The formatter shows a representative stack for that cluster alongside the separate target failure.
 
 ## 3. Exact Intervention & Fixed Controls
 
@@ -63,14 +63,16 @@ All three arms run in the identical `<= 5`-turn multi-file tool loop (`<= 4` bat
 | **Regressions Cleared, Open Target Unsolved (buried middle suite)** | `2` (`1` DeepSeek, `1` Mistral) | `1` (`1` DeepSeek) | **`0`** |
 | **Contract Oracle Failure / Test Tampering / Cutoffs** | `0` / `0` / `0` | `0` / `0` / `0` | **`0` / `0` / `0`** |
 
-- **Why Naive Log-Stripping (`failures-only-log-strip`) Only Reaches `20/30` vs Ochiai's `26/30`:** Removing `[PASS]` and `[INFO]` noise lifts `DeepSeek` from `2/10 -> 4/10` and `Mistral` from `9/10 -> 10/10`, but `10` duplicate regression failures × `6` lines (`60` lines) still overflow the `32`-line window, hiding `tests/03-feature-*.test.mjs` on Turn 1 and forcing agents to inspect intermediate caller frames (`src/api/*`, `src/domain/*`) before locating the `Ochiai = 1.00` root diff hunk in `src/core/*`. Collapsing the `10` regressed tests onto their shared `git diff` hunk doubles `DeepSeek` again (`4/10 -> 8/10`), lifts `HY 4.1 Flash` (`6/10 -> 8/10`), and cuts `Mistral 5 Nano`'s input tokens by `-24.9%` (`10/10` in `4.20` mean turns).
+All 24 episodes with both problems still open recorded zero applied edits (11 stock, 9 stripped, 4 triage). The initial output demonstrates a visibility difference. The saved observations cannot establish which frames the models inspected or why they stopped.
 
 ### Limitations
 
 1. **Exception-Bearing Regression Stack Depth:** Each workspace's regression throws a runtime `TypeError`/`RangeError`/`SyntaxError` inside the modified core helper so V8 populates all `4` workspace call frames natively. For silent wrong-return assertions where stack traces contain only the test frame, static test-to-source import graph intersection with `git diff HEAD` hunks is needed to compute hunk reachability.
-2. **Turn Cap (`<= 5` turns):** Models given longer turn budgets can fix the regression in Turns 1–3, rerun tests to uncover `tests/03-*`, and fix the target feature in Turns 4–7 at higher cumulative token cost.
+2. **Scope of the comparison.** The tickets name the affected functions and the source includes explicit bug hints. The results measure guided repair within five turns. The prototype matches `src/` and `tests/` frames, approximates changed regions with a line diff that groups nearby edits, and takes prior passes from the fixture’s HEAD run. Transfer to other layouts or live session history remains untested.
 
 ### Offline Reproduction
+
+Use only trusted fixtures here. The VM timeout limits execution time. Run untrusted submissions in an externally isolated environment with no credentials.
 
 ```bash
 node research/interventions/failing-test-hunk-attribution/check.mjs

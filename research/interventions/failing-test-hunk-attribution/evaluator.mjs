@@ -95,13 +95,20 @@ export function runWorkspaceEntry(files, entryPath, extraScript = '') {
   const noop = () => {};
   const ctx = vm.createContext({
     assert,
-    vm,
     console: { log: noop, warn: noop, error: noop },
     structuredClone,
   });
   const compiled = {};
   for (const [p, raw] of Object.entries(files)) compiled[p] = transformEsmToCjs(raw, p);
-  ctx.__compiled = compiled;
+  // Keep module globals in the same context as the runner and preserve stack locations.
+  // Untrusted workspaces still require external isolation.
+  ctx.__compile = (target) => {
+    if (!Object.hasOwn(compiled, target)) throw new Error("Cannot find module '" + target + "'");
+    return vm.compileFunction(compiled[target], ['__require', '__exports', 'assert'], {
+      filename: target,
+      parsingContext: ctx,
+    });
+  };
 
   const runnerJs = `(() => {
     const __cache = Object.create(null);
@@ -118,11 +125,10 @@ export function runWorkspaceEntry(files, entryPath, extraScript = '') {
     }
     function __require(rel, fromFile) {
       const target = fromFile ? __resolve(rel, fromFile) : rel;
-      if (!(target in __compiled)) throw new Error("Cannot find module '" + rel + "' from " + fromFile);
       if (__cache[target]) return __cache[target];
       const __exports = {};
       __cache[target] = __exports;
-      const fn = vm.compileFunction(__compiled[target], ['__require', '__exports', 'assert'], { filename: target });
+      const fn = __compile(target);
       fn(__require, __exports, assert);
       return __exports;
     }

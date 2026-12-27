@@ -14,7 +14,18 @@ import {
   gradeTriageWorkspace,
   readTrialJson,
   runTestsForArm,
+  runWorkspaceEntry,
 } from './tasks.mjs';
+
+// Fixture modules must see the runner's globals, including its console stub.
+assert.equal(
+  runWorkspaceEntry(
+    { 'fixture.mjs': 'export const runtime = globalThis;' },
+    'fixture.mjs',
+    'return __entry.runtime === globalThis && typeof __entry.runtime.process === "undefined";',
+  ),
+  true,
+);
 
 const plan = readTrialJson('plan');
 checkPlan(plan);
