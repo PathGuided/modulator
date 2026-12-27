@@ -1,0 +1,89 @@
+{
+  "planHash": "95b504db8196db4afa9b0cf99b7c2ea9c081fe96982467e1654339f9aeb94376",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "whole",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "fixed",
+      "marks": "PPPPPPPFPPPPFPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "wide",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPFPPPPPFPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "next",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "span",
+      "marks": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "all": {
+    "whole": {"passed": 71, "full": 71, "added": 0, "read": 1222945, "bytes": 1222945},
+    "fixed": {"passed": 64, "full": 24, "added": 22500, "read": 515180, "bytes": 537680},
+    "wide": {"passed": 67, "full": 24, "added": 22500, "read": 556387, "bytes": 578887},
+    "next": {"passed": 71, "full": 24, "added": 22240, "read": 527156, "bytes": 549396},
+    "span": {"passed": 71, "full": 24, "added": 22210, "read": 519844, "bytes": 542054}
+  },
+  "groups": {
+    "pack": {
+      "whole": {"passed": 23, "full": 23, "added": 0, "read": 394565, "bytes": 394565},
+      "fixed": {"passed": 20, "full": 0, "added": 13386, "read": 21152, "bytes": 34538},
+      "wide": {"passed": 23, "full": 0, "added": 13386, "read": 39580, "bytes": 52966},
+      "next": {"passed": 23, "full": 0, "added": 13386, "read": 17794, "bytes": 31180},
+      "span": {"passed": 23, "full": 0, "added": 13386, "read": 17840, "bytes": 31226}
+    },
+    "profile": {
+      "whole": {"passed": 18, "full": 18, "added": 0, "read": 389628, "bytes": 389628},
+      "fixed": {"passed": 18, "full": 18, "added": 0, "read": 389628, "bytes": 389628},
+      "wide": {"passed": 18, "full": 18, "added": 0, "read": 389628, "bytes": 389628},
+      "next": {"passed": 18, "full": 18, "added": 0, "read": 389628, "bytes": 389628},
+      "span": {"passed": 18, "full": 18, "added": 0, "read": 389628, "bytes": 389628}
+    },
+    "record": {
+      "whole": {"passed": 10, "full": 10, "added": 0, "read": 134580, "bytes": 134580},
+      "fixed": {"passed": 10, "full": 6, "added": 1990, "read": 85845, "bytes": 87835},
+      "wide": {"passed": 10, "full": 6, "added": 1990, "read": 89960, "bytes": 91950},
+      "next": {"passed": 10, "full": 6, "added": 1950, "read": 90363, "bytes": 92313},
+      "span": {"passed": 10, "full": 6, "added": 1920, "read": 82913, "bytes": 84833}
+    },
+    "rules": {
+      "whole": {"passed": 14, "full": 14, "added": 0, "read": 165410, "bytes": 165410},
+      "fixed": {"passed": 12, "full": 0, "added": 5432, "read": 13331, "bytes": 18763},
+      "wide": {"passed": 12, "full": 0, "added": 5432, "read": 27099, "bytes": 32531},
+      "next": {"passed": 14, "full": 0, "added": 5236, "read": 10607, "bytes": 15843},
+      "span": {"passed": 14, "full": 0, "added": 5236, "read": 10653, "bytes": 15889}
+    },
+    "settings": {
+      "whole": {"passed": 6, "full": 6, "added": 0, "read": 138762, "bytes": 138762},
+      "fixed": {"passed": 4, "full": 0, "added": 1692, "read": 5224, "bytes": 6916},
+      "wide": {"passed": 4, "full": 0, "added": 1692, "read": 10120, "bytes": 11812},
+      "next": {"passed": 6, "full": 0, "added": 1668, "read": 18764, "bytes": 20432},
+      "span": {"passed": 6, "full": 0, "added": 1668, "read": 18810, "bytes": 20478}
+    }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "retire",
+      "finding": "The next record start recovered 71/71 complete objects versus 64/71 with fixed 32-line windows. At 549,396 bytes including the index it saved 55.1% versus a whole read. Matching closing braces saved only another 1.3%.",
+      "next": "Retire closing-brace detection. Compare simpler next-start pointers with whole reads in a builder navigation study, including absent and misleading labels."
+    }
+  },
+  "finding": "The next record start recovered 71/71 complete objects versus 64/71 with fixed 32-line windows. At 549,396 bytes including the index it saved 55.1% versus a whole read. Matching closing braces saved only another 1.3%.",
+  "next": "Retire closing-brace detection. Compare simpler next-start pointers with whole reads in a builder navigation study, including absent and misleading labels."
+}
