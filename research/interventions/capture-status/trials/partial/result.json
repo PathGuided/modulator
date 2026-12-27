@@ -1,0 +1,31 @@
+{
+  "planHash": "11a02087fab1a98b2d45bb1d6c5b5fb562130376e1ff6ec06475be8a79226e52",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PPPPPFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "excerpt", "marks": "PFFFFPPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "marker", "marks": "PPFPPPPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "expanded", "marks": "PPPPPPPPPPP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "status", "marks": "PPPPPPPPPPP", "usd": 0 }
+  ],
+  "previews": {
+    "stock": { "bytes": [0,0,0,0,0,0,0,0,0,0,0], "changed": [] },
+    "excerpt": { "bytes": [0,0,0,0,0,0,0,0,0,0,0], "changed": [] },
+    "marker": { "bytes": [0,0,0,0,0,0,0,0,0,0,0], "changed": [] },
+    "expanded": { "bytes": [0,0,0,0,0,70,0,0,70,1,1], "changed": ["many-errors","one-line","wide-failure","dense-wide"] },
+    "status": { "bytes": [0,0,0,0,0,0,0,0,0,0,0], "changed": [] }
+  },
+  "diagnosticRecount": {
+    "many-errors": { "visible": 43, "displacedByExpanded": 2 },
+    "dense-wide": { "visible": 14, "displacedByExpanded": 1 }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "The host omission bit identified every partial capture and left the rest of each pointer unchanged with an equal-byte notice. Excerpt length and matching text both produced false warnings.",
+      "next": "Measure live decisions on complete and partial captures, including unnecessary requests to repeat a command."
+    }
+  },
+  "finding": "The 62-byte notice corrected 6/11 delivery decisions and lost none. All 55 stored files matched their expected captured text.",
+  "next": "Test the short notice on builder behavior before any runtime change."
+}
