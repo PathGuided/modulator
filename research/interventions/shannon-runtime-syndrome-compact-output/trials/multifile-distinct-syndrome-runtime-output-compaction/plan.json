@@ -1,0 +1,50 @@
+{
+  "id": "multifile-distinct-syndrome-runtime-output-compaction",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Information Theory & Automated Fault Clustering (Claude E. Shannon 1948 Maximum-Entropy Distinct-Event Coding; Andy Podgurski et al. 2003 Automated Failure-Syndrome Equivalence Partitioning)",
+  "source": "Claude E. Shannon (1948), 'A Mathematical Theory of Communication', Bell System Technical Journal 27(3):379-423; Andy Podgurski et al. (2003), 'Automated Support for Classifying Software Failure Reports', ICSE 2003, pp. 465-475; PathGuided Modulator src/transforms/compact-output.mjs (lines 306-335) and packs/universal/pack.json (shell-output-compact lines 197-227: max_lines=120, max_bytes=8192)",
+  "mechanism": "Replaces the outer-edge inward lo++, hi-- diagnostic selection loop in src/transforms/compact-output.mjs (lines 329-334) when !rankedCompiler and originalLines > maxLines: groups contiguous runtime failure blocks ([failureHeader + errorClass/message + expected/actual + topAppFrame + topTestFrame]) into equivalence clusters by normalized Failure Syndrome Key (errorClass, topLocation:line, normalizedAssertionTemplate), reserves Pass-1 quota for 1 complete representative block + stack frame per distinct syndrome across the entire [0 .. originalLines - 1] log, and collapses >=3 duplicate failures into '[syndrome-collapsed: +K identical <ErrorClass> failures at <loc>]', staying strictly within max_lines=120 and max_bytes=8192.",
+  "hypothesis": "In src/transforms/compact-output.mjs (lines 306-335), non-compiler runtime test outputs slice primaryDiagnostics from the outer edges inward (lo++, hi--) ahead of appStackFrames: whenever outer-edge parameterized/table test suites emit >=30 duplicate subtest failures, they consume 100% of max_lines=120, completely starving both distinct middle-of-log failure syndromes and Tier-2 appStackFrames. Even widening max_lines by +42% (120 -> 170) still starves middle syndromes under >=45 outer-edge cases, whereas $0-LLM Shannon distinct-syndrome clustering exposes 100% of distinct failure syndromes and their stack frames on Turn 1 in ~40-50 lines, lifting bounded-turn multi-file debugging accuracy and cutting cost/pass.",
+  "trigger": "Every tool_result firing shell-output-compact (packs/universal/pack.json:197-227: min_lines=121 or min_bytes=8193 -> compactOutput with max_lines=120, max_bytes=8192) on runtime/test-runner output where rankCompilerDiagnostics returns null.",
+  "tasks": [
+    "hvac-chiller-psychrometric-loop",
+    "canbus-automotive-uds-diagnostics",
+    "fix-protocol-order-book-gateway",
+    "gnss-rtk-geofence-corridor",
+    "battery-bms-cell-balancing-pack",
+    "dicom-radiology-dose-exposure",
+    "voip-rtp-jitter-plc-buffer",
+    "rail-etcs-braking-curve-supervision",
+    "semiconductor-lithography-wafer-stepper",
+    "aquaculture-recirculating-biofilter"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "repeats": 1,
+  "seed": 202612293,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter low-cost trio with allow_fallbacks: false and strict response.provider attribution on every call (deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral'; tencent/hy4.1-flash -> tencent/fp8 'Tencent'), reasoning effort='low', temperature=0.2, maxTokens=32768. Live multi-turn repository debugging loop (run_tests, list_files, read_file, grep_files, edit_file, write_file, finish; maxTurns=4) over 13-file Node.js ESM repositories (package.json, 6 src/ modules, 6 test suites tests/01..06 producing >250 raw lines per initial run_tests call).",
+  "arms": {
+    "stock-outer-edge-compact-output": "Current origin/main production baseline: exact compactOutput(payload, { max_lines: 120, max_bytes: 8192 }) from src/transforms/compact-output.mjs (lo++, hi-- outer-edge selection).",
+    "wider-170line-unclustered-compact": "$0-LLM token-budget active control: widens stock compactOutput window by +42% (max_lines: 170, max_bytes: 11600) without distinct-syndrome equivalence clustering.",
+    "shannon-distinct-syndrome-compact-output": "$0-LLM (< 1ms) distinct-syndrome equivalence quota + duplicate-syndrome collapse strictly inside max_lines: 120, max_bytes: 8192."
+  },
+  "primary": [
+    "stock-outer-edge-compact-output",
+    "shannon-distinct-syndrome-compact-output"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "outcome": "Binary end-to-end 13-file ESM repository pass mark P/F/I/C graded in a real Node.js subprocess requiring all 6 immutable tests/*.test.mjs suites and hidden cross-subsystem integration assertions to pass (audited against 10/10 open-DOF altValidPatches passing 100%, test tampering failing 0%, and 30/30 partial/buggy multi-file mutantPatches failing 0%), alongside Turn-1 middle-syndrome recall, compacted line count, test-rerun count, USD spend, and latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-outer-edge-compact-output (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=35s extra mean latency) AND non-inferior pass count against wider-170line-unclustered-compact; hold when neutral or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10 synthetic 13-file Node.js ESM repositories with >250-line multi-suite test outputs under maxTurns=4; unstructured free-form prose logs lacking recognizable failure headers or stack frames fall back cleanly to stock head/tail + outer-edge selection."
+}
