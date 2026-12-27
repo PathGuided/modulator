@@ -1,0 +1,27 @@
+{
+  "id": "clustered-delivery",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Streaming diversity sampling by local spacing",
+  "mechanism": "When the ninth triggered window arrives, remove the interior one with the smallest span between its neighbors. Preserve extremes and original stream order.",
+  "hypothesis": "Diversity in stream positions should keep more distinct failures in the artifact than retaining only early and late markers. A fixed gap may suffice.",
+  "trigger": "A failing, truncated Node test result enters the active Pi build controller and universal offload rule in a harness-shaped tool event.",
+  "arms": {
+    "windows": "Prior eight windows, keep first and last four.",
+    "spaced": "Same capacity and capture rules, evict the most crowded interior sample.",
+    "fixed": "Require 8192 characters between retained markers and otherwise use first and last four.",
+    "stock": "Two 32768-character ends without a diagnostic buffer."
+  },
+  "primary": ["windows", "spaced"],
+  "tasks": ["170-66","170-10-155","170-39-124","170-35-85-135","170-40-83-167","170-32-69-103-142","180-40-41-42","180-50-52-98","180-45-80-120-173","190-38-59-79-100-121-143","190-34-47-61-80-95-110-127-150-162","190-5-60-62-160-187"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 883719,
+  "settings": "Node 24.9.0. Fresh native matrix captures, same decoded bytes across collectors per task. Use harness bash cat replay with explicit 120 s runaway guard. No grader deadline or agent. Active Pi build hook at 821d61cd with bundled universal rules except fresh-self-review, unavailable to the isolated replay adapter. Feed native command identity and actual captured output, status and truncation metadata.",
+  "budgetUsd": 0,
+  "source": "Follow-up to tap-matrix, same project with new counts and positions. IDs encode total zones then faulty zone numbers. Two 160-zone calibration matrices gave windows 1/2 and spaced 2/2 with actual external files. Reused clean grade and rejected all three service mutants. No double arm, already inferior on the first screen. Keep stock for displacement checks.",
+  "outcome": "P only when the tool response includes the actual stored path and the artifact contains a complete failing name, expected and actual tuple for at least one weight in each affected zone. Otherwise F. Abort on invalid fixture, timeout or failed status. Record missing pointers and outputs larger than stock.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance to transfer checks for at least two more passes than windows, no losses against windows or stock, strictly more passes than fixed, no missing pointer for spaced and no larger returned result than stock. Retire if below windows. Otherwise hold.",
+  "limits": "Generated pricing matrix with clustered zones, real external storage and no model reads. Not an independent project. Constructed edge probes are unscored safety checks. Any stock-only evidence loss blocks deployment independently of an advance to further research."
+}

@@ -1,0 +1,26 @@
+{
+  "planHash": "dc9eb706b9870c1eb12e05f247e3471a83e879e24bf80a892bccd132eac90451",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "windows", "marks": "PPPFFFFFFFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "spaced", "marks": "PPPPPPPPPPFP", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "fixed", "marks": "PPPPPPFFPFFF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "stock", "marks": "FPFFFFFFFFFF", "usd": 0 }
+  ],
+  "missing": [],
+  "larger": [],
+  "sensitivity": {
+    "postHoc": true,
+    "marks": { "windows": "PPPFFFFFFFFF", "spaced": "PPPPPPFPPFFP", "fixed": "PPPPPPPPPPFP", "stock": "FPFFFFFFFFFF" },
+    "decision": "hold"
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Spacing gave 11/12 complete external artifacts versus 3/12 for first and last windows, 7/12 for a fixed gap and 1/12 stock. Fixing durations and paths reversed the ranking to 9/12 spaced and 11/12 fixed. Hold policy selection.",
+      "next": "Test a separate bounded supplement that preserves the original ends. No deployment or model benefit claim."
+    }
+  },
+  "finding": "Hold selector choice. Spacing beat a fixed gap 11/12 to 7/12 on native streams but lost 9/12 to 11/12 after path and timing normalization. Both improved on 1/12 stock.",
+  "next": "Preserve both stock ends before adding failure excerpts. Verify across other reporters."
+}
