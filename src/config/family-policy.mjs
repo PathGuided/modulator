@@ -20,6 +20,9 @@ const WORKLOAD_ENV_VARS = Object.freeze({
   repair: ['PI_MODULATOR_REPAIR_THINKING', 'MODULATOR_REPAIR_THINKING'],
 });
 
+export const META_UV_EXPLICIT_POLICY_TELL =
+  'Read the local check policy before using uv run. Use --locked to reject a stale lock before execution. Use --frozen only when a reproduction must run against the archived lock. Omit both switches when a refresh is explicitly required. Keep other tracked files unchanged.';
+
 /**
  * Validated per-family runtime policies.
  * Entries are added here only after clearing paired build validation for that family.
@@ -34,7 +37,17 @@ const WORKLOAD_ENV_VARS = Object.freeze({
  *     evidence: string,            // PR / trial reference
  *   }
  */
-export const DEFAULT_FAMILY_POLICIES = Object.freeze([]);
+export const DEFAULT_FAMILY_POLICIES = Object.freeze([
+  {
+    id: 'meta-uv-explicit-policy',
+    families: ['Meta'],
+    setting: 'uv_explicit_policy',
+    value: true,
+    envOverride: ['PI_MODULATOR_UV_EXPLICIT_POLICY', 'MODULATOR_UV_EXPLICIT_POLICY'],
+    summary: 'Use explicit --locked / --frozen / refresh exception wording for the bundled uv python-env reminder.',
+    evidence: 'stack-replications.md (Ember 14/24 -> 24/24, +41.7 pp, -51% cost/pass) & uv-environment/host/README.md (Pi 23/32 -> 32/32, -31% cost/pass; Flash held at shipped)',
+  },
+]);
 
 /**
  * Validated per-family, per-workload reasoning policies.

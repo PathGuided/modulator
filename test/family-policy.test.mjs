@@ -1,13 +1,20 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { modelFamily } from '../src/config/model-family.mjs';
 import {
+  DEFAULT_FAMILY_POLICIES,
   DEFAULT_WORKLOAD_THINKING_POLICIES,
+  META_UV_EXPLICIT_POLICY_TELL,
   isFamilyPolicyEnabled,
   resolveFamilyPolicy,
   resolveWorkloadThinking,
 } from '../src/config/family-policy.mjs';
+import { computePackDigest, createStubAdapter } from '../src/contracts/index.mjs';
+import { createEngine } from '../src/core/index.mjs';
+import { createDefaultRegistry } from '../src/detectors/index.mjs';
 import { extraCheckModel } from '../src/adapters/pi/spawn-review.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 
@@ -107,12 +114,135 @@ test('modulator explain --model reports resolved family policy in JSON and text 
 
   stdout = '';
   stderr = '';
+  const metaCode = await runCli(['explain', '--model', 'openrouter-meta/meta/muse-ember-1.1'], {
+    stdout: (s) => { stdout += s; },
+    stderr: (s) => { stderr += s; },
+  });
+  assert.equal(metaCode, 0, stderr);
+  assert.match(stdout, /Model family policy \(Meta\): meta-uv-explicit-policy \(family:Meta\)/);
+
+  stdout = '';
+  stderr = '';
   const mistralCode = await runCli(['explain', '--model', 'openrouter-mistral-contributor/mistralai/mistral-5-nano'], {
     stdout: (s) => { stdout += s; },
     stderr: (s) => { stderr += s; },
   });
   assert.equal(mistralCode, 0, stderr);
   assert.match(stdout, /Model family policy \(Mistral\): none/);
+});
+
+test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Meta while preserving overrides and opt-outs', () => {
+  assert.ok(DEFAULT_FAMILY_POLICIES.some((p) => p.id === 'meta-uv-explicit-policy'));
+
+  const uvPack = JSON.parse(readFileSync(join(process.cwd(), 'packs/stack/uv/pack.json'), 'utf8'));
+  const shippedTell = uvPack.rules.find((r) => r.id === 'python-env').do.tell;
+  const registry = createDefaultRegistry();
+  const capabilities = createStubAdapter().getCapabilities();
+
+  const runUvRead = (model, engineOptions = {}) => {
+    const engine = createEngine({
+      packs: [uvPack, ...(engineOptions.extraPacks ?? [])],
+      approvedTeamDigests: engineOptions.approvedTeamDigests ?? [],
+      disabledRules: engineOptions.disabledRules ?? [],
+      registry,
+      capabilities,
+      familyPolicyEnv: engineOptions.env ?? {},
+    });
+    engine.evaluate({
+      schema_version: 'pathguided-modulator-event/v2',
+      session_id: 'uv-policy-session',
+      phase: 'build-1',
+      seq: 0,
+      turn: 0,
+      type: 'start',
+      role: 'build',
+      model,
+      call_id: null,
+    });
+    return engine.evaluate({
+      schema_version: 'pathguided-modulator-event/v2',
+      session_id: 'uv-policy-session',
+      phase: 'build-1',
+      seq: 1,
+      turn: 1,
+      type: 'tool_result',
+      role: 'build',
+      model,
+      call_id: 'call-read-1',
+      tool: 'read',
+      path: 'pyproject.toml',
+      is_error: false,
+      observations: { facts: { stack_signals: ['python-env'] } },
+    });
+  };
+
+  // Meta / Ember gets the validated explicit-exception uv wording.
+  const emberRes = runUvRead('openrouter-meta/meta/muse-ember-1.1');
+  assert.equal(emberRes.actions.length, 1);
+  assert.equal(emberRes.actions[0].rule_id, 'python-env');
+  assert.equal(emberRes.actions[0].message, META_UV_EXPLICIT_POLICY_TELL);
+
+  // Hy and DeepSeek keep the concise shipped wording.
+  const hyRes = runUvRead('openrouter-tencent/tencent/hy4.1-flash');
+  assert.equal(hyRes.actions.length, 1);
+  assert.equal(hyRes.actions[0].message, shippedTell);
+
+  const dsRes = runUvRead('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214');
+  assert.equal(dsRes.actions.length, 1);
+  assert.equal(dsRes.actions[0].message, shippedTell);
+
+  // Explicit opt-outs revert Ember to shipped wording; explicit env opt-in applies to other families.
+  assert.equal(
+    runUvRead('openrouter-meta/meta/muse-ember-1.1', { env: { MODULATOR_FAMILY_POLICY: 'off' } }).actions[0].message,
+    shippedTell,
+  );
+  assert.equal(
+    runUvRead('openrouter-meta/meta/muse-ember-1.1', { env: { MODULATOR_UV_EXPLICIT_POLICY: '0' } }).actions[0].message,
+    shippedTell,
+  );
+  assert.equal(
+    runUvRead('openrouter-tencent/tencent/hy4.1-flash', { env: { MODULATOR_UV_EXPLICIT_POLICY: '1' } }).actions[0].message,
+    META_UV_EXPLICIT_POLICY_TELL,
+  );
+
+  // Disabling python-env disables it on Ember too (single canonical rule ID preserved).
+  assert.equal(
+    runUvRead('openrouter-meta/meta/muse-ember-1.1', { disabledRules: ['python-env'] }).actions.length,
+    0,
+  );
+
+  // A repository team override of python-env always wins over the bundled Meta wording.
+  const teamPack = {
+    schema_version: 'pathguided-modulator-rule-pack/v2',
+    pack_id: 'repo-team-uv',
+    layer: 'team',
+    version: '1.0.0',
+    owner: 'team',
+    description: 'Custom repo uv rule.',
+    rules: [
+      {
+        id: 'python-env',
+        pack: 'team',
+        description: 'Custom uv guidance.',
+        when: {
+          event: 'tool_result',
+          role: 'build',
+          tool: ['read'],
+          detector: 'stack_signal',
+          params: { signal: 'python-env' },
+        },
+        do: { tell: 'Use repo-specific uv check command.' },
+        limit: { per_session: 1 },
+      },
+    ],
+  };
+  teamPack.digest = computePackDigest(teamPack);
+  const teamRes = runUvRead('openrouter-meta/meta/muse-ember-1.1', {
+    extraPacks: [teamPack],
+    approvedTeamDigests: [teamPack.digest],
+  });
+  assert.equal(teamRes.actions.length, 1);
+  assert.equal(teamRes.actions[0].message, 'Use repo-specific uv check command.');
 });
 
 test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors while respecting explicit and env overrides', () => {
