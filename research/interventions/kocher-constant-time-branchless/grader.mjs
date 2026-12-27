@@ -182,10 +182,18 @@ export function gradeKocherCandidate(task, rawCode, timeoutMs = 1500) {
       }
     }
 
+    // Calling a VM function directly from the host skips the script timeout.
+    // Keep the probe runner separate from the candidate's coverage URL.
+    const runner = new vm.Script('globalThis.__probe.run()', { filename: `probe://${task.id}.js` });
+    function runProbe(probe) {
+      ctx.__probe = probe;
+      return runner.runInContext(ctx, { timeout: timeoutMs });
+    }
+
     const groups = harness.buildGroups();
     for (const group of groups) {
       // Warmup first probe once so V8 lazy block compilation is stabilized
-      group.probes[0].run();
+      runProbe(group.probes[0]);
       session.post('Profiler.takePreciseCoverage', () => {});
 
       let refMemTrace = null;
@@ -194,7 +202,7 @@ export function gradeKocherCandidate(task, rawCode, timeoutMs = 1500) {
 
       for (const probe of group.probes) {
         session.post('Profiler.takePreciseCoverage', () => {}); // reset block counters to 0
-        const probeRes = probe.run();
+        const probeRes = runProbe(probe);
         let covOut;
         session.post('Profiler.takePreciseCoverage', (_err, res) => { covOut = res; });
 

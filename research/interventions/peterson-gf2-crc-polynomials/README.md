@@ -29,7 +29,8 @@ At single-turn synthesis time (`temperature: 0.2`, `maxTokens: 24000`, `effortOv
 
 ## 4. What improvement do you predict? Where could the same intervention cause harm?
 
-- **Prediction vs. observed trade-off:** `peterson-gf2-unsigned-division` improved aggregate pass counts over `direct` on **every model (`16/30 -> 19/30`: `2->3` on `HY4.1`, `6->7` on `DeepSeek`, `8->9` on `Mistral`)** and outperformed `error-detection-integrity-advice` overall (`17/30 -> 19/30`), specifically unlocking $O(\log N)$ `ieee8023-crc32-stream-combine` (`0/4 -> 2/2` on `HY4.1`+`DeepSeek`) and $O(1)$ `rabin-gf2-rolling-window-fingerprint` (`0/4 -> 2/2` on `DeepSeek`+`Mistral`). **However**, teaching the right-shift reflected-register shortcut `crc = (crc >>> 1) ^ ((crc & 1) ? refPoly : 0)` without explicitly stating `reg = reflectBits(init, width)` for **non-palindromic seeds** induced a reproducible `P -> F` regression on `rocksoft-parameterized-crc-engine` (`CRC-16/TMS37157`, `init = 0x89EC`) on both `DeepSeek V4.1` and `Mistral 5 Nano`!
+- **Observed trade-off.** The Peterson prompt passed 19/30 tasks, compared with 16/30 for direct and 17/30 for advice. It gained one pass over direct on each model. On `ieee8023-crc32-stream-combine`, HY4.1 and DeepSeek scored 0/4 across the two controls and 2/2 with treatment. On `rabin-gf2-rolling-window-fingerprint`, DeepSeek and Mistral scored 0/2 with direct, 1/2 with advice (Mistral passed) and 2/2 with treatment.
+- Both DeepSeek and Mistral passed `rocksoft-parameterized-crc-engine` with direct and failed with treatment. The prompt omits seed reflection for right-shifting implementations, which could affect CRC-16/TMS37157 (`init = 0x89EC`). The stored grades cannot isolate the cause. DeepSeek failed both gates and Mistral failed only Gate 2, which tests CRC-12/UMTS before CRC-16/TMS37157.
 - **Nearby reversal regime (security harm boundary):** Adversarial tamper detection and message authentication. Because $GF(2)[x]$ division is linear, an attacker who knows the public polynomial solves a 32-bit linear system to forge arbitrary payload modifications with identical CRC; adversarial integrity requires keyed cryptographic MACs (HMAC-SHA256, Poly1305), not unkeyed cyclic codes.
 
 ---
@@ -53,7 +54,7 @@ Plan SHA-256: `28a9eabfb3c1253078e2671427cfa554acd476fa70ada81300f35b7daf8a8d7e`
 ### Limitations
 
 - Single-turn synthesis (`repeats: 1`, `10` tasks) with `effort: 'none'` on `HY4.1 Flash` and `DeepSeek V4.1` and `minimal` on `Mistral 5 Nano`; no `node:vm` check-vector repair turn was allowed.
-- Right-shifted reflected CRC shortcut omitted explicit bit-reflection of asymmetric non-palindromic `init` seeds (`CRC-16/TMS37157` `init = 0x89EC`).
+- The Rabin grader compares rolling output with the candidate’s own batch fingerprint. Both can agree on the wrong polynomial. A future trial should include an independent check vector.
 
 ### Offline Reproduction
 

@@ -66,7 +66,7 @@
       "elapsedMs": 100557
     }
   ],
-  "finding": "peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/10 on HY4.1 Flash, 6/10 -> 7/10 on DeepSeek V4.1, 8/10 -> 9/10 on Mistral 5 Nano) and outperformed error-detection-integrity-advice overall (17/30 -> 19/30), unlocking affine GF(2) chunk concatenation (ieee8023-crc32-stream-combine) and O(1) Rabin GF(2)[x] sliding windows where both controls failed. However, teaching the right-shifted reflected CRC shortcut without explicitly reflecting non-palindromic initial seeds caused a specific regression on rocksoft-parameterized-crc-engine (CRC-16/TMS37157 init=0x89EC) on both DeepSeek V4.1 and Mistral 5 Nano.",
+  "finding": "peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/10 on HY4.1 Flash, 6/10 -> 7/10 on DeepSeek V4.1, 8/10 -> 9/10 on Mistral 5 Nano) and outperformed error-detection-integrity-advice overall (17/30 -> 19/30). HY4.1 and DeepSeek passed CRC-32 combine with treatment (2/2 vs 0/4 across controls). DeepSeek and Mistral passed the Rabin rolling check with treatment (2/2 vs 0/2 direct and 1/2 advice). Both lost the Rocksoft task relative to direct. Missing seed-reflection guidance is a possible explanation, but the recorded gates do not identify which checks failed.",
   "next": "Hold on HY4.1 Flash and Mistral 5 Nano (+1 net valid gain each vs minNetGains>=2) and retire this unsplit prompt on DeepSeek V4.1 (2 losses > maxLosses=1); split affine GF(2) combine/rolling guidance from reflected-register Rocksoft seed reflection (crc = refin ? reflectBits(init, width) : init).",
   "byModel": {
     "tencent/hy4.1-flash": {
@@ -76,7 +76,7 @@
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "peterson-gf2-unsigned-division scored 7/10 ($0.00379, 75.1s) versus 6/10 on direct ($0.00777, 189.9s, 1 cutoff) and 5/10 on error-detection-integrity-advice ($0.00354, 86.5s), cutting cost by 51.2% and unlocking ieee8023-crc32-stream-combine, rabin-gf2-rolling-window-fingerprint, and damm-gf16-hex-check-codec, but suffered 2 losses (rocksoft-parameterized-crc-engine from unreflected non-palindromic init=0x89EC and gf256-raid6-pq-dual-parity), exceeding maxLosses=1.",
+      "finding": "peterson-gf2-unsigned-division scored 7/10 ($0.00379, 75.1s) versus 6/10 on direct ($0.00777, 189.9s, 1 cutoff) and 5/10 on error-detection-integrity-advice ($0.00354, 86.5s), cutting cost by 51.2% and unlocking ieee8023-crc32-stream-combine, rabin-gf2-rolling-window-fingerprint, and damm-gf16-hex-check-codec, but suffered 2 losses (rocksoft-parameterized-crc-engine on both gates and gf256-raid6-pq-dual-parity), exceeding maxLosses=1.",
       "next": "Retire this combined prompt on DeepSeek V4.1 (effort: none); restrict guidance specifically to affine GF(2) combine/rolling tasks where direct and prose advice both failed 0/2."
     },
     "mistralai/mistral-5-nano": {

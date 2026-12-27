@@ -44,6 +44,24 @@ for (const task of TASKS) {
   assert.equal(decoyRes.gates.g2, false);
 }
 
+// Stall just once, either on warmup or on the first measured call. A finite
+// wait keeps the check bounded even if a probe loses its VM timeout again.
+const bearer = TASKS.find(t => t.id === 'bearer-token-length-hiding-verifier');
+for (const stallOn of [1, 2]) {
+  const candidate = `
+    const verify = ${bearer.oracleCode};
+    let calls = 0;
+    function verifyBearerToken(input, secret) {
+      if (input.length === 12 && ++calls === ${stallOn}) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+      }
+      return verify(input, secret);
+    }`;
+  const result = gradeKocherCandidate(bearer, candidate, 50);
+  assert.deepEqual(result.gates, { g1: true, g2: false });
+  assert.equal(result.primaryFault, 'vm_timeout', `Gate 2 call ${stallOn}: ${result.detail}`);
+}
+
 const trialsRoot = new URL('./trials/', import.meta.url);
 if (existsSync(trialsRoot)) {
   const folders = readdirSync(trialsRoot, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
