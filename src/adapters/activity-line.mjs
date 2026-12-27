@@ -51,7 +51,8 @@ const lowerFirst = (text) => /^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCase()
 function describeAction({ rule_id: id, action_type: type, target, pack_id: pack, pack_layer: layer }, describeRule) {
   const isFinishHold = type === 'refuse' && target === 'finish';
   const holdKey = `${pack}/${id}`;
-  if (isFinishHold && layer !== 'team' && Object.hasOwn(OPEN, holdKey)) return { held: OPEN[holdKey] };
+  const open = layer !== 'team' && Object.hasOwn(OPEN, holdKey) ? OPEN[holdKey] : null;
+  if (isFinishHold && open) return { held: open };
   if (!isFinishHold && layer === 'universal' && pack === UNIVERSAL_PACK && Object.hasOwn(DONE, id)) {
     return { text: DONE[id] };
   }
@@ -59,7 +60,7 @@ function describeAction({ rule_id: id, action_type: type, target, pack_id: pack,
   if (isFinishHold) return { held: about };
   if (type === 'refuse') return { text: `blocked a call: ${about}` };
   if (type === 'review') return { text: `started a review: ${about}` };
-  return { text: `${type === 'change' ? 'changed a call or its output' : 'reminder'}: ${about}` };
+  return { text: type === 'change' ? `changed a call or its output: ${about}` : `reminder: ${open ?? about}` };
 }
 
 /** Put the prefix in front of what happened. */

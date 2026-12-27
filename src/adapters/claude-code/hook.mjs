@@ -20,13 +20,16 @@ import {
 } from '../../packs/index.mjs';
 import { redactText } from '../../packs/record-store.mjs';
 import { parseStackChoice, pickEnv } from '../env.mjs';
+import { parseWorkflowCommand } from '../../workflow/commands.mjs';
+import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
+import { activityLine, describeActivity, ruleDescriptions, showsActivity } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { stackFileFacts } from '../stack-signals.mjs';
 import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/isolated-review.mjs';
 import {
   captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, resolveInsideCheckout, sha256Prefixed,
 } from '../pi/observations.mjs';
-import { captureReviewScope, markHead } from '../pi/session-commits.mjs';
+import { captureBuildBaseline, captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
@@ -36,6 +39,7 @@ import {
   createClaudeCodeAdapter,
   createSessionStore,
   isProcessAlive,
+  readSessionState,
   toHookOutput,
 } from './adapter.mjs';
 import {
@@ -73,6 +77,10 @@ export const CLAUDE_CODE_HOST = Object.freeze({
   projectDir: (env) => env.CLAUDE_PROJECT_DIR,
   /** Capabilities that depend on the session. */
   sessionCapabilities: () => ({}),
+  /** How the user starts a command of the spec workflow, or null where Modulator is not installed as a plugin. */
+  workflowCommand: (env) => env.CLAUDE_PLUGIN_ROOT ? (name) => `/modulator:${name}` : null,
+  /** Claude Code shows a `systemMessage` to the user and keeps it out of the conversation. */
+  activity: 'systemMessage',
   /** The payload as Claude Code events. One Codex patch gives one event for each file. */
   readEvents: (payload) => [payload],
 });
@@ -250,6 +258,7 @@ function activate(cfg, root, env, { host, payload, events }) {
   });
   return {
     mode, repoRoot, resolution, adapter, recordStore, disabledRules, warnings: settings.warnings,
+    describeRule: ruleDescriptions(resolution.activeRules),
     budgets: adapter.getCapabilities().budgets,
     newEngine: (recordSink) => createEngine({
       modelProfiles: loadModelProfiles(host.id, repoRoot, registry, env),
@@ -294,6 +303,7 @@ function newState(sessionId, cfg, root) {
     witness_used: [], // Models that already searched in this session.
     spent: { ms: 0, usd: 0 },
     told: [], // Notices that the user has seen.
+    build: cfg.build ?? null, // Set by the build command: `{ spec }`, the path that the user named, or null.
   };
 }
 
@@ -347,7 +357,7 @@ function saveStack({ session, verified }) {
  * This takes longer as the session grows: about 0.4 s more per hook after 2000 calls. If that becomes too
  * slow, drop old events that have no record, edit or test run.
  */
-function openSession(st, { cfg, active, payload }) {
+function openSession(st, { cfg, active, payload, build, store }) {
   // Subagents share the parent's checks, but their inference route is
   // independent. Preserve that distinction when replaying the session.
   const subagent = Boolean(payload.agent_id);
@@ -367,14 +377,15 @@ function openSession(st, { cfg, active, payload }) {
   });
 
   // With automatic build, inputs from before the first edit are needed after it.
-  const roles = [st.role, ...(cfg.autoBuild ? ['build'] : [])];
+  const startingBuild = build && st.role !== 'build';
+  const roles = [st.role, ...(cfg.autoBuild || startingBuild ? ['build'] : [])];
   const digestRoles = stackDigestRoles(resolution.activeRules);
   const observed = (set) => roles.some((role) => set.has(role));
   const stack = restoreStack({
     observeTypeScript: observed(digestRoles.typescript),
     observeElixir: observed(digestRoles.elixir),
     fileRules: observed(digestRoles.files) ? fileCheckRules(resolution.activeRules) : [],
-  }, st.stack);
+  }, startingBuild ? null : st.stack);
   const diffReads = new Map(st.diff_reads);
   const maxElapsedMs = budgets.parent_task_limits?.max_elapsed_ms ?? null;
 
@@ -419,23 +430,40 @@ function openSession(st, { cfg, active, payload }) {
     const decision = engine.evaluate(event, { skipModelProfiles: subagent });
     const ctx = adapter.createDeliveryContext();
     const entry = { event, ...(subagent ? { subagent } : {}) };
-    saveOutcomes(entry, adapter.applyDecision(decision, event, ctx));
+    const outcomes = adapter.applyDecision(decision, event, ctx);
+    saveOutcomes(entry, outcomes);
     st.entries.push(entry);
     st.compacted_reminders = [];
-    return { event, decision, ctx };
+    const activity = describeActivity(decision.actions, outcomes, {
+      eventType: type, records: decision.records, describeRule: active.describeRule,
+    });
+    return { event, decision, ctx, activity };
   }
 
   const observe = (fields) => captureObservationsForEvent({
     cwd: st.root, role: st.role, elapsedMs: elapsedMs(), maxElapsedMs, ...fields,
   });
 
+  function markBuildStart({ git }) {
+    st.start_diff = git?.diff_sha256 ?? null;
+    if (!hasExtraChecks(cfg)) return;
+    st.head_mark = markHead(st.root);
+    if (mode !== 'active' || !st.build || !git?.dirty || !st.head_mark.head) return;
+    try {
+      st.build_baseline = captureBuildBaseline(active.repoRoot, st.head_mark.head,
+        store.baselineDir(st.session_id, st.activation_id, { create: true }));
+    } catch {
+      // Keep stack checks on even when the command's review scope could not be captured.
+      st.build_baseline = false;
+    }
+  }
+
   /** Record the start once. Returns the text for the model, which only the first event can carry. */
   function ensureStarted() {
     if (st.started) return [];
     st.started = true;
-    if (hasExtraChecks(cfg)) st.head_mark = markHead(st.root);
     const observations = observe({ eventType: 'start', disabledRules: active.disabledRules, ...stack.session.contexts() });
-    st.start_diff = observations.git?.diff_sha256 ?? null;
+    markBuildStart(observations);
     const { ctx } = submit('start', {
       turn: 0,
       start: { mode, parent_session_id: null, review_depth: 0, prompt_prefix_sha256: sha256Prefixed('{}') },
@@ -446,7 +474,7 @@ function openSession(st, { cfg, active, payload }) {
   }
 
   return {
-    st, engine, stack, diffReads, mode, budgets, submit, observe, ensureStarted,
+    st, engine, stack, diffReads, mode, budgets, submit, observe, ensureStarted, markBuildStart,
     get runningReview() { return runningReview; },
     settleReview(outcome) {
       st.review = null;
@@ -468,9 +496,13 @@ function openSession(st, { cfg, active, payload }) {
 
 /** Tell the user something once per session. */
 function noticeOnce(st, key, text) {
-  if (!text || st.told.includes(key)) return null;
+  return text && isFirst(st, key) ? `modulator: ${text}` : null;
+}
+
+function isFirst(st, key) {
+  if (st.told.includes(key)) return false;
   st.told.push(key);
-  return `modulator: ${text}`;
+  return true;
 }
 
 /**
@@ -486,7 +518,7 @@ function onCompacted({ st, engine }) {
   return { contexts: [st.start_text] };
 }
 
-function onSessionStart(session, payload, { cfg, active, host }) {
+function onSessionStart(session, payload, { cfg, active, host, env }) {
   const { st } = session;
   // A resumed conversation still has the start text and the reminders.
   if (st.started) return payload.source === 'compact' ? onCompacted(session) : { contexts: [] };
@@ -494,18 +526,37 @@ function onSessionStart(session, payload, { cfg, active, host }) {
     try { active.recordStore.write({ ...record, mode: session.mode, role: st.role }); } catch { /* The rules still apply. */ }
   }
   const contexts = session.ensureStarted();
+  const command = host.workflowCommand?.(env);
+  const activity = ['resume', 'fork'].includes(payload.source) ? null
+    : activityLine(command ? `on. Start with ${command('spec')} <goal>` : 'on');
   const { unsupportedRules, warnings } = active.resolution;
   const own = new Set([...active.warnings, ...cfg.witness.warnings]);
   const notices = [...warnings, ...[...own].map((warning) => `${warning}.`)].map((warning) => `modulator: ${warning}`);
   if (unsupportedRules.length) {
     notices.push(`modulator: ${host.name} hooks cannot run these rules, so they are off: ${unsupportedRules.join(', ')}.`);
   }
-  return { contexts, notice: notices.join('\n') || null };
+  return { contexts, notice: notices.join('\n') || null, activity };
 }
 
-function onUserPromptSubmit(session, payload, { cfg }) {
+/**
+ * The build command turns the finish checks on for the rest of the session. What the session did before
+ * the command is not part of the build, so the checks start from the files as they are now.
+ */
+function startBuild({ st, observe, stack, markBuildStart }, build) {
+  st.build = build;
+  if (st.role === 'build') return;
+  st.role = 'build';
+  st.phase = 'build-1';
+  if (!st.started) return; // The start of the session observes the files.
+  markBuildStart(observe({ eventType: 'start', ...stack.session.contexts() }));
+}
+
+function onUserPromptSubmit(session, payload, context) {
+  const { cfg, build, earlierStart = '' } = context;
   const { st } = session;
-  const contexts = session.ensureStarted();
+  if (build) startBuild(session, build);
+  const activity = build && activityLine('checks are on. A finish is held until they pass');
+  const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
   st.turn += 1;
   st.call_index = 0;
   st.calls = {}; // A call that the user interrupted gets no result.
@@ -513,7 +564,7 @@ function onUserPromptSubmit(session, payload, { cfg }) {
   if (hasExtraChecks(cfg) && typeof payload.prompt === 'string' && payload.prompt.trim()) {
     st.prompts = [...st.prompts, payload.prompt.slice(0, MAX_PROMPT_CHARS)].slice(-MAX_PROMPTS);
   }
-  return { contexts };
+  return { contexts, activity };
 }
 
 /** The folder of a shell command. Claude Code keeps a `cd` into a subfolder for the next command. */
@@ -537,7 +588,7 @@ function onPreToolUse(session, payload, { active }) {
   const command = cwd && call.command; // A command in another project proves nothing about this one.
   const position = { call_index: st.call_index, turn_call_count: st.call_index + 1 };
   st.call_index += 1;
-  const { ctx } = session.submit('tool_call', {
+  const { ctx, activity } = session.submit('tool_call', {
     call_id: call.callId,
     tool: call.tool,
     input: call.input,
@@ -553,10 +604,10 @@ function onPreToolUse(session, payload, { active }) {
       digests: toJson(session.stack.session.beforeCall(cwd, call.tool, command)),
     };
   }
-  return { contexts: [...contexts, ...ctx.contexts], block: ctx.block };
+  return { contexts: [...contexts, ...ctx.contexts], block: ctx.block, activity };
 }
 
-function onToolResult(session, payload, { cfg, active }) {
+function onToolResult(session, payload, { cfg, active, host, env }) {
   const { st, engine, diffReads } = session;
   const contexts = session.ensureStarted();
   const call = readClaudeCall(payload, st.root);
@@ -599,7 +650,7 @@ function onToolResult(session, payload, { cfg, active }) {
   });
   // Rules read only the parse result of a written file. Its text must not reach the saved session.
   if (!result.isError) for (const excerpt of observations.file_excerpts ?? []) excerpt.content = '';
-  const { ctx } = session.submit('tool_result', {
+  const { ctx, activity } = session.submit('tool_result', {
     turn: started?.turn ?? st.turn,
     call_id: call.callId,
     tool: call.tool,
@@ -618,7 +669,13 @@ function onToolResult(session, payload, { cfg, active }) {
     ...(result.timedOut ? { timed_out: true } : {}),
     observations,
   });
-  return { contexts: [...contexts, ...ctx.contexts] };
+  const workflow = host.workflowCommand?.(env);
+  const unchecked = workflow && st.role === 'chat' && inProject && !result.isError && ['edit', 'write'].includes(call.tool) &&
+    RE_SOURCE_FILE.test(call.path) && isFirst(st, 'checks-off');
+  return {
+    contexts: [...contexts, ...ctx.contexts],
+    activity: [activity, unchecked && activityLine(`checks are off. Use ${workflow('build')} to turn them on`)].filter(Boolean).join('\n'),
+  };
 }
 
 const finishKind = (st) => st.role === 'chat' ? 'reply' : 'stop';
@@ -651,7 +708,7 @@ function accept(session, context, attempt = null, notices = []) {
 }
 
 /** Take the snapshot for a finish attempt, with the changes that a review must cover. */
-function observeFinish(session, { cfg }) {
+function observeFinish(session, { cfg, store }) {
   const { st } = session;
   const checked = st.role === 'build' && hasExtraChecks(cfg);
   const read = () => {
@@ -659,8 +716,11 @@ function observeFinish(session, { cfg }) {
       eventType: 'finish', finishStatus: 'attempt', diffReads: session.diffReads, ...session.stack.session.contexts(),
     });
     const { git } = observations;
-    const scope = checked && st.head_mark && git?.head_sha && (git.dirty === false || git.diff_sha256)
-      ? captureReviewScope(st.root, st.head_mark, git) : null;
+    const scope = checked && st.build_baseline !== false && st.head_mark && git?.head_sha &&
+      (git.dirty === false || git.diff_sha256)
+      ? captureReviewScope(st.root, st.head_mark, git, st.build_baseline?.tree) : null;
+    // The dirty baseline belongs to the original history, so it cannot scope a review against another base.
+    if (st.build_baseline && scope?.base !== st.head_mark.head) return { observations, scope: null };
     return { observations, scope };
   };
   let { observations, scope } = read();
@@ -684,7 +744,9 @@ function observeFinish(session, { cfg }) {
     if (changed) change = scope.revision;
     else observations.facts = { ...observations.facts, reviews_disabled: true };
   }
-  return { observations, problem, change, unread: isUnread() };
+  const baseline = scope && st.build_baseline
+    ? { commit: st.build_baseline.commit, repo: store.baselineDir(st.session_id, st.activation_id) } : null;
+  return { observations, problem, change, unread: isUnread(), baseline };
 }
 
 /**
@@ -692,7 +754,7 @@ function observeFinish(session, { cfg }) {
  * again after a change, or let the next model search. Returns null when nothing is left to do. A probe holds
  * the build at most twice, and each model searches once per session, so this ends.
  */
-function nextWitnessStep(session, context, { change, baseSha }, notices) {
+function nextWitnessStep(session, context, { change, baseSha, baseline }, notices) {
   const { st } = session;
   const { cfg } = context;
   if (!cfg.witness.models.length) return null;
@@ -700,7 +762,7 @@ function nextWitnessStep(session, context, { change, baseSha }, notices) {
     context.startedAt + cfg.stopTimeoutMs - STOP_RESERVE_MS - Date.now(),
     (session.budgets.parent_task_limits?.max_elapsed_ms ?? Infinity) - st.spent.ms,
   );
-  const step = { change, baseSha, remainingMs };
+  const step = { change, baseSha, baseline, remainingMs };
   if (st.witness) {
     if (st.witness.change !== change) {
       st.witness_run = { pid: process.pid };
@@ -792,15 +854,15 @@ function attemptFinish(session, context, notices) {
     return accept(session, context, null, notices);
   }
 
-  const { observations, problem, change, unread } = observeFinish(session, context);
-  const { event, decision, ctx } = session.submit('finish', {
+  const { observations, problem, change, unread, baseline } = observeFinish(session, context);
+  const { event, decision, ctx, activity } = session.submit('finish', {
     finish_status: 'attempt', finish_kind: finishKind(st), observations,
   });
   if (mode !== 'active') return accept(session, context, observations);
 
   if (ctx.finishRefusal) {
     st.blocks += 1;
-    return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
+    return { finishRefusal: ctx.finishRefusal, notice: notices.filter(Boolean).join('\n') || null, activity };
   }
   if (problem && !unread) {
     notices.push(noticeOnce(st, 'commits', `some commits of this session are not part of the review: ${problem}.`));
@@ -814,6 +876,7 @@ function attemptFinish(session, context, notices) {
         config: second ? cfg.secondLook : cfg.review ?? cfg.secondLook,
         message: ctx.review.message,
         baseSha: observations.git?.review_base_sha ?? null,
+        baseline,
         model: st.model,
         reviewPasses: st.review_passes,
         maxReviewPasses: session.budgets.retries.max_review_passes_per_session,
@@ -824,15 +887,19 @@ function attemptFinish(session, context, notices) {
       },
     };
   }
-  if (st.role === 'build' && !decision.remaining_gaps?.length) {
+  if (st.role === 'build' && !unread && !decision.remaining_gaps?.length) {
     const baseSha = observations.git?.review_base_sha ?? null;
-    const witness = nextWitnessStep(session, context, { change, baseSha }, notices);
+    const witness = nextWitnessStep(session, context, { change, baseSha, baseline }, notices);
     if (witness) return { witness };
   }
-  if (unread) notices.push('modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.');
+  if (unread) notices.push(st.build_baseline === undefined
+    ? 'modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.'
+    : 'modulator: Git could not compare the changes with the build command baseline, so a review or witness check that was still due did not run.');
   const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
-  return accept(session, context, observations, notices);
+  const released = st.blocks > 0 && !unresolved && !unread;
+  const answer = accept(session, context, observations, notices);
+  return { ...answer, activity: released ? activityLine(answer.notice ? 'finish allowed' : 'checks passed, finish allowed') : null };
 }
 
 const reviewPrompts = (st, { payload }) => st.prompts.length ? st.prompts : promptsFromTranscript(payload.transcript_path);
@@ -905,13 +972,18 @@ function describeTask({ root, env, host }, prompts, notices) {
 /** Run one step of the witness check outside the lock, and return what the hook says next. */
 async function runWitnessStep(context, step, notices) {
   const { cfg, env, active } = context;
-  const shared = { repoRoot: active.repoRoot, baseSha: step.baseSha, remainingMs: step.remainingMs, env };
+  const shared = { repoRoot: active.repoRoot, baseSha: step.baseSha, baseline: step.baseline, remainingMs: step.remainingMs, env };
   const result = step.open ? await replaySavedWitnesses({ ...shared, open: step.open }) : await searchWitnesses({
     ...shared, dir: step.dir, stateDir: cfg.stateDir, model: step.model, task: describeTask(context, step.prompts, notices),
   });
   return context.inSession((session) => {
     const reason = recordWitnesses(session, context, step, result, notices);
-    if (reason) return { finishRefusal: { reason }, notice: notices.filter(Boolean).join('\n') || null };
+    if (reason) {
+      return {
+        finishRefusal: { reason }, notice: notices.filter(Boolean).join('\n') || null,
+        activity: activityLine('finish held: another model found a case that fails'),
+      };
+    }
     // Nobody reads the answer of a stopped hook, so start nothing else.
     return result.stopped ? accept(session, context, null, notices) : attemptFinish(session, context, notices);
   });
@@ -960,7 +1032,9 @@ async function onStop(context) {
     });
     step = inSession((session) => {
       const finishRefusal = recordReview(session, review, result, notices);
-      if (finishRefusal) return { finishRefusal, notice: notices.filter(Boolean).join('\n') || null };
+      if (finishRefusal) {
+        return { finishRefusal, notice: notices.filter(Boolean).join('\n') || null, activity: activityLine('finish held: the review found problems') };
+      }
       return attemptFinish(session, context, notices);
     });
   }
@@ -992,7 +1066,20 @@ function mergeAnswers(answers) {
     contexts: [...new Set(answers.flatMap(({ contexts = [] }) => contexts))],
     block: reason ? { reason } : null,
     notice: texts(({ notice }) => notice) || null,
+    activity: texts(({ activity }) => activity) || null,
   };
+}
+
+/** Read the build command from a prompt: `{ spec }` with the path that the user named, or null for another prompt. */
+function readBuildCommand({ hook_event_name: name, prompt }) {
+  const command = name === 'UserPromptSubmit' ? parseWorkflowCommand(prompt) : null;
+  return command?.command === 'build' ? { spec: command.specPath } : null;
+}
+
+/** Add the line about what Modulator did. `host.activity` names the field that the host shows to the user only. */
+function withActivity(output, activity, host, env) {
+  if (!activity || !host.activity || !showsActivity(env)) return output;
+  return { ...output, [host.activity]: [output[host.activity], activity].filter(Boolean).join('\n') };
 }
 
 /** Answer one hook event. Returns the JSON for the host. */
@@ -1014,18 +1101,28 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     if (typeof candidate !== 'string' || !isAbsolute(candidate)) return {};
     root = realpathSync.native(candidate);
     const cfg = resolveHookConfig(env, host);
+    const sessionId = normalizeSessionId(payload.session_id);
+    const build = readBuildCommand(payload);
+    const running = build ?? readSessionState({ stateDir: cfg.stateDir, host, sessionId })?.build;
+    if (running) {
+      cfg.role = 'build';
+      cfg.build = running; // A session that starts again in another project is still a build.
+      if (running.spec) env = { ...env, [`${host.envPrefix}_SPEC`]: running.spec };
+    }
     const active = activate(cfg, root, env, { host, payload, events });
     if (active.mode === 'off') return {};
 
-    const sessionId = normalizeSessionId(payload.session_id);
     const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot, host });
-    const context = { cfg, host, active, payload, env, root, sessionId, startedAt };
+    const context = { cfg, host, active, payload, env, root, sessionId, startedAt, build, store };
     /** Run `work` with the session under its lock. What it returns is used only after the state is saved. */
     context.inSession = (work) => store.update(sessionId, (saved) => {
       let session;
       try {
         // A session that moved to another project starts again there.
-        if (saved?.root === root) session = openSession(saved, context);
+        // One whose first prompt is the build command also starts again, so that it gets the start text of a build.
+        const startsWithBuild = build && saved?.turn === 0 && saved.role !== 'build';
+        if (startsWithBuild) context.earlierStart = saved.start_text;
+        else if (saved?.root === root) session = openSession(saved, context);
       } catch (error) {
         process.stderr.write(`modulator: the saved session cannot be continued and starts again (${error.message})\n`);
       }
@@ -1045,7 +1142,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
       store.prune();
       pruneWitnessDirs(cfg.stateDir);
     }
-    return active.mode === 'active' ? toHookOutput(eventName, said) : {};
+    return active.mode === 'active' ? withActivity(toHookOutput(eventName, said), said.activity, host, env) : {};
   } catch (error) {
     if (error instanceof ActivationError) {
       if (root && !mode) mode = resolveSessionConfig({ adapterId: host.id, cwd: checkoutRoot(root), env }).mode;
