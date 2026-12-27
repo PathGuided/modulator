@@ -14,15 +14,15 @@
 | Category | Count | Notes |
 | --- | ---: | --- |
 | **Total interventions** | **336** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 153 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 141 | Current hold or inconclusive verdict without a current advance |
+| Advancing / showing promise | 154 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 140 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 27 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **513** | 98 offline · 193 decision · 191 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$55.40** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **515** | 98 offline · 195 decision · 191 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$55.41** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (153)
+## Advancing / Showing Promise (154)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -106,6 +106,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [page-cusum-sequential-changepoint](interventions/page-cusum-sequential-changepoint/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete alarm and onset checks) scored 30/30 with CUSUM, 7/30 direct and 12/30 with advice. |
 | [post-edit-unchecked-finish-gate](interventions/post-edit-unchecked-finish-gate/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file post-edit closeout passes across 30 episodes/arm: 12/30 stock-disabled-verify-after-edit, 15/30 shipped-prose-verify-after-edit, and 2… |
 | [pratt-tdop-binding-power](interventions/pratt-tdop-binding-power/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Evaluated Vaughan Pratt (1973) single-loop asymmetric (lBp, rBp) Top-Down Operator Precedence (TDOP) against direct synthesis and matched precedence… |
+| [resume-prefix](interventions/resume-prefix/README.md) | decision | 3 (2/1/0) | DeepSeek V4.1: advance; Mistral 5 Nano: hold; node: hold | 2026-12-27 | A local shell binding recovered input reuse on one clean DeepSeek continuation. |
 | [shell-report-window](interventions/shell-report-window/README.md) | decision | 2 (1/1/0) | DeepSeek V4.1: hold; deterministic: advance; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Bash requests sized to avoid another transformation delivered 8/12 findings versus 3/12 for a complete indexed section and 5/12 for a fixed forward w… |
 | [weighted-potential-rollback-dsu](interventions/weighted-potential-rollback-dsu/README.md) | decision | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: advance; Mistral 5 Nano: hold | 2026-12-27 | Original grader (incomplete rollback checks) scored 28/30 for DSU guidance, 17/30 direct and 23/30 with advice. |
 | [zeller-green-checkpoint-delta](interventions/zeller-green-checkpoint-delta/README.md) | decision | 2 (1/0/1) | DeepSeek V4.1: retire; deterministic: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Pooled 12-file post-regression multi-turn passes across 30 episodes/arm: 7/30 stock-delayed-diffstat-tracker, 13/30 immediate-diffstat-prose-warning,… |
@@ -188,7 +189,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (141)
+## Held / Mixed / Needs Follow-Up (140)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -322,7 +323,6 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [interleaved-checks](interventions/interleaved-checks/README.md) | offline | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Interleaving a successful sibling command can hide a regression from the Pi repair ledger. |
 | [override-probes](interventions/override-probes/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Checks with conflicting values and an explicit empty override detected 9/12 source mutations versus 5/12 for isolated settings, gaining seven and los… |
 | [repair-check-identity](interventions/repair-check-identity/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Both keys classified 6 of 10 traces correctly. |
-| [resume-prefix](interventions/resume-prefix/README.md) | offline | 1 (0/1/0) | node: hold | 2026-12-27 | A shell-local transcript reference restored seven of eight resumed request prefixes. |
 | [resumed-pass](interventions/resumed-pass/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | A resumed test failure on an ignored input still reached review and finished. |
 | [revision-hunks](interventions/revision-hunks/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | Over 28 scripted native overwrites at eight historical changelog changes, hunk matching tied returning lines at 19 correct decisions. |
 | [test-history](interventions/test-history/README.md) | offline | 1 (0/1/0) | deterministic: hold | 2026-12-27 | History found an edited test first on 33 of 60 historical fixes versus 29 for imports and 26 for path tokens. |
