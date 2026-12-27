@@ -10,9 +10,15 @@ const SKIP_DIRS = new Set([
   '.next', '.nuxt', '.cache', 'vendor', 'coverage', 'tmp', '.elixir_ls',
   '__pycache__', '.venv', 'venv',
 ]);
-const SOURCE_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.ex', '.py']);
+const SOURCE_EXTS = new Set([
+  '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx', '.ex', '.py',
+  '.go', '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx',
+]);
 const MAX_SCAN_FILES = 360;
 const MAX_SCAN_BYTES = 160 * 1024;
+// C and Go imports sit at the top, so a larger file of theirs still counts them from its head.
+const RE_HEAD_ONLY = /\.(?:go|c|h|cc|cpp|cxx|hpp|hh|hxx)$/i;
+const MAX_HEAD_BYTES = 16 * 1024;
 const MAX_SCAN_DIRS = 400;
 const MAX_NAMES_CHARS = 48; // Long names must not push other hubs past the byte limit.
 
@@ -25,24 +31,25 @@ const RE_JS_EXPORT_NAME =
 const RE_EX_DEFMODULE = /^[^\S\n]*defmodule\s+([A-Z][A-Za-z0-9_.]*)\s+do\b/m;
 const RE_EX_ALIAS = /^[^\S\n]*(?:alias|import|use)\s+([A-Z][A-Za-z0-9_.]*)(?:\.\{([^}]+)\})?/gm;
 const RE_EX_PUBLIC_DEF = /^[^\S\n]*def\s+([a-z_][a-z0-9_?!]*)\s*(?:\(|do)/gm;
+// Comments and strings, removed first so that import lines in a docstring do not count.
+const RE_PY_NOT_CODE = /#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
+const RE_PY_IMPORT =
+  /(?:^|[;:])[^\S\n]*(?:from[^\S\n]+(\.*)([\w.]*)[^\S\n]*\bimport\b[^\S\n]*(\([^)]*\)|[^\n;]+)|import[^\S\n]+([^\n;]+))/gm;
+const RE_PY_PUBLIC_DEF = /^(?:(?:async[^\S\n]+)?def|class)[^\S\n]+([A-Za-z]\w*)/gm;
+// Imports come before all declarations, so every string up to the first one is an import path.
+const RE_GO_HEADER = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"([^"\n]*)"|`([^`]*)`|\b(?:func|type|var|const)\b/g;
+const RE_GO_EXPORT_NAME = /^(?:func|type)[^\S\n]+([A-Z]\w*)/gm;
+const RE_GO_MODULE = /^[^\S\n]*module[^\S\n]+"?([^\s"]+)/m;
+// Comments and strings are matched so that an include or a comment opener inside one is skipped.
+const RE_C_INCLUDE =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|^[^\S\n]*#[^\S\n]*include[^\S\n]*(?:"([^"\n]+)"|<([^>\n]+)>)|"(?:\\.|[^"\\\n])*"/gm;
 
-function readSource(abs) {
-  try {
-    if (lstatSync(abs).size > MAX_SCAN_BYTES) return null;
-    const text = readFileSync(abs, 'utf8');
-    return text.includes('\u0000') ? null : text;
-  } catch {
-    return null;
-  }
-}
-
-function readModuleLine(abs) {
+function readHead(abs, bytes) {
   let fd;
   try {
     fd = openSync(abs, 'r');
-    const head = Buffer.alloc(4096);
-    const text = head.toString('utf8', 0, readSync(fd, head, 0, head.length, 0));
-    return RE_EX_DEFMODULE.exec(text)?.[0] ?? '';
+    const head = Buffer.alloc(bytes);
+    return head.toString('utf8', 0, readSync(fd, head, 0, head.length, 0));
   } catch {
     return '';
   } finally {
@@ -50,9 +57,23 @@ function readModuleLine(abs) {
   }
 }
 
+function readSource(abs) {
+  try {
+    const large = lstatSync(abs).size > MAX_SCAN_BYTES;
+    if (large && !RE_HEAD_ONLY.test(abs)) return null;
+    const text = large ? readHead(abs, MAX_HEAD_BYTES) : readFileSync(abs, 'utf8');
+    return text.includes('\u0000') ? null : text;
+  } catch {
+    return null;
+  }
+}
+
+const readModuleLine = (abs) => RE_EX_DEFMODULE.exec(readHead(abs, 4096))?.[0] ?? '';
+
 // Breadth-first, so the directory limit drops the deepest directories.
 function listSources(cwd) {
   const paths = [];
+  const goMods = [];
   const dirs = [''];
   for (let next = 0; next < dirs.length && next < MAX_SCAN_DIRS; next++) {
     const relDir = dirs[next];
@@ -71,16 +92,18 @@ function listSources(cwd) {
         if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) dirs.push(rel);
       } else if (ent.isFile() && SOURCE_EXTS.has(extname(ent.name).toLowerCase())) {
         paths.push(rel);
+      } else if (ent.isFile() && ent.name === 'go.mod') {
+        goMods.push(rel);
       }
     }
   }
-  return paths;
+  return { paths, goMods };
 }
 
 // Above the file cap, reads an even stride of the list, so each directory is sampled in proportion.
 // Unread files stay import targets: '' for them, or the defmodule line that names an Elixir module.
 function collectWorkspaceFiles(cwd) {
-  const paths = listSources(cwd);
+  const { paths, goMods } = listSources(cwd);
   const stride = Math.max(1, paths.length / MAX_SCAN_FILES);
   const files = new Map();
   let picked = 0;
@@ -92,50 +115,166 @@ function collectWorkspaceFiles(cwd) {
       picked += 1;
       text = readSource(abs);
     }
-    // Below the cap, a path with no text is unreadable, binary or oversized and stays out.
+    // Below the cap, a path that gave no text (unreadable, binary or too large) stays out.
     if (text !== null) files.set(rel, text);
     else if (stride > 1) files.set(rel, rel.endsWith('.ex') ? readModuleLine(abs) : '');
   }
-  return { files, sampled: stride > 1 };
+  return { files, goMods, sampled: stride > 1 };
 }
 
-function exportedNames(path, src) {
-  let re = null;
-  if (path.endsWith('.ex')) re = RE_EX_PUBLIC_DEF;
-  else if (/\.(?:mjs|js|cjs|ts|tsx|jsx)$/.test(path)) re = RE_JS_EXPORT_NAME;
-  const names = new Set();
-  if (re) {
-    for (const match of src.matchAll(re)) {
-      if ([...names, match[1]].join(', ').length > MAX_NAMES_CHARS) break;
-      names.add(match[1]);
-      if (names.size >= 3) break;
-    }
-  }
-  return [...names];
-}
+const dirOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
-function resolveRelativeJs(fromFile, spec, fileSet) {
-  const base = fromFile.includes('/') ? fromFile.slice(0, fromFile.lastIndexOf('/')) : '';
+function joinPath(base, spec) {
   const parts = [];
   for (const seg of `${base}/${spec}`.split('/')) {
     if (!seg || seg === '.') continue;
     if (seg === '..') parts.pop();
     else parts.push(seg);
   }
-  const stem = parts.join('/');
+  return parts.join('/');
+}
+
+const pythonCode = (src) => src.replace(RE_PY_NOT_CODE, ' ').replace(/\\\r?\n/g, ' ');
+
+function exportedNames(cwd, paths) {
+  const names = new Set();
+  for (const path of paths) {
+    let src = readSource(join(cwd, path)) ?? '';
+    let re = null;
+    if (path.endsWith('.ex')) re = RE_EX_PUBLIC_DEF;
+    else if (path.endsWith('.go')) re = RE_GO_EXPORT_NAME;
+    else if (path.endsWith('.py')) {
+      re = RE_PY_PUBLIC_DEF;
+      src = pythonCode(src);
+    } else if (/\.(?:mjs|js|cjs|mts|cts|ts|tsx|jsx)$/.test(path)) re = RE_JS_EXPORT_NAME;
+    if (!re) continue;
+    for (const match of src.matchAll(re)) {
+      if ([...names, match[1]].join(', ').length > MAX_NAMES_CHARS) return [...names];
+      names.add(match[1]);
+      if (names.size >= 3) return [...names];
+    }
+  }
+  return [...names];
+}
+
+function resolveRelativeJs(fromFile, spec, fileSet) {
+  const stem = joinPath(dirOf(fromFile), spec);
   const candidates = [
     stem,
     stem.replace(/\.js$/, '.ts'),
     stem.replace(/\.mjs$/, '.mts'),
+    stem.replace(/\.cjs$/, '.cts'),
     `${stem}.mjs`, `${stem}.js`, `${stem}.ts`, `${stem}.tsx`, `${stem}.cjs`,
     `${stem}/index.mjs`, `${stem}/index.js`, `${stem}/index.ts`,
   ];
   return candidates.find((c) => fileSet.has(c)) ?? null;
 }
 
+// Each language turns one file's text into the files, or Go package directories, that it imports.
+// A target may repeat or not exist; the caller counts each known target once per importer.
+function jsImports(path, src, { fileSet }) {
+  return Array.from(src.matchAll(RE_JS_REL_IMPORT), (im) => resolveRelativeJs(path, im[1], fileSet));
+}
+
+function elixirImports(path, src, { elixirModules }) {
+  const targets = [];
+  for (const [, prefix, group] of src.matchAll(RE_EX_ALIAS)) {
+    const mods = group ? group.split(',').map((s) => `${prefix}.${s.trim()}`) : [prefix];
+    for (const mod of mods) targets.push(elixirModules.get(mod));
+  }
+  return targets;
+}
+
+function pythonModule(stem, fileSet) {
+  if (stem && fileSet.has(`${stem}.py`)) return `${stem}.py`;
+  const init = joinPath(stem, '__init__.py');
+  return fileSet.has(init) ? init : null;
+}
+
+function pythonImports(path, src, { fileSet }) {
+  const targets = [];
+  if (!src.includes('import')) return targets;
+  // An absolute name can start at any directory above the importer, nearest first, or at src/.
+  const dirs = dirOf(path).split('/').filter(Boolean);
+  // A directory inside a package is not a start: `import logging` there is the standard library.
+  const roots = dirs.map((_, i) => dirs.slice(0, dirs.length - i).join('/'))
+    .filter((dir) => !fileSet.has(`${dir}/__init__.py`));
+  roots.push('', 'src');
+  const listed = (text) => text.replace(/[()]/g, ' ').split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean);
+  for (const [, dots, from = '', names, plain] of pythonCode(src).matchAll(RE_PY_IMPORT)) {
+    if (plain !== undefined) {
+      for (const name of listed(plain)) {
+        for (const root of roots) {
+          const target = pythonModule(joinPath(root, name.replaceAll('.', '/')), fileSet);
+          if (!target) continue;
+          targets.push(target);
+          break;
+        }
+      }
+      continue;
+    }
+    if (dots.length > dirs.length + 1) continue;
+    const bases = dots ? [dirs.slice(0, dirs.length - dots.length + 1).join('/')] : roots;
+    for (const base of bases) {
+      const mod = joinPath(base, from.replaceAll('.', '/'));
+      // A listed name is a submodule if there is one, and otherwise comes from the module itself.
+      const found = listed(names)
+        .map((name) => (name !== '*' && pythonModule(joinPath(mod, name), fileSet)) || pythonModule(mod, fileSet))
+        .filter(Boolean);
+      if (found.length === 0) continue;
+      targets.push(...found);
+      break;
+    }
+  }
+  return targets;
+}
+
+function goImports(path, src, { goModules }) {
+  const targets = [];
+  for (const [token, quoted, raw] of src.matchAll(RE_GO_HEADER)) {
+    const spec = quoted ?? raw;
+    if (spec === undefined) {
+      if (token.startsWith('/')) continue;
+      break;
+    }
+    const mod = goModules.find((m) => spec === m.name || spec.startsWith(`${m.name}/`));
+    if (mod) targets.push(joinPath(mod.dir, spec.slice(mod.name.length)));
+  }
+  return targets;
+}
+
+function cImports(path, src, { fileSet, byName }) {
+  const targets = [];
+  if (!src.includes('include')) return targets;
+  for (const [, quoted, angled] of src.matchAll(RE_C_INCLUDE)) {
+    const spec = quoted ?? angled;
+    if (spec === undefined) continue;
+    if (quoted) {
+      const near = joinPath(dirOf(path), quoted);
+      if (fileSet.has(near)) {
+        targets.push(near);
+        continue;
+      }
+    } else if (!angled.includes('/')) continue; // <stdio.h> names a system header.
+    const matches = (byName.get(spec.slice(spec.lastIndexOf('/') + 1)) ?? [])
+      .filter((p) => p === spec || p.endsWith(`/${spec}`));
+    if (matches.length === 1) targets.push(matches[0]);
+  }
+  return targets;
+}
+
+function importsFor(path) {
+  if (path.endsWith('.ex')) return elixirImports;
+  if (path.endsWith('.py')) return pythonImports;
+  if (path.endsWith('.go')) return goImports;
+  if (/\.(?:c|h|cc|cpp|cxx|hpp|hh|hxx)$/i.test(path)) return cImports;
+  if (/\.(?:mjs|js|cjs|mts|cts|ts|tsx|jsx)$/.test(path)) return jsImports;
+  return null;
+}
+
 export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   if (!cwd || maxBytes < 64) return '';
-  const { files, sampled } = collectWorkspaceFiles(cwd);
+  const { files, goMods, sampled } = collectWorkspaceFiles(cwd);
   if (files.size < 4) return '';
 
   const allPaths = [...files.keys()].sort();
@@ -156,44 +295,45 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
 
   const fileSet = new Set(allPaths);
   const inDegree = new Map(nonTestPaths.map((p) => [p, 0]));
-  const elixirModToPath = new Map();
+  const elixirModules = new Map();
 
   for (const p of nonTestPaths) {
     if (!p.endsWith('.ex')) continue;
     const m = RE_EX_DEFMODULE.exec(files.get(p) ?? '');
-    if (m) elixirModToPath.set(m[1], p);
+    if (m) elixirModules.set(m[1], p);
   }
 
+  // Go imports name a package, so its directory is counted and printed instead of a file.
+  const goPackages = new Map();
+  for (const p of nonTestPaths) {
+    if (!p.endsWith('.go')) continue;
+    const dir = dirOf(p);
+    if (!goPackages.has(dir)) goPackages.set(dir, []);
+    goPackages.get(dir).push(p);
+  }
+  for (const dir of goPackages.keys()) inDegree.set(dir, 0);
+  const goModules = goMods
+    .map((p) => ({ dir: dirOf(p), name: RE_GO_MODULE.exec(readSource(join(cwd, p)) ?? '')?.[1] }))
+    .filter((m) => m.name)
+    .sort((a, b) => b.name.length - a.name.length);
+
+  const byName = new Map();
   for (const p of allPaths) {
-    const src = files.get(p) ?? '';
-    const seen = new Set();
-    if (p.endsWith('.ex')) {
-      for (const am of src.matchAll(RE_EX_ALIAS)) {
-        const prefix = am[1];
-        const mods = am[2]
-          ? am[2].split(',').map((s) => `${prefix}.${s.trim()}`)
-          : [prefix];
-        for (const mod of mods) {
-          const target = elixirModToPath.get(mod);
-          if (target && target !== p && !seen.has(target)) {
-            seen.add(target);
-            inDegree.set(target, (inDegree.get(target) ?? 0) + 1);
-          }
-        }
-      }
-    } else if (/\.(?:mjs|js|cjs|ts|tsx|jsx)$/.test(p)) {
-      for (const im of src.matchAll(RE_JS_REL_IMPORT)) {
-        const target = resolveRelativeJs(p, im[1], fileSet);
-        if (target && target !== p && inDegree.has(target) && !seen.has(target)) {
-          seen.add(target);
-          inDegree.set(target, (inDegree.get(target) ?? 0) + 1);
-        }
-      }
+    const name = p.slice(p.lastIndexOf('/') + 1);
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(p);
+  }
+
+  const index = { fileSet, byName, elixirModules, goModules };
+  for (const p of allPaths) {
+    const targets = importsFor(p)?.(p, files.get(p) ?? '', index);
+    for (const target of new Set(targets)) {
+      if (target !== p && inDegree.has(target)) inDegree.set(target, inDegree.get(target) + 1);
     }
   }
 
-  const hubs = nonTestPaths
-    .map((p) => ({ path: p, deg: inDegree.get(p) ?? 0 }))
+  const hubs = [...inDegree]
+    .map(([path, deg]) => ({ path, deg }))
     .filter((h) => h.deg >= 2)
     .sort((a, b) => b.deg - a.deg || (a.path < b.path ? -1 : 1))
     .slice(0, 4);
@@ -206,10 +346,10 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
     lines.push('hubs:');
     for (const h of hubs) {
       // Read again: the hub may be one the sample left unread.
-      const names = exportedNames(h.path, readSource(join(cwd, h.path)) ?? '');
+      const names = exportedNames(cwd, goPackages.get(h.path) ?? [h.path]);
       const symText = names.length ? ` [${names.join(', ')}]` : '';
       // A sample misses importers, so its count is only a lower bound.
-      lines.push(`- ${h.path} (in${sampled ? '>=' : '='}${h.deg})${symText}`);
+      lines.push(`- ${h.path || '.'} (in${sampled ? '>=' : '='}${h.deg})${symText}`);
     }
   }
 
