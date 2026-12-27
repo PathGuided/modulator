@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **397** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 185 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 167 | Current hold or inconclusive verdict without a current advance |
+| **Total interventions** | **400** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 187 | At least one non-superseded `advance` or `keep` verdict |
+| Held / mixed / needs follow-up | 168 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 30 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **579** | 136 offline · 195 decision · 217 build · 0 holdout · 31 notes |
-| **Recorded trial spend** | **$56.48** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **582** | 138 offline · 195 decision · 218 build · 0 holdout · 31 notes |
+| **Recorded trial spend** | **$56.49** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (185)
+## Advancing / Showing Promise (187)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -166,8 +166,10 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [build-freshness](interventions/build-freshness/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Changed headers with retained dependent objects identified five of six full recoveries and made eight exact decisions in eleven challenges. |
 | [capture-status](interventions/capture-status/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The 62-byte notice corrected 6/11 delivery decisions and lost none. |
 | [check-boundary](interventions/check-boundary/README.md) | offline | 1 (1/0/0) | node: advance | 2026-12-27 | After a saved continuation and a second compaction, stock preserved required check evidence on 3/11 histories. |
+| [check-override](interventions/check-override/README.md) | offline | 1 (1/0/0) | typescript-5.9.3: advance; typescript-7.1.2: advance | 2026-12-27 | An extra compiler run reached all relevant files in the registered panel. |
 | [compaction-declarations](interventions/compaction-declarations/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | The resolved binding filter preserved all 18 histories against 12 for whole-file validation and 7 for stock. |
 | [compaction-ledger-merge](interventions/compaction-ledger-merge/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Repeated compaction kept conflicting or duplicate code after rereads. |
+| [compiler-context](interventions/compiler-context/README.md) | offline | 1 (1/0/0) | typescript-5.9.3: advance; typescript-7.1.2: advance | 2026-12-27 | Each compiler classified 23/24 cases with a contextual-type check guarded by source directives and call shape. |
 | [compiler-inclusion](interventions/compiler-inclusion/README.md) | offline | 1 (1/0/0) | typescript-5.9.3: advance; typescript-7.1.2: advance | 2026-12-27 | Per compiler the one-pass check classified 20/20 paired projects, Pi 10, assuming full membership 19 and the appended challenge 15. |
 | [compiler-options](interventions/compiler-options/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Exact first previews rose from 1/16 to 11/16. |
 | [counterfactual-replay](interventions/counterfactual-replay/README.md) | offline | 1 (1/0/0) | deterministic: advance | 2026-12-27 | Single-file replay identified all eight injected faults in three extra focused suite runs each. |
@@ -220,7 +222,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (167)
+## Held / Mixed / Needs Follow-Up (168)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -236,6 +238,7 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [compaction-symbol-tabu-ledger](interventions/compaction-symbol-tabu-ledger/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | Across 24 paired 10-file post-compaction continuation sessions per arm (72 total, $0.03189 total spend), stock-steps-compaction scored 21/24 (87.5%),… |
 | [contradiction-pair](interventions/contradiction-pair/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-27 | All three models completed both jobs in both arms. |
 | [cutoff-continuation-surgery](interventions/cutoff-continuation-surgery/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: retire; Mistral 5 Nano: retire | 2026-12-27 | Evaluated $0-LLM Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery for continueCutOffReply in src/adapters/pi/pi-hooks.mjs against stock… |
+| [edit-encoding](interventions/edit-encoding/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Every arm passed both builds on each model. |
 | [env-config-referential-guard](interventions/env-config-referential-guard/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-27 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale keys. |
 | [go-diagnostic-repair](interventions/go-diagnostic-repair/README.md) | build | 2 (0/2/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | Neither route qualified. |
 | [grep-calibration](interventions/grep-calibration/README.md) | build | 1 (0/1/0) | DeepSeek V4.1: hold; Mistral 5 Nano: hold | 2026-12-27 | The initial result exposed more targets but every builder started with reads. |
