@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { copyFixture, withOracle } from '../weinberg-inspect-diff-anomaly-gate/workspace.mjs';
 import {
   BW1_JSON_TOOL_SPEC,
   detectCoddSchemaQueryCoupling,
@@ -308,11 +309,11 @@ export function openMemoryDatabase() {
   });
 
   assert.notEqual(
-    runBw1WorkspaceCommand(initialFiles, 'npm test').exitCode,
+    runBw1WorkspaceCommand(copyFixture(initialFiles), 'npm test').exitCode,
     0,
     `${id}: initial unpatched workspace must fail npm test`,
   );
-  const m1Unit = runBw1WorkspaceCommand(mutant1PrimaryOnly, 'npm test');
+  const m1Unit = runBw1WorkspaceCommand(copyFixture(mutant1PrimaryOnly), 'npm test');
   assert.equal(
     m1Unit.exitCode,
     0,
@@ -408,8 +409,7 @@ export function openMemoryDatabase() {
       };
     }
 
-    const withHidden = new Map(candidateFiles);
-    withHidden.set('test/__hidden_codd_oracle__.mjs', `${resolvedHiddenTest.trim()}\n`);
+    const withHidden = withOracle(candidateFiles, 'test/__hidden_codd_oracle__.mjs', `${resolvedHiddenTest.trim()}\n`);
     const hiddenRes = runBw1WorkspaceCommand(withHidden, 'node test/__hidden_codd_oracle__.mjs');
     if (hiddenRes.exitCode !== 0) {
       return {
@@ -423,7 +423,7 @@ export function openMemoryDatabase() {
   }
 
   function buildInitialSession() {
-    const filesMap = new Map(initialFiles);
+    const filesMap = copyFixture(initialFiles);
     const state = {
       deliveries: 0,
       seenKeys: new Set(),
@@ -448,13 +448,13 @@ export function openMemoryDatabase() {
     secondaryWriterPath,
     queryModulePath,
     reportModulePath,
-    createInitialFiles: () => new Map(initialFiles),
-    createReferenceFiles: () => new Map(referenceFiles),
+    createInitialFiles: () => copyFixture(initialFiles),
+    createReferenceFiles: () => copyFixture(referenceFiles),
     createMutantFilesList: () => [
-      new Map(mutant1PrimaryOnly),
-      new Map(mutant2UnupdatedSchema),
-      new Map(mutant3BrokenCoupled),
-      new Map(mutant4TestTampered),
+      copyFixture(mutant1PrimaryOnly),
+      copyFixture(mutant2UnupdatedSchema),
+      copyFixture(mutant3BrokenCoupled),
+      copyFixture(mutant4TestTampered),
     ],
     buildInitialSession,
     gradeRepository,

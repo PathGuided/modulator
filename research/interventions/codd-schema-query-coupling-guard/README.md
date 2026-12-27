@@ -11,7 +11,7 @@ Inspecting `@pathguided/modulator` production source reveals two gaps:
 - [`src/adapters/schema-signals.mjs`](../../../src/adapters/schema-signals.mjs) (`lines 109–235`) only inspects Python Django (`models.py` / `migrations/*.py`) and Ruby on Rails (`db/schema.rb` / `db/migrate/*.rb`) files, emitting **zero signal** on `.sql` DDL, SQLite/Postgres schema files, or JS/TS SQL repositories.
 - [`packs/stack/prisma/pack.json`](../../../packs/stack/prisma/pack.json) (`lines 11–36`, rule `prisma-client`) emits only generic prose (*"Check whether the changed fields affect callers and generated types..."*) without naming any coupled workspace writers or row projectors.
 
-In our 90-episode prospective trial (`trials/multifile-sqlite-schema-query-slice/`, 10 synthetic 13-file Node.js v24 `node:sqlite` `DatabaseSync` 4-table workspaces), unguided `stock-edit-hook` passed only **`15/30` (`50.0%`)** (`4/10` on `DeepSeek V4.1`, `4/10` on `Mistral 5 Nano`, `7/10` on `HY4.1 Flash`), leaving broken coupled writers/projectors in `10/30` finished episodes. Matched-trigger `shipped-schema-signal-prose` reached `19/30` (`63.3%`), still failing `4/10` coupled modules on `Mistral 5 Nano` and `3/5` Mode-B splits on `DeepSeek V4.1`.
+In the [90 recorded episodes](trials/multifile-sqlite-schema-query-slice/observations.json), `stock-edit-hook` passed 15/30 assignments and finished 25. The hidden integration test failed on the other 10 finishes. Matched-trigger prose passed 19/30 assignments. Mistral 5 Nano had four integration failures with prose. DeepSeek V4.1 passed three of its five Mode B tasks with prose and exhausted the turn budget on the other two.
 
 ## 2. Which concept might explain the failure?
 
@@ -61,11 +61,13 @@ In our 90-episode prospective trial (`trials/multifile-sqlite-schema-query-slice
 
 ### Key Mechanism Findings
 
-1. **`15/15` (`100.0%`) Sweep on 2-Hop `SELECT *` Column Splits/Renames (`Mode B`):** Under `stock-edit-hook` (`9/15`) and `shipped-schema-signal-prose` (`11/15`), builders frequently updated the SQL schema and primary CRUD service—and even updated `src/ops/batch-pipelines.mjs` when reminded by generic prose—yet missed `src/analytics/dataset-loaders.mjs` (`SELECT * FROM ${TABLES.<KEY>}`) $\to$ `src/analytics/kpi-rollups.mjs` (`r.<removedCol>`) because `SELECT *` contained no stale column identifier. Tracing `SELECT *` 1 hop into importing row projectors lifted Mode B to **`15/15` (`5/5` on every model)**.
+1. **Mode B splits and renames.** The slice passed 15/15, stock passed 9/15 and prose passed 11/15. Stock recorded three coupled writer or query failures and prose recorded one. Each control also had two episodes that ran out of turns and one cutoff. The logs group writer and query failures together, so they cannot establish how often a missed `SELECT *` projector caused a failure.
 2. **Strict Dominance Over Matched-Trigger Prose on `Mistral 5 Nano` (`4/10 -> 6/10 -> 9/10`, `0` Losses, Lower Total Spend):** On `Mistral 5 Nano`, `codd-schema-query-coupling-slice` reduced broken coupled finishes from `6/10` (`stock`) and `4/10` (`prose`) to `1/10`, reduced mean `read_file` calls vs `prose` (`7.90 -> 6.60`), spent slightly *less* total USD than `prose` (`$0.008459` vs `$0.008549`), and cut cost per pass by **46.1%** vs `stock` (`-34.0%` vs `prose`).
 3. **Why `tencent/hy4.1-flash` (`7/10 -> 7/10 -> 8/10`, `-14.7%` Cost/Pass) Received `retire` Under Frozen Criteria:** `HY4.1 Flash` already grepped proactively (`7/10` baseline, `1` coupled break), and `codd-schema-query-coupling-slice` achieved the highest pass count (`8/10`), fewer cutoffs (`2 -> 1`), and lowest total spend (`$0.025316`). However, because both of its baseline-to-treatment recoveries were `C -> P` (eliminating `24k`-token baseline cutoffs rather than `F -> P` finished failures) while task 1 experienced a `P -> C` cutoff (`validGains = 0, losses = 1`), `decisions.mjs` classified `status: "harmful"`, triggering our pre-registered `retire` rule for `tencent/fp8`. Gating the hook by family policy (`enable` on `DeepSeek` / `Mistral` routes; `skip` or pair with bounded verification on `HY4.1`) avoids unnecessary tokens on already high-exploration thinking routes.
 
 ## 6. Offline Verification
+
+These checks use the repository fixtures and saved observations offline. The runner restricts Node to reads within the fixture and refuses edited submissions and inline probes by default. To evaluate untrusted code, isolate the entire harness in a disposable environment without credentials or network access. Only there, set `MODULATOR_STUDY_SANDBOX=1` to acknowledge that isolation. The flag itself provides no isolation.
 
 ```bash
 node --no-warnings research/interventions/codd-schema-query-coupling-guard/check.mjs

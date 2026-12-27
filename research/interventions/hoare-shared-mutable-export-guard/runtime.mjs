@@ -5,14 +5,13 @@
  * Targets `onToolResult` post-`edit`/`write` in `src/adapters/pi/pi-hooks.mjs` (lines 1596-1635).
  */
 
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
+import { isWorkspacePath } from '../dolstra-codegen-provenance-guard/workspace.mjs';
 import {
   extractBalancedJsonValues,
   normalizePosix,
   parseJsonActionCalls,
+  runBw1WorkspaceCommand,
 } from '../codd-schema-query-coupling-guard/runtime.mjs';
 
 export { extractBalancedJsonValues, normalizePosix, parseJsonActionCalls };
@@ -872,94 +871,7 @@ export function buildPostEditHoareModulatorNote({ arm, editedPath, nextText, fil
 }
 
 export function runBw2WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 3000 } = {}) {
-  const cmd = String(rawCommand ?? '').trim();
-  const pkg = JSON.parse(filesMap.get('package.json') ?? '{}');
-  const scripts = pkg.scripts ?? {};
-
-  let resolved = cmd;
-  if (cmd === 'npm test' || cmd === 'npm t' || cmd === 'npm run test') {
-    if (!scripts.test) return { exitCode: 1, output: 'npm ERR! Missing script: "test"' };
-    resolved = scripts.test;
-  } else {
-    const npmRun = /^npm\s+run\s+([A-Za-z0-9_:.-]+)$/.exec(cmd);
-    if (npmRun) {
-      if (!Object.hasOwn(scripts, npmRun[1])) {
-        return {
-          exitCode: 1,
-          output: `npm ERR! Missing script "${npmRun[1]}". Available scripts: ${Object.keys(scripts).join(', ')}`,
-        };
-      }
-      resolved = scripts[npmRun[1]];
-    }
-  }
-
-  const nodeM = /^node\s+(.+)$/.exec(resolved);
-  if (!nodeM) {
-    return {
-      exitCode: 1,
-      output: `Unsupported command "${cmd}". Use \`npm test\`, \`node <test-file>.mjs\`, or \`node -e "..."\`.`,
-    };
-  }
-
-  const argStr = nodeM[1].trim();
-  const args = [];
-  let cur = '';
-  let quote = null;
-  for (let i = 0; i < argStr.length; i++) {
-    const c = argStr[i];
-    if (quote) {
-      if (c === '\\' && i + 1 < argStr.length && argStr[i + 1] === quote) {
-        cur += quote;
-        i += 1;
-      } else if (c === quote) {
-        quote = null;
-      } else {
-        cur += c;
-      }
-    } else if (c === '"' || c === "'") {
-      quote = c;
-    } else if (/\s/.test(c)) {
-      if (cur.length > 0) {
-        args.push(cur);
-        cur = '';
-      }
-    } else {
-      cur += c;
-    }
-  }
-  if (cur.length > 0) args.push(cur);
-
-  const hasParentTraversal = args.some(
-    (a, idx) =>
-      idx > 0 &&
-      (args[idx - 1] === '-e' || args[idx - 1] === '--eval')
-        ? false
-        : /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(a),
-  );
-  if (hasParentTraversal) {
-    return { exitCode: 1, output: 'Parent directory traversal outside checkout is disallowed.' };
-  }
-
-  const dir = mkdtempSync(join(tmpdir(), 'modulator-bw2-ws-'));
-  try {
-    for (const [rel, content] of filesMap.entries()) {
-      const full = join(dir, rel);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content, 'utf8');
-    }
-    const res = spawnSync(process.execPath, args, {
-      cwd: dir,
-      env: {},
-      timeout: timeoutMs,
-      encoding: 'utf8',
-    });
-    return {
-      exitCode: res.status ?? 1,
-      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || 'OK (exit 0)',
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  return runBw1WorkspaceCommand(filesMap, rawCommand, { timeoutMs });
 }
 
 export const BW2_JSON_TOOL_SPEC = `You are implementing a feature in a 13-file Node.js ESM service repository.
@@ -1031,6 +943,10 @@ export function stepBw2JsonActions({ arm, filesMap, state, actionCalls }) {
       results.push({ action: 'grep_files', pattern: pat, ok: true, matches: hits });
     } else if (kind === 'edit_file' || kind === 'write_file') {
       const p = normalizePosix(tc.path || '');
+      if (!isWorkspacePath(p)) {
+        results.push({ action: kind, path: p, ok: false, error: 'Expected a relative workspace path.' });
+        continue;
+      }
       const prevText = filesMap.get(p) ?? '';
       let editOk = false;
       let nextText = prevText;

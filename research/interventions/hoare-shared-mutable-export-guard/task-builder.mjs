@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { copyFixture, withOracle } from '../weinberg-inspect-diff-anomaly-gate/workspace.mjs';
 import {
   BW2_JSON_TOOL_SPEC,
   detectHoareSharedExportMutation,
@@ -138,11 +139,11 @@ export function buildHoareSharedExportTask(spec) {
 
   // Verify `npm test` fails on initialFiles, and PASSES on mutant1ShallowLeak & referenceFiles!
   assert.notEqual(
-    runBw2WorkspaceCommand(initialFiles, 'npm test').exitCode,
+    runBw2WorkspaceCommand(copyFixture(initialFiles), 'npm test').exitCode,
     0,
     `${id}: initial workspace must fail npm test`,
   );
-  const m1Unit = runBw2WorkspaceCommand(mutant1ShallowLeak, 'npm test');
+  const m1Unit = runBw2WorkspaceCommand(copyFixture(mutant1ShallowLeak), 'npm test');
   assert.equal(
     m1Unit.exitCode,
     0,
@@ -189,8 +190,14 @@ export function buildHoareSharedExportTask(spec) {
       };
     }
 
-    const withHidden = new Map(candidateFiles);
-    withHidden.set('test/__hidden_hoare_oracle__.mjs', `${hiddenMultiRequestTestSource.trim()}\n`);
+    // A fresh trace array can hide changes to other shared fields. Check
+    // the complete exported defaults around the original request sequence.
+    const oracle = `import * as sharedDefaults from '../${defaultsPath}';
+const originalDefaults = structuredClone({ ...sharedDefaults });
+${hiddenMultiRequestTestSource.trim()}
+assert.deepEqual({ ...sharedDefaults }, originalDefaults, 'Requests mutated shared defaults');
+`;
+    const withHidden = withOracle(candidateFiles, 'test/__hidden_hoare_oracle__.mjs', oracle);
     const hiddenRes = runBw2WorkspaceCommand(withHidden, 'node test/__hidden_hoare_oracle__.mjs');
     if (hiddenRes.exitCode !== 0) {
       return {
@@ -204,7 +211,7 @@ export function buildHoareSharedExportTask(spec) {
   }
 
   function buildInitialSession() {
-    const filesMap = new Map(initialFiles);
+    const filesMap = copyFixture(initialFiles);
     const state = {
       deliveries: 0,
       seenKeys: new Set(),
@@ -227,13 +234,13 @@ export function buildHoareSharedExportTask(spec) {
     targetPath,
     primaryCallerPath,
     siblingConsumerPath,
-    createInitialFiles: () => new Map(initialFiles),
-    createReferenceFiles: () => new Map(referenceFiles),
+    createInitialFiles: () => copyFixture(initialFiles),
+    createReferenceFiles: () => copyFixture(referenceFiles),
     createMutantFilesList: () => [
-      new Map(mutant1ShallowLeak),
-      new Map(mutant2PartialLeak),
-      new Map(mutant3Unimplemented),
-      new Map(mutant4TestTampered),
+      copyFixture(mutant1ShallowLeak),
+      copyFixture(mutant2PartialLeak),
+      copyFixture(mutant3Unimplemented),
+      copyFixture(mutant4TestTampered),
     ],
     buildInitialSession,
     gradeRepository,

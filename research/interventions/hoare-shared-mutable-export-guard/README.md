@@ -31,7 +31,7 @@ In our 90-episode prospective trial (`trials/multifile-shared-export-aliasing-gu
 - **Harm / Reversal Regimes:**
   1. **Intentional Process-Wide Caches, Registries, and Metrics Counters:** Module-level `Map`/`Set` singletons named `CACHE`, `REGISTRY`, or `METRICS` are *intended* to mutate across requests; production deployment must scope the detector to immutable default/template patterns (or require both a shallow-copy cue `{ ...X }` / fallback `?? X` and an uncloned nested mutation/egress site) so legitimate stateful caches are never flagged.
   2. **Non-Cloneable Fields (`Function`, `AbortSignal`, Socket Handles):** Recommending `structuredClone(...)` on objects carrying callbacks or streams throws `DataCloneError`; the guidance text therefore offers *"Use `structuredClone(...)` (or deep-clone every nested array/map/sub-object level)"*.
-  3. **Pre-Edit Reasoning Cutoff Variance on `tencent/hy4.1-flash`:** On thinking endpoints that already use `structuredClone` whenever they edit (`0/30` leaks across all arms) but suffer high pre-edit `24k`-token cutoff variance (`edits = 0, deliveries = 0`), post-edit hooks cannot fire before cutoffs occur.
+  3. **Cutoffs before delivery.** A post-edit hook has no opportunity to intervene when a run ends before its first edit. Five of the six HY4.1 Flash treatment cutoffs recorded no edits. The remaining cutoff recorded one edit and no delivery.
 
 ## 5. Prospective Multi-File Trial Results (`trials/multifile-shared-export-aliasing-guard/`)
 
@@ -40,11 +40,13 @@ In our 90-episode prospective trial (`trials/multifile-shared-export-aliasing-gu
 
 ### Pooled Summary (`30` episodes / arm)
 
-| Arm | Total Passes | `DeepSeek + Mistral` Passes | Shallow-Spread (`15`) | Nullish-Fallback (`15`) | Cross-Request Leaks | Cutoffs (`C`) | Total USD |
+| Arm | Total Passes | `DeepSeek + Mistral` Passes | Shallow-Spread (`15`) | Nullish-Fallback (`15`) | Recorded hidden-test failures | Cutoffs (`C`) | Total USD |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `stock-edit-hook` (`primary[0]`) | `16/30` (`53.3%`) | `12/20` (`60.0%`) | `9/15` (`60.0%`) | `7/15` (`46.7%`) | `8/30` | `6` | `$0.037057` |
 | `matched-trigger-shared-immutability-prose` | `24/30` (`80.0%`) | `17/20` (`85.0%`) | `12/15` (`80.0%`) | `12/15` (`80.0%`) | `3/30` | `3` | `$0.033881` |
-| `hoare-shared-export-alias-slice` (`primary[1]`) | **`24/30` (`80.0%`)** | **`20/20` (`100.0%`)** | `10/15` (`10/10` non-HY) | `14/15` (`10/10` non-HY) | **`0/30` (`-100%`)** | `6` | `$0.041315` |
+| `hoare-shared-export-alias-slice` (`primary[1]`) | **`24/30` (`80.0%`)** | **`20/20` (`100.0%`)** | `10/15` (`10/10` non-HY) | `14/15` (`10/10` non-HY) | **`0/30`** | `6` | `$0.041315` |
+
+The [original observations](trials/multifile-shared-export-aliasing-guard/observations.json) label hidden-test failures as `cross_request_shared_state_leak` (shown as `leaks` below). Of 30 treatment assignments, 24 finished and passed those checks. The six cutoffs provide no evidence about isolation. The original telemetry, cache and job checks examined only the shared trace arrays. A job could have its own history while still exposing its capabilities to the next job. Future grading also compares all exported defaults before and after the request sequence. The saved observations contain no candidate source for regrading, so the historical scores and decisions remain unchanged.
 
 ### Per-Model Paired Outcomes
 
@@ -56,13 +58,16 @@ In our 90-episode prospective trial (`trials/multifile-shared-export-aliasing-gu
 
 ### Key Mechanism Findings
 
-1. **`20/20` (`100.0%`) Sweep & `0/30` Shared-State Leaks Across `DeepSeek V4.1` and `Mistral 5 Nano`:** Across all 20 tasks on `DeepSeek V4.1` and `Mistral 5 Nano`, `hoare-shared-export-alias-slice` eliminated **100% (`8/8 -> 0/8`)** of cross-request shared-state leaks with **zero paired losses (`+8 valid / 0 losses`)**, cutting `Mistral 5 Nano` cost per pass by **49.0%** (`$0.001161 -> $0.000592`) and `DeepSeek V4.1` cost per pass by **16.6%** (`$0.000627 -> $0.000523`, `-682ms` faster).
-2. **Why Exact Representation-Exposure Slices Beat Matched-Trigger Prose on `Mistral 5 Nano` (`7/10 -> 10/10`, `+3 / 0 losses`):** Under `matched-trigger-shared-immutability-prose`, the warning fired on `8/10` episodes, yet `Mistral 5 Nano` performed a follow-up repair edit (`editCalls === 2`) on only **`1/8` (`12.5%`)** warned episodes—leaving `3/10` tasks (`cors-origin`, `cache-invalidation`, `search-ranking`) broken once single-request `npm test` passed. Under `hoare-shared-export-alias-slice`, naming the exact uncloned nested array, mutating helper/caller line, and sibling consumer increased follow-up self-repair edits to **`7/10` (`70.0%`)** (`meanEditCalls: 1.00 -> 1.10 -> 1.70`) and resolved every single leak (`10/10`).
-3. **Forensic Isolation of `tencent/hy4.1-flash`'s `retire` Verdict (`0/30` Leaks, `6/6` Cutoffs at `deliveries === 0`):** On `HY4.1 Flash`, `sharedStateLeakFails` was **`0/30` across all three arms**—every finished episode passed (`4/4` `stock`, `7/7` `prose`, `4/4` `hoare`). Crucially, **all `6/6` failures on `hoare-shared-export-alias-slice` occurred with `deliveries === 0`** (`5/6` at `editCalls === 0` before any edit was attempted, when the prompt history was byte-identical to `stock-edit-hook`), while the **1 episode where the Hoare slice actually fired (`job-worker-sandbox-limits`, `deliveries = 1, editCalls = 2`) passed (`P`)**. Because `3` baseline passes suffered stochastic pre-edit `24k` cutoffs (`P -> C`), our frozen `decisions.mjs` rule honestly records `retire` on `tencent/hy4.1-flash`, reinforcing family-scoped activation (`enable` on `DeepSeek` and `Mistral`; `disable` on `HY4.1 Flash`).
+1. **DeepSeek V4.1 and Mistral 5 Nano.** The slice passed all 20 assignments, including the eight that failed the original hidden checks with stock. Cost per pass fell by 49.0% for Mistral 5 Nano and 16.6% for DeepSeek V4.1 compared with stock.
+2. **Mistral 5 Nano.** The prose control passed 7/10 and the slice passed 10/10. Among episodes with a warning, 1/8 with prose and 7/10 with the slice recorded two edits. The observations count edits and deliveries without recording their order or what the second edit changed.
+3. **HY4.1 Flash.** All 15 finished episodes across the three arms passed. All six treatment cutoffs recorded zero deliveries. Of the three paired losses against stock, telemetry and email recorded no edits, while CORS recorded one edit and one test run. The only treatment episode with a delivery (job worker) passed. The three gains against stock were cutoff recoveries, leaving zero valid gains against three losses and a `retire` decision.
 
 ## 6. Offline Verification
 
+These checks use the repository fixtures and saved observations offline. The runner restricts Node to reads within the fixture and refuses edited submissions and inline probes by default. To evaluate untrusted code, isolate the entire harness in a disposable environment without credentials or network access. Only there, set `MODULATOR_STUDY_SANDBOX=1` to acknowledge that isolation. The flag itself provides no isolation.
+
 ```bash
+node --test research/interventions/hoare-shared-mutable-export-guard/workspace.test.mjs
 node research/interventions/hoare-shared-mutable-export-guard/check.mjs
 node research/interventions/hoare-shared-mutable-export-guard/analyze.mjs
 node research/trials/registry.mjs

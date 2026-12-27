@@ -4,7 +4,8 @@ import { assignments } from '../../trials/paired.mjs';
 import { digest, sumUsd } from '../../trials/registry.mjs';
 import { TRIAL_ID, analyze, readTrialJson } from './analyze.mjs';
 import { detectHoareSharedExportMutation } from './runtime.mjs';
-import { TASKS, TASK_IDS } from './tasks.mjs';
+import { TASKS, TASK_IDS, TASK_BY_ID } from './tasks.mjs';
+import { copyFixture } from '../weinberg-inspect-diff-anomaly-gate/workspace.mjs';
 
 const plan = readTrialJson('plan', TRIAL_ID);
 const planHash = digest(plan);
@@ -50,6 +51,20 @@ for (const task of TASKS) {
     );
     hoareSliceChecks += 1;
   }
+}
+
+// Verify the grader also catches job capabilities leaking independently of history.
+{
+  const task = TASK_BY_ID.get('job-worker-sandbox-limits-nullish-merge-leak');
+  const [shallow] = task.createMutantFilesList();
+  // Keep the shallow merge but make the caller's trace private.
+  shallow.set(task.primaryCallerPath, `import { buildSandboxSpec } from '../middleware/sandbox-spec.mjs';
+export function prepareJobContainer(jobId, job) {
+  return { jobId, sandbox: { ...buildSandboxSpec(job), spawnHistory: [String(jobId)] } };
+}
+`);
+  const grade = task.gradeRepository(copyFixture(shallow));
+  assert.equal(grade.failureKind, 'cross_request_shared_state_leak', grade.detail);
 }
 
 const { jobs } = assignments(plan);

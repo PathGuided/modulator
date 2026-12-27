@@ -7,10 +7,9 @@
  * hook in `src/adapters/pi/pi-hooks.mjs` (lines 1596-1635).
  */
 
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { posix } from 'node:path';
+import { isWorkspacePath } from '../dolstra-codegen-provenance-guard/workspace.mjs';
+import { runWorkspace } from '../weinberg-inspect-diff-anomaly-gate/workspace.mjs';
 
 const SOURCE_EXT_RE = /\.[cm]?[jt]s$/i;
 const TEST_PATH_RE = /(?:^|\/)test\/|\.test\.[cm]?[jt]s$/i;
@@ -615,31 +614,11 @@ export function runBw1WorkspaceCommand(filesMap, rawCommand, { timeoutMs = 3500 
   }
   if (cur.length > 0) args.push(cur);
 
-  if (args.some((a) => a.includes('..') && !a.includes('import('))) {
-    return { exitCode: 1, output: 'Parent directory traversal outside checkout is disallowed.' };
-  }
-  const finalArgs = args.includes('--no-warnings') ? args : ['--no-warnings', ...args];
-
-  const dir = mkdtempSync(join(tmpdir(), 'modulator-bw1-ws-'));
-  try {
-    for (const [rel, content] of filesMap.entries()) {
-      const full = join(dir, rel);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content, 'utf8');
-    }
-    const res = spawnSync(process.execPath, finalArgs, {
-      cwd: dir,
-      env: {},
-      timeout: timeoutMs,
-      encoding: 'utf8',
-    });
-    return {
-      exitCode: res.status ?? 1,
-      output: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 2400) || 'OK (exit 0)',
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  // The SQLite fixture uses --no-warnings. Only pass the script or probe
+  // to the shared runner, which controls Node options and checks the snapshot.
+  if (args[0] === '--no-warnings') args.shift();
+  const { exitCode, output } = runWorkspace(filesMap, [args], { timeoutMs, allowProbe: true });
+  return { exitCode, output };
 }
 
 export const BW1_JSON_TOOL_SPEC = `You are implementing a feature in a 13-file Node.js v24 ESM repository backed by built-in \`node:sqlite\` (\`DatabaseSync\`).
@@ -712,6 +691,10 @@ export function stepBw1JsonActions({ arm, filesMap, state, actionCalls }) {
       results.push({ action: 'grep_files', pattern: pat, ok: true, matches: hits });
     } else if (kind === 'edit_file' || kind === 'write_file') {
       const p = normalizePosix(tc.path || '');
+      if (!isWorkspacePath(p)) {
+        results.push({ action: kind, path: p, ok: false, error: 'Expected a relative workspace path.' });
+        continue;
+      }
       const prevText = filesMap.get(p) ?? '';
       let editOk = false;
       let nextText = prevText;

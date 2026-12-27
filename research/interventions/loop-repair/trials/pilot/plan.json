@@ -1,0 +1,34 @@
+{
+  "id": "pilot",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Statistical profiling and liveness diagnosis",
+  "mechanism": "Reveal at most two hot file locations from background sampling on an opted-in timed-out Node command. Same fixed scripts and preload in both arms.",
+  "trigger": "Direct Node command exceeded one second. Dominant local CPU location in final 80 samples. Use a single initial capture per task for both arms and all families, retain raw timeout when absent on later runs.",
+  "hypothesis": "Locations can improve verified data repairs or reduce repeated checks. A hot utility can distract from the caller and the underlying config.",
+  "arms": {
+    "stock": "Plain timeout. Fresh checkout, no modified hunk for static triage.",
+    "sample": "Also display sampled file and line followed by first distinct caller if available."
+  },
+  "primary": [
+    "stock",
+    "sample"
+  ],
+  "tasks": [
+    "routing",
+    "paging"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 403551,
+  "repeats": 1,
+  "budgetUsd": 0.15,
+  "settings": "OpenRouter temperature zero. DeepSeek low pareto-inference/fp8 Pareto Inference, Mistral low mistral/contributor Mistral and HY high tencent/fp8 Tencent. No fallback. Verify model and provider every call. Serial, 16384 tokens per response. No session turn or time limits. Explicit 1s SIGKILL per deliberately stalled check. Three consecutive fully rejected tool batches end as I.",
+  "source": "Two new multi-file service checkouts with an empty diff, JSON-only editing and one permitted Node command. No reuse of location or timing cases. A string-lookup graph yielded no usable frame in four development runs. Exclude it and test an indexed adjacency representation. No signal means skip before calls if either initial capture provides no frames. Drop synchronous sampling after observed harm.",
+  "outcome": "P for clean completion with the intended semantic configuration in every file and latest integration test passing after last edit. F other normal finishes. I invalid response or repeated rejected batches. C length cutoff. Record correct state, verified, reads, timeouts after initial capture, errors, edits, command attempts, tokens, cost and elapsed ms.",
+  "decision": "Hold at calibration. Qualify for an independent panel per family only for 1/2 stock, 2/2 sample, no I or C, and no lost correct or verified final state. Report other costs as descriptive only. No stopping across families.",
+  "limits": "Enriched for delivery. Trusted fixed command, constrained data-only editing and synthetic loop onset delay. Reuses initial observation across families. No unsupervised launch, transfer or prevalence inference."
+}
