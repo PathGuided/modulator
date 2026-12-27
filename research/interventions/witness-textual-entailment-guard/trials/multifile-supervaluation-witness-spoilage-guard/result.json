@@ -1,0 +1,88 @@
+{
+  "planHash": "f23b6dcb029517b36d90bbf36abe99b89a89ae902173fedc53ed3517ebaf8e4c",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-witness-delivery",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.023352646104,
+      "elapsedMs": 571480
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "skeptical-builder-closing-prose",
+      "marks": "FPPPPPPPPP",
+      "usd": 0.019425144024,
+      "elapsedMs": 468752
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "supervaluation-entailment-witness-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.018008541756,
+      "elapsedMs": 488257
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-witness-delivery",
+      "marks": "PPPPPFPPPP",
+      "usd": 0.010284326,
+      "elapsedMs": 131375
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "skeptical-builder-closing-prose",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.012061952,
+      "elapsedMs": 166250
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "supervaluation-entailment-witness-gate",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.010942854,
+      "elapsedMs": 146754
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-witness-delivery",
+      "marks": "FPPPFFCPPF",
+      "usd": 0.0222864965,
+      "elapsedMs": 701008
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "skeptical-builder-closing-prose",
+      "marks": "FPFPPPPPFF",
+      "usd": 0.0223595005,
+      "elapsedMs": 623927
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "supervaluation-entailment-witness-gate",
+      "marks": "PPPPFPPPFF",
+      "usd": 0.0160726105,
+      "elapsedMs": 467083
+    }
+  ],
+  "finding": "Across 90 sessions, the gated arm passed 27/30 tasks (12/12 valid controls, 15/18 defective or mixed), compared with 23/30 for stock and 25/30 for skeptical prose. It used 87 builder turns ($0.04502), versus 119 ($0.05592) for stock and 103 ($0.05385) for prose. Gate A rejected 12/43 probes (nine walkthrough examples, two example comments and one paraphrase). Probe validity was not independently labeled. Each arm ran its own searches and three of five gains over stock involved no filtering. HY lost the airline task on a zero-probe draw. All models remain on hold.",
+  "next": "Hold across all three endpoints pending a frozen-W0 shared-witness-packet replication on multi-file valid-carveout + mixed builds (eliminating independent witness-draw variance on HY4.1 and concentrating statistical power on spoilage-prone tasks where stock-witness-delivery drops below 60%) before shipping Gate A+B into src/adapters/pi/witness.mjs findWitnesses.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "The gated arm passed 10/10 versus 9/10 for both controls and filtered 3/15 probes. The coldchain gain involved no filtering. Spend was 22.9% lower and mean latency 14.6% lower than stock. One gain falls short of the two required.",
+      "next": "Replicate on a spoilage-enriched multi-file suite with frozen shared witness draws W0 to test >= +2 net gains on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "The gated arm and skeptical prose each passed 10/10 versus 9/10 for stock, which failed the mTLS control. The gated arm filtered 7/20 probes and used 33 repair turns versus 41 for stock and 44 for prose. One gain falls short of the two required.",
+      "next": "Replicate on a spoilage-enriched multi-file suite with frozen shared witness draws W0 to test >= +2 net gains on mistralai/mistral-5-nano."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "The gated arm passed 7/10 versus 5/10 for stock and 6/10 for prose. Two valid gains, one cutoff recovery and one loss yielded one net valid gain. The gated search returned no probes on both the mTLS gain and the airline loss. Spend was 27.9% lower and mean latency 33.4% lower than stock.",
+      "next": "Run a shared-W0 replication eliminating upstream witness-search draw variance on tencent/hy4.1-flash."
+    }
+  }
+}

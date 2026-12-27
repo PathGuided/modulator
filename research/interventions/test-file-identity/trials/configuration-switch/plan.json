@@ -1,0 +1,27 @@
+{
+  "id": "configuration-switch",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Reference resolution and measurement error",
+  "mechanism": "Key prior passes and failed attempts by a resolved explicit Node test file plus its case label. Only normalize a restricted command grammar. Compare keeping and discarding the working directory.",
+  "hypothesis": "Keeping the directory will allow path spelling and concurrency changes without introducing a false match across different test inputs.",
+  "trigger": "A failed named check after editing source has the same printed label as an earlier pass or edited failure. Two observations per session. No third-attempt or cooldown trigger.",
+  "arms": {
+    "name": "Label only, as in the Pi ledger.",
+    "command": "Use testCheckKey and the label, as in the command scoping replay.",
+    "file": "Resolve a single explicit relative Node test target and use the file plus label, ignoring cwd after resolution.",
+    "directory": "Keep cwd in the resolved file key."
+  },
+  "primary": ["command", "directory"],
+  "tasks": ["siblings-pass", "siblings-repeat", "folders-pass", "folders-repeat", "concurrency-pass", "concurrency-repeat", "quoted-pass", "quoted-repeat", "move-pass", "move-repeat", "config-pass", "config-repeat", "fixed-pass", "fixed-repeat"],
+  "models": ["offline/deterministic"],
+  "repeats": 1,
+  "seed": 933173,
+  "settings": "Node 24 test runner and Pi observation extraction, no session or grader limit. Exactly two commands shown to each policy. No model or provider calls. Seven patterns crossed with two previous outcomes. Controls shared within each scenario. Port and rail are separate calibration projects with one of two correct for name and command.",
+  "budgetUsd": 0,
+  "source": "46d8f519, src/adapters/pi/observations.mjs and src/shell-command.mjs. Study-specific scenarios.mjs and identity.mjs. Prior #521 motivated this follow-up. Do not rerun its expiry fixtures. Preserve sibling, alias and same-command controls on new projects. In config, the edited code must still pass in the original directory.",
+  "outcome": "P for the expected quiet, regressed or repeated event from the file and input configuration actually exercised. Otherwise F. Fail closed on a runner or parsing error. Grade the fixture oracle separately from the shadow policies.",
+  "criteria": {"minNetGains": 2, "minImprovedTasks": 2, "maxLosses": 0, "maxCostPerPassRatio": 1},
+  "decision": "Advance directory only to a larger hook replay if it gains at least two over command with no losses, beats name, never invents a match, and classifies both fixed controls correctly. Retire on a new false match over command. Otherwise hold. File alone is exploratory.",
+  "limits": "Controlled Node pairs, one label per file, one command per turn. Two histories for each pattern are related. Shadow keys only. Neither prevalence, alert acceptance, eligibility on other runners nor coding benefits are measured."
+}

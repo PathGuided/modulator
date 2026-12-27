@@ -5,7 +5,7 @@ import { clipFindingText, clipText, findingDetails } from './isolated-review.mjs
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
 import {
-  SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, formatSecondLookMessage, parseSecondLookPicks, specSections,
+  SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
 } from '../../harness/second-look.mjs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -382,27 +382,32 @@ export async function readChange(root, { baseSha = null, maxChars = SECOND_LOOK_
  * The one prompt of a second look. With at least three headings in the attached spec, the model
  * names sections of it. Otherwise it names requirements from the task, which holds the user's messages.
  */
-function secondLookPrompt({ spec, task, diff }) {
+function secondLookPrompt({ spec, task, diff, interfaceCone = '' }) {
   const sections = specSections(spec);
   const bySection = sections.length >= 3;
   const source = bySection ? 'specification' : 'task';
+  const cone = typeof interfaceCone === 'string' ? interfaceCone.trim() : '';
+  const coneNote = cone
+    ? ' A deterministic 1-hop `<interface_cone>` slice of untouched callers and imported helpers is included after `<change>`; audit `<change>` against both the rules and those caller/dependency contracts.'
+    : '';
   return {
     mode: bySection ? 'sections' : 'requirements',
     prompt: [
-      `Below are a ${source} and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.`,
+      `Below are a ${source} and an engineer's change that implements it. The change has already passed initial checks, so focus only on subtle or combined requirements that may still be broken.${coneNote}`,
       'You have no tools and cannot open files. Everything you need is below, so answer in this one reply.',
       ...(bySection ? [
-        'Choose the 3 sections of the specification whose rules this change most likely still breaks. Read the code carefully against the rules, including exact values, error paths, and how rules combine. Do not choose a section only because it is long or important. Copy each title exactly from this list:',
+        'Choose 0 to 3 sections of the specification whose rules this change clearly still breaks. Read the code carefully against the rules, including exact values, error paths, caller/dependency contracts, and how rules combine. Do not choose a section only because it is long or important. If no rule violation is evidenced by the code below, abstain with {"sections":[]} rather than guessing. Copy each title exactly from this list:',
         sections.map(section => `- ${section}`).join('\n'),
-        'Reply with JSON only, most likely first: {"sections":[{"title":"...","rule":"the rule most likely broken","why":"what in the code may break it"}]}',
+        'Reply with JSON only, most likely first: {"sections":[{"title":"...","rule":"the rule most likely broken","why":"what in the code may break it"}]} or {"sections":[]}',
       ] : [
-        'Choose the 1 to 3 requirements or behaviors in the task that this change most likely still breaks. Read the code carefully against the task, including exact values, error paths, and how requirements combine. Do not choose a requirement only because it is long or important. Quote each requirement from the task as closely as you can.',
-        'Reply with JSON only, most likely first: {"requirements":[{"requirement":"...","why":"what in the code may break it"}]}',
+        'Choose 0 to 3 requirements or behaviors in the task that this change clearly still breaks. Read the code carefully against the task, including exact values, error paths, caller/dependency contracts, and how requirements combine. Do not choose a requirement only because it is long or important. If no requirement violation is evidenced by the code below, abstain with {"requirements":[]} rather than guessing. Quote each requirement from the task as closely as you can.',
+        'Reply with JSON only, most likely first: {"requirements":[{"requirement":"...","why":"what in the code may break it"}]} or {"requirements":[]}',
       ]),
       `<task>\n${task}\n</task>`,
       `<change>\n${diff}\n</change>`,
+      cone ? `<interface_cone>\n${cone}\n</interface_cone>` : '',
       'Now reply once with the JSON described at the top, and nothing after it.',
-    ].join('\n\n'),
+    ].filter(Boolean).join('\n\n'),
   };
 }
 
@@ -428,7 +433,8 @@ export async function runPiSecondLook({
     limit.throwIfAborted();
     const diff = await readChange(root, { baseSha, maxChars: SECOND_LOOK_MAX_CHARS - task.length, signal: limit });
     if (!diff.trim()) return { skipped: 'there is no change to look at' };
-    request = secondLookPrompt({ spec, task, diff });
+    const interfaceCone = extractInterfaceCone(root, diff);
+    request = secondLookPrompt({ spec, task, diff, interfaceCone });
   } catch (error) {
     return { skipped: limit.aborted ? stopped() : error.message };
   }
@@ -448,6 +454,7 @@ export async function runPiSecondLook({
   if (limit.aborted) return { skipped: stopped(), ...spent };
   if (launchError !== undefined) return { skipped: `Pi did not start: ${launchError}`, ...spent };
   if (code !== 0) return { skipped: `Pi exited (${code ?? reason}) ${stderr}`.trim(), ...spent };
-  if (!picks) return { skipped: `the reply named no ${request.mode}`, ...spent };
+  if (picks === null) return { skipped: `the reply named no ${request.mode}`, ...spent };
+  if (picks.length === 0) return { model, mode: request.mode, picks: [], abstained: true, ...spent };
   return { model, mode: request.mode, picks, message: formatSecondLookMessage({ model, mode: request.mode, picks }), ...spent };
 }
