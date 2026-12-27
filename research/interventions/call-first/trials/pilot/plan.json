@@ -1,0 +1,25 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Priority scheduling",
+  "mechanism": "Distribute call excerpts across changed producers when a full multi-file second-look preview would otherwise be dominated by repeated calls to one producer.",
+  "trigger": "Two changed modules and a full 55-line preview. Keep the file pool and prompt builder fixed.",
+  "hypothesis": "Revealing the less frequent caller will help a reviewer distinguish a setting that already works from one that the client modifies, without needlessly reopening the clean change.",
+  "arms": {
+    "stock": "The shipped lexical interface cone from a86d10b1.",
+    "linked": "Prioritize calls from relative named imports in file order.",
+    "rotate": "Alternate the same queues by producer, cycling in order of first encounter."
+  },
+  "primary": ["stock","rotate"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "tasks": ["reports","webhooks"],
+  "seed": 917173,
+  "repeats": 1,
+  "settings": "Model denotes reviewer, builder the other family. Low on both. OpenRouter only pareto-inference/fp8 (Pareto Inference) or mistral/contributor (Mistral), no fallbacks, abort on any model or provider mismatch. Temperature 0, 8192 tokens per response. Serial. One review then native Pi 1.10 file tools until finish on delivery. No session time or turn limit. Three consecutive entirely rejected tool batches end as I.",
+  "budgetUsd": 0.30,
+  "source": "Two disjoint generated 25-file workspaces. Two policy edits for queue and output. Reports is correct. Webhooks has the wrong prefix. A real tracked diff and a frozen review prompt isolate the final correction phase. Four mutations per reference. Invocation-only selector omitted after weaker history coverage and identical content to linked in these fixtures.",
+  "outcome": "P only for all final files byte-identical to the requested update. F for missing repairs or any further changes. I for rejected loops, malformed review or invalid termination. C for length. Track openings, edits, tool errors, billed turns, charges and elapsed time with setup.",
+  "decision": "Hold all at calibration. Independently require 1/2 stock, 2/2 rotate, at least one gain over linked, no extra clean reopening against either and no I or C for a separate disjoint panel.",
+  "limits": "Enriched exposure after a scripted patch. Many similar job consumers. No whole-build or natural incidence estimate."
+}
