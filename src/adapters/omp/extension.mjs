@@ -4,6 +4,7 @@
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { registerWorkflowCommands } from './commands.mjs';
 import { readOmpToolEvent } from './observations.mjs';
 
 const HOOK_PATH = fileURLToPath(new URL('./hook.mjs', import.meta.url));
@@ -65,6 +66,14 @@ export default function modulator(pi) {
     }
     const { answer, stderr } = result;
     for (const text of [stderr.trim(), answer.systemMessage]) if (text) tell(text, ctx);
+    // The activity line and the status are for the terminal UI only. They are not messages, so the model never gets them.
+    if (ctx.mode === 'tui') {
+      const line = answer.activityMessage;
+      const show = () => ctx.ui.notify(line, 'info');
+      // `/new` clears the chat after this event returns, so its line has to wait.
+      if (line) fields.source === 'new' ? setTimeout(show, 100) : show();
+      if (answer.sessionRole) ctx.ui.setStatus('modulator', answer.sessionRole === 'build' ? 'modulator: build' : undefined);
+    }
     const said = answer.hookSpecificOutput;
     return {
       text: said?.additionalContext,
@@ -79,6 +88,14 @@ export default function modulator(pi) {
     waiting.delete(session);
     return texts.join('\n\n') || undefined;
   }
+
+  registerWorkflowCommands(pi, async (prompt, ctx) => {
+    const { text, block } = await send('UserPromptSubmit', { prompt }, ctx);
+    if (block) tell(block, ctx);
+    // The next event that can carry text gives the model the start text of the build.
+    const waits = withWaiting(ctx, text);
+    if (waits) waiting.set(ctx.sessionManager.getSessionId(), [waits]);
+  });
 
   async function start(source, ctx) {
     const { text } = await send('SessionStart', { source }, ctx);

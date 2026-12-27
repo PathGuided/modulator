@@ -21,7 +21,7 @@ const FILES = {
 };
 
 /** One omp 19.8.14 session: the real extension and hook program in a real Git checkout, without omp. */
-function createSession(t, { files = FILES, env = {} } = {}) {
+function createSession(t, { files = FILES, env = {}, mode = 'tui' } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'omp-adapter-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const cwd = join(outer, 'repo');
@@ -47,16 +47,25 @@ function createSession(t, { files = FILES, env = {} } = {}) {
   });
 
   const handlers = {};
-  modulator({ on: (name, handler) => { handlers[name] = handler; } });
+  const commands = {};
+  const prompts = []; // What a command sent to the model.
+  modulator({
+    on: (name, handler) => { handlers[name] = handler; },
+    registerCommand: (name, { handler }) => { commands[name] = handler; },
+    sendUserMessage: (text) => prompts.push(text),
+  });
   const shown = [];
+  const lines = []; // The activity lines, which only the user gets.
   const ctx = {
-    cwd, hasUI: true, ui: { notify: (text) => shown.push(text) },
+    cwd, mode, hasUI: mode === 'tui',
+    ui: { notify: (text, type) => (type === 'info' ? lines : shown).push(text), setStatus() {} },
     model: { provider: 'acme', id: 'some-model' }, sessionManager: { getSessionId: () => 'session-1' },
   };
   let calls = 0;
   const session = {
-    cwd, stateDir, shown,
+    cwd, stateDir, shown, lines, prompts,
     emit: (type, fields = {}) => handlers[type]({ type, ...fields }, ctx),
+    command: (name, args) => commands[name](args, ctx),
     prompt: async () => (await session.emit('before_agent_start', { reason: 'prompt', prompt: 'Do it.' }))?.message.content,
     stop: (stop_hook_active = false) => session.emit('session_stop', { stop_hook_active }),
     async call(toolName, input, { text = '', details, isError = false, apply } = {}) {
@@ -132,6 +141,36 @@ describe('omp extension', () => {
     await session.emit('session_compact');
     const next = await session.emit('tool_call', { toolName: 'bash', toolCallId: 'after', input: { command: 'ls' } });
     assert.match(next.additionalContext, /typecheck/);
+  });
+
+  it('turns the checks on with the build command, without a role setting', async (t) => {
+    const session = createSession(t, { env: { OMP_MODULATOR_ROLE: '' } });
+    await session.emit('session_start');
+    await session.command('modulator-build', 'docs/spec.md');
+    assert.match(session.prompts[0], /\n\nUser: docs\/spec\.md$/);
+    assert.doesNotMatch(session.prompts[0], /modulator_[a-z_]+|\/skill:/, 'it names only what omp has');
+    assert.match(await session.prompt(), /typecheck/, 'the model gets the start text of a build');
+    await session.edit('src/app.ts', BAD);
+    assert.equal((await session.stop()).decision, 'block');
+  });
+
+  it('runs the omp command when the user types the Pi skill of the same name', async (t) => {
+    const session = createSession(t);
+    assert.deepEqual(await session.emit('input', { text: '/skill:modulator-build a.md' }), { text: '/modulator-build a.md' });
+    for (const text of ['/skill:modulator-rule', '/skill:modulator-builder', 'Explain /skill:modulator-build']) {
+      assert.equal(await session.emit('input', { text }), undefined, text);
+    }
+  });
+
+  it('shows activity lines in the terminal UI only, and never gives one to the model', async (t) => {
+    for (const mode of ['tui', 'print', 'rpc']) {
+      const session = createSession(t, { mode });
+      const forModel = [await session.emit('session_start'), await session.prompt()];
+      forModel.push(await session.edit('src/app.ts', BAD), await session.stop());
+      assert.equal(forModel[3].decision, 'block', mode);
+      assert.equal(session.lines.length > 0, mode === 'tui', mode);
+      assert.doesNotMatch(JSON.stringify(forModel), /Modulator ·/, mode);
+    }
   });
 
   it('adds a reminder to a failed read and a failed edit', async (t) => {
