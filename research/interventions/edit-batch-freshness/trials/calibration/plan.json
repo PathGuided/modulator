@@ -1,0 +1,24 @@
+{
+  "id": "calibration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Optimistic concurrency control",
+  "mechanism": "Share the first queued edit mismatch reminder across distinct failed paths. Omit changed snapshots based on the final whole-file hash. Same or smaller wire budget.",
+  "hypothesis": "Identifying a second stale header lets a builder update both versions without another read. A shorter excerpt could impair the first retry.",
+  "trigger": "Active Pi session after native edits based on stale versions. One successful sibling or two failed calls.",
+  "arms": {
+    "stock": "Actual first mismatch steer after the batch.",
+    "invalidate": "Same reminder budget shared across failed files that still match the captured content hash."
+  },
+  "primary": ["stock","invalidate"],
+  "tasks": ["partial","pair"],
+  "models": ["deepseek/deepseek-v4.1-flash-1214","mistralai/mistral-5-nano"],
+  "repeats": 1,
+  "seed": 671345,
+  "settings": "OpenRouter. DeepSeek low via pareto-inference/fp8 (Pareto Inference), Mistral low via mistral/contributor (Mistral). No fallbacks. Temperature 0, 4096 tokens for a single next batch with native Pi read and edit declarations, no time cap. Serial dispatch. Abort on unexpected billing, provider, model or infrastructure error.",
+  "budgetUsd": 0.15,
+  "source": "Public stack packs at e619bcbe against historical versions before 363e380c, 193a55a3 and 4a721ccb, plus one current successful sibling. Two active scripted histories. Exclude refresh due to the resolved-cue counterexample. Reference patches accepted, omission, wrong version and trailing blank line rejected. Paths limited to the two files.",
+  "outcome": "P iff after applying the first response edits with native Pi to a fresh two-file copy both versions exactly increment the current patch number and all other bytes are preserved. F for incomplete, reread-only, failed or incorrect edits. I for absent, unparseable, out-of-scope or unknown actions. C for length. No command execution.",
+  "decision": "Calibration only. Hold both routes. Require one stock pass and one stock miss, no lost stock pass, a pass on the double miss with sharing, zero invalid actions or cutoffs before a fresh per-model screen.",
+  "limits": "Scripted batch and narrow release operation. No changes to failed files after these misses. Tests sharing with a hash guard, cannot establish the benefit of that guard. Inspecting again can be appropriate. No natural incidence, final session costs or general build claim."
+}

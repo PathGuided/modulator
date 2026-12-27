@@ -1,0 +1,78 @@
+{
+  "planHash": "a8041c85a828e447a85b5376e2bc29a70d7010c98d907952fcc450aef54a5913",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PPPF",
+      "usd": 0.0013347060000000002,
+      "elapsedMs": 12053,
+      "taskTurns": [4, 3, 3, 4],
+      "taskActions": [
+        [
+          {"kind": "range", "start": 1, "lines": 220, "bytes": 5579},
+          {"kind": "range", "start": 221, "lines": 250, "bytes": 6976},
+          {"kind": "range", "start": 471, "lines": 173, "bytes": 4486}
+        ],
+        [
+          {"kind": "range", "start": 620, "lines": 128, "bytes": 3336},
+          {"kind": "range", "start": 300, "lines": 150, "bytes": 4163}
+        ],
+        [
+          {"kind": "range", "start": 1, "lines": 250, "bytes": 6313},
+          {"kind": "range", "start": 251, "lines": 250, "bytes": 6834}
+        ],
+        [
+          {"kind": "range", "start": 1, "lines": 260, "bytes": 6668},
+          {"kind": "range", "start": 261, "lines": 300, "bytes": 8026},
+          {"kind": "range", "start": 561, "lines": 188, "bytes": 4809}
+        ]
+      ],
+      "taskFocused": [false, false, false, false],
+      "taskInput": [12674, 5552, 7592, 14107],
+      "taskOutput": [292, 209, 183, 372],
+      "taskProviderMs": [4474, 1821, 2563, 3107],
+      "taskElapsedMs": [4498, 1842, 2579, 3134],
+      "taskUsd": [0.00035896400000000003, 0.000258264, 0.00028872800000000003, 0.00042875]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "named",
+      "marks": "PPFP",
+      "usd": 0.000762294,
+      "elapsedMs": 8617,
+      "taskTurns": [2, 2, 2, 2],
+      "taskActions": [
+        [
+          {"kind": "range", "start": 280, "lines": 110, "bytes": 2966}
+        ],
+        [
+          {"kind": "range", "start": 390, "lines": 35, "bytes": 1205}
+        ],
+        [
+          {"kind": "range", "start": 430, "lines": 100, "bytes": 2817}
+        ],
+        [
+          {"kind": "range", "start": 1, "lines": 747, "bytes": 19447}
+        ]
+      ],
+      "taskFocused": [false, true, true, false],
+      "taskInput": [2886, 2436, 2828, 7097],
+      "taskOutput": [209, 243, 296, 268],
+      "taskProviderMs": [2119, 2057, 2236, 2141],
+      "taskElapsedMs": [2135, 2076, 2252, 2154],
+      "taskUsd": [0.00014629200000000001, 0.000131472, 0.000154296, 0.000330234]
+    }
+  ],
+  "totalUsd": 0.002097,
+  "byModel": {
+    "mistralai/mistral-5-nano": {
+      "decision": "retire",
+      "finding": "Mistral answered 3/4 correctly in each arm. Named offsets cut cost per exact answer by 42.9% but lost a stock pass despite retrieving the requested record.",
+      "next": "Retire this version under the paired-loss rule. The broad gain followed a 747-line read."
+    }
+  },
+  "finding": "Mistral answered 3/4 correctly in each arm. Named offsets cut cost per exact answer by 42.9% but lost a stock pass despite retrieving the requested record.",
+  "next": "Retire this version under the paired-loss rule. The broad gain followed a 747-line read."
+}
