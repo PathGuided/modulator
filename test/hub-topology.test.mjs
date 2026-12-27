@@ -326,3 +326,27 @@ test('buildHubTopologySummary leaves out the added languages when they are a few
   assert.match(summary, /- src\/store\.mjs \(in=2\)/);
   assert.doesNotMatch(summary, /tools/);
 });
+
+test('buildHubTopologySummary passes unclosed shell heredocs in linear time', (t) => {
+  const root = repo(t, {
+    'lib.sh': 'load() { :; }\n',
+    'a.sh': '. ./lib.sh\n' + 'cat <<A\n'.repeat(15_000),
+    'b.sh': '. ./lib.sh\n' + 'cat <<A '.repeat(15_000),
+    'c.sh': 'cat <<A\n. ./missing.sh\nA\n. ./lib.sh\n',
+  });
+  const started = performance.now();
+  assert.match(buildHubTopologySummary(root), /lib\.sh \(in=3\)/);
+  assert.ok(performance.now() - started < 1000);
+});
+
+test('buildHubTopologySummary keeps shell source edges after bit shifts and quoted heredocs', (t) => {
+  const summary = buildHubTopologySummary(repo(t, {
+    'lib.sh': 'load() { :; }\n',
+    'off.sh': '',
+    'a.sh': 'n=2\nmask=$((1 << n))\n. ./lib.sh\n',
+    'b.sh': 'n=2\n(( mask = 1 << n )); . ./lib.sh\n',
+    'c.sh': "cat <<'END-TEXT'\r\n. ./off.sh\r\nEND-TEXT\r\n. ./lib.sh\r\n",
+  }));
+  assert.match(summary, /lib\.sh \(in=3\)/);
+  assert.doesNotMatch(summary, /off\.sh/);
+});

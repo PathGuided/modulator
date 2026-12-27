@@ -64,7 +64,8 @@ const RE_LUA_REQUIRE =
 // `require "table"` names the built-in library, not a local table.lua.
 const RE_LUA_BUILTIN = /^(?:bit|coroutine|debug|ffi|io|jit|math|os|package|string|table|utf8)$/;
 const RE_SH_SOURCE =
-  /(?:^|(?<=[\s;&|()]))#[^\n]*|(?<!<)<<-?[^\S\n]*["']?([A-Za-z_]\w*)["']?[^\n]*\n[\s\S]*?^\t*\1(?=\r?$)|(?:^|[;&|{(]|\b(?:then|do|else)\b)[^\S\n]*(?:source|\.)[^\S\n]+(?:"((?:\$\((?:[^()\n]|\([^()\n]*\))*\)|[^"\n$]|\$(?!\())*)"|'([^'\n]*)'|((?:\$\{[^}\n]*\}|\$\([^()\n]*\)|[^\s;&|()<>"'])+))|\\.|"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?/gm;
+  /(?:^|(?<=[\s;&|()]))#[^\n]*|(?<!<)<<-?[^\S\n]*(["']?)([A-Za-z_][\w-]*)\1(?=$|[\s;&|()<>])|(?:^|[;&|{(]|\b(?:then|do|else)\b)[^\S\n]*(?:source|\.)[^\S\n]+(?:"((?:\$\((?:[^()\n]|\([^()\n]*\))*\)|[^"\n$]|\$(?!\())*)"|'([^'\n]*)'|((?:\$\{[^}\n]*\}|\$\([^()\n]*\)|[^\s;&|()<>"'])+))|\\.|"(?:\\[\s\S]|[^"\\])*"?|'[^']*'?/gm;
+const RE_SH_HEREDOC_END = /^\t*([A-Za-z_][\w-]*)\r?$/gm;
 const RE_SH_VARIABLES = /^(?:(?:\$\{[^}]*\}|\$\((?:[^()]|\([^()]*\))*\)|\$\w+)\/+)+/;
 const RE_PS_IMPORT =
   /<#[\s\S]*?(?:#>|(?![\s\S]))|#[^\n]*|(?:^|[;{(|])[^\S\n]*(?:\.(?=[^\S\n])|Import-Module\b(?:[^\S\n]+-\w+)*)[^\S\n]+["']?((?:\$PSScriptRoot|\.\.?)[\\/][^\s"';|(){}]+)/gim;
@@ -459,9 +460,35 @@ function luaImports(path, src, { byName }) {
   return targets;
 }
 
+function shellHeredocEnds(src) {
+  const ends = new Map();
+  for (const match of src.matchAll(RE_SH_HEREDOC_END)) {
+    const [, label] = match;
+    const positions = ends.get(label) ?? [];
+    positions.push(match.index + match[0].length);
+    ends.set(label, positions);
+  }
+  for (const positions of ends.values()) positions.reverse();
+  return ends;
+}
+
 function shellImports(path, src, { fileSet, byName }) {
   const targets = [];
-  for (const [, , double, single, bare] of src.matchAll(RE_SH_SOURCE)) {
+  const pattern = new RegExp(RE_SH_SOURCE);
+  let ends;
+  let match;
+  while ((match = pattern.exec(src)) !== null) {
+    const [, , label, double, single, bare] = match;
+    if (label !== undefined) {
+      // Index closing lines once. An unmatched opener could be a Bash bit shift.
+      ends ??= shellHeredocEnds(src);
+      const positions = ends.get(label);
+      if (positions) {
+        while (positions.length && positions.at(-1) <= pattern.lastIndex) positions.pop();
+        if (positions.length) pattern.lastIndex = positions.pop();
+      }
+      continue;
+    }
     const spec = double ?? single ?? bare;
     if (spec === undefined) continue;
     const rest = single === undefined ? spec.replace(RE_SH_VARIABLES, '') : spec;
