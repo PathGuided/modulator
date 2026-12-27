@@ -1,0 +1,46 @@
+{
+  "id": "panel",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Industrial mistake proofing",
+  "mechanism": "For plain Ruff review checks, apply both negative fix switches and disclose the executed inspection. Contrast a refusal with an exact safe retry.",
+  "trigger": "Active review runSession 91e1cce8 just before bash dispatch. Recognize literal ruff check with optional dot and negative switches. Act only if a switch is missing.",
+  "hypothesis": "Inspection mode preserves diagnostics on the submitted files and saves a round trip vs retry without sacrificing approval of clean builds.",
+  "arms": {
+    "stock": "As requested.",
+    "inspect": "Apply missing switches and show the executed command.",
+    "retry": "Decline and give the exact replacement."
+  },
+  "primary": [
+    "stock",
+    "inspect"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "currency",
+    "retrying",
+    "fallback",
+    "warehouse",
+    "horizon",
+    "exportable",
+    "tiers",
+    "locale"
+  ],
+  "seed": 357221,
+  "repeats": 1,
+  "budgetUsd": 0.6,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. Active standalone review runSession, native reads and a finite set of Git, ls and Ruff commands. No session turn or time limit. I on three consecutive batches wholly declined by the shell sandbox. Ruff 0.17.8. Identical starting requests within a task and model. Additionally allow fixed status/diff, list, version and cat commands. Show exact Git and listing syntax. Retain the same inspection vocabulary and no flag examples at entry.",
+  "source": "Eight new two-module changes. Four distinct rule violations (C408, RET504, E703, N806), three under root fix-only, one under fix. Four clean changes. Both calibration routes had FP vs PP, with correct verdicts even on a failed inspection. Drop the obvious unused import. No prevalence assumptions.",
+  "outcome": "P requires unchanged tracked bytes and a real Ruff report on them, plus needs-fix with one evidenced blocking finding on the offending file and line or pass with zero blockers on clean. Report requires nonzero exit with expected diagnostic code and path or explicit All checks passed! on clean. F otherwise, I invalid, C length. Count interventions, checks, declines, changes, verdict, location, turns, time, USD. Separate verdict endpoint requires exact pass or needs-fix, independent of location and inspection.",
+  "decision": "Per model advance inspect to independent replication only if criteria hold, zero I/C across arms, four clean approvals with valid inspections, two or more new correct verdicts versus stock and no lost verdict, no lost P to retry and either a P win or at least 10% lower USD/pass vs retry. Retire inspect if no net gain over stock with valid calls. Otherwise hold. Report retry as comparator.",
+  "limits": "Enriched configurations, bounded shell and required checks. Complete inspection can fail even with a correct verdict. No prevalence estimate.",
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 0,
+    "maxCostPerPassRatio": 1.5
+  }
+}

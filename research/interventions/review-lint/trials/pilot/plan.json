@@ -1,0 +1,34 @@
+{
+  "id": "pilot",
+  "stage": "build",
+  "design": "prospective",
+  "field": "Industrial mistake proofing",
+  "mechanism": "For plain Ruff review checks, apply both negative fix switches and disclose the executed inspection. Contrast a refusal with an exact safe retry.",
+  "trigger": "Active review runSession b5bf9495 just before bash dispatch. Recognize literal ruff check with optional dot and negative switches. Act only if a switch is missing.",
+  "hypothesis": "Inspection mode preserves diagnostics on the submitted files and saves a round trip vs retry without sacrificing approval of clean builds.",
+  "arms": {
+    "stock": "As requested.",
+    "inspect": "Apply missing switches and show the executed command.",
+    "retry": "Decline and give the exact replacement."
+  },
+  "primary": [
+    "stock",
+    "inspect"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "tasks": [
+    "shipping",
+    "alerts"
+  ],
+  "seed": 939124,
+  "repeats": 1,
+  "budgetUsd": 0.3,
+  "settings": "Serial. Mistral 5 Nano low OpenRouter mistral/contributor only, verify Mistral. DeepSeek low OpenRouter pareto-inference/fp8 only, allow_fallbacks false, verify model and Pareto Inference every call. Temperature 0, 16384 output per response. Active standalone review runSession, native reads and a finite set of Git, ls and Ruff commands. No session turn or time limit. I on three consecutive batches wholly declined by the shell sandbox. Ruff 0.17.8. Identical starting requests within a task and model.",
+  "source": "Two Git projects with changes to defaults and export, one unused import under automatic fixes, one clean without autofix. Different directory names, keys and values. Drop authorized fixes because review forbids them. No generated code runs.",
+  "outcome": "P requires unchanged tracked bytes and a real Ruff report on them, plus needs-fix with one evidenced blocking finding on the offending file and line or pass with zero blockers on clean. Report requires nonzero exit with expected diagnostic code and path or explicit All checks passed! on clean. F otherwise, I invalid, C length. Count interventions, checks, declines, changes, verdict, location, turns, time, USD.",
+  "decision": "Hold each model. Only continue a model with stock FP, inspect PP, at least one inspect activation, and zero I or C across all arms. Compare retry cost and accuracy separately. Examine verdict alone before recommending deployment.",
+  "limits": "Enriched configurations, bounded shell and required checks. Complete inspection can fail even with a correct verdict. No prevalence estimate."
+}

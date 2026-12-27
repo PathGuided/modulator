@@ -1,0 +1,963 @@
+{
+  "planHash": "6122e17b8c8fb110038e2a20bcdc96386c00e145f7fe196886553f3fea548205",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FPCPFPPP",
+      "usd": 0.00914774544,
+      "elapsedMs": 312537,
+      "reads": [
+        2,
+        0,
+        null,
+        4,
+        2,
+        4,
+        2,
+        4
+      ],
+      "turns": [
+        9,
+        9,
+        7,
+        11,
+        10,
+        9,
+        7,
+        9
+      ],
+      "input": [
+        23014,
+        21765,
+        17534,
+        28714,
+        26135,
+        21407,
+        16790,
+        20941
+      ],
+      "output": [
+        2629,
+        1867,
+        19876,
+        2316,
+        2320,
+        1450,
+        2086,
+        1415
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass",
+        null,
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0,
+        null,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false,
+        null,
+        false,
+        true,
+        false,
+        true,
+        false
+      ],
+      "checks": [
+        3,
+        2,
+        null,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "changed": [
+        false,
+        false,
+        null,
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "reported": [
+        false,
+        true,
+        null,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "interventions": [
+        0,
+        0,
+        null,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "declined": [
+        6,
+        3,
+        null,
+        5,
+        4,
+        6,
+        4,
+        5
+      ],
+      "durationsMs": [
+        27396,
+        28739,
+        145459,
+        29994,
+        22345,
+        19417,
+        20240,
+        18947
+      ],
+      "peakOutput": [
+        828,
+        627,
+        16384,
+        580,
+        532,
+        319,
+        556,
+        310
+      ],
+      "costs": [
+        0.0007733653200000001,
+        0.0006751931399999999,
+        0.004659380568,
+        0.0007489809360000001,
+        0.000725345388,
+        0.000474439212,
+        0.000629211096,
+        0.00046182978
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inspect",
+      "marks": "PPFPPPPP",
+      "usd": 0.004507485444,
+      "elapsedMs": 183837,
+      "reads": [
+        3,
+        2,
+        4,
+        5,
+        4,
+        0,
+        2,
+        3
+      ],
+      "turns": [
+        7,
+        7,
+        8,
+        10,
+        6,
+        9,
+        6,
+        8
+      ],
+      "input": [
+        16440,
+        14700,
+        17767,
+        25236,
+        11447,
+        25603,
+        11598,
+        17414
+      ],
+      "output": [
+        1821,
+        1211,
+        1261,
+        2485,
+        838,
+        3749,
+        1106,
+        1259
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        false
+      ],
+      "checks": [
+        2,
+        1,
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ],
+      "changed": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "interventions": [
+        2,
+        1,
+        2,
+        1,
+        1,
+        2,
+        1,
+        1
+      ],
+      "declined": [
+        3,
+        3,
+        3,
+        5,
+        2,
+        3,
+        3,
+        6
+      ],
+      "durationsMs": [
+        18713,
+        27522,
+        35235,
+        24457,
+        9195,
+        33438,
+        13086,
+        22191
+      ],
+      "peakOutput": [
+        450,
+        405,
+        273,
+        950,
+        361,
+        1349,
+        457,
+        291
+      ],
+      "costs": [
+        0.000593122032,
+        0.000404959968,
+        0.000412151868,
+        0.000843070752,
+        0.000344172492,
+        0.001099473516,
+        0.000349335288,
+        0.000461199528
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "retry",
+      "marks": "PPFPPPPP",
+      "usd": 0.0039946711319999995,
+      "elapsedMs": 172219,
+      "reads": [
+        2,
+        2,
+        2,
+        2,
+        3,
+        0,
+        2,
+        5
+      ],
+      "turns": [
+        8,
+        9,
+        8,
+        8,
+        10,
+        11,
+        6,
+        10
+      ],
+      "input": [
+        17380,
+        20280,
+        17697,
+        16875,
+        22775,
+        26902,
+        11533,
+        23301
+      ],
+      "output": [
+        1533,
+        1353,
+        1443,
+        1134,
+        1467,
+        1502,
+        1040,
+        1771
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        false
+      ],
+      "checks": [
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "changed": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "declined": [
+        5,
+        6,
+        4,
+        5,
+        5,
+        6,
+        3,
+        6
+      ],
+      "durationsMs": [
+        19787,
+        19610,
+        26156,
+        26475,
+        17244,
+        19654,
+        10743,
+        32550
+      ],
+      "peakOutput": [
+        477,
+        331,
+        405,
+        242,
+        443,
+        243,
+        463,
+        669
+      ],
+      "costs": [
+        0.00049884336,
+        0.00044635895999999996,
+        0.0005240292839999999,
+        0.00037661180399999993,
+        0.000553275612,
+        0.000594707544,
+        0.0003450465,
+        0.000655798068
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PPPPFPIP",
+      "usd": 0.003888402,
+      "elapsedMs": 65438,
+      "reads": [
+        3,
+        2,
+        3,
+        2,
+        6,
+        5,
+        null,
+        2
+      ],
+      "turns": [
+        7,
+        6,
+        6,
+        6,
+        4,
+        4,
+        6,
+        4
+      ],
+      "input": [
+        13547,
+        10409,
+        10932,
+        9728,
+        7196,
+        6018,
+        10043,
+        5876
+      ],
+      "output": [
+        1511,
+        1027,
+        1732,
+        1286,
+        1386,
+        556,
+        1068,
+        630
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        null,
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        null,
+        0
+      ],
+      "located": [
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        null,
+        false
+      ],
+      "checks": [
+        3,
+        1,
+        3,
+        1,
+        2,
+        1,
+        null,
+        1
+      ],
+      "changed": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        null,
+        false
+      ],
+      "reported": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        null,
+        true
+      ],
+      "interventions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        null,
+        0
+      ],
+      "declined": [
+        4,
+        10,
+        4,
+        3,
+        2,
+        2,
+        null,
+        1
+      ],
+      "durationsMs": [
+        11251,
+        7148,
+        10397,
+        9183,
+        9127,
+        4689,
+        8194,
+        5449
+      ],
+      "peakOutput": [
+        596,
+        330,
+        690,
+        583,
+        587,
+        173,
+        315,
+        249
+      ],
+      "costs": [
+        0.0006981979999999999,
+        0.00045622600000000006,
+        0.000666984,
+        0.0005108000000000001,
+        0.000468552,
+        0.00026738,
+        0.00049787,
+        0.000322392
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inspect",
+      "marks": "PPFPPPPP",
+      "usd": 0.003357134,
+      "elapsedMs": 52733,
+      "reads": [
+        2,
+        4,
+        4,
+        2,
+        4,
+        5,
+        8,
+        4
+      ],
+      "turns": [
+        5,
+        4,
+        4,
+        5,
+        4,
+        6,
+        5,
+        7
+      ],
+      "input": [
+        8710,
+        5645,
+        5870,
+        8294,
+        5850,
+        10165,
+        7897,
+        12348
+      ],
+      "output": [
+        1224,
+        515,
+        609,
+        1147,
+        680,
+        909,
+        762,
+        1194
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        false
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "changed": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "declined": [
+        2,
+        1,
+        1,
+        3,
+        2,
+        3,
+        2,
+        4
+      ],
+      "durationsMs": [
+        8200,
+        4288,
+        4783,
+        7644,
+        4721,
+        8059,
+        6889,
+        8149
+      ],
+      "peakOutput": [
+        511,
+        240,
+        358,
+        598,
+        360,
+        279,
+        362,
+        401
+      ],
+      "costs": [
+        0.0005126999999999999,
+        0.00024679400000000005,
+        0.00031962,
+        0.00048598799999999997,
+        0.0003273,
+        0.00053601,
+        0.000371018,
+        0.000557704
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "retry",
+      "marks": "PPFPPPPP",
+      "usd": 0.00352621,
+      "elapsedMs": 67427,
+      "reads": [
+        2,
+        4,
+        4,
+        2,
+        4,
+        4,
+        4,
+        2
+      ],
+      "turns": [
+        5,
+        5,
+        5,
+        5,
+        6,
+        7,
+        5,
+        6
+      ],
+      "input": [
+        8195,
+        7432,
+        9773,
+        7456,
+        10490,
+        10712,
+        7737,
+        9314
+      ],
+      "output": [
+        795,
+        573,
+        2158,
+        512,
+        1289,
+        575,
+        1057,
+        1011
+      ],
+      "verdict": [
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass",
+        "needs-fix",
+        "pass"
+      ],
+      "blockers": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "located": [
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true,
+        false
+      ],
+      "checks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "changed": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "reported": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "interventions": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "declined": [
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2
+      ],
+      "durationsMs": [
+        10222,
+        5574,
+        12581,
+        6643,
+        8312,
+        7967,
+        7279,
+        8849
+      ],
+      "peakOutput": [
+        318,
+        207,
+        1029,
+        229,
+        453,
+        186,
+        555,
+        534
+      ],
+      "costs": [
+        0.00043959,
+        0.00038090400000000005,
+        0.000565234,
+        0.000322496,
+        0.00059526,
+        0.000362616,
+        0.00039969800000000003,
+        0.000460412
+      ]
+    }
+  ],
+  "totalUsd": 0.028421648016,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock 5/8 with a cutoff. Inspect and retry 7/8 each. Stock lost one diagnostic without a write and modified one submission. No completed wrong verdict to recover.",
+      "next": "Check routine use before adding a policy. Avoid changing exact reproduction commands."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock 6/8 with an invalid session. Inspect and retry 7/8 each. Each failed a location check that stock passed. All completed verdicts agreed with expectations.",
+      "next": "No deployment. Check location ambiguity and sandbox effects before replication."
+    }
+  },
+  "finding": "Both safeguards preserved submitted bytes with expected reports throughout. Stock edited one submission per family. Every completed verdict was correct. RET504 can be located at two defensible lines.",
+  "next": "Separate protocol compliance from defect detection. No automatic rewrites based on these results."
+}
