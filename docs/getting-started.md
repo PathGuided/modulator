@@ -96,36 +96,19 @@ Requires Node.js `>= 22.19.0` and [Pi](https://www.npmjs.com/package/@earendil-w
 pi install git:github.com/PathGuided/modulator
 ```
 
-Modulator defaults to the **`chat`** role (recovery and output-compaction rules only; zero start-prompt bytes and zero automatic review sessions). Finish checks, stack rules, and self-review need the **`build`** role. For coding work, start Pi in your repository with:
-
-```sh
-pi --modulator-role build
-```
-
-If you did not choose a role, Modulator shows one notice per session when the agent first edits a source file, because `chat` does not check that code. See [the default role](cli-and-configuration.md#notice-in-the-default-role).
-
-To make `build` the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile and start a new shell. Run these commands inside Pi:
+Then start `pi` in your repository. Write a spec, read and correct it, build it, and review the result if you want to:
 
 ```text
-/modulator status
-/modulator explain
-/modulator build
-/modulator stack none
-/modulator silent
-/modulator active
+/skill:modulator-spec Add rate-limit headers to /api/search
+/skill:modulator-build .modulator/specs/add-rate-limit-headers/spec.md
+/skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md
 ```
 
-In a TypeScript or Elixir project, Modulator [loads the matching stack pack automatically](cli-and-configuration.md#automatic-stack-packs). `/modulator status` names the file that caused it, and `/modulator stack none` turns it off for the session.
+The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and one self-review on for the session. Before that, Modulator is in the `chat` role: it only helps after failed tool calls and shortens long output. For work without a spec, use `/modulator build`, or start Pi with `pi --modulator-role build`. To make `build` the default, add `export MODULATOR_ROLE=build` to your Bash or Zsh profile.
 
-When you want structured planning, implementation with completion gates, or an independent audit, invoke the bundled skills:
+> **Cost:** finishing a `build` on an eligible workhorse model runs one isolated review session with the same model. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). To skip the review, run `/modulator review-off`, pass `--modulator-no-review` or set `MODULATOR_NO_REVIEW=1`.
 
-```text
-/skill:modulator-spec   "Add rate-limit headers to /api/search"
-/skill:modulator-build  .modulator/specs/add-rate-limit-headers/spec.md
-/skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md HEAD~1..HEAD
-```
-
-> **Note on `build` charges:** `/skill:modulator-build` also starts `build`. Finishing a `build` on an eligible workhorse model runs one isolated same-model review session by default. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). Pass `--modulator-no-review`, set `MODULATOR_NO_REVIEW=1`, or run `/modulator review-off` to skip automatic review.
+[Modulator for Pi](adapters/pi-adapter.md) describes the workflow, what you see and the commands.
 
 ### DeepSeek Harness `dsh` (`5/7` capabilities, headless)
 
