@@ -1,0 +1,88 @@
+{
+  "planHash": "8d91abd9e80392e28dacddbf67f4258934deee9ee48e644ca229f1d5d0e2bdce",
+  "date": "2026-12-27",
+  "finding": "$0-LLM pre-delivery disk-evidence grounding (10/10 true findings kept, 20/20 phantom findings dropped) + Fagan Suggested correction stripping + 1-hop dependency graph advances on mistralai/mistral-5-nano (4/10 -> 6/10, +2/-0 vs stock and +4/-0 vs skeptical prose control at 0.65x cost/pass), retires on deepseek-v4.1-flash-1214 (10/10 -> 7/10 despite -21.7% cost and -37.1% latency because enumerating sibling consumer modules induced 3 zero-edit read-budget exhaustions), and holds at 0/10 floor on tencent/hy4.1-flash (-12.0% cost vs stock, -47.9% vs skeptical prose). Notably, active prose caution (skeptical-correction-warning) was strictly Pareto-dominated across every model (14/30 -> 10/30 overall at +81.4% higher total spend).",
+  "next": "Scope Fagan grounded review delivery by model profile (enable on mistral-5-nano) and decouple $0-LLM phantom-finding disk filtering (which saves read turns with zero downside) from sibling-consumer expansion + Suggested correction stripping on deepseek-v4.1-flash-1214.",
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "retire",
+      "finding": "Stock delivery hit ceiling 10/10 ($0.0044, 10.4s mean), whereas skeptical-correction-warning dropped to 8/10 at 3.03x cost ($0.0134, 22.3s mean) and fagan-grounded-diagnosis-only dropped to 7/10 (+0/-3) while cutting cost -21.7% ($0.0035) and latency -37.1% (6.55s mean); on the 3 missed tasks DeepSeek exhausted all 5 turns auditing the enumerated sibling consumers (visitedCount=8, editedFiles=[]) rather than immediately editing the upstream producer.",
+      "next": "Retire the bundled sibling-expansion + correction-strip variant for deepseek-v4.1-flash-1214; test standalone $0-LLM phantom-finding disk filtering without stripping Suggested correction or instructing multi-sibling audits."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Advances 4/10 -> 6/10 (+2 gains on bi1-02 and bi1-09, 0 losses) against stock-full-review-delivery and 2/10 -> 6/10 (+4 gains, 0 losses) against skeptical-correction-warning, cutting cost per pass by 34.7% ($0.00110 -> $0.00071, total spend -2.1%) with +117ms mean latency delta and 0 cutoffs.",
+      "next": "Advance $0-LLM pre-delivery disk-evidence grounding and Fagan Suggested correction stripping into an isolated-review profile rule for mistralai/mistral-5-nano and validate on a larger multi-turn holdout suite."
+    },
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "Scored 0/10 across all three arms under the 5-turn post-review repair window (spending Turn 1 on list_files and Turns 2-5 reading 8 files without issuing edit_file, with 1 cutoff on stock, 2 on skeptical-correction-warning, and 1 on fagan-grounded-diagnosis-only), while Fagan grounding reduced spend -12.0% vs stock ($0.0136 -> $0.0120) and -47.9% vs skeptical prose ($0.0230 -> $0.0120).",
+      "next": "Hold on tencent/hy4.1-flash; evaluate pairing pre-delivery phantom-finding filtering with an explicit edit-deadline turn reminder when 1 turn remains."
+    }
+  },
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock-full-review-delivery",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.004432092372,
+      "elapsedMs": 104200
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "skeptical-correction-warning",
+      "marks": "FPPPPFPPPP",
+      "usd": 0.013440121703999998,
+      "elapsedMs": 222501
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "fagan-grounded-diagnosis-only",
+      "marks": "PPPPFPFPFP",
+      "usd": 0.0034685117279999998,
+      "elapsedMs": 65543
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock-full-review-delivery",
+      "marks": "FFFPPPFPFF",
+      "usd": 0.004382388,
+      "elapsedMs": 52359
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "skeptical-correction-warning",
+      "marks": "FFFFFPFFPF",
+      "usd": 0.00423316,
+      "elapsedMs": 46193
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "fagan-grounded-diagnosis-only",
+      "marks": "FPFPPPFPPF",
+      "usd": 0.0042894000000000005,
+      "elapsedMs": 53532
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "stock-full-review-delivery",
+      "marks": "FFCFFFFFFF",
+      "usd": 0.013607087,
+      "elapsedMs": 319870
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "skeptical-correction-warning",
+      "marks": "FFFFFFCFFC",
+      "usd": 0.022995748,
+      "elapsedMs": 792272
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "fagan-grounded-diagnosis-only",
+      "marks": "FFFFFCFFFF",
+      "usd": 0.0119748395,
+      "elapsedMs": 288335
+    }
+  ]
+}
