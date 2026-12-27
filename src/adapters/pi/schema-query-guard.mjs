@@ -10,7 +10,8 @@ import { isTestFilePath } from '../../habit-guards.mjs';
 
 const SCAN_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx', '.sql',
-  '.py', '.go', '.rs', '.ex', '.exs', '.java', '.kt', '.c', '.h', '.cc', '.cpp', '.hpp', '.cs', '.php', '.sh',
+  '.py', '.go', '.rs', '.ex', '.exs', '.java', '.kt', '.kts', '.cs', '.php', '.lua', '.sh', '.bash', '.zsh', '.ps1', '.psm1',
+  '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx',
 ]);
 const SOURCE_EXT_RE = /\.[cm]?[jt]sx?$/i;
 const TEST_PATH_RE = /(?:^|\/)(?:test|tests|__tests__|fixtures?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
@@ -52,6 +53,13 @@ function isSourceOrSqlPath(p) {
 // Lines that are comments in the languages in SCAN_EXTS. `#{` and `#[` are interpolation and attributes.
 function isCommentLine(trimmedLine) {
   return /^(?:\/\/|--|\/\*|\*|#(?![{[]))/.test(trimmedLine);
+}
+
+// Keep line breaks so findings still point to the original source lines.
+function stripScriptLineComments(text, ext) {
+  if (ext === '.lua') return text.replace(/^[^\S\r\n]*--[^\r\n]*/gm, '');
+  if (ext === '.ps1' || ext === '.psm1') return text.replace(/^[^\S\r\n]*#[^\r\n]*/gm, '');
+  return text;
 }
 
 function normalizePosix(p) {
@@ -295,7 +303,8 @@ function collectWorkspaceSqlAndJsFiles(cwd) {
         if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) stack.push(rel);
         continue;
       }
-      if (!ent.isFile() || !SCAN_EXTS.has(extname(ent.name).toLowerCase()) || isTestPath(rel)) {
+      const ext = extname(ent.name).toLowerCase();
+      if (!ent.isFile() || !SCAN_EXTS.has(ext) || isTestPath(rel)) {
         continue;
       }
       if (opened >= MAX_SCAN_OPENS) break;
@@ -304,9 +313,11 @@ function collectWorkspaceSqlAndJsFiles(cwd) {
         const st = lstatSync(abs);
         if (st.size > MAX_SCAN_BYTES) continue;
         opened += 1;
-        const text = readFileSync(abs, 'utf8');
+        const rawText = readFileSync(abs, 'utf8');
+        if (rawText.includes('\u0000')) continue;
+        const text = stripScriptLineComments(rawText, ext);
         // Non-JS files without SQL are read but not kept, so they do not use the file budget.
-        if (!text.includes('\u0000') && (isSourceOrSqlPath(rel) || SQL_TEXT_RE.test(text))) files.set(rel, text);
+        if (isSourceOrSqlPath(rel) || SQL_TEXT_RE.test(text)) files.set(rel, text);
       } catch {
         continue;
       }
