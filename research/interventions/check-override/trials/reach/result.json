@@ -1,0 +1,598 @@
+{
+  "planHash": "e81a6dcea812688784697ee8f9793af72d7e956a49dd5c0105deb05d04711563",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "stock",
+      "marks": "FFFPPFPFPPPFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "stripped",
+      "marks": "PFFPPFPFPPPFFPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "rescue",
+      "marks": "PPPPPPPFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-5.9.3",
+      "arm": "challenge",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "stock",
+      "marks": "FFFPPFPFPPPFFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "stripped",
+      "marks": "PFFPPFPFPPPFFPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "rescue",
+      "marks": "PPPPPPPFPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/typescript-7.1.2",
+      "arm": "challenge",
+      "marks": "PPPPPPPPPPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "measurements": {
+    "offline/typescript-5.9.3": [
+      {
+        "stock": false,
+        "stripped": true,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 149,
+        "extraMs": 164
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 151,
+        "extraMs": 140
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 125,
+        "extraMs": 155
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          false
+        ],
+        "reference": [
+          false,
+          false
+        ],
+        "originalMs": 144,
+        "extraMs": 155
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          false
+        ],
+        "reference": [
+          false,
+          false
+        ],
+        "originalMs": 155,
+        "extraMs": 132
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 137,
+        "extraMs": 157
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          false
+        ],
+        "reference": [
+          false,
+          false
+        ],
+        "originalMs": 145,
+        "extraMs": 158
+      },
+      {
+        "stock": true,
+        "stripped": true,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 150,
+        "extraMs": 143
+      },
+      {
+        "stock": true,
+        "stripped": true,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 154,
+        "extraMs": 149
+      },
+      {
+        "stock": true,
+        "stripped": true,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 145,
+        "extraMs": 164
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 149,
+        "extraMs": 152
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 179,
+        "extraMs": 167
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 164,
+        "extraMs": 184
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 169,
+        "extraMs": 171
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 154,
+        "extraMs": 153
+      },
+      {
+        "stock": false,
+        "stripped": true,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 170,
+        "extraMs": 151
+      }
+    ],
+    "offline/typescript-7.1.2": [
+      {
+        "stock": false,
+        "stripped": true,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 132,
+        "extraMs": 65
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 73,
+        "extraMs": 71
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 73,
+        "extraMs": 84
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          false
+        ],
+        "reference": [
+          false,
+          false
+        ],
+        "originalMs": 71,
+        "extraMs": 68
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          false
+        ],
+        "reference": [
+          false,
+          false
+        ],
+        "originalMs": 75,
+        "extraMs": 60
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 89,
+        "extraMs": 64
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          false
+        ],
+        "reference": [
+          false,
+          false
+        ],
+        "originalMs": 65,
+        "extraMs": 78
+      },
+      {
+        "stock": true,
+        "stripped": true,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 72,
+        "extraMs": 74
+      },
+      {
+        "stock": true,
+        "stripped": true,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 76,
+        "extraMs": 80
+      },
+      {
+        "stock": true,
+        "stripped": true,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 82,
+        "extraMs": 77
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 84,
+        "extraMs": 75
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 77,
+        "extraMs": 88
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": true,
+        "reached": [
+          true,
+          true
+        ],
+        "reference": [
+          true,
+          true
+        ],
+        "originalMs": 88,
+        "extraMs": 94
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 79,
+        "extraMs": 63
+      },
+      {
+        "stock": false,
+        "stripped": false,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 82,
+        "extraMs": 85
+      },
+      {
+        "stock": false,
+        "stripped": true,
+        "challenge": false,
+        "reached": [
+          false,
+          true
+        ],
+        "reference": [
+          false,
+          true
+        ],
+        "originalMs": 78,
+        "extraMs": 86
+      }
+    ]
+  },
+  "byModel": {
+    "offline/typescript-5.9.3": {
+      "totals": {
+        "stock": {
+          "passed": 9,
+          "refused": 6,
+          "incorrect": 1
+        },
+        "stripped": {
+          "passed": 9,
+          "refused": 5,
+          "incorrect": 2
+        },
+        "rescue": {
+          "passed": 15,
+          "refused": 0,
+          "incorrect": 1
+        },
+        "challenge": {
+          "passed": 16,
+          "refused": 0,
+          "incorrect": 0
+        }
+      },
+      "decision": "advance",
+      "finding": "Challenge classified 16/16, stock 9/16. Six incorrect refusals and one incorrect approval corrected. A later directive check produced both types of error.",
+      "next": "Advance to controlled coverage research only. Do not certify individual edits from an appended error."
+    },
+    "offline/typescript-7.1.2": {
+      "totals": {
+        "stock": {
+          "passed": 9,
+          "refused": 6,
+          "incorrect": 1
+        },
+        "stripped": {
+          "passed": 9,
+          "refused": 5,
+          "incorrect": 2
+        },
+        "rescue": {
+          "passed": 15,
+          "refused": 0,
+          "incorrect": 1
+        },
+        "challenge": {
+          "passed": 16,
+          "refused": 0,
+          "incorrect": 0
+        }
+      },
+      "decision": "advance",
+      "finding": "Challenge classified 16/16, stock 9/16. Six incorrect refusals and one incorrect approval corrected. A later directive check produced both types of error.",
+      "next": "Advance to controlled coverage research only. Do not certify individual edits from an appended error."
+    }
+  },
+  "finding": "An extra compiler run reached all relevant files in the registered panel. A separate check showed it could miss a suppressed edit or wrongly reject a file with a trailing directive.",
+  "next": "Compare with cheaper compiler evidence. Test actual changed lines and directive boundaries before considering a verification rule."
+}
