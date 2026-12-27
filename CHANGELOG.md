@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `modulator status` shows the settings of a folder with their sources, the coding agents on the machine and the last session. `modulator doctor` finds setup problems and names a fix for each. `modulator summary --follow` prints one line for each new action, and `modulator --version` prints the version (`docs/troubleshooting.md`).
 - Claude Code and Codex show one short line in the chat each time Modulator acts, for example when it holds a finish and when the checks pass. The model never receives these lines. When a build ends and the tool of a check is not installed, a line says that nothing checked it. `modulator config set notices off` hides them in every session, and `MODULATOR_NOTICES=off` in one. When Modulator runs as a plugin, its build command turns the finish checks on for that session.
 - `modulator config` shows, changes and checks your own config: `path`, `show`, `init`, `set`, `unset` and `validate`. `set` checks a value before it writes and suggests the right name for a typo.
 - `modulator init --stack` writes a list of stacks, `--opinions` saves style preferences with `--write-user-config`, and `--shell` chooses the shell of the printed commands. On Windows, `init` prints PowerShell commands and finds programs by `PATHEXT`.

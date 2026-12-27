@@ -102,7 +102,7 @@ function createSession(t, { files = STACK_FILES.python, env = {} } = {}) {
       return session.hook('PostToolUse', { ...call, tool_response: { type: 'update', filePath: join(repo, path) } });
     },
     state: () => JSON.parse(readFileSync(join(stateDir, 'claude-code-sessions', sessionFileName(session.id)), 'utf8')),
-    records: () => readdirSync(join(stateDir, 'records')).flatMap((name) =>
+    records: () => readdirSync(join(stateDir, 'records')).filter((name) => name.endsWith('.jsonl')).flatMap((name) =>
       readFileSync(join(stateDir, 'records', name), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))),
   };
   return session;
