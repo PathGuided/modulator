@@ -154,6 +154,12 @@ test('package.json exports all four dsh and opencode adapter subpaths cleanly', 
   assert.equal(typeof opencodePlugin.PiModulatorPlugin, 'function');
   assert.equal(opencodePlugin.default, opencodePlugin.PiModulatorPlugin);
   assert.equal(opencodePlugin.PiModulatorPlugin, opencodePluginModule.PiModulatorPlugin);
+
+  // `opencode plugin` reads these entries. 1.x takes `server` and 2.x takes `setup` from the same object.
+  const { default: server } = await import('@pathguided/modulator/server');
+  assert.deepEqual([typeof server.id, typeof server.server, typeof server.setup], ['string', 'function', 'function']);
+  const { default: tui } = await import('@pathguided/modulator/tui');
+  assert.deepEqual([typeof tui.id, typeof tui.setup], ['string', 'function']);
 });
 
 test('pi-modulator explain --adapter pi|dsh|opencode reports capabilities and the bundled rules each host cannot run', (t) => {

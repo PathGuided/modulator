@@ -9,6 +9,42 @@ The OpenCode adapter in [`src/adapters/opencode/`](../../src/adapters/opencode/i
 
 The sections below describe 1.x. [OpenCode 2.x](#opencode-2x) lists what differs there.
 
+## Install and build a spec
+
+For 1.x, install the plugin for every project:
+
+```sh
+opencode plugin git+https://github.com/PathGuided/modulator.git --global
+```
+
+For 2.x:
+
+```sh
+opencode plugin add git+https://github.com/PathGuided/modulator.git
+```
+
+The first start can take a minute, because OpenCode installs its own packages. Then use these commands in OpenCode. The plugin adds them, so there is nothing else to install.
+
+| Command | What it does |
+| --- | --- |
+| `/modulator-spec <goal>` | Writes a spec for the goal. |
+| `/modulator-build <spec.md or task>` | Turns on the `build` role for this session, then builds the spec. |
+| `/modulator-review <spec.md> <git range>` | Reviews changes against the spec. |
+
+- **1.x cannot hold a finish.** The build command turns on the reminders and refusals of the `build` role, but the session can end with open checks. 2.x holds the finish from `2.6.7`.
+- Only the build command changes the role. Subagents of that session get the same role. Edits from before the command are not part of the build.
+- The role is not saved. After you restart OpenCode, or its server on 2.x, run the build command again.
+- If you have your own command with one of these names, OpenCode uses yours.
+- `opencode run --command modulator-build "spec.md"` works on 1.x without the terminal UI.
+
+To remove the plugin on 2.x, run `opencode plugin remove` with the same address. On 1.x, delete its entry from `plugin` in `~/.config/opencode/opencode.json`.
+
+## Lines in the terminal UI
+
+The terminal UI shows a short notification when Modulator does something, for example `Modulator · blocked a search outside the project`. The model never gets these lines. They do not appear in `opencode run` or in `silent` mode. `modulator config set notices off` or `MODULATOR_NOTICES=off` turns them off. The list of rules that are off still appears.
+
+OpenCode shows one notification at a time, so a new one repeats the lines that are still new. On 2.x, a small terminal UI part (`./tui` in the package) shows the lines. OpenCode loads it with the plugin.
+
 ## Declared capabilities and scope
 
 Capability flags come from headless runtime verification on OpenCode `1.18.31` ([probe results](./opencode-probe-results.md)) and an inspection of `@opencode-ai/plugin@1.19.6`, whose `Hooks` interface still omits a synchronous finish veto and a `tool.execute.error` hook. `buildOpenCodeAdapterCapabilities()` rejects any attempt to set an unverified flag to `true`.
@@ -23,7 +59,7 @@ Capability flags come from headless runtime verification on OpenCode `1.18.31` (
 | `isolated_review` | `false` | Fail-closed at activation and in `applyDecision`. Automatic post-build review requires holding finish open and running against an isolated snapshot or worktree. |
 | `cancel_observation` | `false` | Standalone plugins log identical events on `SIGINT` abort and external `SIGTERM` timeout. External supervision is required to classify `cancelled` vs `timeout`. |
 
-**Headless vs TUI:** End-to-end tests exercise headless `opencode run` against a local `127.0.0.1` mock OpenAI SSE server. The interactive TUI (including TUI abort handling) remains unverified. Because `tell` relies on OpenCode's experimental transform hooks (`experimental.chat.system.transform` and `experimental.chat.messages.transform`), upstream hook changes can affect message delivery.
+**Headless vs TUI:** End-to-end tests exercise headless `opencode run` against a local `127.0.0.1` mock OpenAI SSE server. The commands, the notifications and the refusals were also checked by hand in the terminal UI. Its abort handling remains unverified. Because `tell` relies on OpenCode's experimental transform hooks (`experimental.chat.system.transform` and `experimental.chat.messages.transform`), upstream hook changes can affect message delivery.
 
 **Replies cut off at the output limit:** OpenCode ends the run when a reply reaches the output limit before it calls a tool. The plugin cannot ask the model to continue, as Modulator does in Pi, because no hook can hold the run open.
 
@@ -66,7 +102,7 @@ Shared `MODULATOR_*` variables work across harnesses; `OPENCODE_MODULATOR_*` ove
 | `OPENCODE_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Comma-separated rule IDs | `""` | Explicitly disables rule IDs after pack layering, merged with `.modulator/config.json` `disabled_rules`. |
 | `OPENCODE_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | Absolute directory outside repo checkout | `$XDG_STATE_HOME/modulator` or `"$HOME/.local/state/modulator"` *(reuses existing `pi-modulator`)* | Location for the SHA-256 repository trust store (`trust-store.json`) and local JSONL records (`records/`). Fails closed if placed inside the repository checkout. |
 
-Invalid values for role or mode fail closed on plugin load.
+You can also set `role`, `mode`, `stacks`, `disabledRules`, `stateDir`, `packsDir` and `includeUniversal` as plugin options. Invalid values fail closed on plugin load, and the error names the option or the variable.
 
 ## Compatible subset configuration
 
