@@ -79,9 +79,11 @@ export function createWitnessCheck({
     entry.still_failing = open.failing.map(describe);
     if (skipped) onWarning(`Witness replay skipped: ${skipped}`);
     if (open.failing.length) {
-      onWarning(`The build finished although these probes of ${entry.model} still fail. Check whether the task requires what they expect: ${
+      onWarning(`These probes of ${entry.model} still fail on the version checked. Check whether the task requires what they expect: ${
         open.failing.map(({ summary, runCmd }) => oneLine(summary || runCmd, 300)).join(' | ')}`);
     }
+    // A later witness can reopen the build and change the files again.
+    if (change && entry.outcome !== 'unknown') entry.outcome_diff_sha256 = change;
     found.dispose();
     open = null;
     return null;

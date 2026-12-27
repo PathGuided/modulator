@@ -222,7 +222,7 @@ modulator-harness build ../spec.md --witness provider/model-a,other-provider/mod
 1. After all finish checks pass in `active` mode, the model reads the spec and the change in a copy of the project and writes up to three small probes.
 2. The harness runs each probe again in a fresh copy. A probe that passes, or that does not compile or load, is dropped. If none is left, the build finishes without an interruption.
 3. The builder gets the failing probes with their output as observations, marked `[modulator witness]`. It is told to check them against the spec and to leave code that already follows it as it is.
-4. When the builder finishes again after a change, the harness runs the same probes on the new code. Those that still fail are sent back once more, and only once. The build can finish with a failing probe. The harness then prints a warning that names it.
+4. When the builder finishes again after a change, the harness runs the same probes on the new code. Those that still fail are sent back once more, and only once. When the check ends, the harness warns about any probes that still fail. They do not block the build.
 5. A second model then checks the result in the same way, without seeing the first model's probes.
 
 - **Self-review:** the witness check replaces the self-review by the build's own model, so `reviewed` is `false` and `review_model` is `null`. With `--review-model`, that review runs first, and each repair is reviewed again. A second look runs before the witness check.
@@ -231,7 +231,9 @@ modulator-harness build ../spec.md --witness provider/model-a,other-provider/mod
 - **When it is skipped:** if fewer than two builder turns, less than a minute, no budget, or no review for another edit is left, the passing build finishes as it is. An error or timeout does the same. As with a second look, a repair that has started can still reach a limit.
 - **Setup:** the `pi` command must be on your `PATH`. Use the full model ID registered with the provider in Pi, including any nested path. The run stops before any request if the setting is invalid, the provider lacks credentials or the model is missing from that provider's list. Choose models other than `--model`. The harness warns if one is the same.
 
-The result and `events.jsonl` (as `witness` events for each search and replay) record what happened. This example is shortened:
+The result records each model's check. A later repair can break a previous pass or fix a previous failure. The harness does not run the earlier model's probes again. For a `passed` or `failing` outcome, `outcome_diff_sha256` identifies the Git changes observed at that finish attempt when available. The digest includes HEAD and untracked files. It cannot detect changes to ignored dependencies.
+
+Each search and replay also produces a `witness` event in `events.jsonl`. Here is a shortened result.
 
 ```json
 "witness": {

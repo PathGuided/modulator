@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
+import { captureGitObservation } from '../src/adapters/pi/observations.mjs';
 import { main } from '../src/cli/harness.mjs';
 import { resolveRegisteredModel } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
@@ -396,6 +397,30 @@ test('the CLI runs the check, counts its cost and reports it', { skip }, async t
   assert.equal(result.review_model, null);
   assert.equal(cents(result.cost_usd), 8);
   assert.match(stderr, /--witness uses the build model \(mock\/workhorse\)/);
+});
+
+test('the CLI scopes an earlier failure to the check before a second repair', { skip }, async t => {
+  const repo = setup(t);
+  installPi(t, repo, [{ probes: [EMPTY] }, { probes: [MISSING] }]);
+  let before;
+  const builder = scripted([
+    write(BUGGY), text('Done.'),
+    () => {
+      before = captureGitObservation(repo.cwd).git.diff_sha256;
+      return text('Keep it.');
+    },
+    write(FIXED_ALL), text('Fixed both.'),
+  ]);
+  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'a/one,b/two'], { builder });
+  assert.equal(code, 0, stderr);
+  assert.equal(result.report, 'Fixed both.');
+  assert.doesNotMatch(stderr, /The build finished/);
+  assert.match(stderr, /a\/one still fail.*empty is wrong/);
+  const after = captureGitObservation(repo.cwd).git.diff_sha256;
+  assert.ok(before && after && before !== after);
+  assert.deepEqual(result.witness.checks.map(check => [check.outcome, check.outcome_diff_sha256]), [
+    ['failing', before], ['passed', after],
+  ]);
 });
 
 test('self is the build model with its thinking level, needs no second model and gives no warning', { skip }, async t => {
