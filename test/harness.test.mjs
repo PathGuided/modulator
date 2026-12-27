@@ -712,6 +712,28 @@ test('a failed Pi edit shows the model the current file and a corrected edit fin
   assert.match(readFileSync(join(repo.cwd, 'add.mjs'), 'utf8'), /a \+ b/);
 });
 
+for (const batch of [false, true]) {
+  test('an ambiguous Pi edit reports both matching lines ' + (batch ? 'in a batch' : 'on its own'), async t => {
+    const repo = setup(t);
+    const path = 'routes.mjs';
+    const target = '  return resolveDestination(route);';
+    const source = [
+      'function inbound(route) {', target, '}',
+      ...Array.from({ length: 100 }, (_, i) => 'export const route' + i + ' = ' + i + ';'),
+      'function outbound(route) {', target, '}', '',
+    ].join('\n');
+    writeFileSync(join(repo.cwd, path), source);
+    const edits = [{ oldText: target, newText: '  return route;' }];
+    if (batch) edits.unshift({ oldText: 'route0 = 0', newText: 'route0 = 42' });
+    const { complete, contexts } = scripted([call('edit', { path, edits }), call('read', { path })]);
+    await build(repo, complete, { createFileTools, maxTurns: 2 });
+    assert.equal(lastToolResult(contexts[1]).isError, true);
+    assert.match(resultText(contexts[1]), /Found 2 occurrences/);
+    assert.match(steerText(contexts[1]), /several places: lines 2, 105\./);
+    assert.equal(readFileSync(join(repo.cwd, path), 'utf8'), source);
+  });
+}
+
 test('a file changed with the Pi write tool needs a new TypeScript check', async t => {
   const repo = setup(t);
   writeTsProject(repo.cwd);
