@@ -31,7 +31,9 @@ node scripts/build-plugin.mjs ~/modulator-plugins
 agy plugin install ~/modulator-plugins/agy
 ```
 
-It replaces the plugin above and adds the skills `/modulator-spec`, `/modulator-build` and `/modulator-review`. The skills do not turn the finish checks on, so still start with `AGY_MODULATOR_ROLE=build agy`.
+This installs the plugin in your home directory and replaces any Modulator plugin already installed there. If you used the project-local setup above, remove that project's `.agents/plugins/modulator` folder when switching to the home-directory plugin.
+
+The bundled plugin adds `/modulator-spec`, `/modulator-build` and `/modulator-review`. The skills do not turn the finish checks on, so still start with `AGY_MODULATOR_ROLE=build agy`.
 
 ## Capabilities
 

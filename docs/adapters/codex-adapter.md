@@ -27,6 +27,8 @@ Two other places do not work as well in Codex 0.180:
 
 ### As a plugin
 
+When switching from the setup above, stop passing the `-c "hooks=$(cat "$HOME/modulator-codex.toml")"` option. If you added the Modulator hook entries to a Codex configuration file, remove those entries before enabling the plugin. Keep your other hooks. Codex runs the old and new registrations for the same events if both are active.
+
 No plugin is published yet. You can build one from a checkout of Modulator and install it from that folder, which must be new:
 
 ```sh
