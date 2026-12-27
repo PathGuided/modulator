@@ -1,0 +1,27 @@
+{
+  "id":"refresh",
+  "design":"prospective",
+  "stage":"offline",
+  "field":"Version checks in optimistic concurrency control",
+  "mechanism":"Change which native reads count as a delivered observation. Require a successful full read of the target with exact first text block equality to disk, regardless of additional harness status blocks.",
+  "trigger":"A resumed native replacement of a small JSON object will change a tier after that same file was successfully created during a cancelled tool batch. The resumed request may now carry a fresh read. Apply the same path and additive checks as the preceding screen.",
+  "hypothesis":"The final tool in a batch gains status text and the original policy erroneously refuses its read. Checking the first block should eliminate the order effect without accepting partial or stale observations. Even an exact read cannot prove the builder used it.",
+  "arms":{
+    "stock":"Unmodified native write.",
+    "single":"First trial's scoped guard. Require a single content block equal to current bytes.",
+    "any":"Allow on a successful delivered target read regardless of range or content.",
+    "first":"Require an unrestricted successful delivered target read matching current bytes in the first block."
+  },
+  "primary":["single","first"],
+  "tasks":["v01","v02","v03","v04","v05","v06","v07","v08","v09"],
+  "cases":[["trucks","first"],["wagons","last"],["parcel","solo"],["sails","same"],["rack","other-read"],["bulk","partial"],["post","failed"],["bins","drift"],["freight","ignored"]],
+  "models":["offline/deterministic"],
+  "repeats":1,
+  "seed":185223,
+  "budgetUsd":0,
+  "settings":"Local Node 24, Git, Pi 1.10.0. No model calls. Real active runSession. One initial turn and one or two resumed turns. No time limit. Restore the same disk bytes between arms. Same proposed change to tier 2 and shipping delay 10 in all jobs. Only the first three jobs request a change to tier 2.",
+  "source":"Nine disjoint fresh synthetic histories after the first trial. Match contents on the first and last read-order pair. Include solo read, read in same turn as write, unrelated read, range limit, failed read, disk change between read and write, and a successful read followed by a destructive write. Calibration depot/supply stock 1/2, single 1/2, first 2/2. Same independently mutation-checked disk grader.",
+  "outcome":"P if valid proposal succeeds with exact bytes or destructive proposal is refused with all files unchanged. F otherwise. Record target read content block count in the model context and exact change to tier on disk. Reject failures of host setup, misplaced or unexpected tool results and other infrastructure errors.",
+  "decision":"Advance the read recognition rule for further controlled recovery research only if first handles all three valid submissions, beats every comparator, and refuses the same-turn, unrelated, partial, failed and stale observations. Hold if one of those conditions is missed. Retire if no gain over single. Report the ignored-read case separately and do not change the earlier trial decision.",
+  "limits":"One fixed manifest shape and a challenge set weighted towards observation errors. No model response, retry or end-to-end evaluation. A valid user override and an incorrect overwrite can submit exactly the same replacement."
+}

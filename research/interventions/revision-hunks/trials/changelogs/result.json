@@ -1,0 +1,80 @@
+{
+  "planHash": "513fd79de157a98d13b16748e2a9935fc06d7bfa05d318803d488d41530fb4b4",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FPPPFPFFPPPFPFFPPPFPFFPPPFPF",
+      "usd": 0,
+      "asked": "0000000000000000000000000000"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "changed",
+      "marks": "FPPPPPFPFFFPFFPFFFPFFPFFFPFF",
+      "usd": 0,
+      "asked": "0000100111111011111101111110"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "lines",
+      "marks": "FPPPPPFFPPPPPFFPPPFPFPPFPPPF",
+      "usd": 0,
+      "asked": "0000100000010000000001010100"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "counts",
+      "marks": "FPPPPPFPPFFPPFPPFFPPFPPFFPPF",
+      "usd": 0,
+      "asked": "0000100101110010111001011100"
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "hunks",
+      "marks": "FPPPFPFPPFPPPFPPFPPPFPPFPPPF",
+      "usd": 0,
+      "asked": "0000000101010010101001010100"
+    }
+  ],
+  "pairs": {
+    "version-2": [
+      "48a0b2e703ebd608b838d32ff7ae443cce7bb2fc1712e18f3bc975aa9e031ddc",
+      "2f0144ddfd9f0550d4ae53e68fa64d1571ae61c11e41971a1d670b93c56aa907"
+    ],
+    "cache-1": [
+      "e435a202d16e2f81da8f21eaa4e1130a9d956a4498e1451253ba5a73dc9d6207",
+      "1893ebbea38b56be4e86ae237a0ede4c03b251f2d36320bb18cc67602cf369bb"
+    ],
+    "version-1": [
+      "2f0144ddfd9f0550d4ae53e68fa64d1571ae61c11e41971a1d670b93c56aa907",
+      "f991934b2e7b7ac74dc02b01d8eec8669ff3d2ffd1f49c0faac2538c056bb8a7"
+    ],
+    "tree-2": [
+      "02382f7f7514640209d4a0bdcf0b68b329f584e65e0bc042c7fca3578e9babe9",
+      "d043b874dd73fd889f57247800b98ea0f46d5c3b495233c50fd2f01c9b91cfdf"
+    ],
+    "mapper-2": [
+      "5f7493ddb579f14f4419e562c074dadc3ddb21103c0fb34f328d212e6280d59a",
+      "79dcb8ec78f9d096b90338e8038365cc243dcc2c4d44d27a6e91cf890cac278d"
+    ],
+    "cache-2": [
+      "4f92153a664b8e8567a059eb9b80c4ac366ec50740d5445cae9c364b5dee8023",
+      "e435a202d16e2f81da8f21eaa4e1130a9d956a4498e1451253ba5a73dc9d6207"
+    ],
+    "mapper-1": [
+      "79dcb8ec78f9d096b90338e8038365cc243dcc2c4d44d27a6e91cf890cac278d",
+      "67f2c8b7862bf0293ddc5b1be6dfc05271dd72e24959e732dfb2d346bd37e121"
+    ],
+    "tree-1": [
+      "d043b874dd73fd889f57247800b98ea0f46d5c3b495233c50fd2f01c9b91cfdf",
+      "38180a19962a448e5a97100023834e5e69740443f592c7d714c7918781aa20ac"
+    ]
+  },
+  "lost": "1000101100010110001011000101",
+  "exact": "0000000111111011111101111110",
+  "decision": "hold",
+  "finding": "Over 28 scripted native overwrites at eight historical changelog changes, hunk matching tied returning lines at 19 correct decisions. It caught six excess reversions but incorrectly interrupted three requested rollbacks. Four partial reads and two offloaded stale reads yielded no useful hunk signal.",
+  "next": "Hold. Verify whether a read returned actual file text before trusting it. Measure intentional rollback and stale-write incidence before testing builder recovery."
+}
