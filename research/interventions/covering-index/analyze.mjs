@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assignments, score } from '../../trials/paired.mjs';
 import { histories, report, covers } from './fixtures.mjs';
-import { render } from './selection.mjs';
+import { render, select } from './selection.mjs';
 import './check.mjs';
 
 const load = name => JSON.parse(readFileSync(new URL('./trials/contract-reports/' + name + '.json', import.meta.url)));
@@ -46,4 +46,19 @@ else {
   const { finding, next, ...expected } = load('result');
   assert.deepEqual(actual, expected);
   console.log(decision, finding, next);
+
+  // Post hoc only. Charge the edges control exactly the bytes used by
+  // shape on this report, filling any incomplete last line with whitespace.
+  const matched = plan.tasks.map((task, i) => {
+    const { text, evidence } = data[task];
+    const { preview } = render(text, 'stock');
+    const budget = added.shape[i];
+    const extra = select(text, preview, 'edges', budget);
+    const rest = budget - Buffer.byteLength(extra);
+    const aligned = extra + (rest ? '\n' + ' '.repeat(rest - 1) : '');
+    assert.equal(Buffer.byteLength(aligned), budget);
+    return covers(preview + aligned, evidence) ? 'P' : 'F';
+  }).join('');
+  assert.equal(matched, 'FFFFFFFFPFFFFP');
+  console.log('Post hoc, byte-matched edges', matched);
 }

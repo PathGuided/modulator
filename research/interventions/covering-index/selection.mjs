@@ -27,14 +27,14 @@ function order(rows, first, arm) {
   return rest.filter(i => counts.get(keys[i]) === 1);
 }
 
-export function select(text, preview, arm) {
+export function select(text, preview, arm, allowance = 1024) {
   if (arm === 'stock') return '';
   const page = section(text, preview);
   if (!page) return '';
   const { rows, left, first } = page;
   const label = '\n[Selected lines, gaps possible]';
   const line = i => '\nL' + (left + i) + ' ' + rows[i];
-  const limit = Math.min(1024, 4096 - Buffer.byteLength(preview));
+  const limit = Math.min(allowance, 4096 - Buffer.byteLength(preview));
   let remaining = limit - Buffer.byteLength(label + line(first));
   if (remaining < 0) return '';
   const chosen = [first];
