@@ -13,16 +13,16 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **336** | Distinct mechanisms in `research/interventions/` |
-| Advancing / showing promise | 154 | At least one non-superseded `advance` or `keep` verdict |
+| **Total interventions** | **337** | Distinct mechanisms in `research/interventions/` |
+| Advancing / showing promise | 155 | At least one non-superseded `advance` or `keep` verdict |
 | Held / mixed / needs follow-up | 140 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 27 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 14 | 2 with no trials yet, 12 retrospective notes |
-| **Total logged trials** | **513** | 98 offline · 193 decision · 191 build · 0 holdout · 31 notes |
+| **Total logged trials** | **514** | 98 offline · 193 decision · 192 build · 0 holdout · 31 notes |
 | **Recorded trial spend** | **$55.40** | Recorded charges including historical scorecards, net of retained calls. Excludes 16 reported unknown charges and histories without cost data. |
 
-## Advancing / Showing Promise (154)
+## Advancing / Showing Promise (155)
 
 Interventions with at least one current `advance` (or `keep`) verdict. Sorted by highest stage reached (`build` before `decision` before `offline`), then most recent date.
 
@@ -34,6 +34,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | [codd-schema-query-coupling-guard](interventions/codd-schema-query-coupling-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: retire; Mistral 5 Nano: advance | 2026-12-27 | Pooled 13-file node:sqlite multi-table schema-transition passes across 30 episodes/arm: 15/30 stock-edit-hook, 19/30 shipped-schema-signal-prose, and… |
 | [compaction-worktree-diff-hunk-anchor](interventions/compaction-worktree-diff-hunk-anchor/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file post-compaction Git continuation episodes per arm (90 total, $0.04711 total spend), stock-compaction-diff-stat scored 19/30… |
 | [cone-locality](interventions/cone-locality/README.md) | build | 3 (2/1/0) | DeepSeek V4.1: advance + hold; deterministic: advance; Mistral 5 Nano: hold | 2026-12-27 | DeepSeek review with Mistral follow-up went from 5/8 to 8/8. |
+| [delayed-prefix](interventions/delayed-prefix/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance | 2026-12-27 | DeepSeek passed all services. |
 | [dijkstra-tricolor-gc-write-barrier](interventions/dijkstra-tricolor-gc-write-barrier/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: hold; HY4.1 Flash: advance; Mistral 5 Nano: retire | 2026-12-27 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct and 11/30 (36.7%) on incremen… |
 | [eugster-pubsub-event-contract-guard](interventions/eugster-pubsub-event-contract-guard/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: advance; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Across 30 paired 14-file zero-import-edge pub/sub ESM repository builds per arm (90 total, $0.06278 total spend), stock-edit-hook scored 14/30 (46.7%… |
 | [fagan-grounded-review-delivery](interventions/fagan-grounded-review-delivery/README.md) | build | 1 (1/0/0) | DeepSeek V4.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: advance | 2026-12-27 | Grounded delivery kept all 10 true findings and filtered 20 phantom findings in the fixtures. |
@@ -410,8 +411,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [cone-locality/pilot](interventions/cone-locality/trials/pilot/result.json) | build | DeepSeek V4.1: hold (1→2/2); Mistral 5 Nano: hold (2→2/2) | $0.0011 | Only the DeepSeek reviewer qualified. |
 | 2026-12-27 | [contradiction-pair/pilot](interventions/contradiction-pair/trials/pilot/result.json) | build | DeepSeek V4.1: hold (2→2/2); Mistral 5 Nano: hold (2→2/2); HY4.1 Flash: hold (2→2/2) | $0.0071 | All three models completed both jobs in both arms. |
 | 2026-12-27 | [cutoff-continuation-surgery/multifile-bifurcated-cutoff-monologue-eviction](interventions/cutoff-continuation-surgery/trials/multifile-bifurcated-cutoff-monologue-eviction/result.json) | build | DeepSeek V4.1: hold (10→10/10); Mistral 5 Nano: retire (10→9/10); HY4.1 Flash: retire (6→6/10) | $0.02 | Evaluated $0-LLM Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery for continueCutOffReply in src/adapters… |
+| 2026-12-27 | [delayed-prefix/pilot](interventions/delayed-prefix/trials/pilot/result.json) | build | DeepSeek V4.1: advance (1→2/2) | $0.0030 | DeepSeek passed all services. |
 | 2026-12-27 | [dijkstra-tricolor-gc-write-barrier/incremental-write-barrier-and-ephemeron-liveness](interventions/dijkstra-tricolor-gc-write-barrier/trials/incremental-write-barrier-and-ephemeron-liveness/result.json) | build | HY4.1 Flash: advance (5→8/10); DeepSeek V4.1: hold (0→9/10); Mistral 5 Nano: retire (8→7/10) | $0.08 | Dijkstra Tri-Color Write-Barrier + Hayes Ephemeron Fixed-Point Protocol lifts total passes from 13/30 (43.3%) on direct… |
 | 2026-12-27 | [env-config-referential-guard/multifile-codd-env-key-referential-integrity](interventions/env-config-referential-guard/trials/multifile-codd-env-key-referential-integrity/result.json) | build | DeepSeek V4.1: hold (0→0/10); Mistral 5 Nano: retire (10→9/10); HY4.1 Flash: hold (1→1/10) | $0.03 | The environment slice scored 10/30 versus 11/30 for stock under a grader that could accept unchanged loaders and stale… |
 | 2026-12-27 | [eugster-pubsub-event-contract-guard/multifile-pubsub-subscriber-contract-slice](interventions/eugster-pubsub-event-contract-guard/trials/multifile-pubsub-subscriber-contract-slice/result.json) | build | DeepSeek V4.1: advance (3→10/10); Mistral 5 Nano: advance (1→10/10); HY4.1 Flash: hold (10→10/10) | $0.06 | Across 30 paired 14-file zero-import-edge pub/sub ESM repository builds per arm (90 total, $0.06278 total spend), stock… |
 | 2026-12-27 | [fagan-grounded-review-delivery/multifile-fagan-correction-strip-and-source-grounding](interventions/fagan-grounded-review-delivery/trials/multifile-fagan-correction-strip-and-source-grounding/result.json) | build | DeepSeek V4.1: retire (10→7/10); Mistral 5 Nano: advance (4→6/10); HY4.1 Flash: hold (0→0/10) | $0.08 | Grounded delivery kept all 10 true findings and filtered 20 phantom findings in the fixtures. |
-| 2026-12-27 | [failing-test-hunk-attribution/multifile-ochiai-diff-hunk-test-triage](interventions/failing-test-hunk-attribution/trials/multifile-ochiai-diff-hunk-test-triage/result.json) | build | DeepSeek V4.1: advance (2→8/10); Mistral 5 Nano: hold (9→10/10); HY4.1 Flash: advance (6→8/10) | $0.03 | Evaluated a $0-LLM Ochiai Diff-Hunk Failing-Test Attribution transform against shipped src/transforms/compact-output.mj… |
