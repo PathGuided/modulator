@@ -1,0 +1,49 @@
+{
+  "id": "postgresql-xmin-xmax-visibility-and-horizon-vacuum",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Database storage engines and multi-version concurrency control (System R / PostgreSQL tqual.c HeapTupleSatisfiesMVCC { xmin, cmin, xmax, cmax } tuple visibility, active-XID snapshot isolation, command-ID Halloween barrier, and global OldestXmin VACUUM horizon; Mohan et al. 1992)",
+  "mechanism": "Replace unguided MVCC storage synthesis and generic snapshot-isolation prose reminders with PostgreSQL's Unified Tuple-Header Visibility & OldestXmin Horizon Invariant: (1) tombstone-free { xmin, cmin, xmax, cmax, value } tuple chains where deletes stamp xmax/cmax directly on the visible tuple, (2) active-transaction-set snapshots { selfXid, xmaxCeiling, activeSet, xminHorizon } preventing lower-XID in-progress and post-snapshot commit leaks, (3) command-ID cmin < stmtCid single-statement Halloween barrier plus symmetric conflicts(v.xmin, tx) || conflicts(v.xmax, tx) eager First-Committer-Wins check, and (4) global OldestXmin VACUUM reclaiming aborted and committed xmax < horizon tuples.",
+  "hypothesis": "Enforcing PostgreSQL's tombstone-free { xmin, cmin, xmax, cmax } tuple visibility, symmetric conflict predicate, and global OldestXmin VACUUM horizon increases four-gate MVCC storage engine pass rates by >= 2 net valid tasks per model over unguided direct synthesis at <= 1.35x cost per pass while outperforming matched-attention MVCC advice.",
+  "trigger": "Synthesizing in-memory or embedded MVCC storage engines, transactional document/catalog stores, Repeatable-Read snapshot tables, single-statement bulk-update processors, and horizon-safe version garbage collectors.",
+  "arms": {
+    "direct": "Unguided baseline (primary[0]): implement the MVCC storage engine directly from the specification.",
+    "mvcc-snapshot-isolation-advice": "Matched-attention MVCC control: adds a 1-sentence prose reminder to evaluate tuple creation and deletion transaction statuses against the reader's active-transaction snapshot, reject concurrent uncommitted or post-snapshot committed write conflicts while ignoring aborted writers, isolate single-statement bulk updates from re-reading their own writes, and retain versions needed by any running transaction or open read snapshot during garbage collection.",
+    "pg-tuple-visibility-horizon": "PostgreSQL HeapTupleSatisfiesMVCC & OldestXmin VACUUM invariant (primary[1]): enforces tombstone-free { xmin, cmin, xmax, cmax } tuples, activeSet snapshot visibility, cmin < stmtCid Halloween barrier, symmetric conflicts(xmin) || conflicts(xmax) First-Committer-Wins, and global OldestXmin VACUUM."
+  },
+  "primary": [
+    "direct",
+    "pg-tuple-visibility-horizon"
+  ],
+  "tasks": [
+    "mvcc-document-collection-store",
+    "mvcc-inventory-sku-warehouse",
+    "mvcc-timeseries-annotation-table",
+    "mvcc-feature-config-registry",
+    "mvcc-secondary-tag-score-store",
+    "mvcc-job-queue-priority-table",
+    "mvcc-subscription-plan-ledger",
+    "mvcc-graph-edge-weight-store",
+    "mvcc-quota-lease-registry",
+    "mvcc-price-catalog-table"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 981742,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor respectively (omitting higher-cost meta/muse-ember-1.1 per cost-distribution policy). Minimum supported reasoning effort per endpoint (none on Tencent HY4.1 Flash and DeepSeek V4.1 Flash 1214 at max_tokens 16384; minimal on Mistral 5 Nano at max_tokens 32768). Single independent call per cell at temperature 0, fenced ```js``` extraction, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxCostPerPassRatio": 1.35
+  },
+  "source": "Ten prospective in-memory MVCC transactional storage engine and horizon-VACUUM tasks strictly disjoint from the two scratch calibration engines (VersionedKvHeap, MvccAccountTable). Verified deterministically in check.mjs against an OracleClass and 40 orthogonal negative-control mutants (10 DirtyReadVisibilityBugClass, 10 WriteConflictBugClass, 10 HalloweenLoopBugClass, 10 PrematureVacuumBugClass).",
+  "outcome": "Grade extracted class in single-realm IIFE-isolated node:vm across four isolated 1,500ms gates: SnapshotVis (lower-XID in-progress dirty-read exclusion, post-snapshot lower-XID commit isolation, and aborted-deleter survival), WriteConflict (eager First-Committer-Wins rejection of concurrent running or post-snapshot committed writes/deletes plus non-blocking aborted writers and post-delete re-inserts), Halloween (single-statement in-place and key-moving/key-deriving bulk update isolation), and VacuumHorizon (open transaction/pinned snapshot preservation followed by exact dead-version and committed-delete reclamation). Mark P iff all four gates pass; mark C on length cutoff; mark I on compile/missing-class error; mark F otherwise.",
+  "decision": "Evaluate per model route against unguided direct synthesis under registered criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxCostPerPassRatio: 1.35), additionally requiring non-inferior passes against mvcc-snapshot-isolation-advice to advance; retire if losses > validGains against direct or pg.passes < Math.min(direct.passes, mvcc-snapshot-isolation-advice.passes); otherwise hold.",
+  "limits": "Ten single-class stateful JavaScript MVCC storage engines (repeats: 1, 90 cells across the three lower-cost pinned OpenRouter endpoints). Reverses on true Serializable Snapshot Isolation (SSI, Cahill et al. 2008) workloads with disjoint-key write-skew anomalies (e.g., intersecting predicate reads with disjoint-row writes), where HeapTupleSatisfiesMVCC + First-Committer-Wins must be augmented with SIREAD predicate locks and rw-antidependency dangerous-structure cycle detection."
+}

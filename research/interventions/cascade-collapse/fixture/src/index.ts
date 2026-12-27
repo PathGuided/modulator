@@ -13,10 +13,10 @@ export function main(): void {
   console.log('Greeting:', getNotificationGreeting(user)); // CASCADE
   console.log('Should notify:', shouldNotify(user)); // CASCADE
   console.log('Profile:', getProfileCompletion(user)); // CASCADE (internal)
-  
+
   const updated: User = updateUser(user.id, { username: 'alice2' });
   console.log('Updated:', updated.username.toUpperCase()); // CASCADE
-  
+
   const order: Order = createOrder(
     { userId: user.id, total: 99.99 },
     { username: 'bob', email: 'bob@example.com' }

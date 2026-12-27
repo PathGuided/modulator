@@ -1,18 +1,18 @@
 {
-  "planHash": "cascade-collapse-v1",
+  "planHash": "de021d02161be044035d204368b205624068726de1527dd0c7d6cf4a7f76e922",
   "date": "2026-12-26",
-  "finding": "0/6 pass rate on multi-file TypeScript cascade fix. Models struggle with multi-file fixes regardless of output format. Behavioral signal: collapsed arm had 0 symptomatic patches (non-null assertions / nullish coalescing in downstream files) vs 1 in raw arm — the transform influences fix approach. But collapsed arm cost 2.4x more ($0.0055 vs $0.0023) and deepseek cut off (24k tokens) on collapsed output. The multi-file fix task may be too complex for single-shot model calls.",
-  "next": "Simplify to single-file root-cause identification (model identifies which file to fix, host applies known fix). Or use multi-turn agentic setup where model can iteratively read files and run tsc. The $0-LLM transform itself works correctly (verified offline) — the challenge is the model task design.",
+  "finding": "Neither arm produced a passing TypeScript repair in three attempts. The collapsed arm cost 2.4 times as much and included one cutoff. These results predate the corrections to import detection and grouping.",
+  "next": "Try a file identification task before evaluating multi-turn repair with the corrected transform.",
   "byModel": {
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Raw arm: modified 2 files, addressed root cause but also applied symptomatic non-null assertions (12 errors remaining — made it worse). Collapsed arm: modified 2 files, addressed root cause, NO symptomatic patches (10 errors remaining). The transform reduced symptomatic patching but neither approach achieved a clean fix.",
-      "next": "Simplify task. Multi-file TS fixes are too complex for single-shot."
+      "finding": "Both attempts edited two files. Raw left 12 errors and used a symptomatic patch. Collapsed left 10 errors without a symptomatic patch.",
+      "next": "Check whether the model can identify the shared type file independently of patch generation."
     },
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "hold",
-      "finding": "Raw arm: modified only types.ts (root cause), no symptomatic patches, 8 errors remaining. Collapsed arm: CUT OFF at 24k tokens — the collapsed output may have caused over-analysis. Cost 2.5x higher on collapsed arm.",
-      "next": "Investigate why collapsed output caused cutoff. May need simpler collapse format."
+      "finding": "Raw edited only types.ts and left eight errors. Collapsed cut off at 24k tokens without modifying files.",
+      "next": "Check whether the model can locate the shared type within the token limit."
     },
     "mistralai/mistral-5-nano": {
       "decision": "hold",
@@ -21,13 +21,54 @@
     }
   },
   "transferGate": {
-    "integrationPoint": "src/transforms/cascade-collapse.mjs",
+    "integrationPoint": "Proposed host transform in src/transforms/cascade-collapse.mjs. Only the research prototype exists.",
     "repoAgnosticTrigger": "tsc exit code != 0 + 'error TS' patterns in stdout",
     "multiFileRealism": "6 errors across 5 files from 1 root cause (type optionality change)",
-    "graderMutationAudit": "Clean: 0 errors. Mutant 1 (!): 1 error. Mutant 2 (??): 1 error. Mutant 3 (any): 1 error. All correctly rejected."
+    "graderMutationAudit": "Reported only. Grader and mutants unavailable. Clean: 0 errors. Mutant 1 (!): 1 error. Mutant 2 (??): 1 error. Mutant 3 (any): 1 error. All correctly rejected."
   },
   "behavioralSignal": {
-    "symptomaticPatches": { "raw": 1, "collapsed": 0 },
-    "interpretation": "Collapsed output may reduce band-aid fixing behavior, but the effect is weak and confounded by task difficulty."
-  }
+    "symptomaticPatches": {
+      "raw": 1,
+      "collapsed": 0
+    },
+    "interpretation": "Only one model edited files in both arms. The difference cannot establish a treatment effect."
+  },
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "raw",
+      "marks": "F",
+      "usd": 0.000088659
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "collapsed",
+      "marks": "F",
+      "usd": 0.0001519165
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "raw",
+      "marks": "F",
+      "usd": 0.002140002
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "collapsed",
+      "marks": "C",
+      "usd": 0.0052861563
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "raw",
+      "marks": "F",
+      "usd": 0.000026526
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "collapsed",
+      "marks": "F",
+      "usd": 0.000043368
+    }
+  ]
 }

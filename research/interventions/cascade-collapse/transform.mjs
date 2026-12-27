@@ -1,17 +1,7 @@
-// $0-LLM Deterministic Compiler-Error Cascade Collapse Transform
-// Integration point: src/transforms/cascade-collapse.mjs
-//
-// Parses tsc output, identifies root-cause errors vs downstream cascading errors,
-// and collapses the cascade to surface only actionable root causes.
-//
-// Transfer Gate:
-// 1. Integration: src/transforms/cascade-collapse.mjs (new file)
-// 2. Repo-agnostic trigger: tsc exit code ≠ 0 + "error TS" patterns in stdout
-// 3. Multi-file realism: type changes in shared modules cascade across importers
-// 4. Grader mutation audit: clean repo (0 errors) + 3 mutants (see check.mjs)
-
+// Research prototype for non-pretty tsc diagnostics from the fixture project.
+// The caller supplies the compiler working directory as rootDir.
 import { readFileSync, existsSync } from 'node:fs';
-import { join, dirname, relative } from 'node:path';
+import { join, dirname } from 'node:path';
 
 // Parse tsc error line: "src/file.ts(12,34): error TS18048: message"
 const RE_TSC_ERROR = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.+)$/;
@@ -42,20 +32,18 @@ export function buildImportGraph(files, rootDir) {
     if (!existsSync(fullPath)) continue;
     const content = readFileSync(fullPath, 'utf8');
     const imports = new Set();
-    // Match: import ... from './xxx' or require('./xxx')
-    const importRe = /(?:import|require)\s*\(?\s*['"]\.\/([^'"]+)['"]/g;
-    let m;
-    while ((m = importRe.exec(content)) !== null) {
-      const imported = m[1].endsWith('.ts') ? m[1] : m[1] + '.ts';
-      imports.add('src/' + imported);
+    // Local TypeScript imports, including named bindings and require calls.
+    const importRe = /\b(?:from\s*|(?:import|require)\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+    for (const [, specifier] of content.matchAll(importRe)) {
+      const source = specifier.endsWith('.ts') ? specifier : specifier + '.ts';
+      imports.add(join(dirname(file), source));
     }
     graph.set(file, imports);
   }
   return graph;
 }
 
-// Find which files are "root" files (not imported by any errored file)
-// and which are "downstream" (import from root files)
+// A root candidate has no direct imports from other files with diagnostics.
 export function classifyErrors(errors, importGraph) {
   const errorFiles = new Set(errors.map(e => e.file));
   const rootFiles = new Set();
@@ -71,27 +59,29 @@ export function classifyErrors(errors, importGraph) {
     }
   }
 
-  // Also check: files that are imported BY errored files but have no errors themselves
-  // are potential root causes (the error manifests downstream)
-  for (const file of errorFiles) {
-    for (const [importer, imports] of importGraph) {
-      if (imports.has(file) && errorFiles.has(importer) && !errorFiles.has(file)) {
-        rootFiles.add(file);
-      }
-    }
-  }
-
   return { rootFiles, downstreamFiles };
 }
 
-// Group errors by root cause signature (error code + key identifier in message)
-export function groupByRootCause(errors) {
+// Match a possibly-undefined property across local variable names only
+// when the importer points to one root reporting the same property.
+export function groupByRootCause(errors, importGraph = new Map(), rootFiles = new Set()) {
   const groups = new Map();
+  const property = error => error.code === 'TS18048' && error.message.match(/^'[^']+\.([\w$]+)'/)?.[1];
+  const rootProperties = new Map();
   for (const error of errors) {
-    // Extract key identifier from message (e.g., 'username' from "'user.username' is possibly 'undefined'")
-    const identMatch = error.message.match(/'([^']+)'/);
-    const identifier = identMatch ? identMatch[1] : error.code;
-    const key = `${error.code}:${identifier}`;
+    if (!rootFiles.has(error.file)) continue;
+    if (!rootProperties.has(error.file)) rootProperties.set(error.file, new Set());
+    rootProperties.get(error.file).add(property(error));
+  }
+  for (const error of errors) {
+    const identifier = error.message.match(/'([^']+)'/)?.[1] ?? error.code;
+    let key = `${error.code}:${identifier}`;
+    const name = property(error);
+    if (name) {
+      const sources = rootFiles.has(error.file) ? [error.file] : [...(importGraph.get(error.file) ?? [])];
+      const candidates = sources.filter(file => rootProperties.get(file)?.has(name));
+      if (candidates.length === 1) key = `${error.code}:${candidates[0]}:${name}`;
+    }
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(error);
   }
@@ -115,7 +105,7 @@ export function collapseCascade(payload = {}, params = {}) {
   const { rootFiles, downstreamFiles } = classifyErrors(errors, importGraph);
 
   // Group errors by root cause signature
-  const groups = groupByRootCause(errors);
+  const groups = groupByRootCause(errors, importGraph, rootFiles);
 
   // Build collapsed output
   const lines = [];
