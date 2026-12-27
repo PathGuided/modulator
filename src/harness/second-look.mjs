@@ -8,6 +8,7 @@ import { extname, join, posix, relative, resolve, sep } from 'node:path';
 import { clipText } from '../adapters/pi/isolated-review.mjs';
 import { isTestFilePath } from '../habit-guards.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
+import { coneDependencyLines } from './cone-dependencies.mjs';
 
 // Larger specs and changes skip the second look cleanly.
 export const SECOND_LOOK_MAX_CHARS = 600_000;
@@ -384,8 +385,8 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
   }
 
   // 2. Build untouched imported dependency contracts (export const + function/class/return) first so callers never starve them
-  const depSectionLines = [];
-  for (const [depPath, wantedSyms] of [...importedSymsByDep.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  const depLinesByPath = coneDependencyLines(cwd, diff, { changedPaths, fileMap, maxFileBytes: CONE_MAX_FILE_BYTES });
+  for (const [depPath, wantedSyms] of importedSymsByDep) {
     if (changedSet.has(depPath)) continue;
     const depLines = (fileMap.get(depPath) || '').split(/\r?\n/);
     const { wantedBlocks, otherBlocks } = extractConstDeclarationBlocks(depLines, wantedSyms);
@@ -397,10 +398,11 @@ export function extractInterfaceCone(cwd, diff, { maxLines = CONE_MAX_LINES } = 
       }
     }
     const combined = [...wantedBlocks, ...sigLines, ...otherBlocks].slice(0, 10);
-    if (combined.length > 0) {
-      depSectionLines.push(`// Untouched imported dependency: ${depPath}`, ...combined);
-    }
+    if (combined.length > 0) depLinesByPath.set(depPath, combined);
   }
+  const depSectionLines = [...depLinesByPath]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .flatMap(([depPath, lines]) => [`// Untouched imported dependency: ${depPath}`, ...lines]);
 
   // 1. Build untouched workspace caller/consumer blocks, prioritizing real 1/2-hop callers over pass-through barrels
   const directPatterns = [...exportedSymbols].slice(0, 30).map((sym) => new RegExp(`\\b${escapeRegExp(sym)}\\b`));

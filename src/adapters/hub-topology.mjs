@@ -32,7 +32,7 @@ const RE_EX_DEFMODULE = /^[^\S\n]*defmodule\s+([A-Z][A-Za-z0-9_.]*)\s+do\b/m;
 const RE_EX_ALIAS = /^[^\S\n]*(?:alias|import|use)\s+([A-Z][A-Za-z0-9_.]*)(?:\.\{([^}]+)\})?/gm;
 const RE_EX_PUBLIC_DEF = /^[^\S\n]*def\s+([a-z_][a-z0-9_?!]*)\s*(?:\(|do)/gm;
 // Comments and strings, removed first so that import lines in a docstring do not count.
-const RE_PY_NOT_CODE = /#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
+export const RE_PY_NOT_CODE = /#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
 const RE_PY_IMPORT =
   /(?:^|[;:])[^\S\n]*(?:from[^\S\n]+(\.*)([\w.]*)[^\S\n]*\bimport\b[^\S\n]*(\([^)]*\)|[^\n;]+)|import[^\S\n]+([^\n;]+))/gm;
 const RE_PY_PUBLIC_DEF = /^(?:(?:async[^\S\n]+)?def|class)[^\S\n]+([A-Za-z]\w*)/gm;
@@ -71,7 +71,7 @@ function readSource(abs) {
 const readModuleLine = (abs) => RE_EX_DEFMODULE.exec(readHead(abs, 4096))?.[0] ?? '';
 
 // Breadth-first, so the directory limit drops the deepest directories.
-function listSources(cwd) {
+export function listSources(cwd) {
   const paths = [];
   const goMods = [];
   const dirs = [''];
@@ -191,7 +191,9 @@ function pythonModule(stem, fileSet) {
   return fileSet.has(init) ? init : null;
 }
 
-function pythonImports(path, src, { fileSet }) {
+// `onName(local, file, name)` reports bindings. A null file marks an unresolved import,
+// and a null name marks a binding to the module itself.
+export function pythonImports(path, src, { fileSet }, onName) {
   const targets = [];
   if (!src.includes('import')) return targets;
   // An absolute name can start at any directory above the importer, nearest first, or at src/.
@@ -200,45 +202,62 @@ function pythonImports(path, src, { fileSet }) {
   const roots = dirs.map((_, i) => dirs.slice(0, dirs.length - i).join('/'))
     .filter((dir) => !fileSet.has(`${dir}/__init__.py`));
   roots.push('', 'src');
-  const listed = (text) => text.replace(/[()]/g, ' ').split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean);
+  // [name, 'as', alias] for each listed item.
+  const listed = (text) => text.replace(/[()]/g, ' ').split(',').map((s) => s.trim().split(/\s+/)).filter(([name]) => name);
   for (const [, dots, from = '', names, plain] of pythonCode(src).matchAll(RE_PY_IMPORT)) {
     if (plain !== undefined) {
-      for (const name of listed(plain)) {
+      for (const [name, , alias] of listed(plain)) {
+        let target = null;
         for (const root of roots) {
-          const target = pythonModule(joinPath(root, name.replaceAll('.', '/')), fileSet);
-          if (!target) continue;
-          targets.push(target);
-          break;
+          target = pythonModule(joinPath(root, name.replaceAll('.', '/')), fileSet);
+          if (target) break;
         }
+        if (target) targets.push(target);
+        onName?.(alias ?? name, target, null);
       }
       continue;
     }
     if (dots.length > dirs.length + 1) continue;
     const bases = dots ? [dirs.slice(0, dirs.length - dots.length + 1).join('/')] : roots;
+    const items = listed(names);
+    let found;
     for (const base of bases) {
       const mod = joinPath(base, from.replaceAll('.', '/'));
       // A listed name is a submodule if there is one, and otherwise comes from the module itself.
-      const found = listed(names)
-        .map((name) => (name !== '*' && pythonModule(joinPath(mod, name), fileSet)) || pythonModule(mod, fileSet))
-        .filter(Boolean);
-      if (found.length === 0) continue;
-      targets.push(...found);
+      const candidates = items.map(([name, , alias]) => {
+        const submodule = name !== '*' && pythonModule(joinPath(mod, name), fileSet);
+        return { name, alias, submodule, file: submodule || pythonModule(mod, fileSet) };
+      });
+      if (!candidates.some(({ file }) => file)) continue;
+      found = candidates;
       break;
+    }
+    if (found) {
+      for (const { name, alias, submodule, file } of found) {
+        if (file) targets.push(file);
+        onName?.(alias ?? name, file, submodule ? null : name);
+      }
+    } else if (onName) {
+      for (const [name, , alias] of items) onName(alias ?? name, null, name);
     }
   }
   return targets;
 }
 
-function goImports(path, src, { goModules }) {
+// `onImport(directory, index)` reports where each local import path starts.
+export function goImports(path, src, { goModules }, onImport) {
   const targets = [];
-  for (const [token, quoted, raw] of src.matchAll(RE_GO_HEADER)) {
+  for (const { 0: token, 1: quoted, 2: raw, index } of src.matchAll(RE_GO_HEADER)) {
     const spec = quoted ?? raw;
     if (spec === undefined) {
       if (token.startsWith('/')) continue;
       break;
     }
     const mod = goModules.find((m) => spec === m.name || spec.startsWith(`${m.name}/`));
-    if (mod) targets.push(joinPath(mod.dir, spec.slice(mod.name.length)));
+    if (!mod) continue;
+    const dir = joinPath(mod.dir, spec.slice(mod.name.length));
+    targets.push(dir);
+    onImport?.(dir, index);
   }
   return targets;
 }
@@ -270,6 +289,14 @@ function importsFor(path) {
   if (/\.(?:c|h|cc|cpp|cxx|hpp|hh|hxx)$/i.test(path)) return cImports;
   if (/\.(?:mjs|js|cjs|mts|cts|ts|tsx|jsx)$/.test(path)) return jsImports;
   return null;
+}
+
+/** The local Go modules, longest name first so that a nested module wins. */
+export function goModuleList(cwd, goMods) {
+  return goMods
+    .map((p) => ({ dir: dirOf(p), name: RE_GO_MODULE.exec(readSource(join(cwd, p)) ?? '')?.[1] }))
+    .filter((m) => m.name)
+    .sort((a, b) => b.name.length - a.name.length);
 }
 
 export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
@@ -312,10 +339,7 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
     goPackages.get(dir).push(p);
   }
   for (const dir of goPackages.keys()) inDegree.set(dir, 0);
-  const goModules = goMods
-    .map((p) => ({ dir: dirOf(p), name: RE_GO_MODULE.exec(readSource(join(cwd, p)) ?? '')?.[1] }))
-    .filter((m) => m.name)
-    .sort((a, b) => b.name.length - a.name.length);
+  const goModules = goModuleList(cwd, goMods);
 
   const byName = new Map();
   for (const p of allPaths) {
