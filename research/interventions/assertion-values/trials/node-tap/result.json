@@ -1,0 +1,23 @@
+{
+  "planHash": "1cd0deca1d73d6e09bbd94adf440a6a5b882c404991c468234a851e7467141da",
+  "date": "2026-12-27",
+  "scores": [
+    { "model": "offline/deterministic", "arm": "stock", "marks": "PPFFFFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "frames", "marks": "PPFFFFPF", "usd": 0 },
+    { "model": "offline/deterministic", "arm": "pairs", "marks": "PPPPPPPP", "usd": 0 }
+  ],
+  "detail": {
+    "pairs": { "wrong": 0, "missingNames": 0, "missingPairs": 0, "lostLocations": 0 },
+    "frames": { "wrong": 0, "missingNames": 0, "missingPairs": 8, "lostLocations": 0 },
+    "stock": { "wrong": 0, "missingNames": 0, "missingPairs": 9, "lostLocations": 0 }
+  },
+  "byModel": {
+    "offline/deterministic": {
+      "decision": "advance",
+      "finding": "Complete comparisons and names survived 8/8 previews against 3/8 for stock and 3/8 after dropping Node runtime frames. No incorrect associations or displaced application or test frame locations observed.",
+      "next": "Check how often real Pi previews hide comparisons before testing model repairs."
+    }
+  },
+  "finding": "All three arms kept 71 failed names. Bounded assertion excerpts kept all 14 numerical comparisons against 5 for stock and 6 after removing runtime frames.",
+  "next": "Advance to live feasibility only. Measure incidence and evidence displacement in Pi."
+}

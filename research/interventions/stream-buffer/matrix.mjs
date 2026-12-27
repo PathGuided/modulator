@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -41,7 +41,9 @@ export function report(cwd, count, faults) {
   // Native timings and path lengths move stream boundaries. The separate
   // sensitivity replay fixes both nuisance variables after native execution.
   if (!process.argv.includes('--native')) {
-    text = text.replaceAll(cwd, '/tmp/matrix-project')
+    // TAP can resolve a symlinked temp directory (e.g. /var to /private/var).
+    const label = '/tmp/matrix-project';
+    text = text.replaceAll(realpathSync(cwd), label).replaceAll(cwd, label)
       .replace(/(duration_ms:? )[\d.]+/g, (_, prefix) => prefix + '0.100000');
   }
   const evidence = faults.map(z => Array.from({ length: 10 }, (_, i) => [

@@ -6,11 +6,12 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { clipText, createIsolatedWorkspace } from '../pi/isolated-review.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
 import { parseModelJson, parseReviewVerdict, THINKING_PREFIX } from '../pi/spawn-review.mjs';
+import { editableCopyPaths } from '../pi/witness.mjs';
 
 export const DSH_REVIEW_TIMEOUT_MS = 15 * 60_000;
 export const DSH_SECOND_LOOK_TIMEOUT_MS = 3 * 60_000;
@@ -63,7 +64,7 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
   // A parent's Git directory or index would redirect Git to the project under review.
   const child = Object.fromEntries(Object.entries(env)
     .filter(([key]) => !key.startsWith('GIT_') && !RE_MODULATOR_SETTING.test(key)));
-  return Object.assign(child, {
+  Object.assign(child, {
     PWD: workspacePath,
     GIT_OPTIONAL_LOCKS: '0',
     DSH_MODULATOR_ROLE: 'review',
@@ -75,6 +76,10 @@ function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
     ...(stateDir ? { DSH_MODULATOR_STATE_DIR: stateDir } : {}),
     ...(dshHome ? { DSH_HOME: dshHome } : {}),
   });
+  // A copied virtual environment would otherwise import the checkout's code (see editableCopyPaths).
+  const python = editableCopyPaths(workspacePath);
+  if (python.length) child.PYTHONPATH = [...python, child.PYTHONPATH].filter(Boolean).join(delimiter);
+  return child;
 }
 
 /**

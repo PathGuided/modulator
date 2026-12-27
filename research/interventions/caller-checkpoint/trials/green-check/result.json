@@ -1,0 +1,135 @@
+{
+  "planHash": "342cc246b5c84fea601ce9497b36b683f27fcdaba4c21cd4394b204dec7a66a6",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FFFFFFFPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "earlyHeader",
+      "marks": "PPPPPPPFFFPFFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "greenHeader",
+      "marks": "PPPPFFPFFFPFPF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "earlyResidual",
+      "marks": "PPPPPPPPFPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "greenResidual",
+      "marks": "PPPPFFPPPPPFPF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "FFFFFFFPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "earlyHeader",
+      "marks": "PPPPPPPFFFPFFF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "greenHeader",
+      "marks": "PPPPFFPFFFPFPF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "earlyResidual",
+      "marks": "PPPPPPPPFPPFFF",
+      "usd": 0
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "greenResidual",
+      "marks": "PPPPFFPPPPPFPF",
+      "usd": 0
+    }
+  ],
+  "sharedEvidence": {
+    "audits": ["worker+cli","worker","cli","worker","worker+cli","worker+cli","cli","none","none","none","none","none","none","none"],
+    "summary": {
+      "stock": {
+        "missed": ["both-left","worker-left","barrel-left","touched-worker","failed-only","no-check","retry"],
+        "unnecessary": [],
+        "turns": [null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+        "extraSnapshots": 0,
+        "sourceChecks": 0,
+        "callerScans": 0,
+        "namedOnBroken": 0,
+        "accurateNames": 0
+      },
+      "earlyHeader": {
+        "missed": [],
+        "unnecessary": ["atomic","in-stages","optional","compatible","reverted","unrelated-pass"],
+        "turns": [1,1,1,1,1,1,1,1,1,1,null,1,1,1],
+        "extraSnapshots": 14,
+        "sourceChecks": 26,
+        "callerScans": 0,
+        "namedOnBroken": 0,
+        "accurateNames": 0
+      },
+      "greenHeader": {
+        "missed": ["failed-only","no-check"],
+        "unnecessary": ["atomic","in-stages","optional","compatible","unrelated-pass"],
+        "turns": [2,3,3,2,null,null,5,2,4,2,null,2,null,2],
+        "extraSnapshots": 0,
+        "sourceChecks": 23,
+        "callerScans": 0,
+        "namedOnBroken": 0,
+        "accurateNames": 0
+      },
+      "earlyResidual": {
+        "missed": [],
+        "unnecessary": ["in-stages","compatible","reverted","unrelated-pass"],
+        "turns": [1,1,1,1,1,1,1,null,1,null,null,1,1,1],
+        "extraSnapshots": 14,
+        "sourceChecks": 32,
+        "callerScans": 15,
+        "namedOnBroken": 15,
+        "accurateNames": 10
+      },
+      "greenResidual": {
+        "missed": ["failed-only","no-check"],
+        "unnecessary": ["compatible","unrelated-pass"],
+        "turns": [2,3,3,2,null,null,5,null,null,null,null,2,null,2],
+        "extraSnapshots": 0,
+        "sourceChecks": 25,
+        "callerScans": 10,
+        "namedOnBroken": 6,
+        "accurateNames": 6
+      }
+    }
+  },
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Deferring the old-call filter to passing checks scored 10/14 against 8/14 for immediate declaration changes. Four unnecessary alerts avoided, two missed broken scripts.",
+      "next": "Test a fallback for scripts with no green check before spending on model behavior."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Deferring the old-call filter to passing checks scored 10/14 against 8/14 for immediate declaration changes. Four unnecessary alerts avoided, two missed broken scripts.",
+      "next": "Test a fallback for scripts with no green check before spending on model behavior."
+    }
+  },
+  "finding": "Immediate and deferred call filters each matched 10/14 decisions. Waiting avoided two more unnecessary alerts and missed two more broken scripts.",
+  "next": "Keep the warning advisory. Evaluate compatibility and missing verification before live trials."
+}
