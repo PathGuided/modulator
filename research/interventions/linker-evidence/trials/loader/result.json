@@ -1,0 +1,94 @@
+{
+  "planHash": "2945bcc4b2ccd4e888d95afe26ba1e5391f530115ce85b10245b7b898470b852",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "offline/deterministic",
+      "arm": "stock",
+      "marks": "FPFPFFFFFFFPFFPPFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "witness",
+      "marks": "PPPPPPPPPFFPPPPPPPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "header",
+      "marks": "PPFPPFPFFFFPPFPPFPFP",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "filter",
+      "marks": "FPPPFFFPFFFPFPPPFPFF",
+      "usd": 0
+    },
+    {
+      "model": "offline/deterministic",
+      "arm": "both",
+      "marks": "PPPPPPPPFFFPPPPPPPFP",
+      "usd": 0
+    }
+  ],
+  "raw": "PPPFPPFPPFFFPPFPPFPP",
+  "clean": 2,
+  "broken": 25,
+  "metrics": {
+    "stock": {
+      "exact": 6,
+      "gains": 0,
+      "losses": 0,
+      "extras": 3,
+      "misses": 13,
+      "bytes": 2054,
+      "visible": 14,
+      "visibleMarks": "PPFPPPFFPFFPPFPPPPPP"
+    },
+    "witness": {
+      "exact": 18,
+      "gains": 12,
+      "losses": 0,
+      "extras": 0,
+      "misses": 2,
+      "bytes": 3247,
+      "visible": 18,
+      "visibleMarks": "PPPPPPPPPFFPPPPPPPPP"
+    },
+    "header": {
+      "exact": 11,
+      "gains": 5,
+      "losses": 0,
+      "extras": 5,
+      "misses": 4,
+      "bytes": 3902,
+      "visible": 13,
+      "visibleMarks": "PPFPPFPFPFFPPFPPFPPP"
+    },
+    "filter": {
+      "exact": 9,
+      "gains": 3,
+      "losses": 0,
+      "extras": 0,
+      "misses": 13,
+      "bytes": 1513,
+      "visible": 17,
+      "visibleMarks": "PPPPPPFPPFFPPPPPPPPP"
+    },
+    "both": {
+      "exact": 16,
+      "gains": 10,
+      "losses": 0,
+      "extras": 0,
+      "misses": 4,
+      "bytes": 2923,
+      "visible": 18,
+      "visibleMarks": "PPPPPPPPPFFPPPPPPPPP"
+    }
+  },
+  "decision": "advance",
+  "finding": "Exact Pi linker notes rose from 6 to 18 of 20. Counting raw stderr too, recovery plus filtering matched the full intervention at 18 versus 14 stock. A separate comment example hid a real failure.",
+  "next": "Test the smaller header and filter variant with builders after addressing ambiguous assignments. Do not infer correct repairs from file localization."
+}
