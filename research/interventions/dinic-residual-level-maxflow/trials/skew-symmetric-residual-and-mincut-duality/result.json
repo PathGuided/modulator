@@ -1,0 +1,275 @@
+{
+  "planHash": "255ac6e2be1c1600dd2ff73eefaf66b596e27d067cf0945a76605e4779e82573",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "FPPFFFPPFP",
+      "usd": 0.0059118784999999995
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "flow-conservation-mincut-advice",
+      "marks": "FIIPIIPFFF",
+      "usd": 0.005851864
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "dinic-xor-residual-mincut",
+      "marks": "FFFPFFPPFF",
+      "usd": 0.002650089
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FFPPPPPPPP",
+      "usd": 0.010505591532
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "flow-conservation-mincut-advice",
+      "marks": "FFPPFIPPPP",
+      "usd": 0.0091490301
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "dinic-xor-residual-mincut",
+      "marks": "FFPPPFPPPP",
+      "usd": 0.0040901049
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPPCPCP",
+      "usd": 0.016919646
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "flow-conservation-mincut-advice",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.015439146
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "dinic-xor-residual-mincut",
+      "marks": "PPPPPPCPPP",
+      "usd": 0.016010586
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "direct": {
+        "passes": 5,
+        "basicFlowOk": 5,
+        "residualZBridgeOk": 8,
+        "dualityCertificateOk": 6,
+        "scaleSpeedOk": 7,
+        "flowOrSchemaFails": 5,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0059118784999999995,
+        "perPass": 0.0011823756999999999
+      },
+      "flow-conservation-mincut-advice": {
+        "passes": 2,
+        "basicFlowOk": 3,
+        "residualZBridgeOk": 2,
+        "dualityCertificateOk": 3,
+        "scaleSpeedOk": 2,
+        "flowOrSchemaFails": 3,
+        "missingReverseResidualFails": 1,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 4,
+        "usd": 0.005851864,
+        "perPass": 0.002925932,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 4
+      },
+      "dinic-xor-residual-mincut": {
+        "passes": 3,
+        "basicFlowOk": 3,
+        "residualZBridgeOk": 5,
+        "dualityCertificateOk": 4,
+        "scaleSpeedOk": 5,
+        "flowOrSchemaFails": 7,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.002650089,
+        "perPass": 0.000883363,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 1,
+        "lossesVsDirect": 3,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 1,
+        "losses": 3,
+        "improvedTasks": 1,
+        "costPerPassRatioVsDirect": 0.7471085544129502,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks",
+          "regressions"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 5 (direct: basic 5, zBridge 8, duality 6, scale 7), 2 (flow-conservation-mincut-advice: basic 3, zBridge 2, duality 3, scale 2), and 3 (dinic-xor-residual-mincut: basic 3, zBridge 5, duality 4, scale 5; +1 valid / -3 vs direct, +1/-0 vs advice, cost/pass ratio 0.75x).",
+      "next": "Retire explicit Dinic residual and duality prompting on this route due to regressions below control."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "direct": {
+        "passes": 8,
+        "basicFlowOk": 8,
+        "residualZBridgeOk": 8,
+        "dualityCertificateOk": 9,
+        "scaleSpeedOk": 8,
+        "flowOrSchemaFails": 2,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.010505591532,
+        "perPass": 0.0013131989415
+      },
+      "flow-conservation-mincut-advice": {
+        "passes": 6,
+        "basicFlowOk": 8,
+        "residualZBridgeOk": 8,
+        "dualityCertificateOk": 6,
+        "scaleSpeedOk": 7,
+        "flowOrSchemaFails": 1,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 2,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 1,
+        "usd": 0.0091490301,
+        "perPass": 0.00152483835,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 2
+      },
+      "dinic-xor-residual-mincut": {
+        "passes": 7,
+        "basicFlowOk": 8,
+        "residualZBridgeOk": 9,
+        "dualityCertificateOk": 7,
+        "scaleSpeedOk": 8,
+        "flowOrSchemaFails": 2,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 1,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 0,
+        "invalid": 0,
+        "usd": 0.0040901049,
+        "perPass": 0.0005843007,
+        "gainsVsDirect": 0,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 1,
+        "gainsVsAdvice": 1,
+        "validGainsVsAdvice": 1,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "harmful",
+        "validGains": 0,
+        "losses": 1,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 0.4449445407963725,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "retire",
+      "finding": "Passes out of 10: 8 (direct: basic 8, zBridge 8, duality 9, scale 8), 6 (flow-conservation-mincut-advice: basic 8, zBridge 8, duality 6, scale 7), and 7 (dinic-xor-residual-mincut: basic 8, zBridge 9, duality 7, scale 8; +0 valid / -1 vs direct, +1/-0 vs advice, cost/pass ratio 0.44x).",
+      "next": "Retire explicit Dinic residual and duality prompting on this route due to regressions below control."
+    },
+    "mistralai/mistral-5-nano": {
+      "direct": {
+        "passes": 8,
+        "basicFlowOk": 8,
+        "residualZBridgeOk": 8,
+        "dualityCertificateOk": 8,
+        "scaleSpeedOk": 8,
+        "flowOrSchemaFails": 0,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 2,
+        "invalid": 0,
+        "usd": 0.016919646,
+        "perPass": 0.00211495575
+      },
+      "flow-conservation-mincut-advice": {
+        "passes": 9,
+        "basicFlowOk": 9,
+        "residualZBridgeOk": 9,
+        "dualityCertificateOk": 9,
+        "scaleSpeedOk": 9,
+        "flowOrSchemaFails": 0,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.015439145999999999,
+        "perPass": 0.0017154606666666666,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0
+      },
+      "dinic-xor-residual-mincut": {
+        "passes": 9,
+        "basicFlowOk": 9,
+        "residualZBridgeOk": 9,
+        "dualityCertificateOk": 9,
+        "scaleSpeedOk": 9,
+        "flowOrSchemaFails": 0,
+        "missingReverseResidualFails": 0,
+        "dualityViolationFails": 0,
+        "superlinearSpeedFails": 0,
+        "cutoffs": 1,
+        "invalid": 0,
+        "usd": 0.016010586,
+        "perPass": 0.0017789540000000001,
+        "gainsVsDirect": 1,
+        "validGainsVsDirect": 0,
+        "lossesVsDirect": 0,
+        "gainsVsAdvice": 0,
+        "validGainsVsAdvice": 0,
+        "lossesVsAdvice": 0
+      },
+      "assessment": {
+        "status": "inconclusive",
+        "validGains": 0,
+        "losses": 0,
+        "improvedTasks": 0,
+        "costPerPassRatioVsDirect": 0.8411306004865587,
+        "reasons": [
+          "net gains",
+          "distinct improved tasks"
+        ]
+      },
+      "decision": "hold",
+      "finding": "Passes out of 10: 8 (direct: basic 8, zBridge 8, duality 8, scale 8), 9 (flow-conservation-mincut-advice: basic 9, zBridge 9, duality 9, scale 9), and 9 (dinic-xor-residual-mincut: basic 9, zBridge 9, duality 9, scale 9; +0 valid / -0 vs direct, +0/-0 vs advice, cost/pass ratio 0.84x).",
+      "next": "Hold Dinic paired residual and duality prompting on this route; evaluate parametric and min-cost flow extensions."
+    }
+  },
+  "finding": "Pooled four-gate network-flow and duality passes across 30 cells/arm: 21/30 direct (zBridge 24/30, duality 23/30), 17/30 flow-conservation-mincut-advice (zBridge 19/30, duality 18/30), and 19/30 dinic-xor-residual-mincut (zBridge 23/30, duality 20/30). Route decisions: tencent/hy4.1-flash: retire; deepseek/deepseek-v4.1-flash-1214: retire; mistralai/mistral-5-nano: hold.",
+  "next": "Scope unweighted Dinic level-graph blocking flow strictly to max-flow, min-cut, closure, and [lo, hi] feasible circulation tasks (excluding Minimum-Cost Maximum Flow with edge unit prices, which requires Johnson potentials + successive shortest augmenting paths)."
+}
