@@ -2,6 +2,8 @@
 
 ## 1. What failure did you observe, and where is the evidence?
 
+The [frozen baseline](baseline-compact-output.mjs) is a byte-for-byte copy of [the production compactor at the trial revision](https://github.com/PathGuided/modulator/blob/07c0e5c36f746bf85ce5e16495f7b92f62640a4d/src/transforms/compact-output.mjs). Both controls and the treatment fallback use that copy. Production [later added clustering](https://github.com/PathGuided/modulator/commit/f62e35972e06be18e6f70ebd6c94e4b1929569f2). The baseline behavior and source line numbers below refer to the trial revision.
+
 In `packs/universal/pack.json` (`shell-output-compact`, lines `197–227`), every shell `tool_result` exceeding `120` lines or `8,192` bytes (`min_lines: 121`, `min_bytes: 8193`) is routed through `compactOutput(payload, { max_lines: 120, max_bytes: 8192 })` in `src/transforms/compact-output.mjs`. While compiler errors (`rankCompilerDiagnostics`, lines `48–163`) receive per-file/per-code deduplication, **all runtime and test-runner outputs** (`node --test`, Mocha/Vitest/TAP/custom test harnesses where `rankedCompiler === null`) fall through to the non-compiler selection loop at `src/transforms/compact-output.mjs:306–335`:
 
 ```js
@@ -31,8 +33,8 @@ The [90 recorded episodes](trials/multifile-distinct-syndrome-runtime-output-com
 
 - **What changes (`syndrome-compact.mjs` upgrading `src/transforms/compact-output.mjs:306–335`):**
   Whenever `run_tests` produces `> 120` lines on a 13-file repository, the `tool_result` passes through the arm's deterministic output compactor:
-  1. `stock-outer-edge-compact-output` (`primary[0]`): Exact production `compactOutput(payload, { max_lines: 120, max_bytes: 8192 })` from `src/transforms/compact-output.mjs`.
-  2. `wider-170line-unclustered-compact` (`$0-LLM` token-budget active control): Exact production `compactOutput(payload, { max_lines: 170, max_bytes: 11600 })` (`+42%` line and byte budget without syndrome clustering).
+  1. `stock-outer-edge-compact-output` (`primary[0]`): Frozen `compactOutput(payload, { max_lines: 120, max_bytes: 8192 })`.
+  2. `wider-170line-unclustered-compact` (`$0-LLM` token-budget active control): Frozen `compactOutput(payload, { max_lines: 170, max_bytes: 11600 })` (`+42%` line and byte budget without syndrome clustering).
   3. `shannon-distinct-syndrome-compact-output` (`primary[1]`) uses `compactOutputShannonSyndrome(payload, { max_lines: 120, max_bytes: 8192 })`. It groups failures by error class, stack location and normalized message. It prefers an application frame when present and falls back to a test frame.
      - **Pass 1.** For the first failure in each cluster, the compactor tries to keep the header, error, up to two value lines and available stack frames. For clusters of three or more failures it also tries to add a count. Each line must fit the remaining budget.
      - **Pass 2 (Head/Tail Context):** Fills remaining budget (`<= 120` lines, `<= 8,192` bytes) with tail summary counts and head suite banners, falling back cleanly to stock `compactOutput` when `< 2` structured failure blocks exist.

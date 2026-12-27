@@ -5,7 +5,8 @@
  * the same budget. The initial fixtures exercise test frames only.
  */
 
-import { compactOutput } from '../../../src/transforms/compact-output.mjs';
+// Both controls and the fallback use the pre-clustering implementation from the trial.
+import { compactOutput } from './baseline-compact-output.mjs';
 
 export { compactOutput };
 
