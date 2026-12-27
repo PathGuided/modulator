@@ -92,6 +92,20 @@ export function describeActivity(actions = [], outcomes = [], { eventType, recor
   return all.length ? activityLine(all.join('; ')) : null;
 }
 
+/**
+ * The line for a finish that no check covered, or null. A check is off when its tool is not installed or its
+ * files cannot be followed. `prefixes` are those of the facts of each check, such as `ts`.
+ */
+export function describeSkippedChecks(facts = {}, prefixes = [], { changed = true, isNew = () => true } = {}) {
+  const reasons = prefixes.map((prefix) => {
+    const [digest, baseline] = [facts[`${prefix}_input_digest`], facts[`${prefix}_baseline_input_digest`]];
+    if (digest && baseline ? digest === baseline : !changed) return null; // This finish has nothing to check.
+    return facts[`${prefix}_checker_missing`] ?? facts[`${prefix}_inputs_untracked`];
+  }).filter(Boolean);
+  const unseen = [...new Set(reasons)].filter(isNew);
+  return unseen.length ? activityLine(`finish not checked: ${unseen.map(clip).join('; ')}`) : null;
+}
+
 /** A lookup for `describeRule` from the `activeRules` of a pack resolution. */
 export function ruleDescriptions(activeRules = []) {
   const byId = new Map(activeRules.map(({ rule }) => [rule.id, rule.description]));
