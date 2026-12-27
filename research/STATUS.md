@@ -13,14 +13,14 @@
 
 | Category | Count | Notes |
 | --- | ---: | --- |
-| **Total interventions** | **184** | Distinct mechanisms in `research/interventions/` |
+| **Total interventions** | **186** | Distinct mechanisms in `research/interventions/` |
 | Advancing / showing promise | 69 | At least one non-superseded `advance` or `keep` verdict |
-| Held / mixed / needs follow-up | 88 | Current hold or inconclusive verdict without a current advance |
+| Held / mixed / needs follow-up | 90 | Current hold or inconclusive verdict without a current advance |
 | Retired (negative results) | 15 | All current verdicts are `retire` |
 | Planned / incomplete only | 1 | Active queue without scored trials yet |
 | Proposed / baseline notes only | 11 | 2 with no trials yet, 9 retrospective notes |
-| **Total logged trials** | **323** | 28 offline · 162 decision · 105 build · 0 holdout · 28 notes |
-| **Recorded trial spend** | **$47.77** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
+| **Total logged trials** | **325** | 28 offline · 164 decision · 105 build · 0 holdout · 28 notes |
+| **Recorded trial spend** | **$47.90** | Recorded charges including historical scorecards, net of retained calls. Excludes 15 reported unknown charges and histories without cost data. |
 
 ## Advancing / Showing Promise (69)
 
@@ -104,7 +104,7 @@ Interventions with at least one current `advance` (or `keep`) verdict. Sorted by
 | --- | --- | :---: | --- | :---: | --- |
 | [multiturn-repair](interventions/multiturn-repair/README.md) | build | 1 (0/0/0) | in progress | 2026-12-26 | The run timed out after 600 seconds. |
 
-## Held / Mixed / Needs Follow-Up (88)
+## Held / Mixed / Needs Follow-Up (90)
 
 Interventions whose scored trials are held, inconclusive, or where a follow-up replication did not repeat an earlier pilot win.
 
@@ -133,6 +133,8 @@ Interventions whose scored trials are held, inconclusive, or where a follow-up r
 | [typecheck-repairs](interventions/typecheck-repairs/README.md) | build | 1 (0/1/0) | Ember 1.1: hold; HY4.1 Flash: hold | 2026-12-26 | The engine refused no submissions in 480 sessions. |
 | [heterotic-fresh-context-repair](interventions/heterotic-fresh-context-repair/README.md) | build | 1 (0/1/0) | cross-family-hy41-ember: hold | 2026-12-25 | Rescued 1/6 brutal post-witness failures completely (js-f03 in 6.3m / $0.0156), eliminated half the remaining failing requirements on 2 more (js-f01,… |
 | [two-stage-review-witness](interventions/two-stage-review-witness/README.md) | build | 2 (0/1/1) | Ember 1.1: hold; HY4.1 Flash: retire | 2026-12-25 | harness-review-witness tied main-witness at 4/6 (+1/-1: passed dev-js-1 where all other Ember arms failed, but missed dev-ts-1) at +63% cost ($0.0991… |
+| [bresenham-integer-error-dda](interventions/bresenham-integer-error-dda/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate integer DDA passes across 30 cells/arm: 27/30 direct (zeroDrift 29/30, boundary 27/30), 24/30 drift-free-stepping-advice (zeroDrift… |
+| [dinic-residual-level-maxflow](interventions/dinic-residual-level-maxflow/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Pooled four-gate network-flow and duality passes across 30 cells/arm: 21/30 direct (zBridge 24/30, duality 23/30), 17/30 flow-conservation-mincut-adv… |
 | [pav-isotonic-monotonic-regression](interventions/pav-isotonic-monotonic-regression/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: retire; HY4.1 Flash: retire; Mistral 5 Nano: hold | 2026-12-27 | Across 30 weighted isotonic calibration, exponential-family monotonic MLE, minimum-slope, streaming, and unimodal regression evaluations, Ayer-Brunk-… |
 | [adjoint-roundtrip-fuzz](interventions/adjoint-roundtrip-fuzz/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: hold; HY4.1 Flash: hold; Mistral 5 Nano: retire | 2026-12-26 | Round-trip fuzzing passed 16/40 jobs versus 13/40 for each control. |
 | [assay-spiking](interventions/assay-spiking/README.md) | decision | 1 (0/1/0) | DeepSeek V4.1: hold; Ember 1.1: retire; HY4.1 Flash: hold; Mistral 5 Nano: hold | 2026-12-26 | Spike feedback left all 22 oracle grades unchanged. |
@@ -246,6 +248,8 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-27 | [kocher-constant-time-branchless/secret-independent-control-flow-and-op-counts](interventions/kocher-constant-time-branchless/trials/secret-independent-control-flow-and-op-counts/result.json) | build | HY4.1 Flash: advance (4→7/10); DeepSeek V4.1: advance (3→8/10); Mistral 5 Nano: advance (7→9/10) | $0.02 | kocher-branchless-equal-work qualified for advancement on all three models, lifting aggregate pass rate from 14/30 (46.… |
 | 2026-12-27 | [peterson-gf2-crc-polynomials/gf2-cyclic-and-quasigroup-error-detection](interventions/peterson-gf2-crc-polynomials/trials/gf2-cyclic-and-quasigroup-error-detection/result.json) | build | HY4.1 Flash: hold (2→3/10); DeepSeek V4.1: retire (6→7/10); Mistral 5 Nano: hold (8→9/10) | $0.03 | peterson-gf2-unsigned-division raised aggregate pass count over direct on all three models (16/30 -> 19/30: 2/10 -> 3/1… |
 | 2026-12-27 | [bounded-load-consistent-hashing/monotonic-weighted-sharding-and-capacity-caps](interventions/bounded-load-consistent-hashing/trials/monotonic-weighted-sharding-and-capacity-caps/result.json) | decision | HY4.1 Flash: advance (1→10/10); DeepSeek V4.1: advance (2→10/10); Mistral 5 Nano: advance (8→10/10) | $0.04 | Evaluated Thaler-Ravishankar / Schindelhauer Exponential-Race Weighted Rendezvous (-weight / Math.log(u)) and Mirrokni… |
+| 2026-12-27 | [bresenham-integer-error-dda/drift-free-integer-dda-and-grid-traversal](interventions/bresenham-integer-error-dda/trials/drift-free-integer-dda-and-grid-traversal/result.json) | decision | HY4.1 Flash: retire (8→6/10); DeepSeek V4.1: retire (9→8/10); Mistral 5 Nano: hold (10→10/10) | $0.04 | Pooled four-gate integer DDA passes across 30 cells/arm: 27/30 direct (zeroDrift 29/30, boundary 27/30), 24/30 drift-fr… |
+| 2026-12-27 | [dinic-residual-level-maxflow/skew-symmetric-residual-and-mincut-duality](interventions/dinic-residual-level-maxflow/trials/skew-symmetric-residual-and-mincut-duality/result.json) | decision | HY4.1 Flash: retire (5→3/10); DeepSeek V4.1: retire (8→7/10); Mistral 5 Nano: hold (8→9/10) | $0.09 | Pooled four-gate network-flow and duality passes across 30 cells/arm: 21/30 direct (zBridge 24/30, duality 23/30), 17/3… |
 | 2026-12-27 | [iterative-binary-lifting-lca/stack-safe-deep-tree-lca-and-path-monoids](interventions/iterative-binary-lifting-lca/trials/stack-safe-deep-tree-lca-and-path-monoids/result.json) | decision | HY4.1 Flash: advance (6→8/10); DeepSeek V4.1: hold (8→9/10); Mistral 5 Nano: hold (10→10/10) | $0.04 | Across 30 deep-tree LCA, vertex/edge path-monoid, asymmetric corridor, and dynamic virtual-root/Steiner evaluations, st… |
 | 2026-12-27 | [myers-ses-edit-graph/linear-space-diagonal-myers-diff](interventions/myers-ses-edit-graph/trials/linear-space-diagonal-myers-diff/result.json) | decision | HY4.1 Flash: advance (4→8/10); DeepSeek V4.1: advance (5→10/10); Mistral 5 Nano: hold (10→10/10) | $0.05 | Original grader (incomplete script and cost checks) scored 28/30 for Myers, 19/30 direct and 16/30 with advice. |
 | 2026-12-27 | [pav-isotonic-monotonic-regression/l2-optimal-pool-adjacent-violators](interventions/pav-isotonic-monotonic-regression/trials/l2-optimal-pool-adjacent-violators/result.json) | decision | HY4.1 Flash: retire (6→6/10); DeepSeek V4.1: retire (10→9/10); Mistral 5 Nano: hold (9→10/10) | $0.05 | Across 30 weighted isotonic calibration, exponential-family monotonic MLE, minimum-slope, streaming, and unimodal regre… |
@@ -261,5 +265,3 @@ Spend shows new recorded charges. Retained calls count toward the original run. 
 | 2026-12-26 | [check-to-section/section-feedback](interventions/check-to-section/trials/section-feedback/result.json) | build | HY4.1 Flash: hold (1→1/4); DeepSeek V4.1: retire (1→1/4); Mistral 5 Nano: hold (1→2/4); Ember 1.1: hold (1→2/4) | $0.04 | Section mapping passed 6/16 attempts, compared with 4/16 without feedback, 7/16 with generic feedback and 8/16 with raw… |
 | 2026-12-26 | [compositional-verification/unit-decomposition](interventions/compositional-verification/trials/unit-decomposition/result.json) | build | HY4.1 Flash: retire (2→1/2); DeepSeek V4.1: retire (2→2/2) | $0.0017 | Composition cost 3.3× as much per pass overall, with 3/4 passes versus 4/4 for single-call generation. |
 | 2026-12-26 | [constraint-loss/novel](interventions/constraint-loss/trials/novel/result.json) | build | Ember 1.1: hold (12→12/12); HY4.1 Flash: advance (10→12/12); DeepSeek V4.1: hold (10→10/12); Mistral 5 Nano: hold (11→11/12) | $0.0046 | The field disappearance check qualified on 1 of four routes. |
-| 2026-12-26 | [consumer-triage/repair](interventions/consumer-triage/trials/repair/result.json) | build | Ember 1.1: hold (28→27/28); HY4.1 Flash: hold (2→0/28); DeepSeek V4.1: hold (21→24/28); Mistral 5 Nano: hold (28→27/28) | $0.03 | Compiler-directed review qualified on 0 of four routes. |
-| 2026-12-26 | [defect-scenario-sessions/three-tasks-ember](interventions/defect-scenario-sessions/trials/three-tasks-ember/result.json) | build | Ember 1.1: hold (8→9/12) | $2.29 | Over twelve fresh builds of three tasks, a session from acceptance tables, a session on failed writes and one review le… |
