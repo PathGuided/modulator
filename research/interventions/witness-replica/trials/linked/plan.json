@@ -1,0 +1,25 @@
+{
+  "id": "linked",
+  "stage": "offline",
+  "design": "prospective",
+  "field": "Database projection and immutable snapshots",
+  "mechanism": "Replicate #706. Read only checkout root, HEAD and fresh status for each witness copy. Combine with a private bare seed copied for repeat root and commit pairs within the same batch.",
+  "trigger": "Every copy in serial replay of three trusted witnesses, using only Git state to select the narrow path and matching seed. No mutable file reuse or change to review.",
+  "hypothesis": "Combined setup saves at least 15% against stock and 10% against projection alone on a linked checkout invoked from a nested service. Preserve all probe outcomes, files, commits and private state.",
+  "arms": {
+    "stock": "Full observation and fresh fetch every time.",
+    "project": "Project the copy inputs, still fetch every time.",
+    "both": "Project and reuse a private committed base for matching root and commit."
+  },
+  "primary": ["stock","both"],
+  "models": ["offline/node"],
+  "tasks": ["remove","rename","replace","mixed","repair","dependency","pin","move"],
+  "repeats": 2,
+  "seed": 279134,
+  "budgetUsd": 0,
+  "settings": "Local macOS, Node 24.9, Git 2.49, cp -Rpc. Serial. Group first-repeat assignments by task in order of first appearance preserving arm order, then reverse task and arm order for repeat two. Use 67942d19 Pi replay and #706 f0be62b6. Retain 60s isolation, 10s status and 90s probe guards. No model or session limit.",
+  "source": "Eight new histories in one linked localization worktree. Change a shared dictionary, local override, staged edits, ignored dependency or commit between probes one and two. Pinned and moving bases reverse the correct reuse decision. Clean and local calibration only. Drop tracked-only after 1/2, mutable reuse after #696 and standalone bare reuse already isolated in #699 and #706. Estimate only combined vs stock and incremental over projection.",
+  "outcome": "P iff three ordered IDs, outputs, failure set, complete service tree, absence of ignored .env and earlier tags, and Git base match. Abort and investigate skips, missing receipts, timeout, cleanup failure or mutation of builder state. Measure replay through cleanup excluding scripted builder edits. Count observation/root calls and fetches. No reroll on timing.",
+  "decision": "Require stock correct throughout. Retire a candidate on any mismatch. Advance the combination for further engineering only if both candidates preserve every batch, it halves observation and root calls versus stock, lowers total time in each block versus stock and median paired elapsed ratios are at most 0.85 vs stock and 0.90 vs projection alone. Otherwise hold if correct. No production decision.",
+  "limits": "Eight controlled histories, two local timing blocks under shared load on one host. Trusted probes. No adversarial, concurrent within-copy or fleet claim."
+}

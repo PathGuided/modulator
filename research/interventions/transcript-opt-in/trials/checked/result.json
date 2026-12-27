@@ -1,0 +1,355 @@
+{
+  "planHash": "4af06d1dd69f529f8202e069c96b66153c2bc8c14eb5215fc5f192185530548f",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "FF",
+      "usd": 0.00112321008,
+      "elapsedMs": 27116
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "explicit",
+      "marks": "FF",
+      "usd": 0.001114193304,
+      "elapsedMs": 31349
+    }
+  ],
+  "totalUsd": 0.002237403384,
+  "outcomes": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "shipping",
+      "arm": "stock",
+      "turns": 7,
+      "mark": "F",
+      "calls": 7,
+      "actions": [
+        [
+          "bash"
+        ],
+        [
+          "editor"
+        ],
+        [
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        [
+          "edit",
+          "edit"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ]
+      ],
+      "refused": 3,
+      "stopped": true,
+      "elapsedMs": 14117,
+      "attempts": 1,
+      "first": true,
+      "applied": true,
+      "visible": true,
+      "beforeWrite": true,
+      "checked": false,
+      "accepted": false,
+      "original": true,
+      "prefix": true,
+      "receipts": [
+        {
+          "input": 4872,
+          "cached": 4864,
+          "usd": 0.000028837872
+        },
+        {
+          "input": 5055,
+          "cached": 4864,
+          "usd": 0.000038884572
+        },
+        {
+          "input": 2202,
+          "cached": 1792,
+          "usd": 0.000074545416
+        },
+        {
+          "input": 2611,
+          "cached": 2176,
+          "usd": 0.000125749548
+        },
+        {
+          "input": 3140,
+          "cached": 2560,
+          "usd": 0.00007066728
+        },
+        {
+          "input": 3377,
+          "cached": 3072,
+          "usd": 0.000034171956
+        },
+        {
+          "input": 3514,
+          "cached": 3328,
+          "usd": 0.000028139544
+        }
+      ],
+      "usd": 0.000400996188,
+      "input": 24771,
+      "output": 1184
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "shipping",
+      "arm": "explicit",
+      "turns": 6,
+      "mark": "F",
+      "calls": 6,
+      "actions": [
+        [
+          "bash"
+        ],
+        [
+          "bash"
+        ],
+        [
+          "read"
+        ],
+        [
+          "read",
+          "read",
+          "read",
+          "read",
+          "bash"
+        ],
+        [
+          "bash",
+          "bash"
+        ],
+        [
+          "bash",
+          "bash"
+        ]
+      ],
+      "refused": 6,
+      "stopped": true,
+      "elapsedMs": 12320,
+      "attempts": 0,
+      "first": false,
+      "applied": false,
+      "visible": false,
+      "beforeWrite": false,
+      "checked": false,
+      "accepted": false,
+      "original": true,
+      "prefix": true,
+      "receipts": [
+        {
+          "input": 4883,
+          "cached": 4864,
+          "usd": 0.000043276572
+        },
+        {
+          "input": 5129,
+          "cached": 4864,
+          "usd": 0.000063369972
+        },
+        {
+          "input": 5415,
+          "cached": 5120,
+          "usd": 0.00003718926
+        },
+        {
+          "input": 5733,
+          "cached": 5376,
+          "usd": 0.000095774148
+        },
+        {
+          "input": 6286,
+          "cached": 5632,
+          "usd": 0.000069758136
+        },
+        {
+          "input": 6549,
+          "cached": 6272,
+          "usd": 0.000048226356
+        }
+      ],
+      "usd": 0.000357594444,
+      "input": 33995,
+      "output": 1001
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "insurance",
+      "arm": "explicit",
+      "turns": 7,
+      "mark": "F",
+      "calls": 7,
+      "actions": [
+        [
+          "bash"
+        ],
+        [
+          "editor"
+        ],
+        [
+          "read",
+          "read",
+          "bash"
+        ],
+        [
+          "read"
+        ],
+        [
+          "editor"
+        ],
+        [
+          "editor"
+        ],
+        [
+          "editor"
+        ]
+      ],
+      "refused": 4,
+      "stopped": true,
+      "elapsedMs": 19029,
+      "attempts": 4,
+      "first": false,
+      "applied": false,
+      "visible": false,
+      "beforeWrite": true,
+      "checked": false,
+      "accepted": false,
+      "original": true,
+      "prefix": true,
+      "receipts": [
+        {
+          "input": 4883,
+          "cached": 0,
+          "usd": 0.0002884995
+        },
+        {
+          "input": 5054,
+          "cached": 4864,
+          "usd": 0.000070452072
+        },
+        {
+          "input": 5406,
+          "cached": 4992,
+          "usd": 0.000094089816
+        },
+        {
+          "input": 5826,
+          "cached": 5376,
+          "usd": 0.000087264648
+        },
+        {
+          "input": 6279,
+          "cached": 5760,
+          "usd": 0.00012748878
+        },
+        {
+          "input": 6782,
+          "cached": 6272,
+          "usd": 0.000051136056
+        },
+        {
+          "input": 6937,
+          "cached": 6656,
+          "usd": 0.000037667988
+        }
+      ],
+      "usd": 0.00075659886,
+      "input": 41167,
+      "output": 1464
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "repeat": 1,
+      "task": "insurance",
+      "arm": "stock",
+      "turns": 5,
+      "mark": "F",
+      "calls": 5,
+      "actions": [
+        [
+          "bash"
+        ],
+        [
+          "read"
+        ],
+        [
+          "editor",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        [
+          "editor"
+        ],
+        [
+          "editor"
+        ]
+      ],
+      "refused": 3,
+      "stopped": true,
+      "elapsedMs": 12999,
+      "attempts": 3,
+      "first": false,
+      "applied": false,
+      "visible": false,
+      "beforeWrite": true,
+      "checked": false,
+      "accepted": false,
+      "original": true,
+      "prefix": false,
+      "receipts": [
+        {
+          "input": 4872,
+          "cached": 0,
+          "usd": 0.0003015108
+        },
+        {
+          "input": 5105,
+          "cached": 4864,
+          "usd": 0.000050193972
+        },
+        {
+          "input": 5497,
+          "cached": 4992,
+          "usd": 0.000174628116
+        },
+        {
+          "input": 6365,
+          "cached": 5376,
+          "usd": 0.000141890148
+        },
+        {
+          "input": 6818,
+          "cached": 6272,
+          "usd": 0.000053990856
+        }
+      ],
+      "usd": 0.000722213892,
+      "input": 28657,
+      "output": 1393
+    }
+  ],
+  "eligible": false,
+  "decision": "hold",
+  "finding": "Hold for DeepSeek. Both arms scored FF. The explicit reference preserved the resumed prefix, but only the uninterrupted stock build applied the edit. All four runs stopped after unsupported commands.",
+  "next": "Keep the absolute path. The restricted command surface prevents a general conclusion about editor usability."
+}
