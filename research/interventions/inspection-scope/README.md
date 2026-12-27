@@ -73,3 +73,88 @@ use different paths and values.
   either a native read or a standalone literal `cat` of the requested
   file. Stock is the actual hard-protocol build with a scripted
   approving reviewer. The other arms evaluate its deliveries offline.
+
+## Results
+
+### Ownership — hold
+
+| Filter | Correct / 10 | Foreign files admitted | Local files excluded |
+| --- | ---: | ---: | ---: |
+| Relative file paths | 6 | 4 | 0 |
+| Check ancestor markers | 9 | 0 | 1 |
+| Flat filenames only | 5 | 0 | 5 |
+
+The [ten scored layouts](trials/ownership/result.json) each had a
+target tracked in the parent before a staging change and a different
+working edit. In four layouts a new child repository then owned
+the target. Looking for markers in the target's ancestors excluded
+both embedded repositories, a separate Git directory with a pointer
+file and a linked worktree. An unrelated child next to the target
+caused no refusal. In `placeholder` Git still reported the parent
+as owner. The empty `.git` directory alone was enough to make the
+marker filter abstain. Do not turn an ambiguous marker into a
+build refusal.
+
+Cost for the candidate across ten layouts was ten parent status
+queries, 29 filesystem metadata checks and 198 ms. The filter
+read zero target bytes directly. The status query was the one
+already needed by the proposed staged check. The additional marker
+check itself used no Git subprocess. Setup and the independent
+Git ownership query inside each controlled fixture are excluded.
+A Git subprocess may itself inspect file contents. This experiment
+does not establish isolation from a malicious directory tree.
+
+### Explicit current note — advance to safety testing
+
+| Evidence source | Correct / 10 | Missing or stale credit | Valid reads missed |
+| --- | ---: | ---: | ---: |
+| Stock hard protocol | 5 | 5 | 0 |
+| Exact native or direct shell text | 10 | 0 | 0 |
+| Exact native text | 9 | 0 | 1 |
+| Successful native read of the path | 7 | 2 | 1 |
+
+These [ten distinct builds](trials/note/result.json) all passed the
+contract test and reached review. The current note was absent from
+five inspections. Two had obsolete text, one a partial read, one
+a same-name file from another folder and one no read. Native read
+presence alone credited the obsolete native read and the partial
+one. Exact native matching missed the complete direct shell read.
+A read followed by a change and restoration of the same bytes
+retained credit.
+
+The offline check of the note used ten additional parent status
+queries, 30 metadata checks and 130 bytes of file reads in 164 ms
+total. A host might reuse status and content already observed, but
+we measured the separate check. No intervention ran in the decision
+path. No live incidence, net time savings or recovery is established.
+Neither screen had a provider call, invalid run or cutoff. Spend
+was $0.
+
+### Limits and reproduction
+
+Each row shares the same cases within its own screen. Never pool the
+two screens. One checks file eligibility only. The other assumes
+an explicitly authorized path and a requirement for a complete view
+of that version. It gives credit for delivered text, without claiming
+the builder understood it. The shell case accepts only one literal
+command on a fixed simple path. We used trusted, stable POSIX
+checkouts, small regular text files, short outputs and no concurrent
+writer. Other commands, aliases, transformed content, ownership
+changes, file replacement during a read and partial staging within
+one file all need separate investigation. No runtime changes ship.
+
+Use installed dependencies, Git, Pi 1.10.0 file tools and Node 24
+in a clean environment without credentials. Run from the repository
+root with writable temporary storage.
+
+```sh
+D=research/interventions/inspection-scope
+node "$D/check.mjs"
+node research/trials/paired.mjs schedule "$D/trials/ownership/plan.json"
+node research/trials/paired.mjs schedule "$D/trials/note/plan.json"
+node "$D/analyze.mjs"
+```
+
+The last command verifies source hashes and the saved scores against
+both plans. Pass `ownership` or `note` to run just that screen and
+print a fresh result without the written interpretation. Timings vary.
