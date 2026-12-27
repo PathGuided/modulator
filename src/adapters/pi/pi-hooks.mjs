@@ -61,6 +61,7 @@ import {
 } from './unread-coherence.mjs';
 import { buildEsmLinkerFactsNote } from './esm-linker-facts.mjs';
 import { resolveCodegenProvenance } from './codegen-provenance.mjs';
+import { buildStage1ConflictNote } from './conflict-diff3.mjs';
 
 const RE_VERIFY_CMD =
   /(?:^|[\s;&|])(?:node|tsx|ts-node|bun|deno|npm|pnpm|yarn|npx|vitest|jest|mocha|pytest|python3?|uv|go|cargo|mix|elixir|tsc|eslint|ruff|mypy|make)\b/i;
@@ -546,6 +547,10 @@ export function createPiHookController({
   const codegenProvenanceKeysSeen = new Set();
   let codegenProvenanceDeliveries = 0;
 
+  // $0-LLM Khanna-Pierce Stage-1 Git conflict slicer state (universal in active build mode).
+  const diff3ConflictKeysSeen = new Set();
+  let diff3ConflictDeliveries = 0;
+
   function stopCapture(error) {
     eventSink = null;
     if (!onEventError) throw error;
@@ -849,6 +854,8 @@ export function createPiHookController({
     esmLinkerDeliveries = 0;
     codegenProvenanceKeysSeen.clear();
     codegenProvenanceDeliveries = 0;
+    diff3ConflictKeysSeen.clear();
+    diff3ConflictDeliveries = 0;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1556,6 +1563,18 @@ export function createPiHookController({
         const returnedLines = rawText ? rawText.split(/\r?\n/).length : 0;
         if (returnedLines > 0) {
           recordReadWindow(readDirectory, pathVal, startLine, startLine + returnedLines - 1);
+        }
+        if (
+          process.env.PI_MODULATOR_DIFF3_CONFLICT !== '0' &&
+          rawText &&
+          diff3ConflictDeliveries < 4
+        ) {
+          const diff3Hit = buildStage1ConflictNote(sessionCwd, pathVal, rawText);
+          if (diff3Hit && !diff3ConflictKeysSeen.has(diff3Hit.key)) {
+            diff3ConflictKeysSeen.add(diff3Hit.key);
+            diff3ConflictDeliveries += 1;
+            allNotes.push(diff3Hit.text);
+          }
         }
       } else if (toolName === 'edit' && tracked?.prevEditContent != null) {
         const nextText = readBoundedCheckoutText(sessionCwd, pathVal);
