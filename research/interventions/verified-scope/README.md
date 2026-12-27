@@ -1,0 +1,21 @@
+# What did a green Node command verify?
+
+## Failure and evidence
+
+The [Rothermel gate](../../../src/adapters/pi/rothermel-verify.mjs) treats the absence of a recognized test filename or filter as evidence of a full suite. A quoted path disappears from its regex. Even an explicit path can select just one callback.
+
+This repository's own [test script](../../../package.json) selects `test/*.test.mjs`. At `77343c4d`, 31 tracked `.test.mjs` files lie outside that pattern. [Published check instructions](../agents-guidance/trials/pi-finish-checks/history.md) also quote a single Node test path. These are real command shapes, not incidence estimates or claims that the bounded import scan can reach all those files. [Earlier graph work](../bazel-rdeps-workspace-check-cone) asks which tests depend on the edit. This study asks which of them actually ran after it. Every scripted check must execute a genuine passing callback.
+
+## Transfer
+
+Borrow the notion of membership in a selected set from relational query evaluation. Given a candidate path from the reverse import scan, ask whether it satisfies the command's selection predicate. This avoids enumerating files or inferring universal scope from a missing filename. The operational reference is [Node's test selection and discovery rules](https://nodejs.org/download/release/latest-v24.x/docs/api/test.html). The analogy supplies a design, not evidence of a gain.
+
+## Host signal and controls
+
+At successful Bash results after a native edit in active builds, [Pi hooks](../../../src/adapters/pi/pi-hooks.mjs) could retain a bounded test selector in place of universal credit. At the first finish, [the unchanged gate](../../../src/adapters/pi/rothermel-verify.mjs) would ask it about affected files and issue the existing one-shot request for uncovered tests. Use only command arguments, success, checkout location and a bounded local package manifest. No test names, expected values, hidden coverage data or extra test executions enter the decision.
+
+Replay a scripted native edit, a real green check and a finish request in isolated Git projects. The touched module feeds a client and a downstream test by two import edges. Freeze source, shell command, observations, dependency graph and simulated review across shadow policies. Check stock reconstruction against actual delivery. Compare with simply removing quotes, exact explicit paths only and always requesting the affected file. Keep runtime unchanged.
+
+## Prediction and reversal
+
+Scoped credit should catch otherwise missed regressions without repeating valid checks. Filters that really exercise the changed behavior, test files skipped internally and custom launchers can reverse the benefit. The artifact to grade is the first finish decision. Separately run the affected file to count how many missed checks hide a failure. Before registration, use two disjoint calibration tasks, a clean reference and at least three faulty decisions. Advance only to a behavioral trial if useful coverage beats simple alternatives without excessive redundant requests.
