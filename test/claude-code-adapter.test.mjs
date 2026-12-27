@@ -717,6 +717,31 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.equal(reviews().length, 1); // One review per session.
   });
 
+  // node --test --test-name-pattern='reviews only edits made after the build command' test/claude-code-adapter.test.mjs
+  it('reviews only edits made after the build command', { skip: NOT_WINDOWS }, async (t) => {
+    const session = createSession(t, { env: { ...REVIEW, CLAUDE_MODULATOR_ROLE: 'chat' } });
+    const reviews = installReviewer(session, [PASS]);
+    await session.start();
+    await session.hook('UserPromptSubmit', { prompt: 'Earlier work' });
+    await session.edit('app.py', 'x = 1\npre_command = True\n');
+    session.write('earlier.txt', 'existing untracked work\n');
+    session.write('SPEC.md', 'Change only x.\n');
+    await session.hook('UserPromptSubmit', { prompt: '/modulator:build SPEC.md' });
+    assert.deepEqual(await session.stop(), {});
+    assert.equal(reviews().length, 0);
+
+    await session.edit('app.py', 'x = 2\npre_command = True\n');
+    session.git('commit', '-qam', 'change x');
+    await session.stop();
+    const [review] = reviews();
+    assert.ok(review);
+    assert.match(review.prompt, /<spec>\nChange only x\./);
+    assert.match(review.prompt, /\+x = 2/);
+    assert.doesNotMatch(review.prompt, /\+pre_command|earlier\.txt/);
+    assert.equal(review.source, 'x = 2\npre_command = True\n');
+    assert.deepEqual(session.git('status', '--short'), '?? SPEC.md\n?? earlier.txt\n');
+  });
+
   it('runs the second look once, after the first review, with its own model', { skip: NOT_WINDOWS }, async (t) => {
     const session = createSession(t, { env: { ...REVIEW, CLAUDE_MODULATOR_REVIEW_MODEL: 'sonnet', CLAUDE_MODULATOR_SECOND_LOOK: 'opus' } });
     const reviews = installReviewer(session, [PASS, NEEDS_FIX, PASS]);

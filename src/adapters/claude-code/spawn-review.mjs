@@ -320,7 +320,8 @@ function runReviewer(config, { task, env, envPrefix }) {
  * program, a timeout or an answer without a verdict gives `ok: false`, and never counts as a pass.
  */
 export function runClaudeCodeReview({
-  config, cwd, scratchDir, sessionId, model, message = '', task = '', baseSha = null, reviewPasses = 0, maxReviewPasses = 1,
+  config, cwd, scratchDir, sessionId, model, message = '', task = '', baseSha = null, baseline = null,
+  reviewPasses = 0, maxReviewPasses = 1,
   budgetLimits, spentMs = 0, spentUsd = 0, timeoutMs, env = process.env, envPrefix, reviewer: own = 'claude',
 }) {
   // The same model reviews unless the user chose one. Another program can have other model names.
@@ -334,6 +335,7 @@ export function runClaudeCodeReview({
     maxReviewPasses,
     prompt: message,
     baseSha,
+    baseline,
     budgetLimits,
     spentMs,
     spentUsd,

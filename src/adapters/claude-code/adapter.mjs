@@ -5,7 +5,7 @@
 
 import { randomUUID } from 'node:crypto';
 import {
-  linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -275,6 +275,15 @@ export function createSessionStore({ stateDir, repoRoot, host = CLAUDE_CODE }) {
   return {
     dir,
     fileOf,
+    baselineDir(sessionId, activationId, { create = false } = {}) {
+      if (!/^[a-f0-9-]{36}$/.test(activationId)) throw new Error('Invalid session activation ID');
+      const parent = `${fileOf(sessionId)}.baselines`;
+      assertOutsideRepo(parent, repoRoot);
+      if (create) mkdirSync(parent, { recursive: true, mode: 0o700 });
+      const path = join(parent, activationId);
+      assertOutsideRepo(path, repoRoot);
+      return path;
+    },
     /** Run `change(state)` under the lock. `state` is null for a new session. Saves what `change` returns as `state`. */
     update(sessionId, change) {
       const unlock = lock(sessionId);
@@ -300,7 +309,12 @@ export function createSessionStore({ stateDir, repoRoot, host = CLAUDE_CODE }) {
       for (const name of names) {
         const file = join(dir, name);
         try {
-          if (now - statSync(file).mtimeMs > RETENTION_MS) rmSync(file, { force: true });
+          if (name.endsWith('.json.baselines')) {
+            const state = file.slice(0, -'.baselines'.length);
+            if (now - statSync(existsSync(state) ? state : file).mtimeMs > RETENTION_MS) {
+              rmSync(file, { recursive: true, force: true });
+            }
+          } else if (now - statSync(file).mtimeMs > RETENTION_MS) rmSync(file, { force: true });
         } catch { /* Another process removed it. */ }
       }
     },

@@ -273,7 +273,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
   });
 
   it('accepts code that Claude keeps, and names the failing probe to the user', async (t) => {
-    const session = createSession(t, [{ probes: [EMPTY] }]);
+    const session = createSession(t, [{ probes: [EMPTY] }], { MODULATOR_NOTICES: 'on' });
     await session.begin();
     await session.edit(BUGGY);
     await session.stop();
@@ -281,6 +281,7 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     const ended = await session.stop(true);
     assert.equal(ended.decision, undefined);
     assert.match(ended.systemMessage, /These probes of other\/one still fail on the version checked.*An empty list throws/);
+    assert.doesNotMatch(ended.systemMessage, /checks passed/);
     assert.deepEqual(session.left(), []);
   });
 

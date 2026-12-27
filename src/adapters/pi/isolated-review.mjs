@@ -106,6 +106,7 @@ export function createIsolatedWorkspace({
   scratchDir = null,
   sessionId = 'session',
   baseSha = null,
+  baseline = null,
   preferWorktree = true,
   timeoutMs = COPY_TIMEOUT_MS,
 }) {
@@ -167,6 +168,11 @@ export function createIsolatedWorkspace({
         }
       }
       omittedLinks = removeOutsideLinks(workspace, links);
+      if (baseline) {
+        // Keep the final files and compare them with the dirty tree captured at build start.
+        run(repo, ['-c', 'protocol.version=2', 'fetch', '--no-tags', '--depth=1', baseline.repo, baseline.commit], { env });
+        run(workspace, ['reset', '--mixed', baseline.commit], { env });
+      }
       // The copy contains only the base, patch and non-ignored untracked files.
       // Include additions in git diff HEAD even if a new ignore rule matches a committed path.
       run(workspace, ['add', '--intent-to-add', '--all', '--force'], { env });
@@ -653,6 +659,7 @@ export async function runIsolatedReview({
   prompt = '',
   reviewBrief = null,
   baseSha = null,
+  baseline = null,
   budgetLimits = {},
   spentMs = 0,
   spentUsd = 0,
@@ -779,6 +786,7 @@ export async function runIsolatedReview({
       scratchDir,
       sessionId: reviewerSessionId,
       baseSha,
+      baseline,
       preferWorktree,
     });
   } catch (err) {

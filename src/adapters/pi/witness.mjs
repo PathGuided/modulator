@@ -171,9 +171,9 @@ async function copyFolder(from, to, signal) {
 }
 
 /** A fresh copy of the project with the builder's current changes and the installed dependencies. */
-async function copyProject({ root, baseSha, scratchDir, signal }) {
+async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
   signal.throwIfAborted();
-  const workspace = withoutIndexRefresh(() => createIsolatedWorkspace({ cwd: root, scratchDir, sessionId: 'copy', baseSha }));
+  const workspace = withoutIndexRefresh(() => createIsolatedWorkspace({ cwd: root, scratchDir, sessionId: 'copy', baseSha, baseline }));
   const remove = () => rm(workspace.containerPath, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
   try {
     if (workspace.kind !== 'git_worktree') throw new Error('there is no Git commit to compare the change with');
@@ -307,9 +307,9 @@ function restoreProbe({ path, code }) {
 }
 
 /** Run one frozen probe in its own fresh copy. The first run must not replace a file of the project. */
-async function runProbe(probe, { root, baseSha, scratchDir, signal, env, probeTimeoutMs, firstRun = false }) {
+async function runProbe(probe, { root, baseSha, baseline, scratchDir, signal, env, probeTimeoutMs, firstRun = false }) {
   restoreProbe(probe);
-  const copy = await copyProject({ root, baseSha, scratchDir, signal });
+  const copy = await copyProject({ root, baseSha, baseline, scratchDir, signal });
   try {
     if (probe.relDest) {
       const dest = probeDestination(copy.path, probe.relDest);
@@ -419,7 +419,7 @@ function limitTo(remainingMs, signal) {
  * request was made. The caller must call `dispose` when it no longer needs the probes. Never rejects.
  */
 export async function findWitnesses({
-  root, baseSha = null, scratchDir = null, model: reference, thinking: buildThinking = null, task = '',
+  root, baseSha = null, baseline = null, scratchDir = null, model: reference, thinking: buildThinking = null, task = '',
   reviewDepth = 0, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
 }) {
   const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness', env });
@@ -436,11 +436,11 @@ export async function findWitnesses({
   try {
     limit.throwIfAborted();
     if (task.length > SECOND_LOOK_MAX_CHARS) return { skipped: 'the task is too large for one request' };
-    if (!await hasChange(root, { baseSha, signal: limit })) return { skipped: 'there is no change to check' };
+    if (!baseline && !await hasChange(root, { baseSha, signal: limit })) return { skipped: 'there is no change to check' };
     container = realpathSync.native(await mkdtemp(join(resolveExternalBaseDir(scratchDir, root, 'witness'), 'pass-')));
     const witnessDir = join(container, 'probes');
     await mkdir(witnessDir);
-    const project = { root, baseSha, scratchDir: container, signal: limit };
+    const project = { root, baseSha, baseline, scratchDir: container, signal: limit };
     adversary = await copyProject(project);
 
     const timeoutMs = searchTimeoutMs(env);
@@ -495,7 +495,7 @@ export async function findWitnesses({
  * so callers can tell a clean pass from a probe that could no longer load. Never rejects.
  */
 export async function replayWitnesses(found, {
-  root, baseSha = null, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
+  root, baseSha = null, baseline = null, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
 }) {
   const { limit, why } = limitTo(remainingMs, signal);
   try {
@@ -503,7 +503,7 @@ export async function replayWitnesses(found, {
     let invalid = 0;
     for (const probe of found.witnesses) {
       const scratchDir = dirname(dirname(probe.path));
-      const run = await runProbe(probe, { root, baseSha, scratchDir, signal: limit, env, probeTimeoutMs });
+      const run = await runProbe(probe, { root, baseSha, baseline, scratchDir, signal: limit, env, probeTimeoutMs });
       if (run.status === 'probe-invalid') invalid++;
       else if (['failed', 'timeout'].includes(run.status)) witnesses.push({ ...probe, run });
     }

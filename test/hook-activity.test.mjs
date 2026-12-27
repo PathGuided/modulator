@@ -71,6 +71,7 @@ describe('the build command in the hooks', () => {
     await session.edit('app.py', 'x = 2\n');
     assert.equal((await session.stop()).decision, undefined);
     await session.prompt('/modulator:build spec.md');
+    await session.bash('pwd');
     assert.equal((await session.stop()).decision, undefined);
     await session.edit('app.py', 'x = 3\n');
     assert.equal((await session.stop()).decision, 'block');

@@ -224,7 +224,7 @@ function loadProbes({ dir, digest }) {
  * Let one model look for counterexamples. Resolves to `{ witnesses, digest, elapsedMs, spendUsd }`, or to
  * `{ skipped }` with the reason. The probes stay in `dir` only if there are witnesses. Never rejects.
  */
-export async function searchWitnesses({ dir, stateDir, repoRoot, model: chosen, baseSha, task, remainingMs, env = process.env }) {
+export async function searchWitnesses({ dir, stateDir, repoRoot, model: chosen, baseSha, baseline, task, remainingMs, env = process.env }) {
   const startedAt = Date.now();
   let result;
   try {
@@ -234,7 +234,7 @@ export async function searchWitnesses({ dir, stateDir, repoRoot, model: chosen, 
     const base = { ...reviewerEnv(env), PI_MODULATOR_WITNESS_TIMEOUT_MS: String(limitMs) };
     const byClaude = chosen.runner === 'claude';
     const found = await untilStopped((signal) => findWitnesses({
-      root: repoRoot, baseSha, scratchDir, task, remainingMs, signal,
+      root: repoRoot, baseSha, baseline, scratchDir, task, remainingMs, signal,
       model: byClaude ? `${claudeProvider(env)}/${chosen.model}` : chosen.model,
       thinking: chosen.thinking,
       env: byClaude ? claudeSearchEnv(base, writeClaudeRunner(scratchDir, chosen)) : base,
@@ -255,14 +255,14 @@ export async function searchWitnesses({ dir, stateDir, repoRoot, model: chosen, 
 }
 
 /** Run the frozen probes of `open` on the current files. Resolves to those that still fail, or to `{ skipped }`. */
-export async function replaySavedWitnesses({ open, repoRoot, baseSha, remainingMs, env = process.env }) {
+export async function replaySavedWitnesses({ open, repoRoot, baseSha, baseline, remainingMs, env = process.env }) {
   const startedAt = Date.now();
   let result;
   try {
     assertOutsideRepo(open.dir, repoRoot);
     const found = { witnesses: loadProbes(open) };
     result = await untilStopped((signal) => replayWitnesses(found, {
-      root: repoRoot, baseSha, remainingMs, signal, env: reviewerEnv(env),
+      root: repoRoot, baseSha, baseline, remainingMs, signal, env: reviewerEnv(env),
     }));
   } catch (error) {
     result = { skipped: String(error?.message ?? error) };

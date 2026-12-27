@@ -146,6 +146,8 @@ Reviews are off by default because each one starts a model and costs money or qu
 
 When the finish checks are resolved and the session changed something, `Stop` copies the workspace to a folder outside the checkout and starts the reviewer there. The copy starts at the commit where the session began, so commits made during the session are reviewed too. The reviewer gets the diff, the spec if you set one, and your messages from this session. Without a spec it judges the change against those messages. Files are never changed in your checkout, and the copy is deleted afterwards.
 
+When `/modulator:build` starts a build in a checkout that already has changes, the review compares against the files as they were when you ran the command. Modulator saves the baseline in private Git objects alongside the session file and deletes it with the session’s other state. If Git can no longer compare against this baseline, such as after the session switches to unrelated history, the hook reports that the review could not run.
+
 - **Findings** block the finish once and go back to Claude, which checks and repairs them. The repair itself is not reviewed again by the same review.
 - **The second look** runs after the first review passed, or after its findings were repaired. If a [witness check](#witness-check) replaces that review, the second look runs before the witness check. Each of the two runs at most once per session.
 - **A missing program, a timeout or an answer without a verdict** never counts as a pass. The finish is allowed, and a message tells you that the change is not reviewed.

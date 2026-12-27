@@ -27,7 +27,7 @@ import { formatReviewFindingsForBuilder, withoutFindingDetails } from '../pi/iso
 import {
   captureObservationsForEvent, checkoutRoot, isGitDiffCommand, isPathOutsideCheckout, resolveInsideCheckout, sha256Prefixed,
 } from '../pi/observations.mjs';
-import { captureReviewScope, markHead } from '../pi/session-commits.mjs';
+import { captureBuildBaseline, captureReviewScope, markHead } from '../pi/session-commits.mjs';
 import { createAdapterRecordStore } from '../records.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
 import { describeUnresolvedChecks } from '../unresolved-checks.mjs';
@@ -340,7 +340,7 @@ function saveStack({ session, verified }) {
  * This takes longer as the session grows: about 0.4 s more per hook after 2000 calls. If that becomes too
  * slow, drop old events that have no record, edit or test run.
  */
-function openSession(st, { cfg, active, payload }) {
+function openSession(st, { cfg, active, payload, build, store }) {
   // Subagents share the parent's checks, but their inference route is
   // independent. Preserve that distinction when replaying the session.
   const subagent = Boolean(payload.agent_id);
@@ -360,14 +360,15 @@ function openSession(st, { cfg, active, payload }) {
   });
 
   // With automatic build, inputs from before the first edit are needed after it.
-  const roles = [st.role, ...(cfg.autoBuild ? ['build'] : [])];
+  const startingBuild = build && st.role !== 'build';
+  const roles = [st.role, ...(cfg.autoBuild || startingBuild ? ['build'] : [])];
   const digestRoles = stackDigestRoles(resolution.activeRules);
   const observed = (set) => roles.some((role) => set.has(role));
   const stack = restoreStack({
     observeTypeScript: observed(digestRoles.typescript),
     observeElixir: observed(digestRoles.elixir),
     fileRules: observed(digestRoles.files) ? fileCheckRules(resolution.activeRules) : [],
-  }, st.stack);
+  }, startingBuild ? null : st.stack);
   const diffReads = new Map(st.diff_reads);
   const maxElapsedMs = budgets.parent_task_limits?.max_elapsed_ms ?? null;
 
@@ -426,13 +427,26 @@ function openSession(st, { cfg, active, payload }) {
     cwd: st.root, role: st.role, elapsedMs: elapsedMs(), maxElapsedMs, ...fields,
   });
 
+  function markBuildStart({ git }) {
+    st.start_diff = git?.diff_sha256 ?? null;
+    if (!hasExtraChecks(cfg)) return;
+    st.head_mark = markHead(st.root);
+    if (mode !== 'active' || !st.build || !git?.dirty || !st.head_mark.head) return;
+    try {
+      st.build_baseline = captureBuildBaseline(active.repoRoot, st.head_mark.head,
+        store.baselineDir(st.session_id, st.activation_id, { create: true }));
+    } catch {
+      // Keep stack checks on even when the command's review scope could not be captured.
+      st.build_baseline = false;
+    }
+  }
+
   /** Record the start once. Returns the text for the model, which only the first event can carry. */
   function ensureStarted() {
     if (st.started) return [];
     st.started = true;
-    if (hasExtraChecks(cfg)) st.head_mark = markHead(st.root);
     const observations = observe({ eventType: 'start', ...stack.session.contexts() });
-    st.start_diff = observations.git?.diff_sha256 ?? null;
+    markBuildStart(observations);
     const { ctx } = submit('start', {
       turn: 0,
       start: { mode, parent_session_id: null, review_depth: 0, prompt_prefix_sha256: sha256Prefixed('{}') },
@@ -443,7 +457,7 @@ function openSession(st, { cfg, active, payload }) {
   }
 
   return {
-    st, engine, stack, diffReads, mode, budgets, submit, observe, ensureStarted,
+    st, engine, stack, diffReads, mode, budgets, submit, observe, ensureStarted, markBuildStart,
     get runningReview() { return runningReview; },
     settleReview(outcome) {
       st.review = null;
@@ -510,23 +524,19 @@ function onSessionStart(session, payload, { cfg, active, host, env }) {
  * The build command turns the finish checks on for the rest of the session. What the session did before
  * the command is not part of the build, so the checks start from the files as they are now.
  */
-function startBuild({ st, observe, stack }, { cfg, build }) {
+function startBuild({ st, observe, stack, markBuildStart }, build) {
   st.build = build;
   if (st.role === 'build') return;
   st.role = 'build';
   st.phase = 'build-1';
   if (!st.started) return; // The start of the session observes the files.
-  const observations = observe({ eventType: 'start', ...stack.session.contexts() });
-  if (hasExtraChecks(cfg)) {
-    st.head_mark = markHead(st.root);
-    st.start_diff = observations.git?.diff_sha256 ?? null;
-  }
+  markBuildStart(observe({ eventType: 'start', ...stack.session.contexts() }));
 }
 
 function onUserPromptSubmit(session, payload, context) {
   const { cfg, build, earlierStart = '' } = context;
   const { st } = session;
-  if (build) startBuild(session, context);
+  if (build) startBuild(session, build);
   const activity = build && activityLine('checks are on. A finish is held until they pass');
   const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
   st.turn += 1;
@@ -680,7 +690,7 @@ function accept(session, context, attempt = null, notices = []) {
 }
 
 /** Take the snapshot for a finish attempt, with the changes that a review must cover. */
-function observeFinish(session, { cfg }) {
+function observeFinish(session, { cfg, store }) {
   const { st } = session;
   const checked = st.role === 'build' && hasExtraChecks(cfg);
   const read = () => {
@@ -688,8 +698,11 @@ function observeFinish(session, { cfg }) {
       eventType: 'finish', finishStatus: 'attempt', diffReads: session.diffReads, ...session.stack.session.contexts(),
     });
     const { git } = observations;
-    const scope = checked && st.head_mark && git?.head_sha && (git.dirty === false || git.diff_sha256)
-      ? captureReviewScope(st.root, st.head_mark, git) : null;
+    const scope = checked && st.build_baseline !== false && st.head_mark && git?.head_sha &&
+      (git.dirty === false || git.diff_sha256)
+      ? captureReviewScope(st.root, st.head_mark, git, st.build_baseline?.tree) : null;
+    // The dirty baseline belongs to the original history, so it cannot scope a review against another base.
+    if (st.build_baseline && scope?.base !== st.head_mark.head) return { observations, scope: null };
     return { observations, scope };
   };
   let { observations, scope } = read();
@@ -713,7 +726,9 @@ function observeFinish(session, { cfg }) {
     if (changed) change = scope.revision;
     else observations.facts = { ...observations.facts, reviews_disabled: true };
   }
-  return { observations, problem, change, unread: isUnread() };
+  const baseline = scope && st.build_baseline
+    ? { commit: st.build_baseline.commit, repo: store.baselineDir(st.session_id, st.activation_id) } : null;
+  return { observations, problem, change, unread: isUnread(), baseline };
 }
 
 /**
@@ -721,7 +736,7 @@ function observeFinish(session, { cfg }) {
  * again after a change, or let the next model search. Returns null when nothing is left to do. A probe holds
  * the build at most twice, and each model searches once per session, so this ends.
  */
-function nextWitnessStep(session, context, { change, baseSha }, notices) {
+function nextWitnessStep(session, context, { change, baseSha, baseline }, notices) {
   const { st } = session;
   const { cfg } = context;
   if (!cfg.witness.models.length) return null;
@@ -729,7 +744,7 @@ function nextWitnessStep(session, context, { change, baseSha }, notices) {
     context.startedAt + cfg.stopTimeoutMs - STOP_RESERVE_MS - Date.now(),
     (session.budgets.parent_task_limits?.max_elapsed_ms ?? Infinity) - st.spent.ms,
   );
-  const step = { change, baseSha, remainingMs };
+  const step = { change, baseSha, baseline, remainingMs };
   if (st.witness) {
     if (st.witness.change !== change) {
       st.witness_run = { pid: process.pid };
@@ -821,7 +836,7 @@ function attemptFinish(session, context, notices) {
     return accept(session, context, null, notices);
   }
 
-  const { observations, problem, change, unread } = observeFinish(session, context);
+  const { observations, problem, change, unread, baseline } = observeFinish(session, context);
   const { event, decision, ctx, activity } = session.submit('finish', {
     finish_status: 'attempt', finish_kind: finishKind(st), observations,
   });
@@ -843,6 +858,7 @@ function attemptFinish(session, context, notices) {
         config: second ? cfg.secondLook : cfg.review ?? cfg.secondLook,
         message: ctx.review.message,
         baseSha: observations.git?.review_base_sha ?? null,
+        baseline,
         model: st.model,
         reviewPasses: st.review_passes,
         maxReviewPasses: session.budgets.retries.max_review_passes_per_session,
@@ -853,16 +869,19 @@ function attemptFinish(session, context, notices) {
       },
     };
   }
-  if (st.role === 'build' && !decision.remaining_gaps?.length) {
+  if (st.role === 'build' && !unread && !decision.remaining_gaps?.length) {
     const baseSha = observations.git?.review_base_sha ?? null;
-    const witness = nextWitnessStep(session, context, { change, baseSha }, notices);
+    const witness = nextWitnessStep(session, context, { change, baseSha, baseline }, notices);
     if (witness) return { witness };
   }
-  if (unread) notices.push('modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.');
+  if (unread) notices.push(st.build_baseline === undefined
+    ? 'modulator: Git could not read the changes at this finish, so a review or witness check that was still due did not run.'
+    : 'modulator: Git could not compare the changes with the build command baseline, so a review or witness check that was still due did not run.');
   const unresolved = describeUnresolvedChecks(decision.remaining_gaps ?? [], observations.git?.diff_sha256);
   if (unresolved) notices.push(noticeOnce(st, unresolved.key, unresolved.message));
   const released = st.blocks > 0 && !unresolved && !unread;
-  return { ...accept(session, context, observations, notices), activity: released ? activityLine('checks passed, finish allowed') : null };
+  const answer = accept(session, context, observations, notices);
+  return { ...answer, activity: released ? activityLine(answer.notice ? 'finish allowed' : 'checks passed, finish allowed') : null };
 }
 
 const reviewPrompts = (st, { payload }) => st.prompts.length ? st.prompts : promptsFromTranscript(payload.transcript_path);
@@ -935,7 +954,7 @@ function describeTask({ root, env, host }, prompts, notices) {
 /** Run one step of the witness check outside the lock, and return what the hook says next. */
 async function runWitnessStep(context, step, notices) {
   const { cfg, env, active } = context;
-  const shared = { repoRoot: active.repoRoot, baseSha: step.baseSha, remainingMs: step.remainingMs, env };
+  const shared = { repoRoot: active.repoRoot, baseSha: step.baseSha, baseline: step.baseline, remainingMs: step.remainingMs, env };
   const result = step.open ? await replaySavedWitnesses({ ...shared, open: step.open }) : await searchWitnesses({
     ...shared, dir: step.dir, stateDir: cfg.stateDir, model: step.model, task: describeTask(context, step.prompts, notices),
   });
@@ -1076,7 +1095,7 @@ export async function handleHook(payload, env = process.env, host = CLAUDE_CODE_
     if (active.mode === 'off') return {};
 
     const store = createSessionStore({ stateDir: cfg.stateDir, repoRoot: active.repoRoot, host });
-    const context = { cfg, host, active, payload, env, root, sessionId, startedAt, build };
+    const context = { cfg, host, active, payload, env, root, sessionId, startedAt, build, store };
     /** Run `work` with the session under its lock. What it returns is used only after the state is saved. */
     context.inSession = (work) => store.update(sessionId, (saved) => {
       let session;
