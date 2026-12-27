@@ -85,9 +85,24 @@ export function attributeHungInflightTestSpan(filesMap, partialOutput, entryScri
   }
   declared.sort((a, b) => a.index - b.index);
 
+  const declaredIndices = new Set(declared.map(d => d.index));
   const completedIndices = new Set();
   for (const m of String(partialOutput ?? '').matchAll(/(?:^|\n)ok\s+(\d+)\s*-\s*([^\r\n]+)/g)) {
-    completedIndices.add(Number(m[1]));
+    const index = Number(m[1]);
+    if (declaredIndices.has(index)) completedIndices.add(index);
+  }
+
+  // A silent runner and a hang in the first test look identical at timeout.
+  if (completedIndices.size === 0) {
+    return {
+      kind: 'unknown-span',
+      hungTestFile: null,
+      subtestIndex: null,
+      subtestLabel: null,
+      completedCount: 0,
+      totalDeclared: declared.length,
+      seedTestFiles: orderedTestFiles.length ? orderedTestFiles : [entryScript],
+    };
   }
 
   const firstUnfinished = declared.find(d => !completedIndices.has(d.index)) ?? null;
@@ -188,7 +203,8 @@ export function computeTransitiveImportCone(filesMap, seedFiles) {
     }
 
     // Parse named imports `import { a, b as c } from './x'` vs wildcard/default imports.
-    for (const m of content.matchAll(/\b(import|export)\s+([\s\S]*?)\s+from\s+['"](\.[^'"]+)['"]/g)) {
+    // Keep a preceding built-in import out of the next relative import's clause.
+    for (const m of content.matchAll(/\b(import|export)\s+([^;'"]+?)\s+from\s+['"](\.[^'"]+)['"]/g)) {
       const target = resolveRelImport(filesMap, dir, m[3]);
       if (!target) continue;
       const clause = m[2].trim();
@@ -332,9 +348,12 @@ export function formatTestOutputForArm({ arm, runResult, headFiles, currentFiles
     const cone = computeTransitiveImportCone(currentFiles, span.seedTestFiles);
     const hunks = extractModifiedLivenessHunks(headFiles, currentFiles, cone).slice(0, 2);
 
-    const header = span.kind === 'inflight-subtest-hang'
-      ? `[HUNG IN-FLIGHT TEST: ${span.hungTestFile} -> subtest #${span.subtestIndex} ("${span.subtestLabel}") never terminated (${span.completedCount}/${span.totalDeclared} subtests completed)]`
-      : `[HUNG EVENT-LOOP HANDLE: ${span.subtestLabel} (${span.completedCount}/${span.totalDeclared} subtests completed)]`;
+    let header = '[TIMEOUT] No matching progress was captured. Checking dependencies of the full test suite.';
+    if (span.kind === 'inflight-subtest-hang') {
+      header = `[HUNG IN-FLIGHT TEST: ${span.hungTestFile} -> subtest #${span.subtestIndex} ("${span.subtestLabel}") never terminated (${span.completedCount}/${span.totalDeclared} subtests completed)]`;
+    } else if (span.kind === 'post-suite-open-handle-hang') {
+      header = `[HUNG EVENT-LOOP HANDLE: ${span.subtestLabel} (${span.completedCount}/${span.totalDeclared} subtests completed)]`;
+    }
 
     const hunkLines = hunks.map(
       h => `Suspect modified hunk in import cone: ${h.path}:L${h.startLine}-L${h.endLine} [${h.hazards.join(', ')}]\n${h.excerpt}`,
@@ -344,7 +363,7 @@ export function formatTestOutputForArm({ arm, runResult, headFiles, currentFiles
       header,
       ...(hunkLines.length > 0
         ? hunkLines
-        : [`Reachable modified modules in ${span.hungTestFile} import cone: ${[...cone].filter(p => p.startsWith('src/') && currentFiles[p] !== headFiles?.[p]).join(', ') || '(none)'}`]),
+        : [`Reachable modified modules in ${span.hungTestFile ?? 'test suite'} import cone: ${[...cone].filter(p => p.startsWith('src/') && currentFiles[p] !== headFiles?.[p]).join(', ') || '(none)'}`]),
       'Do not re-run tests without editing code first: fix the non-terminating loop progress, unsettled Promise path, or unclosed timer handle above.',
     ].join('\n');
 

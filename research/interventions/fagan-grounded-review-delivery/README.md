@@ -7,13 +7,13 @@ In `src/adapters/pi/isolated-review.mjs` (`lines 367–438`), Modulator's isolat
 1. **Asymmetric `citesSource` Verification (`lines 404–412` vs `lines 418–438`):** Modulator implements `quotesRequirement` (`lines 396–401`) and `citesSource` (`lines 404–412`) solely to check *builder rejections* of review findings—never to verify *reviewer findings* against disk source before waking the builder. When a read-only reviewer misquotes operators, misreads guard polarity, or hallucinates code tokens across 2 secondary blocking findings alongside 1 genuine cross-file defect, `formatReviewFindingsForBuilder` forwards all 3 blocking claims unverified.
 2. **Untested `Suggested correction` Forwarding (`line 370`):** `describeFindingsInFull` (`lines 367–377`) forwards `['Suggested correction', f.correction]` from a read-only reviewer that had no execution harness to test its suggestion.
 
-In our 90-cell multi-turn, 12-file ESM repository trial (`trials/multifile-fagan-correction-strip-and-source-grounding/`), delivering noisy 3-finding review packets (`1` grounded cross-file defect + `2` contradicted-disk-quote phantom blocking findings) induced severe **Multi-File Verification Starvation** on `mistralai/mistral-5-nano` (`4/10` pass rate on `stock-full-review-delivery`: on `6/10` tasks Mistral spent all 5 repair turns reading 8 files to manually audit the 2 phantom claims and ran out of turns before issuing `edit_file`). Worse, adding a prose warning telling the builder to verify every suggestion and sibling dependency (`skeptical-correction-warning`) **actively degraded every model** (`14/30 -> 10/30` overall at `+81.4%` higher total cost: `mistral-5-nano` dropped `4/10 -> 2/10`, `deepseek-v4.1-flash-1214` dropped `10/10 -> 8/10` while tripling cost `$0.0044 -> $0.0134`, and `tencent/hy4.1-flash` doubled cutoffs `1 -> 2` while increasing cost `+69.0%`).
+Each of the 90 sessions started with one real cross-file defect and two claims contradicted by the source. With stock delivery, Mistral passed 4 of 10 tasks. In five of the six failures it visited seven or eight files without editing any. In the sixth it edited the shared calendar module and still failed.
 
 ## 2. Which concept explains the failure?
 
 - **Michael E. Fagan (1976), *"Design and code inspections to reduce errors in program development,"* *IBM Systems Journal* 15(3):182–211:** Fagan's inspection protocol establishes that inspectors must ground every logged defect in verifiable artifact location, concrete evidence, and operational harm—and must **refrain from prescribing how-to-fix solutions during inspection**, leaving repair synthesis to the author with full repository and execution context.
 - **Amos Tversky & Daniel Kahneman (1974), *"Judgment under Uncertainty: Heuristics and Biases,"* *Science* 185(4157):1124–1131:** Concrete code prescriptions and unverified blocking claims anchor the author's bounded inspection budget.
-- **Analogy vs. Direct Evidence:** Fagan's human inspection rule is the motivating structural analogy; in multi-turn tool-using coding agents (`read_file`, `grep_files`, `edit_file`, `run_tests`), our direct empirical telemetry shows that builders rarely paste `Suggested correction` blindly (`0/90` local band-aid commits and `0/90` phantom-finding corruptions). Instead, unverified secondary findings consume scarce multi-turn file-inspection bandwidth (`visitedCount = 8`, `editedFiles = []`), while model-dependent trade-offs emerge when stripping `Suggested correction` and expanding sibling-consumer dependency lists.
+- **Observed behavior.** The grader recorded no local-only fixes and no corruption from acting on a phantom finding. The logs record how many files a builder visited and which files it edited. They cannot tell us which suggestions it considered or why it stopped.
 
 ## 3. What exactly changes for the agent, at what moment, and what stays fixed?
 
@@ -27,8 +27,8 @@ At the exact host boundary inside `formatReviewFindingsForBuilder(reviewResult)`
 
 ## 4. What improvement did we predict, and where can the intervention cause harm?
 
-- **Predicted improvement:** Filtering phantom findings at `$0-LLM` before builder wakeup eliminates wasted disk-audit turns, rescuing bounded-horizon models like `mistralai/mistral-5-nano` (`4/10 -> 6/10`, `+2/-0` vs stock, `+4/-0` vs skeptical prose) while reducing multi-turn token spend across all 3 models (`-21.7%` on DeepSeek, `-2.1%` on Mistral, `-12.0%` on HY4.1 vs stock; `-51.5%` combined spend vs skeptical prose).
-- **Where it causes harm (Nearby Reversal / Bundled-Component Split):** On `deepseek/deepseek-v4.1-flash-1214` (which already reached `10/10` ceiling on stock by extracting variable/formula localization cues from `Suggested correction` while rapidly dismissing phantom claims), **enumerating sibling consumer files in the 1-hop dependency header (`Shared-producer sibling consumers`) + instructing multi-module root-cause verification** caused DeepSeek to spend extra read turns auditing every listed sibling consumer (`visitedCount = 8`, `editedFiles = []` on `bi1-05`, `bi1-07`, `bi1-09`), regressing `10/10 -> 7/10` (`retire` on DeepSeek for the bundled variant, pointing directly to keeping `$0-LLM` phantom-finding disk filtering while omitting sibling-consumer read expansion on high-capability models).
+- **Prediction.** Removing unsupported findings could leave more turns for repair. With filtering, correction removal and dependency context together, Mistral gained two passes over stock and four over the prose warning. Total spend across the three models fell 12.0% against stock.
+- **Observed regression.** DeepSeek passed all ten tasks with stock delivery and seven with the combined intervention. On `bi1-05`, `bi1-07` and `bi1-09` it used all five turns, visited eight files and made no edits. Checking extra sibling consumers is one possible explanation.
 
 ---
 
@@ -58,13 +58,13 @@ At the exact host boundary inside `formatReviewFindingsForBuilder(reviewResult)`
 ### Failure-Mode & Multi-Turn Telemetry Breakdown
 
 - **Pre-Delivery `$0-LLM` Grounding Accuracy:** Retained `10/10` (`100%`) true cross-file defect findings and filtered `20/20` (`100%`) contradicted-disk-quote phantom blocking findings before builder wakeup.
-- **Band-Aid Anchoring vs. Read-Budget Exhaustion:** Across all `90` multi-turn sessions, `local_bandaid_only = 0/90` and `phantom_finding_corruption = 0/90`; `100%` of non-cutoff failures (`49/49`) were zero-edit read-turn exhaustions (`visitedCount = 8..10`, `editedFiles = []`) where auditing multiple modules consumed the 5-turn window.
-- **Why Prose Skepticism Backfires (`skeptical-correction-warning`):** Adding an anti-anchoring prose warning without removing the 2 phantom findings forced builders to spend even more turns cross-checking files and reasoning internally, dropping overall accuracy `14/30 -> 10/30` while driving total trial cost up `+81.4%` (`$0.0224 -> $0.0407`).
+- **Failures.** Of 49 non-cutoff failures, 46 had no edits after five turns and six to ten files visited. The other three were Mistral on `bi1-07`, which edited `src/calendar/business-slots.mjs` in every arm. Four other sessions reached the token cutoff.
+- **Prose warning.** Compared with stock, the warning reduced passes from 14 to 10 out of 30 and raised total spend from `$0.0224` to `$0.0407` (+81.4%). Mistral was an exception on cost and time. Its prose arm was cheapest and fastest, with two passes, compared with four for stock and six for grounded delivery.
 
 ## Limitations
 
 1. `$0-LLM` disk-quote grounding rejects findings that misquote source expressions or falsely assert missing guards within `±15` lines, whereas a finding that quotes existing code verbatim while inventing an implicit domain rule without a `requirement_quote` requires spec-entailment checking (`quotesRequirement`).
-2. Listing sibling consumers in the 1-hop dependency header helped `mistral-5-nano` (`+2/-0`) while inducing thoroughness over-reading on `deepseek-v4.1-flash-1214` (`+0/-3`); production graduation should scope Fagan prescription stripping to `mistral-5-nano` while testing standalone phantom-finding filtering (without sibling-read prompts) across other profiles.
+2. Filtering, removal of suggested corrections and dependency context changed together. A separate comparison would be needed to measure the benefit of filtering alone or the cost of listing sibling consumers.
 
 ## Offline Reproduction
 

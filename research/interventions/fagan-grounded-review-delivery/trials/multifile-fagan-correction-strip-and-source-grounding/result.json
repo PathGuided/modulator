@@ -1,12 +1,12 @@
 {
   "planHash": "8d91abd9e80392e28dacddbf67f4258934deee9ee48e644ca229f1d5d0e2bdce",
   "date": "2026-12-27",
-  "finding": "$0-LLM pre-delivery disk-evidence grounding (10/10 true findings kept, 20/20 phantom findings dropped) + Fagan Suggested correction stripping + 1-hop dependency graph advances on mistralai/mistral-5-nano (4/10 -> 6/10, +2/-0 vs stock and +4/-0 vs skeptical prose control at 0.65x cost/pass), retires on deepseek-v4.1-flash-1214 (10/10 -> 7/10 despite -21.7% cost and -37.1% latency because enumerating sibling consumer modules induced 3 zero-edit read-budget exhaustions), and holds at 0/10 floor on tencent/hy4.1-flash (-12.0% cost vs stock, -47.9% vs skeptical prose). Notably, active prose caution (skeptical-correction-warning) was strictly Pareto-dominated across every model (14/30 -> 10/30 overall at +81.4% higher total spend).",
-  "next": "Scope Fagan grounded review delivery by model profile (enable on mistral-5-nano) and decouple $0-LLM phantom-finding disk filtering (which saves read turns with zero downside) from sibling-consumer expansion + Suggested correction stripping on deepseek-v4.1-flash-1214.",
+  "finding": "Grounded delivery kept all 10 true findings and filtered 20 phantom findings in the fixtures. Across the recorded sessions, the combined intervention raised Mistral from 4/10 to 6/10, lowered DeepSeek from 10/10 to 7/10 and left HY at 0/10. The prose warning scored 10/30 against 14/30 for stock at 81.4% higher total spend. On Mistral the warning was cheapest and fastest but had the fewest passes.",
+  "next": "Validate the combined intervention on fresh Mistral tasks. Compare filtering alone with stock delivery before attributing the change to any individual component.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "retire",
-      "finding": "Stock delivery hit ceiling 10/10 ($0.0044, 10.4s mean), whereas skeptical-correction-warning dropped to 8/10 at 3.03x cost ($0.0134, 22.3s mean) and fagan-grounded-diagnosis-only dropped to 7/10 (+0/-3) while cutting cost -21.7% ($0.0035) and latency -37.1% (6.55s mean); on the 3 missed tasks DeepSeek exhausted all 5 turns auditing the enumerated sibling consumers (visitedCount=8, editedFiles=[]) rather than immediately editing the upstream producer.",
+      "finding": "DeepSeek passed 10/10 with stock delivery, 8/10 with the warning and 7/10 with grounded delivery. Grounded delivery reduced spend by 21.7% and mean latency by 37.1% against stock. Each of its three failures recorded five turns, eight files visited and no edits. The logs cannot identify the effect of listing sibling consumers.",
       "next": "Retire the bundled sibling-expansion + correction-strip variant for deepseek-v4.1-flash-1214; test standalone $0-LLM phantom-finding disk filtering without stripping Suggested correction or instructing multi-sibling audits."
     },
     "mistralai/mistral-5-nano": {
@@ -16,7 +16,7 @@
     },
     "tencent/hy4.1-flash": {
       "decision": "hold",
-      "finding": "Scored 0/10 across all three arms under the 5-turn post-review repair window (spending Turn 1 on list_files and Turns 2-5 reading 8 files without issuing edit_file, with 1 cutoff on stock, 2 on skeptical-correction-warning, and 1 on fagan-grounded-diagnosis-only), while Fagan grounding reduced spend -12.0% vs stock ($0.0136 -> $0.0120) and -47.9% vs skeptical prose ($0.0230 -> $0.0120).",
+      "finding": "HY scored 0/10 across all three arms. The 26 non-cutoff failures each recorded five turns and eight files visited without edits. Stock and grounded delivery had one cutoff each and the warning had two. Grounded delivery reduced spend by 12.0% against stock and 47.9% against the warning.",
       "next": "Hold on tencent/hy4.1-flash; evaluate pairing pre-delivery phantom-finding filtering with an explicit edit-deadline turn reminder when 1 turn remains."
     }
   },

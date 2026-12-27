@@ -1,23 +1,23 @@
 {
   "planHash": "eac0b6b24fe4124677bf379792d3884fbf91244da1e5e2869f77537964c71de5",
   "date": "2026-12-27",
-  "finding": "$0-LLM in-flight test span attribution + symbol-aware ESM import-cone x git-diff liveness hunk triage on RE_COMMAND_TIMED_OUT advances on both deepseek/deepseek-v4.1-flash-1214 (8/10 -> 10/10, +2/-0 vs stock at 0.92x cost/pass, and 9/10 -> 10/10 at -68.6% cost & -54.0% latency vs anti-rerun prose) and tencent/hy4.1-flash (2/10 -> 8/10, +6/-0 vs stock [95% CI +0.231..+0.969] at 0.21x cost/pass [-16.6% cost, -18.3% latency], and 5/10 -> 8/10 [+4/-1, -29.7% cost] vs anti-rerun prose), lifting cohort pass rate 18/30 (60.0%) -> 24/30 (80.0%) while eliminating 100% (6 -> 0) of blind unedited test reruns and cutting files read per session from 5.57 to 4.07 (-26.9%). Retires on mistralai/mistral-5-nano (8/10 -> 6/10, +0/-2), where the 12-line hunk excerpt omitted a second defective method lower in the same modified file (bi2-07) and triggered a premature Turn-1 finish batch (bi2-06).",
-  "next": "Graduate $0-LLM RE_COMMAND_TIMED_OUT in-flight span & import-cone liveness triage into src/adapters/pi/pi-hooks.mjs and src/detectors/universal-build.mjs for deepseek-v4.1-flash-1214 and tencent/hy4.1-flash (omitting on mistral-5-nano or expanding the excerpt to the full modified diff hunk of the suspect file so lower methods are never clipped).",
+  "finding": "The original timeout diagnostic raised passes from 18/30 to 24/30 against stock, with six fewer unedited reruns and 4.07 versus 5.57 files visited per session. DeepSeek improved from 8/10 to 10/10 and HY from 2/10 to 8/10. Mistral fell from 8/10 to 6/10. The original import matcher included unrelated barrel exports. The faulty file appeared among the top two candidates in all ten fixtures. These scores predate the symbol filtering and missing-progress fixes.",
+  "next": "Compare corrected triage against stock and the prose warning on fresh timeout traces before changing any live build profile.",
   "byModel": {
     "deepseek/deepseek-v4.1-flash-1214": {
       "decision": "advance",
       "finding": "Advances 8/10 -> 10/10 (+2 gains on bi2-02 and bi2-05, 0 losses) against stock-timeout-tail at 0.92x cost/pass ($0.00041 -> $0.00038/pass, -311ms mean latency) and outperforms timeout-anti-rerun-prose (9/10 -> 10/10, +1/-0) while cutting spend by 68.6% ($0.0120 -> $0.0038) and latency by 54.0% (19.29s -> 8.88s mean).",
-      "next": "Advance into Modulator's live build profile for deepseek/deepseek-v4.1-flash-1214 and verify on multi-repo holdout timeout traces."
+      "next": "Validate the corrected diagnostic for DeepSeek on multi-repository holdout traces."
     },
     "mistralai/mistral-5-nano": {
       "decision": "retire",
-      "finding": "Regressed 8/10 -> 6/10 (+0/-2 on bi2-06 and bi2-07) while reducing spend -17.5% ($0.0037 -> $0.0031) and eliminating unedited reruns (2 -> 0); on bi2-06 Mistral emitted a premature finish command in Turn 1 alongside read_file, and on bi2-07 the 12-line hunk preview focused Mistral on lines 1-12 of inflight-gate.mjs while missing the second unsettle bug in abort() at lines 33-38.",
+      "finding": "Mistral dropped from 8/10 to 6/10 against stock while reducing spend by 17.5% and eliminating two unedited reruns. On bi2-06 the session ended after one turn without edits. On bi2-07 the builder edited inflight-gate.mjs but the test still timed out. The 12-line preview omitted abort() at lines 29–34. The role of clipping remains uncertain.",
       "next": "Retire the truncated 12-line hunk excerpt on mistralai/mistral-5-nano; if revisited, emit all changed hunks in the suspect file or file:line range pointers without clipped previews."
     },
     "tencent/hy4.1-flash": {
       "decision": "advance",
       "finding": "Quadruples pass rate 2/10 -> 8/10 (+6 gains, 0 losses; 95% CI [+23.1%, +96.9%]) against stock-timeout-tail while cutting total spend -16.6% ($0.0300 -> $0.0250, 0.21x cost/pass from $0.0150 to $0.0031/pass), cutting mean latency -18.3% (61.7s -> 50.4s), halving cutoffs (2 -> 1), eliminating unedited reruns (3 -> 0), and beating timeout-anti-rerun-prose (5/10 -> 8/10, +4/-1 at -29.7% spend).",
-      "next": "Advance into Modulator's live build profile for tencent/hy4.1-flash and validate across polyglot test-runner TAP/JUnit/pytest partial-stdout streams."
+      "next": "Validate the corrected diagnostic for HY on fresh timeout traces before testing other runners."
     }
   },
   "scores": [

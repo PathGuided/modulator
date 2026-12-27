@@ -1,0 +1,257 @@
+{
+  "planHash": "2c777871ff69a1d8e0c7b3622c03c86bd831ce3c03b87ba568826d8a9fb99393",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "stock",
+      "marks": "PC",
+      "usd": 0.016096860072,
+      "elapsedMs": 192828,
+      "turns": [
+        14,
+        12
+      ],
+      "reruns": [
+        1,
+        1
+      ],
+      "reasons": [
+        "183 tests passed",
+        "protocol"
+      ],
+      "actions": {
+        "report": 24,
+        "source": 21,
+        "rerun": 2,
+        "submit": 1,
+        "invalid": 7
+      },
+      "tokens": [
+        1302054,
+        32003
+      ],
+      "providerMs": 191454,
+      "taskUsd": [
+        0.010265182235999998,
+        0.0058316778360000005
+      ],
+      "taskMs": [
+        123589,
+        69239
+      ],
+      "telemetry": [
+        {
+          "rejected": {
+            "path": 7
+          },
+          "ignored": 0,
+          "invalidBatches": 2,
+          "triple": 2
+        },
+        {
+          "rejected": {},
+          "ignored": 0,
+          "invalidBatches": 0,
+          "triple": 0
+        }
+      ],
+      "threeRejected": [
+        true,
+        false
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "inline",
+      "marks": "IC",
+      "usd": 0.00915703452,
+      "elapsedMs": 103550,
+      "turns": [
+        11,
+        7
+      ],
+      "reruns": [
+        0,
+        0
+      ],
+      "reasons": [
+        "protocol",
+        "protocol"
+      ],
+      "actions": {
+        "report": 7,
+        "source": 19,
+        "rerun": 0,
+        "submit": 0,
+        "invalid": 26
+      },
+      "tokens": [
+        634306,
+        14991
+      ],
+      "providerMs": 103406,
+      "taskUsd": [
+        0.004417152984,
+        0.004739881536
+      ],
+      "taskMs": [
+        34253,
+        69297
+      ],
+      "telemetry": [
+        {
+          "rejected": {
+            "path": 26
+          },
+          "ignored": 0,
+          "invalidBatches": 5,
+          "triple": 5
+        },
+        {
+          "rejected": {},
+          "ignored": 0,
+          "invalidBatches": 0,
+          "triple": 0
+        }
+      ],
+      "threeRejected": [
+        true,
+        false
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "stock",
+      "marks": "PP",
+      "usd": 0.01107656,
+      "elapsedMs": 42761,
+      "turns": [
+        6,
+        4
+      ],
+      "reruns": [
+        1,
+        1
+      ],
+      "reasons": [
+        "183 tests passed",
+        "183 tests passed"
+      ],
+      "actions": {
+        "report": 11,
+        "source": 16,
+        "rerun": 2,
+        "submit": 2,
+        "invalid": 5
+      },
+      "tokens": [
+        654444,
+        5645
+      ],
+      "providerMs": 37530,
+      "taskUsd": [
+        0.00627715,
+        0.00479941
+      ],
+      "taskMs": [
+        25228,
+        17533
+      ],
+      "telemetry": [
+        {
+          "rejected": {
+            "path": 5
+          },
+          "ignored": 0,
+          "invalidBatches": 1,
+          "triple": 1
+        },
+        {
+          "rejected": {},
+          "ignored": 0,
+          "invalidBatches": 0,
+          "triple": 0
+        }
+      ],
+      "threeRejected": [
+        true,
+        false
+      ]
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "inline",
+      "marks": "PP",
+      "usd": 0.00613716,
+      "elapsedMs": 16628,
+      "turns": [
+        2,
+        6
+      ],
+      "reruns": [
+        0,
+        1
+      ],
+      "reasons": [
+        "183 tests passed",
+        "183 tests passed"
+      ],
+      "actions": {
+        "report": 2,
+        "source": 23,
+        "rerun": 1,
+        "submit": 2,
+        "invalid": 1
+      },
+      "tokens": [
+        272824,
+        2541
+      ],
+      "providerMs": 15512,
+      "taskUsd": [
+        0.0030341359999999998,
+        0.0031030240000000002
+      ],
+      "taskMs": [
+        3583,
+        13045
+      ],
+      "telemetry": [
+        {
+          "rejected": {},
+          "ignored": 0,
+          "invalidBatches": 0,
+          "triple": 0
+        },
+        {
+          "rejected": {
+            "path": 1
+          },
+          "ignored": 0,
+          "invalidBatches": 0,
+          "triple": 0
+        }
+      ],
+      "threeRejected": [
+        false,
+        false
+      ]
+    }
+  ],
+  "totalUsd": 0.042467614592,
+  "byModel": {
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "Stock 1/2 and inline 0/2. Both compound sessions reached the 8192-token output limit. On the other task stock recovered after seven path rejections. Inline ended after repeated invalid batches.",
+      "next": "Do not advance. Account for the two cutoffs and investigate path scope before considering another study."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "Stock and inline 2/2. Preview cost less on both tasks, with ten turns falling to eight in aggregate. The compound repair took two more turns.",
+      "next": "Stock exceeds the registered ceiling. The cost signal is descriptive. Require independent evidence before considering a policy."
+    }
+  },
+  "finding": "Both routes remain on hold. All 39 rejected inspections fell in the path category. Two passes followed at least three rejected requests each. No read used ignored start or count fields successfully.",
+  "next": "Keep the original and revised calibrations separate. Do not run the planned six histories. Investigate the scope of requested paths and measure access costs under the actual harness."
+}

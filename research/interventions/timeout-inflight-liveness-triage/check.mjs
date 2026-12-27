@@ -21,7 +21,7 @@ assert.equal(TASKS.length, 10, 'Expected 10 multi-file BI-2 tasks');
 assert.deepEqual(plan.tasks, TASKS.map(t => t.id), 'plan.tasks must match TASKS order');
 
 let verifiedMutants = 0;
-let exactHunkHits = 0;
+let topTwoFileHits = 0;
 
 for (const task of TASKS) {
   const fileCount = Object.keys(task.initialFiles).length;
@@ -87,7 +87,7 @@ for (const task of TASKS) {
     triage.suspectHunks.some(h => h.path === task.buggyPath),
     `${task.id}: suspectHunks (${triage.suspectHunks.map(h => h.path).join(',')}) missed ${task.buggyPath}`,
   );
-  exactHunkHits += 1;
+  topTwoFileHits += 1;
 }
 
 const obsUrl = new URL('observations.json', TRIAL_DIR);
@@ -104,5 +104,5 @@ if (existsSync(obsUrl) && existsSync(resUrl)) {
 
 console.log(
   `BI-2 check passed: ${TASKS.length} 14-file workspaces (4-file working diffs), ${verifiedMutants} mutants rejected, ` +
-  `10/10 clean 1.5s timeouts, ${exactHunkHits}/10 $0-LLM in-flight span & liveness hunk attributions exact. planHash=${planHash}`,
+  `10/10 clean 1.5s timeouts, ${topTwoFileHits}/10 faulty files among the top two candidates. planHash=${planHash}`,
 );
