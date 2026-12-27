@@ -13,13 +13,18 @@ const SKIP_DIRS = new Set([
 const SOURCE_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx', '.ex', '.py',
   '.go', '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx',
+  '.java', '.kt', '.rs', '.php', '.lua', '.sh', '.bash', '.ps1', '.psm1', '.scss',
 ]);
+const MANIFESTS = new Set(['go.mod', 'Cargo.toml', 'composer.json']);
 const MAX_SCAN_FILES = 360;
 const MAX_SCAN_BYTES = 160 * 1024;
-// C and Go imports sit at the top, so a larger file of theirs still counts them from its head.
-const RE_HEAD_ONLY = /\.(?:go|c|h|cc|cpp|cxx|hpp|hh|hxx)$/i;
+// These imports sit at the top, so a larger file of theirs still counts them from its head.
+const RE_HEAD_ONLY = /\.(?:go|c|h|cc|cpp|cxx|hpp|hh|hxx|java|kt)$/i;
 const MAX_HEAD_BYTES = 16 * 1024;
 const MAX_SCAN_DIRS = 400;
+// Java and Kotlin packages nest deeply with few files each, so their source roots have a limit of their own.
+const RE_JVM_ROOT = /(?:^|\/)src\/[^/]+\/(?:java|kotlin)(?:\/|$)/;
+const MAX_JVM_DIRS = 2500;
 const MAX_NAMES_CHARS = 48; // Long names must not push other hubs past the byte limit.
 
 // The match starts at the quote, which is rare, and looks behind for the statement that owns it.
@@ -43,6 +48,40 @@ const RE_GO_MODULE = /^[^\S\n]*module[^\S\n]+"?([^\s"]+)/m;
 // Comments and strings are matched so that an include or a comment opener inside one is skipped.
 const RE_C_INCLUDE =
   /\/\/[^\n]*|\/\*[\s\S]*?\*\/|^[^\S\n]*#[^\S\n]*include[^\S\n]*(?:"([^"\n]+)"|<([^>\n]+)>)|"(?:\\.|[^"\\\n])*"/gm;
+
+// In the patterns below, comments and strings are matched so that what they hold is skipped, and
+// an unclosed one runs on, so no text is scanned twice.
+// Java and Kotlin imports come before the first declaration, where the scan stops.
+const RE_JVM_HEADER =
+  /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|^[^\S\n]*package\b[^\n]*|^[^\S\n]*import[^\S\n]+(?:static[^\S\n]+)?([\w.]+)(\.\*)?|(?<![:.\w])(class|interface|enum|record|object|fun|va[lr]|typealias)\b/gm;
+const RE_PACKAGE = /^[^\S\n]*package[^\S\n]+([\w.]+)/m;
+const RE_RS_NOT_CODE =
+  /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|\br(#*)"[\s\S]*?(?:"\1|(?![\s\S]))|"[^"\\]*(?:\\[\s\S][^"\\]*)*"?|'(?:\\[^'\n]*|[^'\\\n])'/g;
+const RE_RS_STATEMENT = /^([^\S\n]*)(?:pub(?:\([^)\n]*\))?[^\S\n]+)?(?:use\s|mod[^\S\n]+(\w+)[^\S\n]*;)/gm;
+const RE_PHP_IMPORT =
+  /(?:\/\/|#)[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|<<<[^\S\n]*["']?(\w+)[\s\S]*?(?:\n[^\S\n]*\1\b|(?![\s\S]))|^use[^\S\n]+(?:(?:function|const)[^\S\n]+)?([\w\\]+)(?:\{([^{};]*)\})?|(?<![\w$>:])(?:require|include)(?:_once)?\b[^\S\n]*\(?[^\S\n]*(__DIR__[^\S\n]*\.[^\S\n]*)?(?:'([^'\n]*)'|"([^"\n$]*)")(?=[^\S\n]*[);])|'[^'\\]*(?:\\[\s\S][^'\\]*)*'?|"[^"\\]*(?:\\[\s\S][^"\\]*)*"?/gm;
+const RE_LUA_REQUIRE =
+  /--\[(=*)\[[\s\S]*?(?:\]\1\]|(?![\s\S]))|--[^\n]*|\[(=*)\[[\s\S]*?(?:\]\2\]|(?![\s\S]))|(?<![\w.:])require\b[^\S\n]*[(,]?[^\S\n]*(["'])([\w./-]+)\3(?![^\S\n]*\.\.)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/g;
+// `require "table"` names the built-in library, not a local table.lua.
+const RE_LUA_BUILTIN = /^(?:bit|coroutine|debug|ffi|io|jit|math|os|package|string|table|utf8)$/;
+const RE_SH_SOURCE =
+  /(?:^|[;&|{(]|\b(?:then|do|else)\b)[^\S\n]*(?:source|\.)[^\S\n]+(?:"((?:\$\((?:[^()\n]|\([^()\n]*\))*\)|[^"\n$]|\$(?!\())*)"|'([^'\n]*)'|((?:\$\{[^}\n]*\}|\$\([^()\n]*\)|[^\s;&|()<>"'])+))/gm;
+const RE_SH_VARIABLES = /^(?:(?:\$\{[^}]*\}|\$\((?:[^()]|\([^()]*\))*\)|\$\w+)\/+)+/;
+const RE_PS_IMPORT =
+  /<#[\s\S]*?(?:#>|(?![\s\S]))|#[^\n]*|(?:^|[;{(|])[^\S\n]*(?:\.(?=[^\S\n])|Import-Module\b(?:[^\S\n]+-\w+)*)[^\S\n]+["']?((?:\$PSScriptRoot|\.\.?)[\\/][^\s"';|(){}]+)/gim;
+const RE_SCSS_IMPORT =
+  /\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|\/\/[^\n]*|@(?:use|forward|import)\b[^\S\n]*((?:["'][^"'\n]*["'][^\S\n]*,?\s*)+)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/g;
+// The names shown beside a hub of an added language.
+const EXPORT_NAMES = [
+  [/\.java$/, /^[^\S\n]*public\s[^=(\n]*?\b([a-z]\w*)[^\S\n]*\(/gm],
+  [/\.kt$/, /^(?:(?:public|expect|actual|abstract|open|sealed|data|inline|value|enum|annotation|suspend|operator|infix|const)[^\S\n]+)*(?:fun\b[^(=\n]*?\b(\w+)[^\S\n]*\(|(?:class|interface|object|typealias)[^\S\n]+(\w+))/gm],
+  [/\.rs$/, /^pub[^\S\n]+(?:(?:async|unsafe|const)[^\S\n]+)*(?:fn|struct|enum|trait|type|const|static)[^\S\n]+(\w+)/gm],
+  [/\.php$/, /^[^\S\n]*(?:public[^\S\n]+)?(?:static[^\S\n]+)?function[^\S\n]+&?([A-Za-z]\w*)/gm],
+  [/\.lua$/, /^(?:function[^\S\n]+(?:\w+[.:])*|\w+\.(?=\w+[^\S\n]*=[^\S\n]*function\b))([A-Za-z]\w*)/gm],
+  [/\.(?:sh|bash)$/, /^(?:function[^\S\n]+)?([A-Za-z_][\w:.-]*)[^\S\n]*\(\)/gm],
+  [/\.psm?1$/i, /^[^\S\n]*function[^\S\n]+([\w-]+)/gim],
+  [/\.scss$/, /^@(?:mixin|function)[^\S\n]+([A-Za-z][\w-]*)/gm],
+];
 
 function readHead(abs, bytes) {
   let fd;
@@ -74,9 +113,12 @@ const readModuleLine = (abs) => RE_EX_DEFMODULE.exec(readHead(abs, 4096))?.[0] ?
 export function listSources(cwd) {
   const paths = [];
   const goMods = [];
+  const manifests = [];
   const dirs = [''];
-  for (let next = 0; next < dirs.length && next < MAX_SCAN_DIRS; next++) {
-    const relDir = dirs[next];
+  let scanned = 0;
+  let jvmScanned = 0;
+  for (const relDir of dirs) {
+    if (RE_JVM_ROOT.test(relDir) ? jvmScanned++ >= MAX_JVM_DIRS : scanned++ >= MAX_SCAN_DIRS) continue;
     const absDir = relDir ? join(cwd, relDir) : cwd;
     let entries;
     try {
@@ -92,18 +134,22 @@ export function listSources(cwd) {
         if (!SKIP_DIRS.has(ent.name) && !ent.name.startsWith('.')) dirs.push(rel);
       } else if (ent.isFile() && SOURCE_EXTS.has(extname(ent.name).toLowerCase())) {
         paths.push(rel);
-      } else if (ent.isFile() && ent.name === 'go.mod') {
-        goMods.push(rel);
+      } else if (ent.isFile() && MANIFESTS.has(ent.name)) {
+        (ent.name === 'go.mod' ? goMods : manifests).push(rel);
       }
     }
   }
-  return { paths, goMods };
+  return { paths, goMods, manifests };
 }
 
 // Above the file cap, reads an even stride of the list, so each directory is sampled in proportion.
 // Unread files stay import targets: '' for them, or the defmodule line that names an Elixir module.
 function collectWorkspaceFiles(cwd) {
-  const { paths, goMods } = listSources(cwd);
+  let { paths, goMods, manifests } = listSources(cwd);
+  // A few helper scripts would shift the sample of the main languages, so the languages in
+  // IMPORTS_BY_EXT count only when together they are a tenth of the sources.
+  const added = (p) => Object.hasOwn(IMPORTS_BY_EXT, extname(p).slice(1).toLowerCase());
+  if (paths.filter(added).length * 10 < paths.length) paths = paths.filter((p) => !added(p));
   const stride = Math.max(1, paths.length / MAX_SCAN_FILES);
   const files = new Map();
   let picked = 0;
@@ -119,7 +165,7 @@ function collectWorkspaceFiles(cwd) {
     if (text !== null) files.set(rel, text);
     else if (stride > 1) files.set(rel, rel.endsWith('.ex') ? readModuleLine(abs) : '');
   }
-  return { files, goMods, sampled: stride > 1 };
+  return { files, goMods, manifests, sampled: stride > 1 };
 }
 
 const dirOf = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
@@ -147,10 +193,12 @@ function exportedNames(cwd, paths) {
       re = RE_PY_PUBLIC_DEF;
       src = pythonCode(src);
     } else if (/\.(?:mjs|js|cjs|mts|cts|ts|tsx|jsx)$/.test(path)) re = RE_JS_EXPORT_NAME;
+    else re = EXPORT_NAMES.find(([ext]) => ext.test(path))?.[1];
     if (!re) continue;
     for (const match of src.matchAll(re)) {
-      if ([...names, match[1]].join(', ').length > MAX_NAMES_CHARS) return [...names];
-      names.add(match[1]);
+      const name = match[1] ?? match[2];
+      if ([...names, name].join(', ').length > MAX_NAMES_CHARS) return [...names];
+      names.add(name);
       if (names.size >= 3) return [...names];
     }
   }
@@ -262,6 +310,9 @@ export function goImports(path, src, { goModules }, onImport) {
   return targets;
 }
 
+const pathsEnding = (byName, suffix) => (byName.get(suffix.slice(suffix.lastIndexOf('/') + 1)) ?? [])
+  .filter((p) => p === suffix || p.endsWith(`/${suffix}`));
+
 function cImports(path, src, { fileSet, byName }) {
   const targets = [];
   if (!src.includes('include')) return targets;
@@ -275,12 +326,174 @@ function cImports(path, src, { fileSet, byName }) {
         continue;
       }
     } else if (!angled.includes('/')) continue; // <stdio.h> names a system header.
-    const matches = (byName.get(spec.slice(spec.lastIndexOf('/') + 1)) ?? [])
-      .filter((p) => p === spec || p.endsWith(`/${spec}`));
+    const matches = pathsEnding(byName, spec);
     if (matches.length === 1) targets.push(matches[0]);
   }
   return targets;
 }
+
+function jvmImports(path, src, { byName, head }) {
+  const targets = [];
+  for (const [, spec, wildcard, declaration] of src.matchAll(RE_JVM_HEADER)) {
+    if (declaration) break;
+    if (!spec || wildcard) continue;
+    const parts = spec.split('.');
+    let hits;
+    do {
+      hits = ['java', 'kt'].flatMap((ext) => pathsEnding(byName, `${parts.join('/')}.${ext}`));
+      parts.pop();
+      // A static member or nested type has no file of its own: try the type that holds it.
+    } while (!hits.length && /^[A-Z]/.test(parts.at(-1) ?? ''));
+    if (hits.length > 1) hits = hits.filter((p) => RE_PACKAGE.exec(head(p))?.[1] === parts.join('.'));
+    if (hits.length === 1) targets.push(hits[0]);
+  }
+  return targets;
+}
+
+// `{a::{b, c}, d}` lists one path per leaf.
+function rustUsePaths(tree) {
+  const paths = [];
+  const prefix = [];
+  let leaf = '';
+  for (const token of tree.match(/[{},]|[^{},]+/g) ?? []) {
+    if (token === '{') prefix.push(leaf);
+    else if (token !== ',' && token !== '}') {
+      leaf = token.replace(/\sas\s+\w+|\s/g, '');
+      continue;
+    } else if (leaf) paths.push(prefix.join('') + leaf);
+    if (token === '}') prefix.pop();
+    leaf = '';
+  }
+  if (leaf) paths.push(leaf);
+  return paths;
+}
+
+// The longest run of segments that names a module file; what follows are items inside it.
+// With none, the items are in the file of `base` itself.
+function rustModuleFile(base, segs, fileSet) {
+  for (let n = Math.min(segs.length, 8); n > 0; n--) {
+    const stem = joinPath(base, segs.slice(0, n).join('/'));
+    const file = [`${stem}.rs`, `${stem}/mod.rs`].find((f) => fileSet.has(f));
+    if (file) return file;
+  }
+  return [`${base}.rs`, ...['mod.rs', 'lib.rs', 'main.rs'].map((f) => joinPath(base, f))].find((f) => fileSet.has(f));
+}
+
+function rustImports(path, src, { fileSet, crates, head }) {
+  const targets = [];
+  const code = src.replace(RE_RS_NOT_CODE, ' ');
+  const statements = [...code.matchAll(RE_RS_STATEMENT)];
+  const children = new Set(statements.map((m) => m[2]).filter(Boolean));
+  const own = crates.find((c) => path.startsWith(`${c.src}/`) && !path.startsWith(`${c.src}/bin/`));
+  const here = /(?:^|\/)(?:lib|main|mod)\.rs$/.test(path) ? dirOf(path) : path.slice(0, -3);
+  let done = 0;
+  for (const { 0: found, 1: indent, 2: child, index } of statements) {
+    if (child || index < done) continue;
+    const end = code.indexOf(';', index);
+    if (end < 0) break;
+    done = end;
+    if (end - index > 4000) continue;
+    for (const use of rustUsePaths(code.slice(index + found.length, end))) {
+      const segs = use.split('::').filter(Boolean);
+      // Indented `self` and `super` belong to an inline module, often the tests.
+      const local = !indent && (segs[0] === 'self' || segs[0] === 'super' || children.has(segs[0]));
+      let base = local ? here : segs[0] === 'crate' ? own?.src : crates.find((c) => c.name === segs[0])?.src;
+      if (base === undefined) continue;
+      if (!local || segs[0] === 'self') segs.shift();
+      for (; local && segs[0] === 'super'; segs.shift()) base = dirOf(base);
+      const target = rustModuleFile(base, segs, fileSet);
+      // `#[path]` can put a module elsewhere, so check that `super` really declares this file.
+      const above = local && base !== here && target && [`${base}.rs`, joinPath(base, 'mod.rs'), joinPath(base, 'lib.rs'), joinPath(base, 'main.rs')].includes(target);
+      const name = here.slice(here.lastIndexOf('/') + 1);
+      if (!above || Array.from(head(target).matchAll(/\bmod\s+(\w+)\s*;/g), (m) => m[1]).includes(name)) targets.push(target);
+    }
+  }
+  return targets;
+}
+
+function phpImports(path, src, { fileSet, byName, composers }) {
+  const targets = [];
+  const prefixes = composers.filter((c) => !c.dir || path.startsWith(`${c.dir}/`)).flatMap((c) => c.psr4);
+  const addClass = (name) => {
+    for (const [prefix, dirs] of prefixes) {
+      if (!name.startsWith(prefix)) continue;
+      const file = `${name.slice(prefix.length).replaceAll('\\', '/')}.php`;
+      const hits = dirs.map((dir) => joinPath(dir, file)).filter((f) => fileSet.has(f));
+      if (hits.length) return hits.length === 1 && targets.push(hits[0]);
+    }
+    const hits = name.includes('\\') ? pathsEnding(byName, `${name.replaceAll('\\', '/')}.php`) : [];
+    return hits.length === 1 && targets.push(hits[0]);
+  };
+  for (const [, , name, group, fromDir, single, double] of src.matchAll(RE_PHP_IMPORT)) {
+    const file = single ?? double;
+    if (file !== undefined && (fromDir || !file.startsWith('/'))) targets.push(joinPath(dirOf(path), file));
+    if (name === undefined) continue;
+    const items = group === undefined ? [''] : group.split(',').map((s) => s.trim().replace(/^(?:function|const)\s+|\s+as\s[\s\S]*$/g, ''));
+    for (const item of items) if (group === undefined || item) addClass(`${name}${item}`.replace(/^\\/, ''));
+  }
+  return targets;
+}
+
+function luaImports(path, src, { byName }) {
+  const targets = [];
+  if (!src.includes('require')) return targets;
+  for (const [, , , , spec] of src.matchAll(RE_LUA_REQUIRE)) {
+    if (!spec || RE_LUA_BUILTIN.test(spec)) continue;
+    const module = spec.replaceAll('.', '/');
+    let hits = [...pathsEnding(byName, `${module}.lua`), ...pathsEnding(byName, `${module}/init.lua`)];
+    // `require "cjson"` is an installed library even when some directory holds a cjson.lua.
+    if (!module.includes('/')) hits = hits.filter((f) => /^(?:(?:lib|lua|src|script)\/)?[^/]+(?:\/init)?\.lua$/.test(f));
+    if (hits.length === 1) targets.push(hits[0]);
+  }
+  return targets;
+}
+
+function shellImports(path, src, { fileSet, byName }) {
+  const targets = [];
+  const code = src.replace(/(^|\s)#[^\n]*/g, '$1');
+  for (const [, double, single, bare] of code.matchAll(RE_SH_SOURCE)) {
+    const spec = double ?? single ?? bare;
+    const rest = spec.replace(RE_SH_VARIABLES, '');
+    if (/^[/~]|\$/.test(rest)) continue;
+    // What a variable holds is unknown, so only the rest of the path can name the file.
+    const hits = rest === spec
+      ? [...new Set([joinPath(dirOf(path), spec), joinPath('', spec)])].filter((f) => fileSet.has(f))
+      : pathsEnding(byName, rest.replace(/^(?:\.\.?\/)+/, ''));
+    if (hits.length === 1) targets.push(hits[0]);
+  }
+  return targets;
+}
+
+function powershellImports(path, src, { fileSet }) {
+  const targets = [];
+  for (const [, spec] of src.matchAll(RE_PS_IMPORT)) {
+    if (!spec) continue;
+    const target = joinPath(dirOf(path), spec.replaceAll('\\', '/').replace(/^\$PSScriptRoot/i, '.'));
+    const name = target.slice(target.lastIndexOf('/') + 1);
+    targets.push([target, `${target}.psm1`, `${target}.ps1`, `${target}/${name}.psm1`].find((f) => fileSet.has(f)));
+  }
+  return targets;
+}
+
+function scssImports(path, src, { fileSet }) {
+  const targets = [];
+  for (const [, list = ''] of src.matchAll(RE_SCSS_IMPORT)) {
+    for (const [, spec] of list.matchAll(/["']([^"'\n]*)["']/g)) {
+      if (/^(?:~|[a-z]+:|\/)|\.css$/.test(spec)) continue;
+      const target = joinPath(dirOf(path), spec.replace(/\.scss$/, ''));
+      const name = target.slice(target.lastIndexOf('/') + 1);
+      const hits = [`${target}.scss`, joinPath(dirOf(target), `_${name}.scss`), `${target}/_index.scss`, `${target}/index.scss`]
+        .filter((f) => fileSet.has(f));
+      if (hits.length === 1) targets.push(hits[0]);
+    }
+  }
+  return targets;
+}
+
+const IMPORTS_BY_EXT = {
+  java: jvmImports, kt: jvmImports, rs: rustImports, php: phpImports, lua: luaImports,
+  sh: shellImports, bash: shellImports, ps1: powershellImports, psm1: powershellImports, scss: scssImports,
+};
 
 function importsFor(path) {
   if (path.endsWith('.ex')) return elixirImports;
@@ -288,7 +501,7 @@ function importsFor(path) {
   if (path.endsWith('.go')) return goImports;
   if (/\.(?:c|h|cc|cpp|cxx|hpp|hh|hxx)$/i.test(path)) return cImports;
   if (/\.(?:mjs|js|cjs|mts|cts|ts|tsx|jsx)$/.test(path)) return jsImports;
-  return null;
+  return IMPORTS_BY_EXT[extname(path).slice(1).toLowerCase()] ?? null;
 }
 
 /** The local Go modules, longest name first so that a nested module wins. */
@@ -299,9 +512,38 @@ export function goModuleList(cwd, goMods) {
     .sort((a, b) => b.name.length - a.name.length);
 }
 
+/** The local Rust crates, deepest first so that a nested crate owns its files. */
+function crateList(cwd, manifests) {
+  return manifests.filter((p) => p.endsWith('Cargo.toml'))
+    .map((p) => {
+      const name = /^\[package\][\s\S]*?^name[^\S\n]*=[^\S\n]*"([^"\n]+)"/m.exec(readSource(join(cwd, p)) ?? '')?.[1];
+      return { name: name?.replaceAll('-', '_'), src: joinPath(dirOf(p), 'src') };
+    })
+    .sort((a, b) => b.src.length - a.src.length);
+}
+
+/** Each composer.json's PSR-4 prefixes, longest first; the deepest file comes first. */
+function composerList(cwd, manifests) {
+  return manifests.filter((p) => p.endsWith('composer.json'))
+    .map((p) => {
+      let json;
+      try {
+        json = JSON.parse(readSource(join(cwd, p)));
+      } catch {
+        // not JSON
+      }
+      const map = { ...json?.autoload?.['psr-4'], ...json?.['autoload-dev']?.['psr-4'] };
+      const psr4 = Object.entries(map)
+        .map(([prefix, dirs]) => [prefix, [dirs].flat().map((d) => joinPath(dirOf(p), String(d)))])
+        .sort((a, b) => b[0].length - a[0].length);
+      return { dir: dirOf(p), psr4 };
+    })
+    .sort((a, b) => b.dir.length - a.dir.length);
+}
+
 export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
   if (!cwd || maxBytes < 64) return '';
-  const { files, goMods, sampled } = collectWorkspaceFiles(cwd);
+  const { files, goMods, manifests, sampled } = collectWorkspaceFiles(cwd);
   if (files.size < 4) return '';
 
   const allPaths = [...files.keys()].sort();
@@ -339,6 +581,7 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
     goPackages.get(dir).push(p);
   }
   for (const dir of goPackages.keys()) inDegree.set(dir, 0);
+  const head = (p) => files.get(p) || readHead(join(cwd, p), 4096);
   const goModules = goModuleList(cwd, goMods);
 
   const byName = new Map();
@@ -348,7 +591,10 @@ export function buildHubTopologySummary(cwd, { maxBytes = 420 } = {}) {
     byName.get(name).push(p);
   }
 
-  const index = { fileSet, byName, elixirModules, goModules };
+  const index = {
+    fileSet, byName, elixirModules, goModules, head,
+    crates: crateList(cwd, manifests), composers: composerList(cwd, manifests),
+  };
   for (const p of allPaths) {
     const targets = importsFor(p)?.(p, files.get(p) ?? '', index);
     for (const target of new Set(targets)) {
