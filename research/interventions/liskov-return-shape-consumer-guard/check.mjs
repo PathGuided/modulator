@@ -132,5 +132,5 @@ if (existsSync(obsPath)) {
 }
 
 console.log(
-  `liskov-return-shape-consumer-guard check OK: ${TASKS.length} 13-file tasks verified, ${mutantsChecked} mutants rejected, 20/20 aliased barrel consumers detected with 0/20 false positives, planHash=${digest(plan)}`,
+  `liskov-return-shape-consumer-guard check OK: ${TASKS.length} 13-file tasks verified, ${mutantsChecked} mutants rejected, 20/20 aliased barrel consumers detected with no false positives on 10 safe callers and 10 unit files, planHash=${digest(plan)}`,
 );

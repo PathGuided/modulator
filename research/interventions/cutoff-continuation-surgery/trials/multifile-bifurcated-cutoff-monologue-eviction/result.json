@@ -318,5 +318,5 @@
     }
   },
   "finding": "Evaluated $0-LLM Bifurcated Aborted-Turn Eviction & MTU/Effort-Stepdown Surgery for continueCutOffReply in src/adapters/pi/pi-hooks.mjs against stock-keep-cutoff-reply and keep-cutoff-with-chunk-prose across 90 multi-turn cutoff-continuation episodes on 12-file ESM repositories (26/30 stock vs 25/30 prose vs 25/30 surgery; 1 HOLD, 2 RETIRE).",
-  "next": "Retain shipped append-only continueCutOffReply in src/adapters/pi/pi-hooks.mjs (lines 2104-2126): although evicting aborted replies cut cumulative continuation input tokens by 58.1% (403,126 -> 168,807), mutating prior history invalidates KV prompt-cache prefixes on pareto-inference/fp8 and discards useful partial patch derivations from truncated Mode-B buffers."
+  "next": "Retain shipped append-only continueCutOffReply in src/adapters/pi/pi-hooks.mjs (lines 2104-2126): stock recovered 26/30 builds and surgery recovered 25/30 despite using 58.1% fewer input tokens. Cache effects and reuse of partial edits remain unverified."
 }
