@@ -1,18 +1,18 @@
 // Research prototype for non-pretty tsc diagnostics from the fixture project.
 // The caller supplies the compiler working directory as rootDir.
 import { readFileSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, posix } from 'node:path';
 
 // Parse tsc error line: "src/file.ts(12,34): error TS18048: message"
 const RE_TSC_ERROR = /^(.+?)\((\d+),(\d+)\): error (TS\d+): (.+)$/;
 
 export function parseTscErrors(output) {
   const errors = [];
-  for (const line of output.split('\n')) {
+  for (const line of output.split(/\r?\n/)) {
     const match = line.match(RE_TSC_ERROR);
     if (match) {
       errors.push({
-        file: match[1],
+        file: posix.normalize(match[1].replaceAll('\\', '/')),
         line: parseInt(match[2], 10),
         col: parseInt(match[3], 10),
         code: match[4],
@@ -36,7 +36,8 @@ export function buildImportGraph(files, rootDir) {
     const importRe = /\b(?:from\s*|(?:import|require)\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
     for (const [, specifier] of content.matchAll(importRe)) {
       const source = specifier.endsWith('.ts') ? specifier : specifier + '.ts';
-      imports.add(join(dirname(file), source));
+      // Keep graph keys slash-separated even when the host uses Windows paths.
+      imports.add(posix.join(posix.dirname(file), source));
     }
     graph.set(file, imports);
   }

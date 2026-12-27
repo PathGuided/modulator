@@ -1138,6 +1138,16 @@ export function credentialsToHoldBack(env, model, passEnv = []) {
   }).sort();
 }
 
+const MODULATOR_ENV_PREFIXES = ['PI_MODULATOR_', 'MODULATOR_', 'DSH_MODULATOR_', 'OPENCODE_MODULATOR_'];
+
+/**
+ * Inherited Modulator settings that runPi removes, so that every arm starts with only the
+ * settings ab.mjs gives it.
+ */
+export function inheritedModulatorVariables(env) {
+  return Object.keys(env).filter(name => MODULATOR_ENV_PREFIXES.some(prefix => name.startsWith(prefix))).sort();
+}
+
 function runPi({
   pi,
   cwd,
@@ -1153,10 +1163,7 @@ function runPi({
   for (const name of heldBack) delete childEnv[name];
   for (const name of Object.keys(childEnv)) {
     if (
-      name.startsWith('PI_MODULATOR_') ||
-      name.startsWith('MODULATOR_') ||
-      name.startsWith('DSH_MODULATOR_') ||
-      name.startsWith('OPENCODE_MODULATOR_') ||
+      MODULATOR_ENV_PREFIXES.some(prefix => name.startsWith(prefix)) ||
       [
         'GH_TOKEN', 'GITHUB_TOKEN', 'OLDPWD',
         'AB_TASK_DIR', 'AB_RESULT_FILE', 'AB_CHECK_REPORT', 'AB_RUN_DIR',
@@ -3487,6 +3494,10 @@ async function runAb(values) {
     if (heldBack.length > 0) {
       process.stderr.write(`Not passed to Pi for ${model}, because they look like credentials for something else: ${heldBack.join(', ')}. If a run needs one, add --pass-env NAME.\n`);
     }
+  }
+  const droppedSettings = inheritedModulatorVariables(process.env);
+  if (droppedSettings.length > 0) {
+    process.stderr.write(`Not passed to Pi: ${droppedSettings.join(', ')}. ab.mjs removes inherited Modulator settings so that every arm starts with the same ones.\n`);
   }
 
   if (opts.sandboxDenyRead.length > 0) {

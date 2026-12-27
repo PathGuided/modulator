@@ -1,0 +1,88 @@
+{
+  "planHash": "ec611cdc448cd714afbe148863c0d8034f653b6a97155e1f94aa7055bf6a7c22",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static-floor-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.003352,
+      "elapsedMs": 162111
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "static-elevated-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.006437,
+      "elapsedMs": 227455
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "schmitt-phase-adaptive-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.006167,
+      "elapsedMs": 201332
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "static-floor-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.006291,
+      "elapsedMs": 95281
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "static-elevated-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.009762,
+      "elapsedMs": 165112
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "schmitt-phase-adaptive-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.010114,
+      "elapsedMs": 131251
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static-floor-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.007413,
+      "elapsedMs": 92295
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "static-elevated-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.007144,
+      "elapsedMs": 97678
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "schmitt-phase-adaptive-effort",
+      "marks": "PPPPPPPP",
+      "usd": 0.006478,
+      "elapsedMs": 91674
+    }
+  ],
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "hold",
+      "finding": "static-floor=8/8 ($0.00042/pass, 0 CoT tok), static-elevated=8/8 ($0.00080/pass, 2419 CoT tok), schmitt-adaptive=8/8 (+0/-0 vs floor, $0.00077/pass, 1856 CoT tok [-23.3% vs static-elevated], 4.9/8.0 elevated turns).",
+      "next": "Retain static family-policy build effort or validate on larger >15-turn holdout builds before enabling dynamic phase switching."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "hold",
+      "finding": "static-floor=8/8 ($0.00079/pass, 0 CoT tok), static-elevated=8/8 ($0.00122/pass, 1453 CoT tok), schmitt-adaptive=8/8 (+0/-0 vs floor, $0.00126/pass, 1090 CoT tok [-25.0% vs static-elevated], 4.1/8.0 elevated turns).",
+      "next": "Retain static family-policy build effort or validate on larger >15-turn holdout builds before enabling dynamic phase switching."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "hold",
+      "finding": "static-floor=8/8 ($0.00093/pass, 1772 CoT tok), static-elevated=8/8 ($0.00089/pass, 1842 CoT tok), schmitt-adaptive=8/8 (+0/-0 vs floor, $0.00081/pass, 1329 CoT tok [-27.8% vs static-elevated], 2.5/7.1 elevated turns).",
+      "next": "Retain static family-policy build effort or validate on larger >15-turn holdout builds before enabling dynamic phase switching."
+    }
+  },
+  "finding": "Across 24 paired multi-file multi-turn sessions per arm (72 total, $0.06316 total spend), static-floor-effort scored 24/24 (100.0%), static-elevated-effort scored 24/24 (100.0%), and $0-LLM schmitt-phase-adaptive-effort scored 24/24 (100.0%).",
+  "next": "Integrate Schmitt-trigger phase-adaptive effort gating into src/harness/session.mjs and src/config/family-policy.mjs for routes that advance or save discovery-turn reasoning tokens without accuracy loss."
+}

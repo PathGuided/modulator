@@ -1,0 +1,48 @@
+{
+  "id": "post-compaction-multifile-continuity-surgery",
+  "design": "prospective",
+  "stage": "build",
+  "field": "Metaheuristic Memory & Incremental Program Slicing (Fred Glover 1989 Tabu Search State Memory; Mark Weiser 1981 Program Slicing)",
+  "source": "Fred Glover (1989), 'Tabu Search - Part I', ORSA Journal on Computing 1(3):190-206; Mark Weiser (1981), 'Program Slicing', IEEE TSE SE-10(4):352-357; PathGuided Modulator src/harness/compaction.mjs & src/harness/session.mjs",
+  "mechanism": "Before compact() in src/harness/compaction.mjs replaces >500-char read and test outputs with 'ok (N characters removed)' and strips edit payloads, a $0-LLM deterministic host extractor (extractSymbolTabuLedger) injects four compact, repo-agnostic blocks into the compaction record: (1) comment-stripped symbolic + guard/return slices (<=8 lines/file) of evicted >500-char read_file results, (2) unread workspace src/ & test/ file inventory, (3) live uncommitted working-tree unified diff hunks, and (4) a Glover Tabu Ledger pairing prior edit attempts with their failing assertion lines.",
+  "hypothesis": "When a multi-file build compacts mid-repair with dirty uncommitted working-tree edits and unread modules, stock describeResult truncation forces blind file re-reading and repeat failed edits, while billed noteRequest('build') burns an extra full-context LLM turn (and cannot run at all on 413 overflow). A $0-LLM deterministic symbol + live-diff + Tabu ledger improves post-compaction multi-file completion over stock compaction while eliminating the billed note turn.",
+  "trigger": "Context compaction boundary inside src/harness/compaction.mjs compact() (both proactive estimateTokens >= compactAt threshold compactions and reactive isTooLong overflow compactions in src/harness/session.mjs shorten()).",
+  "tasks": [
+    "b2b-edi-invoice-three-way-matcher",
+    "airline-crew-fdp-rest-legality",
+    "cloud-egress-tiered-commitment-biller",
+    "clinical-lab-critical-panic-escalator",
+    "container-registry-gc-mark-sweep",
+    "derivatives-margin-haircut-netting",
+    "feature-store-point-in-time-joiner",
+    "smart-grid-demand-response-curtailment"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "repeats": 1,
+  "seed": 202612272,
+  "budgetUsd": 0.3,
+  "settings": "Pinned OpenRouter routes with allow_fallbacks: false and strict response.provider attribution (tencent/hy4.1-flash -> tencent/fp8 'Tencent' effort='none'; deepseek/deepseek-v4.1-flash-1214 -> pareto-inference/fp8 'Pareto Inference' effort='none'; mistralai/mistral-5-nano -> mistral/contributor 'Mistral' effort='minimal'). Fixed reasoning effort across all 3 arms; each cell resumes from an identical 12-step pre-compaction history compacted via real src/harness/compaction.mjs (window=3000) and runs up to 5 post-compaction tool turns (temperature=0.2, maxTokens=16384; billed-prose-note-compaction also pays for its live noteRequest('build') API call).",
+  "arms": {
+    "stock-steps-compaction": "Production baseline: real src/harness/compaction.mjs compact(preMessages, { window: 3000, role: 'build', note: '', changed }) with >500-char read and test outputs stripped and zero extra note.",
+    "billed-prose-note-compaction": "Production active control: issues a live OpenRouter API call with src/harness/compaction.mjs noteRequest('build') before compaction (charging full note tokens, latency, and USD to the cell) and passes the self-authored note into compact().",
+    "zero-llm-symbol-tabu-compaction": "$0-LLM deterministic host compaction ledger (0 extra API calls): augments compact() with comment-stripped symbolic/guard slices of evicted >500-char reads, unread src/ & test/ file inventory, live uncommitted unified diff hunks, and a Glover Tabu Ledger of falsified edit -> FAIL assertion pairs."
+  },
+  "primary": [
+    "stock-steps-compaction",
+    "zero-llm-symbol-tabu-compaction"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 60000
+  },
+  "outcome": "Binary post-compaction multi-file repository pass mark P/F/I/C graded inside a single-realm IIFE-isolated node:vm harness (timeout=1500ms) against immutable public test/*.test.js and hidden cross-module audit suites (audited against 24/24 failing multi-file mutant patches), plus total USD spend (including billed note turn), evicted-file re-reads, and wall-clock latency.",
+  "decision": "Per-model advance requires meeting plan.criteria against stock-steps-compaction (>=2 net valid gains across >=2 tasks, <=1 loss, <=$0.008 extra USD/attempt, <=60s extra mean time) AND non-inferior pass count against billed-prose-note-compaction; hold when neutral, tied with lower cost than billed note, or below +2 net gains; retire on net regression.",
+  "limits": "Evaluates 10-file CommonJS service workspaces resuming after 1 compaction cycle with a 5-turn post-compaction budget; non-JS/TS languages with indentation-only or macro declaration forms require language-neutral header heuristics or tree-sitter tags."
+}

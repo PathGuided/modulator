@@ -1,0 +1,50 @@
+{
+  "id": "implication-scc-and-atmostone-configuration",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Boolean satisfiability and linear-time graph condensation (Bengt Aspvall, Michael F. Plass, & Robert Endre Tarjan, Information Processing Letters 1979: A linear-time algorithm for testing the truth of certain quantified boolean formulas; Carsten Sinz, CP 2005: Towards an Optimal CNF Encoding of Boolean Cardinality Constraints [O(k) sequential-counter atMostOne prefix chains])",
+  "mechanism": "Prescribe a concise, schema-neutral Aspvall-Plass-Tarjan 2-SAT + Sinz O(k) representation before synthesis: (1) encode boolean literals `pos(i) = 2 * i`, `neg(i) = 2 * i + 1`, `flip(lit) = lit ^ 1` and translate every 2-clause `(a OR b)` into dual contrapositive edges `flip(a) -> b` and `flip(b) -> a`, (2) encode k-element `atMostOne` groups (`k > 2`) via `k - 1` Sinz prefix auxiliaries in `3k - 5` clauses instead of quadratic `O(k^2)` pairwise exclusions, and (3) run stack-safe iterative Tarjan SCC over flat `Int32Array` CSR lists (`V = 2 * totalVars`) extracting valid assignments via sink-first reverse-topological polarity `val[i] = comp[2 * i] < comp[2 * i + 1]`.",
+  "hypothesis": "Across 10 coupled binary configuration, dual-slot scheduling, RBAC SoD, via-free 2-layer PCB routing, bottleneck min-max threshold, corridor/mirror orientation, dependency resolution, and enable-gated crossbar tasks (`N <= 6,500`, `k <= 5,000`), explicit iterative 2-SAT SCC + Sinz O(k) prefix guidance improves pass rates by >=2 net gains over direct generation within bounded extra cost/latency while matching or exceeding a matched prose 2-SAT SCC reminder.",
+  "trigger": "An agent implements a feasibility solver, configuration synthesizer, two-choice placer, or binary-search bottleneck optimizer over pairwise boolean implications/disjunctions/parities and k-way `atMostOne` mutual-exclusion groups (`N <= 6,500`, `k <= 5,000`).",
+  "arms": {
+    "direct": "Exact domain specification and exported JavaScript API without 2-SAT contrapositive, Sinz O(k) prefix, or iterative SCC polarity guidance.",
+    "boolean-constraint-propagation-advice": "Matched-attention active control reminding the model to encode pairwise boolean choices and mutual-exclusion constraints as a 2-SAT implication graph and use linear-time strongly connected components to test satisfiability and extract a valid truth assignment without exponential backtracking.",
+    "apt-iterative-implication-scc": "Concise Aspvall-Plass-Tarjan contrapositive literal encoding (`2*i` / `2*i+1`, `lit ^ 1`), Sinz O(k) sequential-counter prefix-chain `atMostOne` encoding (`3k - 5` clauses), and stack-safe iterative Tarjan SCC over flat `Int32Array` adjacency lists with exact sink-first polarity `comp[2*i] < comp[2*i + 1]`."
+  },
+  "primary": [
+    "direct",
+    "apt-iterative-implication-scc"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.004,
+    "maxExtraMeanMs": 25000
+  },
+  "tasks": [
+    "feature-flag-rollout-mutex-resolver",
+    "two-candidate-interval-slot-scheduler",
+    "rbac-toxic-permission-combination-auditor",
+    "pcb-two-layer-via-free-trace-router",
+    "datacenter-rack-anti-affinity-min-latency",
+    "street-one-way-orientation-reachability-lock",
+    "grid-laser-mirror-diagonal-orienter",
+    "package-dual-major-version-resolver",
+    "tournament-home-away-break-minimizer",
+    "exact-one-and-at-most-one-mux-synthesizer"
+  ],
+  "models": [
+    "tencent/hy4.1-flash",
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano"
+  ],
+  "seed": 417101,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to tencent/fp8, pareto-inference/fp8, and mistral/contributor across the three lower-cost pinned endpoints. Reasoning effort: none (off, max_tokens 16384) for Tencent HY4.1 Flash and DeepSeek V4.1 Flash, and minimal (mandatory lowest, max_tokens 32768) for Mistral 5 Nano. Single-turn calls at temperature 0.2, fenced ```js``` output, bounded concurrency 2.",
+  "budgetUsd": 0.18,
+  "source": "Ten prospective coupled 2-SAT + large-group atMostOne JavaScript tasks (SaaS feature-flag UI cohorts, dual-slot cell scheduling, RBAC SoD role synthesis, 2-layer PCB routing, datacenter dual-rack bottleneck latency minimization, urban 1-way street orientation, optical grid mirror alignment, dual-major package resolution, sports home/away fatigue minimization, and enable-gated crossbar mux routing), strictly disjoint from reserved calibration tasks (cryogenic qubit couplers and maritime vessel berth scheduling).",
+  "outcome": "A pass (P) requires valid standalone-script fenced JS passing a single-realm IIFE-isolated node:vm verifier (timeout 1500ms) verifying exact satisfiability/bottleneck-optimality verdicts and 100% original-constraint satisfaction across asymmetric contrapositive polarity witnesses, 12,998-literal implication chains, and 4,000-5,200-element atMostOne groups. Report P/F/I/C marks, failure taxonomy (`call_stack_overflow_on_implication_chain`, `quadratic_mutex_or_backtrack_timeout`, `false_satisfiability_or_optimum_verdict`, `scc_polarity_or_constraint_violation`, `runtime_or_api_error`), token usage, latency, and USD cost per pass.",
+  "decision": "Evaluate apt-iterative-implication-scc against direct using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.004, maxExtraMeanMs: 25000) and require non-inferiority against boolean-constraint-propagation-advice (passes >= advice.passes) to advance. Retire if lossesVsDirect > maxLosses or lossesVsDirect > validGainsVsDirect; otherwise hold.",
+  "limits": "Single-file JavaScript modules (10 tasks, repeats: 1, 90 calls across 3 low-cost workhorse endpoints). Applies strictly to 2-CNF + `atMostOne` systems; positive disjunctions of width >= 3 (`(a OR b OR c)`, `atLeastOne` of size >= 3, `atMostK` with `K >= 2` coupled with general 3-clauses, or 3-coloring) cross the P vs NP boundary into 3-SAT and require CDCL SAT or CP-SAT solvers."
+}

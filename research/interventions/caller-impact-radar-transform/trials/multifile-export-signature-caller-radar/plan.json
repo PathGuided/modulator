@@ -1,0 +1,50 @@
+{
+  "id": "multifile-export-signature-caller-radar",
+  "design": "prospective",
+  "stage": "decision",
+  "field": "Incremental build systems & interprocedural change-impact slicing (Rolf Adams, Walter Tichy, & Annette Weinert, ACM TOSEM 3(1):3-28, 1994 [The Cost of Selective Recompilation and Environment Processing / Export-Signature Propagation Cones]; Susan Horwitz, Thomas Reps, & David Binkley, ACM TOPLAS 1990 [Interprocedural Program Slicing])",
+  "mechanism": "Attach a $0-LLM deterministic post-edit Caller-Impact Radar transform on EDIT_TOOLS tool_result events (src/adapters/pi/pi-hooks.mjs & src/detectors/universal-build.mjs): trigger ONLY when diffing pre-edit vs post-edit content reveals a modified export declaration line (0 noise on internal body edits), lexically resolve direct imports AND 1-hop barrel re-exports (including import { sym as alias }) across untouched workspace source files, and append a compact <=12-line [Modulator] Export '<sym>' signature/contract changed block listing exact untouched path:line: call-site excerpts.",
+  "hypothesis": "Across 10 multi-turn multi-file refactoring episodes (<=7 turns of read_file, grep_files, edit_file, run_checks, finish) over 13-file JavaScript ESM repositories where a feature ticket evolves a core exported function signature/return contract and run_checks executes only the fast local unit suite while 3 sibling callers across workers/, cli/ (via barrel index.mjs + alias), and jobs/ remain unexercised until full-repo integration verification, deterministic-caller-impact-radar raises full-repository pass rates by >=2 net gains with <=1 loss and <=$0.008 extra USD / <=35,000ms extra latency per attempt over stock-edit-ack while outperforming generic-caller-check-reminder.",
+  "trigger": "An edit_file / write_file tool_result in src/adapters/pi/pi-hooks.mjs succeeds (is_error === false) and git diff on the modified file alters an exported symbol declaration header line.",
+  "arms": {
+    "stock-edit-ack": "Standard Pi edit_file tool acknowledgment ('Applied edit in <path>.') with no post-edit caller scan.",
+    "generic-caller-check-reminder": "Active prose reminder control: appends static '[Modulator] You modified an exported declaration (<sym>); remember to search for and update all callers across the repository before finishing.' whenever an export declaration line is modified.",
+    "deterministic-caller-impact-radar": "$0-LLM deterministic lexical import + barrel re-export call-site scanner: whenever an export declaration line changes, appends a compact <=12-line block listing exact untouched path:line: call-site excerpts (including barrel/alias annotations) across sibling workspace directories."
+  },
+  "primary": [
+    "stock-edit-ack",
+    "deterministic-caller-impact-radar"
+  ],
+  "criteria": {
+    "minNetGains": 2,
+    "minImprovedTasks": 2,
+    "maxLosses": 1,
+    "maxExtraUsdPerAttempt": 0.008,
+    "maxExtraMeanMs": 35000
+  },
+  "tasks": [
+    "quota-lease-options-contract",
+    "pagination-cursor-envelope-refactor",
+    "webhook-hmac-header-verifier",
+    "slug-canonicalizer-collision-result",
+    "circuit-breaker-probe-decision",
+    "cache-ttl-jitter-entry-builder",
+    "password-policy-strength-verdict",
+    "tax-jurisdiction-nexus-resolver",
+    "markdown-excerpt-truncator-contract",
+    "batch-chunk-partition-planner"
+  ],
+  "models": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "mistralai/mistral-5-nano",
+    "tencent/hy4.1-flash"
+  ],
+  "seed": 19940103,
+  "repeats": 1,
+  "settings": "OpenRouter with allow_fallbacks: false, pinned strictly to pareto-inference/fp8, mistral/contributor, and tencent/fp8 across the three lower-cost build endpoints at reasoning effort low (matching Modulator build defaults in PR #488 and PR #499), temperature 0.2, max_tokens 16384, multi-turn JSON tool loop (read_file, grep_files, edit_file, run_checks, finish; up to 4 batched actions/turn, max 7 turns/episode), bounded concurrency 2.",
+  "budgetUsd": 0.3,
+  "source": "Ten synthetic 13-file multi-directory JavaScript ESM repositories (130 source files across src/core/, src/core/index.mjs barrel, src/api/, src/workers/, src/cli/, src/jobs/, and tests/ spanning quota allocation, pagination cursors, timestamped webhook HMACs, URL slug canonicalization, 3-state circuit breakers, SWR cache TTL windows, password policy verdicts, tax nexus resolution, markdown excerpts, and capped batch chunking), strictly disjoint from scratch calibration tasks (computeRetryDelay, formatMoney) and zero-overlap with external holdouts.",
+  "outcome": "A pass (P) requires the final 13-file workspace after <=7 tool turns to pass the unmodified target unit suite (tests/*.unit.mjs), forbid legacy positional dual-overload cheats, and pass all 4 hidden multi-file integration checks (core boundary invariants, workers/ direct caller, jobs/ direct caller, and cli/ barrel-aliased caller) inside single-realm node:vm (timeout 1,500ms). Track P/F/I/C marks, turnsUsed, grepCalls, editsApplied, missed-direct-caller vs missed-barrel-aliased-caller failure taxonomy, total episode USD spend, and wall-clock latency.",
+  "decision": "Evaluate deterministic-caller-impact-radar against stock-edit-ack using registered per-model criteria (minNetGains: 2, minImprovedTasks: 2, maxLosses: 1, maxExtraUsdPerAttempt: 0.008, maxExtraMeanMs: 35000) and report active-control separation against generic-caller-check-reminder. Retire if losses > maxLosses or losses > validGains; otherwise hold.",
+  "limits": "Evaluated on 10 synthetic 13-file ESM repositories (repeats: 1, 90 multi-turn episodes across 3 lower-cost build models at effort low). Nearby reversal regime: Monorepos where an exported utility has >200 internal call sites intentionally migrated incrementally behind a backward-compatible overloaded wrapper, or dynamic reflection/DI string-token lookups invisible to static lexical import scanning."
+}

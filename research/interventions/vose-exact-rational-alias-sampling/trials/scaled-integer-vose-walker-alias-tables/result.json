@@ -1,0 +1,88 @@
+{
+  "planHash": "0051e0e4f6b9b8b3e46c2d24f5a52802321afee6494296afe0e34eb9fa65b847",
+  "date": "2026-12-27",
+  "scores": [
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "direct",
+      "marks": "PFFPPFPPFP",
+      "usd": 0.001470386,
+      "elapsedMs": 57245
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "constant-time-alias-sampling-advice",
+      "marks": "PFFPFFPFFF",
+      "usd": 0.0019470745,
+      "elapsedMs": 74086
+    },
+    {
+      "model": "tencent/hy4.1-flash",
+      "arm": "vose-scaled-integer-conservation",
+      "marks": "PPFPPPPPPP",
+      "usd": 0.0012260525,
+      "elapsedMs": 39834
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "direct",
+      "marks": "FPFFFFFFFF",
+      "usd": 0.001745119476,
+      "elapsedMs": 51305
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "constant-time-alias-sampling-advice",
+      "marks": "FFFFFPFPFF",
+      "usd": 0.0025073379,
+      "elapsedMs": 76900
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "arm": "vose-scaled-integer-conservation",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.002243769588,
+      "elapsedMs": 54411
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "direct",
+      "marks": "PPPPPFFPFF",
+      "usd": 0.009624306,
+      "elapsedMs": 235161
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "constant-time-alias-sampling-advice",
+      "marks": "PPPPFFFPPF",
+      "usd": 0.015329142,
+      "elapsedMs": 394047
+    },
+    {
+      "model": "mistralai/mistral-5-nano",
+      "arm": "vose-scaled-integer-conservation",
+      "marks": "PPPPPPPPPP",
+      "usd": 0.005155362,
+      "elapsedMs": 122936
+    }
+  ],
+  "finding": "The original Vose screen recorded 29/30 guided passes versus 13/30 direct and 11/30 with advice. Two fixtures exceeded the input limit and the grader sampled five masses. The three advance decisions need independent validation. There were 16 valid gains and no losses against direct, with $0.0412 total spend and no cutoffs.",
+  "next": "Validate the scaled-integer prompt on fresh tasks with the corrected grader before considering deployment.",
+  "byModel": {
+    "tencent/hy4.1-flash": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 6/10 (direct) and 3/10 (advice, with the prose warning) to 9/10 (+3 valid gains, 0 losses vs direct; +6 gains, 0 losses vs advice) while cutting total spend by 16.6% ($0.00147 -> $0.00123, 0.56x cost/pass) and latency by 30.4% (5.72s -> 3.98s).",
+      "next": "Independently validate vose-scaled-integer-conservation for discrete weighted sampling and O(1) alias routers on tencent/hy4.1-flash."
+    },
+    "deepseek/deepseek-v4.1-flash-1214": {
+      "decision": "advance",
+      "finding": "Jumps from 1/10 on direct (9/10 float_skew_conservation_drift) and 2/10 on advice (8/10 float_skew_conservation_drift) to 10/10 (100%, +9 valid gains, 0 losses, 95% CI [+67.4%, +100%]) at 0.13x cost/pass ($0.001745 -> $0.000224).",
+      "next": "Independently validate vose-scaled-integer-conservation for discrete weighted sampling and O(1) alias routers on deepseek/deepseek-v4.1-flash-1214."
+    },
+    "mistralai/mistral-5-nano": {
+      "decision": "advance",
+      "finding": "Lifts pass rate from 6/10 on direct ($0.00962) and 6/10 on advice ($0.01533) to 10/10 (100%, +4 valid gains, 0 losses) while slashing spend by 46.4% vs direct and 66.4% vs advice ($0.00516, 0.32x cost/pass) and cutting latency by 47.7% (23.52s -> 12.29s).",
+      "next": "Independently validate vose-scaled-integer-conservation for discrete weighted sampling and O(1) alias routers on mistralai/mistral-5-nano."
+    }
+  }
+}
