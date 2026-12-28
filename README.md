@@ -64,6 +64,10 @@ Start `pi` in your project. Write a spec, read and correct it, then build it. Th
 /skill:modulator-build .modulator/specs/add-rate-limit-headers/spec.md
 ```
 
+![A build in Pi: Modulator holds the finish until the typecheck passes, the agent corrects a type error, and the build is accepted](https://github.com/PathGuided/modulator/releases/download/docs-media/pi-build.gif)
+
+*A build of [the example spec](docs/spec-workflow.md) in Pi, with a scripted model.*
+
 One dim line in the chat says each time what Modulator did, such as `Modulator · finish held: typecheck has not passed since the last edit`. The model does not see these lines. `/modulator summary` shows what it did in the whole session.
 
 A build with changes can start up to two billed self-reviews per session on a workhorse model. Use `/modulator review-off` to skip both. **[Modulator for Pi](docs/adapters/pi-adapter.md)** describes the whole workflow, the commands and the cost. For work without a spec, `/modulator build` or `pi --modulator-role build` turns the same checks on.
