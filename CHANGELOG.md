@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pi now uses the reserved third review when a repair restores code that the first review rejected.
 - Pi no longer warns that fixes went unreviewed when they passed review and the build finished unchanged after a second look.
 - Pi now asks isolated reviewers who reply in JSON to reassess large sets of blocking findings before sending them to the builder.
+- When a blocking finding has no description, Pi asks the isolated reviewer once to explain what needs fixing before handing the verdict to the builder.
 - Pi can certify newly passed checks after a long session. It keeps the 200 most recent distinct successful commands and refreshes a check when it passes again.
 - Pi now counts reminder bytes only when Modulator sends the steer at turn end. Switching to silent mode or cancelling before then records a failed delivery with zero bytes.
 - A blocked tool call no longer uses up the reminder to batch independent calls or starts its cooldown.

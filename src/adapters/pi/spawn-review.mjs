@@ -72,9 +72,9 @@ function mapReviewFindingSeverity(finding) {
 export function mapCompletionFindingsToV2(findings) {
   return (Array.isArray(findings) ? findings : []).map((f, idx) => {
     const path = f?.file ?? f?.path;
-    const summary = clipFindingText(String(
-      f?.summary ?? f?.title ?? f?.detail ?? f?.description ?? `Finding ${idx + 1}`,
-    )) || `Finding ${idx + 1}`;
+    const description = [f?.summary, f?.title, f?.detail, f?.description]
+      .find(value => typeof value === 'string' && value.trim());
+    const summary = description ? clipFindingText(description) : `Finding ${idx + 1}`;
     return {
       ...(typeof f?.id === 'string' && f.id.trim() ? { id: f.id.trim().slice(0, 128) } : {}),
       severity: mapReviewFindingSeverity(f),
