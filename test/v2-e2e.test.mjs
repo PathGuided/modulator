@@ -5,7 +5,6 @@
 // Zero stub engine, zero stub detectors.
 
 import './clear-settings.mjs';
-import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs, {
@@ -591,7 +590,7 @@ test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-outp
   const wsOff = makeTempGitRepo();
 
   const largeOutputCmd =
-    'node -e "for (let i = 1; i <= 340; i++) console.log(\'line \' + i + \' \' + \'x\'.repeat(60)); console.error(\'FATAL_BOOM_MARKER\'); process.exit(2)"';
+    'node -e "for (let i = 1; i <= 340; i++) console.log(\'line \' + i + \' \' + \'x\'.repeat(60)); console.error(\'FATAL_BOOM_MARKER\'); process.exitCode = 2"';
 
   const makeSteps = (includeSecondComplete = true) => [
     // 1. Failing edit -> triggers `edit-mismatch`

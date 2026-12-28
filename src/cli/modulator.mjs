@@ -42,7 +42,7 @@ import { CURSOR_BUILT_IN_RULES, buildCursorAdapterCapabilities } from '../adapte
 import { OMP_BUILT_IN_RULES, buildOmpAdapterCapabilities } from '../adapters/omp/index.mjs';
 import { DSH_BUILT_IN_RULES, buildDshAdapterCapabilities, checkoutRoot } from '../adapters/dsh/index.mjs';
 import {
-  OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities,
+  OPENCODE_2_BUILT_IN_RULES, OPENCODE_BUILT_IN_RULES, buildOpenCode2AdapterCapabilities, buildOpenCodeAdapterCapabilities, optionalShippedStacks,
 } from '../adapters/opencode/index.mjs';
 import { KILO_BUILT_IN_RULES, buildKiloAdapterCapabilities } from '../adapters/kilo/index.mjs';
 import {
@@ -416,7 +416,7 @@ function resolveAdapterCapabilities(adapterName = 'pi', repoPath, discovered, se
     const prepared = prepareClaudeReviews(cfg, process.env, root, settings, discovered?.packs, host);
     if (discovered) {
       discovered.packs = prepared.packs;
-      const checksEnabled = settings.mode === 'active' && (cfg.role === 'build' || cfg.autoBuild);
+      const checksEnabled = settings.mode === 'active' && cfg.role === 'build';
       for (const check of ['review', 'secondLook']) {
         if (checksEnabled && cfg[check]) continue;
         settings.models[check] = null;
@@ -631,7 +631,8 @@ function cmdExplain(flags, io) {
 
   const adapter = resolveAdapterCapabilities(adapterId, repoPath, discovered, settings);
   const { capabilities, adapterRules } = adapter;
-  const resolution = resolvePacks(discovered.packs, {
+  const packs = ['opencode', 'opencode2', 'kilo'].includes(adapter.id) ? optionalShippedStacks(discovered.packs, packsDir) : discovered.packs;
+  const resolution = resolvePacks(packs, {
     registry,
     capabilities,
     trustStore,

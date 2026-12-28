@@ -89,7 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Modulator needs no environment variable: settings come from command line and plugin options, your config (`modulator config set`) and `.modulator/config.json`. `MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR` and `MODULATOR_USER_CONFIG` are optional, for one session or a sandbox.
+- Modulator needs no environment variable: settings come from command line and plugin options, your config (`modulator config set`) and `.modulator/config.json`. `MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STATE_DIR` and `MODULATOR_USER_CONFIG` are optional, for one session or a sandbox. `modulator init` prints `modulator config set` commands for the models.
+- A Strix scan uses the build rules. The launcher option `--modulator-role chat` turns them off.
+- OpenCode and Kilo Code start when a project names a shipped stack with a check that they cannot run. They leave that check out and name it. A team rule that they cannot run still stops the start.
 - Modulator needs Pi 1.12 or later. An older Pi says so when it starts, with the command to update it.
 - The witness check and `modulator check-spec` use Pi's library instead of starting a `pi` program, so they need Pi installed but no longer `pi` on `PATH`. The shell commands of a witness model no longer get the credential of its provider. Claude Code and `dsh` still start `pi` for the witness check. `modulator-harness` now also uses the proxy that Pi would use.
 - `modulator init` prints the install commands of each coding agent, such as `claude plugin install`, and the commands for the spec workflow. Its commands no longer write hook files, except for the Cursor CLI. Files from earlier versions keep working. Remove them before you install the plugin, or both run. The guide of each agent now starts with the workflow.

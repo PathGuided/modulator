@@ -176,6 +176,9 @@ test('the OpenCode and Kilo Code commands from init start with the stacks that i
     assert.equal(resolution.ok, true);
     assert.ok(resolution.unsupportedRules.includes('ts-typecheck-before-finish'), 'neither host can hold a finish');
   }
+  for (const adapter of ['opencode', 'kilo']) {
+    assert.equal(ws.run(['explain', '--adapter', adapter, '--json']).json().ok, true, `explain agrees with ${adapter}`);
+  }
   const [install] = harnesses[1].commands;
   assert.ok(existsSync(new URL(`../${/#(.+)'/.exec(install)[1]}`, import.meta.url)));
 });
@@ -785,10 +788,6 @@ test('the commands for each shell pass the same settings', () => {
   // An unquoted comma makes a list in PowerShell, and a program would get two arguments.
   assert.deepEqual(args.map(SHELLS.powershell.quote), [`'acme/one,other/two:high'`, `'it''s'`, 'plain']);
   assert.deepEqual(args.map(SHELLS.cmd.quote), ['"acme/one,other/two:high"', `"it's"`, 'plain']);
-  const settings = { A: 'x,y', B: 'z' };
-  assert.equal(SHELLS.posix.env(settings), 'A=x,y B=z ');
-  assert.equal(SHELLS.powershell.env(settings), `$env:A='x,y'; $env:B='z'; `);
-  assert.equal(SHELLS.cmd.env(settings), 'set "A=x,y" && set "B=z" && ');
   for (const { js } of [SHELLS.powershell, SHELLS.cmd]) {
     assert.equal(js.quote(code(js.string)), `"console.log('/a%27b %24HOME')"`, 'neither shell changes this text');
   }
