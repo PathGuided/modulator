@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- A blocked tool call no longer uses up the reviewer's one reminder to inspect callers outside the diff.
 - Isolated reviews now record when a reviewer follows the reminder to read a caller outside the diff. Changed and untracked files remain excluded.
 - A build no longer records a second request to sort review findings when it receives an isolated verdict. A later review cannot count as the response to that request.
 - Blocked tool calls no longer use up the review reminder to run a command or count as evidence that a command ran.
