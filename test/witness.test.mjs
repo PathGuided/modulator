@@ -318,7 +318,7 @@ test('copies hold the changes and dependencies but no ignored secrets, and the c
     commands: ['env; echo ---; ls -A'], apiKey: '$OTHER_API_KEY',
     env: {
       OTHER_API_KEY: 'needed', UNRELATED_TOKEN: 'hidden', DATABASE_URL: 'postgres://u:hidden@h/db', MODULATOR_WITNESS: 'a/b',
-      PI_MODULATOR_ROLE: 'build', GIT_AUTHOR_NAME: 'x',
+      PI_MODULATOR_AB_STAGE: 'control', GIT_AUTHOR_NAME: 'x',
     },
     setup(project) {
       project.write('node_modules/dep/index.js', 'export default 1;\n');
@@ -337,11 +337,10 @@ test('copies hold the changes and dependencies but no ignored secrets, and the c
   assert.equal(launch.source, BUGGY);
   const files = listed.split('\n');
   assert.ok(files.includes('node_modules') && files.includes('new file.txt') && !files.includes('.env'));
-  assert.equal(commandEnv.PI_MODULATOR_REVIEW_DEPTH, '1');
   assert.equal(commandEnv.MODULATOR_REVIEW_DEPTH, '1');
   // The request carries the credential of the provider, and no command does.
   assert.equal(launch.authorization, 'Bearer needed');
-  for (const name of ['OTHER_API_KEY', 'UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_WITNESS', 'PI_MODULATOR_ROLE', 'GIT_AUTHOR_NAME']) {
+  for (const name of ['OTHER_API_KEY', 'UNRELATED_TOKEN', 'DATABASE_URL', 'MODULATOR_WITNESS', 'PI_MODULATOR_AB_STAGE', 'GIT_AUTHOR_NAME']) {
     assert.equal(commandEnv[name], undefined, name);
   }
   assert.equal(isolatedEnv({ OTHER_API_KEY: 'x' }, '/copy').OTHER_API_KEY, undefined, 'a probe gets no credentials at all');
@@ -455,6 +454,12 @@ test('a search offers no tool that could start a file of the copy', { skip }, as
   assert.deepEqual(launches[0].tools, TOOLS);
   const relative = await search(t, [], { env: { PATH: `.${delimiter}${process.env.PATH}` } });
   assert.deepEqual(relative.launches[0].tools, ['read', 'bash', 'write', 'ls']);
+});
+
+test('a search that takes too long stops at its time limit', { skip }, async t => {
+  const { found, ws } = await search(t, [], { hang: true, timeoutMs: 1500 });
+  assert.match(found.skipped, /more than 1500 ms/);
+  assert.deepEqual(filesIn(ws.scratch), []);
 });
 
 test('a message without a price leaves the cost of a search unknown', () => {
@@ -684,7 +689,6 @@ test('the second model still checks after the first one finds nothing or fails',
 for (const [name, search, env, reason] of [
   ['refuses the request', { fail: 'no access' }, {}, /could not run the search: .*no access/],
   ['answers with prose', { reply: 'Looks fine.' }, {}, /no list of witnesses/],
-  ['takes too long', { hang: true }, { PI_MODULATOR_WITNESS_TIMEOUT_MS: '1500' }, /more than 1500 ms/],
 ]) {
   test(`a model that ${name} does not hold the build`, { skip }, async t => {
     const run = await build(t, { searches: [search], env, responses: [edit(BUGGY), complete()] });
