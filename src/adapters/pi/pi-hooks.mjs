@@ -568,7 +568,7 @@ export function createPiHookController({
   let cancellationRecorded = false;
   // The review whose findings the builder has not answered yet.
   let openReview = null;
-  let heldReview = null; // Keep the builder's answers and any passing revision across extra checks.
+  let heldReview = null; // Keep the original review, answers and any passing revision across extra checks.
   let secondLookUsed = false; // Once per session, whatever came of it.
   let extraCheckAbort = null; // Stops the second look or witness check that is running.
   let nextWitnessModel = 0; // Each model looks for witnesses once per session.
@@ -2059,9 +2059,13 @@ export function createPiHookController({
       activeRevision !== undefined &&
       activeRevision === lastReviewFailureRevision,
     );
+    // Restoring the rejected change undoes the fixes even if the repair passed review.
+    const original = heldReview?.original;
+    const reviewToAnswer = original?.fixed.length && activeRevision !== undefined && activeRevision === original.reviewedDiff
+      ? original : openReview;
     // Preview answers to reserve the next pass. A finish gate can still reject this edit.
-    const pendingReview = openReview && role === 'build' && currentMode === 'active'
-      ? structuredClone(openReview) : null;
+    const pendingReview = reviewToAnswer && role === 'build' && currentMode === 'active'
+      ? structuredClone(reviewToAnswer) : null;
     let reviewNotice;
     const answer = pendingReview
       ? answerOpenReview(pendingReview, event, git, message => { reviewNotice = message; })
@@ -2161,11 +2165,13 @@ export function createPiHookController({
     }
 
     if (answer) {
+      heldReview = null;
       openReview = answer.refused ? pendingReview : null;
       if (reviewNotice) tellUser(ctx, reviewNotice);
       if (answer.refused) return { ...answer, decision, outcomes };
     }
 
+    const review = answer ? { original: pendingReview, answer } : heldReview;
     if (deliveryCtx.reviewOutcome) {
       const reviewOut = deliveryCtx.reviewOutcome;
       lastReviewFailure = reviewOut.ok
@@ -2207,12 +2213,12 @@ export function createPiHookController({
         const { decision: verdictDecision } = await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          const reviewAnswer = answer ?? heldReview?.answer;
+          const reviewAnswer = review?.answer;
           const rejected = reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git);
           if (held) {
-            heldReview = reviewAnswer && { answer: reviewAnswer, passedRevision: activeRevision };
+            heldReview = review && { ...review, passedRevision: activeRevision };
             return { ...held, reviewResult: rr, decision, outcomes };
           }
           heldReview = null;
@@ -2228,6 +2234,7 @@ export function createPiHookController({
         }
 
         if (rr.verdict === 'needs-fix') {
+          heldReview = null;
           openReview = unanswered(rr, currentChange(observations.git));
         }
         // Return to builder for repair (needs-fix, failed, timeout, cancelled NEVER count as pass).
@@ -2307,7 +2314,6 @@ export function createPiHookController({
 
     const lookDue = witnessReplacesReview ? currentChange(observations.git) !== null
       : answer?.changedSinceReview && !answer.rejectedFindings.length;
-    const review = answer ? { answer } : heldReview;
     const held = (lookDue ? await takeSecondLook(event, ctx, decision, observations.git) : null) ??
       await takeWitnesses(event, ctx, decision, observations.git);
     if (held) {
