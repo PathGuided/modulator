@@ -18,6 +18,7 @@ import {
   classifyProbe, findWitnesses, isolatedEnv, parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile,
 } from '../src/adapters/pi/witness.mjs';
 import { startStub } from './model-stub.mjs';
+import { answerNpmRoot } from './npm-root.mjs';
 
 const EXTENSION = fileURLToPath(new URL('../extensions/modulator.ts', import.meta.url));
 const { piAgent, piAi } = await loadHostPi();
@@ -418,6 +419,7 @@ test('a search needs no `pi` on PATH, and stops a background command where `ps` 
   const ws = makeProject(t);
   ws.write('src/total.mjs', BUGGY);
   const PATH = programs(ws, ['git', 'bash', 'sleep', 'node']);
+  answerNpmRoot(PATH, piAgent);
   const stub = await installStub(t, ws, [{ commands: ['command -v pi || echo NONE', 'sleep 60 > /dev/null 2>&1 & echo GROUP $!'], probes: [EMPTY] }]);
   const found = await withEnv({ PI_CODING_AGENT_DIR: stub.agentDir, PATH }, () => findWitnesses({
     root: ws.dir, scratchDir: ws.scratch, model: 'other/extra', task: TASK,

@@ -19,7 +19,11 @@ import {
   resolveSettledAnswers,
 } from '../src/cli/check-spec.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
+import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
 import { startStub } from './model-stub.mjs';
+import { answerNpmRoot } from './npm-root.mjs';
+
+const { piAgent } = await loadHostPi();
 
 function makeTempDir(t) {
   const dir = mkdtempSync(join(tmpdir(), 'modulator-check-spec-test-'));
@@ -43,7 +47,11 @@ async function installModels(t, dir, answer, providers, apiKey) {
   const stub = await startStub(answer);
   t.after(() => stub.close());
   stub.writeModels(join(dir, 'agent'), providers, apiKey);
-  setEnv(t, { PI_CODING_AGENT_DIR: join(dir, 'agent'), PATH: '/usr/bin:/bin' });
+  mkdirSync(join(dir, 'bin'));
+  answerNpmRoot(join(dir, 'bin'), piAgent);
+  // No `pi` to start. Windows keeps its PATH, which it needs to find Pi's library at all.
+  const path = process.platform === 'win32' ? {} : { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` };
+  setEnv(t, { PI_CODING_AGENT_DIR: join(dir, 'agent'), ...path });
   return stub.requests;
 }
 

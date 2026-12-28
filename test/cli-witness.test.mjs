@@ -11,11 +11,14 @@ import { text } from 'node:stream/consumers';
 import { describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
 import { chooseStandaloneWitness } from '../src/cli/witness-auto.mjs';
 import { startStub } from './model-stub.mjs';
+import { answerNpmRoot } from './npm-root.mjs';
 
 const CLI = fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url));
 const skip = process.platform === 'win32' && 'the probes are POSIX commands';
+const { piAgent } = await loadHostPi();
 const SECRET = 'sk-ant-do-not-print-0123456789';
 
 const TASK = 'Write total(items). It returns the sum, and 0 for an empty list. A missing list throws a RangeError.';
@@ -79,6 +82,7 @@ async function project(t, { change = BUGGY, searches = [{ probes: [] }] } = {}) 
   ws.writeModels = apiKey => stub.writeModels(join(ws.home, '.pi', 'agent'), PROVIDERS, apiKey);
   ws.writeModels();
   symlinkSync(process.execPath, join(bin, 'node'));
+  answerNpmRoot(bin, piAgent);
   ws.launches = () => launches;
   ws.options = (env = {}, cwd = ws.dir) => ({
     cwd, encoding: 'utf8',
