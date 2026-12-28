@@ -1925,6 +1925,33 @@ test('an isolated JSON review discards the first verdict if reassessment fails',
   assert.deepEqual(result.findings, []);
 });
 
+test('an isolated review asks for the missing blocking description before returning the whole verdict', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  for (const [useTool, clarify] of [[false, true], [true, true], [true, false]]) {
+    const reviewers = scriptReviewers({ reviews: [(_ctx, request) => {
+      if (reviewers.requests.length > 2) throw new Error('Repeated request for a description');
+      const finding = { severity: 'HIGH', file: 'src/app.ts', line: 3, summary: ' ' };
+      if (!request.first && clarify) finding.title = 'Retries lose the previous result';
+      const findings = [{ severity: 'HIGH', file: 'src/app.ts', evidence: 'The handler returns before closing the file' }, finding];
+      return useTool ? toolCall('modulator_complete_review', { verdict: 'needs-fix', findings })
+        : piAi.fauxAssistantMessage(reviewReply('needs-fix', findings));
+    }] });
+    const result = await runPiSubsessionReview({
+      ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
+      reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+      piAi, retryDelayMs: 0,
+    });
+    assert.equal(reviewers.requests.length, 2);
+    const request = messageText(reviewers.requests[1].messages.at(-1));
+    assert.match(request, /blocking finding 2/);
+    if (useTool) assert.match(request, /modulator_complete_review, call it again/);
+    assert.equal(result.verdict, 'needs-fix');
+    assert.equal(result.findings[0].evidence, 'The handler returns before closing the file');
+    assert.equal(result.findings[1].summary, clarify ? 'Retries lose the previous result' : 'Finding 2');
+  }
+});
+
 test('an isolated review leaves its final answer to the build that started it', async t => {
   const events = mkdtempSync(join(tmpdir(), 'pi-v2-reviewer-events-'));
   t.after(() => rmSync(events, { recursive: true, force: true }));

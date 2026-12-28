@@ -579,6 +579,7 @@ export function createPiHookController({
   let lastReviewFailureRevision = null;
   let finalMessage = null; // The last assistant message. Settling does not receive it.
   let verdictRefused = false; // The completion tool refused a verdict and has not accepted one since.
+  let askedForFindingDetails = false;
   let settleContinued = false; // Settling already asked for one more reply in this run.
   const reviewSkipsTold = new Set();
   let unresolvedTold = null; // The unresolved checks of the last finish, if the user was warned.
@@ -928,6 +929,7 @@ export function createPiHookController({
     lastReviewFailureRevision = null;
     finalMessage = null;
     verdictRefused = false;
+    askedForFindingDetails = false;
     settleContinued = false;
     reviewSkipsTold.clear();
     lastObservedRevision = null;
@@ -1886,6 +1888,21 @@ export function createPiHookController({
     };
   }
 
+  // A file and line tell the builder where to look, but leave it guessing what to fix.
+  // Ask once in the same review. A second incomplete verdict still goes to the builder.
+  function findingDetailRequest(result) {
+    if (askedForFindingDetails || role !== 'review' || !startMetadata.review_depth) return '';
+    const missing = [];
+    for (const [index, finding] of (result?.findings ?? []).entries()) {
+      if (finding.severity === 'blocking' && finding.summary === `Finding ${index + 1}` &&
+          !finding.evidence && !finding.harm && !finding.correction && !finding.detail) {
+        missing.push(index + 1);
+      }
+    }
+    if (!missing.length) return '';
+    return `Explain what goes wrong in blocking ${missing.length === 1 ? 'finding' : 'findings'} ${missing.join(', ')}. Include a title or summary for each. If you used modulator_complete_review, call it again with the complete verdict.`;
+  }
+
   async function onFinishAttempt(event = {}, ctx = {}) {
     const result = await finishWithReviewScope(event, ctx);
     if (event.verdict) verdictRefused = result.refused;
@@ -2104,13 +2121,15 @@ export function createPiHookController({
       };
     }
 
-    if (deliveryCtx.finishRefusal?.refused) {
-      let refusalReason = deliveryCtx.finishRefusal.reason;
+    const detailRequest = !event.finish_ends && findingDetailRequest(event.review_result);
+    if (detailRequest) askedForFindingDetails = true;
+    if (deliveryCtx.finishRefusal?.refused || detailRequest) {
+      let refusalReason = [deliveryCtx.finishRefusal?.reason, detailRequest].filter(Boolean).join('\n\n');
       if (
         guardOn('trace-test-flaw-slicer') &&
         role === 'review' &&
         currentMode === 'active' &&
-        Array.isArray(deliveryCtx.finishRefusal.ruleIds) &&
+        Array.isArray(deliveryCtx.finishRefusal?.ruleIds) &&
         deliveryCtx.finishRefusal.ruleIds.includes('trace-test-flaw') &&
         event.review_result
       ) {
@@ -2129,7 +2148,7 @@ export function createPiHookController({
         accepted: false,
         refused: true,
         reason: refusalReason,
-        ruleIds: deliveryCtx.finishRefusal.ruleIds,
+        ruleIds: deliveryCtx.finishRefusal?.ruleIds ?? [],
         decision,
         outcomes,
       };
@@ -2638,11 +2657,13 @@ export function createPiHookController({
       review = null;
     }
 
-    // The build checks forwarded verdicts, but only the reviewer can receive and answer triage.
-    if (review && startMetadata.review_depth && !settleContinued && !engine.matchesFinishRule?.('triage-findings', {
-      type: 'finish', session_id: sessionId, phase, role, turn, seq,
-      finish_status: 'attempt', finish_kind: 'review_verdict', ...review,
-    })) review = null;
+    // Only the reviewer can answer requests to explain or triage findings.
+    if (review && startMetadata.review_depth && !settleContinued && !findingDetailRequest(review.review_result)) {
+      if (!engine.matchesFinishRule?.('triage-findings', {
+        type: 'finish', session_id: sessionId, phase, role, turn, seq,
+        finish_status: 'attempt', finish_kind: 'review_verdict', ...review,
+      })) review = null;
+    }
 
     const finish = review
       ? { finish_kind: 'review_verdict', ...review, finish_ends: settleContinued }
