@@ -1697,7 +1697,10 @@ test('v2 session can read an output it stored, also after the rule packs reload'
     workspace: ws,
     prompts: ['Read the file', '/modulator stack elixir', 'Read all of it'],
     responses: [
-      () => read('long.txt'),
+      // Shell output is stored, while an explicit read returns the file directly.
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', {
+        command: `node -e "process.stdout.write(require('node:fs').readFileSync('long.txt'))"`,
+      })], { stopReason: 'toolUse' }),
       ctx => {
         const text = ctx.messages.at(-1).content[0].text;
         assert.match(text, /This is an extract\. Read that file in parts to see the rest\./);
@@ -1708,6 +1711,7 @@ test('v2 session can read an output it stored, also after the rule packs reload'
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
+  assert.ok(stored, 'the shell output must create an artifact before the reload');
   assert.equal(run.toolResults[0].details.storedArtifactPath, stored);
   assert.equal(run.toolResults[1].isError, false);
   assert.equal(run.toolResults[1].firstText, body);

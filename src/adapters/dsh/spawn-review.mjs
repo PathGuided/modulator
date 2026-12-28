@@ -23,6 +23,7 @@ const MAX_PICKS = 3;
 export const REVIEW_AUDIT_GUIDE = [
   'Read every changed and added file in full before you decide. Keep checking the remaining files and requirements after the first finding.',
   'Compare each requirement with the code: exact literal values and names, error and refusal paths, and null, empty and missing values. A helper or a test of the builder that accepts something else does not settle a requirement.',
+  'Do not treat a test that only checks a method or spy was called as proof; verify the production code actually produces the required observable state, side effect, or output.',
   'Trace changed values through their callers and producers, and check how rules behave in combination.',
   'Report only concrete defects and unmet explicit requirements as HIGH, each with its file, line and evidence. Do not ask for changes to code that already does what was asked.',
   'A defect that breaks required behavior is HIGH when input or configuration the request allows can reach it. Whether a test exercises it does not change its severity.',
