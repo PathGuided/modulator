@@ -151,6 +151,42 @@ function makeTempGitRepo(extraFiles = {}) {
   };
 }
 
+// node --test --test-name-pattern='blocked listing' test/pi-adapter.test.mjs
+test('a blocked listing leaves the caller reminder for the next review result', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const rules = pack.rules.filter(rule =>
+    rule.when.detector === 'broad_traversal_blocked' || rule.expect?.detector === 'read_outside_diff');
+  const adapter = createPiAdapter({ cwd, scratchDir, registry });
+  const engine = createEngine({
+    packs: [makePack('review', 'universal', rules)], registry, capabilities: adapter.getCapabilities(),
+  });
+  const controller = createPiHookController({ adapter, engine, cwd, role: 'review', reviewDepth: 1 });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  await rt.emit('turn_start');
+  const search = pattern => rt.invokeTool({
+    toolCallId: pattern, toolName: 'grep', input: { pattern },
+    execute: () => ({ text: 'src/app.mjs' }),
+  });
+  const deliveries = () => engine.getRecords()
+    .filter(r => r.opportunity.action_type === 'tell')
+    .map(r => r.delivery.status);
+
+  await search('greet');
+  const listing = await rt.invokeTool({
+    toolCallId: 'list', toolName: 'ls', input: { path: '..' }, execute: assert.fail,
+  });
+  assert.equal(listing.blocked, true);
+  assert.deepEqual(deliveries(), []);
+
+  await search('hello');
+  assert.deepEqual(deliveries(), ['delivered']);
+});
+
 // node --test --test-name-pattern='isolated reviewer reads' test/pi-adapter.test.mjs
 test('isolated reviewer reads satisfy the caller reminder only outside the diff', async t => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo({

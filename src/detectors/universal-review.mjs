@@ -49,6 +49,7 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       min: { type: 'integer', min: 1, max: 1000 },
     },
     run: (event, state, paramsOrOrigin) => {
+      if (event?.observations?.facts?.tool_blocked === true) return detectorResult(false);
       const min = extractParams(paramsOrOrigin).min ?? 2;
       const total = getTotalToolCalls(event, state);
       if (total === null) {
