@@ -12,6 +12,7 @@ import {
 } from '../../harness/second-look.mjs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { resolveWorkloadThinking } from '../../config/family-policy.mjs';
 
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
@@ -238,8 +239,31 @@ async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, op
 /**
  * Review the isolated copy at `workspacePath` in a new session. `createExtension(env)` returns the
  * extension of that session, which reads its settings from `env` only. See `runOnHost` for the rest.
+ *
+ * A review that ends on a network or provider failure starts again once, after `retryDelayMs`. Pi has
+ * then already repeated the request. `isTransientError(message)` says which failures can pass.
  */
 export async function runPiSubsessionReview(params) {
+  const { signal, isTransientError, retryDelayMs = 10_000 } = params;
+  const first = await reviewOnce(params);
+  const { failedMessage, ...result } = first;
+  if (!failedMessage || signal?.aborted || !isTransientError?.(failedMessage)) return result;
+  const cancelled = await sleep(retryDelayMs, false, { signal }).catch(() => true);
+  if (cancelled) return { ...result, verdict: 'cancelled', error: 'Isolated review cancelled' };
+  const { failedMessage: _, ...second } = await reviewOnce({
+    ...params, onUsage: usage => params.onUsage?.(addUsage(result.usage, usage)),
+  });
+  const usage = addUsage(result.usage, second.usage);
+  return usage ? { ...second, usage } : second;
+}
+
+/** The usage of both. A price that one of them does not know makes the total unknown. */
+function addUsage(a, b) {
+  if (!a || !b) return a ?? b;
+  return Object.fromEntries(Object.keys(a).map(key => [key, a[key] === null || b[key] === null ? null : a[key] + b[key]]));
+}
+
+async function reviewOnce(params) {
   const { signal, workspacePath, model, thinking, reviewDepth, task, reviewBrief, prompt } = params;
   const cancelled = { verdict: 'cancelled', findings: [], error: 'Isolated review cancelled' };
   if (signal?.aborted) return cancelled;
@@ -284,7 +308,7 @@ export async function runPiSubsessionReview(params) {
 
   let verdict = null;
   let usedTool = false;
-  const { error, usage } = await runOnHost(params, model, {
+  const { error, usage, failedMessage } = await runOnHost(params, model, {
     cwd: workspacePath, thinking, tools: REVIEW_TOOLS, extensionFactories: [params.createExtension(env)],
     input, signal, onUsage: params.onUsage,
     onMessage(msg) {
@@ -299,6 +323,7 @@ export async function runPiSubsessionReview(params) {
   const result = verdict ?? {
     verdict: 'failed', findings: [],
     error: error ? `Pi review failed: ${error}` : 'Missing valid final review verdict',
+    ...(failedMessage && { failedMessage }),
   };
   return usage ? { ...result, usage } : result;
 }

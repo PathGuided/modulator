@@ -1025,6 +1025,8 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(finishes[1].skip_reason, /limit on automatic reviews/);
     const firstComplete = needsFixRun.toolResults[1];
     assert.equal(firstComplete.toolName, 'modulator_complete_build');
+    const progress = needsFixRun.events.filter(event => event.type === 'tool_execution_update' && event.toolName === 'modulator_complete_build');
+    assert.deepEqual(progress.map(event => event.partialResult.details.reviewReplies), [1, 2], 'each reply of the reviewer is reported while the build waits');
     assert.equal(firstComplete.isError, true, 'needs-fix isolated review must return findings to builder');
     assert.ok(firstComplete.firstText.includes('Missing /metrics route guard'));
     const details = ['GET /metrics without a token returned 200', 'Anyone can read the metrics', 'Check the token first'];
@@ -1983,7 +1985,7 @@ test('a review with a refused completion passes only after a successful resubmis
     const result = await runPiSubsessionReview({
       ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
       reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
-      onUsage: usage => usages.push(usage),
+      onUsage: usage => usages.push(usage), isTransientError: piAi.isRetryableAssistantError, retryDelayMs: 0,
     });
     assert.equal(turn, turns.length);
     assert.equal(usages.length, turns.length);
@@ -2006,6 +2008,16 @@ test('a review with a refused completion passes only after a successful resubmis
   const failure = () => piAi.fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'invalid api key' });
   const failed = await review(failure);
   assert.deepEqual([failed.verdict, failed.error], ['failed', 'Pi review failed: invalid api key']);
+
+  // Pi repeats a request that fails for such a reason itself. Without that, one new review follows.
+  writeFileSync(join(ws.agentDir, 'settings.json'), JSON.stringify({ retry: { enabled: false } }));
+  const dropped = () => piAi.fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'fetch failed' });
+  const recovered = await review(dropped, needsFix);
+  assert.equal(recovered.verdict, 'needs-fix', recovered.error);
+  assert.equal(recovered.requests[1].first, true);
+  assert.equal(recovered.usage.spend_usd, 0.002);
+  const down = await review(dropped, dropped);
+  assert.deepEqual([down.verdict, down.error], ['failed', 'Pi review failed: fetch failed']);
 
   // A call beside the accepted completion makes the session go on. Its failure does not take the verdict back.
   const accepted = await review(() => piAi.fauxAssistantMessage([
