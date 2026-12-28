@@ -257,7 +257,7 @@ function findOpen(language, text) {
     }
 
     i++;
-    if (python && c === ':' && !stack.length) pyLineHasColon = true;
+    if (python && c === ':' && text[i] !== '=' && !stack.length) pyLineHasColon = true;
     if (PAIRS[c]) {
       stack.push({ close: PAIRS[c], name: `"${c}"`, at: start, condition: RE_JS_CONDITION_WORD.test(previousWord) });
       value = false;
