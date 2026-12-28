@@ -2703,6 +2703,8 @@ test('second look: restoring an earlier rejected revision reopens its own findin
   assert.match(second.firstText, /Route needs a version/);
   assert.doesNotMatch(second.firstText, /Route should be private/);
   assert.equal(done.details.ok, true, done.firstText);
+  assert.deepEqual(done.details.reportedFixes, [1]);
+  assert.doesNotMatch(done.firstText, /not reviewed again/);
   assert.equal(reviews.length, 3);
 });
 
