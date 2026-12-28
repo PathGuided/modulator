@@ -637,6 +637,20 @@ test('summary counts a held check as passed when a later edit replaced it and th
   assert.deepEqual([checks, later_passed], [2, 1]);
 });
 
+// node --test --test-name-pattern='missing path recovery' test/cli-init.test.mjs
+test('summary excludes same-turn matches from missing path recovery with either timing field', t => {
+  const ws = workspace(t);
+  const missing = seq => record({ rule: 'missing-path', seq, response: 'within_window' });
+  const lookup = missing(1);
+  lookup.response.observed_at_turn = 1;
+  const sibling = missing(2);
+  sibling.response.turns_after_delivery = 0;
+  const retry = missing(3);
+  retry.response.observed_at_turn = 4;
+  store(ws, [lookup, sibling, retry]);
+  assert.deepEqual(ws.run(['summary', '--json']).json().session.failed_calls, { caught: 3, later_fixed: 1 });
+});
+
 test('summary counts what the latest session did', t => {
   const ws = workspace(t);
   store(ws, [...BUILD(), record({ session: 'older', rule: 'missing-path', seq: 0, at: -5 })]);
