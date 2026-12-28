@@ -119,7 +119,7 @@ The workflow is the same everywhere. Install Modulator, write a spec, correct it
 | [OpenCode](adapters/opencode-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
 | [Kilo Code](adapters/kilo-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
 | [Cline CLI](adapters/cline-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
-| [Strix](adapters/strix-adapter.md) (experimental) | A launcher in place of `strix` | None. Set `MODULATOR_ROLE=build` |
+| [Strix](adapters/strix-adapter.md) (experimental) | A launcher in place of `strix` | None. Each scan uses the build rules |
 
 "Built plugin" means that you build it from a checkout first, because no plugin is published yet:
 
