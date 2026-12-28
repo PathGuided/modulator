@@ -854,6 +854,23 @@ for (const role of ['chat', 'build']) {
   });
 }
 
+// node --test --test-name-pattern='consecutive truncated' test/v2-e2e.test.mjs
+test('v2 E2E: consecutive truncated Python writes each warn about the affected file', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  const run = await runV2PiSession({
+    workspace: ws,
+    prompts: ['Write both modules'],
+    responses: [
+      callTools(['write', { path: 'first.py', content: 'if x ' }]),
+      callTools(['write', { path: 'second.py', content: 'while n ' }]),
+      finishReply,
+    ],
+  });
+  assert.match(run.toolResults[0].reminders.join('\n'), /first\.py appears truncated/);
+  assert.match(run.toolResults[1].reminders.join('\n'), /second\.py appears truncated/);
+});
+
 test('v2 E2E: a cut-off source write is reported until an edit completes the file', async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);

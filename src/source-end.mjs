@@ -17,6 +17,7 @@ const RE_CHAR_LITERAL = /\?(?:\\[^]|[^\\\s])/uy;
 const RE_PYTHON_PREFIX = /^(?:[rub]|br|rb|([ft]|[ft]r|r[ft]))$/i;
 // A Python statement cannot end in one of these. `*` can: `from module import *`.
 const RE_PYTHON_OPEN_END = /(?:[:=+\-/%&|^]|(?<![.\d])\.)$/;
+const RE_PYTHON_HEAD_WORD = /^(?:if|elif|while|for|def|class|with|try|except|finally|else)$/;
 // A slash after these words starts a regular expression. After the last group it can be either.
 const RE_JS_OPERATOR_WORD =
   /^(?:return|typeof|instanceof|in|new|delete|void|throw|case|do|else|default|extends)$/;
@@ -61,6 +62,11 @@ function findOpen(language, text) {
   let i = text.startsWith('#!') && text[2] !== '[' ? lineEnd(0) : 0;
   let last = 0; // end of the last token that is not a comment
   let word = ''; // the last token, when it is a word
+  // Python only: track a compound-statement header on the current logical line at depth 0.
+  let pyLineBroken = true; // next real token at depth 0 starts a new logical line
+  let pyPendingAsync = false;
+  let pyLineHead = null;
+  let pyLineHasColon = false;
   // JavaScript only: whether the last token ends a value, so that `/` divides. null is unknown.
   let value = false;
 
@@ -108,7 +114,15 @@ function findOpen(language, text) {
       continue;
     }
 
-    if (/\s/.test(c)) { i++; continue; }
+    if (/\s/.test(c)) {
+      if (python && c === '\n' && !stack.length) pyLineBroken = true;
+      i++;
+      continue;
+    }
+    if (python && c === '\\' && (text[i + 1] === '\n' || (text[i + 1] === '\r' && text[i + 2] === '\n'))) {
+      i += text[i + 1] === '\r' ? 3 : 2;
+      continue;
+    }
     if ((python || elixir) ? c === '#' : c === '/' && text[i + 1] === '/') {
       i = lineEnd(i);
       continue;
@@ -129,6 +143,13 @@ function findOpen(language, text) {
     const start = i;
     const previousWord = word;
     word = '';
+    const pyStartsLogicalLine = python && !stack.length && pyLineBroken;
+    if (pyStartsLogicalLine) {
+      pyLineBroken = false;
+      pyPendingAsync = false;
+      pyLineHead = null;
+      pyLineHasColon = false;
+    }
 
     // Literals that only one language has.
     if (language === 'rust') {
@@ -209,6 +230,15 @@ function findOpen(language, text) {
       word = token[0];
       i += word.length;
       last = i;
+      if (python && !stack.length) {
+        if (pyStartsLogicalLine) {
+          if (word === 'async') pyPendingAsync = true;
+          else if (RE_PYTHON_HEAD_WORD.test(word)) pyLineHead = start;
+        } else if (pyPendingAsync) {
+          pyPendingAsync = false;
+          if (word === 'def' || word === 'for' || word === 'with') pyLineHead = start;
+        }
+      }
       const member = text[start - 1] === '.' && text[start - 2] !== '.';
       if (js) {
         value = member || (RE_JS_CONTEXTUAL_WORD.test(word) ? null : !RE_JS_OPERATOR_WORD.test(word));
@@ -227,6 +257,7 @@ function findOpen(language, text) {
     }
 
     i++;
+    if (python && c === ':' && !stack.length) pyLineHasColon = true;
     if (PAIRS[c]) {
       stack.push({ close: PAIRS[c], name: `"${c}"`, at: start, condition: RE_JS_CONDITION_WORD.test(previousWord) });
       value = false;
@@ -247,8 +278,11 @@ function findOpen(language, text) {
     last = i;
   }
 
-  if (python && !stack.length && RE_PYTHON_OPEN_END.test(text.slice(Math.max(0, last - 2), last))) {
-    return openAtEnd('statement', last - 1);
+  if (python && !stack.length) {
+    if (pyLineHead !== null && !pyLineHasColon) return openAtEnd('statement', pyLineHead);
+    if (RE_PYTHON_OPEN_END.test(text.slice(Math.max(0, last - 2), last))) {
+      return openAtEnd('statement', last - 1);
+    }
   }
   return stack;
 }
