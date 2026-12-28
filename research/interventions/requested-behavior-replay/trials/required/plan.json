@@ -1,0 +1,38 @@
+{
+  "id": "required",
+  "design": "retrospective",
+  "stage": "offline",
+  "field": "Verification of explicitly requested behavior",
+  "mechanism": "Bind one required check to its exact command before work. Require an observed pass since the most recent edit to finish.",
+  "hypothesis": "A regression detector can miss an unverified requirement when the first run fails. Tracking the required check independently should catch this without blocking a successful repair.",
+  "trigger": "Build completion after changing one public response field. The request names a focused command and requires it to pass after the edit.",
+  "settings": "Scripted Pi builder and passing reviewer with real tools, standard packs and empty personal settings. Each sequence starts in a new disposable copy. Both arms share the same prompt, code, checks and scripted calls. The intervention uses a manually bound command.",
+  "source": "Modulator 1433ee67 and one authorized development replay. The failure was known before comparison. Pilot sessions informed the design. Exclude the pilot with an ambiguous repair edit.",
+  "arms": {
+    "stock": "Use the ordinary finish decision.",
+    "required": "Keep existing gates and also require the specified command to pass since the last edit."
+  },
+  "primary": [
+    "stock",
+    "required"
+  ],
+  "tasks": [
+    "repair",
+    "control",
+    "skip",
+    "stale",
+    "first",
+    "repeat",
+    "regress",
+    "unrelated"
+  ],
+  "models": [
+    "offline/scripted"
+  ],
+  "repeats": 1,
+  "seed": 28151,
+  "budgetUsd": 0,
+  "outcome": "Agreement with the requested behavior and command. Accept repair and control. Hold the six unfinished sequences. Assert exact final source and test counts. Count one decision per sequence.",
+  "decision": "Hold for further work if the change catches more unfinished sequences and both completed sequences can finish. Otherwise retire. No rollout from a single development example.",
+  "limits": "A deliberately cooperative command binding and a scripted reviewer. Does not infer intent, establish test quality, handle shell rewrites or estimate model behavior. All eight sequences concern the same field."
+}

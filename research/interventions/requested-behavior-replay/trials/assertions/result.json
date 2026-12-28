@@ -1,0 +1,27 @@
+{
+  "planHash": "746edb3cfccf18570b7f8bbea6e20ce5b1e32ad8f5ef112c70f7d374ce4167b4",
+  "date": "2026-12-28",
+  "scores": [
+    {
+      "model": "offline/scripted",
+      "arm": "command",
+      "marks": "PPFPFPPP",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "names",
+      "marks": "PPPFFPPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "replay",
+      "marks": "PPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "A passing command missed two faulty outcomes. Names missed one and blocked two correct outcomes. A separate copy of the complete assertions classified all eight variants correctly.",
+  "next": "Require trustworthy evidence of the behavior before treating a passing run as sufficient. Test independently authored checks before considering rollout."
+}

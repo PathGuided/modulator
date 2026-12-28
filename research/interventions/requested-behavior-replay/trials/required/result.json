@@ -1,0 +1,21 @@
+{
+  "planHash": "e9a75e69055b4fb8ca562ba0f3f15cbc50fd0b044fda8b10aa12ab8bcd933998",
+  "date": "2026-12-28",
+  "scores": [
+    {
+      "model": "offline/scripted",
+      "arm": "stock",
+      "marks": "PPFFFFPF",
+      "usd": 0
+    },
+    {
+      "model": "offline/scripted",
+      "arm": "required",
+      "marks": "PPPPPPPP",
+      "usd": 0
+    }
+  ],
+  "decision": "hold",
+  "finding": "Stock accepted five of six unfinished sequences. Requiring a fresh successful run held all six and allowed both completed sequences.",
+  "next": "Test what happens when the named command runs an incomplete assertion."
+}

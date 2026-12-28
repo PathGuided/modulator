@@ -1,0 +1,39 @@
+{
+  "id": "assertions",
+  "design": "prospective",
+  "stage": "offline",
+  "field": "Verification of explicitly requested behavior",
+  "mechanism": "Separate a passing command, reported case names and an independently executed behavior check.",
+  "hypothesis": "An unchanged test name can mask an incomplete assertion. Independent replay of the requested behavior should also tolerate a valid renamed test.",
+  "trigger": "After a public response field changes, run the named command and attempt completion. Compare the decisions on the same session.",
+  "settings": "The same experimental Pi completion check as the required trial. Run the requested command on four test variants and two final implementations. Observe actual Node test outcomes. Evaluate names and independent replay as shadow decisions on the same outputs. Execute the independent probe in a fresh process. No grader or patch identity goes to the decision logic.",
+  "source": "Modulator 1433ee67 with the required trial prototype. One previously diagnosed development example. Known defect and expected response before this comparison. This is a prospective comparison of evidence policies only.",
+  "arms": {
+    "command": "Require stock completion and a fresh passing run of the specified command.",
+    "names": "Also require a reported passing test with each of three expected names.",
+    "replay": "Also require a separate execution of the three requested conditions with independently controlled assertions."
+  },
+  "primary": [
+    "command",
+    "replay"
+  ],
+  "tasks": [
+    "complete-bad",
+    "complete-good",
+    "missing-bad",
+    "missing-good",
+    "weak-bad",
+    "weak-good",
+    "renamed-bad",
+    "renamed-good"
+  ],
+  "models": [
+    "offline/scripted"
+  ],
+  "repeats": 1,
+  "seed": 28151,
+  "budgetUsd": 0,
+  "outcome": "Compare with the known final public response and the required command result. Each good version should finish and each bad version should be held. Check that edits produce the intended source. Complete and renamed test the actual value. Missing omits the assertion. Weak checks only that no work ran, keeping the same label. All other checks are unchanged.",
+  "decision": "Hold for independent replication if replay catches both omissions with no lost correct cases. Retire otherwise. Report name-based losses separately.",
+  "limits": "One development task with correlated variants. Human-authored expectations and equivalent renamed tests. Authoring and selecting independent probes remains unsolved. A shadow decision does not exercise interactive repair."
+}
