@@ -52,6 +52,7 @@ import {
   resolvePacks,
 } from '../../packs/index.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
+import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import {
   DSH_BUILT_IN_RULES,
   DSH_COMPATIBLE_DISABLED_RULES,
@@ -1155,6 +1156,8 @@ export function attachDshModulator(ctx, options = {}) {
       evaluateAndDeliver(v2Event, deliveryCtx);
     }
 
+    const reviewShell = effectiveMode === 'active' && toolName === 'bash' && (st.role === 'review' || userSession(st).reviewCommand);
+    const scopeRefusal = reviewShell && reviewTestScopeRefusal(powerShell ? commandVal : inputObj.command, st.cwd);
     const tracked = {
       tokenKey,
       sessionId: st.id,
@@ -1166,8 +1169,8 @@ export function attachDshModulator(ctx, options = {}) {
       startDigests: st.stackSession.beforeCall(st.cwd, toolName, readable, powerShell),
       callIndex: callIdx,
       turnCallCount: turnCount,
-      blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block),
-      blockReason: deliveryCtx.block?.reason ?? null,
+      blocked: effectiveMode === 'active' && Boolean(deliveryCtx.block?.block || scopeRefusal),
+      blockReason: deliveryCtx.block?.reason ?? (scopeRefusal || null),
     };
     callByToken.set(tokenKey, tracked);
     if (tracked.blocked) st.activity.flush();
@@ -1223,6 +1226,9 @@ export function attachDshModulator(ctx, options = {}) {
       });
       const messages = stepCtx?.messages ?? [];
       for (const message of messages) takeCommand(st, message);
+      // A /modulator-review request can run inside a chat or build without changing its role.
+      const latest = messages.findLast(message => message?.source?.kind === 'user');
+      if (latest) st.reviewCommand = st.commands.get(latest.id) === 'review';
       tellStart(st);
       ensureStarted(st);
       st.turn += 1;

@@ -46,9 +46,10 @@ export function createWorkflow({ host, runtime, show }) {
       const step = used.get(sessionID);
       if (step !== 'build') say(hasCommands && !step ? `on. Start with ${command('spec')} <goal>` : 'on', sessionID);
     },
-    /** The user ran one of the commands. Only the build command changes the session. */
+    /** The review command narrows test scope until idle. Only build changes the session role. */
     run(step, sessionID) {
       used.set(sessionID, step);
+      controller.setReviewCommand(sessionID, step === 'review');
       if (step !== 'build') return;
       controller.startBuild(sessionID);
       say(holdsFinish ? 'checks are on. Open checks can hold a finish'

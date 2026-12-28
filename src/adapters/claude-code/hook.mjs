@@ -19,6 +19,7 @@ import {
 } from '../../packs/index.mjs';
 import { redactText } from '../../packs/record-store.mjs';
 import { parseWorkflowCommand } from '../../workflow/commands.mjs';
+import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import { RE_SOURCE_FILE } from '../../detectors/helpers.mjs';
 import { activityLine, describeActivity, describeSkippedChecks, ruleDescriptions } from '../activity-line.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
@@ -528,6 +529,7 @@ function startBuild({ st, observe, stack, markBuildStart }, build) {
 function onUserPromptSubmit(session, payload, context) {
   const { cfg, build, active, host, earlierStart = '' } = context;
   const { st } = session;
+  st.reviewCommand = parseWorkflowCommand(payload.prompt)?.command === 'review';
   if (build) startBuild(session, build);
   const activity = build && activityLine('checks are on. A finish is held until they pass');
   const contexts = session.ensureStarted().filter((text) => !earlierStart.includes(text));
@@ -561,6 +563,10 @@ function onPreToolUse(session, payload, { active }) {
     st.turn_has_result = false;
   }
   const cwd = call.tool === 'bash' ? shellFolder(st, payload, active) : st.root;
+  if (active.mode === 'active' && st.reviewCommand && call.tool === 'bash') {
+    const reason = reviewTestScopeRefusal(payload.tool_input?.command, cwd);
+    if (reason) return { contexts, block: { reason } };
+  }
   const command = cwd && call.command; // A command in another project proves nothing about this one.
   const position = { call_index: st.call_index, turn_call_count: st.call_index + 1 };
   st.call_index += 1;

@@ -56,7 +56,7 @@ import {
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
 import { requirePiVersion } from "../src/adapters/pi/pi-version.mjs";
-import { findWitnesses, replayWitnesses, searchInSession } from "../src/adapters/pi/witness.mjs";
+import { createReviewShell, findWitnesses, replayWitnesses, searchInSession } from "../src/adapters/pi/witness.mjs";
 import { cmdSummary } from "../src/cli/session-summary.mjs";
 import { isGuardEnabled } from "../src/config/builtin-guards.mjs";
 import { resolveWorkloadThinking, stripStrictFromProviderPayload } from "../src/config/family-policy.mjs";
@@ -170,6 +170,8 @@ export interface ModulatorExtensionOptions {
 	/** Rules to leave out, beside those of the config files. */
 	disabledRules?: string[];
 	noReview?: boolean;
+	/** Set only for the isolated session with a parent-supplied shell tool. */
+	reviewShell?: boolean;
 	/** Loaded model profiles to use instead of the file that the user config names. */
 	modelProfiles?: any[];
 }
@@ -496,6 +498,11 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			type: "boolean",
 			default: false,
 		});
+		pi.registerFlag("modulator-review-shell", {
+			description: "Allow the isolated reviewer to run focused checks in its copy. Commands can access this machine and network.",
+			type: "boolean",
+			default: false,
+		});
 		pi.registerFlag("modulator-review-model", {
 			description: "Model for the isolated review of a build, as provider/model (default: the build's model)",
 			type: "string",
@@ -732,9 +739,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			);
 		};
 
+		const reviewTools = options.reviewShell ? [...REVIEW_TOOLS, "bash"] : REVIEW_TOOLS;
 		const syncActiveTools = () => {
 			if (engineKind === "v2" && v2ReviewDepth > 0) {
-				pi.setActiveTools(v2Controller && v2Mode === "active" ? [...REVIEW_TOOLS] : []);
+				pi.setActiveTools(v2Controller && v2Mode === "active" ? [...reviewTools] : []);
 				return;
 			}
 			const allToolNames = new Set(pi.getAllTools().map((tool) => tool.name));
@@ -986,6 +994,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}),
+					createReviewShell: pi.getFlag("modulator-review-shell") === true ? createReviewShell : undefined,
 					thinkingForModel: (model: ExtensionContext["model"]) =>
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
 							explicitThinking: reviewer?.thinking ?? null,
@@ -2121,7 +2130,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		pi.on("tool_call", async (event, ctx) => {
 			if (engineKind === "v2") {
-				if (v2ReviewDepth > 0 && (!v2Controller || v2Mode !== "active" || !REVIEW_TOOLS.includes(event.toolName))) {
+				if (v2ReviewDepth > 0 && (!v2Controller || v2Mode !== "active" || !reviewTools.includes(event.toolName))) {
 					return { block: true, reason: "Tool unavailable in isolated review." };
 				}
 				if (!v2Controller) return;

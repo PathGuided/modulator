@@ -807,6 +807,32 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     handle.dispose();
   });
 
+  // node --test --test-name-pattern='review test scope' test/dsh-adapter.test.mjs
+  it('enforces review test scope in isolated reviews and only for the review request inside a build', async t => {
+    const ws = makeTempWorkspace();
+    t.after(ws.cleanup);
+    for (const role of ['review', 'build']) {
+      const cordis = createCordisMock({ cwd: ws.repoDir });
+      const handle = attachDshModulator(cordis.ctx, {
+        cwd: ws.repoDir, stateDir: ws.stateDir, role, mode: 'active', disabledRules: WITHOUT_REVIEW, env: {},
+      });
+      t.after(() => handle.dispose());
+      const agent = cordis.makeAgent(role);
+      const say = text => cordis.preStep(agent, undefined, [
+        { id: text, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] },
+      ]);
+      const run = (callId, command) => cordis.invokeTool({
+        agent, callId, name: 'bash', args: { command }, bypassPreExecute: role === 'review',
+        execute: async () => ({ content: [{ type: 'text', text: 'ok' }], isError: false }),
+      });
+      await say(role === 'review' ? 'Review this change.' : '/modulator-review');
+      assert.equal((await run('full', 'node --test')).executed, false);
+      assert.equal((await run('focused', 'node --test test/app.test.mjs')).executed, true);
+      await say('Continue.');
+      assert.equal((await run('after', 'node --test')).executed, role === 'build');
+    }
+  });
+
   it('enforces refuse_call via pre-execute and monotonic ctx.tools.guard across parent & subagent sessions', async (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());

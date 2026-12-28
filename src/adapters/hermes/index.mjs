@@ -24,6 +24,7 @@ import { formatModulatorNotes } from '../reminder-format.mjs';
 import { fileCheckRules, stackDigestRoles } from '../stack-session.mjs';
 import { createActivity } from './activity.mjs';
 import { commandName, readHermesCommand } from './commands.mjs';
+import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 
 /** A setting that the user must correct. Work stops until then, as in the other hosts. */
 export class SettingError extends Error {}
@@ -418,6 +419,7 @@ async function startTurn(session, { model, prompt, is_new: isNew = false }) {
   const { controller, activity } = session;
   if (model) await controller.onModelSelect({ model });
   const command = readHermesCommand(prompt);
+  session.reviewCommand = command?.command === 'review';
   if (command) {
     session.command = command.command;
     session.prompts.push(`${commandName(command.command)} ${command.args}`.trim());
@@ -446,7 +448,12 @@ async function dispatch(session, request) {
     case 'start': return startTurn(session, request);
     case 'tool_call': {
       await controller.onTurnStart();
-      const block = await controller.onToolCall(toolEvent(request, session));
+      const event = toolEvent(request, session);
+      if (session.mode === 'active' && session.reviewCommand && event.toolName === 'bash') {
+        const message = reviewTestScopeRefusal(event.input.command, session.cwd);
+        if (message) return { block: true, message, notice: activity.take() };
+      }
+      const block = await controller.onToolCall(event);
       return { ...(block?.block ? { block: true, message: block.reason } : {}), notice: activity.take() };
     }
     case 'tool_result': {

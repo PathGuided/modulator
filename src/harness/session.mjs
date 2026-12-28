@@ -7,6 +7,7 @@ import { isPathOutsideCheckout } from '../adapters/pi/index.mjs';
 import { listFindings } from '../adapters/pi/isolated-review.mjs';
 import { captureGitObservation, isGitDiffCommand, resolveInsideCheckout } from '../adapters/pi/observations.mjs';
 import { reviewFinishFields } from '../adapters/pi/spawn-review.mjs';
+import { reviewTestScopeRefusal } from '../review-test-scope.mjs';
 import { BASH_TOOL, killGroups, runBash } from './bash.mjs';
 import { hangupStopsRun } from '../hangup.mjs';
 import { buildProtocol } from './behavior-protocol.mjs';
@@ -265,6 +266,12 @@ export async function runSession({
     const input = { ...call.arguments };
     if (call.name !== 'bash' || typeof input.command !== 'string' || !input.command.trim()) {
       return reject('Not run. Call bash with a non-empty "command" string.');
+    }
+    // Active reviews use the Pi hook, which can also inspect rewritten commands.
+    // A standalone harness review still owns its shell with those hooks disabled.
+    if (role === 'review' && mode !== 'active') {
+      const reason = reviewTestScopeRefusal(input.command, cwd);
+      if (reason) return reject(reason);
     }
     const event = { toolCallId: call.id, toolName: 'bash', input };
     const block = await controller.onToolCall(event);

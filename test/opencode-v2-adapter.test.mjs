@@ -364,6 +364,23 @@ test('OpenCode 2.x: the parent, not the subagent, answers for the edits of a sub
   await host.cleanup();
 });
 
+// node --test --test-name-pattern='review test scope' test/opencode-v2-adapter.test.mjs
+test('OpenCode 2.x: enforce review test scope for reviewers and review commands, including child sessions', async t => {
+  const host = await startPlugin(t, makeRepo(t), { role: 'review' });
+  await host.step();
+  await assert.rejects(host.call('shell', { command: 'pytest' }), /full suite/);
+  await host.call('shell', { command: 'pytest tests/test_limit.py' });
+  await host.cleanup();
+
+  const build = await startPlugin(t, makeRepo(t));
+  await build.command('modulator-review');
+  await build.step();
+  await assert.rejects(build.call('shell', { command: 'pytest' }, 'ok', true, 'c1', 'child'), /full suite/);
+  await build.command('modulator-build');
+  await build.call('shell', { command: 'pytest' });
+  await build.cleanup();
+});
+
 test('OpenCode 2.x: a review must justify a blocking finding that it calls advisory', async (t) => {
   const verdict = { verdict: 'pass', summary: 'Fine.', findings: [{ severity: 'advisory', summary: 'Crashes on empty input', path: 'a.txt', line: 1 }] };
   const context = [{ type: 'assistant', finish: 'stop', content: [{ type: 'text', text: `\`\`\`json\n${JSON.stringify(verdict)}\n\`\`\`` }] }];

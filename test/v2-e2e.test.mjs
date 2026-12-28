@@ -2191,6 +2191,43 @@ const addRoute = () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
   path: 'src/routes.mjs', edits: [{ oldText: "'/health',", newText: "'/health',\n  '/metrics'," }],
 })], { stopReason: 'toolUse' });
 
+test('Pi review shell checks the changed behavior in its copy and refuses a suite before launch', async t => {
+  const ws = makeTempGitRepo({
+    '.gitignore': 'node_modules\n.env\n',
+    'affected.mjs': `import { routes } from './src/routes.mjs';
+      import { readFileSync, existsSync } from 'node:fs';
+      import assert from 'node:assert/strict';
+      assert(routes.includes('/metrics'));
+      assert(!process.env.FIXTURE_API_KEY && !existsSync('.env'));
+      assert.equal(readFileSync('node_modules/fixture', 'utf8'), 'ready');
+      console.log('verified public route');`,
+  });
+  t.after(ws.cleanup);
+  mkdirSync(join(ws.dir, 'node_modules'));
+  writeFileSync(join(ws.dir, 'node_modules/fixture'), 'ready');
+  writeFileSync(join(ws.dir, '.env'), 'private');
+  const commands = ['git diff HEAD', 'touch suite-started && node --test', 'node --test affected.mjs'];
+  const results = [];
+  const reviewers = scriptReviewers({ reviews: [(ctx, request) => {
+    if (!request.first) results.push(messageText(ctx.messages.findLast(m => m.role === 'toolResult')));
+    if (commands.length) return toolCall('bash', { command: commands.shift() });
+    assert.equal(existsSync(join(request.cwd, 'suite-started')), false);
+    return toolCall('modulator_complete_review', { verdict: 'pass', findings: [] });
+  }] });
+  const run = await runV2PiSession({
+    workspace: ws, reviewers, env: { MODULATOR_ROLE: 'build', FIXTURE_API_KEY: 'masked' },
+    otherModelIds: ['meta/muse-ember-1.1'],
+    flags: { 'modulator-review-shell': true, 'modulator-review-model': 'openrouter/meta/muse-ember-1.1' },
+    prompts: ['Add a /metrics route'], responses: [addRoute, complete()],
+  });
+  assert.match(reviewers.reviews()[0].prompt, /permitted non-default option/);
+  assert.match(results[0], /metrics/);
+  assert.match(results[1], /full suite/);
+  assert.match(results[2], /verified public route/);
+  assert.equal(run.toolResults.at(-1).details.reviewResult?.verdict, 'pass');
+  assert.equal(run.gitStatus, ' M src/routes.mjs\n');
+});
+
 // node --test --test-name-pattern='v2 build can read' test/v2-e2e.test.mjs
 test('v2 build can read the whole spec that is attached now, and no longer once it is replaced or cleared', async t => {
   const ws = makeTempGitRepo();

@@ -89,7 +89,7 @@ export default function modulator(pi) {
     return texts.join('\n\n') || undefined;
   }
 
-  registerWorkflowCommands(pi, async (prompt, ctx) => {
+  const hookPrompt = registerWorkflowCommands(pi, async (prompt, ctx) => {
     const { text, block } = await send('UserPromptSubmit', { prompt }, ctx);
     if (block) tell(block, ctx);
     // The next event that can carry text gives the model the start text of the build.
@@ -108,7 +108,7 @@ export default function modulator(pi) {
   pi.on('session_clear', (_, ctx) => start('compact', ctx));
 
   pi.on('before_agent_start', async ({ prompt }, ctx) => {
-    const { text, block } = await send('UserPromptSubmit', { prompt }, ctx);
+    const { text, block } = await send('UserPromptSubmit', { prompt: hookPrompt(prompt) }, ctx);
     // This event cannot stop the prompt. When the settings are wrong, every tool call is refused with the same reason.
     if (block) tell(block, ctx);
     const content = withWaiting(ctx, block ?? text);

@@ -373,6 +373,13 @@ test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Me
   assert.equal(teamRes.actions[0].message, 'Use repo-specific uv check command.');
 });
 
+test('only Ember 1.1 gets the non-default option probe for shell reviews', () => {
+  assert.equal(resolveFamilyPolicy('openrouter-meta/meta/muse-ember-1.1').settings.review_option_probe, true);
+  for (const model of ['meta/muse-ember-1.10', 'deepseek/deepseek-flash', 'tencent/hy4.1-flash']) {
+    assert.equal(resolveFamilyPolicy(model).settings.review_option_probe, undefined, model);
+  }
+});
+
 test('review targets follow the reviewer and leave other roles and neighboring models alone', () => {
   for (const [model, target] of [
     ['deepseek/deepseek-flash', 'low'],

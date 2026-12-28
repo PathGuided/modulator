@@ -295,6 +295,11 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
     const model = ({ args }) => args[args.indexOf('--model') + 1];
     assert.deepEqual([model(first), model(second), model(third)], ['some-model', 'some-model', 'other-model'], 'each review uses its configured model');
     assert.match(first.prompt, /Keep the answer/);
+    // The isolated process runs without hooks, so its prompt is the only test scope guard.
+    for (const review of [first, second, third]) {
+      assert.match(review.prompt, /Never run the full suite/);
+      assert.match(review.prompt, /specific test file or case/);
+    }
     assert.equal(first.source, 'export const answer: number = 2;\n');
     assert.ok(!first.cwd.startsWith(session.repo) && !existsSync(first.cwd));
     assert.equal(first.args[first.args.indexOf('--sandbox') + 1], 'read-only');

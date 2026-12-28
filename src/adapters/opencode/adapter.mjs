@@ -45,6 +45,7 @@ import {
   resolvePacks,
 } from '../../packs/index.mjs';
 import { createToastLines, createWorkflow } from './workflow.mjs';
+import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import {
   captureObservationsForEvent,
   captureOutputSummary,
@@ -1285,8 +1286,11 @@ export function createOpenCodeHookController({
     await evaluateAndDeliver(st, v2Event, deliveryCtx);
 
     // Silent mode observes the same file state but never blocks the call.
-    if (currentMode === 'active' && deliveryCtx.block?.block) {
-      const reason = deliveryCtx.block.reason || 'Tool call refused by modulator.';
+    const reviewShell = currentMode === 'active' && toolName === 'bash' &&
+      (st.role === 'review' || st.reviewCommand || sessionMap.get(parents.get(st.sessionId))?.reviewCommand);
+    const scopeRefusal = reviewShell && reviewTestScopeRefusal(argsObj.command, st.cwd);
+    if (currentMode === 'active' && (deliveryCtx.block?.block || scopeRefusal)) {
+      const reason = deliveryCtx.block?.reason || scopeRefusal || 'Tool call refused by modulator.';
       closeBlockedCall(st, v2Event, reason);
       st.activity.flush();
       throw new Error(reason);
@@ -1508,6 +1512,7 @@ export function createOpenCodeHookController({
       if (sid && sessionMap.has(sanitizeSessionId(sid))) {
         const cleanSid = sanitizeSessionId(sid);
         sessionMap.get(cleanSid).openCalls.clear();
+        sessionMap.get(cleanSid).reviewCommand = false;
         const failed = adapter.failPendingTells(cleanSid, 'Session became idle before delivery');
         if (failed.length > 0) engine.reportDelivery(failed);
       }
@@ -1572,6 +1577,9 @@ export function createOpenCodeHookController({
       if (sessionMap.has(sid) && sessionMap.get(parent)?.role === 'build') startBuild(sessionID);
     },
     startBuild,
+    setReviewCommand(sessionID, reviewing) {
+      getOrCreateSession(sessionID).reviewCommand = reviewing;
+    },
     /** `show` gets one line about what an event delivered, and the session. It is for the user, never for the model. */
     onActivity(show) {
       showActivity = show;

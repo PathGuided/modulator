@@ -214,6 +214,18 @@ test('a shell command in the reply can have escapes that JSON does not allow', (
   assert.equal(witness.runCmd, String.raw`COST=\$5 node a.mjs --match '\d+' "x"`);
 });
 
+test('review test scope protects witness search and replay while allowing a focused probe', { skip }, async t => {
+  const { found, launches, replay } = await search(t, [EMPTY], {
+    commands: ['echo started > suite-started && npm test', 'test ! -e suite-started && echo clean'],
+  });
+  t.after(() => found.dispose());
+  assert.match(launches[0].results[0], /full suite/);
+  assert.match(launches[0].results[1], /clean/);
+  assert.equal(found.witnesses.length, 1);
+  found.witnesses[0].runCmd = 'npm test';
+  assert.deepEqual(await replay(), { witnesses: [], invalid: 1 });
+});
+
 test('probes that pass, cannot load or replace a project file are dropped, and real failures stay', { skip }, async t => {
   const { ws, found, replay } = await search(t, [
     PASSING,

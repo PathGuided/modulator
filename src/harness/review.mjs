@@ -12,7 +12,9 @@ export const REVIEW_AUDIT_GUIDE = [
   'A defect that breaks required behavior is blocking when input or configuration the request allows can reach it. Whether a test exercises it does not change its severity.',
 ].join('\n');
 
-export const REVIEW_PROMPT = `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code and run what you need to confirm a finding. Do not fix anything.
+export const REVIEW_TEST_SCOPE = 'If you can run commands, run only a new probe or a specific test file or case affected by the change. Never run the full suite, even if the task requests it. If you cannot narrow the command, skip it and report the gap.';
+
+export const REVIEW_PROMPT = `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code. ${REVIEW_TEST_SCOPE} Do not fix anything.
 ${REVIEW_AUDIT_GUIDE}
 Reply at the end with only this JSON:
 {"verdict": "pass" | "needs-fix", "summary": "...", "findings": [{"severity": "blocking" | "minor" | "advisory", "summary": "...", "file": "...", "line": 1, "evidence": "...", "harm": "...", "correction": "..."}]}

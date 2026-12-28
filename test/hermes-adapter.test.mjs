@@ -521,6 +521,17 @@ async function startBuild(t, role = 'chat') {
   return { ...ws, send, edit, git };
 }
 
+// node --test --test-name-pattern='review test scope' test/hermes-adapter.test.mjs
+test('Hermes applies review test scope only during a review request', async t => {
+  const { send } = workspace(t);
+  const invoke = async command => (await send('tool_call', { tool_name: 'terminal', args: { command } })).block;
+  await send('start', { prompt: invoked('review', 'spec.md') });
+  assert.equal(await invoke('node --test'), true);
+  assert.equal(await invoke('node --test test/app.test.mjs'), undefined);
+  await send('start', { prompt: 'Continue the build' });
+  assert.equal(await invoke('node --test'), undefined);
+});
+
 // node --test --test-name-pattern='build command' test/hermes-adapter.test.mjs
 for (const role of ['chat', 'build']) {
   test(`the Hermes build command reviews only its edits with the spec from the ${role} role`, async t => {

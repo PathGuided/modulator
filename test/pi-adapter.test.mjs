@@ -194,6 +194,30 @@ test('a blocked call leaves the batching reminder for the next executed call, ev
   assert.ok(steers[0].includes(batch.do.tell));
 });
 
+// node --test --test-name-pattern='review test scope' test/pi-adapter.test.mjs
+test('Pi standalone review test scope blocks before execution and records no verification', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const adapter = createPiAdapter({ cwd, scratchDir, registry });
+  const engine = createEngine({ packs: [], registry, capabilities: adapter.getCapabilities() });
+  const events = [];
+  const controller = createPiHookController({
+    adapter, engine, cwd, role: 'review', onEvent: event => events.push(event),
+  });
+  const rt = createScriptedPiRuntime({ cwd });
+  controller.attachToPi(rt.pi);
+  await rt.emit('session_start');
+  await rt.emit('turn_start');
+  const result = await rt.invokeTool({
+    toolCallId: 'suite', toolName: 'powershell', input: { command: 'npm.cmd test' }, execute: assert.fail,
+  });
+  assert.equal(result.blocked, true);
+  const denied = events.find(event => event.type === 'tool_result' && event.call_id === 'suite');
+  assert.equal(denied.observations.facts.tool_blocked, true);
+  assert.equal(denied.exit_code, null);
+});
+
 // node --test --test-name-pattern='blocked listing' test/pi-adapter.test.mjs
 test('a blocked listing leaves the caller reminder for the next review result', async t => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();

@@ -14,7 +14,7 @@ import {
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { resolveWorkloadThinking } from '../../config/family-policy.mjs';
+import { resolveFamilyPolicy, resolveWorkloadThinking } from '../../config/family-policy.mjs';
 
 export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_diff', 'modulator_complete_review'];
 
@@ -229,7 +229,8 @@ async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, op
     const { model, error } = resolveSessionModel({ piAgent, modelRuntime, reference, current: currentModel });
     if (error) return { error };
     // A reviewer pattern can resolve to a different ID with its own reasoning policy.
-    const { thinkingForModel, ...session } = options;
+    const { thinkingForModel, inputForModel, ...session } = options;
+    if (inputForModel) session.input = inputForModel(model);
     if (thinkingForModel) session.thinking = thinkingForModel(model);
     return await runInProcessSession({ ...session, piAgent, modelRuntime, model });
   } catch (error) {
@@ -246,6 +247,16 @@ async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, op
  * After Pi finishes its own retries, restart a transiently failed review once if budget remains.
  */
 export async function runPiSubsessionReview(params) {
+  if (!params.createReviewShell || params.signal?.aborted) return reviewWithRetry(params);
+  const shell = await params.createReviewShell(params);
+  try {
+    return await reviewWithRetry({ ...params, shell });
+  } finally {
+    shell.stop();
+  }
+}
+
+async function reviewWithRetry(params) {
   const { signal, piAi, maxSpendUsd, retryDelayMs = 10_000 } = params;
   const first = await reviewOnce(params);
   const { failedMessage, ...result } = first;
@@ -279,12 +290,19 @@ async function reviewOnce(params) {
     return { verdict: 'failed', findings: [], error: 'Missing builder model' };
   }
   const request = prompt === reviewBrief ? null : prompt;
-  const input = [
+  const inputForModel = reviewer => [
     task
       ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
       : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
     task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
     REVIEW_AUDIT_GUIDE,
+    params.shell && [
+      'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
+      resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
+        'Choose a guarantee that must hold across inputs or configurations. Exercise it with a permitted non-default option that changes how the input is processed. Try an input whose representation changes along that path. Verify that the option took effect and compare the observable results.',
+      'Run only a small reproduction or a specific affected test file or case. Never run the full suite, even if requested. Stay in this copy, use installed dependencies, avoid network access, and do not edit project files.',
+      'Give the command and observed result. Treat a setup error, unavailable dependency or pre-existing failure as inconclusive. If no focused check is available, state the gap.',
+    ].filter(Boolean).join(' '),
     params.followUp && [
       'Challenge the assumptions in the tests. For a key requirement, vary one condition the request allows, such as the caller, ordering, or number of concurrent operations. Trace the result through the implementation.',
       'For each limit the change enforces, trace inputs just below, at, and just above the limit. Check both the reported value and the actual decision against the requirement, even if the test asserts only one.',
@@ -314,6 +332,7 @@ async function reviewOnce(params) {
   const options = {
     env,
     noReview: true,
+    ...(params.shell && { reviewShell: true }),
     // Rules the user turned off stay off in the review.
     disabledRules: params.disabledRules ?? [],
     modelProfiles: params.modelProfiles ?? [],
@@ -326,8 +345,10 @@ async function reviewOnce(params) {
   let usedTool = false;
   const { error, usage, failedMessage } = await runOnHost(params, model, {
     cwd: workspacePath, thinking, thinkingForModel: params.thinkingForModel,
-    tools: REVIEW_TOOLS, extensionFactories: [params.createExtension(options)],
-    input, signal, onUsage: params.onUsage,
+    tools: params.shell ? [...REVIEW_TOOLS, 'bash'] : REVIEW_TOOLS,
+    customTools: params.shell ? [params.shell.tool] : [],
+    extensionFactories: [params.createExtension(options)],
+    inputForModel, signal, onUsage: params.onUsage,
     onMessage(msg) {
       // A failed request is not a reply, so it does not take back an accepted verdict.
       if (verdict && msg?.role === 'assistant' && ['error', 'aborted'].includes(msg.stopReason)) return;

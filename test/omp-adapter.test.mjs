@@ -154,6 +154,15 @@ describe('omp extension', () => {
     assert.equal((await session.stop()).decision, 'block');
   });
 
+  // node --test --test-name-pattern='review test scope' test/omp-adapter.test.mjs
+  it('preserves review test scope when omp expands the command into a skill', async t => {
+    const session = createSession(t);
+    await session.command('modulator-review', 'spec.md');
+    await session.emit('before_agent_start', { prompt: session.prompts[0] });
+    assert.equal((await session.run('node --test', 0))?.block, true);
+    assert.equal((await session.run('node --test test/app.test.mjs', 0))?.block, undefined);
+  });
+
   it('runs the omp command when the user types the Pi skill of the same name', async (t) => {
     const session = createSession(t);
     assert.deepEqual(await session.emit('input', { text: '/skill:modulator-build a.md' }), { text: '/modulator-build a.md' });

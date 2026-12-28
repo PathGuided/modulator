@@ -50,6 +50,7 @@ import { reviewFinishFields, splitThinking } from './spawn-review.mjs';
 import { resolveWitnessModel } from '../../config/user-config.mjs';
 import { formatReplayMessage, formatWitnessMessage, oneLine } from './witness.mjs';
 import { isGuardEnabled } from '../../config/builtin-guards.mjs';
+import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { readShellCommand, RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
@@ -1473,6 +1474,12 @@ export function createPiHookController({
 
     if (deliveryCtx.block?.block) {
       return blockCall(v2Event, deliveryCtx.block.reason);
+    }
+
+    if (role === 'review' && SHELL_TOOLS.has(toolName)) {
+      const command = deliveryCtx.inputRewrite ? deliveryCtx.toolInput?.command : inputObj.command;
+      const reason = typeof command === 'string' && reviewTestScopeRefusal(readableCommand(hostTool, command) ?? command, sessionCwd);
+      if (reason) return blockCall(v2Event, reason);
     }
 
     if (deliveryCtx.inputRewrite && deliveryCtx.toolInput) {

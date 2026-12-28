@@ -527,6 +527,17 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.deepEqual(turns, [1, 1, 2, 3, 3]);
   });
 
+  // node --test --test-name-pattern='review test scope' test/claude-code-adapter.test.mjs
+  it('limits review test scope across hook processes until the next user request', async t => {
+    const session = createSession(t, { env: BUILD });
+    await session.hook('UserPromptSubmit', { prompt: '/modulator:review' });
+    const invoke = async command => (await session.pre('Bash', { command })).hookSpecificOutput?.permissionDecision;
+    assert.equal(await invoke('pytest'), 'deny');
+    assert.equal(await invoke('pytest tests/test_app.py'), undefined);
+    await session.hook('UserPromptSubmit', { prompt: 'Continue the build' });
+    assert.equal(await invoke('pytest'), undefined);
+  });
+
   it('denies a search of the whole disk in both roles', async (t) => {
     for (const env of [{}, BUILD]) {
       const session = createSession(t, { env });
