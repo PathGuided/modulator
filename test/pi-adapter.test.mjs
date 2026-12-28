@@ -2792,22 +2792,27 @@ test('a combined review refusal keeps triage with the reviewer and sends the oth
     const controller = createPiHookController({ adapter, engine, cwd, role });
     const { ctx } = createScriptedPiRuntime({ cwd, sessionId: role, model: { provider: 'mock', id: 'workhorse' } });
     await controller.onSessionStart({}, ctx);
-    return event => controller.onFinishAttempt(event, ctx);
+    return {
+      finish: event => controller.onFinishAttempt(event, ctx),
+      triage: () => engine.getRecords().filter(r => r.opportunity.rule_id === 'triage-findings'),
+    };
   };
   const review = await start('review');
-  const refusal = await review({
+  const refusal = await review.finish({
     verdict: 'needs-fix',
     review_result: { reviewer_session_id: 'review', verdict: 'needs-fix', findings },
   });
+  assert.equal(review.triage().length, 1);
   assert.match(refusal.reason, /Deduplicate your findings/);
   assert.match(refusal.reason, /Trace the production code/);
 
   const build = await start('build');
   writeFileSync(join(cwd, 'src/app.mjs'), 'export const greet = () => "bye";\n');
-  const { reason } = await build({});
+  const { reason } = await build.finish({});
   assert.doesNotMatch(reason, /triage-findings|Deduplicate your findings/);
   assert.match(reason, /Trace the production code/);
   assert.match(reason, /One[^]*Two[^]*Three[^]*Four/);
+  assert.equal(build.triage().length, 0, 'a returned verdict must not open a second triage request in the build');
 });
 
 // node --test --test-name-pattern='Git cannot resolve a review finding' test/pi-adapter.test.mjs

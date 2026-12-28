@@ -24,6 +24,14 @@ function isValidReviewVerdict(verdict) {
   return verdict === 'pass' || verdict === 'needs-fix';
 }
 
+// A build records the isolated reviewer's verdict for replay. Only the
+// reviewer can receive a triage request or answer one it received earlier.
+function isForwardedVerdict(event, state) {
+  const reviewer = event?.review_result?.reviewer_session_id;
+  return state?.reviewPasses > 0 && event?.finish_kind === 'review_verdict' &&
+    typeof reviewer === 'string' && reviewer !== event.session_id;
+}
+
 function outsideDiff(path, changedSet) {
   const p = normalizePath(path);
   return Boolean(p) && !/^(?:\/|[A-Za-z]:|(?:\.{1,2}|~|\.git)(?:\/|$))/.test(p) && !changedSet.has(p);
@@ -162,8 +170,11 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
     params: {
       max: { type: 'integer', min: 1, max: 100 },
     },
-    run: (event, _state, paramsOrOrigin) => {
+    run: (event, state, paramsOrOrigin) => {
       if (isCancelledOrTimedOut(event)) return unknownResult();
+      if (state?.rule?.expect?.detector === 'findings_reassessed' && isForwardedVerdict(event, state)) {
+        return detectorResult(false);
+      }
       if (event?.finish_status !== 'attempt') return detectorResult(false);
       const findings = event?.review_result?.findings;
       if (!Array.isArray(findings)) return unknownResult();
@@ -181,6 +192,7 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
     supportsExpect: true,
     run: (event, state, paramsOrOrigin) => {
       if (isCancelledOrTimedOut(event)) return unknownResult();
+      if (isForwardedVerdict(event, state)) return detectorResult(false);
       const rr = event?.review_result;
       const verdict = rr?.verdict ?? event?.verdict;
       if (!isValidReviewVerdict(verdict)) return unknownResult();
