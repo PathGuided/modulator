@@ -52,8 +52,17 @@ export function analyzeTestCommandMasking(command) {
   const hasPipefail = /\bset\s+-o\s+pipefail\b/.test(shellOnly);
   const stripped = shellOnly.replace(/^set\s+-o\s+pipefail\s*&&\s*/, '');
   const lastTestMatch = testMatches[testMatches.length - 1];
-  const fromFirstTest = shellOnly.slice(testMatches[0].index);
-  const fromLastTest = shellOnly.slice(lastTestMatch.index);
+  let fromFirstTest = shellOnly.slice(testMatches[0].index);
+  let fromLastTest = shellOnly.slice(lastTestMatch.index);
+
+  // `; code=$?` right after the tests keeps their status if the command prints it or exits with it.
+  const kept = /^[^;\n]*(?:;|\n)\s*([A-Za-z_]\w*)=\$\?/.exec(fromLastTest);
+  const after = kept && cmd.slice(cmd.lastIndexOf(`${kept[1]}=$?`) + kept[1].length + 3);
+  if (kept && new RegExp(`\\b(?:echo|printf|exit)\\b[^;\\n]*\\$\\{?${kept[1]}\\b`).test(after)) {
+    const end = lastTestMatch.index + kept[0].search(/[;\n]/);
+    fromFirstTest = shellOnly.slice(testMatches[0].index, end);
+    fromLastTest = shellOnly.slice(lastTestMatch.index, end);
+  }
 
   if (/\|\|\s*(?:true|:)\s*$/.test(stripped)) {
     return { isTestCommand: true, masked: true, reason: 'trailing `|| true`' };

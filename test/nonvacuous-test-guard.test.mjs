@@ -35,6 +35,17 @@ test('buildNonVacuousTestNote flags masked test exit codes and allows pipefail o
   );
 });
 
+// node --test --test-name-pattern='saved in a variable' test/nonvacuous-test-guard.test.mjs
+test('a test status saved in a variable is masked only if the command never reports it', () => {
+  const masked = (command) => analyzeTestCommandMasking(command).masked;
+  assert.equal(masked('node --test > /tmp/t.log 2>&1; code=$?; tail -80 /tmp/t.log; echo EXIT:$code'), false);
+  assert.equal(masked('go test ./... > t.log; rc=$?; cat t.log | tail -5; exit "${rc}"'), false);
+  assert.equal(masked('npm test; code=$?; echo done'), true);
+  assert.equal(masked('npm test; code=$?; echo $code_dir'), true);
+  assert.equal(masked('npm test | tail -5; code=$?; echo $code'), true); // The status of `tail`.
+  assert.equal(masked('npm test; echo done; code=$?; echo $code'), true); // The status of `echo`.
+});
+
 test('buildNonVacuousTestNote flags explicit vacuous 0-test runs across runners without false positives', () => {
   const nodeZero = buildNonVacuousTestNote(
     'node --test --test-name-pattern="nonexistent"',
