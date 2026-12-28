@@ -8,7 +8,7 @@ if (major < 22 || (major === 22 && minor < 19)) process.exit(NODE_IS_TOO_OLD);
 
 // An older Node.js cannot load these files.
 const { SettingError, createHermesHandler } = await import('./index.mjs');
-const handle = createHermesHandler();
+const handle = createHermesHandler(process.env, JSON.parse(process.argv[2] ?? '{}'));
 // A stopped gateway can signal this process. Delete the copies of open reviews first.
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
   process.once(signal, () => handle.close().finally(() => process.exit()));
@@ -21,9 +21,9 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
     reply = await handle(request);
   } catch (error) {
     if (error instanceof SettingError) {
-      const mode = (process.env.HERMES_MODULATOR_MODE ?? process.env.MODULATOR_MODE ?? '').trim().toLowerCase();
+      const mode = (process.env.MODULATOR_MODE ?? '').trim().toLowerCase();
       const message = `Modulator could not start, so its checks are not in force: ${error.message} ` +
-        'Correct the setting, or set HERMES_MODULATOR_MODE=off to work without Modulator.';
+        'Correct the setting, or set the mode of the plugin to off to work without Modulator.';
       reply = { warning: message, problem: `Modulator · tool calls are refused: ${error.message}`, ...(request.event === 'tool_call' && mode !== 'silent' ? { block: true, message } : {}) };
     } else {
       // Exceptions can contain private paths, tool arguments or output.

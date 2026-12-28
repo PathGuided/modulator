@@ -93,7 +93,7 @@ function workspace(t, settings = {}) {
   execFileSync('git', ['init', '-q'], { cwd });
   writeFileSync(join(cwd, 'package.json'), '{"scripts":{"typecheck":"tsc --noEmit"}}');
   writeFileSync(join(cwd, 'tsconfig.json'), '{}');
-  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, HERMES_MODULATOR_ROLE: 'build', ...settings };
+  const env = { MODULATOR_USER_CONFIG: '', MODULATOR_STATE_DIR: state, MODULATOR_ROLE: 'build', ...settings };
   const handle = createHermesHandler(env);
   const send = (event, fields = {}) => handle({ session_id: 'one', model: 'offline', cwd, event, ...fields });
   return { cwd, state, env, send };
@@ -150,7 +150,7 @@ test('Hermes honors repository silent mode and an explicit off switch', async t 
   assert.equal((await send('tool_call', search)).block, undefined);
   const records = readFileSync(join(state, 'records', 'one.jsonl'), 'utf8');
   assert.match(records, /block-root-traversal/);
-  const off = workspace(t, { MODULATOR_MODE: 'active', HERMES_MODULATOR_MODE: 'off' });
+  const off = workspace(t, { MODULATOR_MODE: 'off' });
   assert.deepEqual(await off.send('tool_call', search), {});
   assert.equal(existsSync(off.state), false);
 });
@@ -183,7 +183,7 @@ assert "off" in commands["modulator"](context("local"), "off")
 assert fire("tool.before_call", **call) == []
 fire("subagent.stopped", parent_session_id="local", child_session_id="child")
 fire("session.close", session_id="local")
-`, { cwd, env: { ...env, HERMES_MODULATOR_MODE: 'active' } });
+`, { cwd, env: { ...env, MODULATOR_MODE: 'active' } });
 });
 
 // node --test --test-name-pattern='without a working bridge' test/hermes-adapter.test.mjs
@@ -218,7 +218,7 @@ test('an invalid setting blocks Hermes tool calls with the reason', t => {
 load()
 assert "role" in fire("tool.before_call", session_id="one", tool_name="terminal", args={"command": "ls"}, tool_call_id="1")[0].lower()
 assert len(posts) == 1 and "role" in posts[0].lower(), posts
-`, { cwd, env: { ...env, HERMES_MODULATOR_ROLE: 'nonsense', HERMES_MODULATOR_MODE: 'active' } });
+`, { cwd, env: { ...env, MODULATOR_ROLE: 'nonsense', MODULATOR_MODE: 'active' } });
 });
 
 test('Hermes rejects in-project state without blocking a silent session', async t => {
@@ -554,7 +554,7 @@ const invoked = (name, args) => `[IMPORTANT: The user has invoked the "modulator
 
 /** A session that changed `old.js` before the user started a build of `spec.md`. */
 async function startBuild(t, role = 'chat') {
-  const ws = workspace(t, { HERMES_MODULATOR_ROLE: role });
+  const ws = workspace(t, { MODULATOR_ROLE: role });
   rmSync(join(ws.cwd, 'tsconfig.json'));
   writeFileSync(join(ws.cwd, 'spec.md'), 'REQ-1: export x as 1\n');
   writeFileSync(join(ws.cwd, 'old.js'), 'export const committed = 1;\n');
@@ -610,7 +610,7 @@ test('a second Hermes build command keeps the session review limit', async t => 
 
 // node --test --test-name-pattern='from before the build' test/hermes-adapter.test.mjs
 test('edits from before each Hermes build command do not open a check', async t => {
-  const { send, cwd } = workspace(t, { HERMES_MODULATOR_ROLE: 'chat' });
+  const { send, cwd } = workspace(t, { MODULATOR_ROLE: 'chat' });
   const edit = async content => {
     const call = { ...write, tool_call_id: content, args: { ...write.args, content } };
     await send('tool_call', call);

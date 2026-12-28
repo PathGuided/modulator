@@ -13,7 +13,6 @@ import {
 } from '../../packs/index.mjs';
 import { ruleDescriptions } from '../activity-line.mjs';
 import { buildReviewPrompt, buildReviewTask, readReviewOutput, readSpec } from '../claude-code/spawn-review.mjs';
-import { pickEnv } from '../env.mjs';
 import {
   buildPiAdapterCapabilities, checkoutRoot, createPiAdapter, createPiHookController, isPathOutsideCheckout,
 } from '../pi/index.mjs';
@@ -109,9 +108,11 @@ async function toolResult(session, request) {
   return { result: [first, formattedNotes].filter((part) => part.length > 0).join('\n\n') };
 }
 
-function readSettings(cwd, env) {
+function readSettings(cwd, env, { stacks, opinions, disabledRules }) {
   try {
-    return resolveSessionConfig({ adapterId: 'hermes', cwd, env });
+    return resolveSessionConfig({
+      adapterId: 'hermes', cwd, env, cliFlags: { stacks, opinions, disabledRules }, flagSource: 'plugin settings',
+    });
   } catch (error) {
     throw new SettingError(error.message);
   }
@@ -131,27 +132,26 @@ function captureBaseline(cwd, repoPath, scratchDir, warn) {
   }
 }
 
-async function openSession({ cwd, session_id, model, build = false, can_review: canReview = false }, env, session) {
+async function openSession({ cwd, session_id, model, build = false, can_review: canReview = false }, env, settings, session) {
   const warn = message => session.warnings.push(message);
-  const option = key => pickEnv(env, 'HERMES_MODULATOR_' + key, 'MODULATOR_' + key)?.trim();
-  if (option('MODE')?.toLowerCase() === 'off') return null;
+  if (env.MODULATOR_MODE?.trim().toLowerCase() === 'off') return null;
   const repoPath = checkoutRoot(cwd);
   const registry = createDefaultRegistry();
-  const config = readSettings(repoPath, env);
+  const config = readSettings(repoPath, env, settings);
   const { mode, stacks, opinions, disabledRules, disabledRulesSource, warnings } = config;
   session.mode = mode;
   if (mode === 'off') return null;
-  if (!['build', 'chat'].includes(config.role)) throw new SettingError('Set HERMES_MODULATOR_ROLE to chat or build.');
+  if (!['build', 'chat'].includes(config.role)) throw new SettingError('Set the role of the plugin, or MODULATOR_ROLE, to chat or build.');
   const role = build ? 'build' : config.role;
   for (const warning of warnings) warn(`${warning}.`);
   const discovery = discoverPacks({
     repoPath, registry, stacks, detectStacks: stacks === null, includeFailedTeamPacks: true, opinions,
   });
-  const stateDir = resolve(option('STATE_DIR') || defaultStateDir());
+  const stateDir = resolve(env.MODULATOR_STATE_DIR?.trim() || defaultStateDir());
   const scratchDir = join(stateDir, 'scratch');
   const storage = [stateDir, scratchDir, defaultRecordsDir(stateDir), join(stateDir, 'trust-store.json')];
   if (storage.some(path => !isPathOutsideCheckout(path, repoPath))) {
-    throw new SettingError('Set HERMES_MODULATOR_STATE_DIR outside the checkout.');
+    throw new SettingError('Set the records folder of the plugin, or MODULATOR_STATE_DIR, to a folder outside the checkout.');
   }
   const capabilities = buildHermesAdapterCapabilities({ canReview });
   const resolution = resolvePacks(discovery.packs, {
@@ -189,7 +189,7 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   });
   const roles = stackDigestRoles(resolution.activeRules);
   const activity = createActivity({
-    mode, notices: config.notices, describeRule: ruleDescriptions(resolution.activeRules),
+    mode, notices: settings.notices ?? config.notices, describeRule: ruleDescriptions(resolution.activeRules),
     counts: session.counts,
     startsReviews: allowReviewCalls && resolution.activeRules.some(({ rule }) => rule.id === 'fresh-self-review'),
   });
@@ -212,7 +212,8 @@ async function openSession({ cwd, session_id, model, build = false, can_review: 
   return { controller, activity, role, getAccounting: () => adapter.getSessionAccounting(session_id) };
 }
 
-export function createHermesHandler(env = process.env) {
+/** `settings` are the plugin's own: `stacks`, `opinions`, `disabledRules` and `notices`, each only if it is set. */
+export function createHermesHandler(env = process.env, settings = {}) {
   const sessions = new Map();
   async function handle(request) {
     const { event, session_id: id, cwd } = request;
@@ -242,7 +243,7 @@ export function createHermesHandler(env = process.env) {
           cwd, folder: cwd, warnings: [], noted: new Set(), startSent: false, prompts: [], spec: null, rejected: [],
           review: null, baseline: null, nextSeq: 0, ...kept,
         };
-        Object.assign(session, await openSession(request, env, session));
+        Object.assign(session, await openSession(request, env, settings, session));
         sessions.set(id, session);
       }
       if (!session.controller) return event === 'status' ? { message: 'Modulator is off in this project.' } : {};

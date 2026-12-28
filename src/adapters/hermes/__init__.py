@@ -26,11 +26,11 @@ _HERE = Path(__file__).resolve().parent
 _PACKAGED = _HERE / "src" / "adapters" / "hermes" / "bridge.mjs"
 _BRIDGE = _PACKAGED if _PACKAGED.is_file() else _HERE / "bridge.mjs"
 _CHILD_ENV = {
-    "MODULATOR_MODEL_PROFILES", "MODULATOR_PROFILE_CONTEXT", "MODULATOR_USER_CONFIG", "MODULATOR_NOTICES",
-    "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR",
+    "MODULATOR_USER_CONFIG", "PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR",
     "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "LOCALAPPDATA", "APPDATA",
 }
-_SETTINGS = ("MODE", "ROLE", "STACK", "OPINIONS", "DISABLE_RULES", "STATE_DIR")
+_SESSION_SETTINGS = ("mode", "role", "state_dir")  # A `MODULATOR_*` variable replaces each of these.
+_BRIDGE_SETTINGS = {"stack": "stacks", "opinions": "opinions", "disable_rules": "disabledRules"}  # The others.
 _FINISH_CALLBACKS = 8
 _UNOPENED = ("end", "compact", "review_task", "review_result")  # These never open a session.
 _NODE_IS_TOO_OLD = 3  # An exit code of the bridge.
@@ -52,30 +52,38 @@ class _Failed(OSError):
     pass
 
 
+def _text(value):
+    if value is False:  # YAML reads a bare `off` as false.
+        return "off"
+    if isinstance(value, list):
+        return ",".join(map(str, value))
+    return "" if value is None else str(value)
+
+
 def _child_env(settings):
     """A running gateway keeps the environment it started with, so the profile's own settings work too."""
     env = {key: os.environ[key] for key in _CHILD_ENV if key in os.environ}
-    if "MODULATOR_NOTICES" not in env and settings.get("notices") is False:
-        env["MODULATOR_NOTICES"] = "off"
-    for key in _SETTINGS:
-        names = ("HERMES_MODULATOR_" + key, "MODULATOR_" + key)
-        env.update({name: os.environ[name] for name in names if name in os.environ})
-        if not any(name in env for name in names):
-            value = settings.get(key.lower())
-            if value is False:  # YAML reads a bare `off` as false.
-                value = "off"
-            if isinstance(value, list):
-                value = ",".join(map(str, value))
-            if value not in (None, ""):
-                env[names[0]] = str(value)
+    for key in _SESSION_SETTINGS:
+        name = "MODULATOR_" + key.upper()
+        if value := os.environ.get(name, _text(settings.get(key))):
+            env[name] = value
     return env
+
+
+def _bridge_argument(settings):
+    """The settings of the plugin that the bridge takes as its argument."""
+    options = {name: _text(settings.get(key)) for key, name in _BRIDGE_SETTINGS.items()}
+    if settings.get("notices") is False:
+        options["notices"] = "off"
+    return json.dumps({name: value for name, value in options.items() if value})
 
 
 class _Bridge:
     """One Node process. It serializes request/reply pairs across Hermes' concurrent tool callbacks."""
 
-    def __init__(self, env):
+    def __init__(self, env, argument):
         self.env = env
+        self.argument = argument
         self.lock = threading.Lock()
         self.process = None
         self.failures = 0
@@ -127,7 +135,7 @@ class _Bridge:
                 return {}
             try:
                 self.process = subprocess.Popen(
-                    ["node", str(_BRIDGE)],
+                    ["node", str(_BRIDGE), self.argument],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     env=self.env,
                 )
@@ -162,8 +170,9 @@ class _Bridge:
 class _Bridges:
     """One process for each project, so that slow work in one does not hold up sessions in another."""
 
-    def __init__(self, env):
+    def __init__(self, env, argument):
         self.env = env
+        self.argument = argument
         self.lock = threading.Lock()
         self.bridges = {}  # Project folder -> its bridge.
         self.folders = {}  # Session ID -> project folder.
@@ -188,7 +197,7 @@ class _Bridges:
             return {}
         unused = None
         with self.lock:
-            bridge = self.bridges.setdefault(folder, _Bridge(self.env))
+            bridge = self.bridges.setdefault(folder, _Bridge(self.env, self.argument))
             if event in ("end", "compact"):
                 self.folders.pop(payload.get("old_session_id") or session_id, None)
             if event != "end":
@@ -227,17 +236,17 @@ def _show(ctx, line):
 
 
 class _State:
-    def __init__(self, ctx, env):
+    def __init__(self, ctx, env, argument):
         self.env = env
         self.finished = {}  # Session ID -> the finish attempt of this turn that was already answered.
         self.builds = set()  # Sessions where the user ran the build command.
         self.off = set()  # Sessions where the user turned Modulator off.
         self.told = set()  # Sessions whose user knows that the checks do not run.
-        self.bridges = _Bridges(env)
+        self.bridges = _Bridges(env, argument)
         self.reviewers = reviews.Reviewers(ctx.on_cleanup)
 
     def setting(self, key, default):
-        return self.env.get("HERMES_MODULATOR_" + key, self.env.get("MODULATOR_" + key, default)).strip().lower()
+        return self.env.get("MODULATOR_" + key, default).strip().lower()
 
     def close(self):
         self.reviewers.stop()
@@ -286,7 +295,7 @@ class _State:
 def setup(ctx: SetupContext):
     global _state
     env = _child_env(ctx.services.settings)
-    state = _State(ctx, env)
+    state = _State(ctx, env, _bridge_argument(ctx.services.settings))
     if state.setting("MODE", "active") == "off":
         _state = None
         return
