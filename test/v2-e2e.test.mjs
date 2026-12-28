@@ -2228,6 +2228,65 @@ test('Pi review shell checks the changed behavior in its copy and refuses a suit
   assert.equal(run.gitStatus, ' M src/routes.mjs\n');
 });
 
+// node --test --test-name-pattern='Pi review shell env opt-in' test/v2-e2e.test.mjs
+test('Pi review shell env opt-in copies symlinked dependencies and scopes follow-up shell prompts', async t => {
+  const ws = makeTempGitRepo({
+    '.gitignore': 'node_modules\n',
+    'check-dep.mjs': "import { readFileSync } from 'node:fs';\nconsole.log(readFileSync('node_modules/fixture', 'utf8'));\n",
+  });
+  t.after(ws.cleanup);
+  const externalDeps = join(ws.outer, 'external-node-modules');
+  mkdirSync(externalDeps, { recursive: true });
+  writeFileSync(join(externalDeps, 'fixture'), 'symlinked-ready');
+  symlinkSync(externalDeps, join(ws.dir, 'node_modules'), 'dir');
+
+  let round = 0;
+  const results = [];
+  const reviewers = scriptReviewers({
+    reviews: [
+      (ctx, request) => {
+        if (request.first) {
+          round = 1;
+          return toolCall('bash', { command: 'node check-dep.mjs' });
+        }
+        results.push(messageText(ctx.messages.findLast(m => m.role === 'toolResult')));
+        return toolCall('modulator_complete_review', {
+          verdict: 'needs-fix',
+          findings: [{ severity: 'HIGH', file: 'src/routes.mjs', line: 1, summary: 'Missing guard', evidence: 'no guard', correction: 'add guard' }],
+          summary: 'Needs guard',
+        });
+      },
+      (ctx, request) => {
+        if (request.first) round = 2;
+        return toolCall('modulator_complete_review', { verdict: 'pass', findings: [], summary: 'Fixed' });
+      },
+    ],
+  });
+  const run = await runV2PiSession({
+    workspace: ws,
+    reviewers,
+    env: { MODULATOR_ROLE: 'build', MODULATOR_REVIEW_SHELL: '1' },
+    otherModelIds: ['meta/muse-ember-1.1'],
+    flags: { 'modulator-review-model': 'openrouter/meta/muse-ember-1.1' },
+    prompts: ['Add a /metrics route'],
+    responses: [
+      addRoute,
+      complete(),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('edit', {
+        path: 'src/routes.mjs', edits: [{ oldText: "'/metrics',", newText: "'/metrics', // guarded" }],
+      })], { stopReason: 'toolUse' }),
+      complete(),
+    ],
+  });
+
+  assert.equal(round, 2);
+  assert.match(results[0], /symlinked-ready/, 'symlinked dependency dir from omittedLinks must be copied into review shell worktree');
+  assert.match(reviewers.reviews()[0].prompt, /permitted non-default option/);
+  assert.doesNotMatch(reviewers.reviews()[1].prompt, /permitted non-default option/);
+  assert.match(reviewers.reviews()[1].prompt, /verify that repaired behaviors work/);
+  assert.equal(run.toolResults.at(-1).details.reviewResult?.verdict, 'pass');
+});
+
 // node --test --test-name-pattern='v2 build can read' test/v2-e2e.test.mjs
 test('v2 build can read the whole spec that is attached now, and no longer once it is replaced or cleared', async t => {
   const ws = makeTempGitRepo();

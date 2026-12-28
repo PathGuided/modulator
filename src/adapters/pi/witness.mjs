@@ -195,9 +195,9 @@ async function copyDependencies(root, path, omittedLinks, signal) {
 
 /** Only the parent can opt a disposable Pi review into command execution. */
 export async function createReviewShell({
-  piAgent, projectRoot, workspaceRoot, workspacePath, isolationKind, reviewDepth, signal = new AbortController().signal,
+  piAgent, projectRoot, workspaceRoot, workspacePath, isolationKind, omittedLinks = [], reviewDepth, signal = new AbortController().signal,
 }) {
-  if (isolationKind === 'git_worktree') await copyDependencies(projectRoot, workspaceRoot, [], signal);
+  if (isolationKind === 'git_worktree') await copyDependencies(projectRoot, workspaceRoot, omittedLinks, signal);
   signal.throwIfAborted();
   const env = { ...isolatedEnv(process.env, workspacePath), MODULATOR_REVIEW_DEPTH: String(reviewDepth) };
   // A shell startup script or nested test runner can change what a probe runs.

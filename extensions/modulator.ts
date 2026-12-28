@@ -836,6 +836,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		};
 
+		const reviewShellEnabled = (): boolean =>
+			pi.getFlag("modulator-review-shell") === true || isTruthyEnv(env.MODULATOR_REVIEW_SHELL);
 		const getReviewModel = () => v2Settings?.models.review ?? null;
 		const getSecondLookModel = () => v2Settings?.models.secondLook ?? null;
 		const getWitnessSetting = () => v2Settings?.models.witness ?? null;
@@ -994,7 +996,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}),
-					createReviewShell: pi.getFlag("modulator-review-shell") === true ? createReviewShell : undefined,
+					createReviewShell: reviewShellEnabled() ? createReviewShell : undefined,
 					thinkingForModel: (model: ExtensionContext["model"]) =>
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
 							explicitThinking: reviewer?.thinking ?? null,
@@ -1424,6 +1426,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`role: ${st?.role ?? v2Role} (phase: ${st?.phase ?? v2Role})`,
 					`model: ${modelLabel}`,
 					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
+					...(reviewShellEnabled() ? [`review_shell: on`] : []),
 					...(getSecondLookModel() ? [`second_look: ${getSecondLookModel()}`] : []),
 					...(getWitnessModels().length ? [`witness: ${getWitnessModels().join(", ")}`] : []),
 					`packs: ${packsSummary || "none"}`,
