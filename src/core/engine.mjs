@@ -1111,7 +1111,10 @@ export function createEngine({
             ...(cand.message !== undefined ? { message: cand.message } : {}),
             ...(cand.transform ? { transform: cand.transform } : {}),
             ...(cand.transform_params ? { transform_params: structuredClone(cand.transform_params) } : {}),
-            ...(item.combined_rule_ids ? { combined_rule_ids: [...item.combined_rule_ids] } : {}),
+            ...(item.combined_rule_ids ? {
+              combined_rule_ids: [...item.combined_rule_ids],
+              combined_refusals: item.combined_refusals,
+            } : {}),
             prompt_position: cand.prompt_position,
             proposed_bytes: cand.proposed_bytes,
           });

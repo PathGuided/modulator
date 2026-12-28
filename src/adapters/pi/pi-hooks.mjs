@@ -2097,10 +2097,16 @@ export function createPiHookController({
         repairRound += 1;
         phase = sanitizePhase(`repair-${repairRound}`);
         updateUiStatus(ctx);
-        // `triage-findings` asks the reviewer to sort its findings. The builder only gets the findings.
-        const triage = verdictDecision.actions.find(action => action.rule_id === 'triage-findings');
-        let verdictRefusalReason = verdictCtx.finishRefusal?.reason
-          .replace(`[triage-findings] ${triage?.message}`, () => '').trim();
+        // Triage addresses the reviewer, even when combined with guidance for the builder.
+        let verdictRefusalReason = verdictCtx.finishRefusal?.reason;
+        if (verdictCtx.finishRefusal?.ruleIds.includes('triage-findings')) {
+          verdictRefusalReason = verdictDecision.actions
+            .filter(action => action.action_type === 'refuse' && action.target === 'finish')
+            .flatMap(action => action.combined_refusals ?? [action])
+            .filter(part => part.rule_id !== 'triage-findings' && part.message)
+            .map(part => `[${part.rule_id}] ${part.message}`)
+            .join('\n');
+        }
         if (
           guardOn('trace-test-flaw-slicer') &&
           currentMode === 'active' &&

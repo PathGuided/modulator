@@ -2725,6 +2725,42 @@ test('the builder does not get the reviewer instruction to sort findings', async
   assert.match(reason, /One[^]*Four/);
 });
 
+// node --test --test-name-pattern='combined review refusal' test/pi-adapter.test.mjs
+test('a combined review refusal keeps triage with the reviewer and sends the other guidance to the builder', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const findings = ['One', 'Two', 'Three', 'Four'].map(summary => ({
+    severity: 'blocking', path: 'tests/app.test.mjs', summary,
+  }));
+  const adapter = createPiAdapter({
+    cwd, scratchDir, registry, preferWorktree: false,
+    reviewRunner: async () => ({ verdict: 'needs-fix', findings }),
+  });
+  const start = async role => {
+    const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+    const controller = createPiHookController({ adapter, engine, cwd, role });
+    const { ctx } = createScriptedPiRuntime({ cwd, sessionId: role, model: { provider: 'mock', id: 'workhorse' } });
+    await controller.onSessionStart({}, ctx);
+    return event => controller.onFinishAttempt(event, ctx);
+  };
+  const review = await start('review');
+  const refusal = await review({
+    verdict: 'needs-fix',
+    review_result: { reviewer_session_id: 'review', verdict: 'needs-fix', findings },
+  });
+  assert.match(refusal.reason, /Deduplicate your findings/);
+  assert.match(refusal.reason, /Trace the production code/);
+
+  const build = await start('build');
+  writeFileSync(join(cwd, 'src/app.mjs'), 'export const greet = () => "bye";\n');
+  const { reason } = await build({});
+  assert.doesNotMatch(reason, /triage-findings|Deduplicate your findings/);
+  assert.match(reason, /Trace the production code/);
+  assert.match(reason, /One[^]*Two[^]*Three[^]*Four/);
+});
+
 // node --test --test-name-pattern='Git cannot resolve a review finding' test/pi-adapter.test.mjs
 test('Missing Git cannot resolve a review finding or invalidate the last observed revision', async t => {
   const { cwd, finish } = await buildWithOpenFindings(t);

@@ -260,6 +260,7 @@
  * @property {string} [transform]
  * @property {Record<string, unknown>} [transform_params]
  * @property {string[]} [combined_rule_ids]
+ * @property {{rule_id: string, message: string}[]} [combined_refusals] Ordered messages before formatting, including the primary refusal.
  * @property {string} [prompt_position]
  * @property {number} proposed_bytes
  */
