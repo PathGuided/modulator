@@ -13,7 +13,7 @@ import { coneDependencyLines } from './cone-dependencies.mjs';
 
 // Larger specs and changes skip the second look cleanly.
 export const SECOND_LOOK_MAX_CHARS = 600_000;
-export const SECOND_LOOK_TIMEOUT_MS = 180_000;
+export const SECOND_LOOK_TIMEOUT_MS = 10 * 60_000;
 // Marks the message in a saved session, so `continue` does not ask twice.
 export const SECOND_LOOK_MARK = '[modulator second-look]';
 const MAX_PICKS = 3;

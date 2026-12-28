@@ -374,7 +374,7 @@ The agent gets these as places to check, not as findings, and is told to leave c
 
 - **When it runs:** only in `active` mode and the `build` role, after a completed review or in place of one that a witness check replaces. There is none if reviews are off, if the agent rejected a finding, or if a finish check is unresolved. If the build's model gets no review, there is a second look only with a witness check that replaces the review.
 - **Cost:** its provider bills one request and receives the spec, your messages and the diff, including new files that Git does not ignore. The request counts toward `max_spend_usd` and `max_elapsed_ms`. The edits that follow use the normal spending and time limits too, and get another review only if the review limit allows one.
-- **Limits:** three minutes, and 600,000 characters for the task and diff together. `xhigh` and `max` thinking are lowered to `high`. Without a thinking level in the model name, it uses the session's level.
+- **Limits:** ten minutes, and 600,000 characters for the task and diff together. `xhigh` and `max` thinking are lowered to `high`. Without a thinking level in the model name, it uses the session's level.
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally.
 
 Choose a model other than the build's. Modulator warns if they are the same.
