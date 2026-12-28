@@ -181,12 +181,7 @@ export function loadUserConfig({ checkout, env = process.env }) {
   return result;
 }
 
-/**
- * Whether the user wants the lines about what Modulator does, as `{ value, source }`. `MODULATOR_NOTICES`
- * comes before `user`, the result of `loadUserConfig`. An empty variable makes no choice.
- */
-export function resolveNotices(env, user) {
-  const choice = env.MODULATOR_NOTICES?.trim();
-  if (choice) return { value: /^(?:off|0|false|no)$/i.test(choice) ? 'off' : 'on', source: 'MODULATOR_NOTICES' };
+/** Whether the user wants the lines about what Modulator does, as `{ value, source }`. `user` comes from `loadUserConfig`. */
+export function resolveNotices(user) {
   return user.config.notices ? { value: user.config.notices, source: user.path } : { value: 'on', source: 'default' };
 }
