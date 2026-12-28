@@ -732,6 +732,24 @@ test('with its own review model the review runs first, and the witness check fol
   assert.deepEqual(repaired.finishes[2].details.reportedFixes, [1]);
 });
 
+// node --test --test-name-pattern='log of a study' test/witness.test.mjs
+test('the log of a study has the cost and outcome of each check by another model', { skip }, async t => {
+  const run = await build(t, {
+    env: { PI_MODULATOR_AB_STAGE: 'build' }, config: { review_model: 'own/review', second_look_model: 'looker/look' },
+    searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), complete(), edit(FIXED), complete()],
+  });
+  const rows = readFileSync(join(run.ws.outer, 'state', 'ab-build.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(rows.filter(row => row.type !== 'finish').map(row => [row.type, row.check, row.model, row.found, row.skipped]), [
+    ['activated', undefined, undefined, undefined, undefined],
+    ['review', undefined, undefined, undefined, undefined],
+    ['extra_check', 'second look', 'looker/look', 1, null],
+    ['extra_check', 'witness check', 'other/one', 1, null],
+    ['extra_check', 'witness replay', null, 0, null],
+  ]);
+  const paid = rows.filter(row => row.type === 'extra_check').map(row => typeof row.usage?.spend_usd);
+  assert.deepEqual(paid, ['number', 'number', 'undefined']);
+});
+
 test('a second look still runs, before the witness check, when that check replaces the review', { skip }, async t => {
   const run = await build(t, {
     config: { second_look_model: 'looker/look' }, searches: [{ probes: [EMPTY] }],

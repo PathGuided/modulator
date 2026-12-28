@@ -489,6 +489,7 @@ export function createPiHookController({
   onOutcomes = null, // (outcomes)
   onToolResultActivity = null, // (outcomes, tool with a built-in note or null), after handing off the result or steer.
   onFinishResult = null,
+  onExtraCheck = null, // (name, result) after a second look, witness check or witness replay, also if it was skipped.
   onUserSteer = null,
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   // Null where every repair is reviewed again, so that the builder need not list its fixes.
@@ -2186,6 +2187,7 @@ export function createPiHookController({
     } finally {
       extraCheckAbort = null;
     }
+    onExtraCheck?.(name, result);
     if (sessionId !== session) return { stop: { accepted: false, refused: true, reason: `Session changed during the ${name}` } };
     // Charged to the build with its next event.
     if (limits.charge_reviews_and_retries !== false) addUsage(result?.usage);
