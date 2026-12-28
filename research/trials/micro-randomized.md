@@ -30,15 +30,7 @@ Only moments where the reminder would have been sent are decision points. A mome
 
 ## Run
 
-The Pi adapter reads the plan in a study session. The plan and the state directory stay outside the working copy, and only the builder is randomized.
-
-```sh
-export PI_MODULATOR_AB_STAGE=build
-export PI_MODULATOR_MICRO_PLAN="$STUDY/micro-plan.json"
-export MODULATOR_STATE_DIR="$STUDY/sessions/$RUN/state"
-```
-
-Each draw is appended to `ab-build.jsonl` in the state directory as `{"type":"micro","session_id","rule_id","arm","turn","seq"}`. Use one state directory per session. A withheld reminder is recorded with the suppression reason `study_withheld`. The study runner owns models, credentials, budget and grading, as in a [paired comparison](README.md#run-a-paired-comparison).
+No host reads a plan on its own. The study runner passes it to `createEngine({ microRandomize: { ...plan, onAssign } })` in the builder's session, and `onAssign` appends each draw to `ab-build.jsonl` in that session's state directory as `{"type":"micro","session_id","rule_id","arm","turn","seq"}`. Keep the plan and the state directory outside the working copy, and use one state directory per session. A withheld reminder is recorded with the suppression reason `study_withheld`. The study runner owns models, credentials, budget and grading, as in a [paired comparison](README.md#run-a-paired-comparison).
 
 ## Score
 
