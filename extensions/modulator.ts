@@ -836,8 +836,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		};
 
-		const reviewShellEnabled = (): boolean =>
-			pi.getFlag("modulator-review-shell") === true || isTruthyEnv(env.MODULATOR_REVIEW_SHELL);
+		const reviewShellEnabled = (): boolean => Boolean(v2Settings?.reviewShell);
 		const getReviewModel = () => v2Settings?.models.review ?? null;
 		const getSecondLookModel = () => v2Settings?.models.secondLook ?? null;
 		const getWitnessSetting = () => v2Settings?.models.witness ?? null;
@@ -950,6 +949,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					review: readModelFlag(pi, argv, "modulator-review-model"),
 					secondLook: readModelFlag(pi, argv, "modulator-second-look"),
 					witness: readModelFlag(pi, argv, "modulator-witness"),
+					reviewShell: pi.getFlag("modulator-review-shell") === true ? true : null,
 					disabledRules: options.disabledRules,
 				},
 			});

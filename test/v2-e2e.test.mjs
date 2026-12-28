@@ -2228,8 +2228,8 @@ test('Pi review shell checks the changed behavior in its copy and refuses a suit
   assert.equal(run.gitStatus, ' M src/routes.mjs\n');
 });
 
-// node --test --test-name-pattern='Pi review shell env opt-in' test/v2-e2e.test.mjs
-test('Pi review shell env opt-in copies symlinked dependencies and scopes follow-up shell prompts', async t => {
+// node --test --test-name-pattern='Pi review shell user config' test/v2-e2e.test.mjs
+test('Pi review shell user config copies symlinked dependencies and scopes follow-up shell prompts', async t => {
   const ws = makeTempGitRepo({
     '.gitignore': 'node_modules\n',
     'check-dep.mjs': "import { readFileSync } from 'node:fs';\nconsole.log(readFileSync('node_modules/fixture', 'utf8'));\n",
@@ -2265,7 +2265,8 @@ test('Pi review shell env opt-in copies symlinked dependencies and scopes follow
   const run = await runV2PiSession({
     workspace: ws,
     reviewers,
-    env: { MODULATOR_ROLE: 'build', MODULATOR_REVIEW_SHELL: '1' },
+    env: { MODULATOR_ROLE: 'build' },
+    config: { review_shell: 'on' },
     otherModelIds: ['meta/muse-ember-1.1'],
     flags: { 'modulator-review-model': 'openrouter/meta/muse-ember-1.1' },
     prompts: ['Add a /metrics route'],
