@@ -345,7 +345,7 @@ const artifactParameters = Type.Object({
 	}),
 	payload: Type.String({
 		description:
-			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'. In a matrix, copy each case the spec lists as its own edge_or_fault_cases entry, in the spec's words, and add one for each 'never' or 'zero X' rule. Certify a row only when each of its cases has its own passing check.",
+			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command, verified_cases: [{ case, test_file, test_name }] }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'. In a matrix, copy each case the spec lists as its own edge_or_fault_cases entry, in the spec's words, and add one for each 'never' or 'zero X' rule. Certify a row only when each of its cases has its own passing check in verified_cases pointing to an existing test_file and test_name executed by last_run_command.",
 	}),
 });
 
@@ -541,8 +541,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		let reportReviewProgress: ((replies: number) => void) | null = null;
 		let restoreRoleThinking: (() => void) | null = null;
 		let explicitModelRole: V2Role | null = null;
-		// Requirement IDs of the matrix recorded for the current build; a certification must cover them.
+		// Requirements of the matrix recorded for the current build; a certification must cover them and their edge cases.
 		let v2MatrixIds: string[] = [];
+		let v2MatrixRows: any[] = [];
 		let previousReviewPasses = 0;
 		let v2Settings: ReturnType<typeof resolveSessionConfig> | null = null;
 		let v2UserConfigTold = false;
@@ -1479,8 +1480,23 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					let text = params.payload;
 					let rows = "";
 					let matrixIds = v2MatrixIds;
+					let matrixRows = v2MatrixRows;
 					if (params.kind !== "plan") {
-						const check = checkProtocolArtifact(params.kind, params.payload, { matrixIds: v2MatrixIds });
+						const evidence = v2Controller?.getState?.()?.verificationEvidence;
+						const check = checkProtocolArtifact(
+							params.kind,
+							params.payload,
+							params.kind === "certification"
+								? {
+									matrixIds: v2MatrixIds,
+									matrixRows: v2MatrixRows,
+									cwd: lastCtx.cwd,
+									observedPassingCommands: evidence?.passingCommands ?? [],
+									observedPassingCommandsSinceLastEdit: evidence?.passingCommandsSinceLastEdit ?? [],
+									hasEditedFile: Boolean(evidence?.hasEditedFile),
+								}
+								: { matrixIds: v2MatrixIds },
+						);
 						if (!check.ok) {
 							return {
 								content: [{ type: "text", text: check.summary }],
@@ -1490,7 +1506,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 						}
 						text = JSON.stringify(check.value, null, 2);
 						rows = ` (${check.requirementIds.length} requirements)`;
-						if (params.kind === "matrix") matrixIds = check.requirementIds;
+						if (params.kind === "matrix") {
+							matrixIds = check.requirementIds;
+							matrixRows = Array.isArray(check.value?.requirements) ? check.value.requirements : [];
+						}
 					}
 					const scratch = getScratchDir(lastCtx, "modulator-v2-scratch");
 					const artDir = join(scratch, "task-artifacts");
@@ -1501,6 +1520,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					mkdirSync(artDir, { recursive: true, mode: 0o700 });
 					writeFileSync(outPath, `${text}\n`, { flag: "wx", mode: 0o600 });
 					v2MatrixIds = matrixIds;
+					v2MatrixRows = matrixRows;
 					return {
 						content: [
 							{
@@ -1626,6 +1646,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const rejected = result.rejectedFindings ?? [];
 					const fixed = result.reportedFixes ?? [];
 					v2MatrixIds = [];
+					v2MatrixRows = [];
 					return {
 						content: [{
 							type: "text",
@@ -1851,6 +1872,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}));
 			previousReviewPasses = 0;
 			v2MatrixIds = [];
+			v2MatrixRows = [];
 			v2RecordsWarned = false;
 			lastCtx = ctx;
 			const rawEngine = readTextFlag(pi, "modulator-engine").toLowerCase();
@@ -1972,6 +1994,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					v2Role = targetRole;
 					v2FinishAccepted = false;
 					v2MatrixIds = [];
+					v2MatrixRows = [];
 					await v2Controller?.onInput({ text }, ctx);
 					syncRoleThinking(ctx);
 					tellUserConfigProblems(ctx);
@@ -2444,6 +2467,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const rawSpecPath = rest.join(" ").trim();
 					if (!rawSpecPath) {
 						v2MatrixIds = [];
+						v2MatrixRows = [];
 						activeSpec = null;
 						specError = null;
 						if (engineKind === "v1") rebuildV1Session(ctx);
@@ -2454,6 +2478,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					const ok = await loadSpecFile(ctx, rawSpecPath);
 					if (ok && activeSpec) {
 						v2MatrixIds = [];
+						v2MatrixRows = [];
 						if (engineKind === "v1") rebuildV1Session(ctx);
 						else showStatus(ctx);
 						const warnNote = activeSpec.warnings?.length
@@ -2474,9 +2499,13 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					verb === "ambient"
 				) {
 					if ((verb === "build" || verb === "review") && rest.length > 0) {
-						if (await loadSpecFile(ctx, rest.join(" "))) v2MatrixIds = [];
+						if (await loadSpecFile(ctx, rest.join(" "))) {
+							v2MatrixIds = [];
+							v2MatrixRows = [];
+						}
 					} else if (verb === "build") {
 						v2MatrixIds = [];
+						v2MatrixRows = [];
 					}
 					if (engineKind === "v2") {
 						v2Role = verb === "ambient" ? "chat" : verb;

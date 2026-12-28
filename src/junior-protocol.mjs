@@ -7,8 +7,8 @@
 // Artifacts are stored strictly under <scratchDir>/junior-protocol/ (outside git checkout).
 // Pure Node.js ESM, stdlib-only.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
 export const JUNIOR_PROTOCOL_SCHEMA_VERSION = 'pi-modulator-junior-protocol/v1';
 export const DEFAULT_MIN_SPEC_CHARS = 4000;
@@ -265,20 +265,148 @@ export function writeProtocolArtifact(scratchDir, kind, payload, { spec = null }
 
 const EXPECTED_PAYLOADS = {
   matrix: '{"requirements":[{"id":"REQ-1","clause":"behavior in 8+ characters","edge_or_fault_cases":["case"],"planned_test_file":"test/x.test.mjs","verification_command":"npm test"}]} (planned_test_file or verification_command may be omitted, not both)',
-  certification: '{"verified_requirements":[{"req_id":"REQ-1","status":"verified","last_run_passed":true,"last_run_command":"npm test"}],"self_review":{"baseline_tests_intact":true,"no_untested_clauses":true,"boundary_and_fault_paths_checked":true}}',
+  certification: '{"verified_requirements":[{"req_id":"REQ-1","status":"verified","last_run_passed":true,"last_run_command":"npm test","verified_cases":[{"case":"edge case from matrix","test_file":"test/x.test.mjs","test_name":"test name in file"}]}],"self_review":{"baseline_tests_intact":true,"no_untested_clauses":true,"boundary_and_fault_paths_checked":true}}',
 };
 const MAX_REPORTED_ISSUES = 10;
+const MAX_TEST_FILE_BYTES = 512 * 1024;
+
+function resolveCheckoutFile(cwd, rawPath) {
+  const cleaned = String(rawPath ?? '').trim();
+  if (!cleaned || isExternalOrTraversalPath(cleaned)) return null;
+  try {
+    const root = realpathSync(resolve(cwd));
+    const candidate = resolve(root, cleaned);
+    if (!existsSync(candidate)) return null;
+    const realTarget = realpathSync(candidate);
+    const rel = relative(root, realTarget);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+    if (!lstatSync(realTarget).isFile()) return null;
+    return realTarget;
+  } catch {
+    return null;
+  }
+}
+
+function readBoundedFileText(filePath, maxBytes = MAX_TEST_FILE_BYTES) {
+  try {
+    const stat = lstatSync(filePath);
+    if (stat.size <= maxBytes) return readFileSync(filePath, 'utf8');
+    const fd = openSync(filePath, 'r');
+    try {
+      const buf = Buffer.allocUnsafe(maxBytes);
+      const bytesRead = readSync(fd, buf, 0, maxBytes, 0);
+      return buf.subarray(0, bytesRead).toString('utf8');
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+}
+
+function testNamePresentInSource(sourceText, rawName) {
+  const name = String(rawName ?? '').trim();
+  if (!sourceText || name.length < 3) return false;
+  if (sourceText.includes(name)) return true;
+
+  // Go subtests (`TestParent/child_case`) or path-like nested test labels.
+  if (name.includes('/')) {
+    const parts = name.split('/').map(p => p.trim()).filter(Boolean);
+    if (parts.length >= 2 && parts[0].length >= 3 &&
+        parts.every(p => p.length >= 2 && (sourceText.includes(p) || sourceText.includes(p.replace(/_/g, ' '))))) {
+      return true;
+    }
+  }
+
+  // Parameterized test names (`test_fn[param]`).
+  const bracket = /^([^\[\]]{3,})\[([^\[\]]*)\]$/.exec(name);
+  if (bracket) {
+    const [, base, param] = bracket;
+    if (sourceText.includes(base.trim()) && (!param.trim() || sourceText.includes(param.trim()))) {
+      return true;
+    }
+  }
+
+  // Qualified class/module test names (`Suite::case` or `Suite.case`).
+  for (const sep of ['::', '.']) {
+    if (name.includes(sep)) {
+      const parts = name.split(sep).map(p => p.trim()).filter(Boolean);
+      if (parts.length >= 2 && parts.every(p => p.length >= 2 && sourceText.includes(p))) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function normalizeCaseLabel(text) {
+  return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function caseMatchesEdge(claimedCase, matrixEdge) {
+  const a = normalizeCaseLabel(claimedCase);
+  const b = normalizeCaseLabel(matrixEdge);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length < Math.min(8, b.length)) return false;
+  return a.includes(b) || b.includes(a);
+}
+
+function normalizeCommand(cmd) {
+  return String(cmd ?? '').trim().replace(/\s+/g, ' ');
+}
+
+function commandSegments(cmd) {
+  return String(cmd ?? '')
+    .split(/&&|\|\||;|\r?\n/)
+    .map(normalizeCommand)
+    .filter(Boolean);
+}
+
+function stripLeadingEnvAssignments(segment) {
+  return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|\S+)\s+)+/, '').trim();
+}
+
+function commandMatchesObserved(claimedCmd, observedCommands) {
+  const claimed = normalizeCommand(claimedCmd);
+  if (!claimed || !Array.isArray(observedCommands) || observedCommands.length === 0) return false;
+  const claimedWithoutEnv = stripLeadingEnvAssignments(claimed);
+  for (const obs of observedCommands) {
+    const normObs = normalizeCommand(obs);
+    if (!normObs) continue;
+    if (normObs === claimed || stripLeadingEnvAssignments(normObs) === claimedWithoutEnv) return true;
+    for (const seg of commandSegments(normObs)) {
+      if (seg === claimed || stripLeadingEnvAssignments(seg) === claimedWithoutEnv) return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Checks a `matrix` or `certification` payload for the v2 engine without writing anything.
  * The caller decides what to store. v2 differs from `writeProtocolArtifact` in these ways:
  *   - a matrix needs one row, because v1's size-based minimum rejects a complete matrix for a small spec;
  *   - the matrix is optional, so a certification is checked against its own entries plus
- *     `matrixIds`, the requirement IDs of the matrix recorded for this build, if any;
+ *     `matrixIds`/`matrixRows`, the requirements of the matrix recorded for this build, if any;
  *   - one surrounding markdown code fence is removed;
- *   - normalize single edge cases and passing status aliases before storage.
+ *   - normalize single edge cases, `edge_case_tests` aliases, and passing status aliases before storage;
+ *   - when `cwd` and `matrixRows` are supplied, verify each matrix edge case maps to a real test file
+ *     and test name on disk; when `observedPassingCommands` is supplied, verify `last_run_command`
+ *     matches an observed passing command in this session.
  */
-export function checkProtocolArtifact(kind, payload, { matrixIds = [] } = {}) {
+export function checkProtocolArtifact(
+  kind,
+  payload,
+  {
+    matrixIds = [],
+    matrixRows = [],
+    cwd = null,
+    observedPassingCommands = null,
+    observedPassingCommandsSinceLastEdit = null,
+    hasEditedFile = false,
+  } = {},
+) {
   const fenced = /^```[^\n]*\n([\s\S]*)\n[ \t]*```$/.exec(payload.trim());
   const parsed = parseArtifactPayload(fenced ? fenced[1] : payload, kind);
   let issues = [];
@@ -305,9 +433,114 @@ export function checkProtocolArtifact(kind, payload, { matrixIds = [] } = {}) {
         issues.push(`verified_requirements[${i}] missing req_id (expected a non-empty string)`);
       }
       if (entry?.status === 'pass' || entry?.status === 'passed') entry.status = 'verified';
+      if (entry && !Array.isArray(entry.verified_cases) && Array.isArray(entry.edge_case_tests)) {
+        entry.verified_cases = entry.edge_case_tests;
+      }
     });
-    requirementIds = [...new Set([...matrixIds, ...entries.map(entry => entry?.req_id).filter(id => typeof id === 'string' && id.trim())])];
+    const rowsById = new Map();
+    for (const row of Array.isArray(matrixRows) ? matrixRows : []) {
+      if (typeof row?.id === 'string' && row.id.trim()) rowsById.set(row.id.trim(), row);
+    }
+    const allMatrixIds = [...new Set([...matrixIds, ...rowsById.keys()])];
+    requirementIds = [...new Set([...allMatrixIds, ...entries.map(entry => entry?.req_id).filter(id => typeof id === 'string' && id.trim())])];
     issues.push(...validateDoneCertification(parsed.value, { requirementIds }).issues);
+
+    // Deterministic $0-LLM verification of executed passing commands.
+    if (Array.isArray(observedPassingCommands)) {
+      let anyRanAfterLastEdit = false;
+      for (const entry of entries) {
+        if (!entry?.req_id || typeof entry.last_run_command !== 'string' || !entry.last_run_command.trim()) continue;
+        if (!commandMatchesObserved(entry.last_run_command, observedPassingCommands)) {
+          issues.push(
+            `requirement ${entry.req_id} last_run_command (${JSON.stringify(entry.last_run_command)}) does not match any passing command executed in this session`,
+          );
+        } else if (
+          Array.isArray(observedPassingCommandsSinceLastEdit) &&
+          commandMatchesObserved(entry.last_run_command, observedPassingCommandsSinceLastEdit)
+        ) {
+          anyRanAfterLastEdit = true;
+        }
+      }
+      if (hasEditedFile && Array.isArray(observedPassingCommandsSinceLastEdit) && entries.length > 0 && !anyRanAfterLastEdit) {
+        issues.push('none of the certified last_run_command entries ran and passed after the last file edit');
+      }
+    }
+
+    // Deterministic $0-LLM on-disk verification of edge-case-to-test evidence.
+    if (typeof cwd === 'string' && cwd.trim()) {
+      const fileCache = new Map();
+      const loadFile = (relPath) => {
+        const key = String(relPath ?? '').trim();
+        if (fileCache.has(key)) return fileCache.get(key);
+        const resolved = resolveCheckoutFile(cwd, key);
+        const text = resolved ? readBoundedFileText(resolved) : null;
+        fileCache.set(key, text);
+        return text;
+      };
+
+      const entryById = new Map();
+      for (const entry of entries) {
+        if (typeof entry?.req_id === 'string' && entry.req_id.trim()) {
+          entryById.set(entry.req_id.trim(), entry);
+        }
+      }
+
+      const validateCasesForEntry = (entry, requiredEdges) => {
+        const claimed = Array.isArray(entry.verified_cases) ? entry.verified_cases : [];
+        if (requiredEdges.length > 0 && claimed.length === 0) {
+          issues.push(
+            `requirement ${entry.req_id} must list verified_cases mapping each matrix edge_or_fault_cases entry to { case, test_file, test_name }`,
+          );
+          return;
+        }
+        const validCases = [];
+        for (let j = 0; j < claimed.length; j += 1) {
+          const vc = claimed[j];
+          const label = typeof vc?.case === 'string' ? vc.case.trim() : '';
+          const testFile = typeof vc?.test_file === 'string' ? vc.test_file.trim() : '';
+          const testName = typeof vc?.test_name === 'string' ? vc.test_name.trim() : '';
+          let ok = true;
+          if (!label) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] missing non-empty case`);
+            ok = false;
+          }
+          if (!testFile) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] missing checkout-relative test_file`);
+            ok = false;
+          }
+          if (testName.length < 3) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] missing test_name (3+ characters)`);
+            ok = false;
+          }
+          if (!ok) continue;
+          const fileText = loadFile(testFile);
+          if (fileText === null) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] test_file (${testFile}) does not exist inside the checkout`);
+            continue;
+          }
+          if (!testNamePresentInSource(fileText, testName)) {
+            issues.push(`requirement ${entry.req_id} verified_cases[${j}] test_name (${JSON.stringify(testName)}) was not found in ${testFile}`);
+            continue;
+          }
+          validCases.push(label);
+        }
+        for (const edgeCase of requiredEdges) {
+          if (!validCases.some(label => caseMatchesEdge(label, edgeCase))) {
+            issues.push(`requirement ${entry.req_id} edge case ${JSON.stringify(edgeCase)} has no verified test in verified_cases`);
+          }
+        }
+      };
+
+      for (const [reqId, entry] of entryById) {
+        const row = rowsById.get(reqId);
+        const requiredEdges = Array.isArray(row?.edge_or_fault_cases)
+          ? row.edge_or_fault_cases.filter(c => typeof c === 'string' && c.trim())
+          : [];
+        if (requiredEdges.length > 0 || Array.isArray(entry.verified_cases)) {
+          validateCasesForEntry(entry, requiredEdges);
+        }
+      }
+    }
   }
   if (issues.length === 0) return { ok: true, value: parsed.value, requirementIds, issues };
 
