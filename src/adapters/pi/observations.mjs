@@ -2694,11 +2694,34 @@ export function extractTestRunObservation({
   };
 }
 
-/**
- * Identify test check keys whose explicit file target(s) no longer exist on disk AND did not
- * exist at `baseRef` (default `HEAD`). Fails closed on git errors or tracked files so deleting
- * a pre-existing repository test can never retire a green-checkpoint obligation.
- */
+// A missing path at finish is evidence of deletion only if the failed run named
+// a real file. For example, Vitest can select src/login.test.ts by basename.
+export function hasTestFileTargets(cwd, command) {
+  const targets = extractTestFileTargets(command);
+  if (!targets.length) return false;
+  try {
+    const root = checkoutRoot(cwd);
+    const paths = new Set();
+    for (const target of targets) {
+      const path = resolve(cwd, target);
+      const checked = resolveInsideCheckout(root, path, { literal: true });
+      if (!checked.ok || !lstatSync(path).isFile()) return false;
+      paths.add(checked.relPath);
+    }
+    // These runners also match substrings. A scratch file and a tracked test
+    // in another folder can both match the same argument.
+    if (/\b(?:vitest|bun)\b/i.test(command)) {
+      const patterns = targets.map(target => `:(icase)*${posix.basename(target)}*`);
+      const matches = runGit(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...patterns]);
+      if (matches.split('\0').some(path => path && !paths.has(path))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Recheck files observed at failure against disk, the build start and current HEAD. */
 export function findRetiredScratchTestChecks({
   cwd,
   commands = [],
@@ -2737,23 +2760,14 @@ export function findRetiredScratchTestChecks({
 
   if (candidates.length === 0) return [];
 
-  // Single git call to confirm none of the deleted targets existed at `baseRef`.
-  // Fails closed if Git fails or `baseRef` is unborn/missing.
-  let trackedAtBase;
+  // A deletion may already have been committed, or a new commit may have
+  // introduced the test during the build. Either revision protects it.
+  const tracked = new Set();
   try {
-    const out = execFileSync(
-      'git',
-      ['ls-tree', '-z', '--name-only', baseRef, '--', ...uniquePaths],
-      {
-        cwd: root,
-        env: gitEnv(),
-        encoding: 'utf8',
-        timeout: gitTimeoutMs,
-        maxBuffer: DEFAULT_GIT_MAX_BUFFER,
-        stdio: ['ignore', 'pipe', 'ignore'],
-      },
-    );
-    trackedAtBase = new Set(out.split('\0').filter(Boolean));
+    for (const ref of new Set([baseRef, 'HEAD'])) {
+      const out = runGit(root, ['--literal-pathspecs', 'ls-tree', '-z', '--name-only', ref, '--', ...uniquePaths], gitTimeoutMs);
+      for (const path of out.split('\0')) if (path) tracked.add(path);
+    }
   } catch {
     return [];
   }
@@ -2762,7 +2776,7 @@ export function findRetiredScratchTestChecks({
   const seen = new Set();
   for (const { key, relPaths } of candidates) {
     if (seen.has(key)) continue;
-    if (relPaths.every((p) => !trackedAtBase.has(p))) {
+    if (relPaths.every((p) => !tracked.has(p))) {
       seen.add(key);
       retired.push(key);
       if (retired.length >= 50) break;

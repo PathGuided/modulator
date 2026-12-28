@@ -885,12 +885,12 @@ const TEST_RUNNER_VALUE_FLAGS = new Set([
   '--config', '--reporter', '--test-reporter', '--test-reporter-destination',
   '--test-name-pattern', '--testNamePattern', '--testPathPattern', '--testPathIgnorePatterns',
   '--filter', '--grep', '--grep-invert', '--require', '--import', '--setup', '--env-file',
-  '--project', '--directory', '--junit-xml', '--output', '--rootdir', '--maxWorkers',
+  '--junit-xml', '--output', '--rootdir', '--maxWorkers',
   '--seed', '--only', '--exclude', '--preload', '--loader',
 ]);
 
 function normalizeTestFileArg(rawArg, dirPrefix) {
-  let candidate = String(rawArg ?? '').trim();
+  let candidate = String(rawArg ?? '');
   if (!candidate || candidate.startsWith('-')) return null;
   // Strip pytest node selector (`tests/tmp_test.py::test_x`) or ExUnit/RSpec line (`test/tmp_test.exs:12`).
   candidate = candidate.replace(/::[\s\S]*$/, '').replace(/:\d+(?::\d+)*$/, '');
@@ -917,9 +917,11 @@ function extractRunnerFileArgs(words, dirPrefix) {
   const pytest = pytestInvocation(words);
   if (pytest) {
     for (let i = 0; i < pytest.project.length; i += 2) {
-      if ((pytest.project[i] === '--directory' || pytest.project[i] === '--project') && pytest.project[i + 1]) {
-        effectiveDir = effectiveDir ? posix.join(effectiveDir, pytest.project[i + 1]) : pytest.project[i + 1];
-      }
+      const [option, value] = pytest.project.slice(i, i + 2);
+      // uv --project selects an environment. Only --directory moves the test process.
+      if (option === '--project' && toolName(words[0]) === 'uv') continue;
+      if (option !== '--directory' || !value || value.startsWith('/') || value.includes('..')) return null;
+      effectiveDir = posix.join(effectiveDir, value);
     }
     args = pytest.args;
   } else {
@@ -937,22 +939,18 @@ function extractRunnerFileArgs(words, dirPrefix) {
     } else if (head === 'vitest') {
       args = words[1] === 'run' ? words.slice(2) : words.slice(1);
     } else if (['jest', 'mocha', 'ava', 'tap', 'rspec', 'phpunit'].includes(head)) {
+      // Jest normally interprets positional arguments as regular expressions.
+      if (head === 'jest' && !words.includes('--runTestsByPath')) return null;
       args = words.slice(1);
     } else if (head === 'bundle' && words[1] === 'exec' && words[2]) {
       return extractRunnerFileArgs(words.slice(2), effectiveDir);
     } else if (['npx', 'bunx'].includes(head) && words[1]) {
-      let i = 1;
-      while (i < words.length && words[i].startsWith('-')) i += 1;
+      const i = npxCommandIndex(words);
       return words[i] ? extractRunnerFileArgs(words.slice(i), effectiveDir) : null;
-    } else if (['pnpm', 'yarn'].includes(head) && words[1]) {
-      let i = 1;
-      if (words[i] === 'exec' || words[i] === 'run') i += 1;
-      return words[i] ? extractRunnerFileArgs(words.slice(i), effectiveDir) : null;
-    } else if (head === 'npm' && words[1] === 'test') {
-      const sepIdx = words.indexOf('--');
-      if (sepIdx < 0) return null;
-      args = words.slice(sepIdx + 1);
+    } else if (['pnpm', 'yarn'].includes(head) && words[1] === 'exec') {
+      return extractRunnerFileArgs(words.slice(2), effectiveDir);
     } else {
+      // Package scripts can include other tests in addition to the forwarded arguments.
       return null;
     }
   }
@@ -967,6 +965,7 @@ function extractRunnerFileArgs(words, dirPrefix) {
       continue;
     }
     if (!endOfFlags && token.startsWith('-')) {
+      if (/^(?:--root|--dir|--cwd|--project|--directory|--workspace|--projects)(?:=|$)/.test(token)) return null;
       if (!token.includes('=') && TEST_RUNNER_VALUE_FLAGS.has(token)) {
         i += 1;
       }
@@ -991,16 +990,16 @@ export function extractTestFileTargets(command) {
   if (!parsed?.segments?.length) return [];
   let dirPrefix = '';
   const targets = [];
-  for (const { tokens, raw } of parsed.segments) {
-    if (!tokens?.length || isOutputMarker(tokens, raw)) continue;
-    const unwrapped = unwrapCommand(tokens).tokens;
-    const headIdx = unwrapped.findIndex((t) => !RE_ENV_ASSIGN.test(t));
+  for (const { tokens, raw, expands, dynamicPath, filters, masked } of parsed.segments) {
+    if (expands || dynamicPath || !filtersKeepEnd(filters)) return [];
+    if (isOutputMarker(tokens, raw)) continue;
+    const headIdx = tokens.findIndex((t) => !RE_ENV_ASSIGN.test(t));
     if (headIdx < 0) continue;
-    const words = unwrapped.slice(headIdx);
+    const words = tokens.slice(headIdx);
     const cmd = words[0];
     if (['set', 'echo', 'printf'].includes(cmd)) continue;
     if (cmd === 'cd') {
-      if (words.length !== 2 || words[1].startsWith('-') || words[1].startsWith('/') || words[1].includes('..')) {
+      if (masked || words.length !== 2 || words[1].startsWith('-') || words[1].startsWith('/') || words[1].includes('..')) {
         return [];
       }
       dirPrefix = dirPrefix ? posix.join(dirPrefix, words[1].replaceAll('\\', '/')) : words[1].replaceAll('\\', '/');

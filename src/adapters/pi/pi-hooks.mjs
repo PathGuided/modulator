@@ -38,6 +38,7 @@ import {
   captureStackObservations,
   checkoutRoot,
   findRetiredScratchTestChecks,
+  hasTestFileTargets,
   isGitDiffCommand,
   isPathOutsideCheckout,
   projectPath,
@@ -52,7 +53,7 @@ import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 
 import { createStackSession, finishStackEvidence } from '../stack-session.mjs';
 import { RE_SHELL_REWRITE, SHELL_TOOLS } from '../../detectors/helpers.mjs';
-import { powerShellToPosix, readPowerShellResult, testCaseName } from '../../shell-command.mjs';
+import { powerShellToPosix, readPowerShellResult, testCaseName, testCheckKey } from '../../shell-command.mjs';
 import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
 import { formatModulatorNotes } from '../reminder-format.mjs';
 import {
@@ -604,7 +605,7 @@ export function createPiHookController({
   const observedPassingCommandsSinceLastEdit = new Set();
   let hasEditedFile = false;
   // Failing test commands observed in this build, checked at finish for deleted ephemeral scratch files.
-  const observedFailedTestCommands = new Set();
+  const observedFailedTestCommands = new Map();
 
   const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
 
@@ -1567,8 +1568,14 @@ export function createPiHookController({
 
     if (!cancelled && !timedOut && Array.isArray(observations.test_runs)) {
       for (const tr of observations.test_runs) {
-        if (tr?.passed === false && typeof tr.command === 'string' && tr.command.trim() && observedFailedTestCommands.size < 200) {
-          observedFailedTestCommands.add(tr.command.trim());
+        if (typeof tr?.command !== 'string' || tr.passed == null) continue;
+        const key = testCheckKey(tr.command);
+        observedFailedTestCommands.delete(key);
+        if (tr.passed === false && hasTestFileTargets(sessionCwd, tr.command)) {
+          observedFailedTestCommands.set(key, tr.command);
+          if (observedFailedTestCommands.size > 200) {
+            observedFailedTestCommands.delete(observedFailedTestCommands.keys().next().value);
+          }
         }
       }
     }
@@ -1931,7 +1938,7 @@ export function createPiHookController({
       role === 'build' && observedFailedTestCommands.size > 0
         ? findRetiredScratchTestChecks({
             cwd: sessionCwd,
-            commands: [...observedFailedTestCommands],
+            commands: [...observedFailedTestCommands.values()],
             baseRef: buildStart?.head || 'HEAD',
           })
         : [];
