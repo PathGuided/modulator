@@ -72,9 +72,10 @@ function piReviewArgs({ reviewModel, secondLook, witness }, sh) {
 }
 
 /** What a build may start in active mode. The witness check replaces a review by the build's own model. */
-function describeChecks({ reviewModel, secondLook, witness }) {
+function describeChecks({ reviewModel, secondLook, witness }, repairReview = false) {
   return [
-    (reviewModel || !witness) && 'up to two reviews per session', secondLook && 'one second look',
+    (reviewModel || !witness) && (repairReview ? 'two reviews and a third to check a repair' : 'up to two reviews per session'),
+    secondLook && 'one second look',
     witness && `one witness check by ${witness.length > 1 ? 'each of the two models' : isSelfReference(witness[0]) ? "the build's own model" : witness[0]}`,
   ].filter(Boolean).join(' and ');
 }
@@ -100,7 +101,7 @@ function nextSteps(id, { config, reviewModel, secondLook, witness, inline, saves
   if (id === 'pi') {
     return {
       commands: ['pi install git:github.com/PathGuided/modulator', ['pi', piReviewArgs(inline, sh)].filter(Boolean).join(' ')],
-      note: `${workflow('/skill:modulator-')}${active ? ` A build may start ${describeChecks({ reviewModel, secondLook, witness })}, billed by your provider.` : ''}`,
+      note: `${workflow('/skill:modulator-')}${active ? ` A build may start ${describeChecks({ reviewModel, secondLook, witness }, true)}, billed by your provider.` : ''}`,
     };
   }
   if (id === 'hermes') {

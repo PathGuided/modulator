@@ -1327,6 +1327,17 @@ describe('Evidence and finish decisions across events', () => {
     assert.ok(record.response.detail.length <= 1000);
   });
 
+  // node --test --test-name-pattern='reserved review' test/core-engine.test.mjs
+  it('keeps a reserved review from going to another pack', () => {
+    const engine = create([review]);
+    const decision = engine.evaluate(finish(1, {
+      observations: { git: { diff_sha256: revision }, facts: { reserved_review_pack: other } },
+    }));
+    assert.deepEqual(decision.actions, []);
+    assert.equal(decision.records[0].decision.suppression_reason, 'retry_limit_exhausted');
+    assert.equal(engine.evaluate(finish(2)).actions[0].action_type, 'review');
+  });
+
   it('enforces zero parent limits before usage arrives and charges repeated verdicts once', () => {
     const budget = (parent_task_limits) => createStubAdapterCapabilities({ budgets: { parent_task_limits } });
     for (const [limit, reason] of [['max_spend_usd', 'cost_budget_exhausted'], ['max_elapsed_ms', 'time_budget_exhausted']]) {
