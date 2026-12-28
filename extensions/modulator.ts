@@ -1007,7 +1007,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				let replies = 0;
 				return runReview({
 					...params,
-					followUp: previousReviewPasses > 0 || params.followUp,
 					onUsage(usage: any) {
 						params.onUsage?.(usage);
 						replies += 1;
@@ -1156,6 +1155,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				mode: v2Mode,
 				allowReviewCalls,
 				reviewRunner,
+				hasPriorReview: previousReviewPasses > 0,
 				budgets,
 				storedOutputs: v2StoredOutputs,
 				attachedSpec: () => activeSpec,

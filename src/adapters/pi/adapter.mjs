@@ -308,7 +308,7 @@ export function createPiAdapter(options = {}) {
   const preferWorktree = options.preferWorktree !== false;
   const customApprovalCheck = typeof options.approvalCheck === 'function' ? options.approvalCheck : null;
   const reviewRunner = typeof options.reviewRunner === 'function' ? options.reviewRunner : null;
-  const reviewTimeoutMs = options.reviewTimeoutMs ?? null;
+  const reviewTimeoutMs = options.reviewTimeoutMs;
 
   let mode = RUN_MODE_SET.has(options.mode) ? options.mode : 'active';
   let allowReviewCalls = options.allowReviewCalls !== false;
@@ -1027,6 +1027,7 @@ export function createPiAdapter(options = {}) {
             reviewDepth: sessionState.reviewDepth,
             maxReviewDepth: budgets.retries.max_review_depth,
             currentReviewPasses: sessionState.reviewPasses,
+            hasPriorReview: options.hasPriorReview,
             maxReviewPasses: budgets.retries.max_review_passes_per_session,
             allowReviewCalls,
             prompt,

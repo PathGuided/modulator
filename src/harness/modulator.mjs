@@ -82,7 +82,10 @@ export async function startModulator({
   for (const warning of resolution.warnings ?? []) onWarning(warning);
 
   const budgets = resolution.effectiveBudgets.effective;
-  const adapter = createPiAdapter({ cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview, createReviewWorkspace });
+  const adapter = createPiAdapter({
+    cwd, scratchDir, registry, mode, reviewRunner, budgets, allowReviewCalls: selfReview, createReviewWorkspace,
+    hasPriorReview: saved?.events.some(event => event.review_result),
+  });
   const engine = createEngine({
     modelProfiles: useUserConfig ? loadModelProfiles('harness', repoPath, registry, process.env, onWarning) : [],
     ...enginePackOptions(discovered, resolution),

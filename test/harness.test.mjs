@@ -10,6 +10,7 @@ import { main, prepareReview } from '../src/cli/harness.mjs';
 import { resolveWorkloadThinking } from '../src/config/family-policy.mjs';
 import { buildProtocol } from '../src/harness/behavior-protocol.mjs';
 import { killGroups, runBash } from '../src/harness/bash.mjs';
+import { startModulator } from '../src/harness/modulator.mjs';
 import { openPiFileTools } from '../src/harness/pi-model.mjs';
 import { readSession } from '../src/harness/saved-session.mjs';
 import { runSession, transcriptProblem } from '../src/harness/session.mjs';
@@ -1070,6 +1071,27 @@ test('a TypeScript change from messages alone still needs a check', async t => {
   assert.equal(result.outcome, 'blocked');
   assert.match(result.reason, /ts-typecheck-before-finish/);
   assert.ok(result.unrestored_checks.includes('ts-typecheck-before-finish'));
+});
+
+// node --test --test-name-pattern='a resumed repair' test/harness.test.mjs
+test('a resumed repair gets the follow-up review deadline', async t => {
+  const repo = setup(t);
+  await build(repo, scripted([fix('*'), text('Done.'), text(REJECT)]).complete, { maxTurns: 2 });
+  const saved = readSession(sessionFile(repo), PI_TOOLS);
+  const requests = [];
+  const { controller } = await startModulator({
+    role: 'build', mode: 'active', cwd: repo.cwd, repoPath: repo.cwd, stacks: [],
+    stateDir: join(repo.outer, 'state'), scratchDir: join(repo.outer, 'scratch'),
+    sessionId: 'resumed', model: 'mock/workhorse', reviewDepth: 0, saved,
+    reviewRunner: async ({ followUp, maxElapsedMs }) => {
+      requests.push({ followUp, maxElapsedMs });
+      return PASS;
+    },
+  });
+  writeFileSync(join(repo.cwd, 'add.mjs'), 'export const add = (a, b) => a + b;\n');
+  await controller.onTurnStart();
+  await controller.onFinishAttempt({ finish_kind: 'stop' });
+  assert.deepEqual(requests, [{ followUp: true, maxElapsedMs: 600_000 }]);
 });
 
 test('a continued session keeps its review count and open findings', async t => {
