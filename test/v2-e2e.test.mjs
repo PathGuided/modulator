@@ -2284,6 +2284,11 @@ test('v2 review receives a whole spec larger than one argument without storing i
   assert.match(prompt.slice(prompt.indexOf('</user_message>')),
     /not verified:\n[^]*BUILDER-SUMMARY[^]*node --test[^]*BUILDER-NOTES/);
   assert.equal(prompt.split('BUILDER-NOTES').length, 2, 'the report appears once');
+  const { delivery, cost } = run.records.find(r => r.opportunity.rule_id === 'fresh-self-review');
+  assert.equal(delivery.status, 'delivered');
+  assert.ok(delivery.proposed_bytes > 0);
+  assert.equal(delivery.injected_bytes, delivery.proposed_bytes);
+  assert.equal(cost.direct.injected_bytes, delivery.proposed_bytes);
   for (const dir of ['events', 'records']) {
     const files = readdirSync(join(ws.stateDir, dir)).filter(name => name.endsWith('.jsonl'));
     assert.ok(files.length > 0);
@@ -2296,7 +2301,7 @@ test('v2 review receives every user request when no spec is attached and the bui
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
   const reviewers = scriptReviewers();
-  await runV2PiSession({
+  const run = await runV2PiSession({
     workspace: ws, reviewers,
     prompts: ['The route must be called /metrics', '/skill:modulator-build Add that route'],
     responses: [
@@ -2308,6 +2313,9 @@ test('v2 review receives every user request when no spec is attached and the bui
   assert.match(prompt, /The route must be called \/metrics[^]*Add that route/);
   assert.doesNotMatch(prompt, /Batched Parallel Discovery/, 'the build skill is not the user request');
   assert.doesNotMatch(prompt, /\[unavailable\]/);
+  const { delivery, cost } = run.records.find(r => r.opportunity.rule_id === 'fresh-self-review');
+  assert.equal(delivery.status, 'delivered');
+  assert.deepEqual([delivery.injected_bytes, cost.direct.injected_bytes], [0, 0]);
 });
 
 // node --test --test-name-pattern='v2 reply cut off' test/v2-e2e.test.mjs

@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi no longer counts a missing build report as injected bytes when an isolated review runs.
 - Pi now sends a long build report to the isolated reviewer once, without repeating its opening lines.
 - Pi now uses only the test runner's arguments to tell which tests ran in a command chain. A preceding syntax check no longer narrows a full run or counts a file as tested.
 - Pi now warns when a witness probe cannot run after a repair. Only confirmed failures hold the build.

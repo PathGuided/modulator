@@ -1006,6 +1006,8 @@ export function createPiAdapter(options = {}) {
         }
         sessionState.activeReviewControllers.add(reviewController);
 
+        // A missing build report leaves only a placeholder, which the reviewer never sees.
+        const prompt = action.message === '[unavailable]' ? '' : action.message ?? '';
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1018,7 +1020,7 @@ export function createPiAdapter(options = {}) {
             currentReviewPasses: sessionState.reviewPasses,
             maxReviewPasses: budgets.retries.max_review_passes_per_session,
             allowReviewCalls,
-            prompt: action.message ?? '',
+            prompt,
             reviewBrief: event.observations?.facts?.review_brief ?? null,
             baseSha: event.observations?.git?.review_base_sha ?? null,
             budgetLimits: budgets.parent_task_limits,
@@ -1062,7 +1064,7 @@ export function createPiAdapter(options = {}) {
           outcomes.push({
             ...id,
             status: 'delivered',
-            injected_bytes: Buffer.byteLength(action.message ?? '', 'utf8'),
+            injected_bytes: Buffer.byteLength(prompt, 'utf8'),
           });
         } else {
           outcomes.push({
