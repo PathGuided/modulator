@@ -717,6 +717,29 @@ function studyRows(run) {
   return readFileSync(join(run.ws.outer, 'state', 'ab-build.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
 }
 
+// node --test --test-name-pattern='inconclusive witness' test/witness.test.mjs
+test('Pi reports inconclusive witness replays and holds only confirmed failures', { skip }, async t => {
+  const alias = 'export { total as sum };\n';
+  const empty = { ...EMPTY, code: EMPTY.code.replace('{ total }', '{ sum as total }') };
+  const replay = (...responses) => build(t, {
+    env: { PI_MODULATOR_AB_STAGE: 'build' }, searches: [{ probes: [empty, MISSING] }],
+    responses: [edit(BUGGY + alias), complete(), ...responses],
+  });
+  const outcomes = run => ({
+    counts: studyRows(run).filter(row => row.check === 'witness replay').map(row => [row.found, row.invalid]),
+    warnings: run.notices.length,
+  });
+
+  const invalid = await replay(edit('export default () => 0;\n'), complete());
+  const mixed = await replay(edit(FIXED), complete(), edit(FIXED_ALL + alias), complete());
+
+  assert.equal(invalid.finishes[1].details.ok, true);
+  assert.equal(mixed.finishes[1].details.witness.witnesses.length, 1);
+  assert.equal(mixed.finishes[2].details.ok, true);
+  assert.deepEqual(outcomes(invalid), { counts: [[0, 2]], warnings: 1 });
+  assert.deepEqual(outcomes(mixed), { counts: [[1, 1], [0, 0]], warnings: 1 });
+});
+
 // node --test --test-name-pattern='witnesses that reach the spending limit' test/witness.test.mjs
 test('witnesses that reach the spending limit are not delivered', { skip }, async t => {
   const limits = { schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_spend_usd: 0.5 } } };

@@ -2449,6 +2449,10 @@ export function createPiHookController({
         const replay = await runExtraCheck('witness replay', event, ctx, git, params => witness.replay(found, params));
         if (replay.stop) return replay.stop;
         if (replay.skipped) tellCheckSkipped('witness replay', replay.skipped, ctx);
+        if (replay.invalid) {
+          const probes = replay.invalid === 1 ? '1 probe' : `${replay.invalid} probes`;
+          warnUser(`Witness replay was inconclusive for ${probes}. Check that the probes still run on the updated code.`, ctx);
+        }
         failing = replay.witnesses ?? [];
         if (failing.length && !retried) {
           openWitnesses.retried = true;
