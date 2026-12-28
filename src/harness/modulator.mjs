@@ -19,19 +19,19 @@ const DECIDED_BY_MESSAGES = new Set([
   'path_found', 'path_not_found', 'shell_rewrote_source', 'single_call_streak', 'single_lookup_streak',
   'batched_turn', 'long_shell_output', 'output_over',
 ]);
-// Allow an extra review of a repair in unattended builds.
-const REVIEW_PASSES = 3;
+// Default to two passes (initial review + repair verification), matching Pi.
+// Reserve one extra pass when --second-look is configured so a repair after it can still be reviewed.
+const REVIEW_PASSES = 2;
 
-// The bundled review rule runs at most twice per session and skips some models by name.
-// Nobody watches this session, so review every build and every repair. A team
-// pack is approved by digest and stays as its team wrote it.
-function reviewEveryBuild(loaded) {
+// The bundled review rule skips some models by name. Nobody watches this session,
+// so review every build and repair. A team pack is approved by digest and stays as written.
+function reviewEveryBuild(loaded, maxPasses) {
   if (loaded.layer !== 'universal') return loaded;
   const pack = structuredClone(loaded.pack);
   for (const rule of pack.rules) {
     if (!rule.do?.review) continue;
     delete rule.when.model;
-    rule.limit = { ...rule.limit, per_session: REVIEW_PASSES };
+    rule.limit = { ...rule.limit, per_session: maxPasses };
   }
   pack.digest = computePackDigest(pack);
   return { ...loaded, pack, digest: pack.digest };
@@ -50,12 +50,13 @@ function reviewEveryBuild(loaded) {
  */
 export async function startModulator({
   role, mode, cwd, repoPath, stacks, stateDir, scratchDir, model, sessionId, reviewDepth, reviewRunner, onDelivery, onWarning, onUserSteer = null,
-  fileTools = false, saved = null, selfReview = true, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
+  fileTools = false, saved = null, selfReview = true, hasSecondLook = false, createReviewWorkspace, opinions = [], disabledRules: extraDisabledRules = [],
   useUserConfig = false,
 }) {
+  const maxPasses = REVIEW_PASSES + (hasSecondLook ? 1 : 0);
   const registry = createDefaultRegistry();
   const discovered = discoverPacks({ repoPath, stacks, opinions, registry, includeFailedTeamPacks: true });
-  discovered.packs = discovered.packs.map(reviewEveryBuild);
+  discovered.packs = discovered.packs.map((loaded) => reviewEveryBuild(loaded, maxPasses));
   const disabledRules = [...new Set([
     ...NOT_APPLICABLE,
     ...(fileTools ? [] : NEEDS_FILE_TOOLS),
@@ -65,7 +66,7 @@ export async function startModulator({
   const resolution = resolvePacks(discovered.packs, {
     registry,
     capabilities: buildPiAdapterCapabilities({
-      budgets: { retries: { max_review_passes_per_session: REVIEW_PASSES } },
+      budgets: { retries: { max_review_passes_per_session: maxPasses } },
     }),
     trustStore: createTrustStore({ stateDir }),
     repoPath,
@@ -141,7 +142,7 @@ export async function startModulator({
     parentLimits: budgets.parent_task_limits,
     // Restored review results are replayed into the same event list.
     canReviewAgain: () => events.filter(event => event.review_result).length <
-      Math.min(REVIEW_PASSES, budgets.retries.max_review_passes_per_session),
+      Math.min(maxPasses, budgets.retries.max_review_passes_per_session),
     reviewRequired: mode === 'active' && selfReview && resolution.activeRules.some(
       ({ pack_layer, rule }) => pack_layer === 'universal' && rule.id === 'fresh-self-review',
     ),

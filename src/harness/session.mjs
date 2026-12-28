@@ -138,7 +138,7 @@ export async function runSession({
   log({ type: 'session', version: 3, id: sessionId, timestamp: now(), cwd });
   const { controller, startText, openGates, reviewRequired, canReviewAgain, parentLimits, events, unrestoredChecks, lastReview: restoredReview, disabledRules: activeDisabledRules } = await startModulator({
     role, mode, cwd, repoPath, stacks, opinions, disabledRules, useUserConfig, stateDir, scratchDir: join(runDir, 'scratch'), model, sessionId, reviewDepth, reviewRunner, onWarning,
-    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced,
+    fileTools: fileTools.length > 0, saved, selfReview: !reviewReplaced, hasSecondLook: Boolean(secondLook),
     onUserSteer: (text, details) => {
       const message = { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() };
       const key = reminderKey(message, messages.at(-1));
