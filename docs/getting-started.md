@@ -97,9 +97,9 @@ Then start `pi` in your repository. Write a spec, read and correct it, build it,
 /skill:modulator-review .modulator/specs/add-rate-limit-headers/spec.md
 ```
 
-The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and one self-review on for the session. Before that, Modulator is in the `chat` role: it only helps after failed tool calls and shortens long output. For work without a spec, use `/modulator build`, or start Pi with `pi --modulator-role build`. To make `build` the default, run `modulator config set role build`.
+The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and automatic self-review on for the session. Before that, Modulator is in the `chat` role: it only helps after failed tool calls and shortens long output. For work without a spec, use `/modulator build`, or start Pi with `pi --modulator-role build`. To make `build` the default, run `modulator config set role build`.
 
-> **Cost:** finishing a `build` on an eligible workhorse model runs one isolated review session with the same model. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). To skip the review, run `/modulator review-off`, or pass `--modulator-no-review`.
+> **Cost:** finishing a `build` on an eligible workhorse model can start up to two isolated reviews per session with the same model. Your provider bills each review. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). To skip the review, run `/modulator review-off`, or pass `--modulator-no-review`.
 
 [Modulator for Pi](adapters/pi-adapter.md) describes the workflow, what you see and the commands.
 
@@ -150,7 +150,7 @@ This table says which rules run. It does not say how much a setup improves resul
 
 The extra requests and how to avoid them:
 
-- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, add `fresh-self-review` to `disabled_rules` in your own config to skip both review and second look. In Pi, turn both off with `--modulator-no-review` or `/modulator review-off`.
+- **Self-review** starts up to two review sessions per `build` session on models that are [not excluded](../README.md#roles-and-model-billing). A repair or a later edit after a pass can trigger the second review. In `dsh`, add `fresh-self-review` to `disabled_rules` in your own config to skip both review and second look. In Pi, turn both off with `--modulator-no-review` or `/modulator review-off`.
 - **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`disabled_rules`](cli-and-configuration.md#your-own-config).
 - **Cut-off replies:** `build` in Pi continues a reply that reached the output limit, at most twice per session. `chat` does not.
 

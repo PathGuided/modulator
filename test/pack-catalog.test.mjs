@@ -396,7 +396,7 @@ describe('Role gating for chat, build, and review', () => {
           reviewRules.push({ relPath, rule });
           assert.equal(rule.when.event, 'finish');
           assert.equal(rule.when.role, 'build');
-          assert.equal(rule.limit?.per_session, 1);
+          assert.equal(rule.limit?.per_session, 2);
         }
       }
     }

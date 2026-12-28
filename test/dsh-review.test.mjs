@@ -175,8 +175,8 @@ function startedBy(t, script) {
 const userMessage = (text, id = text) => ({ id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] });
 
 describe('dsh isolated review', () => {
-  it('reviews a frozen copy, returns the findings once, and accepts the repair', async t => {
-    const run = start(t, { replies: [NEEDS_FIX] });
+  it('reviews a frozen copy, returns the findings, and reviews the repair', async t => {
+    const run = start(t, { replies: [NEEDS_FIX, PASS] });
     const { step, stop } = run.session();
     await step(userMessage('Set the limit to 10'), createDshUserMessage('A note of the plugin'));
     run.edit('limit 11\n');
@@ -205,13 +205,13 @@ describe('dsh isolated review', () => {
     assert.equal(run.git('worktree', 'list').trim().split('\n').length, 1);
     assert.equal(readFileSync(join(run.repo, 'app.txt'), 'utf8'), 'limit 11\n');
 
-    // Without a change the builder is asked once more. A repair is accepted without another review.
+    // Without a change the builder is asked once more. A repair receives the second review pass.
     assert.match(await stop(), /Your changes are the same[^]*The limit must be 10/);
     run.edit('limit 10\n');
     assert.equal(await stop(), undefined);
-    assert.equal(run.calls().length, 1);
-    assert.deepEqual(run.reviewEvents().map(event => [event.role, event.verdict]), [['review', 'needs-fix']]);
-    assert.deepEqual(run.deliveries.map(o => o.status), ['proposed', 'delivered']);
+    assert.equal(run.calls().length, 2);
+    assert.deepEqual(run.reviewEvents().map(event => [event.role, event.verdict]), [['review', 'needs-fix'], ['review', 'pass']]);
+    assert.deepEqual(run.deliveries.map(o => o.status), ['proposed', 'delivered', 'proposed', 'delivered']);
     assert.deepEqual(run.warnings, []);
   });
 
@@ -432,7 +432,7 @@ describe('dsh isolated review', () => {
 
 describe('dsh second look', () => {
   it('asks the second model once, after the review passed, from the messages of the user', async t => {
-    const run = start(t, { replies: [PASS, REQUIREMENTS], options: { secondLook: SECOND_MODEL } });
+    const run = start(t, { replies: [PASS, REQUIREMENTS, PASS], options: { secondLook: SECOND_MODEL } });
     const { step, stop } = run.session();
     await step(userMessage('Set the limit to 10'));
     run.edit('limit 11\n');
@@ -450,13 +450,13 @@ describe('dsh second look', () => {
     assert.equal(await stop(), undefined);
     run.edit('limit 10\n');
     assert.equal(await stop(), undefined);
-    assert.equal(run.calls().length, 2);
+    assert.equal(run.calls().length, 3);
     assert.deepEqual(run.warnings, []);
   });
 
   it('chooses sections of the spec, after the builder repaired the findings', async t => {
     const run = start(t, {
-      replies: [NEEDS_FIX, { text: JSON.stringify({ sections: [{ title: '2.1 Limits', rule: 'The limit is 10', why: 'It was 11' }] }) }],
+      replies: [NEEDS_FIX, PASS, { text: JSON.stringify({ sections: [{ title: '2.1 Limits', rule: 'The limit is 10', why: 'It was 11' }] }) }],
       options: { secondLook: SECOND_MODEL, specPath: '../spec.md' },
       spec: '# Spec\n## 1.1 Scope\n## 2.1 Limits\nThe limit is 10.\n## 2.2 Names\n',
     });
@@ -465,8 +465,8 @@ describe('dsh second look', () => {
     assert.match(await stop(), /The limit must be 10/);
     run.edit('limit 10\n');
     assert.match(await stop(), /^\[modulator second-look\][^]*Section "2\.1 Limits"[^]*Leave code that already follows the specification/);
-    const [review, look] = run.calls();
-    for (const call of [review, look]) assert.match(call.input, /<spec>\n# Spec[^]*The limit is 10\./);
+    const [review, repairReview, look] = run.calls();
+    for (const call of [review, repairReview, look]) assert.match(call.input, /<spec>\n# Spec[^]*The limit is 10\./);
     assert.match(look.input, /- 1\.1 Scope\n- 2\.1 Limits\n- 2\.2 Names/);
     assert.match(look.diff, /\+limit 10/);
   });

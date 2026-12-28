@@ -318,6 +318,8 @@ async function attemptFinish(session) {
   review.done.catch(() => {});
   await Promise.race([review.done, requested]);
   if (review.task) {
+    // The next verdict numbers its own findings from 1.
+    rejected.length = 0;
     // A tool that appears after the session started is not in its list of tools.
     const how = session.command ? ` Without a tool of that name, use tool_call with { "calls": [{ "name": "${REVIEW_TOOL}", "arguments": {} }] }.` : '';
     return {

@@ -552,6 +552,7 @@ export function attachDshModulator(ctx, options = {}) {
         requests: new Map(),
         reviewPasses: 0,
         openReview: null,
+        failedReviewRevision: undefined,
         secondLookUsed: false,
         nextWitnessModel: 0,
         witnessed: new Set(), // Each model searches once per session.
@@ -684,7 +685,7 @@ export function attachDshModulator(ctx, options = {}) {
     const rules = resolution.activeRules.filter(({ rule }) => rule.do.review).map(({ rule }) => rule.id);
     if (!rules.length || (!cfg.reviewModel && getWitnessModels().length)) return null;
     const names = rules.join(',');
-    return `Your model provider bills the review. To skip it, turn off ${names} in ${
+    return `Your model provider bills each review. To skip reviews, turn off ${names} in ${
       notices.hasWeb ? 'the settings of this plugin' : '"disabled_rules" of your user config'}`;
   }
 
@@ -725,7 +726,7 @@ export function attachDshModulator(ctx, options = {}) {
     const specPath = command.specPath ?? cfg.specPath;
     if (specPath) st.spec = loadSpec(st.cwd, specPath, st);
     const cost = reviewCost();
-    tellUser(st, activityLine(`build checks are on for this session${cost ? `. A finished build can start one review. ${cost}` : ''}`));
+    tellUser(st, activityLine(`build checks are on for this session${cost ? `. A build can start up to two reviews per session. ${cost}` : ''}`));
     if (cost) st.told.add('review-cost');
   }
 
@@ -912,10 +913,13 @@ export function attachDshModulator(ctx, options = {}) {
     }
     if (signal.aborted) return { passed: false };
     if (!outcome.ok) {
-      // A review that could not run must not stop the build.
+      // A review that could not run must not stop the build or re-run on the same unchanged revision.
+      st.failedReviewRevision = buildRevision(git);
       warnUser(`The current changes did not get a self-review: ${String(outcome.failure_reason).replace(/\s+/g, ' ').slice(0, 500)}.`, st);
       return { passed: false };
     }
+    st.failedReviewRevision = undefined;
+    st.openReview = null;
     if (findings) {
       st.openReview = { result, revision: buildRevision(git), reminded: false };
       st.phase = `repair-${st.reviewPasses}`;
@@ -934,8 +938,8 @@ export function attachDshModulator(ctx, options = {}) {
   }
 
   /**
-   * Check that the builder acted on the findings. A change clears them, because nothing reviews a
-   * repair again. A builder that changes nothing is asked once, and then the user decides.
+   * When no further review runs, a change clears the findings.
+   * A builder that changes nothing is asked once, and then the user decides.
    */
   function checkRepair(st, git) {
     const { result, revision, reminded } = st.openReview;
@@ -1485,6 +1489,9 @@ export function attachDshModulator(ctx, options = {}) {
         ...(replacesReview || (st.role === 'build' && st.parentId) ? { extraFacts: { reviews_disabled: true } } : {}),
       });
       const commitProblem = addReviewScope(st, observations.git);
+      if (st.failedReviewRevision !== undefined && buildRevision(observations.git) === st.failedReviewRevision) {
+        observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
+      }
       st.pendingFinishObservations = observations;
 
       // Without a valid verdict the review checks do not run: prose is neither a pass nor a finding.

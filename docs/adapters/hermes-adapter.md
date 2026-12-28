@@ -87,7 +87,7 @@ The classic terminal interface prints the lines together at the end of the turn.
 
 ## Cost
 
-When a build with changes finishes, Modulator starts [one review](#review-of-a-build) as a Hermes subagent. It uses the model of the session, and your provider bills it. To skip it:
+When a build with changes finishes, Modulator can start [up to two reviews per session](#review-of-a-build). Each runs as a Hermes subagent with the session model, and your provider bills each review. To skip it:
 
 ```sh
 hermes config set plugins.entries.modulator.settings.disable_rules fresh-self-review
@@ -153,11 +153,11 @@ The [Hermes plugin](../../src/adapters/hermes/) runs the same Node.js engine, ru
 
 ## Review of a build
 
-In a build in `active` mode, `fresh-self-review` starts at most one review per session when the agent finishes with changes that were not reviewed. A session that you close and resume can get another review. It does not run for [frontier models](../../packs/universal/README.md).
+In a build in `active` mode, `fresh-self-review` starts up to two reviews per session when the agent finishes with changes that were not reviewed. A session that you close and resume can get another review. It does not run for [frontier models](../../packs/universal/README.md).
 
 1. The plugin copies the project as it is at that moment and asks the agent to call the `modulator_review` tool. Files that Git ignores are not copied. While the review is open, other tool calls are refused.
 2. The tool runs a Hermes subagent and returns its findings. The subagent uses the model, provider and credentials of the session, or the ones under `delegation` in your Hermes config. Your provider bills it, and it receives your messages and the change.
-3. The agent fixes each finding, or rejects it with your words or a source line as evidence. The repair is not reviewed again.
+3. The agent fixes each finding, or rejects it with your words or a source line as evidence. A repair or a later edit after a pass can trigger the second review.
 
 The reviewer can only read files in the copy. The plugin refuses its other tool calls, including writes and reads outside the copy. The copy is deleted when the review ends or the gateway stops. If the gateway is killed, a copy can stay in `scratch/reviews` under the state folder, and you can delete it.
 

@@ -730,14 +730,16 @@ test('witnesses that reach the spending limit are not delivered', { skip }, asyn
 test('with its own review model the review runs first, and the witness check follows its pass or the repair', { skip }, async t => {
   const config = { review_model: 'own/review' };
   const passed = await build(t, { config, searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), edit(FIXED), complete()] });
-  assert.deepEqual([passed.reviews.length, passed.searches.length], [1, 1]);
+  assert.deepEqual([passed.reviews.length, passed.searches.length], [2, 1]);
   assert.match(passed.finishes[0].text, /^\[modulator witness\]/);
   assert.equal(passed.finishes[1].details.ok, true, passed.finishes[1].text);
 
   const repaired = await build(t, {
-    config, searches: [{ probes: [MISSING] }], reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'An empty list throws' }] }],
+    config, searches: [{ probes: [MISSING] }],
+    reviews: [{ verdict: 'needs-fix', findings: [{ severity: 'HIGH', summary: 'An empty list throws' }] }, { verdict: 'pass', findings: [] }],
     responses: [edit(BUGGY), complete(), edit(FIXED), complete({ fixed_findings: [1] }), edit(FIXED_ALL), complete()],
   });
+  assert.equal(repaired.reviews.length, 2);
   assert.equal(repaired.searches[0].source, FIXED);
   assert.match(repaired.finishes[1].text, /^\[modulator witness\]/);
   assert.equal(repaired.finishes[2].details.ok, true, repaired.finishes[2].text);
@@ -756,6 +758,7 @@ test('the log of a study has the cost and outcome of each check by another model
     ['review', undefined, undefined, undefined, undefined],
     ['extra_check', 'second look', 'looker/look', 1, null],
     ['extra_check', 'witness check', 'other/one', 1, null],
+    ['review', undefined, undefined, undefined, undefined],
     ['extra_check', 'witness replay', null, 0, null],
   ]);
   const paid = rows.filter(row => row.type === 'extra_check').map(row => typeof row.usage?.spend_usd);

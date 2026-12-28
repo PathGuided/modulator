@@ -671,7 +671,7 @@ export async function runIsolatedReview({
   reviewDepth = 0,
   maxReviewDepth = 1,
   currentReviewPasses = 0,
-  maxReviewPasses = 1,
+  maxReviewPasses = 2,
   allowReviewCalls = true,
   prompt = '',
   reviewBrief = null,

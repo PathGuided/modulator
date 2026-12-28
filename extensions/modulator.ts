@@ -830,7 +830,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				: ["--modulator-role build", "--modulator-no-review"];
 			const reviews = canSelfReview();
 			warn(ctx, `modulator: the build checks are off in chat. Use ${build} to turn them on${
-				reviews ? `; it can also run one self-review, billed by your model provider, unless you use ${noReview}` : ""}.`);
+				reviews ? `; it can also run up to two self-reviews per session, billed by your model provider, unless you use ${noReview}` : ""}.`);
 			pi.appendEntry(CHAT_NOTICE_ENTRY, { reviews });
 		};
 
@@ -842,7 +842,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const told = ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" &&
 				entry.customType === CHAT_NOTICE_ENTRY && (entry.data as { reviews?: boolean })?.reviews);
 			if (told || wasShown(ctx, "review")) return;
-			showLine(activityLine("this build can run one self-review, billed by your model provider. Use /modulator review-off to skip it"), { once: "review" });
+			showLine(activityLine("this build can run up to two self-reviews per session. Your model provider bills each one. Use /modulator review-off to skip both"), { once: "review" });
 		};
 
 		/** Tell the user once in each new session that Modulator runs, and how to start. */
@@ -1634,7 +1634,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 								...(rejected.length
 									? [`Review findings not applied: ${rejected.map((r: any) => r.number).join(", ")}.`]
 									: []),
-								...(fixed.length
+								...(fixed.length && result.reviewResult?.verdict !== "pass"
 									? [`Review findings you reported as fixed, not reviewed again: ${fixed.join(", ")}.`]
 									: []),
 							].join(result.incompleteVerification ? "\n" : " "),

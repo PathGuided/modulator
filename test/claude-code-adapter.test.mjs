@@ -619,7 +619,7 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
 
   it('keeps open checks and the review allowance after a compaction', { skip: NOT_WINDOWS }, async (t) => {
     const session = createSession(t, { env: BUILD, user: REVIEW.user });
-    const reviews = installReviewer(session, [PASS, PASS]);
+    const reviews = installReviewer(session, [PASS, PASS, PASS]);
     const selectNothing = () => session.bash('pytest -k nothing', { code: 5, output: '3 deselected / 0 selected' });
     await session.start();
     await session.edit('app.py', 'x = 2\n');
@@ -633,8 +633,11 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     await session.hook('SessionStart', { source: 'compact' });
     await session.edit('app.py', 'x = 3\n');
     await session.bash('pytest', { output: '3 passed' });
+    assert.match((await session.stop()).systemMessage, /review \(claude, opus\) passed/);
+    await session.edit('app.py', 'x = 4\n');
+    await session.bash('pytest', { output: '3 passed' });
     assert.deepEqual(await session.stop(), {});
-    assert.equal(reviews().length, 1);
+    assert.equal(reviews().length, 2);
   });
 
   it('keeps the checkout clean and the prompt and sources out of its state', async (t) => {
@@ -708,8 +711,11 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     for (const text of ['<spec>\nx must stay positive.', 'Change x', '+x = -1']) assert.ok(review.prompt.includes(text), text);
 
     await session.edit('app.py', 'x = 4\n');
-    assert.deepEqual(await session.stop(true), {});
-    assert.equal(reviews().length, 1); // One review per session.
+    assert.match((await session.stop(true)).systemMessage, /review \(claude, opus\) passed/);
+    assert.equal(reviews().length, 2);
+    await session.edit('app.py', 'x = 5\n');
+    assert.deepEqual(await session.stop(), {});
+    assert.equal(reviews().length, 2); // Up to two automatic reviews per session.
   });
 
   // node --test --test-name-pattern='reviews only edits made after the build command' test/claude-code-adapter.test.mjs
@@ -752,10 +758,10 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
     assert.ok(reviews()[0].prompt.includes(REVIEW_AUDIT_GUIDE));
 
     await session.edit('app.py', 'x = 4\n');
-    assert.deepEqual(await session.stop(true), {});
+    assert.match((await session.stop(true)).systemMessage, /review \(claude, sonnet\) passed/);
     await session.edit('app.py', 'x = 5\n');
     assert.deepEqual(await session.stop(), {});
-    assert.equal(reviews().length, 2);
+    assert.equal(reviews().length, 3);
   });
 
   it('allows the finish and says so when a review cannot give a verdict', { skip: NOT_WINDOWS }, async (t) => {
@@ -781,6 +787,20 @@ describe('Claude Code hook process', { concurrency: 4 }, () => {
         .map((record) => record.delivery.status);
       assert.ok(deliveries.includes('failed') && !deliveries.includes('delivered'), String(deliveries));
     }
+  });
+
+  // node --test --test-name-pattern='failed review leaves' test/claude-code-adapter.test.mjs
+  it('a failed review leaves the next pass for a changed revision', { skip: NOT_WINDOWS }, async t => {
+    const session = createSession(t, REVIEW);
+    const reviews = installReviewer(session, ['crash', PASS]);
+    await session.start();
+    await session.edit('app.py', 'x = 3\n');
+    await session.stop();
+    await session.stop();
+    assert.equal(reviews().length, 1);
+    await session.edit('app.py', 'x = 4\n');
+    await session.stop();
+    assert.deepEqual(reviews().map(review => review.source), ['x = 3\n', 'x = 4\n']);
   });
 
   // node --test --test-name-pattern='stops a reviewer at its time limit' test/claude-code-adapter.test.mjs
