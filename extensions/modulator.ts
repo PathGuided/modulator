@@ -61,6 +61,7 @@ import { resolveWorkloadThinking, stripStrictFromProviderPayload } from "../src/
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
+import { computePackDigest } from "../src/contracts/index.mjs";
 import { createEngine } from "../src/core/index.mjs";
 import { EDIT_TOOLS, RE_SOURCE_FILE } from "../src/detectors/helpers.mjs";
 import { createDefaultRegistry } from "../src/detectors/index.mjs";
@@ -93,6 +94,23 @@ type EngineKind = "v2" | "v1";
 const VALID_V1_ROLES: readonly V1Role[] = ["ambient", "build", "review", "off"];
 const VALID_V2_ROLES: readonly V2Role[] = ["chat", "build", "review"];
 const VALID_V2_MODES: readonly V2Mode[] = ["active", "silent", "off"];
+const REGULAR_REVIEWS = 2;
+const REVIEW_LIMIT = REGULAR_REVIEWS + 1;
+
+// Only the shipped Pi review gets a repair pass. Keep the limits and digests of team packs intact.
+function reserveRepairReview(packs: any[]): string | null {
+	const index = packs.findIndex(item => item.default_pack && item.layer === "universal");
+	if (index < 0) return null;
+	const loaded = packs[index];
+	const pack = structuredClone(loaded.pack);
+	const review = pack.rules.find((rule: any) => rule.id === "fresh-self-review");
+	if (review?.limit?.per_session !== REGULAR_REVIEWS) return null;
+	review.limit.per_session = REVIEW_LIMIT;
+	pack.digest = computePackDigest(pack);
+	packs[index] = { ...loaded, pack, digest: pack.digest };
+	return pack.digest;
+}
+
 const DISCOVERY_TOOLS = ["grep", "find", "ls"] as const;
 const ALL_MODULATOR_TOOLS = [
 	"modulator_artifact",
@@ -832,7 +850,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				: ["--modulator-role build", "--modulator-no-review"];
 			const reviews = canSelfReview();
 			warn(ctx, `modulator: the build checks are off in chat. Use ${build} to turn them on${
-				reviews ? `; it can also run up to two self-reviews per session, billed by your model provider, unless you use ${noReview}` : ""}.`);
+				reviews ? `; it can also run two self-reviews and a third to check a repair, billed by your provider, unless you use ${noReview}` : ""}.`);
 			pi.appendEntry(CHAT_NOTICE_ENTRY, { reviews });
 		};
 
@@ -844,7 +862,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const told = ctx.sessionManager.getEntries().some((entry) => entry.type === "custom" &&
 				entry.customType === CHAT_NOTICE_ENTRY && (entry.data as { reviews?: boolean })?.reviews);
 			if (told || wasShown(ctx, "review")) return;
-			showLine(activityLine("this build can run up to two self-reviews per session. Your model provider bills each one. Use /modulator review-off to skip both"), { once: "review" });
+			showLine(activityLine("this build can run two self-reviews and a third to check a repair. Your provider bills each review. Use /modulator review-off to skip reviews"), { once: "review" });
 		};
 
 		/** Tell the user once in each new session that Modulator runs, and how to start. */
@@ -949,6 +967,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				includeFailedTeamPacks: true,
 			});
 			if (candidatePack) rmSync(candidatePack, { force: true });
+			const repairPackDigest = reserveRepairReview(discovered.packs);
 			v2Discovery = discovered;
 
 			v2Mode = settings.mode as V2Mode;
@@ -1033,7 +1052,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				replay: (found: any, { root, baseSha, remainingMs, signal }: any) =>
 					replayWitnesses(found, { root, baseSha, remainingMs, signal }),
 			};
-			const probeCaps = buildPiAdapterCapabilities();
+			const probeCaps = buildPiAdapterCapabilities({
+				budgets: { retries: { max_review_passes_per_session: repairPackDigest ? REVIEW_LIMIT : REGULAR_REVIEWS } },
+			});
 
 			const resolution = resolvePacks(discovered.packs, {
 				registry: v2Registry,
@@ -1195,6 +1216,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,
 				fileRules: fileCheckRules(resolution.activeRules),
 				stackRoles: v2EventStore ? null : new Set([...digestRoles.typescript, ...digestRoles.elixir, ...digestRoles.files]),
+				repairReview: repairPackDigest && {
+					after: Math.max(0, REGULAR_REVIEWS - previousReviewPasses),
+					packDigest: repairPackDigest,
+				},
 				initialSeq: v2SessionNextSeq.get(sessionId) ?? 0,
 				getActiveTools: () => pi.getActiveTools(),
 				secondLookModel,

@@ -529,7 +529,11 @@ export function resolveFinishCandidates({
       continue;
     }
 
-    if (session.retryCounts.reviewPasses >= budgets.retries.max_review_passes_per_session) {
+    // A pass reserved for a repair must not grant another pack an extra review.
+    const reserved = event.observations?.facts?.reserved_review_pack;
+    if (session.retryCounts.reviewPasses >= budgets.retries.max_review_passes_per_session ||
+        event.observations?.facts?.review_limit_reached === true ||
+        (reserved && reserved !== cand.resolvedRule.pack_digest)) {
       results.push({
         candidate: cand,
         status: 'suppressed',

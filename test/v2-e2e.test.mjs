@@ -2374,6 +2374,44 @@ async function buildWithLook(t, {
   return { ws, run, looks: checks.looks(), reviews: checks.reviews(), finishes: run.toolResults.filter(r => r.toolName === 'modulator_complete_build') };
 }
 
+// node --test --test-name-pattern='Pi reserves a third|Pi respects an explicit two|Pi stops after three' test/v2-e2e.test.mjs
+for (const [name, limit, anotherRepair] of [
+  ['Pi reserves a third review for a repair of the second review findings', undefined],
+  ['Pi respects an explicit two-review limit even after a repair', 2],
+  ['Pi stops after three reviews even if another repair follows', undefined, true],
+]) {
+  test(name, async t => {
+    const workspace = makeTempGitRepo(limit === undefined ? {} : {
+      '.modulator/config.json': JSON.stringify({
+        schema_version: 'pathguided-modulator-config/v2',
+        budgets: { retries: { max_review_passes_per_session: limit } },
+      }),
+    });
+    t.after(workspace.cleanup);
+    const repair = summary => ({ verdict: 'needs-fix', findings: [{ severity: 'blocking', summary }] });
+    const reviewers = scriptReviewers({ reviews: [
+      repair('Route should be private'), repair('Route needs a version'),
+      anotherRepair ? repair('Route needs the current version') : { verdict: 'pass', findings: [] },
+    ] });
+    const run = await runV2PiSession({
+      workspace, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a private versioned metrics route'],
+      responses: [
+        addRoute, complete(),
+        editRoute('/metrics', '/private/metrics'), complete(),
+        editRoute('/private/metrics', '/v1/private/metrics'), complete(),
+        ...(anotherRepair ? [editRoute('/v1/private/metrics', '/v2/private/metrics'), complete()] : []),
+      ],
+    });
+    const finishes = run.toolResults.filter(r => r.toolName === 'modulator_complete_build');
+    assert.deepEqual(finishes.slice(0, 2).map(r => r.details.reviewResult?.verdict), ['needs-fix', 'needs-fix']);
+    assert.equal(reviewers.reviews().length, limit ?? 3);
+    const last = finishes.at(-1).details;
+    assert.equal(last.ok, true);
+    if (limit || anotherRepair) assert.match(last.reviewSkipReason, /limit/);
+    else assert.equal(last.reviewResult.verdict, 'pass');
+  });
+}
+
 // node --test --test-name-pattern='reverted repair' test/v2-e2e.test.mjs
 test('a reverted repair after a finish check fails leaves the original finding open', async t => {
   const workspace = makeTempGitRepo();

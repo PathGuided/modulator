@@ -506,6 +506,7 @@ export function createPiHookController({
   rejectionHelp = 'Call modulator_complete_build with rejected_findings. For a requirement conflict, use { "finding": <number>, "requirement": "<exact words from the spec or the user>" }. For a factual error, use { "finding": <number>, "evidence": "<path>:<line>: <exact source text, 8+ characters>" }. The user must verify your interpretation.',
   // Null where every repair is reviewed again, so that the builder need not list its fixes.
   fixHelp = 'If you had several findings to answer, list the numbers of the ones you fixed in fixed_findings when you call modulator_complete_build.',
+  repairReview = null, // Optional final pass reserved for a repair under the bundled review rule.
   secondLookModel = null,
   secondLookRunner = null, // Asks another model once where a reviewed build may still be wrong.
   // Runs executable checks by other models: { models, replacesReview, search(params), replay(found, params) }.
@@ -2048,6 +2049,14 @@ export function createPiHookController({
     const answer = pendingReview
       ? answerOpenReview(pendingReview, event, git, message => { reviewNotice = message; })
       : null;
+    if (role === 'build' && repairReview && reviewRound >= repairReview.after) {
+      observations.facts = {
+        ...observations.facts,
+        ...(answer?.reportedFixes?.length
+          ? { reserved_review_pack: repairReview.packDigest }
+          : { review_limit_reached: true }),
+      };
+    }
     if (sameFailedReview || answer?.refused) {
       observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
     }
