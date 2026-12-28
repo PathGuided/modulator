@@ -19,6 +19,8 @@ After a change to a `.py` or `.pyi` file or a `pyproject.toml`, the finish is he
 - **A project without tests** is not held: pytest then reports that no tests ran, which turns the check off.
 - **If pytest is not installed**, the check is off. Modulator looks for `pytest` on `PATH` and in `.venv` and `venv`, and accepts `uv`, `poetry`, `pdm`, `pipenv` or `tox` if it is installed and the project has its lock or configuration file. The check also turns on once one of the commands has worked.
 
+**Slow suites.** After the whole suite has passed on edited code and pytest reports more than 5 minutes, a passing run of selected tests in that project settles later edits, such as `pytest tests/unit/test_app.py` or `pytest -k parser`. Pytest must report at least one passed test. If a test fails, the same code needs a full pass; after another edit, selected tests are enough again. Modulator does not check that the selection covers the edit, so a break elsewhere can go unnoticed until your CI runs. A new session needs a full pass first.
+
 **With an output pipe**, such as `python -m pytest 2>&1 | tail -5`, a run counts if pytest's totals are visible. It does not count through `head` or `grep`, and neither does a piped `tox` or `make test`.
 
 Limits: only the forms above count. After a pass in another form, such as `coverage run -m pytest`, `uvx pytest` or `nox`, the finish is still refused. A folder named without a slash, such as `pytest unit`, counts as the whole suite. An option with a slash in its value, such as `--cov=src/app`, does not count.

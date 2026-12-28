@@ -347,6 +347,46 @@ test('the pytest pack rejects the same selections inline and in PYTEST_ADDOPTS',
   assert.equal(s.isOpen(), false);
 });
 
+test('after one slow full pytest pass on edited code, selected tests settle later edits', async t => {
+  installTools(t, 'pytest');
+  const { files, source } = COMMANDS['python-pytest'];
+  const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
+  const total = seconds => ({ text: `== 624 passed, 156 skipped in ${seconds}s (0:39:07) ==\n` });
+  let content = 0;
+  const edit = () => s.edit(source, `# ${++content}\n`);
+  const selected = 'pytest tests/unit/test_app.py';
+
+  await s.bash('pytest', total('2347.79')); // Before the first edit.
+  await edit();
+  await s.bash(selected, { text: PYTEST_PASSED });
+  assert.equal(s.isOpen(), true, 'the edited code has had no full run');
+  await s.bash('pytest', total('299.00'));
+  assert.equal(s.isOpen(), false);
+  await edit();
+  await s.bash(selected, { text: PYTEST_PASSED });
+  assert.equal(s.isOpen(), true, 'a fast suite must run in full after every edit');
+
+  await s.bash('pytest -q 2>&1 | tail -5', total('2347.79'));
+  for (const command of [selected, 'python -m pytest -k app', `${selected}::test_a 2>&1 | tail -3`]) {
+    await edit();
+    assert.equal(s.isOpen(), true);
+    await s.bash(command, { text: PYTEST_PASSED });
+    assert.equal(s.isOpen(), false, command);
+  }
+
+  await edit();
+  await s.bash('pytest --collect-only', { text: '5 tests collected in 0.12s\n' });
+  await s.bash('pytest /tmp/test_scratch.py', { text: PYTEST_PASSED });
+  await s.bash('pytest tests/missing.py', { exitCode: 4, text: 'ERROR: file or directory not found\n' });
+  assert.equal(s.isOpen(), true);
+  await s.bash(selected, { exitCode: 1, text: '== 1 failed, 4 passed in 0.12s ==\n' });
+  await s.bash('pytest -k other', { text: PYTEST_PASSED });
+  assert.equal(s.isOpen(), true, 'other tests cannot settle a failure on the same code');
+  await edit();
+  await s.bash(selected, { text: PYTEST_PASSED });
+  assert.equal((await s.finish()).accepted, true);
+});
+
 test('several stacks in one repository share one refusal, and an edit concerns only its own stack', async t => {
   installTools(t, 'go', 'pytest', 'mypy');
   const s = await startSession(t, {

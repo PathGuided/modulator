@@ -1258,6 +1258,11 @@ export function digestBeforeFileCheck(cwd, checks, command) {
 // Inspect tool arguments after the launcher. In particular, Python's -m
 // starts a module, while pytest's -m selects tests. Only cluster switches
 // without values so report options such as pytest -rsm stay eligible.
+// After one full pass this slow, a pass of selected tests settles later edits.
+const SLOW_SUITE_SECONDS = 300;
+const RE_PYTEST_PASSED = /\b[1-9]\d* passed\b.* in (\d+(?:\.\d+)?)s\b/g;
+const pytestSeconds = output => Number([...output.matchAll(RE_PYTEST_PASSED)].at(-1)?.[1] ?? NaN);
+
 const PYTEST_PARTIAL = /^(?:@|-[lqsvx]*[hVkm]|--(?:cache-show|funcargs|collectonly|setuponly|setupplan|pyargs)(?:=|$))/;
 const MYPY_PARTIAL = /^(?:@|-v*[hVcm]|--(?:command|shadow-file)(?:=|$))/;
 
@@ -1280,10 +1285,11 @@ function hasMypyTarget(args) {
 }
 
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
-function findFileCheck({ accepts, directory, projectFiles, projects, tool }, command, cwd, { finished = false } = {}) {
+function findFileCheck({ accepts, directory, projectFiles, projects, tool, shared }, command, cwd, { finished = false } = {}) {
   const segments = parseShellCommand(command, cwd)?.segments ?? [];
   if (tool === 'flutter' && !flutterCommand(segments, command)) return { found: [] };
   const commands = segments.filter(({ tokens }) => tokens[0] !== 'set');
+  const slowSuites = tool === 'pytest' && shared.slowSuites?.size ? shared.slowSuites : null;
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(({ tokens, expands }) => {
     if (expands) return false;
@@ -1310,8 +1316,16 @@ function findFileCheck({ accepts, directory, projectFiles, projects, tool }, com
     }
     return accepts(spellings);
   }));
-  if (!accepted.size) return { found: [] };
+  if (!accepted.size && !slowSuites) return { found: [] };
   const root = canonicalPath(checkoutRoot(cwd));
+  const selectsTests = ({ tokens, expands, folder: dir }) => {
+    if (expands || !slowSuites?.has(dir)) return false;
+    const start = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+    const pytest = pytestInvocation(tokens.slice(start), tokens.slice(0, start));
+    // Tests outside the project, such as a scratch file in /tmp, say nothing about it.
+    return Boolean(pytest && !pytest.project.length && !pytest.args.some(arg => arg.startsWith('@') || arg === '--pyargs' ||
+      (!arg.startsWith('-') && !resolveInsideCheckout(join(root, dir), arg.split('::')[0], { literal: true }).ok)));
+  };
   // Relative to the repository root. Null when a `cd` leaves the repository or cannot be followed.
   let folder = resolveInsideCheckout(root, canonicalPath(cwd), { literal: true }).relPath;
   const found = commands.filter((segment) => {
@@ -1323,7 +1337,9 @@ function findFileCheck({ accepts, directory, projectFiles, projects, tool }, com
       return false;
     }
     segment.folder = folder;
-    return folder !== null && (directory ?? folder) === folder && accepted.has(segment) &&
+    if (folder === null) return false;
+    segment.selection = !accepted.has(segment) && selectsTests(segment);
+    return (directory ?? folder) === folder && (accepted.has(segment) || segment.selection) &&
       (tool !== 'flutter' || !finished || projects.launchers?.get(folder) === tokens[0]) &&
       (!finished || (!projects?.removed && (!projects?.required?.size || projects.required.has(folder)))) &&
       // The command itself can write the file, as Cargo does with `Cargo.lock`.
@@ -1377,8 +1393,12 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
   const passing = found.filter(({ raw, masked }) => (succeeded && !masked) || (suite && raw === suite.raw));
   if (check.tool === 'flutter' && passing.length && !flutterProof(passing[0].tokens, outputText)) return {};
+  // Collecting tests or printing help also exits with 0.
+  if (passing.some(({ selection }) => selection) && !pytestSeconds(outputText)) return {};
   if (passing.length) return { passing };
   if (!onlyChecks) return {};
+  // A wrong path or an empty selection says nothing about the code.
+  if (found.some(({ selection }) => selection) && !/\b[1-9]\d* (?:failed|errors?)\b/.test(outputText)) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   const program = tokens.find(token => !RE_ENV_ASSIGN.test(token));
   if (check.tool === 'flutter' && tokens.includes('test') && flutterEmptySuite(outputText)) return {};
@@ -3720,7 +3740,7 @@ export function captureStackObservations({
       if (passing || failed) {
         check.shared.canRun = true;
         const { required, passed } = check.projects;
-        for (const { folder, tokens } of stable ? passing ?? attempted : []) {
+        for (const { folder, tokens, selection } of stable ? passing ?? attempted : []) {
           const key = required?.size ? digest + ':' + folder : digest;
           // A successful build in a sibling cannot settle failed tests here.
           if (check.tool === 'flutter') {
@@ -3728,7 +3748,11 @@ export function captureStackObservations({
             applyFlutterResult(check.shared, result);
             if (folder.length <= 1024) facts[`${prefix}_flutter_result`] = result;
           } else {
-            recordTestOutcome(check, facts, key, testScope(tokens), failed);
+            recordTestOutcome(check, facts, key, selection ? 'some' : testScope(tokens), failed);
+            // A run before the first edit says nothing about the changes.
+            if (check.tool === 'pytest' && passing && digest !== check.baselineDigest && pytestSeconds(outputText) > SLOW_SUITE_SECONDS) {
+              (check.shared.slowSuites ??= new Set()).add(folder);
+            }
           }
           if (required?.size) {
             check.projects.unavailable.delete(folder);
