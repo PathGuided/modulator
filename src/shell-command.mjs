@@ -630,8 +630,18 @@ const PYTHON_MANAGERS = new Map([
  * Read a command that runs pytest directly, as a Python module or through a project manager. Returns
  * pytest's `args` and the launcher options that choose the `project`, or null for any other command.
  */
-export function pytestInvocation(words) {
-  return pythonToolInvocation(words, 'pytest');
+export function pytestInvocation(words, assignments) {
+  const pytest = pythonToolInvocation(words, 'pytest');
+  if (!pytest || !assignments?.length) return pytest;
+  // pytest splits PYTEST_ADDOPTS into quoted words before the command-line arguments.
+  // Shell comments and redirections have no special meaning inside the value.
+  const prefix = 'PYTEST_ADDOPTS=';
+  const assignment = assignments.findLast(token => token.startsWith(prefix));
+  if (assignment) {
+    const options = tokenizeShellSegment(assignment.slice(prefix.length), undefined, { redirections: false });
+    if (options) pytest.args.unshift(...options);
+  }
+  return pytest;
 }
 
 /** Identify the program after launcher options, keeping project selectors separate from tool arguments. */
@@ -724,7 +734,7 @@ export function unwrapCommand(words, cwd) {
   return { tokens: [...env, ...normalizeInvocation(rest, cwd)], timeLimited, invocation: rest };
 }
 
-function tokenizeShellSegment(seg, syntax) {
+function tokenizeShellSegment(seg, syntax, { redirections = true } = {}) {
   const tokens = [];
   let firstExpansion = -1;
   let firstWordExpansion = -1;
@@ -801,6 +811,7 @@ function tokenizeShellSegment(seg, syntax) {
 
   if (quote !== null || escaped) return null;
   if (inToken) tokens.push(cur);
+  if (!redirections) return tokens;
 
   // Strip fd duplication and `/dev/null` redirections; reject redirections to files.
   const cleaned = [];

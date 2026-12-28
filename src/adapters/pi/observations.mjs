@@ -1287,13 +1287,14 @@ function findFileCheck({ accepts, directory, projectFiles, projects, tool }, com
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(({ tokens, expands }) => {
     if (expands) return false;
-    const words = tokens.slice(tokens.findIndex(token => !RE_ENV_ASSIGN.test(token)));
+    const start = tokens.findIndex(token => !RE_ENV_ASSIGN.test(token));
+    const words = tokens.slice(start);
     // These options can point outside the command's apparent project.
     if (tool === 'go' && words.some(word => /^-C(?:=|$)/.test(word))) return false;
     if (tool === 'mypy' && words.slice(1).some(word => /(?:^|=)(?:\/|[a-z]:[/\\])|(?:^|[/\\=])\.\.(?:[/\\]|$)/i.test(word))) return false;
     const spellings = [words];
     // A pattern for `pytest` accepts every launcher that runs it for the project in this folder.
-    const pytest = pytestInvocation(words);
+    const pytest = pytestInvocation(words, tool === 'pytest' ? tokens.slice(0, start) : undefined);
     if (tool === 'pytest' && pytest?.args.some(arg => PYTEST_PARTIAL.test(arg))) return false;
     if (pytest && !pytest.project.length) spellings.push(['pytest', ...pytest.args]);
     // An option may consume "mypy" as its value or select a different project.
