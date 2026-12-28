@@ -505,6 +505,7 @@ export function isLookupEvent(event) {
  * @returns {boolean}
  */
 export function isExecutionEvent(event) {
+  if (event?.observations?.facts?.tool_blocked === true) return false;
   if (event?.type !== 'tool_result' || isCancelledOrTimedOut(event)) return false;
   const runs = event.observations?.test_runs;
   if (Array.isArray(runs) && runs.some((tr) => tr && (tr.passed === null || typeof tr.passed === 'boolean') && tr.exit_code !== null)) {

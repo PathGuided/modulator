@@ -285,6 +285,8 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
 
   const observations = {};
   if (git) observations.git = structuredClone(git);
+  // A denied command has no test run, but its name alone can look like a live probe.
+  if (event.observations?.facts?.tool_blocked === true) observations.facts = { tool_blocked: true };
   const missing = event.observations?.missing_observations;
   if (missing?.length) observations.missing_observations = [...missing];
   if (!event.cancelled && !event.timed_out && !event.incomplete_reason && !missing?.length) {

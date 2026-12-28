@@ -96,6 +96,8 @@ export const UNIVERSAL_REVIEW_DETECTORS = Object.freeze([
       min: { type: 'integer', min: 1, max: 1000 },
     },
     run: (event, state, paramsOrOrigin) => {
+      // A blocked call has no result to carry the one-time reminder.
+      if (event?.observations?.facts?.tool_blocked === true) return detectorResult(false);
       // Only Pi reports its tools. Without the fact, assume the session has a shell.
       if (event?.observations?.facts?.has_shell === false) return detectorResult(false);
       const min = extractParams(paramsOrOrigin).min ?? 4;

@@ -584,6 +584,7 @@ test('Scripted Pi harness: silent mode is bit-for-bit identical to off mode whil
         cwd: env.repoDir,
         role: 'build',
         mode,
+        getActiveTools: () => ['read', 'find', 'edit', 'bash'],
         clock: () => now,
       });
 
@@ -730,6 +731,9 @@ test('Scripted Pi harness: silent mode is bit-for-bit identical to off mode whil
   // Broad find blocked before execution
   assert.equal(activeRun.findRes.blocked, true);
   assert.equal(activeRun.findRes.executed, false);
+  const blocked = activeRun.events.find(ev => ev.type === 'tool_result' && ev.call_id === 'call-find-1');
+  assert.equal(blocked.observations.facts.tool_blocked, true);
+  assert.equal(blocked.observations.facts.has_shell, true);
   // Edit mismatch Tell appended with live captured file excerpt
   assert.ok(
     activeRun.editRes.result.content.some((b) => b.text.includes('export function greet')),
