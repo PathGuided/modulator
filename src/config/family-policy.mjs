@@ -8,6 +8,8 @@ import { modelFamily } from './model-family.mjs';
 export const THINKING_LEVELS = Object.freeze(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 export const WORKLOADS = Object.freeze(['build', 'review', 'witness', 'second_look', 'repair']);
 
+const EMBER_1_1 = /(?:^|\/)muse-ember-1\.1(?::free)?$/i;
+
 export const META_UV_EXPLICIT_POLICY_TELL =
   'Read the local check policy before using uv run. Use --locked to reject a stale lock before execution. Use --frozen only when a reproduction must run against the archived lock. Omit both switches when a refresh is explicitly required. Keep other tracked files unchanged.';
 
@@ -66,6 +68,15 @@ export const DEFAULT_FAMILY_POLICIES = Object.freeze([
     summary: 'Strip strict tool-schema mode on Muse Ember provider requests to prevent Meta strict-mode decoding truncation before `<`.',
     evidence: 'Live OpenRouter Meta muse-ember-1.1 probe (4/4 truncated or garbled with strict:true vs 4/4 intact with strict:false)',
   },
+  {
+    id: 'ember-review-option-probe',
+    families: ['Meta'],
+    modelPattern: EMBER_1_1,
+    setting: 'review_option_probe',
+    value: true,
+    summary: 'When the user enables the Pi review shell, check a requested guarantee with a non-default option.',
+    evidence: 'Ember 1.1 reported a repeated-operation failure on 1/3 affected changes with the shell and 0/3 read-only. Both healthy changes passed in both arms.',
+  },
 ]);
 
 /**
@@ -89,7 +100,7 @@ export const DEFAULT_WORKLOAD_THINKING_POLICIES = Object.freeze([
   {
     id: 'ember-1.1-review',
     families: ['Meta'],
-    modelPattern: /(?:^|\/)muse-ember-1\.1(?::free)?$/i,
+    modelPattern: EMBER_1_1,
     workloads: ['review'],
     target: 'high',
     summary: 'Use high reasoning for Muse Ember 1.1 reviews.',

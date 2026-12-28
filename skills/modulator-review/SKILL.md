@@ -45,7 +45,7 @@ Apply every lens below across the changed files and their surrounding seams:
 
 Whenever executable in this environment without modifying tracked files:
 
-- Run the verification commands from `spec.md`'s `## Acceptance & Verification` (or the repository's relevant focused test/typecheck commands) via `bash`.
+- Run only tests affected by the change via `bash`. Select a specific test file or case. Check what each script expands to before running it. Never run a full suite during review, even if the spec lists it. If you cannot narrow the command, skip it and record the gap in `limitations`.
 - When you suspect an edge-case defect, run a targeted read-only probe (for example `node -e ...` or a focused test invocation) to confirm the failure with observed output rather than speculating.
 - If a required check cannot run in this environment, record the exact gap in `limitations`—never claim a check passed without executing it.
 

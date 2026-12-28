@@ -12,7 +12,7 @@ import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
 import { createIsolatedWorkspace, resolveExternalBaseDir } from '../pi/isolated-review.mjs';
 import { extraCheckModel, hasChange } from '../pi/spawn-review.mjs';
-import { parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile } from '../pi/witness.mjs';
+import { parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile, searchPrompt } from '../pi/witness.mjs';
 import { parseDshModel, runDsh } from './spawn-review.mjs';
 
 export const DSH_WITNESS_TIMEOUT_MS = 10 * 60_000;
@@ -52,27 +52,6 @@ async function createSearchCopy({ root, baseSha, baseline, scratchDir, signal })
     await remove();
     throw error;
   }
-}
-
-// The same request as in Pi, so that a model searches in the same way on both hosts.
-function searchPrompt({ task, witnessDir }) {
-  return [
-    'An engineer implemented the task at the end of this message. This repository is a disposable copy of their work. The implementation is everything that differs from HEAD: see `git status --short` and `git diff HEAD`.',
-    'You are an independent adversarial verification engineer. Your only goal is to find out whether the implementation concretely violates the task. Do not fix it.',
-    [
-      '1. Read the task, every changed or added file, and the code they work with.',
-      '2. Hunt for concrete violations that the author\'s own tests often miss:',
-      '   - Exact specified values and errors, null, empty or missing values, and cases that must be refused.',
-      '   - Boundary limits, ordering, and how several rules combine.',
-      '   - Faults, retries, cancellation, cleanup, and whether asynchronous work ends.',
-      '   - Path and input checks, immutability, and state that must stay consistent over repeated operations.',
-      `3. For each suspected violation write one small, self-contained probe, 3 at most, in the language and with the test runner or interpreter that this repository already uses. Save it in ${JSON.stringify(witnessDir)}. If it must be inside the repository to import code or to run, copy it to a new path there too, and give that path as rel_dest. Use no absolute paths, no network, and no other helper files.`,
-      '4. Run each probe from the root of the repository. Keep it only if it compiles and loads cleanly, ends within a minute, and fails on an assertion that an explicit requirement of the task supports. Do not assert illustrative examples or internal details that the task does not specify. Drop every probe that passes or cannot run.',
-      '5. If the implementation follows the task, keep no probe and return {"witnesses": []}. That is a normal result.',
-    ].join('\n'),
-    'Finish with JSON only:\n{"witnesses": [{"file": "path of the saved probe", "rel_dest": "new path in the repository where it must be to run, or an empty string", "run_cmd": "shell command, run from the root of the repository", "section": "section of the specification, or an empty string", "spec_quote": "short exact quote of the requirement", "summary": "what happens instead of what is required"}]}',
-    `<task>\n${task}\n</task>`,
-  ].join('\n\n');
 }
 
 /** Freeze a probe without paths of the other model's copy, or return null if it cannot be used. */

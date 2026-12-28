@@ -55,6 +55,22 @@ These defaults leave building, repairs, witness checks and second looks unchange
 
 When automatic review is off, no rule checks that the diff was read unless you [turn on `inspect-diff`](../packs/universal/README.md#turn-on-inspect-diff). If a due review is skipped for another reason, such as failing checks or a spent budget, Pi shows a warning with the reason (on `stderr` without a UI).
 
+### Focused checks in review
+
+Reviewers should run only a small reproduction or a specific test file or case affected by the change. Leave full suites to CI or the operator. If a check cannot be narrowed, report the gap.
+
+Pi's automatic reviewer has read and diff tools by default. Use this flag to let it run focused checks for the build and its follow-up reviews.
+
+```sh
+pi --modulator-role build --modulator-review-shell
+```
+
+The reviewer gets Bash in a disposable copy and up to 90 seconds per command. The prompt asks it to derive an expected result from the request and test it independently. Ember 1.1 also gets a prompt to exercise a guarantee under a permitted non-default option and check that the option actually took effect.
+
+The copy includes installed dependency directories from Git projects. Commands receive an environment filtered for credential names. **Only enable this for trusted repositories and reviewers.** A shell can still access files outside the copy and the network. Output can reach the review provider.
+
+Modulator checks recognizable test commands before execution in managed review shells. For example, it refuses `node --test` and allows `node --test test/routes.test.mjs`. It also checks the command when replaying a witness. The reviewer must judge which tests the change affects. The check cannot inspect arbitrary code inside a script. Hosts that run their own commands outside Modulator's hooks receive the same scope instructions without pre-execution enforcement.
+
 ---
 
 ## Replies cut off at the output limit

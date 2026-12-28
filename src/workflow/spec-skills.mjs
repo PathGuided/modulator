@@ -39,7 +39,7 @@ const REVIEW = ({ tools }) => [
   ['then submit structured findings and a verdict via `modulator_complete_review`.', 'then report structured findings and a verdict.'],
   ['(`read` with full coverage,', `(\`${tools.read}\` with full coverage,`],
   ['Use `grep` and `read` to inspect', `Use \`${tools.grep}\` and \`${tools.read}\` to inspect`],
-  ['focused test/typecheck commands) via `bash`.', `focused test/typecheck commands) via \`${tools.bash}\`.`],
+  ['tests affected by the change via `bash`.', `tests affected by the change via \`${tools.bash}\`.`],
   ['## Phase 5: Submit Verdict via `modulator_complete_review`\n\nFinish by calling `modulator_complete_review`:', '## Phase 5: Report the Verdict\n\nEnd your final reply with:'],
   [/\n\nIf `modulator_complete_review` returns a refusal, [^\n]+/, '\n\nAlways finish with this verdict rather than a prose-only reply.'],
 ];

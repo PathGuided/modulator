@@ -11,6 +11,7 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, relative, reso
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
+import { reviewTestScopeRefusal } from '../../review-test-scope.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
 import { loadHostPi } from './host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
@@ -175,6 +176,37 @@ async function copyFolder(from, to, signal) {
   }
 }
 
+async function copyDependencies(root, path, omittedLinks, signal) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+  const { stdout } = await execFileAsync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], {
+    cwd: root, signal, maxBuffer: 64 * 1024 * 1024, env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
+  });
+  // A dependency folder can also be a link to another checkout, which the copy must not write to.
+  for (const listed of [...stdout.split('\0'), ...omittedLinks]) {
+    signal.throwIfAborted();
+    const name = listed.replace(/\/$/, '');
+    if (!DEPENDENCY_DIRS.has(basename(name)) && basename(name) !== LARGE_BUILD_DIR) continue;
+    const from = await realpath(join(root, name)).catch(() => null);
+    if (!from || !(await stat(from)).isDirectory() || existsSync(join(path, name))) continue;
+    await mkdir(dirname(join(path, name)), { recursive: true });
+    await copyFolder(from, join(path, name), signal);
+  }
+}
+
+/** Only the parent can opt a disposable Pi review into command execution. */
+export async function createReviewShell({
+  piAgent, projectRoot, workspaceRoot, workspacePath, isolationKind, reviewDepth, signal = new AbortController().signal,
+}) {
+  if (isolationKind === 'git_worktree') await copyDependencies(projectRoot, workspaceRoot, [], signal);
+  signal.throwIfAborted();
+  const env = { ...isolatedEnv(process.env, workspacePath), MODULATOR_REVIEW_DEPTH: String(reviewDepth) };
+  // A shell startup script or nested test runner can change what a probe runs.
+  delete env.BASH_ENV;
+  delete env.ENV;
+  delete env.NODE_TEST_CONTEXT;
+  return searchShell(piAgent, workspacePath, env, { maxSeconds: 90 });
+}
+
 /** A fresh copy of the project with the builder's current changes and the installed dependencies. */
 async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
   signal.throwIfAborted();
@@ -183,18 +215,7 @@ async function copyProject({ root, baseSha, baseline, scratchDir, signal }) {
   try {
     if (workspace.kind !== 'git_worktree') throw new Error('there is no Git commit to compare the change with');
     const path = realpathSync.native(workspace.workspacePath);
-    const { stdout } = await execFileAsync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], {
-      cwd: root, signal, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-    });
-    // A dependency folder can also be a link to another checkout, which the copy must not write to.
-    for (const listed of [...stdout.split('\0'), ...workspace.omittedLinks]) {
-      const name = listed.replace(/\/$/, '');
-      if (!DEPENDENCY_DIRS.has(basename(name)) && basename(name) !== LARGE_BUILD_DIR) continue;
-      const from = await realpath(join(root, name)).catch(() => null);
-      if (!from || !(await stat(from)).isDirectory() || existsSync(join(path, name))) continue;
-      await mkdir(dirname(join(path, name)), { recursive: true });
-      await copyFolder(from, join(path, name), signal);
-    }
+    await copyDependencies(root, path, workspace.omittedLinks, signal);
     return { path, remove };
   } catch (error) {
     await remove();
@@ -323,6 +344,8 @@ async function runProbe(probe, { root, baseSha, baseline, scratchDir, signal, en
       await writeFile(dest, probe.code, { mode: 0o755 });
     }
     // A project script run by the probe must not start another billed witness check.
+    const refusal = reviewTestScopeRefusal(probe.runCmd, copy.path);
+    if (refusal) return { status: 'probe-invalid', output: refusal };
     const result = await runCommand(probe.runCmd, {
       cwd: copy.path, env: { ...isolatedEnv(env, copy.path), MODULATOR_REVIEW_DEPTH: '1' }, timeoutMs: probeTimeoutMs, signal,
     });
@@ -346,7 +369,7 @@ const OUTPUT_GRACE_MS = 100;
  * Pi's `bash` tool, running its commands with `env` alone. What a command leaves in the background lives
  * until `stop`, so that a server started by one command can be used by the next.
  */
-export function searchShell(piAgent, cwd, env, { waitForJobs = !POSIX } = {}) {
+export function searchShell(piAgent, cwd, env, { waitForJobs = !POSIX, maxSeconds = Infinity } = {}) {
   const children = new Set();
   const groups = new Set(); // Of shells that ended and left processes behind.
   let stopped = false;
@@ -355,6 +378,9 @@ export function searchShell(piAgent, cwd, env, { waitForJobs = !POSIX } = {}) {
   function exec(command, dir, { onData, signal, timeout }) {
     return new Promise((resolvePromise, reject) => {
       if (stopped || signal?.aborted) return reject(new Error('aborted'));
+      const refusal = reviewTestScopeRefusal(command, dir);
+      if (refusal) return reject(new Error(refusal));
+      if (Number.isFinite(maxSeconds)) timeout = timeout > 0 ? Math.min(timeout, maxSeconds) : maxSeconds;
       // Windows taskkill /T needs a live parent. Report the command status before waiting for
       // background jobs. Bash combines command output on stdout and keeps the original stderr
       // for the status, so commands may still redirect their own stdout and stderr.
@@ -505,6 +531,7 @@ export function searchPrompt({ task, witnessDir }) {
     'An engineer implemented the task at the end of this message. This repository is a disposable copy of their work. The implementation is everything that differs from HEAD: see `git status --short` and `git diff HEAD`.',
     'You are an independent adversarial verification engineer. Your only goal is to find out whether the implementation concretely violates the task. Do not fix it.',
     [
+      'Run only a new probe or a specific test file or case affected by the change. Never run the full suite, even if the task requests it. If you cannot narrow the command, skip it and report the gap.',
       '1. Read the task, every changed or added file, and the code they work with.',
       '2. Hunt for concrete violations that the author\'s own tests often miss:',
       '   - Exact specified values and errors, null, empty or missing values, and cases that must be refused.',

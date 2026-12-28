@@ -13,6 +13,7 @@ const RE_PI_SKILL = /^\/skill:modulator-(?:spec|build|review)(?![\w-])/;
  * @param {(prompt: string, ctx: object) => Promise<void>} startBuild Turns the finish checks on
  */
 export function registerWorkflowCommands(pi, startBuild) {
+  let reviewBody;
   for (const name of WORKFLOW_COMMANDS) {
     pi.registerCommand(`modulator-${name}`, {
       description: readSpecSkill(name, SKILL_HOST).description,
@@ -20,10 +21,13 @@ export function registerWorkflowCommands(pi, startBuild) {
         // The hooks read the command as the user typed it. omp gives the model the skill text instead.
         if (name === 'build') await startBuild(`/modulator-build ${args}`, ctx);
         const { body } = readSpecSkill(name, SKILL_HOST);
+        if (name === 'review') reviewBody = body;
         // `omp -p` ends when the command returns, so the command waits for the turn.
         await pi.sendUserMessage(args.trim() ? `${body}\n\nUser: ${args.trim()}` : body);
       },
     });
   }
   pi.on('input', ({ text }) => RE_PI_SKILL.test(text) ? { text: text.replace('/skill:', '/') } : undefined);
+  // before_agent_start receives the expanded skill. Keep the review command visible to the tool hooks.
+  return prompt => reviewBody && prompt?.startsWith(reviewBody) ? '/modulator-review' : prompt;
 }
