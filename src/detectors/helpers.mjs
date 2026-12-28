@@ -81,14 +81,30 @@ export function isNonCheckTsCommand(command) {
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
 
+// A compiler inside an installed package. A project's own `tsc.js` can be any script.
+const RE_TS_COMPILER_FILE = /(?:^|[\\/])(?:typescript(?:@[^\\/]*)?[\\/](?:bin|lib)|vue-tsc(?:@[^\\/]*)?[\\/]bin|node_modules[\\/]\.bin)[\\/](?:vue-)?tsc(?:\.js)?$/;
+// Options with their value in the same word. After any other option, the next word can be its value.
+const RE_NODE_PLAIN_OPTION = /^--(?:[\w-]+=.*|no-warnings|no-deprecation|enable-source-maps|bun)$/;
+
+/** Index of the compiler in `node …/typescript/lib/tsc.js`, also with `bun`, or -1. */
+export function nodeCompilerIndex(tokens) {
+  const tool = posix.basename(tokens[0] ?? '').toLowerCase().replace(/\.exe$/, '');
+  if (tool !== 'node' && tool !== 'bun') return -1;
+  let i = 1;
+  while (RE_NODE_PLAIN_OPTION.test(tokens[i] ?? '')) i += 1;
+  if (tool === 'bun' && tokens[i] === 'run') i += 1;
+  return RE_TS_COMPILER_FILE.test(tokens[i] ?? '') ? i : -1;
+}
+
 // For historical runs without a target, identify the binary after package
 // manager options. Only the adapter can establish project coverage.
 export function isCompilerCommand(command) {
   if (RE_TS_COMPILER_CMD.test(command)) return true;
-  if (!/\bp?npm\b/.test(command)) return false;
+  if (!/\b(?:p?npm|node|bun)\b/.test(command)) return false;
   return parseShellCommand(command)?.segments.some(({ tokens, wordExpansionTail = 0 }) => {
     let i = tokens.findIndex(arg => !/^[A-Za-z_]\w*=/.test(arg));
     if (i < 0) return false;
+    if (nodeCompilerIndex(tokens.slice(i)) > 0) return true;
     const tool = posix.basename(tokens[i++]);
     if (tool === 'npm') {
       const [sub, bin] = parseNpmArgs(tokens.slice(i), { includeSubcommand: true })?.forwarded ?? [];

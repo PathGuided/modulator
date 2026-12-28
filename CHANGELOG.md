@@ -110,6 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- A TypeScript check that starts the compiler through Node or Bun, such as `node node_modules/typescript/lib/tsc.js --noEmit`, now counts. Before, the finish check stayed open, and the build finished without its review.
 - `modulator doctor` reports a Claude Code plugin whose built folder is gone. Claude Code runs a plugin from a local marketplace in that folder, so without it the checks stopped and `doctor` still said that all was well.
 - dsh: the review, the second look and the witness check start the same `dsh` that runs the build. They no longer fail when `dsh` is not on the `PATH`, for example after `npx @deepseek-ai/dsh`, and they do not switch to another installed version. `DSH_MODULATOR_BIN` still names another program.
 - `modulator summary --follow` ends normally when you press Ctrl+C right after its first line. Before, the signal could stop it before it listened for one.

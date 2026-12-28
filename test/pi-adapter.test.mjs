@@ -2998,6 +2998,18 @@ test('Compiler evidence requires a stable snapshot, process status and project c
   ]) {
     assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
   }
+  // node --test --test-name-pattern='Compiler evidence' test/pi-adapter.test.mjs
+  for (const cmd of [
+    'node node_modules/typescript/lib/tsc.js --noEmit', 'node ./node_modules/.bin/tsc -p tsconfig.json',
+    'node --max-old-space-size=4096 /cache/typescript@5.9.3@@@1/bin/tsc --noEmit',
+    'bun run node_modules/typescript/lib/tsc.js --noEmit', 'bun node_modules/vue-tsc/bin/vue-tsc.js --noEmit',
+  ]) assert.equal(check(cmd).facts.ts_typecheck_verified, true, cmd);
+  for (const cmd of [
+    'node scripts/tsc.js --noEmit', 'node node_modules/typescript/lib/tsserver.js',
+    'node --require node_modules/typescript/lib/tsc.js run.js', 'node node_modules/typescript/lib/tsc.js --version',
+    'node node_modules/typescript/lib/tsc.js --noEmit | head',
+  ]) assert.notEqual(check(cmd).facts.ts_typecheck_verified, true, cmd);
+  assert.notEqual(check('node node_modules/typescript/lib/tsc.js --noEmit', { exitCode: 2 }).facts.ts_typecheck_verified, true);
   assert.notEqual(check('npm.cmd run typecheck -- --all').facts.ts_typecheck_verified, true);
   assert.notEqual(check('npm exec -- tsc --all').facts.ts_typecheck_verified, true);
   for (const command of [
