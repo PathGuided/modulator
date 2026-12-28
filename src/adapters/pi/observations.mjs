@@ -12,6 +12,7 @@ import { isGuardEnabled } from '../../config/builtin-guards.mjs';
 import { describeEditTarget, noEditTarget } from '../../edit-target.mjs';
 import { canonicalJson, globMatch } from '../../contracts/patterns.mjs';
 import {
+  countLines,
   ELIXIR_INPUT_GLOBS,
   matchesAnyGlob,
   mixCheckCommand,
@@ -3142,7 +3143,7 @@ export function captureOutputSummary(rawText, maxChars = DEFAULT_MAX_OUTPUT_EXCE
   const text = typeof rawText === 'string' ? rawText : '';
   const limit = Math.min(maxChars, MAX_SCHEMA_OUTPUT_EXCERPT_CHARS);
   const output_bytes = Buffer.byteLength(text, 'utf8');
-  const output_lines = text.length === 0 ? 0 : text.split(/\r?\n/).length;
+  const output_lines = countLines(text);
   const clamped = clampString(text, limit);
   return {
     output_excerpt: clamped.text,

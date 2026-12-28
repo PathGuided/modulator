@@ -24,6 +24,7 @@ import {
 import {
   captureGitObservation,
   captureObservationsForEvent,
+  captureOutputSummary,
   createIsolatedWorkspace,
   createPiAdapter,
   extractTestRunObservation,
@@ -44,6 +45,23 @@ import {
   normalizeWindowsStoredPathInMessage,
   storeAndReference,
 } from '../src/transforms/store-and-reference.mjs';
+
+// node --test --test-name-pattern='output line limits' test/pi-adapter.test.mjs
+test('output line limits count a final newline as part of the last line', () => {
+  const registry = createDefaultRegistry();
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  for (const [id, threshold] of [['shell-output-compact', 121], ['offload-large-output', 300]]) {
+    const { when } = pack.rules.find(rule => rule.id === id);
+    const detector = registry.getDetector(when.detector);
+    for (const newline of ['\n', '\r\n']) {
+      const below = ('x' + newline).repeat(threshold - 1);
+      for (const [text, matched] of [[below, false], [below + 'x', true], [below + newline, true]]) {
+        const event = { type: 'tool_result', tool: 'bash', ...captureOutputSummary(text, 16) };
+        assert.equal(detector.run(event, {}, when.params).matched, matched, id);
+      }
+    }
+  }
+});
 
 test('JSON write checks distinguish incomplete data from complete config syntax', () => {
   for (const input of ['{,}', '[ /* note */ ,]', '{"x":[,]}', '[1,,]', '{} /* incomplete comment']) {

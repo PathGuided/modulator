@@ -15,6 +15,7 @@ import {
   SCHEMA_VERSIONS,
   validateAdapterCapabilities,
 } from '../../contracts/index.mjs';
+import { countLines } from '../../detectors/helpers.mjs';
 import {
   checkoutRoot,
   isPathOutsideCheckout,
@@ -181,7 +182,7 @@ export function transformOutput({ action, transformDef, cwd, scratchDir, event, 
       exitCode: event.exit_code ?? null,
       callId: event.call_id,
       outputBytes: event.output_bytes ?? Buffer.byteLength(originalText, 'utf8'),
-      outputLines: event.output_lines ?? (originalText ? originalText.split(/\r?\n/).length : 0),
+      outputLines: event.output_lines ?? countLines(originalText),
     },
     action.transform_params,
     {
