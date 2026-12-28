@@ -1027,6 +1027,7 @@ export function createPiAdapter(options = {}) {
             reviewDepth: sessionState.reviewDepth,
             maxReviewDepth: budgets.retries.max_review_depth,
             currentReviewPasses: sessionState.reviewPasses,
+            hasPriorReview: options.hasPriorReview,
             maxReviewPasses: budgets.retries.max_review_passes_per_session,
             allowReviewCalls,
             prompt,

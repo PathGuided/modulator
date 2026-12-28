@@ -975,6 +975,31 @@ test('v2 E2E: a truncated JSON file with comments is reported where it ends, not
   assert.match(run.toolResults[0].reminders.join('\n'), /tsconfig\.json appears truncated .*(?:end of JSON|after array element)/);
 });
 
+// node --test --test-name-pattern='stack reload preserves the follow-up' test/v2-e2e.test.mjs
+test('a Pi stack reload preserves the follow-up review deadline', async t => {
+  const workspace = makeTempGitRepo();
+  t.after(workspace.cleanup);
+  const requests = [];
+  await runV2PiSession({
+    workspace, env: { MODULATOR_ROLE: 'build' },
+    prompts: ['Update README', '/modulator stack elixir', 'Update README again'],
+    responses: ['First', 'Second'].flatMap(content => [
+      callTools(['write', { path: 'README.md', content }]),
+      callTools(['modulator_complete_build', { summary: 'Updated README' }]),
+    ]),
+    extensionOptions: {
+      reviewRunner({ followUp, maxElapsedMs }) {
+        requests.push({ followUp, maxElapsedMs });
+        return { verdict: 'pass', findings: [] };
+      },
+    },
+  });
+  assert.deepEqual(requests, [
+    { followUp: false, maxElapsedMs: 900_000 },
+    { followUp: true, maxElapsedMs: 600_000 },
+  ]);
+});
+
 test('v2 E2E: isolated worktree Review runs outside builder checkout, returns findings for repair, and cleans up', async () => {
   const ws = makeTempGitRepo();
   // The reviewer reads the diff and then submits, so its usage spans two requests. It also leaves a file in

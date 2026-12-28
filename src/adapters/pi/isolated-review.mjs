@@ -679,6 +679,7 @@ export async function runIsolatedReview({
   reviewDepth = 0,
   maxReviewDepth = 1,
   currentReviewPasses = 0,
+  hasPriorReview = false,
   maxReviewPasses = 2,
   allowReviewCalls = true,
   prompt = '',
@@ -836,7 +837,9 @@ export async function runIsolatedReview({
   }
 
   const setupMs = elapsed();
-  const defaultReviewTimeoutMs = currentReviewPasses > 0
+  // A host can restore review history while budgeting only the remaining passes.
+  const followUp = hasPriorReview || currentReviewPasses > 0;
+  const defaultReviewTimeoutMs = followUp
     ? DEFAULT_FOLLOWUP_REVIEW_TIMEOUT_MS
     : DEFAULT_REVIEW_TIMEOUT_MS;
   const resolvedReviewTimeoutMs = reviewTimeoutMs === undefined ? defaultReviewTimeoutMs : reviewTimeoutMs;
@@ -892,7 +895,7 @@ export async function runIsolatedReview({
     const runnerPromise = Promise.resolve().then(() =>
       reviewRunner({
         reviewerSessionId,
-        followUp: currentReviewPasses > 0,
+        followUp,
         parentSessionId,
         model,
         role: 'review',
