@@ -299,6 +299,8 @@ test('a Hermes build must fix or reject what its review found', async t => {
   assert.match((await fixed.answer({ answer: verdict(wrongValue) })).message, /x must be 2/);
   assert.equal((await fixed.send('finish')).block, true);
   await fixed.edit('export const x = 2;\n');
+  assert.match((await fixed.send('finish')).message, /Call modulator_review/);
+  assert.match((await fixed.answer({ answer: verdict() })).message, /found no problem/);
   assert.equal((await fixed.send('finish')).block, undefined);
 
   const rejected = await openReview(t);
@@ -336,11 +338,12 @@ test('a repair after an invalid rejection resolves the Hermes finding', async t 
   await send('review_task', { rejected_findings: [{ finding: 1, requirement: 'not in the request' }] });
   assert.equal((await send('finish')).block, true);
   await edit('export const x = 2;\n');
+  // The original finding is resolved; the repair receives the second review pass.
+  assert.match((await send('finish')).message, /Call modulator_review/);
+  assert.match((await answer({ answer: verdict() })).message, /found no problem/);
   const end = await send('finish');
   assert.equal(end.block, undefined);
-  // The original finding is resolved. Only the new edit lacks a review.
-  assert.match(end.warning, /did not get a self-review/);
-  assert.doesNotMatch(end.warning, /Build stopped|not rejected/);
+  assert.equal(end.warning, undefined);
 });
 
 test('a Hermes review that does not complete never counts as passed and never traps the build', async t => {
@@ -532,6 +535,11 @@ test('a second Hermes build command keeps the session review limit', async t => 
   await send('start', { prompt: invoked('build', 'spec.md'), build: true });
   assert.equal((await send('finish')).block, undefined, 'nothing to review yet');
   await edit('entry.js', 'export const x = 2;\n');
+  assert.match((await send('finish')).message, /Call modulator_review/);
+  const { task: second } = await send('review_task');
+  assert.match((await send('review_result', { review_id: second.id, answer: verdict() })).message, /found no problem/);
+  await send('start', { prompt: invoked('build', 'spec.md'), build: true });
+  await edit('entry.js', 'export const x = 3;\n');
   assert.equal((await send('finish')).block, undefined);
   assert.equal((await send('review_task')).task, undefined);
   await send('end');

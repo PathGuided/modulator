@@ -948,7 +948,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     return toolCall('modulator_complete_review', { verdict, findings, summary: 'Isolated worktree audit complete.' });
   };
   const PATH = pathWithoutPi();
-  const reviewers = scriptReviewers({ reviews: [audit('needs-fix')] });
+  const reviewers = scriptReviewers({ reviews: [audit('needs-fix'), audit('pass')] });
 
   try {
     // Run 1: Isolated review returns `needs-fix` -> builder enters repair-1 with findings, then repairs & completes
@@ -985,16 +985,16 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
 
     const observations = readFileSync(join(ws.stateDir, 'ab-build.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     const reviews = observations.filter(row => row.type === 'review');
-    assert.deepEqual(reviews.map(r => [r.usage.spend_usd, r.findings]), [[0.002, 1]], 'both requests of the review are charged');
+    assert.deepEqual(reviews.map(r => [r.usage.spend_usd, r.findings]), [[0.002, 1], [0.002, 0]], 'both requests of each review are charged');
     assert.ok(Number.isFinite(Date.parse(reviews[0].at)));
     const finishes = observations.filter(row => row.type === 'finish');
     assert.deepEqual(finishes.map(row => row.accepted), [false, true]);
     assert.deepEqual(finishes.map(row => row.repair_after), [reviews[0].reviewer_session_id, null]);
-    assert.match(finishes[1].skip_reason, /limit on automatic reviews/);
+    assert.equal(finishes[1].skip_reason, null);
     const firstComplete = needsFixRun.toolResults[1];
     assert.equal(firstComplete.toolName, 'modulator_complete_build');
     const progress = needsFixRun.events.filter(event => event.type === 'tool_execution_update' && event.toolName === 'modulator_complete_build');
-    assert.deepEqual(progress.map(event => event.partialResult.details.reviewReplies), [1, 2], 'each reply of the reviewer is reported while the build waits');
+    assert.deepEqual(progress.map(event => event.partialResult.details.reviewReplies), [1, 2, 1, 2], 'each reply of the reviewer is reported while the build waits');
     assert.equal(firstComplete.isError, true, 'needs-fix isolated review must return findings to builder');
     assert.ok(firstComplete.firstText.includes('Missing /metrics route guard'));
     const details = ['GET /metrics without a token returned 200', 'Anyone can read the metrics', 'Check the token first'];
@@ -1014,7 +1014,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
       'isolated review probe file must NEVER leak into builder checkout',
     );
 
-    assert.equal(reviewers.reviews().length, 1, 'isolated review must run once (pass limit=1)');
+    assert.equal(reviewers.reviews().length, 2, 'isolated review runs on initial build and repair (pass limit=2)');
     const [review, second] = reviewers.requests;
     assert.notEqual(review.cwd, ws.dir, 'review must execute outside builder checkout');
     assert.deepEqual(review.tools, [...REVIEW_TOOLS].sort());
@@ -1042,21 +1042,23 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.ok(own.some(r => r.opportunity.rule_id === 'fresh-self-review' && r.delivery.status === 'delivered'));
     assert.ok(needsFixRun.records.every(r => r.session_id === needsFixRun.session.sessionId || r.role === 'review'));
 
-    // Second completion accepted cleanly after repair
+    // Second completion accepted cleanly after follow-up review passes
     const secondComplete = needsFixRun.toolResults[3];
     assert.equal(secondComplete.toolName, 'modulator_complete_build');
     assert.equal(secondComplete.isError, false);
-    assert.match(secondComplete.details.reviewSkipReason, /limit on automatic reviews/);
-    assert.equal(needsFixRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
-      'the user learns once that the repaired changes were not reviewed again');
+    assert.equal(secondComplete.details.reviewResult.verdict, 'pass');
+    assert.equal(secondComplete.details.reviewSkipReason, null);
+    assert.equal(needsFixRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 0,
+      'repaired changes received the second review pass');
 
-    // Run 2: Fresh workspace where isolated review returns `pass` -> immediate acceptance on first completion!
+    // Run 2: Fresh workspace where isolated review returns `pass` -> immediate acceptance on first completion,
+    // second pass runs after stack reload, and third change hits the 2-pass session limit!
     const wsPass = makeTempGitRepo();
     try {
-      const passing = scriptReviewers({ reviews: [audit('pass')] });
+      const passing = scriptReviewers({ reviews: [audit('pass'), audit('pass')] });
       const passRun = await runV2PiSession({
         workspace: wsPass, reviewers: passing,
-        prompts: ['Update routes cleanly', '/modulator stack elixir', 'Make another small edit'],
+        prompts: ['Update routes cleanly', '/modulator stack elixir', 'Make another small edit', 'Make a third edit'],
         responses: [
           () =>
             piAi.fauxAssistantMessage(
@@ -1074,6 +1076,12 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
           () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
             summary: 'Updated README',
           })], { stopReason: 'toolUse' }),
+          () => piAi.fauxAssistantMessage([piAi.fauxToolCall('write', {
+            path: 'README.md', content: 'Third change hits the 2-pass limit',
+          })], { stopReason: 'toolUse' }),
+          () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', {
+            summary: 'Updated README again',
+          })], { stopReason: 'toolUse' }),
         ],
         env: { MODULATOR_ROLE: 'build', PATH },
       });
@@ -1083,10 +1091,12 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
       assert.equal(comp.isError, false, 'passing isolated review must accept build completion');
       assert.equal(comp.details.reviewResult.verdict, 'pass');
       assert.equal(passRun.toolResults[3].details.ok, true);
+      assert.equal(passRun.toolResults[3].details.reviewResult.verdict, 'pass');
+      assert.equal(passRun.toolResults[5].details.ok, true);
       assert.equal(passRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
-        'a stack reload keeps the used review pass and still reports the skip');
-      assert.equal(passing.reviews().length, 1,
-        'each of the two sessions can run one review, including after a stack reload');
+        'a stack reload keeps the used review passes and reports the skip once the 2-pass limit is reached');
+      assert.equal(passing.reviews().length, 2,
+        'a build session runs up to two automatic reviews, including across a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);
     } finally {
       wsPass.cleanup();
@@ -2082,9 +2092,12 @@ test('v2 review stores nothing in the project it reviews, and keeps using folder
 test('v2 build lists the review findings it fixed before one edit can answer several', async t => {
   const ws = makeTempGitRepo();
   t.after(ws.cleanup);
-  const reviewers = scriptReviewers({ reviews: [{ verdict: 'needs-fix', findings: [
-    { severity: 'blocking', summary: 'The route has no handler' }, { severity: 'blocking', summary: 'The route has no test' },
-  ] }] });
+  const reviewers = scriptReviewers({ reviews: [
+    { verdict: 'needs-fix', findings: [
+      { severity: 'blocking', summary: 'The route has no handler' }, { severity: 'blocking', summary: 'The route has no test' },
+    ] },
+    { verdict: 'pass', findings: [] },
+  ] });
   const complete = args => () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', ...args })], { stopReason: 'toolUse' });
   const run = await runV2PiSession({
     workspace: ws, reviewers,
@@ -2100,7 +2113,8 @@ test('v2 build lists the review findings it fixed before one edit can answer sev
   assert.doesNotMatch(partial.firstText, /no handler/);
   assert.equal(done.details.ok, true, done.firstText);
   assert.deepEqual(done.details.reportedFixes, [1, 2]);
-  assert.match(done.firstText, /not reviewed again: 1, 2/);
+  assert.equal(done.details.reviewResult.verdict, 'pass');
+  assert.doesNotMatch(done.firstText, /not reviewed again/);
 });
 
 // node --test --test-name-pattern='model the user chose' test/v2-e2e.test.mjs
@@ -2371,13 +2385,13 @@ test('second look: runs once after the review passed, as a check and not as find
 test('second look: runs once after the builder repaired the findings, and keeps its answers for the final result', async t => {
   const findings = ['No handler', 'No test'].map(summary => ({ severity: 'blocking', summary }));
   const { looks, reviews, finishes } = await buildWithLook(t, {
-    reviewers: { reviews: [{ verdict: 'needs-fix', findings }] },
+    reviewers: { reviews: [{ verdict: 'needs-fix', findings }, { verdict: 'pass', findings: [] }] },
     responses: [
       addRoute, complete(), editRoute("'/metrics',", "'/metrics', // handled"), complete({ fixed_findings: [1, 2] }),
       editRoute('// handled', '// handled and tested'), complete(),
     ],
   });
-  assert.deepEqual([reviews.length, looks.length], [1, 1]);
+  assert.deepEqual([reviews.length, looks.length], [2, 1]);
   assert.match(looks[0].prompt, /\/\/ handled/, 'it sees the repaired change');
   assert.match(finishes[1].firstText, /^\[modulator second-look\]/);
   assert.equal(finishes[2].details.ok, true, finishes[2].firstText);

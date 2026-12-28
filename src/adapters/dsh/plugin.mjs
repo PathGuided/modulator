@@ -552,6 +552,7 @@ export function attachDshModulator(ctx, options = {}) {
         requests: new Map(),
         reviewPasses: 0,
         openReview: null,
+        failedReviewRevision: undefined,
         secondLookUsed: false,
         nextWitnessModel: 0,
         witnessed: new Set(), // Each model searches once per session.
@@ -912,10 +913,13 @@ export function attachDshModulator(ctx, options = {}) {
     }
     if (signal.aborted) return { passed: false };
     if (!outcome.ok) {
-      // A review that could not run must not stop the build.
+      // A review that could not run must not stop the build or re-run on the same unchanged revision.
+      st.failedReviewRevision = buildRevision(git);
       warnUser(`The current changes did not get a self-review: ${String(outcome.failure_reason).replace(/\s+/g, ' ').slice(0, 500)}.`, st);
       return { passed: false };
     }
+    st.failedReviewRevision = undefined;
+    st.openReview = null;
     if (findings) {
       st.openReview = { result, revision: buildRevision(git), reminded: false };
       st.phase = `repair-${st.reviewPasses}`;
@@ -1485,6 +1489,9 @@ export function attachDshModulator(ctx, options = {}) {
         ...(replacesReview || (st.role === 'build' && st.parentId) ? { extraFacts: { reviews_disabled: true } } : {}),
       });
       const commitProblem = addReviewScope(st, observations.git);
+      if (st.failedReviewRevision !== undefined && buildRevision(observations.git) === st.failedReviewRevision) {
+        observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
+      }
       st.pendingFinishObservations = observations;
 
       // Without a valid verdict the review checks do not run: prose is neither a pass nor a finding.

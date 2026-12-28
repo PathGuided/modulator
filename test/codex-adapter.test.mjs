@@ -276,7 +276,7 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
   it('reviews a copy without the MCP servers, returns the findings, then runs the second look', async (t) => {
     const env = {};
     const session = createSession(t, { ...REVIEW, env, user: { ...REVIEW.user, second_look_model: 'openai/other-model' } });
-    const reviews = installReviewer(session, [NEEDS_FIX, PASS]);
+    const reviews = installReviewer(session, [NEEDS_FIX, PASS, PASS]);
     env.PATH = reviews.path;
     await session.start();
     await session.hook('UserPromptSubmit', { prompt: 'Keep the answer' });
@@ -290,10 +290,10 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
     await setAnswer(session, 2, 3);
     assert.notEqual((await session.stop(true)).decision, 'block');
 
-    const [first, second, ...more] = reviews.read();
+    const [first, second, third, ...more] = reviews.read();
     assert.deepEqual(more, []);
     const model = ({ args }) => args[args.indexOf('--model') + 1];
-    assert.deepEqual([model(first), model(second)], ['some-model', 'other-model'], 'each review uses its configured model');
+    assert.deepEqual([model(first), model(second), model(third)], ['some-model', 'some-model', 'other-model'], 'each review uses its configured model');
     assert.match(first.prompt, /Keep the answer/);
     assert.equal(first.source, 'export const answer: number = 2;\n');
     assert.ok(!first.cwd.startsWith(session.repo) && !existsSync(first.cwd));

@@ -295,7 +295,7 @@ function runReviewer(config, { task, env }) {
  */
 export function runClaudeCodeReview({
   config, cwd, scratchDir, sessionId, message = '', task = '', baseSha = null, baseline = null,
-  reviewPasses = 0, maxReviewPasses = 1,
+  reviewPasses = 0, maxReviewPasses = 2,
   budgetLimits, spentMs = 0, spentUsd = 0, timeoutMs = REVIEW_TIMEOUT_MS, env = process.env,
 }) {
   return runIsolatedReview({

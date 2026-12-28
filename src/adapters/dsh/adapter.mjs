@@ -285,7 +285,7 @@ export function buildDshAdapterCapabilities(overrides = {}) {
         max_tool_refusals_per_session: 5,
         max_finish_refusals_per_session: 3,
         max_refusals_per_unresolved_state: 1,
-        max_review_passes_per_session: 1,
+        max_review_passes_per_session: 2,
         max_review_depth: 1,
         ...(overrides.budgets?.retries ?? {}),
       },

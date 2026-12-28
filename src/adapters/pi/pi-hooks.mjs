@@ -559,6 +559,7 @@ export function createPiHookController({
   let witnessSearched = false; // A search ran since the last accepted finish.
   let witnessedChange; // The change that finish accepted.
   let lastReviewFailure = null;
+  let lastReviewFailureRevision = null;
   let finalMessage = null; // The last assistant message. Settling does not receive it.
   let verdictRefused = false; // The completion tool refused a verdict and has not accepted one since.
   let settleContinued = false; // Settling already asked for one more reply in this run.
@@ -881,6 +882,7 @@ export function createPiHookController({
     witnessSearched = false;
     witnessedChange = undefined;
     lastReviewFailure = null;
+    lastReviewFailureRevision = null;
     finalMessage = null;
     verdictRefused = false;
     settleContinued = false;
@@ -1917,6 +1919,24 @@ export function createPiHookController({
       }
     }
 
+    const activeRevision = currentChange(git);
+    const sameFailedReview = Boolean(
+      role === 'build' &&
+      currentMode === 'active' &&
+      lastReviewFailure &&
+      activeRevision !== undefined &&
+      activeRevision === lastReviewFailureRevision,
+    );
+    const preAnswer = openReview && role === 'build' && currentMode === 'active'
+      ? answerOpenReview(event, git, ctx)
+      : null;
+    if (preAnswer && !preAnswer.refused) {
+      openReview = null;
+    }
+    if (sameFailedReview || preAnswer?.refused) {
+      observations.facts = { ...(observations.facts ?? {}), reviews_disabled: true };
+    }
+
     const attemptEvent = recordAndValidateEvent({
       schema_version: SCHEMA_VERSIONS.EVENT,
       session_id: sessionId,
@@ -2000,6 +2020,7 @@ export function createPiHookController({
       const reviewOut = deliveryCtx.reviewOutcome;
       lastReviewFailure = reviewOut.ok
         ? null : String(reviewOut.failure_reason ?? 'unknown error').replace(/\s+/g, ' ').trim().slice(0, 300);
+      lastReviewFailureRevision = reviewOut.ok ? null : activeRevision ?? null;
       if (reviewOut.review_result) {
         reviewRound += 1;
         const rr = reviewOut.review_result;
@@ -2036,15 +2057,21 @@ export function createPiHookController({
         await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
-          const rejected = event.rejected_findings?.length || openReview?.rejected.length;
+          const reviewAnswer = preAnswer ?? answeredReview;
+          const rejected = event.rejected_findings?.length || reviewAnswer?.rejectedFindings?.length;
           const held = (rejected ? null : await takeSecondLook(event, ctx, decision, observations.git)) ??
             await takeWitnesses(event, ctx, decision, observations.git);
-          if (held) return { ...held, reviewResult: rr, decision, outcomes };
+          if (held) {
+            answeredReview = reviewAnswer;
+            return { ...held, reviewResult: rr, decision, outcomes };
+          }
+          answeredReview = null;
           recordAccepted(observations);
           return {
             accepted: true,
             refused: false,
             reviewResult: rr,
+            ...reviewAnswer,
             decision,
             outcomes,
           };
@@ -2115,9 +2142,7 @@ export function createPiHookController({
       };
     }
 
-    const answer = openReview && role === 'build'
-      ? answerOpenReview(event, observations.git, ctx)
-      : null;
+    const answer = preAnswer;
     if (answer?.refused) return { ...answer, decision, outcomes };
 
     if (deliveryCtx.turnTailMessages.length > 0) {
@@ -2136,7 +2161,7 @@ export function createPiHookController({
     answeredReview = null;
 
     // One rule may have hit its own limit while another was still eligible.
-    const reviewsDisabled = observations.facts?.reviews_disabled === true && !witnessReplacesReview;
+    const reviewsDisabled = observations.facts?.reviews_disabled === true && !witnessReplacesReview && !sameFailedReview;
     const optedOut = role === 'build' && reviewsDisabled && decision.records?.some(rec =>
       isSuppressedReview(rec) && rec.decision.suppression_reason === 'rule_disabled');
     // The quoted requirements stay out of the event log, like the spec itself.
@@ -2144,6 +2169,7 @@ export function createPiHookController({
       ? `Builder rejected review findings: ${answer.rejectedFindings.map(r => r.number).join(', ')}`
       : optedOut ? REVIEW_OPT_OUT_REASON : undefined);
     const reviewSkipReason = witnessReplacesReview ? describeSkippedWitnesses(decision, observations.git)
+      : sameFailedReview ? `the last review attempt did not complete (${lastReviewFailure})`
       : reviewsDisabled ? null : describeSkippedReview(decision);
     return {
       accepted: true,

@@ -148,7 +148,7 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     assert.equal(caps.capabilities.cancel_observation, false);
     assert.equal(caps.storage.artifact_dir_outside_checkout, true);
     assert.equal(caps.storage.local_records_default, true);
-    assert.equal(caps.budgets.retries.max_review_passes_per_session, 1);
+    assert.equal(caps.budgets.retries.max_review_passes_per_session, 2);
     assert.equal(caps.budgets.retries.max_review_depth, 1);
 
     // Guarantee 2 fail-closed: refuses attempts to falsely enable unsupported dsh flags.

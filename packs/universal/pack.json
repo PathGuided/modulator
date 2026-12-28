@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:e4a32ed4ac6030d2241a427165481608f43ba0ae97807318f30b8a99e20d3c6f",
+  "digest": "sha256:1e796a04240e317139b9f2fca6d6aaac5cd807ce2a351c69fc797e346780636b",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -636,7 +636,7 @@
         "detector": "findings_resolved"
       },
       "limit": {
-        "per_session": 1
+        "per_session": 2
       },
       "tags": [
         "review",

@@ -82,7 +82,7 @@ export function buildClaudeCodeAdapterCapabilities({ capabilities = {}, budgets 
       mid_session: { ...DEFAULT_BUDGETS.mid_session, ...budgets.mid_session },
       retries: {
         ...DEFAULT_BUDGETS.retries,
-        max_review_passes_per_session: effective.isolated_review ? 1 : 0,
+        max_review_passes_per_session: effective.isolated_review ? 2 : 0,
         max_review_depth: effective.isolated_review ? 1 : 0,
         ...budgets.retries,
       },

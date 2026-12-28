@@ -150,7 +150,7 @@ This table says which rules run. It does not say how much a setup improves resul
 
 The extra requests and how to avoid them:
 
-- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, add `fresh-self-review` to `disabled_rules` in your own config to skip both review and second look. In Pi, turn both off with `--modulator-no-review` or `/modulator review-off`.
+- **Self-review** starts up to two review sessions for each `build` session (an initial review and, if it asks for fixes, one follow-up review of the repair), on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, add `fresh-self-review` to `disabled_rules` in your own config to skip both review and second look. In Pi, turn both off with `--modulator-no-review` or `/modulator review-off`.
 - **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`disabled_rules`](cli-and-configuration.md#your-own-config).
 - **Cut-off replies:** `build` in Pi continues a reply that reached the output limit, at most twice per session. `chat` does not.
 

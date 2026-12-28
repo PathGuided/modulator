@@ -143,6 +143,7 @@ function withReviewRules(loaded, cfg) {
       id: SECOND_LOOK_RULE_ID,
       description: 'Run one isolated review with a second model on build finish, after the first review.',
       when: { event: 'finish', role: 'build', detector: 'always' },
+      limit: { per_session: 1 },
     });
   }
   pack.digest = computePackDigest(pack);
@@ -162,7 +163,7 @@ export function prepareClaudeReviews(cfg, env, repoRoot, settings, packs = [], h
     budgets: {
       retries: {
         max_finish_refusals_per_session: cfg.maxFinishRefusals,
-        max_review_passes_per_session: Number(Boolean(cfg.review)) + Number(Boolean(cfg.secondLook)),
+        max_review_passes_per_session: (cfg.review ? 2 : 0) + (cfg.secondLook ? 1 : 0),
       },
     },
   };
