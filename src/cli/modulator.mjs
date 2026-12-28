@@ -202,7 +202,7 @@ Commands:
         --base <git-ref>       Check everything that differs from this commit (default: HEAD, so only
                                uncommitted changes)
         --cwd <dir>            Directory in the checkout (default: cwd; --repo also works)
-        --timeout-ms <ms>      Time limit for the whole check (default: 10 minutes for each model's search)
+        --timeout-ms <ms>      Time limit for the whole check (default: 30 minutes per search)
         --save-probes <dir>    Keep the failing probes in this directory, which must be outside the checkout
         --json                 Emit structured JSON output
 

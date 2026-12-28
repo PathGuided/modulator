@@ -86,7 +86,7 @@ modulator witness --spec spec.md --save-probes /tmp/probes         # keep the fa
 | `--model <model[,model]\|auto>` | One or two `provider/model[:thinking]` names. Each checks the same change. |
 | `--base <git-ref>` | Check everything that differs from this commit, committed or not. The default is `HEAD`, so only uncommitted changes count. |
 | `--cwd <dir>` | A directory in the checkout. The check always covers the whole repository. `--spec` and `--save-probes` stay relative to the current directory. |
-| `--timeout-ms <ms>` | Time limit for the whole check. Without it, each model's search has ten minutes. |
+| `--timeout-ms <ms>` | Time limit for the whole check. Without it, each search has up to 30 minutes. |
 | `--save-probes <dir>` | Keep the failing probes in this directory, which must be outside the checkout. Existing files stay. If the report names a path in the repository for a probe, copy it there before you run its command. |
 | `--json` | Print one JSON object on stdout: `ok`, `status` (`pass`, `fail`, `no-change` or `error`), `root`, `base_sha`, `models`, `checks`, `witnesses`, `cost_usd` and `elapsed_ms`, with `saved_probes` and `error` if they apply. `cost_usd` is `null` if a cost is not known. Wrong option names are reported on stderr only. Save the output outside the checkout or in a file that Git ignores. The shell creates the file before the check starts, so a new file in the checkout counts as a change and can start a billed check. |
 
@@ -395,7 +395,7 @@ The agent gets the failing probes with their output as observations, and is told
 - **When it runs:** only in `active` mode and the `build` role, for a change in a Git repository, after the finish checks pass or [can no longer hold the build](../packs/README.md#unresolved-checks-and-self-review). Each model runs once per session. `--modulator-no-review` and `/modulator review-off` turn it off too.
 - **Self-review:** the witness check replaces the self-review by the build's own model. If you set a [review model](#cli-flags-and-environment-variables), that review still runs first. A [second look](#second-look-in-pi) runs before the witness check.
 - **Cost:** each provider bills a session with several requests, and receives the spec, your messages, and the files and output that its model reads. This counts toward `max_spend_usd` and `max_elapsed_ms`. Running the probes again costs nothing.
-- **Limits:** ten minutes for each model, 90 seconds for each probe run, and 600,000 characters for the task and diff together. A probe that does not end in time counts as a failure. `xhigh` and `max` thinking are lowered to `high`.
+- **Limits:** up to 30 minutes per search, 90 seconds for each probe run, and 600,000 characters for the task. A probe that does not end in time counts as a failure. `xhigh` and `max` thinking are lowered to `high`.
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally, without a self-review.
 
 The model can run shell commands on your computer, and so can its probes. The copies keep their edits out of your project, but they are not a sandbox: a command can still reach other files and the network. The copies include installed dependencies, such as `node_modules`, but no other files that Git ignores. Environment variables that look like credentials are removed from these commands and probes. Where a separate `pi` program runs the model, as in `dsh` and Claude Code, the model's commands keep those of its provider. Use models that you would also let run as an agent.
