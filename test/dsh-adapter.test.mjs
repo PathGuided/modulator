@@ -322,9 +322,9 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     const cordis = createCordisMock({ cwd });
     const failed = applyCordisPlugin(cordis.ctx, { ...options, mode: 'silnet' });
     assert.equal(failed.ok, false);
-    assert.match(failed.errors.join(), /DSH_MODULATOR_MODE/);
+    assert.match(failed.errors.join(), /MODULATOR_MODE/);
     assert.equal((await cordis.preStep(cordis.makeAgent('bad-config'))).kind, 'continue');
-    assert.throws(() => resolveDshPluginConfig({ role: 'bulid' }, {}), /DSH_MODULATOR_ROLE/);
+    assert.throws(() => resolveDshPluginConfig({ role: 'bulid' }, {}), /MODULATOR_ROLE/);
     for (const key of ['recordsDir', 'trustStorePath', 'scratchDir']) {
       assert.throws(() => attachDshModulator(createCordisMock({ cwd }).ctx, {
         ...options, [key]: join(ws.repoDir, 'sibling', key),
@@ -1313,9 +1313,13 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
       const cordis = createCordisMock({ cwd: ws.repoDir });
       const logged = [];
       cordis.ctx.logger = { warn: (...args) => logged.push(args.join(' ')) };
+      const quiet = join(ws.outer, 'quiet.json');
+      writeFileSync(quiet, '{"notices":"off"}');
       const handle = attachDshModulator(cordis.ctx, {
         cwd: ws.repoDir, stateDir: ws.stateDir, role: 'build', mode: 'active', stacks: ['typescript-node'],
-        disabledRules: WITHOUT_REVIEW, env: { MODULATOR_NOTICES: 'off' }, ...options, // `printed` holds only warnings.
+        // `printed` holds only warnings, so the user config turns the activity lines off. A stand-in host reads it
+        // only when it names a program.
+        disabledRules: WITHOUT_REVIEW, bin: 'no-such-dsh', env: { MODULATOR_USER_CONFIG: quiet }, ...options,
       });
       t.after(() => handle.dispose());
       const printed = [];
@@ -1900,19 +1904,13 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
     tamperedHandle.dispose();
   });
 
-  it('parses DSH_MODULATOR_* env vars and captures safe bounded observations without mutating checkout', (t) => {
+  it('reads the variables and options and captures safe bounded observations without mutating checkout', (t) => {
     const ws = makeTempWorkspace();
     t.after(() => ws.cleanup());
 
     const cfg = resolveDshPluginConfig(
-      { cwd: ws.repoDir },
-      {
-        DSH_MODULATOR_ROLE: 'build',
-        DSH_MODULATOR_MODE: 'silent',
-        DSH_MODULATOR_STACK: 'typescript-node, elixir',
-        DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
-        DSH_MODULATOR_STATE_DIR: ws.stateDir,
-      },
+      { cwd: ws.repoDir, stacks: 'typescript-node, elixir', disabledRules: 'fresh-self-review' },
+      { MODULATOR_ROLE: 'build', MODULATOR_MODE: 'silent', MODULATOR_STATE_DIR: ws.stateDir },
     );
     assert.equal(cfg.role, 'build');
     assert.equal(cfg.explicitMode, 'silent');
@@ -2203,6 +2201,13 @@ describe('DeepSeek Harness (dsh) v2 Adapter & Cordis Plugin (offline)', () => {
 // Optional: DSH_LIVE_DIR=/path/to/disposable/dsh-install to skip npm install
 // ---------------------------------------------------------------------------
 
+/** A user config that turns off the automatic review. */
+function noReview(ws) {
+  const file = join(ws.outer, 'user.json');
+  writeFileSync(file, JSON.stringify({ disabled_rules: ['fresh-self-review'] }));
+  return file;
+}
+
 function writeLiveDshPatch({ patchPath, baseURL, includePlugin = true, moreModels = [], pluginConfig = null }) {
   const lines = [
     '- id: llm-pi-ai',
@@ -2316,9 +2321,9 @@ test(
         DSH_HOME: join(ws.outer, 'dsh-home'),
         GIT_CONFIG_NOSYSTEM: '1',
         MOCK_API_KEY: 'mock-key',
-        DSH_MODULATOR_ROLE: 'build',
-        DSH_MODULATOR_MODE: 'active',
-        DSH_MODULATOR_STATE_DIR: ws.stateDir,
+        MODULATOR_ROLE: 'build',
+        MODULATOR_MODE: 'active',
+        MODULATOR_STATE_DIR: ws.stateDir,
       };
       const team = makePack('team-input', 'team', [{ ...WIDEN_READ_RULE, pack: 'team' }]);
       mkdirSync(join(ws.repoDir, '.modulator'), { recursive: true });
@@ -2416,11 +2421,10 @@ test(
         DSH_HOME: join(ws.outer, 'dsh-home'),
         GIT_CONFIG_NOSYSTEM: '1',
         MOCK_API_KEY: 'mock-key',
-        DSH_MODULATOR_ROLE: 'build',
-        DSH_MODULATOR_MODE: 'active',
-        DSH_MODULATOR_STACK: 'typescript-node',
-        DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
-        DSH_MODULATOR_STATE_DIR: ws.stateDir,
+        MODULATOR_ROLE: 'build',
+        MODULATOR_MODE: 'active',
+        MODULATOR_USER_CONFIG: noReview(ws),
+        MODULATOR_STATE_DIR: ws.stateDir,
       };
 
       const proc = await spawnDshHeadless({
@@ -2529,10 +2533,10 @@ test(
           DSH_HOME: join(ws.outer, 'dsh-home'),
           GIT_CONFIG_NOSYSTEM: '1',
           MOCK_API_KEY: 'mock-key',
-          DSH_MODULATOR_ROLE: 'review',
-          DSH_MODULATOR_MODE: 'active',
-          DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
-          DSH_MODULATOR_STATE_DIR: ws.stateDir,
+          MODULATOR_ROLE: 'review',
+          MODULATOR_MODE: 'active',
+          MODULATOR_USER_CONFIG: noReview(ws),
+          MODULATOR_STATE_DIR: ws.stateDir,
         },
         patchPath,
         prompt: 'Review the change and reply with only the JSON verdict',
@@ -2576,10 +2580,10 @@ test(
         MOCK_API_KEY: 'mock-key',
         ...(withPlugin
           ? {
-              DSH_MODULATOR_ROLE: 'build',
-              DSH_MODULATOR_MODE: 'silent',
-              DSH_MODULATOR_DISABLE_RULES: 'fresh-self-review',
-              DSH_MODULATOR_STATE_DIR: ws.stateDir,
+              MODULATOR_ROLE: 'build',
+              MODULATOR_MODE: 'silent',
+              MODULATOR_USER_CONFIG: noReview(ws),
+              MODULATOR_STATE_DIR: ws.stateDir,
             }
           : {}),
       };
@@ -2610,7 +2614,7 @@ test(
     assert.equal(
       silentRun.normalized,
       pureRun.normalized,
-      'DSH_MODULATOR_MODE=silent MUST produce byte-identical HTTP requests to pure dsh without plugin',
+      'MODULATOR_MODE=silent MUST produce byte-identical HTTP requests to pure dsh without plugin',
     );
     const silentRecordsDir = join(silentRun.ws.stateDir, 'records');
     const silentRecords = readdirSync(silentRecordsDir)
@@ -2658,10 +2662,11 @@ test(
     const patchPath = join(ws.outer, 'patch.yml');
     // The overlay also applies in the review, where its role must not start another build.
     writeLiveDshPatch({
-      patchPath, baseURL: mock.baseURL, moreModels: ['review-model', 'look-model'], pluginConfig: { role: 'build', mode: 'active' },
+      patchPath, baseURL: mock.baseURL, moreModels: ['review-model', 'look-model'],
+      pluginConfig: { role: 'build', mode: 'active', stacks: 'none', review_model: 'review-model', second_look: 'mocklocal/look-model' },
     });
     // `dsh` loads this file into its environment. It must not choose what the review reads.
-    writeFileSync(join(ws.repoDir, '.env'), 'MODULATOR_SPEC=package.json\n');
+    writeFileSync(join(ws.repoDir, '.env'), 'MODULATOR_REVIEW_DEPTH=1\n');
     const proc = await spawnDshHeadless({
       dshBin: installed.dshBin,
       cwd: ws.repoDir,
@@ -2669,8 +2674,7 @@ test(
         PATH: `${join(installed.dshBin, '..')}:${process.env.PATH}`,
         HOME: ws.outer, TMPDIR: ws.outer, DSH_HOME: join(ws.outer, 'dsh-home'),
         GIT_CONFIG_NOSYSTEM: '1', MOCK_API_KEY: 'mock-key',
-        DSH_MODULATOR_STACK: 'none', DSH_MODULATOR_STATE_DIR: ws.stateDir,
-        DSH_MODULATOR_REVIEW_MODEL: 'review-model', DSH_MODULATOR_SECOND_LOOK: 'mocklocal/look-model',
+        MODULATOR_STATE_DIR: ws.stateDir,
       },
       patchPath,
       prompt: 'Set the limit to 10 in sample.txt',
@@ -2737,10 +2741,10 @@ test(
     t.after(() => mock.close());
 
     const patchPath = join(ws.outer, 'patch.yml');
-    writeLiveDshPatch({ patchPath, baseURL: mock.baseURL, moreModels: ['witness-model'], pluginConfig: { role: 'build', mode: 'active' } });
+    writeLiveDshPatch({ patchPath, baseURL: mock.baseURL, moreModels: ['witness-model'], pluginConfig: { role: 'build', mode: 'active', stacks: 'none' } });
     writeFileSync(join(ws.outer, 'user.json'), JSON.stringify({ witness_models: ['mocklocal/witness-model'] }));
     // `dsh` loads this file into its environment. It must not choose models or turn the build into a review.
-    writeFileSync(join(ws.repoDir, '.env'), 'MODULATOR_WITNESS=evil/one\nMODULATOR_REVIEW_DEPTH=1\n');
+    writeFileSync(join(ws.repoDir, '.env'), 'MODULATOR_USER_CONFIG=evil.json\nMODULATOR_REVIEW_DEPTH=1\n');
     const proc = await spawnDshHeadless({
       dshBin: installed.dshBin,
       cwd: ws.repoDir,
@@ -2748,7 +2752,7 @@ test(
         PATH: `${join(installed.dshBin, '..')}:${process.env.PATH}`,
         HOME: ws.outer, TMPDIR: tmp, DSH_HOME: join(ws.outer, 'dsh-home'), MODULATOR_USER_CONFIG: join(ws.outer, 'user.json'),
         GIT_CONFIG_NOSYSTEM: '1', MOCK_API_KEY: 'mock-key',
-        DSH_MODULATOR_STACK: 'none', DSH_MODULATOR_STATE_DIR: ws.stateDir,
+        MODULATOR_STATE_DIR: ws.stateDir,
       },
       patchPath,
       prompt: 'Set the limit to 10 in sample.txt',

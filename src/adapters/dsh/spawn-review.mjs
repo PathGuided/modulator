@@ -19,9 +19,6 @@ export const DSH_SECOND_LOOK_TIMEOUT_MS = 3 * 60_000;
 const SECOND_LOOK_MAX_CHARS = 600_000;
 const MAX_PICKS = 3;
 
-// Settings of the build that also apply to its review. All others are the build's own.
-const RE_MODULATOR_SETTING = /^(?:DSH_)?MODULATOR_(?!(?:DISABLE_RULES|STACK|OPINIONS)$)/;
-
 /** Asks for a complete audit, without a hint about where a defect is. */
 export const REVIEW_AUDIT_GUIDE = [
   'Read every changed and added file in full before you decide. Keep checking the remaining files and requirements after the first finding.',
@@ -61,20 +58,17 @@ export function readSpec(cwd, path) {
   }
 }
 
-function childEnvironment(env, { workspacePath, stateDir, dshHome, mode }) {
+function childEnvironment(env, { workspacePath, stateDir, dshHome, mode, userConfig }) {
   // A parent's Git directory or index would redirect Git to the project under review.
   const child = Object.fromEntries(Object.entries(env)
-    .filter(([key]) => !key.startsWith('GIT_') && !RE_MODULATOR_SETTING.test(key)));
+    .filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('MODULATOR_')));
   Object.assign(child, {
     PWD: workspacePath,
     GIT_OPTIONAL_LOCKS: '0',
-    DSH_MODULATOR_ROLE: 'review',
-    DSH_MODULATOR_MODE: mode,
-    // `dsh` hides `DSH_*` from the commands of its model. The shared name reaches a host started there.
-    DSH_MODULATOR_REVIEW_DEPTH: '1',
-    MODULATOR_REVIEW_DEPTH: '1',
-    PI_MODULATOR_REVIEW_DEPTH: '1',
-    ...(stateDir ? { DSH_MODULATOR_STATE_DIR: stateDir } : {}),
+    MODULATOR_MODE: mode,
+    MODULATOR_REVIEW_DEPTH: '1', // Also gives the role: the plugin of this run reviews and never builds.
+    ...(stateDir ? { MODULATOR_STATE_DIR: stateDir } : {}),
+    ...(userConfig ? { MODULATOR_USER_CONFIG: userConfig } : {}),
     ...(dshHome ? { DSH_HOME: dshHome } : {}),
   });
   // A copied virtual environment would otherwise import the checkout's code (see editableCopyPaths).
@@ -104,8 +98,8 @@ export function runningDsh({ argv = process.argv, execPath = process.execPath } 
 
 /**
  * Give `input` to one headless `dsh` run. Resolves to `{ text, usage }` for a completed run and to
- * `{ error, usage }` for any other. `host` is `{ bin, args, env, overlays, providers, stateDir, dshHome }`,
- * where the optional `args` go before those of the run.
+ * `{ error, usage }` for any other. `host` is `{ bin, args, env, disabledRules, overlays, providers, stateDir, dshHome }`,
+ * where the optional `args` go before those of the run, and `disabledRules` of the build also apply to this run.
  * With `writableDir`, the run may write there and in its workspace. Otherwise it may not write.
  */
 export function runDsh({ host, input, workspacePath, containerPath, selection, mode, signal, writableDir = null }) {
@@ -116,6 +110,12 @@ export function runDsh({ host, input, workspacePath, containerPath, selection, m
     ...(host.providers ?? []),
     ...(selection ? [{ id: 'agent-default-model', config: selection }] : []),
   ]), { mode: 0o600 });
+  // A config of this run only, beside the copy and not inside the project.
+  let userConfig = null;
+  if (host.disabledRules?.length) {
+    userConfig = join(containerPath, 'review-config.json');
+    writeFileSync(userConfig, JSON.stringify({ disabled_rules: host.disabledRules }), { mode: 0o600 });
+  }
   const args = [
     '--profile', 'headless',
     ...[...(host.overlays ?? []), patchPath].flatMap(path => ['--patch', path]),
@@ -129,7 +129,7 @@ export function runDsh({ host, input, workspacePath, containerPath, selection, m
     try {
       child = spawnPi(host.bin, [...(host.args ?? []), ...args], {
         cwd: workspacePath,
-        env: childEnvironment(host.env, { workspacePath, stateDir: host.stateDir, dshHome: host.dshHome, mode }),
+        env: childEnvironment(host.env, { workspacePath, stateDir: host.stateDir, dshHome: host.dshHome, mode, userConfig }),
         detached: process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
       });

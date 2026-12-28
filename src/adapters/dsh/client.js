@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       summary: 'Checks that a build is finished before the agent stops.',
-      scope: 'A change applies to new sessions. An empty field uses the environment variable or the default.',
+      scope: 'A change applies to new sessions. An empty field uses your user config or the default.',
       mode: 'Modulator', mode_hint: '', mode_none: 'Default (on)',
       mode_active: 'On', mode_silent: 'Record only', mode_off: 'Off',
       role: 'Checks of a new session', role_hint: '/modulator-build turns on the build checks for one session.', role_none: 'Default (reminders only)',
