@@ -1068,8 +1068,10 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(review.prompt, /^Review the changes in this isolated workspace/);
     assert.ok(review.prompt.includes(REVIEW_AUDIT_GUIDE), 'Pi isolated review prompt must include REVIEW_AUDIT_GUIDE');
     assert.doesNotMatch(review.prompt, /Challenge the assumptions in the tests/);
+    assert.doesNotMatch(review.prompt, /just below, at, and just above/);
     const followUp = reviewers.reviews()[1];
     assert.match(followUp.prompt, /Challenge the assumptions in the tests/);
+    assert.match(followUp.prompt, /just below, at, and just above .*reported value and the actual decision/);
     assert.ok(followUp.prompt.includes(REVIEW_AUDIT_GUIDE));
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.

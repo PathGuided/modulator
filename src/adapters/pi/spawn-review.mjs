@@ -280,7 +280,11 @@ async function reviewOnce(params) {
       : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
     task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
     REVIEW_AUDIT_GUIDE,
-    params.followUp && 'Challenge the assumptions in the tests. For a key requirement, vary one condition the request allows, such as the caller, ordering, or number of concurrent operations. Trace the result through the implementation. Report a defect only if you can show how it violates the requirement.',
+    params.followUp && [
+      'Challenge the assumptions in the tests. For a key requirement, vary one condition the request allows, such as the caller, ordering, or number of concurrent operations. Trace the result through the implementation.',
+      'For each limit the change enforces, trace inputs just below, at, and just above the limit. Check both the reported value and the actual decision against the requirement, even if the test asserts only one.',
+      'Report a defect only if you can show how it violates the requirement.',
+    ].join(' '),
     'Submit modulator_complete_review or return only JSON with verdict (pass or needs-fix), findings (array), and summary.',
     params.omittedLinks?.length &&
       `These untracked links lead outside the project or to a missing target, so this copy leaves them out: ${params.omittedLinks.map(path => JSON.stringify(path)).join(', ')}`,
