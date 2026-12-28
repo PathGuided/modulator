@@ -19,7 +19,7 @@ After a change to a `.py` or `.pyi` file or a `pyproject.toml`, the finish is he
 - **A project without tests** is not held: pytest then reports that no tests ran, which turns the check off.
 - **If pytest is not installed**, the check is off. Modulator looks for `pytest` on `PATH` and in `.venv` and `venv`, and accepts `uv`, `poetry`, `pdm`, `pipenv` or `tox` if it is installed and the project has its lock or configuration file. The check also turns on once one of the commands has worked.
 
-**Selected tests.** Pytest must report at least one passed test, in a tool call of its own. You can still use `cd services/api && pytest tests/test_app.py` to run in a project folder. If a run fails, the same code needs a pass of the same selection or of the whole suite; after another edit, any selection counts again. Modulator does not check that the selection covers the change, so a break elsewhere can go unnoticed until your CI runs.
+**Selected tests.** Pytest must report at least one passed test, in a tool call of its own. You can still use `cd services/api && pytest tests/test_app.py` to run in a project folder. On unchanged code, rerun each failed selection with the same pytest arguments or pass the whole suite. A failed full run, including `tox` or `make test`, requires a full pass. After another edit, any selection counts again. Modulator does not check that the selection covers the change, so a break elsewhere can go unnoticed until your CI runs.
 
 **With an output pipe**, such as `python -m pytest 2>&1 | tail -5`, a run counts if pytest's totals are visible. It does not count through `head` or `grep`, and neither does a piped `tox` or `make test`.
 

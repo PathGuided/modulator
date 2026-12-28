@@ -398,6 +398,46 @@ test('only the same pytest selection, a full run or another edit settles a failu
   assert.equal(s.isOpen(), false);
 });
 
+// node --test --test-name-pattern='pytest wrapper' test/file-checks.test.mjs
+test('a failed pytest wrapper still needs a full pass after a failed selection', async t => {
+  installTools(t, 'pytest', 'make', 'tox');
+  const { files, source } = COMMANDS['python-pytest'];
+  const stackPacks = bundled('python-pytest');
+  const first = await startSession(t, { files, stackPacks });
+  const selected = 'pytest -k parser';
+  await first.edit(source, 'one');
+  await first.bash(selected, { exitCode: 1 });
+  await first.bash('make test', { exitCode: 1 });
+  await first.bash(selected, { text: PYTEST_PASSED });
+  assert.ok(first.isOpen());
+
+  const resumed = await startSession(t, { files: { ...files, [source]: 'one' }, stackPacks, saved: first.events });
+  await resumed.bash(selected, { text: PYTEST_PASSED });
+  assert.ok(resumed.isOpen());
+  await resumed.bash('tox', { text: PYTEST_PASSED });
+  assert.equal(resumed.isOpen(), false);
+});
+
+// node --test --test-name-pattern='pytest resume' test/file-checks.test.mjs
+test('pytest resume keeps each failed selection until its own rerun passes', async t => {
+  installTools(t, 'pytest');
+  const { files, source } = COMMANDS['python-pytest'];
+  const stackPacks = bundled('python-pytest');
+  const first = await startSession(t, { files, stackPacks });
+  await first.edit(source, 'one');
+  await first.bash('pytest -k parser', { exitCode: 1 });
+  await first.bash('pytest tests/test_app.py', { exitCode: 1 });
+  const edited = { ...files, [source]: 'one' };
+  const resumed = await startSession(t, { files: edited, stackPacks, saved: first.events });
+  await resumed.bash('python -m pytest -k parser', { text: PYTEST_PASSED });
+  assert.ok(resumed.isOpen(), 'the app tests still need to pass');
+  const again = await startSession(t, { files: edited, stackPacks, saved: resumed.events });
+  await again.bash('pytest -k parser', { text: PYTEST_PASSED });
+  assert.ok(again.isOpen());
+  await again.bash('pytest tests/test_app.py', { text: PYTEST_PASSED });
+  assert.equal(again.isOpen(), false);
+});
+
 test('a pytest selection counts only for its own project and its own totals', async t => {
   installTools(t, 'pytest');
   const files = { 'pytest.ini': '', 'app.py': '', 'test_app.py': '', 'child/pytest.ini': '', 'child/test_child.py': '' };

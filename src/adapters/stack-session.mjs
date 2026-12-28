@@ -1,6 +1,7 @@
 // Keep input history per session and verification snapshots per tool call.
 import { posix } from 'node:path';
 import {
+  applyPytestSelection,
   computeElixirInputDigest,
   computeTsInputDigest,
   digestBeforeFileCheck,
@@ -193,8 +194,18 @@ export function createStackSession({ observeTypeScript, observeElixir, fileRules
         for (const facts of later) {
           const failed = facts[`${prefix}_failed_tests`];
           const cleared = facts[`${prefix}_cleared_tests`];
-          if (Array.isArray(failed)) for (const key of failed) outstanding.add(key);
-          if (Array.isArray(cleared)) for (const key of cleared) outstanding.delete(key);
+          if (Array.isArray(failed)) for (const key of failed) {
+            outstanding.add(key);
+            check.shared.failedSelections?.delete(key);
+          }
+          const selection = facts[`${prefix}_pytest_selection`];
+          if (check.tool === 'pytest' && Array.isArray(selection) && outstanding.has(selection[0])) {
+            applyPytestSelection(check.shared, selection);
+          }
+          if (Array.isArray(cleared)) for (const key of cleared) {
+            outstanding.delete(key);
+            check.shared.failedSelections?.delete(key);
+          }
         }
         check.restoredFailures = outstanding.size ? outstanding : null;
       }

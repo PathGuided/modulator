@@ -1445,12 +1445,36 @@ function recordTestOutcome(check, facts, key, scope, failed) {
   }
 }
 
-/** The tests that a pytest run covers. A pass of the same selection settles its own failure on the same code. */
-function pytestScope(check, key, { pytest, selection }, failed) {
-  const failures = check.shared.failedSelections ??= {};
-  const args = selection ? JSON.stringify(pytest.args) : null;
-  if (failed) failures[key] = unresolvedFailure(check, key) && failures[key] !== args ? null : args;
-  return !selection || failures[key] === args ? 'all' : 'some';
+// A failed digest without a set of selections requires a full pass. This
+// also covers older traces that recorded only the digest of the failure.
+export function applyPytestSelection(shared, [id, selector, outcome]) {
+  const failures = shared.failedSelections ??= new Map();
+  if (outcome === 'failed') {
+    if (!failures.has(id)) failures.set(id, new Set());
+    failures.get(id).add(selector);
+  } else if (outcome === 'passed') {
+    const pending = failures.get(id);
+    if (pending?.delete(selector) && !pending.size) failures.delete(id);
+  }
+}
+
+function pytestScope(check, facts, key, segment, failed) {
+  const id = sha256Prefixed(key);
+  const { shared, prefix } = check;
+  if (!segment?.selection) {
+    // Repeat the digest transition when a full failure supersedes selected failures.
+    if (shared.failedSelections?.delete(id) && failed) (facts[`${prefix}_failed_tests`] ??= []).push(id);
+    return 'all';
+  }
+  const pending = shared.failedSelections?.get(id);
+  if (!pending && unresolvedFailure(check, key)) return 'some';
+  const selector = sha256Prefixed(JSON.stringify(segment.pytest.args));
+  if (!failed && !pending?.has(selector)) return 'some';
+  // Store only hashes of the project snapshot and arguments, never the selector text.
+  const result = [id, selector, failed ? 'failed' : 'passed'];
+  facts[`${prefix}_pytest_selection`] = result;
+  applyPytestSelection(shared, result);
+  return shared.failedSelections.has(id) ? 'some' : 'all';
 }
 
 // Programs that run another one, each with the file that shows that the project uses it for this.
@@ -3770,7 +3794,10 @@ export function captureStackObservations({
             applyFlutterResult(check.shared, result);
             if (folder.length <= 1024) facts[`${prefix}_flutter_result`] = result;
           } else {
-            const scope = check.tool === 'pytest' && segment.pytest ? pytestScope(check, key, segment, failed) : testScope(tokens);
+            // A chain shares its failure status. Only an isolated run can identify the failed selection.
+            const scope = check.tool === 'pytest'
+              ? pytestScope(check, facts, key, failed && attempted.length > 1 ? null : segment, failed)
+              : testScope(tokens);
             recordTestOutcome(check, facts, key, scope, failed);
           }
           if (required?.size) {
