@@ -80,7 +80,14 @@ Before finishing:
       "req_id": "REQ-1",
       "status": "verified",
       "last_run_passed": true,
-      "last_run_command": "npm test"
+      "last_run_command": "npm test",
+      "verified_cases": [
+        {
+          "case": "boundary or error case to verify",
+          "test_file": "test/example.test.mjs",
+          "test_name": "rejects boundary or error case"
+        }
+      ]
     }
   ],
   "self_review": {
@@ -91,7 +98,7 @@ Before finishing:
 }
 ```
 
-   Include every requirement ID from the matrix. Mark a row verified only when each of its cases has a passing check that would fail if that case broke. The certification is rejected if an entry is missing, not verified, or has no passing command. Fix the requirement and re-run its command; never mark an unverified requirement as verified. If a gap remains, skip the certification and report the gap in `notes`.
+   Include every requirement ID from the matrix and map each `edge_or_fault_cases` entry in `verified_cases` to the existing `test_file` and `test_name` that exercises it. Mark a row verified only when each of its cases has a passing check that would fail if that case broke. The certification is rejected if an entry is missing, not verified, or has no passing command. Fix the requirement and re-run its command; never mark an unverified requirement as verified. If a gap remains, skip the certification and report the gap in `notes`.
 
 3. Call `modulator_complete_build` with:
    - `summary`: concise summary mapping changed files to verified requirements,

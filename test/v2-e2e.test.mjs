@@ -2687,16 +2687,24 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
 
 // node --test --test-name-pattern='v2 rejects an invalid matrix' test/v2-e2e.test.mjs
 test('v2 rejects an invalid matrix or certification without saving it', async t => {
-  const ws = makeTempGitRepo();
+  const ws = makeTempGitRepo({
+    'test/name.test.mjs': "import test from 'node:test';\ntest('rejects empty string', () => {});\n",
+  });
   t.after(ws.cleanup);
   const matrix = JSON.stringify({
     requirements: ['REQ-1', 'REQ-2'].map(id => ({
       id, clause: 'Reject an empty name', edge_or_fault_cases: ['empty string'], planned_test_file: 'test/name.test.mjs',
     })),
   });
-  const certification = (...ids) => JSON.stringify({
+  const certification = (ids, withCases = true) => JSON.stringify({
     verified_requirements: ids.map(req_id => ({
-      req_id, status: 'verified', last_run_passed: true, last_run_command: 'npm test',
+      req_id,
+      status: 'verified',
+      last_run_passed: true,
+      last_run_command: 'node --test test/name.test.mjs',
+      ...(withCases ? {
+        verified_cases: [{ case: 'empty string', test_file: 'test/name.test.mjs', test_name: 'rejects empty string' }],
+      } : {}),
     })),
     self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
   });
@@ -2706,23 +2714,25 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
     workspace: ws, env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true },
     prompts: ['First build', 'Second build', '/modulator build README.md', 'Replacement build'],
     responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node --test test/name.test.mjs' })],
+        { stopReason: 'toolUse' }),
       submit('matrix', 'not json'),
       submit('matrix', '```json\n' + matrix + '\n```'),
-      submit('certification', certification('REQ-1')),
-      submit('certification', certification('REQ-1', 'REQ-2')),
-      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: [] })],
+      submit('certification', certification(['REQ-1'])),
+      submit('certification', certification(['REQ-1', 'REQ-2'])),
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('modulator_complete_build', { summary: 'Done', tests_run: ['node --test test/name.test.mjs'] })],
         { stopReason: 'toolUse' }),
       // A finished build's matrix must not constrain the next one.
-      submit('certification', certification('REQ-9')),
+      submit('certification', certification(['REQ-9'], false)),
       submit('matrix', matrix),
       () => piAi.fauxAssistantMessage('Paused.'),
       // An explicit new build replaces a matrix even without a completion call.
-      submit('certification', certification('REQ-10')),
+      submit('certification', certification(['REQ-10'], false)),
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
-  const [notJson, fenced, partial, full, , nextBuild, abandoned, replacement] = run.toolResults;
-  assert.deepEqual(run.toolResults.map(r => r.isError), [true, false, true, false, false, false, false, false]);
+  const [, notJson, fenced, partial, full, , nextBuild, abandoned, replacement] = run.toolResults;
+  assert.deepEqual(run.toolResults.map(r => r.isError), [false, true, false, true, false, false, false, false, false]);
   assert.match(notJson.firstText, /must be a JSON object.*Expected payload: \{"requirements"/);
   assert.match(partial.firstText, /REQ-2 from matrix is missing/);
   assert.deepEqual(JSON.parse(readFileSync(fenced.details.path, 'utf8')), JSON.parse(matrix));
@@ -2730,6 +2740,74 @@ test('v2 rejects an invalid matrix or certification without saving it', async t 
     readdirSync(dirname(fenced.details.path)).sort(),
     [fenced, full, nextBuild, abandoned, replacement].map(r => basename(r.details.path)).sort(),
   );
+});
+
+// node --test --test-name-pattern='v2 evidence-linked certification' test/v2-e2e.test.mjs
+test('v2 evidence-linked certification rejects unverified matrix edge cases and stale or unexecuted runs', async t => {
+  const ws = makeTempGitRepo({
+    'src/store.mjs': 'export function save(items) { return [...items]; }\n',
+    'test/store.test.mjs': "import test from 'node:test';\ntest('basic save', () => {});\n",
+  });
+  t.after(ws.cleanup);
+
+  const matrix = JSON.stringify({
+    requirements: [{
+      id: 'REQ-1',
+      clause: 'Defensively clone caller slice on save',
+      edge_or_fault_cases: ['caller mutates input slice'],
+      planned_test_file: 'test/store.test.mjs',
+    }],
+  });
+  const certPayload = (testName) => JSON.stringify({
+    verified_requirements: [{
+      req_id: 'REQ-1',
+      status: 'verified',
+      last_run_passed: true,
+      last_run_command: 'node --test test/store.test.mjs',
+      verified_cases: [{ case: 'caller mutates input slice', test_file: 'test/store.test.mjs', test_name: testName }],
+    }],
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  });
+  const submit = (kind, payload) => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('modulator_artifact', { kind, payload })], { stopReason: 'toolUse' });
+
+  const run = await runV2PiSession({
+    workspace: ws, env: { MODULATOR_ROLE: 'build' }, flags: { 'modulator-no-review': true },
+    prompts: ['Verify store defensive cloning'],
+    responses: [
+      submit('matrix', matrix),
+      // 1) Before any test command ran -> rejected (unexecuted command + missing test_name).
+      submit('certification', certPayload('defensively clones caller slice')),
+      // Run existing test suite (only has 'basic save').
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node --test test/store.test.mjs' })],
+        { stopReason: 'toolUse' }),
+      // 2) Command ran, but test_name does not exist in test/store.test.mjs -> rejected.
+      submit('certification', certPayload('defensively clones caller slice')),
+      // Add the real targeted test, but try certifying before re-running tests.
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('write', {
+        path: 'test/store.test.mjs',
+        content: "import test from 'node:test';\ntest('basic save', () => {});\ntest('defensively clones caller slice', () => {});\n",
+      })], { stopReason: 'toolUse' }),
+      // 3) Test exists on disk now, but no passing test ran after the edit -> rejected.
+      submit('certification', certPayload('defensively clones caller slice')),
+      // Re-run tests so the new test actually passes.
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node --test test/store.test.mjs' })],
+        { stopReason: 'toolUse' }),
+      // 4) Real test file + real test name + passing post-edit test run -> accepted!
+      submit('certification', certPayload('defensively clones caller slice')),
+      () => piAi.fauxAssistantMessage('Done.'),
+    ],
+  });
+
+  const [matRes, beforeRun, , missingTest, , staleAfterEdit, , accepted] = run.toolResults;
+  assert.equal(matRes.isError, false);
+  assert.equal(beforeRun.isError, true);
+  assert.match(beforeRun.firstText, /does not match any passing command executed in this session/);
+  assert.equal(missingTest.isError, true);
+  assert.match(missingTest.firstText, /was not found in test\/store\.test\.mjs/);
+  assert.equal(staleAfterEdit.isError, true);
+  assert.match(staleAfterEdit.firstText, /after the last file edit/);
+  assert.equal(accepted.isError, false, accepted.firstText);
 });
 
 test('v2 E2E: live v2 events.jsonl persisted outside checkout and round-tripped through runSilentTrial with zero unknown', async (t) => {

@@ -1933,6 +1933,33 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
   checkCopy(true);
 });
 
+// node --test --test-name-pattern='Pi certification evidence' test/pi-adapter.test.mjs
+test('Pi certification evidence follows silent edits and uses checked shell results', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const adapter = createPiAdapter({ cwd, scratchDir });
+  const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+  await controller.onSessionStart();
+  const evidence = () => controller.getState().verificationEvidence;
+  const shell = (command, exitCode = 0, toolName = 'bash', text = '') => controller.onToolResult({
+    toolName, input: { command }, exitCode, content: [{ type: 'text', text }],
+  });
+  await shell('mix test', 0, 'powershell', '2 tests, 1 failure');
+  await shell('mix compile', 0, 'powershell');
+  await shell('npm test', 1);
+  assert.deepEqual(evidence().passingCommands, []);
+
+  await shell('npm test');
+  await controller.handleCommand('silent');
+  assert.equal(await controller.onToolResult({ toolName: 'edit', input: { path: 'src/app.mjs' } }), undefined);
+  assert.equal(evidence().hasEditedFile, true);
+  assert.deepEqual(evidence().passingCommandsSinceLastEdit, []);
+  assert.equal(await shell('node --test'), undefined);
+  await controller.handleCommand('active');
+  assert.deepEqual(evidence().passingCommandsSinceLastEdit, ['node --test']);
+  assert.deepEqual(evidence().passingCommands, ['npm test', 'node --test']);
+});
+
 // node --test --test-name-pattern='Pi session paths' test/pi-adapter.test.mjs
 test('Pi session paths and transformed arguments are approved before execution', async (t) => {
   const { repoDir, scratchDir, cleanup } = makeTempGitRepo();

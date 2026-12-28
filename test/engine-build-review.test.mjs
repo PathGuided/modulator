@@ -524,3 +524,155 @@ test('v2 normalizes shorthand without accepting empty cases or unproven passes',
     assert.equal(certify({ status, last_run_command: ' ' }).ok, false);
   }
 });
+
+// node --test --test-name-pattern='evidence-linked certification' test/engine-build-review.test.mjs
+test('evidence-linked certification verifies matrix edge cases on disk and observed passing commands', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'cert-evidence-'));
+  try {
+    mkdirSync(join(cwd, 'test'), { recursive: true });
+    mkdirSync(join(cwd, 'pkg'), { recursive: true });
+    writeFileSync(
+      join(cwd, 'test', 'store.test.mjs'),
+      "import test from 'node:test';\ntest('rejects caller slice mutation', () => {});\ntest('rejects empty key', () => {});\n",
+      'utf8',
+    );
+    writeFileSync(
+      join(cwd, 'pkg', 'store_test.go'),
+      'package pkg\nfunc TestStore(t *testing.T) {\n  t.Run("caller mutation", func(t *testing.T) {})\n}\n',
+      'utf8',
+    );
+
+    const matrixRows = [
+      {
+        id: 'REQ-1',
+        clause: 'Defensively clone caller input slices and reject empty keys',
+        edge_or_fault_cases: ['caller slice mutation', 'empty key'],
+        planned_test_file: 'test/store.test.mjs',
+      },
+    ];
+    const makeCert = (entryOverrides = {}) => JSON.stringify({
+      verified_requirements: [{
+        req_id: 'REQ-1',
+        status: 'verified',
+        last_run_passed: true,
+        last_run_command: 'node --test test/store.test.mjs',
+        verified_cases: [
+          { case: 'caller slice mutation', test_file: 'test/store.test.mjs', test_name: 'rejects caller slice mutation' },
+          { case: 'empty key', test_file: 'test/store.test.mjs', test_name: 'rejects empty key' },
+        ],
+        ...entryOverrides,
+      }],
+      self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+    });
+
+    // Missing verified_cases is rejected when cwd + matrixRows are supplied.
+    const missingCases = checkProtocolArtifact('certification', makeCert({ verified_cases: undefined }), {
+      matrixIds: ['REQ-1'],
+      matrixRows,
+      cwd,
+      observedPassingCommands: ['node --test test/store.test.mjs'],
+    });
+    assert.equal(missingCases.ok, false);
+    assert.match(missingCases.summary, /must list verified_cases/);
+
+    // Non-existent file or traversal path is rejected.
+    const missingFile = checkProtocolArtifact('certification', makeCert({
+      verified_cases: [
+        { case: 'caller slice mutation', test_file: 'test/nope.test.mjs', test_name: 'rejects caller slice mutation' },
+        { case: 'empty key', test_file: '../outside.test.mjs', test_name: 'rejects empty key' },
+      ],
+    }), { matrixIds: ['REQ-1'], matrixRows, cwd, observedPassingCommands: ['node --test test/store.test.mjs'] });
+    assert.equal(missingFile.ok, false);
+    assert.match(missingFile.summary, /does not exist inside the checkout/);
+
+    // Fabricated test_name not present in test_file is rejected.
+    const fakeTest = checkProtocolArtifact('certification', makeCert({
+      verified_cases: [
+        { case: 'caller slice mutation', test_file: 'test/store.test.mjs', test_name: 'testThatDoesNotExist' },
+        { case: 'empty key', test_file: 'test/store.test.mjs', test_name: 'rejects empty key' },
+      ],
+    }), { matrixIds: ['REQ-1'], matrixRows, cwd, observedPassingCommands: ['node --test test/store.test.mjs'] });
+    assert.equal(fakeTest.ok, false);
+    assert.match(fakeTest.summary, /was not found in test\/store\.test\.mjs/);
+
+    // Uncovered edge case is rejected.
+    const uncovered = checkProtocolArtifact('certification', makeCert({
+      verified_cases: [
+        { case: 'caller slice mutation', test_file: 'test/store.test.mjs', test_name: 'rejects caller slice mutation' },
+      ],
+    }), { matrixIds: ['REQ-1'], matrixRows, cwd, observedPassingCommands: ['node --test test/store.test.mjs'] });
+    assert.equal(uncovered.ok, false);
+    assert.match(uncovered.summary, /edge case "empty key" has no verified test/);
+
+    const overlapping = checkProtocolArtifact('certification', makeCert(), {
+      cwd,
+      matrixRows: [{ ...matrixRows[0], edge_or_fault_cases: ['empty key', 'empty key after timeout'] }],
+    });
+    assert.equal(overlapping.ok, false);
+    assert.match(overlapping.summary, /"empty key after timeout" has no verified test/);
+
+    // Unexecuted last_run_command is rejected.
+    const unexecuted = checkProtocolArtifact('certification', makeCert(), {
+      matrixIds: ['REQ-1'],
+      matrixRows,
+      cwd,
+      observedPassingCommands: ['git status'],
+    });
+    assert.equal(unexecuted.ok, false);
+    assert.match(unexecuted.summary, /does not match any passing command executed in this session/);
+
+    // Stale pre-edit passing command (only git status after edit) is rejected.
+    const stale = checkProtocolArtifact('certification', makeCert(), {
+      matrixIds: ['REQ-1'],
+      matrixRows,
+      cwd,
+      observedPassingCommands: ['node --test test/store.test.mjs', 'git status'],
+      observedPassingCommandsSinceLastEdit: ['git status'],
+      hasEditedFile: true,
+    });
+    assert.equal(stale.ok, false);
+    assert.match(stale.summary, /after the last file edit/);
+
+    // Compound observed command with env prefix + Go subtest name (`TestStore/caller_mutation`) passes.
+    const goOk = checkProtocolArtifact('certification', makeCert({
+      verified_cases: [
+        { case: 'caller slice mutation', test_file: 'pkg/store_test.go', test_name: 'TestStore/caller_mutation' },
+        { case: 'empty key', test_file: 'test/store.test.mjs', test_name: 'rejects empty key' },
+      ],
+    }), {
+      matrixIds: ['REQ-1'],
+      matrixRows,
+      cwd,
+      observedPassingCommands: ['NODE_ENV=test node --test test/store.test.mjs && git status'],
+      observedPassingCommandsSinceLastEdit: ['NODE_ENV=test node --test test/store.test.mjs && git status'],
+      hasEditedFile: true,
+    });
+    assert.equal(goOk.ok, true, goOk.summary);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+// node --test --test-name-pattern='certification credits' test/engine-build-review.test.mjs
+test('certification credits only shell segments whose success follows from the exit status', () => {
+  const certify = (observed, claimed = 'npm test') => checkProtocolArtifact('certification', JSON.stringify({
+    verified_requirements: [{ req_id: 'R', status: 'verified', last_run_passed: true, last_run_command: claimed }],
+    self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
+  }), {
+    observedPassingCommands: ['npm test', observed],
+    observedPassingCommandsSinceLastEdit: [observed],
+    hasEditedFile: true,
+  });
+  for (const command of [
+    'true || npm test', 'npm test || true', 'npm test; git status', 'npm test\ngit status',
+    'npm test | tail', 'exit 0 && npm test', 'npm test && git status || true',
+  ]) {
+    assert.equal(certify(command).ok, false, command);
+    assert.equal(certify(command, command).ok, false, command);
+  }
+  assert.equal(certify('echo "ok && npm test && done"').ok, false);
+  for (const command of ['git status; npm test', 'git status\nnpm test', 'cd app && CI=1 npm test && git status']) {
+    assert.equal(certify(command).ok, true, command);
+  }
+  assert.equal(certify('cd app && npm test', 'cd app && npm test').ok, true);
+});

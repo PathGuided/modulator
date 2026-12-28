@@ -598,6 +598,11 @@ export function createPiHookController({
   const rothermelVerifiedTests = new Set();
   let rothermelRefusals = 0;
 
+  // Observed passing shell commands for deterministic evidence-linked certification checks.
+  const observedPassingCommands = new Set();
+  const observedPassingCommandsSinceLastEdit = new Set();
+  let hasEditedFile = false;
+
   const guardOn = (id) => isGuardEnabled(id, { model, disabledRules });
 
   /** Add the note of a built-in guard, unless it is off, already reported this or reached its limit. */
@@ -922,6 +927,9 @@ export function createPiHookController({
     rothermelLastCheckedContent.clear();
     rothermelVerifiedTests.clear();
     rothermelRefusals = 0;
+    observedPassingCommands.clear();
+    observedPassingCommandsSinceLastEdit.clear();
+    hasEditedFile = false;
     adapter.resetSession(sessionId, sessionCwd);
     started = true;
     engineMode = null;
@@ -1552,6 +1560,20 @@ export function createPiHookController({
     });
 
     const { decision, outcomes } = await evaluateAndDeliver(v2Event, deliveryCtx, false);
+
+    if (!cancelled && !timedOut && !isError) {
+      if ((toolName === 'edit' || toolName === 'write') && pathVal) {
+        hasEditedFile = true;
+        observedPassingCommandsSinceLastEdit.clear();
+      } else if (SHELL_TOOLS.has(toolName) && checked.command && checked.exitCode === 0) {
+        for (const cmd of [rawCommand, checked.command]) {
+          if (typeof cmd === 'string' && cmd.trim()) {
+            if (observedPassingCommands.size < 200) observedPassingCommands.add(cmd.trim());
+            if (observedPassingCommandsSinceLastEdit.size < 200) observedPassingCommandsSinceLastEdit.add(cmd.trim());
+          }
+        }
+      }
+    }
 
     // Silent mode: strictly zero mutations to tool result content, isError, or details.
     if (currentMode === 'silent') {
@@ -2687,6 +2709,11 @@ export function createPiHookController({
         untrackedStacks: Object.fromEntries(untrackedStacks),
         openCalls: [...openCalls.keys()],
         promptPrefixSha256: adapter.getPromptPrefixSha256(sessionId),
+        verificationEvidence: {
+          passingCommands: [...observedPassingCommands],
+          passingCommandsSinceLastEdit: [...observedPassingCommandsSinceLastEdit],
+          hasEditedFile,
+        },
       };
     },
     getEmittedEvents() {
