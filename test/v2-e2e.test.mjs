@@ -2452,11 +2452,14 @@ async function buildWithLook(t, {
 
 // node --test --test-name-pattern='isolated review.*build report' test/v2-e2e.test.mjs
 test('an isolated reviewer receives a long build report once in full', async t => {
-  const notes = `Report start${'x'.repeat(2178)}Report end`;
-  const { reviews } = await buildWithLook(t, { config: {}, responses: [addRoute, complete({ notes })] });
+  const notes = `Report start${'é'.repeat(1089)}Report end`;
+  const { reviews, run } = await buildWithLook(t, { config: {}, responses: [addRoute, complete({ notes })] });
   const { prompt } = reviews[0];
   assert.deepEqual(prompt.match(/Report start|Report end/g), ['Report start', 'Report end']);
   assert.ok(prompt.includes(notes));
+  const { delivery, cost } = run.records.find(r => r.opportunity.rule_id === 'fresh-self-review');
+  assert.equal(delivery.proposed_bytes, 2048);
+  assert.deepEqual([delivery.injected_bytes, cost.direct.injected_bytes], [2267, 2267]);
 });
 
 test('an isolated reviewer receives custom instructions alongside the build report', async t => {
@@ -2466,13 +2469,15 @@ test('an isolated reviewer receives custom instructions alongside the build repo
     id: 'fresh-self-review', pack: 'team', when: { event: 'finish', role: 'build', detector: 'diff_not_reviewed' },
     do: { review: instruction },
   }] });
-  const { reviews } = await buildWithLook(t, {
+  const { reviews, run } = await buildWithLook(t, {
     config: {}, files: { '.modulator/pack.json': JSON.stringify(pack) },
     prompts: ['/modulator trust approve', 'Update the routes.'],
     responses: [addRoute, complete({ notes })],
   });
   assert.ok(reviews[0].prompt.includes(notes));
   assert.ok(reviews[0].prompt.includes(instruction));
+  const { delivery } = run.records.find(r => r.opportunity.rule_id === 'fresh-self-review');
+  assert.equal(delivery.injected_bytes, Buffer.byteLength(instruction));
 });
 
 // node --test --test-name-pattern='Pi reserves a third|Pi respects an explicit two|Pi stops after three' test/v2-e2e.test.mjs

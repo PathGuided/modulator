@@ -13,6 +13,7 @@ import {
   DEFAULT_BUDGETS,
   DEFAULT_CAPABILITIES,
   DEFAULT_CONFLICT_RESOLUTION,
+  interpolateFacts,
   RUN_MODE_SET,
   SCHEMA_VERSIONS,
   validateAdapterCapabilities,
@@ -31,6 +32,14 @@ import {
 import { normalizeWindowsStoredPathInMessage } from '../../transforms/store-and-reference.mjs';
 
 const FILE_PATH_TOOLS = new Set(['read', 'edit', 'write', 'find', 'ls', 'grep']);
+
+function reviewPrompt(message, reviewBrief) {
+  if (!message || message === '[unavailable]') return '';
+  if (typeof reviewBrief !== 'string') return message;
+  // The reviewer gets the full report even when the rule's proposal was clipped.
+  const renderedBrief = interpolateFacts('{review_brief}', { review_brief: reviewBrief }).text;
+  return message === renderedBrief ? reviewBrief : message;
+}
 
 function isPlainObject(val) {
   if (val === null || typeof val !== 'object' || Array.isArray(val)) return false;
@@ -1006,8 +1015,8 @@ export function createPiAdapter(options = {}) {
         }
         sessionState.activeReviewControllers.add(reviewController);
 
-        // A missing build report leaves only a placeholder, which the reviewer never sees.
-        const prompt = action.message === '[unavailable]' ? '' : action.message ?? '';
+        const reviewBrief = event.observations?.facts?.review_brief ?? null;
+        const prompt = reviewPrompt(action.message, reviewBrief);
         let reviewRes;
         try {
           reviewRes = await runIsolatedReview({
@@ -1021,7 +1030,7 @@ export function createPiAdapter(options = {}) {
             maxReviewPasses: budgets.retries.max_review_passes_per_session,
             allowReviewCalls,
             prompt,
-            reviewBrief: event.observations?.facts?.review_brief ?? null,
+            reviewBrief,
             baseSha: event.observations?.git?.review_base_sha ?? null,
             budgetLimits: budgets.parent_task_limits,
             spentMs: sessionState.spentMs,
