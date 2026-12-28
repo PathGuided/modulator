@@ -52,13 +52,14 @@ function parseSemver(version) {
   };
 }
 
-/** Extract the first valid SemVer 2.0.0 token from `dsh --version` output. */
+/** Extract the first version-like token on the first non-empty line, requiring strict SemVer 2.0.0. */
 export function parseDshVersion(text) {
-  for (const rawToken of String(text ?? '').split(/[\s/(),]+/)) {
+  const firstLine = String(text ?? '').split(/\r?\n/).find((line) => line.trim()) ?? '';
+  for (const rawToken of firstLine.split(/[\s/(),@]+/)) {
     if (!rawToken) continue;
     const token = rawToken.replace(/^v(?=\d)/i, '');
-    const parsed = parseSemver(token);
-    if (parsed) return parsed.raw;
+    if (!/^\d+\.\d+/.test(token)) continue;
+    return parseSemver(token)?.raw ?? null;
   }
   return null;
 }
@@ -92,32 +93,35 @@ function compareSemver(a, b) {
 }
 
 function parseSemverRange(range) {
-  const comparators = [];
-  for (const token of String(range ?? '').trim().split(/\s+/).filter(Boolean)) {
-    const match = /^(>=|<=|>|<|=)?(.+)$/.exec(token);
-    const bound = match && parseSemver(match[2]);
-    if (!bound) throw new Error(`Invalid SemVer range comparator: ${token}`);
-    comparators.push({ op: match[1] || '=', bound });
-  }
-  if (!comparators.length) throw new Error(`Empty SemVer range: ${range}`);
-  return comparators;
+  const branches = String(range ?? '').split('||').map((part) => part.trim()).filter(Boolean);
+  if (!branches.length) throw new Error(`Empty SemVer range: ${range}`);
+  return branches.map((branch) => {
+    const comparators = [];
+    for (const token of branch.split(/\s+/).filter(Boolean)) {
+      const match = /^(>=|<=|>|<|=)?(.+)$/.exec(token);
+      const bound = match && parseSemver(match[2]);
+      if (!bound) throw new Error(`Invalid SemVer range comparator: ${token}`);
+      comparators.push({ op: match[1] || '=', bound });
+    }
+    return comparators;
+  });
 }
 
-const DSH_ENGINE_COMPARATORS = Object.freeze(parseSemverRange(DSH_ENGINE_RANGE));
+const DSH_ENGINE_RANGE_BRANCHES = Object.freeze(parseSemverRange(DSH_ENGINE_RANGE));
 
 /** Whether `version` satisfies `DSH_ENGINE_RANGE` (derived directly from the shared range constant). */
 export function isSupportedDshVersion(version, range = DSH_ENGINE_RANGE) {
   const parsed = parseSemver(version);
   if (!parsed) return false;
-  const comparators = range === DSH_ENGINE_RANGE ? DSH_ENGINE_COMPARATORS : parseSemverRange(range);
-  return comparators.every(({ op, bound }) => {
+  const branches = range === DSH_ENGINE_RANGE ? DSH_ENGINE_RANGE_BRANCHES : parseSemverRange(range);
+  return branches.some((comparators) => comparators.every(({ op, bound }) => {
     const cmp = compareSemver(parsed, bound);
     if (op === '>=') return cmp >= 0;
     if (op === '<=') return cmp <= 0;
     if (op === '>') return cmp > 0;
     if (op === '<') return cmp < 0;
     return cmp === 0;
-  });
+  }));
 }
 
 function checkDshVersion(env, { active }) {

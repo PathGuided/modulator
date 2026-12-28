@@ -417,8 +417,9 @@ test('a closed pipe ends follow and other commands without an error', posix, asy
 test('DeepSeek Harness version parsing and shared range check reject malformed SemVer', () => {
   assert.equal(parseDshVersion('0.3.0-rc.5\n'), '0.3.0-rc.5');
   assert.equal(parseDshVersion('dsh v0.4.0-rc.1'), '0.4.0-rc.1');
+  assert.equal(parseDshVersion('@deepseek-ai/dsh@0.4.0-rc.1'), '0.4.0-rc.1');
   assert.equal(parseDshVersion('dsh/0.4.0+build.1'), '0.4.0+build.1');
-  for (const malformed of ['', '0.4.0-rc.01', '0.4.0-rc..1', '0.4.0-', '01.4.0', 'dsh 0.4.0-rc.01']) {
+  for (const malformed of ['', '0.4.0-rc.01', '0.4.0-rc..1', '0.4.0-', '01.4.0', 'dsh 0.4.0-rc.01', '0.4.0-rc.01 (node 24.24.0)']) {
     assert.equal(parseDshVersion(malformed), null, malformed);
     assert.equal(isSupportedDshVersion(malformed), false, malformed);
   }
@@ -429,9 +430,11 @@ test('DeepSeek Harness version parsing and shared range check reject malformed S
   for (const badVer of ['0.3.0-rc.5', '0.3.9', '0.4.0-alpha.1', '0.4.0-rc.0', '0.5.0-0', '0.5.0-rc.1', '0.5.0', '1.0.0']) {
     assert.equal(isSupportedDshVersion(badVer), false, badVer);
   }
-  // Range bounds come from the passed range string rather than hard-coded numbers.
+  // Range bounds (including || unions) come from the range string rather than hard-coded numbers.
   assert.equal(isSupportedDshVersion('0.5.0-rc.1', '>=0.5.0-rc.1 <0.6.0-0'), true);
   assert.equal(isSupportedDshVersion('0.4.9', '>=0.5.0-rc.1 <0.6.0-0'), false);
+  assert.equal(isSupportedDshVersion('0.6.0', '>=0.4.0-rc.1 <0.5.0-0 || >=0.6.0 <0.7.0-0'), true);
+  assert.equal(isSupportedDshVersion('0.5.0', '>=0.4.0-rc.1 <0.5.0-0 || >=0.6.0 <0.7.0-0'), false);
 });
 
 test('doctor handles disabled vs enabled dsh-modulator bundles, explicit patches, both range sides, and malformed versions', posix, (t) => {
