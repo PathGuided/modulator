@@ -84,6 +84,7 @@ test('the review prompt carries the audit guide and the builder prompt does not'
   assert.ok(!script.contexts[0].systemPrompt.includes(REVIEW_AUDIT_GUIDE));
   for (const phrase of [/every changed and newly added file in full/, /keep checking remaining files/,
     /exact literal values, names, error or refusal paths, and null\/empty\/missing semantics/,
+    /only checks a method or spy was called/, /observable state, side effect, or output/,
     /limits, ordering, retries, cancellation, or filtering/, /leave code that already follows the request as it is/]) {
     assert.match(REVIEW_AUDIT_GUIDE, phrase);
   }
