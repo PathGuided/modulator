@@ -140,10 +140,7 @@ function pluginFolder(dir, adapter, { manifest, hooks = 'hooks/hooks.json', home
 
 // ---------------- Claude Code ----------------
 
-const CLAUDE_SETUP_VARS = new Set([
-  'MODULATOR_MODE', 'CLAUDE_MODULATOR_MODE', 'MODULATOR_ROLE', 'CLAUDE_MODULATOR_ROLE',
-  'CLAUDE_MODULATOR_AUTO_BUILD', 'MODULATOR_NOTICES',
-]);
+const CLAUDE_SETUP_VARS = new Set(['MODULATOR_MODE', 'MODULATOR_ROLE']);
 
 function claude({ env, home, projects, root, unreadable }) {
   const config = env.CLAUDE_CONFIG_DIR || join(home, '.claude');

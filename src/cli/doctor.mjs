@@ -3,14 +3,14 @@
 import { execFileSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { resolveSessionConfig } from '../config/resolve-config.mjs';
 import { loadUserConfig } from '../config/user-config.mjs';
 import { loadRepoModulatorDir } from '../packs/index.mjs';
 import { isPathInsideDir } from '../packs/local-files.mjs';
 import { effectiveSettings } from './config.mjs';
 import { projectRecords } from './follow.mjs';
-import { findHosts, HOSTS, INSTALL_ROOT } from './hosts.mjs';
+import { findHosts, INSTALL_ROOT } from './hosts.mjs';
 import { latestSession, summarizeSession } from './session-summary.mjs';
 import { findCommand } from './shell.mjs';
 
@@ -84,16 +84,12 @@ function checkConfigs(env, root) {
   } else {
     checks.push(ok(project.config_path || project.packs.length ? `Project config in ${project.modulator_dir}` : 'Project config: none'));
   }
-  // Each host has a variable of its own for the mode.
-  const modes = HOSTS.flatMap(({ id }) => {
-    try {
-      resolveSessionConfig({ adapterId: id, cwd: root, env, useUserConfig: false });
-      return [];
-    } catch (error) {
-      return /^Invalid mode/.test(error.message) ? [error.message] : [];
-    }
-  });
-  return [...checks, ...unique(modes).map((message) => fail(message, 'Correct or unset that variable.'))];
+  try {
+    resolveSessionConfig({ adapterId: 'pi', cwd: root, env, useUserConfig: false });
+  } catch (error) {
+    if (/^Invalid mode/.test(error.message)) checks.push(fail(error.message, 'Correct or unset MODULATOR_MODE.'));
+  }
+  return checks;
 }
 
 /** A path of this installation that stands in for one that no longer exists. */
@@ -186,11 +182,9 @@ function checkHosts(hosts) {
 const MARKS = Object.freeze({ ok: 'ok  ', fail: 'FAIL', unknown: '?   ', none: '-   ' });
 
 export function cmdDoctor(flags, io, { root, cwd, stateDir, env = process.env }) {
-  const hostStates = Object.keys(env).filter((name) => /^[A-Z0-9]+_MODULATOR_STATE_DIR$/.test(name) && env[name]?.trim());
-  const stateDirs = unique([stateDir, ...hostStates.map((name) => resolve(env[name].trim()))]);
   const checks = [
     ...checkNode(env),
-    ...stateDirs.map((dir) => checkStateDir(dir, root)),
+    checkStateDir(stateDir, root),
     ...checkConfigs(env, root),
     ...checkHosts(findHosts({ env, cwd, root })),
   ];

@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolveReviewConfig, resolveWitnessConfig } from '../src/adapters/claude-code/index.mjs';
-import { resolveDshPluginConfig } from '../src/adapters/dsh/plugin.mjs';
+import { resolveWitnessConfig } from '../src/adapters/claude-code/index.mjs';
+import { KILO_HOST } from '../src/adapters/kilo/index.mjs';
+import { createOpenCodePluginRuntime } from '../src/adapters/opencode/index.mjs';
 import { SCHEMA_VERSIONS } from '../src/contracts/index.mjs';
 import { runCli } from '../src/cli/modulator.mjs';
 import { SHELLS, detectShell, findCommand } from '../src/cli/shell.mjs';
@@ -53,6 +54,14 @@ function workspace(t, files = {}) {
     return { code: status, stdout, stderr, json: () => JSON.parse(stdout) };
   };
   return ws;
+}
+
+/** Run the `config set` commands of one harness as a shell would, and return the user config that they wrote. */
+function savedBy(ws, commands) {
+  const file = join(mkdtempSync(join(ws.outer, 'saved-')), 'config.json');
+  const env = { HOME: ws.home, PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, MODULATOR_USER_CONFIG: file };
+  for (const command of commands.filter(line => line.includes(' config set '))) execFileSync('/bin/sh', ['-c', command], { cwd: ws.repo, env, stdio: 'pipe' });
+  return { file, config: loadUserConfig({ checkout: ws.repo, env }).config };
 }
 
 for (const [name, files, stacks] of [
@@ -154,42 +163,21 @@ test('init finds harnesses on PATH without running them', t => {
   assert.equal(existsSync(join(ws.outer, 'harness-ran')), false);
 });
 
-test('the OpenCode command from init starts with the config that init wrote', t => {
+// node --test --test-name-pattern='OpenCode and Kilo Code commands' test/cli-init.test.mjs
+test('the OpenCode and Kilo Code commands from init start with the stacks that init wrote', async t => {
   const ws = workspace(t, { 'tsconfig.json': '{}', 'go.mod': 'module example.com/x\n' });
-  ws.install('opencode');
-  assert.equal(ws.run(['init', '--json']).json().harnesses[0].commands[1], 'opencode', 'detected stacks need no variable');
-  const [{ commands: [, command] }] = ws.run(['init', '--json', '--stack', 'typescript-node,go']).json().harnesses;
-  const [, rules] = /^OPENCODE_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
-  for (const [adapter, without] of [['opencode', 1], ['opencode2', 0]]) {
-    const explain = env => ws.run(['explain', '--adapter', adapter], env).code;
-    assert.equal(explain({}), without, 'only OpenCode 1.x refuses these stacks without the variable');
-    assert.equal(explain({ OPENCODE_MODULATOR_DISABLE_RULES: rules }), 0);
-  }
-});
-
-test('the Kilo Code command from init starts with the config that init wrote', t => {
-  const ws = workspace(t, { 'tsconfig.json': '{}' });
-  ws.install('kilo');
-  const [{ commands: [install, command] }] = ws.run(['init', '--json', '--stack', 'typescript-node']).json().harnesses;
-  const [, name, rules] = /^(\w+)=(\S+) /.exec(command);
-  assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
-  assert.equal(ws.run(['explain', '--adapter', 'kilo'], { [name]: rules }).code, 0);
-  assert.ok(existsSync(new URL(`../${/#(.+)'/.exec(install)[1]}`, import.meta.url)));
-});
-
-test('init includes Kilo startup overrides for extra stacks at the checkout root', t => {
-  const ws = workspace(t, {
-    '.modulator/config.json': JSON.stringify({ extra_stacks: ['typescript-node'] }),
-    'nested/tsconfig.json': '{}',
-  });
   execFileSync('git', ['init', '-q', ws.repo]);
-  ws.install('kilo');
-  const PATH = [ws.bin, process.env.PATH].join(delimiter);
-  const { harnesses } = ws.run(['init', '--cwd', join(ws.repo, 'nested'), '--json'], { PATH }).json();
-  const [, command] = harnesses.find(({ id }) => id === 'kilo').commands;
-  const [, rules] = /^KILO_MODULATOR_DISABLE_RULES=(\S+) /.exec(command);
-  assert.equal(ws.run(['explain', '--adapter', 'kilo']).code, 1);
-  assert.equal(ws.run(['explain', '--adapter', 'kilo'], { KILO_MODULATOR_DISABLE_RULES: rules }).code, 0);
+  ws.install('opencode', 'kilo');
+  const { harnesses } = ws.run(['init', '--json', '--stack', 'typescript-node,go']).json();
+  assert.deepEqual(harnesses.map(({ commands }) => commands[1]), ['opencode', 'kilo']);
+  t.mock.method(process.stderr, 'write', () => true);
+  for (const host of [undefined, KILO_HOST]) {
+    const { resolution } = await createOpenCodePluginRuntime({ directory: ws.repo }, { stateDir: ws.state, role: 'build' }, { MODULATOR_USER_CONFIG: '' }, host);
+    assert.equal(resolution.ok, true);
+    assert.ok(resolution.unsupportedRules.includes('ts-typecheck-before-finish'), 'neither host can hold a finish');
+  }
+  const [install] = harnesses[1].commands;
+  assert.ok(existsSync(new URL(`../${/#(.+)'/.exec(install)[1]}`, import.meta.url)));
 });
 
 test('init builds the plugins once, in the folder that the install commands use', { skip: process.platform === 'win32' }, t => {
@@ -237,48 +225,40 @@ test('init builds the plugins once, in the folder that the install commands use'
   for (const [{ command }] of Object.values(hooks)) assert.equal(execFileSync('/bin/sh', ['-c', command], { input: '{}', encoding: 'utf8' }), '{}\n');
 });
 
-test('the Claude Code and Codex commands from init pass on the chosen reviewers', t => {
+// node --test --test-name-pattern='save the chosen reviewers' test/cli-init.test.mjs
+test('the Claude Code and Codex commands from init save the chosen reviewers', { skip: process.platform === 'win32' }, t => {
   const ws = workspace(t);
   ws.install('claude');
   const commands = (...args) => ws.run(['init', '--dry-run', '--json', ...args]).json().harnesses.find(h => h.id === 'claude').commands;
-  for (const [args, review, secondLook] of [
-    [[], null, null],
-    [['--review-model', 'anthropic/one'], ['claude', 'one'], null],
-    [['--second-look', 'acme/two'], null, ['pi', 'acme/two']],
-    [['--review-model', 'acme/one', '--second-look', 'anthropic/two'], ['pi', 'acme/one'], ['claude', 'two']],
+  for (const [args, saved, needsPi] of [
+    [[], {}, false],
+    [['--review-model', 'anthropic/one'], { review_model: 'anthropic/one' }, false],
+    [['--second-look', 'acme/two'], { second_look_model: 'acme/two' }, true],
+    [['--review-model', 'acme/one', '--second-look', 'anthropic/two'], { review_model: 'acme/one', second_look_model: 'anthropic/two' }, true],
   ]) {
-    const assignments = commands(...args)[2].split(' ').slice(0, -1);
-    const config = resolveReviewConfig(Object.fromEntries(assignments.map(pair => pair.split('='))));
-    const chosen = reviewer => reviewer && [reviewer.kind, reviewer.model];
-    assert.deepEqual([chosen(config.review), chosen(config.secondLook)], [review, secondLook], args.join(' '));
+    assert.deepEqual(savedBy(ws, commands(...args)).config, saved, args.join(' '));
 
     const { harnesses: [{ note }], notes } = ws.run(['init', '--dry-run', '--json', ...args]).json();
-    assert.deepEqual(notes, [], 'the command uses each option');
-    assert.equal(/Pi, which is not on PATH/.test(note), [review, secondLook].some(reviewer => reviewer?.[0] === 'pi'), note);
+    assert.deepEqual(notes, [], 'the commands use each option');
+    assert.equal(/Pi, which is not on PATH/.test(note), needsPi, note);
   }
 
   ws.install('codex');
   const [, codex] = ws.run(['init', '--dry-run', '--json', '--review-model', 'openai/one', '--second-look', 'acme/two']).json().harnesses;
-  const env = Object.fromEntries(codex.commands.at(-1).split(' ').slice(0, -1).map(pair => pair.split('=')));
-  const { review, secondLook } = resolveReviewConfig(env, { envPrefix: 'CODEX_MODULATOR', reviewer: 'codex' });
-  assert.deepEqual([review.kind, review.model, secondLook.kind, secondLook.model], ['codex', 'one', 'pi', 'acme/two']);
+  assert.deepEqual(savedBy(ws, codex.commands).config, { review_model: 'openai/one', second_look_model: 'acme/two' });
 });
 
 // node --test --test-name-pattern='init routes dsh' test/cli-init.test.mjs
-test('init routes dsh review and second look independently without Pi', t => {
+test('init routes dsh review and second look independently without Pi', { skip: process.platform === 'win32' }, t => {
   const ws = workspace(t);
   ws.install('dsh');
   for (const [args, expected] of [
-    [['--review-model', 'acme/review'], ['acme/review', null]],
-    [['--second-look', 'other/extra'], [null, 'other/extra']],
-    [['--review-model', 'acme/review', '--second-look', 'other/extra'], ['acme/review', 'other/extra']],
+    [['--review-model', 'acme/review'], { review_model: 'acme/review' }],
+    [['--second-look', 'other/extra'], { second_look_model: 'other/extra' }],
+    [['--review-model', 'acme/review', '--second-look', 'other/extra'], { review_model: 'acme/review', second_look_model: 'other/extra' }],
   ]) {
     const { harnesses } = ws.run(['init', '--dry-run', '--json', ...args]).json();
-    const command = harnesses.find(h => h.id === 'dsh').commands.at(-1);
-    const assignments = command.split(' dsh ')[0].split(' ');
-    const env = Object.fromEntries(assignments.map(pair => pair.split('=')));
-    const { reviewModel, secondLook } = resolveDshPluginConfig({ cwd: ws.repo }, env);
-    assert.deepEqual([reviewModel, secondLook], expected);
+    assert.deepEqual(savedBy(ws, harnesses.find(h => h.id === 'dsh').commands).config, expected);
   }
 });
 
@@ -319,21 +299,17 @@ test('init --witness gives Pi commands and a setting that Pi accepts, and keeps 
   }
 });
 
-test('init --witness gives dsh, Claude Code and modulator-harness commands that their own settings accept', t => {
+test('init --witness gives dsh, Claude Code and modulator-harness commands that their own settings accept', { skip: process.platform === 'win32' }, t => {
   const ws = workspace(t);
   ws.install('pi', 'dsh', 'opencode', 'claude');
   for (const [value, models] of [['acme/one:high', ['acme/one:high']], ['acme/one, other/two', ['acme/one', 'other/two']]]) {
     const { harnesses, notes } = ws.run(['init', '--dry-run', '--json', '--witness', value]).json();
     const commands = id => harnesses.find(harness => harness.id === id).commands;
-    const env = (id, start) => Object.fromEntries(commands(id).at(-1).split(start)[0].trim().split(' ').map(pair => pair.split('=')));
+    assert.deepEqual(savedBy(ws, commands('dsh')).config, { witness_models: models });
 
-    const dsh = env('dsh', ' dsh --profile');
-    assert.equal(dsh.DSH_MODULATOR_WITNESS, models.join(','));
-    assert.equal(resolveDshPluginConfig({ cwd: ws.repo }, dsh).witness, models.join(','));
-
-    const claude = env('claude', ' claude');
-    assert.equal(claude.CLAUDE_MODULATOR_WITNESS, models.join(','));
-    const resolved = resolveWitnessConfig(claude, { checkout: ws.repo });
+    const claude = savedBy(ws, commands('claude'));
+    assert.deepEqual(claude.config, { witness_models: models });
+    const resolved = resolveWitnessConfig({ MODULATOR_USER_CONFIG: claude.file }, { checkout: ws.repo });
     assert.deepEqual(resolved.warnings, []);
     assert.deepEqual(resolved.models.map(({ runner, model, thinking }) => [runner, thinking ? `${model}:${thinking}` : model]), models.map(model => ['pi', model]));
 
@@ -360,14 +336,13 @@ test('init --witness self runs in each harness without a second model', t => {
   const init = (...args) => ws.run(['init', '--json', '--witness', 'self:high', ...args]).json();
   const { harnesses, witness_auto: auto } = init();
   const [dsh, claude] = harnesses;
-  assert.match(dsh.commands.at(-1), /DSH_MODULATOR_WITNESS=self:high /);
-  assert.match(claude.commands.at(-1), /CLAUDE_MODULATOR_WITNESS=self:high /);
+  for (const { commands } of [dsh, claude]) assert.match(commands.join('\n'), / config set witness_models self:high$/m);
   assert.doesNotMatch(claude.note, /through Pi/, 'Claude Code checks itself');
-  assert.doesNotMatch(dsh.note, /WITNESS_HOST/);
+  assert.doesNotMatch(dsh.note, /witness_host/);
   assert.equal(auto, null);
   const saved = init('--write-user-config', '--opinions', 'test-first,minimal-changes');
   assert.deepEqual(JSON.parse(readFileSync(saved.user_config.path, 'utf8')), { witness_models: ['self:high'], opinions: ['test-first', 'minimal-changes'] });
-  assert.doesNotMatch(saved.harnesses.flatMap(({ commands }) => commands).join(), /WITNESS|OPINIONS/, 'saved settings need no variable');
+  assert.doesNotMatch(saved.harnesses.flatMap(({ commands }) => commands).join(), /config set/, 'saved settings need no command');
   assert.match(ws.run(['init', '--witness', 'self']).stdout, /a new session of the build's own model tries to break/);
 });
 
@@ -776,7 +751,7 @@ test('summary counts how often the witness check held the finish', t => {
 
   const uncaptured = summary('uncaptured', later);
   assert.deepEqual(facts(uncaptured), [true, null, null]);
-  assert.match(uncaptured.text, /Witness: .*MODULATOR_CAPTURE_EVENTS=1/);
+  assert.match(uncaptured.text, /Witness: .*config set capture_events on/);
 });
 
 test('summary handles a file, an empty store, an unknown session and damaged records', t => {
