@@ -1,10 +1,12 @@
 # Current Pinned Providers for Testing
 
-**These five pinned routes (four OpenRouter single-provider pins plus the official first-party SubQ API) are our officially supported testing endpoints for verifying Modulator interventions and running benchmarks.**
+**Use the official DeepSeek API for new DeepSeek builds and reviews.** Select `deepseek/deepseek-flash` in Pi. Keep the Pareto pin for explicit reproductions of earlier runs. Do not fall back to OpenRouter. Evaluate any faster alternative separately on matched builds, including review time, completion, quality and cost.
+
+The six routes below include two first-party APIs and four OpenRouter single-provider pins. Keep the endpoint, model revision and thinking level fixed within a pair unless one of them is the variable under test.
 
 Every intervention trial, behavior probe, checkpoint screen, and paired A/B run on OpenRouter must target one of the four single-provider pins with `"allow_fallbacks": false`. Unpinned OpenRouter routing can silently switch quantization, KV-cache behavior, or tool-call decoding mid-run and invalidate paired comparisons. For SubQ Savant 1.5, target the official first-party `subq` provider (`https://api.subq.ai/v1`) with the pinned model ID `subq-savant-1.5` (never the floating `subq-savant-latest` alias).
 
-*Snapshot verified live: **2026-12-27**.*
+*Direct DeepSeek checked 2026-12-28. Other routes checked 2026-12-27.*
 
 ---
 
@@ -14,6 +16,7 @@ Costs per billion total tokens (**$/1B**) use our standardized coding-agent buil
 
 | Model | Pi Selector | Route / Pin | Quant | Effective In / Cache / Out ($/1M) | Active Discount | **Current $/1B** | Base $/1B | Context / Max Out | Thinking Levels |
 | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |
+| **DeepSeek Flash (preferred)** | `deepseek/deepseek-flash` | Official `deepseek` (`https://api.deepseek.com`) | Undisclosed | `$0.300` / `$0.006` / `$1.200` peak | 50% off-peak | **$16.67 off-peak / $33.34 peak** | `$33.34` | 1M / 384,000 | `off`, `low`, `high`, `max` |
 | **Tencent HY4.1 Flash** | `openrouter-tencent/tencent/hy4.1-flash` | `tencent/fp8` (`allow_fallbacks: false`) | `fp8` | `$0.0350` / `$0.00150` / `$0.1405` | **50% off** | **$4.66** | `$9.31` | 1M / 65,536 | `off` (`none`), `low`, `high` |
 | **DeepSeek V4.1 Flash (1214)** | `openrouter-pareto/deepseek/deepseek-v4.1-flash-1214` | `pareto-inference/fp8` (`allow_fallbacks: false`) | `fp8` | `$0.0549` / `$0.00110` / `$0.2196` | None | **$6.10** | `$6.10` | 1M / 384,000 | `off` (`none`), `low`, `high`, `max` |
 | **Mistral 5 Nano** | `openrouter-mistral-contributor/mistralai/mistral-5-nano` | `mistral/contributor` (`allow_fallbacks: false`) | `unknown` | `$0.0420` / `$0.00500` / `$0.1200` | **50% off** | **$7.93** | `$15.86` | 1M / 262,144 | `minimal`–`max` *(mandatory; `none` returns 400)* |
@@ -24,13 +27,15 @@ Costs per billion total tokens (**$/1B**) use our standardized coding-agent buil
 
 ## Selection Criteria & Notes
 
-All four endpoints were selected under three constraints for realistic, reproducible coding-agent verification:
+Assess routes against three criteria for reproducible coding-agent verification.
 
 1. **No low-bit (`fp4`/`mxfp4`/`int4`) shortcuts:** Lower-bit quantizations are excluded to avoid confounding intervention effects with quantization degradation.
 2. **No `spot`/`flex`/`batch` tiers:** Preemptible or batch-only endpoints are excluded so latency, retries, and timeouts stay comparable across paired arms.
 3. **Cache-heavy coding economics:** Coding agent loops are ~95% cached input, so effective `$/1B` depends heavily on both cache-read pricing and real implicit prefix-cache hit rates.
 
 ### Endpoint-Specific Notes
+
+- **Direct DeepSeek Flash.** The API returns the alias `deepseek-flash`. Record the date and the [published model version and rates](https://api-docs.deepseek.com/quick_start/pricing/) for each run. On 2026-12-28 the alias mapped to `DeepSeek-V4.1-Flash-1214`. Recheck before each pair and repeat affected pairs if the mapping changes. Budget at peak rates. For a [lower-effort review](https://api-docs.deepseek.com/guides/thinking_mode), use `low`. DeepSeek maps `medium` to `high`. Record builder and reviewer effort separately.
 
 - **Tencent HY4.1 Flash (`tencent/fp8`):** Cheapest official testing endpoint at **$4.66/1B** while the 50% promo discount is active (`$9.31/1B` base). Live-verified for provider attribution, strict out-of-order tool arguments, multi-turn tool replay without `reasoning_content`, image input, and `none`/`low`/`high` reasoning efforts.
 - **DeepSeek V4.1 Flash 1214 (`pareto-inference/fp8`):** Cheapest non-FP4, non-spot FP8 DeepSeek V4.1 Flash endpoint on OpenRouter at **$6.10/1B** (`$0.001098/M` cache reads). Declared `maxTokens` is capped at `384,000` (below the endpoint's `943,718` ceiling) for safe context headroom. Live-verified for provider attribution, strict out-of-order tool arguments, multi-turn replay, image input, `none`/`low`/`high`/`max` reasoning efforts, and implicit prompt caching (`99.2%` hit rate billed at `$0.001098/M`).
@@ -41,6 +46,8 @@ All four endpoints were selected under three constraints for realistic, reproduc
 ---
 
 ## Required Pi Pinning Contract
+
+For **DeepSeek Flash**, use Pi's `deepseek` provider with `api: "openai-completions"` and `baseUrl: "https://api.deepseek.com"`. Check that the model uses `thinkingFormat: "deepseek"` and `requiresReasoningContentOnAssistantMessages: true` for multi-turn tool calls.
 
 When configuring the OpenRouter providers in Pi (`models.json`), every entry must:
 
@@ -90,7 +97,7 @@ When configuring **SubQ Savant 1.5** in Pi (`models.json`), pin `subq-savant-1.5
 
 - Pass the full `provider/model` selector in evaluation and trial commands, for example:
   ```sh
-  pi --provider openrouter-pareto --model deepseek/deepseek-v4.1-flash-1214 --thinking high
+  pi --provider deepseek --model deepseek-flash --thinking high
   pi --provider subq --model subq-savant-1.5 --thinking low
   ```
 

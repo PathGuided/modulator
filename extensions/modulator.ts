@@ -560,7 +560,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		// Set while the build's completion tool waits, which is when a review can run.
 		let reportReviewProgress: ((replies: number) => void) | null = null;
 		let restoreRoleThinking: (() => void) | null = null;
-		let explicitModelRole: V2Role | null = null;
+		let explicitModelSuffix = false;
+		let explicitReviewLevel = false;
 		// Requirements of the matrix recorded for the current build; a certification must cover them and their edge cases.
 		let v2MatrixIds: string[] = [];
 		let v2MatrixRows: any[] = [];
@@ -894,7 +895,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		const applyV2WorkloadThinking = (ctx: ExtensionContext | null, workload: "build" | "review") => {
 			if (!ctx?.model || v2ReviewDepth > 0 || v2Mode !== "active" || typeof pi.setThinkingLevel !== "function") return null;
 			// The direct model suffix also governs builds entered after startup, e.g. from chat.
-			if (workload === explicitModelRole || (workload === "build" && explicitModelRole !== null)) return null;
+			if (workload === "build" ? explicitModelSuffix : explicitReviewLevel) return null;
 			const current = pi.getThinkingLevel();
 			const resolved = resolveWorkloadThinking(formatModelLabel(ctx.model), workload, current);
 			if (!resolved.changed || !resolved.thinking) return null;
@@ -1940,7 +1941,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				const roleLower = rawRole.trim().toLowerCase();
 				const chosenRole = rawRole.trim() || loadUserConfig({ checkout: checkoutRoot(ctx.cwd), env }).config.role;
 				v2Role = parseV2Role(chosenRole, "chat");
-				explicitModelRole = modelHasThinkingSuffix(argv, ctx.model) ? v2Role : null;
+				explicitModelSuffix = modelHasThinkingSuffix(argv, ctx.model);
+				// Only a standalone review owns Pi's --thinking flag. An isolated review gets its level from the parent.
+				explicitReviewLevel = v2Role === "review" && (explicitModelSuffix || cliFlagWasPassed(argv, "thinking"));
 				v2ChatChosen = parseV2Role(chosenRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
@@ -1993,7 +1996,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			if (engineKind === "v2") {
 				// Pi has already installed the new model's own level.
 				restoreRoleThinking = null;
-				explicitModelRole = null;
+				explicitModelSuffix = false;
+				explicitReviewLevel = false;
 				await v2Controller?.onModelSelect(event, ctx);
 				syncRoleThinking(ctx);
 				refreshV2ExplainForModel(ctx);

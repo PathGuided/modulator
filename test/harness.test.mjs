@@ -554,23 +554,25 @@ test('harness workload levels raise Hy build thinking only in active mode', asyn
   assert.equal(await levelFor('off'), 'low');
 });
 
-test('harness workload levels keep repairs separate from both reviews', async t => {
-  const { outer, cwd } = setup(t);
-  const spec = join(outer, 'spec.md');
-  writeFileSync(spec, 'Make add() add.');
-  const { complete } = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), bash('git diff HEAD'), text(PASS)]);
-  const levels = [];
-  const handle = thinking => ({
-    label: 'mock/deepseek', thinking, priced: true, withThinking: handle,
-    complete(context) {
-      levels.push(thinking);
-      return complete(context);
-    },
+for (const [label, buildLevel] of [['mock/deepseek', 'off'], ['deepseek/deepseek-flash', 'high']]) {
+  test(`harness workload levels keep ${label} repairs separate from both reviews`, async t => {
+    const { outer, cwd } = setup(t);
+    const spec = join(outer, 'spec.md');
+    writeFileSync(spec, 'Make add() add.');
+    const { complete } = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), bash('git diff HEAD'), text(PASS)]);
+    const levels = [];
+    const handle = thinking => ({
+      label, thinking, priced: true, withThinking: handle,
+      complete(context) {
+        levels.push(thinking);
+        return complete(context);
+      },
+    });
+    const code = await runCli(cwd, join(outer, 'state'), ['build', spec, '--mode', 'active'], () => handle(buildLevel));
+    assert.equal(code, 0);
+    assert.deepEqual(levels, [buildLevel, buildLevel, 'low', buildLevel, buildLevel, 'low', 'low']);
   });
-  const code = await runCli(cwd, join(outer, 'state'), ['build', spec, '--mode', 'active'], () => handle('off'));
-  assert.equal(code, 0);
-  assert.deepEqual(levels, ['off', 'off', 'low', 'off', 'off', 'low', 'low']);
-});
+}
 
 test('review refuses to write run state inside the original checkout', async t => {
   const { cwd } = setup(t);

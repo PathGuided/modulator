@@ -71,11 +71,39 @@ export const DEFAULT_FAMILY_POLICIES = Object.freeze([
 /**
  * Validated per-family, per-workload reasoning policies.
  * Each entry constrains or sets the thinking level for matching `(family, workload)` pairs:
+ *   - `modelPattern`: restricts the policy to matching model names and takes precedence over family defaults
  *   - `min`: raises an inherited thinking level below `min` up to `min` (safety floor)
  *   - `max`: lowers an inherited thinking level above `max` down to `max` (latency/cost ceiling)
  *   - `target`: sets an explicit thinking level when no user override was given
  */
 export const DEFAULT_WORKLOAD_THINKING_POLICIES = Object.freeze([
+  {
+    id: 'deepseek-flash-review',
+    families: ['DeepSeek'],
+    modelPattern: /(?:^|\/)deepseek-(?:flash|v4\.1-flash(?:-1214)?)$/i,
+    workloads: ['review'],
+    target: 'low',
+    summary: 'Use low reasoning for DeepSeek Flash reviews, including follow-ups.',
+    evidence: 'PR #448 (18/18 at low vs 2/18 at none). On the same patch, direct Flash finished in 452s at low and 641s at high. Each review surfaced three reproducible issues, with one in common.',
+  },
+  {
+    id: 'ember-1.1-review',
+    families: ['Meta'],
+    modelPattern: /(?:^|\/)muse-ember-1\.1(?::free)?$/i,
+    workloads: ['review'],
+    target: 'high',
+    summary: 'Use high reasoning for Muse Ember 1.1 reviews.',
+    evidence: 'Ember 1.1 finished 12/12 reviewed builds at high. On a matched patch, high caught a reproduced audit-budget error that low missed.',
+  },
+  {
+    id: 'hy4.1-flash-review',
+    families: ['Hy'],
+    modelPattern: /(?:^|\/)hy4\.1-flash$/i,
+    workloads: ['review'],
+    target: 'low',
+    summary: 'Use low reasoning for HY4.1 Flash reviews independently of the build floor.',
+    evidence: 'PR #448 (18/18 at low vs 3/18 at none). On a matched patch, low found a quadratic scan that high approved.',
+  },
   {
     id: 'deepseek-review-min-low',
     families: ['DeepSeek'],
@@ -137,11 +165,21 @@ function applyThinkingBounds(current, policy) {
   return THINKING_LEVELS[idx];
 }
 
+// A model-specific rule replaces the family default for that workload only.
+// Use the same selection for execution and `modulator explain`.
+function workloadPolicies(model, family, workload, registry) {
+  const matching = (registry ?? []).filter(policy =>
+    Array.isArray(policy?.families) && policy.families.includes(family) &&
+    Array.isArray(policy.workloads) && policy.workloads.includes(workload));
+  const specific = matching.filter(policy => policy.modelPattern?.test(model.trim()));
+  return specific.length ? specific : matching.filter(policy => !policy.modelPattern);
+}
+
 /**
  * Resolve the effective thinking level for a `(model, workload)` pair.
  * Precedence:
  *   1. `explicitThinking` (e.g. `:low` suffix on `--modulator-review-model`)
- *   2. Automatic family workload policy (`min`, `max`, or `target`)
+ *   2. Model-specific workload policy, falling back to the family policy
  */
 export function resolveWorkloadThinking(
   model,
@@ -194,9 +232,7 @@ export function resolveWorkloadThinking(
 
   let effective = normalizedCurrent;
   let appliedPolicy = null;
-  for (const policy of registry ?? []) {
-    if (!policy || !Array.isArray(policy.families) || !policy.families.includes(family)) continue;
-    if (!Array.isArray(policy.workloads) || !policy.workloads.includes(workload)) continue;
+  for (const policy of workloadPolicies(model, family, workload, registry)) {
     const next = applyThinkingBounds(effective, policy);
     if (next !== effective) {
       effective = next;
@@ -217,13 +253,11 @@ export function resolveWorkloadThinking(
   };
 }
 
-function describeWorkloadPolicies(family, thinkingRegistry) {
+function describeWorkloadPolicies(model, family, thinkingRegistry) {
   const entries = [];
   if (!family) return entries;
   for (const workload of WORKLOADS) {
-    for (const policy of thinkingRegistry ?? []) {
-      if (!policy || !Array.isArray(policy.families) || !policy.families.includes(family)) continue;
-      if (!Array.isArray(policy.workloads) || !policy.workloads.includes(workload)) continue;
+    for (const policy of workloadPolicies(model, family, workload, thinkingRegistry)) {
       const parts = [
         policy.target ? `target=${policy.target}` : null,
         policy.min ? `min=${policy.min}` : null,
@@ -271,7 +305,7 @@ export function resolveFamilyPolicy(
     family,
     settings,
     active,
-    workload_thinking: describeWorkloadPolicies(family, thinkingRegistry),
+    workload_thinking: describeWorkloadPolicies(model, family, thinkingRegistry),
   };
 }
 
