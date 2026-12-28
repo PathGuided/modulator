@@ -58,8 +58,7 @@ export function createModelRuntime(piAgent, agentDir = piAgent.getAgentDir()) {
 export async function openModelRuntime(piAgent, modelRegistry) {
   if (modelRegistry?.runtime) return { modelRuntime: modelRegistry.runtime, close: async () => {} };
   const modelRuntime = await createModelRuntime(piAgent);
-  // Pi added runtime disposal in 1.11.
-  return { modelRuntime, close: () => modelRuntime.dispose?.() };
+  return { modelRuntime, close: () => modelRuntime.dispose() };
 }
 
 /**

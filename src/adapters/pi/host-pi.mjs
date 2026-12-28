@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { requirePiVersion } from './pi-version.mjs';
 
 const IDLE_TIMEOUT_MS = 300_000;
 
@@ -71,6 +72,7 @@ function findHostPiRoot() {
  */
 export async function loadHostPi() {
   const { entry, ...pi } = await importPi();
+  requirePiVersion(pi.piAgent.VERSION);
   useProxy(entry, pi.piAgent);
   return pi;
 }
@@ -88,7 +90,7 @@ function useProxy(entry, piAgent) {
   undici.setGlobalDispatcher(new undici.EnvHttpProxyAgent({
     httpProxy, httpsProxy, allowH2: false, proxyTunnel: true, bodyTimeout: IDLE_TIMEOUT_MS, headersTimeout: IDLE_TIMEOUT_MS,
   }));
-  undici.install?.(); // `fetch` and its dispatcher must come from the same undici.
+  undici.install(); // `fetch` and its dispatcher must come from the same undici.
 }
 
 async function importPi() {

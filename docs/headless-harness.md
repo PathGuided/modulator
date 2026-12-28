@@ -121,7 +121,7 @@ When Modulator stores long command output in a file, the saved messages contain 
 
 ## Models and credentials
 
-The harness loads the installed Pi as a library (tested with Pi 1.10) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. API-key providers in those files work. OAuth logins use the same Pi code but have not been tested. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
+The harness loads the installed Pi as a library (1.12 or later) and reads `auth.json`, `models.json` and `settings.json` from Pi's agent folder. API-key providers in those files work. OAuth logins use the same Pi code but have not been tested. Without `--model`, it uses Pi's default model. Providers that a Pi extension registers are not available, because extensions are not loaded.
 
 ## How it works
 
