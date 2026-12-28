@@ -3015,12 +3015,16 @@ test('v2 evidence-linked certification rejects unverified matrix edge cases and 
       planned_test_file: 'test/store.test.mjs',
     }],
   });
+  const check = 'node --test test/store.test.mjs';
+  const shell = command => () => piAi.fauxAssistantMessage(
+    [piAi.fauxToolCall('bash', { command })], { stopReason: 'toolUse' });
+  const append = name => `echo "test('${name}', () => {})" >> test/store.test.mjs`;
   const certPayload = (testName) => JSON.stringify({
     verified_requirements: [{
       req_id: 'REQ-1',
       status: 'verified',
       last_run_passed: true,
-      last_run_command: 'node --test test/store.test.mjs',
+      last_run_command: check,
       verified_cases: [{ case: 'caller mutates input slice', test_file: 'test/store.test.mjs', test_name: testName }],
     }],
     self_review: { baseline_tests_intact: true, no_untested_clauses: true, boundary_and_fault_paths_checked: true },
@@ -3036,8 +3040,7 @@ test('v2 evidence-linked certification rejects unverified matrix edge cases and 
       // 1) Before any test command ran -> rejected (unexecuted command + missing test_name).
       submit('certification', certPayload('defensively clones caller slice')),
       // Run existing test suite (only has 'basic save').
-      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node --test test/store.test.mjs' })],
-        { stopReason: 'toolUse' }),
+      shell(check),
       // 2) Command ran, but test_name does not exist in test/store.test.mjs -> rejected.
       submit('certification', certPayload('defensively clones caller slice')),
       // Add the real targeted test, but try certifying before re-running tests.
@@ -3048,15 +3051,24 @@ test('v2 evidence-linked certification rejects unverified matrix edge cases and 
       // 3) Test exists on disk now, but no passing test ran after the edit -> rejected.
       submit('certification', certPayload('defensively clones caller slice')),
       // Re-run tests so the new test actually passes.
-      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', { command: 'node --test test/store.test.mjs' })],
-        { stopReason: 'toolUse' }),
+      shell(check),
       // 4) Real test file + real test name + passing post-edit test run -> accepted!
       submit('certification', certPayload('defensively clones caller slice')),
+      shell(append('mutates original array')),
+      submit('certification', certPayload('mutates original array')),
+      shell(`${check} && ${append('mutates saved array')}`),
+      submit('certification', certPayload('mutates saved array')),
+      shell(`${append('clears original array')} && ${check}`),
+      submit('certification', certPayload('clears original array')),
+      shell(`${append('clears saved array')} && false`),
+      submit('certification', certPayload('clears saved array')),
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
 
-  const [matRes, beforeRun, , missingTest, , staleAfterEdit, , accepted] = run.toolResults;
+  const [matRes, beforeRun, , missingTest, , staleAfterEdit, , accepted,
+    appendOnly, staleAfterAppend, checkThenEdit, staleInChain, editThenCheck, freshInChain,
+    editThenFail, staleAfterFailure] = run.toolResults;
   assert.equal(matRes.isError, false);
   assert.equal(beforeRun.isError, true);
   assert.match(beforeRun.firstText, /does not match any passing command executed in this session/);
@@ -3065,6 +3077,15 @@ test('v2 evidence-linked certification rejects unverified matrix edge cases and 
   assert.equal(staleAfterEdit.isError, true);
   assert.match(staleAfterEdit.firstText, /after the last file edit/);
   assert.equal(accepted.isError, false, accepted.firstText);
+  for (const result of [appendOnly, checkThenEdit, editThenCheck, freshInChain]) {
+    assert.equal(result.isError, false, result.firstText);
+  }
+  assert.equal(editThenFail.isError, true);
+  for (const stale of [staleAfterAppend, staleInChain, staleAfterFailure]) {
+    assert.equal(stale.isError, true, stale.firstText);
+    assert.match(stale.firstText, /after the last file edit/);
+    assert.doesNotMatch(stale.firstText, /does not match any passing command|was not found/);
+  }
 });
 
 test('v2 E2E: live v2 events.jsonl persisted outside checkout and round-tripped through runSilentTrial with zero unknown', async (t) => {
