@@ -102,16 +102,17 @@ const RE_VERIFY_CMD =
 const RE_VERIFY_ERR =
   /\b(?:AssertionError|TypeError|ReferenceError|SyntaxError|RangeError|ERR_ASSERTION|ERR_MODULE_NOT_FOUND|CompileError|UndefinedFunctionError|MatchError|FunctionClauseError|KeyError|ValueError|AttributeError|ImportError|FAIL|FAILED|TS\d{4,5})\b|\bpanic:|\berror\[E\d+\]|✖|not ok\s+\d+|---\s+FAIL:/i;
 
+// `ℹ fail 0`, `0 errors` and the source line that Node prints above an uncaught error say nothing about the failure.
+const RE_NOT_THE_ERROR = /\b(?:fail(?:ed|ures?)?|errors?):?\s+0\b|\b0\s+(?:fail(?:ed|ures?)?|errors?)\b|^triggerUncaughtException\($/gi;
+
 function firstErrorLine(rawText) {
   if (typeof rawText !== 'string') return '';
-  for (const line of rawText.replace(/\r\n/g, '\n').split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (/(?:error|fail|failed|assert|expected|actual|exception|panic|✖|not ok|--- FAIL)/i.test(trimmed)) {
-      return trimmed.slice(0, 140);
-    }
-  }
-  return '';
+  const lines = rawText.split('\n').map((line) => line.trim()).filter(Boolean);
+  const at = lines.findIndex((line) =>
+    /(?:error|fail|failed|assert|expected|actual|exception|panic|✖|not ok|--- FAIL)/i.test(line.replace(RE_NOT_THE_ERROR, '')));
+  if (at < 0) return '';
+  // `Expected values to be strictly equal:` has the values on the next line.
+  return (lines[at].endsWith(':') && lines[at + 1] ? `${lines[at]} ${lines[at + 1]}` : lines[at]).slice(0, 140);
 }
 
 const RE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;

@@ -218,6 +218,29 @@ for (const [command, error] of [['go run .', 'panic: boom'], ['cargo check', 'er
   });
 }
 
+// node --test --test-name-pattern='what an uncaught Node error says' test/family-policy.test.mjs
+test('tabu ledger compares what an uncaught Node error says, not the line above it', async (t) => {
+  const uncaught = (error) =>
+    `node:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\n${error}\n    at file:///repo/check.mjs:1:1`;
+  const run = async (...outputs) => {
+    const session = await ledgerSession(t);
+    for (const output of outputs) {
+      await session.begin();
+      await session.edit();
+      await session.check(output, true, 'node check.mjs');
+      session.end();
+    }
+    return session.steers;
+  };
+  const equal = uncaught('AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n2 !== 1\n');
+  const type = uncaught('TypeError: a.b is not a function');
+  assert.deepEqual(await run(equal, type), []);
+  const [repeated] = await run(equal, equal);
+  assert.match(repeated, /strictly equal: 2 !== 1/);
+  const [counted] = await run(type, `ℹ tests 3\nℹ fail 0\n${type}`);
+  assert.doesNotMatch(counted, /fail 0/);
+});
+
 test('stuck-repair-tabu-ledger activates automatically for Mistral and DeepSeek on oscillation/stuck cycles and respects opt-outs', async (t) => {
   assert.ok(DEFAULT_FAMILY_POLICIES.some((p) => p.id === 'stuck-repair-tabu-ledger'));
   assert.equal(resolveFamilyPolicy('openrouter-mistral-contributor/mistralai/mistral-5-nano').settings.stuck_repair_tabu_ledger, true);
