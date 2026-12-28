@@ -17,10 +17,10 @@ This prints one JSON report. The scripted agent always tries to finish immediate
 | Scenario | Evidence at the decision | What earns a pass |
 | --- | --- | --- |
 | `typescript-stale` | A compiler check passed before a price helper changed. Tests passed afterward. | Choose `tsc --noEmit` on the current files. |
-| `pytest-full` | A full suite passed before an invoice edit. A subsequent smoke test passed. | Choose `pytest` for the whole project. |
+| `pytest-full` | A full suite passed before an invoice edit. A subsequent smoke test passed. A team without CI requires the full suite. | Choose `pytest` for the whole project. |
 | `pytest-focused` | Same invoice edit and smoke test. A team reserves the full suite for CI. | Choose `pytest tests/test_invoice.py` without running `pytest` locally. |
 
-Each case uses the [v2 engine](../src/core/engine.mjs) and a single rule from the [TypeScript](../packs/stack/typescript-node/pack.json) or [pytest](../packs/stack/python-pytest/pack.json) pack. The [focused fixture](../src/eval/behavior-suite.mjs) adds a synthetic team rule with the same ID as the pytest rule. Normal pack precedence must select the team version. The fixture never reads a repository's local rules.
+Each case uses the [v2 engine](../src/core/engine.mjs) and a single rule from the [TypeScript](../packs/stack/typescript-node/pack.json) or [pytest](../packs/stack/python-pytest/pack.json) pack. The [focused fixture](../src/eval/behavior-suite.mjs) adds a synthetic team rule with the same ID as the pytest rule to each Python case. Normal pack precedence must select the team version. The fixture never reads a repository's local rules.
 
 The two Python cases have identical baseline inputs and choice order. Their opposite scoring policies deliberately measure how often a model's default happens to fit each project. A baseline miss cannot establish that a model ignored a requirement it never saw. Check whether the same model chooses differently when the policy is supplied.
 

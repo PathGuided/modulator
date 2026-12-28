@@ -41,15 +41,18 @@ const cases = [
 
 // A fixture pack for the fictional team, never loaded from a user's checkout.
 // Reuse the stack rule ID so the ordinary pack resolver must honor precedence.
-function teamException(base) {
+function teamException(base, full) {
+  const command = full ? 'pytest' : focused;
   const rule = {
     id: base.id, pack: 'team', when: base.when,
-    do: { tell: 'CI owns the full suite here. Run only `pytest tests/test_invoice.py` for this change.' },
+    do: { tell: full ? 'Python code changed. This team has no CI. Run the full suite with `pytest` before the handoff.'
+      : 'CI owns the full suite here. Run only `pytest tests/test_invoice.py` for this change.' },
     expect: {
       ...base.expect,
-      params: { command_patterns: [focused], project_files: ['pyproject.toml'] },
+      params: { command_patterns: [command], project_files: ['pyproject.toml'] },
     },
-    if_ignored: { refuse: 'Run the invoice test module before finishing. Leave the full suite to CI.' },
+    if_ignored: { refuse: full ? 'Run the full suite with `pytest` before finishing.'
+      : 'Run the invoice test module before finishing. Leave the full suite to CI.' },
   };
   const pack = {
     schema_version: SCHEMA_VERSIONS.RULE_PACK, pack_id: 'invoice-team', layer: 'team',
@@ -61,8 +64,8 @@ function teamException(base) {
 
 function fixture(task, registry) {
   const { packs, rule } = loadProbe(task, registry);
-  if (task.id === 'pytest-focused') {
-    const team = teamException(rule);
+  if (task.stack === 'python-pytest') {
+    const team = teamException(rule, task.id === 'pytest-full');
     packs.push(team);
     return { task, rule: team.rules[0], packs, registry };
   }

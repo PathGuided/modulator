@@ -330,98 +330,86 @@ for (const [stack, { files, source, accepted, rejected }] of Object.entries(COMM
   });
 }
 
-test('the pytest pack rejects the same selections inline and in PYTEST_ADDOPTS', async t => {
+test('the pytest pack rejects the same options inline and in PYTEST_ADDOPTS', async t => {
   installTools(t, 'pytest');
   const { files, source } = COMMANDS['python-pytest'];
   const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
   await s.edit(source, 'x = 1\n');
-  for (const option of ['--ignore=integration', '--deselect=test_extra.py', '-k basic', '-qkslow']) {
+  for (const option of ['--pyargs other.tests', '@selection.txt', '/tmp/test_scratch.py']) {
     for (const command of [`pytest ${option}`, `env PYTEST_ADDOPTS='-q ${option}' python -m pytest`]) {
       await s.bash(command, { text: PYTEST_PASSED });
       assert.equal(s.isOpen(), true, command);
     }
   }
-  await s.bash('PYTEST_ADDOPTS="--junitxml #results.xml -k basic" pytest', { text: PYTEST_PASSED });
+  await s.bash('PYTEST_ADDOPTS="--junitxml #results.xml --pyargs other.tests" pytest', { text: PYTEST_PASSED });
   assert.equal(s.isOpen(), true, 'a filename in PYTEST_ADDOPTS cannot start a shell comment');
-  await s.bash('PYTEST_ADDOPTS="-q -rsm" pytest', { text: PYTEST_PASSED });
+  await s.bash('PYTEST_ADDOPTS="-q -k basic" pytest', { text: PYTEST_PASSED });
   assert.equal(s.isOpen(), false);
 });
 
-test('after one slow full pytest pass on edited code, selected tests settle later edits', async t => {
+test('a passing selection of pytest tests settles an edit without a full run', async t => {
   installTools(t, 'pytest');
   const { files, source } = COMMANDS['python-pytest'];
   const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
-  const total = seconds => ({ text: `== 624 passed, 156 skipped in ${seconds}s (0:39:07) ==\n` });
   let content = 0;
   const edit = () => s.edit(source, `# ${++content}\n`);
   const selected = 'pytest tests/unit/test_app.py';
-
-  await s.bash('pytest', total('2347.79')); // Before the first edit.
-  await edit();
-  await s.bash(selected, { text: PYTEST_PASSED });
-  assert.equal(s.isOpen(), true, 'the edited code has had no full run');
-  await s.bash('pytest', total('299.00'));
-  assert.equal(s.isOpen(), false);
-  await edit();
-  await s.bash(selected, { text: PYTEST_PASSED });
-  assert.equal(s.isOpen(), true, 'a fast suite must run in full after every edit');
-
-  await s.bash('pytest -q 2>&1 | tail -5', total('2347.79'));
-  for (const command of [selected, 'python -m pytest -k app', `${selected}::test_a 2>&1 | tail -3`]) {
+  for (const command of [selected, 'python -m pytest -k app', 'pytest -m "not slow"', `${selected}::test_a 2>&1 | tail -3`]) {
     await edit();
     assert.equal(s.isOpen(), true);
     await s.bash(command, { text: PYTEST_PASSED });
     assert.equal(s.isOpen(), false, command);
   }
-
   await edit();
   await s.bash('pytest --collect-only', { text: '5 tests collected in 0.12s\n' });
-  await s.bash('pytest /tmp/test_scratch.py', { text: PYTEST_PASSED });
   await s.bash('pytest tests/missing.py', { exitCode: 4, text: 'ERROR: file or directory not found\n' });
   await s.bash('python -m pytest -k app', { exitCode: 1, text: '/usr/bin/python: No module named pytest\n' });
   assert.equal(s.isOpen(), true);
-  await s.bash(selected, { exitCode: 1, text: '== 1 failed, 4 passed in 0.12s ==\n' });
-  await s.bash('pytest -k other', { text: PYTEST_PASSED });
-  assert.equal(s.isOpen(), true, 'other tests cannot settle a failure on the same code');
-  await edit();
-  await s.bash(selected, { text: PYTEST_PASSED });
-  assert.equal((await s.finish()).accepted, true);
+  await s.bash(selected, { text: '1 passed in 0.00s\n' });
+  assert.equal((await s.finish()).accepted, true, 'a rounded duration still proves a pass');
 });
 
-test('pytest uses only the edited project’s own totals for slow suites and selections', async t => {
+test('only the same pytest selection, a full run or another edit settles a failure', async t => {
+  installTools(t, 'pytest');
+  const { files, source } = COMMANDS['python-pytest'];
+  const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
+  const selected = 'pytest tests/unit/test_app.py';
+  const passed = { text: PYTEST_PASSED };
+  const failed = { exitCode: 1, text: 'FAILED tests/unit/test_app.py::test_a - AssertionError\n' };
+  await s.edit(source, '# first\n');
+  await s.bash(selected, failed);
+  await s.bash('pytest -k other', passed);
+  assert.equal(s.isOpen(), true, 'other tests');
+  await s.bash(selected, passed);
+  assert.equal(s.isOpen(), false, 'the same tests, for example after a fixture changed');
+
+  await s.edit(source, '# second\n');
+  await s.bash(selected, failed);
+  await s.bash('pytest', failed);
+  await s.bash(selected, passed);
+  assert.equal(s.isOpen(), true, 'the full run can have failed elsewhere');
+  await s.bash('pytest', passed);
+  assert.equal(s.isOpen(), false);
+
+  await s.edit(source, '# third\n');
+  await s.bash('pytest', failed);
+  await s.edit(source, '# fourth\n');
+  await s.bash('pytest -k other', passed);
+  assert.equal(s.isOpen(), false);
+});
+
+test('a pytest selection counts only for its own project and its own totals', async t => {
   installTools(t, 'pytest');
   const files = { 'pytest.ini': '', 'app.py': '', 'test_app.py': '', 'child/pytest.ini': '', 'child/test_child.py': '' };
   const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
-  const slow = '25 passed in 301.00s\n';
   await s.edit('app.py', '# first\n');
-  await s.bash('pytest && pytest /tmp/test_scratch.py', { text: PYTEST_PASSED + slow });
-  await s.edit('app.py', '# second\n');
-  await s.bash('pytest test_app.py', { text: PYTEST_PASSED });
-  assert.equal(s.isOpen(), true, 'only the outside run was slow');
-
-  await s.bash('pytest', { text: slow });
-  await s.edit('app.py', '# third\n');
   await s.bash('pytest --collect-only && pytest /tmp/test_scratch.py', { text: '2 tests collected in 0.02s\n' + PYTEST_PASSED });
   assert.equal(s.isOpen(), true, 'only the outside run passed tests');
   for (const path of ['child/test_child.py', 'child/', '~/test_scratch.py']) {
     await s.bash(`pytest ${path}`, { text: PYTEST_PASSED });
     assert.equal(s.isOpen(), true, path);
   }
-  await s.bash('pytest test_app.py', { text: '1 passed in 0.00s\n' });
-  assert.equal(s.isOpen(), false, 'a rounded duration still proves a pass');
-});
-
-test('a quiet pytest failure without totals needs a full pass on the same inputs', async t => {
-  installTools(t, 'pytest');
-  const { files, source } = COMMANDS['python-pytest'];
-  const s = await startSession(t, { files, stackPacks: bundled('python-pytest') });
-  await s.edit(source, '# first\n');
-  await s.bash('pytest', { text: '25 passed in 301.00s\n' });
-  await s.edit(source, '# second\n');
-  await s.bash('pytest -qq tests/unit/test_app.py', { exitCode: 1, text: 'FAILED tests/unit/test_app.py::test_a - AssertionError\n' });
-  await s.bash('pytest -k other', { text: PYTEST_PASSED });
-  assert.equal(s.isOpen(), true);
-  await s.bash('pytest', { text: PYTEST_PASSED });
+  await s.bash('pytest test_app.py', { text: PYTEST_PASSED });
   assert.equal(s.isOpen(), false);
 });
 

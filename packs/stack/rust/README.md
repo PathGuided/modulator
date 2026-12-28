@@ -8,7 +8,7 @@ A [native edit](../../../docs/stack-signals.md) that adds a panic site in a fall
 
 ## `rust-check-before-finish`
 
-After a change to a `.rs` file or a `Cargo.toml`, the finish is held until one of these commands has passed on the current files:
+The rule asks for the tests that cover the change and `cargo check --workspace --all-targets`, and not for all tests. After a change to a `.rs` file or a `Cargo.toml`, the finish is held until one of these commands has passed on the current files:
 
 - `cargo test`, `cargo nextest run`, `cargo check`, `cargo clippy` or `cargo build`, for the whole workspace
 - `make test`

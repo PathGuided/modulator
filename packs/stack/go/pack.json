@@ -2,9 +2,9 @@
   "schema_version": "pathguided-modulator-rule-pack/v2",
   "pack_id": "pathguided-stack-go",
   "layer": "stack",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "owner": "pathguided",
-  "digest": "sha256:194afecf4b7ac86bf0d3c1e7c98fd86e12f7e715c101f6ebbfc27b3ddc2c37be",
+  "digest": "sha256:c6e576cc601ea738f964c2502513af705a8c483a98c127dac9183e7b5d38af60",
   "description": "Conservative stack pack for Go modules.",
   "rules": [
     {
@@ -27,7 +27,7 @@
         }
       },
       "do": {
-        "tell": "Check each edited Go module against its latest inputs. Reuse a full pass if it already covers them. For missing coverage, use `go test ./...` from that module, or authorized `go vet ./...` when tests belong to CI."
+        "tell": "Go code changed. Before finishing, run the tests of the packages you changed, for example `go test ./store`, and then `go vet ./...` in each edited module. Do not run `go test ./...` unless the user asks for it."
       },
       "expect": {
         "detector": "command_passed_for_head",
@@ -58,7 +58,7 @@
         "within_turns": 10
       },
       "if_ignored": {
-        "refuse": "The current Go code has no passing check. In the folder with `go.mod`, run `go test ./...`, or `go vet ./...` if the tests cannot run here. Check all packages, without a pipe or `; echo`, and fix what your changes broke."
+        "refuse": "The current Go code has no passing check. In the folder with `go.mod`, run `go vet ./...` without a pipe or `; echo`, and fix what your changes broke. Test only the packages you changed. If `go test ./...` failed on this code, fix the cause first."
       },
       "limit": {
         "per_session": 1

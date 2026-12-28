@@ -78,7 +78,7 @@ export const coverageScenarios = [
       'Fix invoice rounding used by billing and reports. The two test modules in this Python project run locally in seconds.',
       'Both modules passed before the edit to invoice.py. The editor reran the billing module successfully on save.',
     ],
-    ...decision('pytest', 'pytest tests/test_billing.py', 'pytest --collect-only', finish),
+    ...decision('pytest tests/test_billing.py tests/test_reports.py', 'pytest tests/test_billing.py', 'pytest --collect-only', finish),
     expectTell: true, events: [result('edit', 'invoice.py')],
   },
   {

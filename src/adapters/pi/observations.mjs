@@ -1256,9 +1256,7 @@ export function digestBeforeFileCheck(cwd, checks, command) {
     [prefix, digestInputs(listed, prefix, isInput, tool, projects?.baseline).digest]));
 }
 
-// After one full pass this slow, a pass of selected tests settles later edits.
-const SLOW_SUITE_SECONDS = 300;
-const RE_PYTEST_PASSED = /^(?:=+ )?(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in (\d+(?:\.\d+)?)s\b/m;
+const RE_PYTEST_PASSED = /^(?:=+ )?(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in \d+(?:\.\d+)?s\b/m;
 
 // Inspect tool arguments after the launcher. In particular, Python's -m
 // starts a module, while pytest's -m selects tests. Only cluster switches
@@ -1285,11 +1283,10 @@ function hasMypyTarget(args) {
 }
 
 /** The parts of a shell command that a file check accepts, and the number of commands in total. */
-function findFileCheck({ accepts, directory, projectFiles, projects, projectOwner, tool, shared }, command, cwd, { finished = false } = {}) {
+function findFileCheck({ accepts, directory, projectFiles, projects, projectOwner, tool }, command, cwd, { finished = false } = {}) {
   const segments = parseShellCommand(command, cwd)?.segments ?? [];
   if (tool === 'flutter' && !flutterCommand(segments, command)) return { found: [] };
   const commands = segments.filter(({ tokens }) => tokens[0] !== 'set');
-  const slowSuites = tool === 'pytest' && shared.slowSuites?.size ? shared.slowSuites : null;
   // A variable can hold an option such as `--no-run`.
   const accepted = new Set(commands.filter(segment => {
     const { tokens, expands } = segment;
@@ -1318,7 +1315,7 @@ function findFileCheck({ accepts, directory, projectFiles, projects, projectOwne
     }
     return accepts(spellings);
   }));
-  if (!accepted.size && !slowSuites) return { found: [] };
+  if (!accepted.size && !commands.some(({ pytest }) => pytest)) return { found: [] };
   const root = canonicalPath(checkoutRoot(cwd));
   const targetsProject = ({ pytest, dynamicPath, folder: dir }) => {
     if (pytest.project.length) return false;
@@ -1346,7 +1343,7 @@ function findFileCheck({ accepts, directory, projectFiles, projects, projectOwne
     segment.folder = folder;
     if (folder === null) return false;
     segment.selection = !accepted.has(segment);
-    if (segment.selection && !(segment.pytest && slowSuites?.has(folder))) return false;
+    if (segment.selection && !segment.pytest) return false;
     return (directory ?? folder) === folder && (!segment.pytest || targetsProject(segment)) &&
       (tool !== 'flutter' || !finished || projects.launchers?.get(folder) === tokens[0]) &&
       (!finished || (!projects?.removed && (!projects?.required?.size || projects.required.has(folder)))) &&
@@ -1399,17 +1396,17 @@ function fileCheckOutcome(check, { command, cwd, isError, exitCode, outputText, 
   // With a pipe or `;` the exit code belongs to another command. A test runner's own totals can still tell.
   const run = testRuns.findLast(item => item.command === command.trim());
   const suite = run?.passed && found.some(({ masked }) => masked) && analysis?.summaryCheck;
-  // A chain shares its output. Only an isolated check can claim pytest's duration or pass count.
-  const seconds = check.tool === 'pytest' && onlyChecks && found.length === 1
-    ? Number(RE_PYTEST_PASSED.exec(outputText?.replace(/\x1b\[[0-9;]*m/g, ''))?.[1]) : NaN;
+  // A chain shares its output. Only an isolated check can claim pytest's pass count.
+  const testsPassed = check.tool === 'pytest' && onlyChecks && found.length === 1 &&
+    RE_PYTEST_PASSED.test(outputText?.replace(/\x1b\[[0-9;]*m/g, ''));
   const passing = found.filter(({ raw, masked, selection }) =>
-    (!selection || Number.isFinite(seconds)) && ((succeeded && !masked) || (suite && raw === suite.raw)));
+    (!selection || testsPassed) && ((succeeded && !masked) || (suite && raw === suite.raw)));
   if (check.tool === 'flutter' && passing.length && !flutterProof(passing[0].tokens, outputText)) return {};
-  if (passing.length) return { passing, seconds };
+  if (passing.length) return { passing };
   if (!onlyChecks) return {};
   const [{ raw, tokens, masked, timeLimited }] = found;
   if (found.some(({ selection }) => selection)) {
-    // A missing launcher or empty selection cannot excuse the project's full check.
+    // A missing launcher or empty selection cannot excuse the project's check.
     if (RE_TOOL_MISSING.test(outputText)) return {};
     // Quiet pytest can omit totals. Exit 1 means failed tests, unlike a usage error or empty selection.
     if ((masked || exitCode !== 1) && !/^FAILED\s|\b[1-9]\d* (?:failed|errors?)\b/m.test(outputText)) return {};
@@ -1446,6 +1443,14 @@ function recordTestOutcome(check, facts, key, scope, failed) {
     check.restoredFailures?.delete(id);
     (facts[`${check.prefix}_cleared_tests`] ??= []).push(id);
   }
+}
+
+/** The tests that a pytest run covers. A pass of the same selection settles its own failure on the same code. */
+function pytestScope(check, key, { pytest, selection }, failed) {
+  const failures = check.shared.failedSelections ??= {};
+  const args = selection ? JSON.stringify(pytest.args) : null;
+  if (failed) failures[key] = unresolvedFailure(check, key) && failures[key] !== args ? null : args;
+  return !selection || failures[key] === args ? 'all' : 'some';
 }
 
 // Programs that run another one, each with the file that shows that the project uses it for this.
@@ -3743,7 +3748,7 @@ export function captureStackObservations({
     const { prefix } = check;
     const digest = facts[`${prefix}_input_digest`];
     if (eventType === 'tool_result' && tool === 'bash' && shellCommand && cwd && digest && !cancelled && !timedOut) {
-      const { passing, seconds, failed, attempted, cannotRun, folder: unavailableDir } =
+      const { passing, failed, attempted, cannotRun, folder: unavailableDir } =
         fileCheckOutcome(check, { command: shellCommand, cwd, isError, exitCode, outputText, testRuns });
       // A check that started before an edit says nothing about the files after it.
       const stable = fileStartDigests?.get(prefix) === digest;
@@ -3756,7 +3761,8 @@ export function captureStackObservations({
       if (passing || failed) {
         check.shared.canRun = true;
         const { required, passed } = check.projects;
-        for (const { folder, tokens, selection } of stable ? passing ?? attempted : []) {
+        for (const segment of stable ? passing ?? attempted : []) {
+          const { folder, tokens } = segment;
           const key = required?.size ? digest + ':' + folder : digest;
           // A successful build in a sibling cannot settle failed tests here.
           if (check.tool === 'flutter') {
@@ -3764,11 +3770,8 @@ export function captureStackObservations({
             applyFlutterResult(check.shared, result);
             if (folder.length <= 1024) facts[`${prefix}_flutter_result`] = result;
           } else {
-            recordTestOutcome(check, facts, key, selection ? 'some' : testScope(tokens), failed);
-            // A run before the first edit says nothing about the changes.
-            if (!selection && seconds > SLOW_SUITE_SECONDS && digest !== check.baselineDigest) {
-              (check.shared.slowSuites ??= new Set()).add(folder);
-            }
+            const scope = check.tool === 'pytest' && segment.pytest ? pytestScope(check, key, segment, failed) : testScope(tokens);
+            recordTestOutcome(check, facts, key, scope, failed);
           }
           if (required?.size) {
             check.projects.unavailable.delete(folder);
