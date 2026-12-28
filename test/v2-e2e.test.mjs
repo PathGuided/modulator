@@ -2414,10 +2414,13 @@ async function buildWithLook(t, {
 }
 
 // node --test --test-name-pattern='Pi reserves a third|Pi respects an explicit two|Pi stops after three' test/v2-e2e.test.mjs
-for (const [name, limit, anotherRepair] of [
-  ['Pi reserves a third review for a repair of the second review findings', undefined],
-  ['Pi respects an explicit two-review limit even after a repair', 2],
-  ['Pi stops after three reviews even if another repair follows', undefined, true],
+for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
+  ['Pi reserves a third review for a repair of the second review findings', {}],
+  ['Pi reserves a third review when a repair restores a rejected revision', {
+    route: '/metrics', thirdFinding: 'Route should be private',
+  }],
+  ['Pi respects an explicit two-review limit even after a repair', { limit: 2 }],
+  ['Pi stops after three reviews even if another repair follows', { thirdFinding: 'Route needs the current version' }],
 ]) {
   test(name, async t => {
     const workspace = makeTempGitRepo(limit === undefined ? {} : {
@@ -2430,23 +2433,27 @@ for (const [name, limit, anotherRepair] of [
     const repair = summary => ({ verdict: 'needs-fix', findings: [{ severity: 'blocking', summary }] });
     const reviewers = scriptReviewers({ reviews: [
       repair('Route should be private'), repair('Route needs a version'),
-      anotherRepair ? repair('Route needs the current version') : { verdict: 'pass', findings: [] },
+      thirdFinding ? repair(thirdFinding) : { verdict: 'pass', findings: [] },
     ] });
     const run = await runV2PiSession({
       workspace, reviewers, env: { MODULATOR_ROLE: 'build' }, prompts: ['Add a private versioned metrics route'],
       responses: [
         addRoute, complete(),
         editRoute('/metrics', '/private/metrics'), complete(),
-        editRoute('/private/metrics', '/v1/private/metrics'), complete(),
-        ...(anotherRepair ? [editRoute('/v1/private/metrics', '/v2/private/metrics'), complete()] : []),
+        editRoute('/private/metrics', route), complete(),
+        ...(thirdFinding ? [editRoute(route, '/v2/private/metrics'), complete()] : []),
       ],
     });
     const finishes = run.toolResults.filter(r => r.toolName === 'modulator_complete_build');
     assert.deepEqual(finishes.slice(0, 2).map(r => r.details.reviewResult?.verdict), ['needs-fix', 'needs-fix']);
+    if (thirdFinding) {
+      assert.equal(finishes[2].details.refused, true);
+      assert.equal(finishes[2].details.reviewResult?.verdict, 'needs-fix');
+    }
     assert.equal(reviewers.reviews().length, limit ?? 3);
     const last = finishes.at(-1).details;
     assert.equal(last.ok, true);
-    if (limit || anotherRepair) assert.match(last.reviewSkipReason, /limit/);
+    if (limit || thirdFinding) assert.match(last.reviewSkipReason, /limit/);
     else assert.equal(last.reviewResult.verdict, 'pass');
   });
 }

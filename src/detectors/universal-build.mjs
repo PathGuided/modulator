@@ -818,6 +818,8 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
       if (state?.reviewedDiffSha256 === revision) {
         return nothingElse;
       }
+      // A repair can restore an earlier rejected revision. Only a pass covers it then.
+      const reservedRepair = event.observations?.facts?.reserved_review_pack;
       const history = getHistoryEvents(state);
       const alreadyReviewed = history.some(
         (ev) =>
@@ -825,7 +827,7 @@ export const UNIVERSAL_BUILD_DETECTORS = Object.freeze([
           ev.type === 'finish' && ev.seq < event.seq &&
           !isCancelledOrTimedOut(ev) &&
           revisionOf(ev.observations?.git) === revision &&
-          (ev.review_result?.verdict === 'pass' || ev.review_result?.verdict === 'needs-fix'),
+          (ev.review_result?.verdict === 'pass' || (!reservedRepair && ev.review_result?.verdict === 'needs-fix')),
       );
       return alreadyReviewed ? nothingElse : detectorResult(true);
     },
