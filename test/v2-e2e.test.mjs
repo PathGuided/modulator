@@ -592,7 +592,8 @@ test('v2 E2E: explicit read of a >300-line (>16KB) source file is not offloaded 
 
   const run = await runV2PiSession({
     workspace: ws,
-    env: { MODULATOR_ROLE: 'build', PI_MODULATOR_NO_REVIEW: '1' },
+    env: { MODULATOR_ROLE: 'build' },
+    flags: { 'modulator-no-review': true },
     prompts: ['Read src/lifecycle.mjs'],
     responses: [
       () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/lifecycle.mjs' })], { stopReason: 'toolUse' }),
