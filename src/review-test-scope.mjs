@@ -10,7 +10,7 @@ import {
 } from './shell-command.mjs';
 
 const REFUSAL = 'Review command blocked before execution. Run only tests affected by this change. Select an individual test file or case with the underlying runner, or use a small standalone reproduction. Leave the full suite to CI.';
-const FILE_RUNNERS = new Set(['jest', 'vitest', 'mocha', 'ava', 'tap', 'rspec', 'phpunit', 'pytest', 'playwright', 'cypress']);
+const FILE_RUNNERS = new Set(['jest', 'vitest', 'mocha', 'ava', 'tsd', 'tap', 'rspec', 'phpunit', 'pytest', 'playwright', 'cypress']);
 const SCRIPT = /^(?:t|tst|tests?|spec|check|ci|verify|e2e)(?:$|[:_-])/i;
 const VALUE_FLAGS = new Set([
   '-c', '-r', '-o', '-p', '-n', '-m', '-j', '--config', '--require', '--import', '--preload', '--loader', '--env-file',
@@ -28,6 +28,21 @@ const SELECTORS = {
   flutter: ['--name', '--plain-name'], dart: ['--name', '--plain-name'], dotnet: ['--filter'], swift: ['--filter'],
   go: ['-run', '--run', '-test.run'], gradle: ['--tests'], mvn: ['-Dtest'], cargo: ['--test'], ctest: ['-R', '--tests-regex'],
 };
+
+// tsd treats a positional argument as a project directory. Only --files
+// narrows discovery, and every occurrence adds another glob.
+function selectedTypeTests(args) {
+  if (args.length === 1 && ['--help', '--version'].includes(args[0])) return true;
+  let selected = false;
+  for (let i = 0; i < args.length && args[i] !== '--'; i++) {
+    const [flag] = args[i].split('=', 1);
+    if (flag !== '--files' && flag !== '-f') continue;
+    const file = args[i].includes('=') ? args[i].slice(flag.length + 1) : args[++i];
+    if (!normalizeTestFileArg(file) || /[!$()|]/.test(file) || !/\.[cm]?tsx?$/.test(file)) return false;
+    selected = true;
+  }
+  return selected;
+}
 
 function selected(tool, args) {
   const targets = [];
@@ -117,7 +132,8 @@ function invocation(words, cwd, depth) {
   if (tool === 'node' || tool === 'nodejs' || tool === 'tsx') {
     const index = args.indexOf('--test');
     if (index >= 0) return !selected('node', args.filter((_, n) => n !== index));
-    if (/\/(?:jest|vitest|mocha|ava)(?:\.[cm]?js)?$/.test(args[0])) {
+    if (/(?:^|[\\/])tsd[\\/]dist[\\/]cli\.js$/.test(args[0])) return !selectedTypeTests(args.slice(1));
+    if (/\/(?:jest|vitest|mocha|ava|tsd)(?:\.[cm]?js)?$/.test(args[0])) {
       return inner([args[0].replace(/\.[cm]?js$/, ''), ...args.slice(1)]);
     }
     return null;
@@ -144,6 +160,7 @@ function invocation(words, cwd, depth) {
     return !selected(tool.replace(/w$/, ''), args);
   }
   if (['make', 'rake', 'just'].includes(tool)) return args.some(arg => SCRIPT.test(arg)) ? true : null;
+  if (tool === 'tsd') return !selectedTypeTests(args);
   return FILE_RUNNERS.has(tool) ? !selected(tool, args) : null;
 }
 
