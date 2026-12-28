@@ -1067,6 +1067,10 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.deepEqual(review.messages.filter(m => m.role === 'assistant' || m.role === 'toolResult'), []);
     assert.match(review.prompt, /^Review the changes in this isolated workspace/);
     assert.ok(review.prompt.includes(REVIEW_AUDIT_GUIDE), 'Pi isolated review prompt must include REVIEW_AUDIT_GUIDE');
+    assert.doesNotMatch(review.prompt, /Challenge the assumptions in the tests/);
+    const followUp = reviewers.reviews()[1];
+    assert.match(followUp.prompt, /Challenge the assumptions in the tests/);
+    assert.ok(followUp.prompt.includes(REVIEW_AUDIT_GUIDE));
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.
     const builder = JSON.stringify(needsFixRun.session.messages);
@@ -1139,6 +1143,7 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
       assert.equal(passRun.toolResults[5].details.ok, true);
       assert.equal(passRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
         'a stack reload keeps the used review passes and reports the skip once the 2-pass limit is reached');
+      assert.match(passing.reviews()[1].prompt, /Challenge the assumptions in the tests/);
       assert.equal(passing.reviews().length, 2,
         'a build session runs up to two automatic reviews, including across a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);

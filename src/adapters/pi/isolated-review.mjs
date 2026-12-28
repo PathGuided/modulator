@@ -880,6 +880,7 @@ export async function runIsolatedReview({
     const runnerPromise = Promise.resolve().then(() =>
       reviewRunner({
         reviewerSessionId,
+        followUp: currentReviewPasses > 0,
         parentSessionId,
         model,
         role: 'review',

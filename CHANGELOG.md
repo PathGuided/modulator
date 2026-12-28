@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Strix scan uses the build rules. The launcher option `--modulator-role chat` turns them off.
 - OpenCode and Kilo Code start when a project names a shipped stack with a check that they cannot run. They leave that check out and name it. A team rule that they cannot run still stops the start.
 - Modulator needs Pi 1.12 or later. An older Pi says so when it starts, with the command to update it.
+- Follow-up reviews in Pi now ask the reviewer to vary a test assumption and trace the result through the implementation.
 - The witness check and `modulator check-spec` use Pi's library instead of starting a `pi` program, so they need Pi installed but no longer `pi` on `PATH`. The shell commands of a witness model no longer get the credential of its provider. Claude Code and `dsh` still start `pi` for the witness check. `modulator-harness` now also uses the proxy that Pi would use.
 - `modulator init` prints the install commands of each coding agent, such as `claude plugin install`, and the commands for the spec workflow. Its commands no longer write hook files, except for the Cursor CLI. Files from earlier versions keep working. Remove them before you install the plugin, or both run. The guide of each agent now starts with the workflow.
 - `scripts/ab.mjs run` no longer stops a run after 30 minutes or a task's check after 10. Set `--timeout-min` to limit a run. A check that prints more than 1 MB no longer fails, and the runner tries to stop processes it leaves running.
