@@ -40,6 +40,16 @@ Finishing a `build` with uncommitted changes or commits made during the build on
 
 The review makes extra billable requests and sends the attached spec, your messages in the session, the builder's report, the diff, and any files the reviewer reads to that model's provider. If you set [`--modulator-review-model`](cli-and-configuration.md#cli-flags-and-environment-variables), the other model's provider bills the review and receives this data.
 
+Pi and the headless harness choose reasoning by **reviewer model** for both the first review and follow-ups. A standalone review uses the same defaults.
+
+| Reviewer | Default reasoning |
+| --- | --- |
+| DeepSeek Flash (`deepseek-flash` or `deepseek-v4.1-flash-1214`) | `low` |
+| Muse Ember 1.1 | `high` |
+| HY4.1 Flash | `low` |
+
+These defaults leave building, repairs, witness checks and second looks unchanged. Use `modulator explain --model deepseek/deepseek-flash` to inspect the policy. To override the reviewer for a build, give Pi `--modulator-review-model deepseek/deepseek-flash:high` or the headless harness `--review-model deepseek/deepseek-flash:high`. A standalone review accepts a level on `--model`. Pi also accepts `--thinking` for that role.
+
 - **Skip review in Pi:** pass `--modulator-no-review` or run `/modulator review-off`.
 - **Skip review in `dsh`:** add `fresh-self-review` to `disabled_rules` in your own config.
 

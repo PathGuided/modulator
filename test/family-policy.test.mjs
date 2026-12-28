@@ -77,7 +77,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
   assert.equal(parsed.family_policy.family, 'Hy');
   assert.ok(Array.isArray(parsed.family_policy.workload_thinking));
   assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'build' && p.rule === 'min=high'));
-  assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
+  assert.ok(parsed.family_policy.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'target=low'));
 
   stdout = '';
   stderr = '';
@@ -86,7 +86,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(textCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Hy\): build:min=high \(family:Hy\), review:min=low \(family:Hy\), second_look:min=low \(family:Hy\)/);
+  assert.match(stdout, /Model family policy \(Hy\): build:min=high \(family:Hy\), review:target=low \(family:Hy\), second_look:min=low \(family:Hy\)/);
 
   stdout = '';
   stderr = '';
@@ -373,18 +373,42 @@ test('meta-uv-explicit-policy replaces bundled uv python-env wording only for Me
   assert.equal(teamRes.actions[0].message, 'Use repo-specific uv check command.');
 });
 
+test('review targets follow the reviewer and leave other roles and neighboring models alone', () => {
+  for (const [model, target] of [
+    ['deepseek/deepseek-flash', 'low'],
+    ['openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'low'],
+    ['openrouter-meta/meta/muse-ember-1.1', 'high'],
+    ['openrouter-tencent/tencent/hy4.1-flash', 'low'],
+  ]) {
+    const rules = resolveFamilyPolicy(model).workload_thinking.filter(p => p.workload === 'review');
+    assert.deepEqual(rules.map(p => p.rule), ['target=' + target], model);
+    for (const current of [null, 'off', 'low', 'high', 'max']) {
+      const result = resolveWorkloadThinking(model, 'review', current);
+      assert.equal(result.thinking, target, model);
+      assert.equal(result.changed, current !== target, model);
+      assert.equal(resolveWorkloadThinking(model, 'review', current, { explicitThinking: 'max' }).thinking, 'max');
+    }
+    for (const role of ['build', 'second_look', 'witness', 'repair']) {
+      assert.equal(resolveWorkloadThinking(model, role, 'max').thinking, 'max', model);
+    }
+  }
+  for (const model of ['deepseek/deepseek-v4-pro', 'meta/muse-ember-1.10', 'tencent/hy4-flash', 'tencent/hy4.1-flash-pro']) {
+    assert.equal(resolveWorkloadThinking(model, 'review', 'max').thinking, 'max', model);
+  }
+});
+
 test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors while respecting explicit levels', () => {
   assert.ok(DEFAULT_WORKLOAD_THINKING_POLICIES.length >= 2);
 
   // DeepSeek review/second_look lift from off -> low (PR #445: 12/12 at low vs 1/12 at none).
-  const dsReviewOff = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'off');
+  const dsReviewOff = resolveWorkloadThinking('deepseek/deepseek-v4-pro', 'review', 'off');
   assert.equal(dsReviewOff.thinking, 'low');
   assert.equal(dsReviewOff.changed, true);
   assert.equal(dsReviewOff.source, 'family:DeepSeek');
   assert.equal(dsReviewOff.policyId, 'deepseek-review-min-low');
 
   // Already >= low stays untouched.
-  const dsReviewHigh = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', 'high');
+  const dsReviewHigh = resolveWorkloadThinking('deepseek/deepseek-v4-pro', 'review', 'high');
   assert.equal(dsReviewHigh.thinking, 'high');
   assert.equal(dsReviewHigh.changed, false);
 
@@ -443,7 +467,7 @@ test('resolveWorkloadThinking enforces default DeepSeek and Hy review floors whi
   assert.equal(explicitOff.source, 'explicit');
 
   // Missing currentThinking is not synthesized by min/max bounds (only by explicit target).
-  const nullCurrent = resolveWorkloadThinking('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214', 'review', null);
+  const nullCurrent = resolveWorkloadThinking('deepseek/deepseek-v4-pro', 'review', null);
   assert.equal(nullCurrent.thinking, null);
   assert.equal(nullCurrent.changed, false);
 
@@ -487,7 +511,7 @@ test('resolveWorkloadThinking handles all supported workloads and unknown worklo
   assert.equal(unknown.changed, false);
   assert.equal(unknown.source, 'inherited');
 
-  const explained = resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214');
+  const explained = resolveFamilyPolicy('deepseek/deepseek-v4-pro');
   assert.ok(explained.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
 });
 

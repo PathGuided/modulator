@@ -228,7 +228,10 @@ async function runOnHost({ piAgent, modelRegistry, currentModel }, reference, op
     const { modelRuntime } = runtime;
     const { model, error } = resolveSessionModel({ piAgent, modelRuntime, reference, current: currentModel });
     if (error) return { error };
-    return await runInProcessSession({ ...options, piAgent, modelRuntime, model });
+    // A reviewer pattern can resolve to a different ID with its own reasoning policy.
+    const { thinkingForModel, ...session } = options;
+    if (thinkingForModel) session.thinking = thinkingForModel(model);
+    return await runInProcessSession({ ...session, piAgent, modelRuntime, model });
   } catch (error) {
     return { error: error.message };
   } finally {
@@ -322,7 +325,8 @@ async function reviewOnce(params) {
   let verdict = null;
   let usedTool = false;
   const { error, usage, failedMessage } = await runOnHost(params, model, {
-    cwd: workspacePath, thinking, tools: REVIEW_TOOLS, extensionFactories: [params.createExtension(options)],
+    cwd: workspacePath, thinking, thinkingForModel: params.thinkingForModel,
+    tools: REVIEW_TOOLS, extensionFactories: [params.createExtension(options)],
     input, signal, onUsage: params.onUsage,
     onMessage(msg) {
       // A failed request is not a reply, so it does not take back an accepted verdict.
