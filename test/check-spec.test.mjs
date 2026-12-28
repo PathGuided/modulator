@@ -264,11 +264,7 @@ test('check-spec reports a timeout, a model failure and a model of another provi
   assert.equal(requests.length, asked, 'another provider with a model of that name is not asked');
 });
 
-const [major, minor] = process.versions.node.split('.').map(Number);
-const noEnvProxy = major < 24 && !(major === 22 && minor >= 21) && 'this Node has no NODE_USE_ENV_PROXY';
-
-// Loading Pi would replace what Node sends requests with, and the proxy with it.
-test('check-spec sends its request through the proxy that NODE_USE_ENV_PROXY names', { skip: noEnvProxy }, async (t) => {
+for (const source of ['HTTP_PROXY', 'the httpProxy setting of Pi']) test(`check-spec sends its request through the proxy that ${source} names`, async (t) => {
   const dir = makeTempDir(t);
   const spec = join(dir, 'spec.md');
   writeFileSync(spec, 'Retry up to three times.');
@@ -291,12 +287,15 @@ test('check-spec sends its request through the proxy that NODE_USE_ENV_PROXY nam
   });
   await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
   t.after(() => proxy.close());
+  const url = `http://127.0.0.1:${proxy.address().port}`;
+  const fromEnv = source === 'HTTP_PROXY';
+  if (!fromEnv) writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ httpProxy: url }));
 
   const { stdout } = await promisify(execFile)(process.execPath, [
     fileURLToPath(new URL('../src/cli/modulator.mjs', import.meta.url)), 'check-spec', spec, '--model', 'own/model', '--cwd', dir, '--json',
   ], { env: {
     HOME: dir, PATH: process.env.PATH, PI_CODING_AGENT_DIR: join(dir, 'agent'),
-    HTTP_PROXY: `http://127.0.0.1:${proxy.address().port}`, NODE_USE_ENV_PROXY: '1',
+    ...(fromEnv ? { HTTP_PROXY: url } : {}),
   } });
   assert.equal(JSON.parse(stdout).ok, true);
   assert.deepEqual(tunnels, ['model.invalid:80']);
