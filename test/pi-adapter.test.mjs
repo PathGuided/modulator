@@ -2700,6 +2700,67 @@ async function buildWithOpenFindings(t) {
   return { cwd, controller, ctx, uiNotices, edit, answer, finish, reviewCount: () => reviews };
 }
 
+// node --test --test-name-pattern='instruction to sort findings' test/pi-adapter.test.mjs
+test('the builder does not get the reviewer instruction to sort findings', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  writeFileSync(join(cwd, 'src/app.mjs'), 'export const greet = () => "bye";\n');
+  const adapter = createPiAdapter({
+    cwd, scratchDir,
+    reviewRunner: async () => ({
+      verdict: 'needs-fix',
+      findings: ['One', 'Two', 'Three', 'Four'].map(summary => ({ severity: 'blocking', summary })),
+    }),
+  });
+  const engine = createStatefulMockEngine({
+    onEvaluate: e => e.type !== 'finish' ? [] : e.role === 'build'
+      ? [{ rule_id: 'audit', action_type: 'review', target: 'review' }]
+      : ['triage-findings', 'team-rule'].map(rule_id => (
+        { rule_id, action_type: 'refuse', target: 'finish', message: `Text of ${rule_id}.` })),
+  });
+  const controller = createPiHookController({ adapter, engine, role: 'build' });
+  const { reason } = await controller.onFinishAttempt({}, createScriptedPiRuntime({ cwd }).ctx);
+  assert.doesNotMatch(reason, /triage-findings/);
+  assert.match(reason, /^\[team-rule\] Text of team-rule\./);
+  assert.match(reason, /One[^]*Four/);
+});
+
+// node --test --test-name-pattern='combined review refusal' test/pi-adapter.test.mjs
+test('a combined review refusal keeps triage with the reviewer and sends the other guidance to the builder', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();
+  t.after(cleanup);
+  const registry = createDefaultRegistry();
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const findings = ['One', 'Two', 'Three', 'Four'].map(summary => ({
+    severity: 'blocking', path: 'tests/app.test.mjs', summary,
+  }));
+  const adapter = createPiAdapter({
+    cwd, scratchDir, registry, preferWorktree: false,
+    reviewRunner: async () => ({ verdict: 'needs-fix', findings }),
+  });
+  const start = async role => {
+    const engine = createEngine({ packs: [pack], registry, capabilities: adapter.getCapabilities() });
+    const controller = createPiHookController({ adapter, engine, cwd, role });
+    const { ctx } = createScriptedPiRuntime({ cwd, sessionId: role, model: { provider: 'mock', id: 'workhorse' } });
+    await controller.onSessionStart({}, ctx);
+    return event => controller.onFinishAttempt(event, ctx);
+  };
+  const review = await start('review');
+  const refusal = await review({
+    verdict: 'needs-fix',
+    review_result: { reviewer_session_id: 'review', verdict: 'needs-fix', findings },
+  });
+  assert.match(refusal.reason, /Deduplicate your findings/);
+  assert.match(refusal.reason, /Trace the production code/);
+
+  const build = await start('build');
+  writeFileSync(join(cwd, 'src/app.mjs'), 'export const greet = () => "bye";\n');
+  const { reason } = await build({});
+  assert.doesNotMatch(reason, /triage-findings|Deduplicate your findings/);
+  assert.match(reason, /Trace the production code/);
+  assert.match(reason, /One[^]*Two[^]*Three[^]*Four/);
+});
+
 // node --test --test-name-pattern='Git cannot resolve a review finding' test/pi-adapter.test.mjs
 test('Missing Git cannot resolve a review finding or invalidate the last observed revision', async t => {
   const { cwd, finish } = await buildWithOpenFindings(t);

@@ -441,6 +441,10 @@ export function resolveFinishCandidates({
         suppression_reason: null,
         combined_with_rule_ids: otherRuleIds.length > 0 ? otherRuleIds : undefined,
         combined_rule_ids: allRuleIds.length > 1 ? allRuleIds : undefined,
+        // Adapters can forward individual refusals without parsing the numbered message.
+        combined_refusals: allRuleIds.length > 1
+          ? eligibleRefuses.map(c => ({ rule_id: c.resolvedRule.rule.id, message: c.message }))
+          : undefined,
       });
 
       for (const sec of secondary) {
