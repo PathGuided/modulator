@@ -16,7 +16,7 @@ import { loadHostPi } from './host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from './in-process-session.mjs';
 import { clipText, createIsolatedWorkspace, resolveExternalBaseDir } from './isolated-review.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
-import { extraCheckModel, hasChange, runPiOnce } from './spawn-review.mjs';
+import { extraCheckModel, hasChange, parseModelJson, runPiOnce } from './spawn-review.mjs';
 
 export const WITNESS_MARK = '[modulator witness]';
 export const WITNESS_REPLAY_MARK = '[modulator witness: replay]';
@@ -532,7 +532,7 @@ function jsonObjectAt(text, start) {
     } else if (char === '"') quoted = true;
     else if (char === '{') depth += 1;
     else if (char === '}' && (depth -= 1) === 0) {
-      try { return JSON.parse(text.slice(start, i + 1)); } catch { return null; }
+      try { return parseModelJson(text.slice(start, i + 1)); } catch { return null; }
     }
   }
   return null;
@@ -552,6 +552,15 @@ export function parseWitnessReply(message) {
     })).filter(witness => witness.file && witness.runCmd).slice(0, MAX_WITNESSES);
   }
   return null;
+}
+
+/** Why a reply without a readable list was skipped, with its end, because the reply itself is not kept. */
+function noListReason(message) {
+  const text = (Array.isArray(message?.content) ? message.content : []).filter(block => block?.type === 'text').map(block => block.text).join('\n').trim();
+  const tail = oneLine(text.slice(-300).replace(/^[\udc00-\udfff]/, ''), 300);
+  const reason = oneLine(String(message?.stopReason ?? ''), 100);
+  const stopped = reason && reason !== 'stop' ? ` (stop reason: ${reason})` : '';
+  return `the reply had no list of witnesses${stopped}${tail && `. It ended with: ${tail}`}`;
 }
 
 /** Take a copy of the probe that no longer refers to the other model's own copy of the project. */
@@ -613,19 +622,22 @@ export async function findWitnesses({
     // A Modulator that the other model starts must not start more reviews.
     const depth = String(reviewDepth + 1);
     let listed = null;
+    let reply = null;
     const { error, usage } = await runSearch({
       model, thinking, cwd: adversary.path, env, prompt: searchPrompt({ task, witnessDir }),
       marks: { MODULATOR_REVIEW_DEPTH: depth },
       signal: AbortSignal.any([limit, searchTimeout]),
       onMessage(message) {
-        if (message?.role === 'assistant') listed = parseWitnessReply(message);
+        if (message?.role !== 'assistant') return;
+        reply = message;
+        listed = parseWitnessReply(message);
       },
     });
     if (usage) spent = { usage };
     limit.throwIfAborted();
     if (searchTimeout.aborted) return { skipped: `it took more than ${timeoutMs} ms`, ...spent };
     if (error) return { skipped: error, ...spent };
-    if (!listed) return { skipped: 'the reply had no list of witnesses', ...spent };
+    if (!listed) return { skipped: noListReason(reply), ...spent };
 
     const witnesses = [];
     for (const [index, witness] of listed.entries()) {
