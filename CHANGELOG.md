@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi now uses the reserved third review when a repair restores code that the first review rejected.
 - Pi no longer warns that fixes went unreviewed when they passed review and the build finished unchanged after a second look.
 - Pi now asks isolated reviewers who reply in JSON to reassess large sets of blocking findings before sending them to the builder.
 - Pi can certify newly passed checks after a long session. It keeps the 200 most recent distinct successful commands and refreshes a check when it passes again.

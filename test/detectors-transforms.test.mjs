@@ -611,6 +611,20 @@ describe('Universal Build & Chat Detectors', () => {
     }
   });
 
+  // node --test --test-name-pattern='diff_not_reviewed' test/detectors-transforms.test.mjs
+  it('diff_not_reviewed revisits an earlier rejection only for a reserved repair review', () => {
+    const git = { review_sha256: SHA_A };
+    const ordinary = makeFinish({ observations: { git } });
+    const reserved = makeFinish({ observations: { git, facts: { reserved_review_pack: SHA_C } } });
+    const after = verdict => ({
+      reviewedDiffSha256: SHA_B,
+      history: [makeFinish({ seq: 1, observations: { git }, review_result: { verdict } })],
+    });
+    assert.equal(run('diff_not_reviewed', ordinary, after('needs-fix')).matched, false);
+    assert.equal(run('diff_not_reviewed', reserved, after('pass')).matched, false);
+    assert.equal(run('diff_not_reviewed', reserved, after('needs-fix')).matched, true);
+  });
+
   it('diff_unclean, diff_clean, tests_passed_diff_unread, diff_read, diff_not_reviewed, findings_resolved', () => {
     const unclean = makeToolResult({
       observations: { git: { problems: ['leftover console.log in src/a.mjs', 'untracked temp.bak'] } },
