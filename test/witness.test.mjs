@@ -206,6 +206,14 @@ test('the reply can have prose around its list, but must be a finished answer', 
   assert.equal(reply('{"witnesses": []}', 'length'), null);
 });
 
+// node --test --test-name-pattern='escapes that JSON does not allow' test/witness.test.mjs
+test('a shell command in the reply can have escapes that JSON does not allow', () => {
+  const text = String.raw`{"witnesses": [{"file": "a.mjs", "run_cmd": "COST=\$5 node a.mjs --match '\d+' \"x\""}]}`;
+  assert.throws(() => JSON.parse(text));
+  const [witness] = parseWitnessReply({ role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] });
+  assert.equal(witness.runCmd, String.raw`COST=\$5 node a.mjs --match '\d+' "x"`);
+});
+
 test('probes that pass, cannot load or replace a project file are dropped, and real failures stay', { skip }, async t => {
   const { ws, found, replay } = await search(t, [
     PASSING,
@@ -774,7 +782,7 @@ test('the study log attributes a paid malformed reply and omits a duplicate witn
   });
   const checks = studyRows(run).filter(row => row.type === 'extra_check');
   assert.deepEqual(checks.map(row => [row.model, row.found, row.skipped]), [
-    [own, null, 'the reply had no list of witnesses'],
+    [own, null, 'the reply had no list of witnesses. It ended with: Looks fine.'],
   ]);
   assert.equal(typeof checks[0].usage.spend_usd, 'number');
 });
