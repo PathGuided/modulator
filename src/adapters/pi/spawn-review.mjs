@@ -249,7 +249,10 @@ export async function runPiSubsessionReview(params) {
   if (!failedMessage || signal?.aborted || !piAi) return result;
   if (Number.isFinite(maxSpendUsd) && result.usage?.spend_usd >= maxSpendUsd) return result;
   // Pi handles context overflow separately, even when the error also matches a transient pattern.
-  if (piAi.isContextOverflow(failedMessage) || !piAi.isRetryableAssistantError(failedMessage)) return result;
+  if (piAi.isContextOverflow(failedMessage)) return result;
+  // A provider can fail one request with this message. Pi does not count it as transient.
+  const noResponse = /model failed to generate a response/i.test(failedMessage.errorMessage ?? '');
+  if (!noResponse && !piAi.isRetryableAssistantError(failedMessage)) return result;
   const cancelled = await sleep(retryDelayMs, false, { signal }).catch(() => true);
   if (cancelled) return { ...result, verdict: 'cancelled', error: 'Isolated review cancelled' };
   const { failedMessage: _, ...second } = await reviewOnce({

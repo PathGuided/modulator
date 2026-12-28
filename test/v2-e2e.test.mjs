@@ -2113,6 +2113,24 @@ test('a review retry stops at the remaining spend limit and excludes context ove
   }
 });
 
+// node --test --test-name-pattern='model fails to generate' test/v2-e2e.test.mjs
+test('a review restarts once when the model fails to generate a response', async t => {
+  const ws = makeTempGitRepo();
+  t.after(ws.cleanup);
+  writeFileSync(join(ws.agentDir, 'settings.json'), JSON.stringify({ retry: { enabled: false } }));
+  const reviewers = scriptReviewers({ reviews: [
+    () => piAi.fauxAssistantMessage('', { stopReason: 'error', errorMessage: 'The model failed to generate a response.' }),
+    { verdict: 'pass', findings: [] },
+  ] });
+  const result = await runPiSubsessionReview({
+    ...await scriptedHost(t, ws, reviewers), workspacePath: ws.dir, projectRoot: ws.dir, containerPath: ws.outer,
+    reviewDepth: 1, model: 'fixture/model', stateDir: ws.stateDir, recordsDir: join(ws.stateDir, 'records'),
+    piAi, retryDelayMs: 0,
+  });
+  assert.equal(result.verdict, 'pass', result.error);
+  assert.equal(reviewers.requests.length, 2);
+});
+
 // node --test --test-name-pattern='refused completion' test/v2-e2e.test.mjs
 test('a review with a refused completion passes only after a successful resubmission, and adds up its usage', async t => {
   const ws = makeTempGitRepo();
