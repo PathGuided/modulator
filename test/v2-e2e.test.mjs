@@ -1697,7 +1697,10 @@ test('v2 session can read an output it stored, also after the rule packs reload'
     workspace: ws,
     prompts: ['Read the file', '/modulator stack elixir', 'Read all of it'],
     responses: [
-      () => read('long.txt'),
+      // Shell output is stored, while an explicit read returns the file directly.
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('bash', {
+        command: `node -e "process.stdout.write(require('node:fs').readFileSync('long.txt'))"`,
+      })], { stopReason: 'toolUse' }),
       ctx => {
         const text = ctx.messages.at(-1).content[0].text;
         assert.match(text, /This is an extract\. Read that file in parts to see the rest\./);
@@ -1708,6 +1711,7 @@ test('v2 session can read an output it stored, also after the rule packs reload'
       () => piAi.fauxAssistantMessage('Done.'),
     ],
   });
+  assert.ok(stored, 'the shell output must create an artifact before the reload');
   assert.equal(run.toolResults[0].details.storedArtifactPath, stored);
   assert.equal(run.toolResults[1].isError, false);
   assert.equal(run.toolResults[1].firstText, body);
@@ -2659,6 +2663,8 @@ test('v2 artifacts use separate private files outside the checkout', async t => 
   assert.equal(run.gitStatus, '');
   const promptText = JSON.stringify(run.contexts[0]);
   assert.match(promptText, /modulator_artifact/);
+  assert.match(promptText, /copy each case the spec lists as its own edge_or_fault_cases entry/);
+  assert.match(promptText, /Certify a row only when each of its cases has its own passing check/);
   assert.doesNotMatch(promptText, /Use modulator_artifact with kind='matrix'|before editing production files on medium or hard specs/);
 });
 

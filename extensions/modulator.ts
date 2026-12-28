@@ -345,7 +345,7 @@ const artifactParameters = Type.Object({
 	}),
 	payload: Type.String({
 		description:
-			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'.",
+			"JSON string for 'matrix' ({ requirements: [{ id, clause, edge_or_fault_cases: [string], planned_test_file, verification_command }] }) or 'certification' ({ verified_requirements: [{ req_id, status: 'verified', last_run_passed: true, last_run_command }], self_review: { baseline_tests_intact, no_untested_clauses, boundary_and_fault_paths_checked } }), or JSON/text notes for 'plan'. In a matrix, copy each case the spec lists as its own edge_or_fault_cases entry, in the spec's words, and add one for each 'never' or 'zero X' rule. Certify a row only when each of its cases has its own passing check.",
 	}),
 });
 

@@ -8,6 +8,7 @@ export const REVIEW_AUDIT_GUIDE = [
   'Do not treat a test that only checks a method or spy was called as proof; verify the production code actually produces the required observable state, side effect, or output.',
   'Trace changed values across callers and producers, verify assertion operands resolve to real values, and check how rules behave in combination when limits, ordering, retries, cancellation, or filtering interact.',
   'Report only concrete defects or unmet explicit requirements as blocking, with exact file, line, and evidence; leave code that already follows the request as it is.',
+  'A defect that breaks required behavior is blocking when input or configuration the request allows can reach it. Whether a test exercises it does not change its severity.',
 ].join('\n');
 
 export const REVIEW_PROMPT = `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code and run what you need to confirm a finding. Do not fix anything.

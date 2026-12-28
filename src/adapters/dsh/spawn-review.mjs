@@ -26,6 +26,7 @@ export const REVIEW_AUDIT_GUIDE = [
   'Do not treat a test that only checks a method or spy was called as proof; verify the production code actually produces the required observable state, side effect, or output.',
   'Trace changed values through their callers and producers, and check how rules behave in combination.',
   'Report only concrete defects and unmet explicit requirements as HIGH, each with its file, line and evidence. Do not ask for changes to code that already does what was asked.',
+  'A defect that breaks required behavior is HIGH when input or configuration the request allows can reach it. Whether a test exercises it does not change its severity.',
 ].join('\n');
 
 /** Split `provider/model`. A model without a provider uses the provider of the build. */
