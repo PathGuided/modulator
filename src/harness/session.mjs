@@ -14,7 +14,7 @@ import { buildProtocol } from './behavior-protocol.mjs';
 import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
-import { REVIEW_PROMPT, splitReport } from './review.mjs';
+import { formatFollowUpReviewGuidance, REVIEW_PROMPT, splitReport } from './review.mjs';
 import { reminderKey, secondLookAbstention, SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
 import { WITNESS_REPAIR_MS, createWitnessCheck } from './witness.mjs';
@@ -120,12 +120,16 @@ export async function runSession({
     // Shortening the conversation makes it one of several blocks.
     [content].flat().some(block => (block.text ?? block).startsWith?.(SECOND_LOOK_MARK)));
 
-  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief }) {
+  async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, followUp, priorFindings, isFinalReviewPass }) {
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, stateDir, spend,
       startedAt, minutes, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth,
       runDir: join(runDir, `review-${++reviews}`),
-      task: [task, reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`].filter(Boolean).join('\n\n'),
+      task: [
+        followUp && formatFollowUpReviewGuidance({ priorFindings, isFinalReviewPass }),
+        task,
+        reviewBrief && `The builder's own report, not verified:\n\n${reviewBrief}`,
+      ].filter(Boolean).join('\n\n'),
     });
     const decided = result.outcome === 'pass' || result.outcome === 'needs-fix';
     return {

@@ -1067,11 +1067,13 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.deepEqual(review.messages.filter(m => m.role === 'assistant' || m.role === 'toolResult'), []);
     assert.match(review.prompt, /^Review the changes in this isolated workspace/);
     assert.ok(review.prompt.includes(REVIEW_AUDIT_GUIDE), 'Pi isolated review prompt must include REVIEW_AUDIT_GUIDE');
-    assert.doesNotMatch(review.prompt, /Challenge the assumptions in the tests/);
-    assert.doesNotMatch(review.prompt, /just below, at, and just above/);
+    assert.match(review.prompt, /just below, at, and just above .*reported value and the actual decision/);
+    assert.doesNotMatch(review.prompt, /This is a follow-up review/);
     const followUp = reviewers.reviews()[1];
-    assert.match(followUp.prompt, /Challenge the assumptions in the tests/);
-    assert.match(followUp.prompt, /just below, at, and just above .*reported value and the actual decision/);
+    assert.match(followUp.prompt, /This is a follow-up review after the builder repaired findings/);
+    assert.match(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/);
+    assert.match(followUp.prompt, /do not reopen settled areas or raise speculative objections/);
+    assert.doesNotMatch(followUp.prompt, /Challenge the assumptions in the tests/);
     assert.ok(followUp.prompt.includes(REVIEW_AUDIT_GUIDE));
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.
@@ -1145,7 +1147,8 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
       assert.equal(passRun.toolResults[5].details.ok, true);
       assert.equal(passRun.uiNotices.filter(n => /did not get a self-review/.test(n.message)).length, 1,
         'a stack reload keeps the used review passes and reports the skip once the 2-pass limit is reached');
-      assert.match(passing.reviews()[1].prompt, /Challenge the assumptions in the tests/);
+      assert.match(passing.reviews()[1].prompt, /This is a follow-up review in this session/);
+      assert.match(passing.reviews()[1].prompt, /do not reopen settled areas or raise speculative objections/);
       assert.equal(passing.reviews().length, 2,
         'a build session runs up to two automatic reviews, including across a stack reload');
       assert.equal(existsSync(join(wsPass.dir, 'REVIEW_WORKTREE_PROBE.tmp')), false);

@@ -94,6 +94,18 @@ test('the review prompt carries the audit guide and the builder prompt does not'
   assert.equal(result.second_look, undefined, 'no second look without the option');
 });
 
+test('harness follow-up review receives prior blocking findings and convergence guidance', async t => {
+  const script = scripted([fix('*'), text('Done.'), text(REJECT), fix('+'), text('Fixed.'), text(PASS)]);
+  const result = await build(setup(t), script.complete);
+  assert.equal(result.outcome, 'finished', result.reason);
+  const firstReviewTask = userTexts(script.contexts[2])[0];
+  const secondReviewTask = userTexts(script.contexts[5])[0];
+  assert.doesNotMatch(firstReviewTask, /This is a follow-up review/);
+  assert.match(secondReviewTask, /This is a follow-up review after the builder repaired findings/);
+  assert.match(secondReviewTask, /\[add\.mjs:1\] multiplies/);
+  assert.match(secondReviewTask, /do not reopen settled areas or raise speculative objections/);
+});
+
 test('a spec-free second look runs once after the review passes and reaches the builder as a check', async t => {
   const repo = setup(t);
   const look = scripted([text(REQUIREMENTS)], 0.015);

@@ -1031,6 +1031,7 @@ export function createPiAdapter(options = {}) {
             allowReviewCalls,
             prompt,
             reviewBrief,
+            priorFindings: ctx.priorReviewFindings ?? [],
             baseSha: event.observations?.git?.review_base_sha ?? null,
             budgetLimits: budgets.parent_task_limits,
             spentMs: sessionState.spentMs,

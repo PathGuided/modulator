@@ -681,6 +681,7 @@ export async function runIsolatedReview({
   allowReviewCalls = true,
   prompt = '',
   reviewBrief = null,
+  priorFindings = [],
   baseSha = null,
   baseline = null,
   budgetLimits = {},
@@ -887,6 +888,10 @@ export async function runIsolatedReview({
       reviewRunner({
         reviewerSessionId,
         followUp: currentReviewPasses > 0,
+        reviewPass: currentReviewPasses + 1,
+        maxReviewPasses,
+        isFinalReviewPass: currentReviewPasses + 1 >= maxReviewPasses,
+        priorFindings: Array.isArray(priorFindings) ? priorFindings : [],
         parentSessionId,
         model,
         role: 'review',

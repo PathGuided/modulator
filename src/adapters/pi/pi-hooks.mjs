@@ -2153,10 +2153,20 @@ export function createPiHookController({
       timestamp: makeTimestamp(),
     });
 
+    const priorReviewFindings = (pendingReview?.result?.findings ?? [])
+      .filter((f) => f?.severity === 'blocking' && typeof f.summary === 'string' && f.summary.trim())
+      .slice(0, 20)
+      .map((f) => ({
+        ...(f.path ? { path: f.path } : {}),
+        ...(f.line ? { line: f.line } : {}),
+        summary: f.summary.trim().slice(0, 300),
+      }));
+
     const attemptSession = sessionId;
     const deliveryCtx = adapter.createDeliveryContext({
       signal: event.signal ?? ctx.signal ?? null,
       finishEnds: event.finish_ends === true,
+      priorReviewFindings,
     });
     const { decision, outcomes } = await evaluateAndDeliver(attemptEvent, deliveryCtx);
 

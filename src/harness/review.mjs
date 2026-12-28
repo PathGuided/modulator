@@ -14,6 +14,38 @@ export const REVIEW_AUDIT_GUIDE = [
 
 export const REVIEW_TEST_SCOPE = 'If you can run commands, run only a new probe or a specific test file or case affected by the change. Never run the full suite, even if the task requests it. If you cannot narrow the command, skip it and report the gap.';
 
+// Additional boundary check included on initial isolated reviews (not follow-up convergence passes).
+export const INITIAL_REVIEW_BOUNDARY_GUIDE =
+  'For each limit the change enforces, trace inputs just below, at, and just above the limit. Check both the reported value and the actual decision against the requirement, even if the test asserts only one.';
+
+/**
+ * Scope a follow-up review for convergence instead of starting an open-ended re-audit.
+ * Lists prior blocking findings so the reviewer verifies the repair directly and avoids
+ * non-converging rounds of speculative objections.
+ */
+export function formatFollowUpReviewGuidance({ priorFindings = [], isFinalReviewPass = false } = {}) {
+  const list = (Array.isArray(priorFindings) ? priorFindings : [])
+    .filter((f) => f && typeof f.summary === 'string' && f.summary.trim())
+    .slice(0, 20)
+    .map((f, i) => {
+      const loc = f.path ? `[${f.path}${f.line ? `:${f.line}` : ''}] ` : '';
+      return `${i + 1}. ${loc}${f.summary.trim().slice(0, 300)}`;
+    });
+
+  const intro = list.length > 0
+    ? [
+      'This is a follow-up review after the builder repaired findings from an earlier review. First verify that each prior blocking finding below is genuinely fixed in the current code without introducing a regression:',
+      ...list,
+    ].join('\n')
+    : 'This is a follow-up review in this session. Focus on verifying the latest changes against the request and checking for concrete regressions.';
+
+  const convergence = isFinalReviewPass
+    ? 'This is the final review pass for this build. Report a blocking finding only if a prior blocking finding remains unresolved or the repair introduced a concrete regression or unambiguous violation of an explicit requirement; do not open new speculative or stylistic objections.'
+    : 'Report a new blocking finding only for an unambiguous violation of an explicit requirement or a concrete regression introduced by the repair; do not reopen settled areas or raise speculative objections.';
+
+  return `${intro}\n\n${convergence}`;
+}
+
 export const REVIEW_PROMPT = `Review the uncommitted change in this disposable copy: \`git status --short\` and \`git diff HEAD\`. Judge whether it does what was asked and what it breaks. Read the surrounding code. ${REVIEW_TEST_SCOPE} Do not fix anything.
 ${REVIEW_AUDIT_GUIDE}
 Reply at the end with only this JSON:
