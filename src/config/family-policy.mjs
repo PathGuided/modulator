@@ -57,6 +57,15 @@ export const DEFAULT_FAMILY_POLICIES = Object.freeze([
     summary: 'Inject a $0-LLM post-edit async TOCTOU / lost-update slice with untouched workspace atomic CAS and per-key lock signatures when an edit introduces unlocked Read/Check -> await -> Stale-Write.',
     evidence: 'PR #740 Study 2 (Mistral 4/10 -> 10/10, +6/0, -42.3% $/pass; DeepSeek 9/10 -> 10/10, -9.3% $/pass; 20/20 = 100% combined with 0 Promise.all TOCTOU races and 0 false positives on CAS/lock patches)',
   },
+  {
+    id: 'meta-strip-strict-tool-mode',
+    families: ['Meta'],
+    modelPattern: /muse-ember/i,
+    setting: 'strip_strict_tool_mode',
+    value: true,
+    summary: 'Strip strict tool-schema mode on Muse Ember provider requests to prevent Meta strict-mode decoding truncation before `<`.',
+    evidence: 'Live OpenRouter Meta muse-ember-1.1 probe (4/4 truncated or garbled with strict:true vs 4/4 intact with strict:false)',
+  },
 ]);
 
 /**
@@ -245,6 +254,7 @@ export function resolveFamilyPolicy(
   for (const policy of registry) {
     if (!policy || typeof policy.setting !== 'string' || !family) continue;
     if (!Array.isArray(policy.families) || !policy.families.includes(family)) continue;
+    if (policy.modelPattern && !policy.modelPattern.test(String(model ?? ''))) continue;
     settings[policy.setting] = policy.value;
     active.push({
       id: policy.id,
@@ -262,5 +272,65 @@ export function resolveFamilyPolicy(
     settings,
     active,
     workload_thinking: describeWorkloadPolicies(family, thinkingRegistry),
+  };
+}
+
+function stripStrictFromToolList(tools) {
+  if (!Array.isArray(tools) || tools.length === 0) return { tools, changed: false };
+  let changed = false;
+  const next = tools.map((tool) => {
+    if (!tool || typeof tool !== 'object') return tool;
+    const hasTopStrict = Object.hasOwn(tool, 'strict');
+    const fn = tool.function && typeof tool.function === 'object' ? tool.function : null;
+    const hasFnStrict = Boolean(fn && Object.hasOwn(fn, 'strict'));
+    if (!hasTopStrict && !hasFnStrict) return tool;
+    changed = true;
+    const copy = { ...tool };
+    if (hasTopStrict) delete copy.strict;
+    if (hasFnStrict) {
+      const fnCopy = { ...fn };
+      delete fnCopy.strict;
+      copy.function = fnCopy;
+    }
+    return copy;
+  });
+  return changed ? { tools: next, changed: true } : { tools, changed: false };
+}
+
+/**
+ * Return a shallow-cloned provider request payload with `strict` removed from tool
+ * definitions, or the original `payload` reference unchanged when no `strict` flag is set.
+ */
+export function stripStrictFromProviderPayload(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  let changed = false;
+  let nextTools = payload.tools;
+  if (Array.isArray(payload.tools)) {
+    const res = stripStrictFromToolList(payload.tools);
+    if (res.changed) {
+      nextTools = res.tools;
+      changed = true;
+    }
+  }
+  let nextInput = payload.input;
+  if (Array.isArray(payload.input)) {
+    let inputChanged = false;
+    const mapped = payload.input.map((item) => {
+      if (!item || typeof item !== 'object' || !Array.isArray(item.additional_tools)) return item;
+      const res = stripStrictFromToolList(item.additional_tools);
+      if (!res.changed) return item;
+      inputChanged = true;
+      return { ...item, additional_tools: res.tools };
+    });
+    if (inputChanged) {
+      nextInput = mapped;
+      changed = true;
+    }
+  }
+  if (!changed) return payload;
+  return {
+    ...payload,
+    ...(nextTools !== payload.tools ? { tools: nextTools } : {}),
+    ...(nextInput !== payload.input ? { input: nextInput } : {}),
   };
 }

@@ -56,7 +56,8 @@ import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs
 import { requirePiVersion } from "../src/adapters/pi/pi-version.mjs";
 import { findWitnesses, replayWitnesses, searchInSession } from "../src/adapters/pi/witness.mjs";
 import { cmdSummary } from "../src/cli/session-summary.mjs";
-import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
+import { isGuardEnabled } from "../src/config/builtin-guards.mjs";
+import { resolveWorkloadThinking, stripStrictFromProviderPayload } from "../src/config/family-policy.mjs";
 import { loadModelProfiles } from "../src/config/model-profiles.mjs";
 import { resolveSessionConfig } from "../src/config/resolve-config.mjs";
 import { isSelfReference, loadUserConfig, parseWitnessModels, resolveWitnessModel } from "../src/config/user-config.mjs";
@@ -1986,6 +1987,15 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2FinishAccepted = false;
 			}
 			return { action: "continue" as const };
+		});
+
+		pi.on("before_provider_request", (event, ctx) => {
+			if (engineKind !== "v2" || v2Mode !== "active") return;
+			const modelLabel = formatModelLabel(ctx.model);
+			const disabledRules = v2Settings?.disabledRules ?? options.disabledRules ?? [];
+			if (!isGuardEnabled("meta-strip-strict-tool-mode", { model: modelLabel, disabledRules })) return;
+			const next = stripStrictFromProviderPayload(event.payload);
+			if (next !== event.payload) return next;
 		});
 
 		pi.on("before_agent_start", async (event, ctx) => {

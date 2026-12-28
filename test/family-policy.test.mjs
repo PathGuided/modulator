@@ -13,6 +13,7 @@ import {
   META_UV_EXPLICIT_POLICY_TELL,
   resolveFamilyPolicy,
   resolveWorkloadThinking,
+  stripStrictFromProviderPayload,
 } from '../src/config/family-policy.mjs';
 import { computePackDigest, createStubAdapter } from '../src/contracts/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
@@ -94,7 +95,7 @@ test('modulator explain --model reports resolved family policy in JSON and text 
     stderr: (s) => { stderr += s; },
   });
   assert.equal(metaCode, 0, stderr);
-  assert.match(stdout, /Model family policy \(Meta\): meta-uv-explicit-policy \(family:Meta\)/);
+  assert.match(stdout, /Model family policy \(Meta\): meta-uv-explicit-policy \(family:Meta\), meta-strip-strict-tool-mode \(family:Meta\)/);
 
   stdout = '';
   stderr = '';
@@ -488,4 +489,39 @@ test('resolveWorkloadThinking handles all supported workloads and unknown worklo
 
   const explained = resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214');
   assert.ok(explained.workload_thinking.some((p) => p.workload === 'review' && p.rule === 'min=low'));
+});
+
+test('meta-strip-strict-tool-mode targets Muse Ember only and strips strict fields without mutating the input', () => {
+  assert.equal(resolveFamilyPolicy('openrouter-meta/meta/muse-ember-1.1').settings.strip_strict_tool_mode, true);
+  assert.equal(resolveFamilyPolicy('meta/muse-ember-1.1').settings.strip_strict_tool_mode, true);
+  assert.equal(resolveFamilyPolicy('meta-llama/llama-3.3-70b-instruct').settings.strip_strict_tool_mode, undefined);
+  assert.equal(resolveFamilyPolicy('openrouter-pareto/deepseek/deepseek-v4.1-flash-1214').settings.strip_strict_tool_mode, undefined);
+
+  const chatPayload = {
+    model: 'meta/muse-ember-1.1',
+    tools: [
+      { type: 'function', function: { name: 'write', parameters: { type: 'object' }, strict: true } },
+      { type: 'function', function: { name: 'read', parameters: { type: 'object' } } },
+    ],
+  };
+  const strippedChat = stripStrictFromProviderPayload(chatPayload);
+  assert.notEqual(strippedChat, chatPayload);
+  assert.equal(Object.hasOwn(strippedChat.tools[0].function, 'strict'), false);
+  assert.equal(strippedChat.tools[0].function.name, 'write');
+  assert.equal(chatPayload.tools[0].function.strict, true, 'input payload is not mutated');
+
+  const responsesPayload = {
+    model: 'meta/muse-ember-1.1',
+    tools: [{ type: 'function', name: 'edit', strict: true }],
+    input: [{ type: 'additional_tools', additional_tools: [{ type: 'function', name: 'bash', strict: false }] }],
+  };
+  const strippedResponses = stripStrictFromProviderPayload(responsesPayload);
+  assert.equal(Object.hasOwn(strippedResponses.tools[0], 'strict'), false);
+  assert.equal(Object.hasOwn(strippedResponses.input[0].additional_tools[0], 'strict'), false);
+
+  const cleanPayload = {
+    model: 'meta/muse-ember-1.1',
+    tools: [{ type: 'function', function: { name: 'read', parameters: { type: 'object' } } }],
+  };
+  assert.equal(stripStrictFromProviderPayload(cleanPayload), cleanPayload);
 });
