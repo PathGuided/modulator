@@ -22,7 +22,6 @@ export const CLINE_BUILT_IN_RULES = Object.freeze({
 export const CLINE_HOST = Object.freeze({
   id: 'cline',
   name: 'Cline',
-  envPrefix: 'CLINE_MODULATOR',
   modelChecks: false,
   disabledAutomaticRules: CLINE_BUILT_IN_RULES,
   projectDir: () => null, // The `cwd` of every event is the project.

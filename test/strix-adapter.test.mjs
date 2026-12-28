@@ -2,7 +2,7 @@
 import './clear-settings.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -98,7 +98,7 @@ function createProject(t, files = FILES) {
     scan(steps, { env = {}, backend = 'docker' } = {}) {
       const run = spawnSync('python3', ['-I', '-B', '-c', FAKE_STRIX, LAUNCHER, JSON.stringify({ project: cwd, backend, steps })], {
         encoding: 'utf8',
-        env: { ...process.env, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', STRIX_MODULATOR_ROLE: 'build', STRIX_MODULATOR_NODE: process.execPath, ...env },
+        env: { ...process.env, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', ...env },
       });
       if (run.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
       assert.equal(run.status, 0, run.stderr);
@@ -109,6 +109,16 @@ function createProject(t, files = FILES) {
       output: `Updated repo/${path}`, write: [join(cwd, path), text],
     }),
   };
+}
+
+/** A PATH with Python and without Node.js. */
+function pythonOnly(t) {
+  const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+  if (python.error?.code === 'ENOENT') return t.skip('python3 is unavailable');
+  const bin = mkdtempSync(join(tmpdir(), 'strix-python-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  symlinkSync(python.stdout.trim(), join(bin, 'python3'));
+  return bin;
 }
 
 const run = (cmd, output, more) => ({ tool: 'exec_command', input: JSON.stringify({ cmd, ...more }), output });
@@ -243,14 +253,18 @@ describe('Strix launcher', () => {
   });
 
   it('says once that the rules are not in force when the hook program cannot run', (t) => {
-    const seen = createProject(t).scan([run('ls', exited(0)), finish], { env: { STRIX_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
+    const PATH = pythonOnly(t);
+    if (!PATH) return;
+    const seen = createProject(t).scan([run('ls', exited(0)), finish], { env: { PATH } });
     if (!seen) return;
-    assert.match(seen.root, /not in force.*STRIX_MODULATOR_NODE/);
+    assert.match(seen.root, /not in force.*Node\.js 22\.19 or later on PATH/);
     assert.deepEqual(seen.answers, [exited(0), finish.output]);
   });
 
   it('also says so when the hook program first fails at the finish', (t) => {
-    const broken = { ...run('ls', result('Process running with session ID 7'), { tty: true }), env: { STRIX_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } };
+    const PATH = pythonOnly(t);
+    if (!PATH) return;
+    const broken = { ...run('ls', result('Process running with session ID 7'), { tty: true }), env: { PATH } };
     const seen = createProject(t).scan([broken, finish, finish]);
     if (!seen) return;
     assert.match(JSON.parse(seen.answers[1]).error, /not in force/);

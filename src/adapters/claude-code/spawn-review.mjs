@@ -3,7 +3,7 @@
 // Pure Node >=22.19 ESM, zero external dependencies.
 
 import { readFileSync, statSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { createIsolatedWorkspace, runIsolatedReview } from '../pi/isolated-review.mjs';
 import { runGit } from '../pi/observations.mjs';
 import { spawnPi, stopPi } from '../pi/pi-process.mjs';
@@ -12,9 +12,7 @@ import { REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 
 export { createIsolatedWorkspace };
 
-/** Set in every reviewer and witness model. The hook does nothing while it is set, so a review cannot start another one. */
-export const REVIEW_DEPTH_ENV = 'MODULATOR_CLAUDE_REVIEW_DEPTH';
-export const DEFAULT_REVIEW_TIMEOUT_SECONDS = 240;
+export const REVIEW_TIMEOUT_MS = 240_000;
 
 const MAX_DIFF_CHARS = 60_000;
 const MAX_TASK_CHARS = 60_000;
@@ -46,15 +44,12 @@ const VERDICT_SCHEMA = Object.freeze({
   },
 });
 
-/** Whether this process belongs to a review or a witness check. The shared variable is set by checks that run in Pi. */
+/** Whether this process belongs to a review or a witness check, of this host or another. The hook then does nothing. */
 export function isInsideReview(env) {
-  return [REVIEW_DEPTH_ENV, 'MODULATOR_REVIEW_DEPTH'].some((name) => !['', '0'].includes(env?.[name] ?? ''));
+  return !['', '0'].includes(env?.MODULATOR_REVIEW_DEPTH ?? '');
 }
 
-function reviewer(program, model) {
-  const name = basename(program).replace(/\.(?:exe|cmd|[cm]?js)$/i, '');
-  return { kind: ['claude', 'codex', 'pi'].includes(name) ? name : 'custom', program, model: model || null };
-}
+const reviewer = (program, model) => ({ kind: program, program, model });
 
 const OWN_PROVIDERS = { claude: 'anthropic/', codex: 'openai/' };
 
@@ -64,38 +59,6 @@ export function reviewerForModel(name, { reviewer: own }) {
   if (!name.startsWith(provider)) return reviewer('pi', name);
   const { model, thinking } = splitThinking(name);
   return { ...reviewer(own, model.slice(provider.length)), thinking };
-}
-
-/**
- * Read the review settings. Both reviews are off by default, because each one starts a model. The names
- * start with the `envPrefix` of the host, and `reviewer` is the program that reviews if none is named.
- * - `CLAUDE_MODULATOR_REVIEW_CMD`: a program, without arguments. `claude`, `codex` and `pi` get the arguments
- *   they need; another program must read the prompt from stdin and print the verdict.
- * - `CLAUDE_MODULATOR_REVIEW_MODEL`: the model of the first review.
- * - `CLAUDE_MODULATOR_SECOND_LOOK`: the model of the second look, as `<model>` or `<claude, codex or pi>:<model>`.
- */
-export function resolveReviewConfig(env = process.env, { envPrefix = 'CLAUDE_MODULATOR', reviewer: own = 'claude' } = {}) {
-  const read = (name) => env[`${envPrefix}_${name}`]?.trim() ?? '';
-  const command = read('REVIEW_CMD');
-  if (/\s-/.test(command)) {
-    throw new Error(`${envPrefix}_REVIEW_CMD takes a program without arguments. Set the model with ${envPrefix}_REVIEW_MODEL.`);
-  }
-  const model = read('REVIEW_MODEL');
-  const second = read('SECOND_LOOK');
-  if (/^(?:0|1|true|false|on|off|yes|no)$/i.test(second)) {
-    throw new Error(`${envPrefix}_SECOND_LOOK takes the model of the second look, for example "claude:opus" or "pi:openai/gpt-5" (got "${second}").`);
-  }
-  const [, program, secondModel] = /^(?:(claude|codex|pi):)?(.*)$/s.exec(second);
-  if (second && !secondModel.trim()) throw new Error(`${envPrefix}_SECOND_LOOK names no model.`);
-  const seconds = read('REVIEW_TIMEOUT_SECONDS');
-  if (seconds && !(Number(seconds) >= 1 && Number(seconds) <= 3600)) {
-    throw new Error(`${envPrefix}_REVIEW_TIMEOUT_SECONDS must be from 1 to 3600 (got "${seconds}").`);
-  }
-  return {
-    review: command || model ? reviewer(command || own, model) : null,
-    secondLook: second ? reviewer(program ?? (command || own), secondModel.trim()) : null,
-    timeoutMs: Number(seconds || DEFAULT_REVIEW_TIMEOUT_SECONDS) * 1000,
-  };
 }
 
 /**
@@ -129,7 +92,7 @@ export function reviewerArgs({ kind, model, thinking }, { mcpServers = [] } = {}
       ...(model ? ['--model', model] : []), '-p',
     ];
   }
-  return [];
+  throw new Error(`Unknown reviewer "${kind}"`);
 }
 
 function clip(text, max, note) {
@@ -255,7 +218,7 @@ export function readReviewOutput(stdout) {
 }
 
 /** The environment of a reviewer: no hooks, no nested session, and no Git folder of the project. */
-export function reviewerEnv(env, { reviewDepth = 1, model = null, envPrefix = 'CLAUDE_MODULATOR' } = {}) {
+export function reviewerEnv(env, { reviewDepth = 1 } = {}) {
   const child = { ...env };
   for (const key of Object.keys(child)) {
     if (key.startsWith('GIT_') ||
@@ -263,9 +226,7 @@ export function reviewerEnv(env, { reviewDepth = 1, model = null, envPrefix = 'C
       delete child[key];
     }
   }
-  child[REVIEW_DEPTH_ENV] = String(reviewDepth);
-  if (model) child[`${envPrefix}_REVIEW_MODEL`] = model;
-  else delete child[`${envPrefix}_REVIEW_MODEL`];
+  child.MODULATOR_REVIEW_DEPTH = String(reviewDepth);
   return child;
 }
 
@@ -300,11 +261,11 @@ function runProgram(program, args, { cwd, env, signal, input = '' }) {
   });
 }
 
-function runReviewer(config, { task, env, envPrefix }) {
+function runReviewer(config, { task, env }) {
   return async ({ workspacePath, omittedLinks, reviewDepth, signal }) => {
     const fail = (error) => ({ verdict: 'failed', findings: [], error });
     const cannotStart = (error) => fail(`The reviewer "${config.program}" could not start: ${error.message}`);
-    const options = { cwd: workspacePath, env: reviewerEnv(env, { reviewDepth, model: config.model, envPrefix }), signal };
+    const options = { cwd: workspacePath, env: reviewerEnv(env, { reviewDepth }), signal };
 
     let mcpServers = [];
     if (config.kind === 'codex') {
@@ -333,17 +294,15 @@ function runReviewer(config, { task, env, envPrefix }) {
  * program, a timeout or an answer without a verdict gives `ok: false`, and never counts as a pass.
  */
 export function runClaudeCodeReview({
-  config, cwd, scratchDir, sessionId, model, message = '', task = '', baseSha = null, baseline = null,
+  config, cwd, scratchDir, sessionId, message = '', task = '', baseSha = null, baseline = null,
   reviewPasses = 0, maxReviewPasses = 1,
-  budgetLimits, spentMs = 0, spentUsd = 0, timeoutMs, env = process.env, envPrefix, reviewer: own = 'claude',
+  budgetLimits, spentMs = 0, spentUsd = 0, timeoutMs = REVIEW_TIMEOUT_MS, env = process.env,
 }) {
-  // The same model reviews unless the user chose one. Another program can have other model names.
-  const effective = config.kind === own && !config.model && model !== 'unknown-model' ? { ...config, model } : config;
   return runIsolatedReview({
     cwd,
     scratchDir,
     parentSessionId: sessionId,
-    model: effective.model ?? 'default',
+    model: config.model,
     currentReviewPasses: reviewPasses,
     maxReviewPasses,
     prompt: message,
@@ -353,6 +312,6 @@ export function runClaudeCodeReview({
     spentMs,
     spentUsd,
     reviewTimeoutMs: timeoutMs,
-    reviewRunner: runReviewer(effective, { task, env, envPrefix }),
+    reviewRunner: runReviewer(config, { task, env }),
   });
 }

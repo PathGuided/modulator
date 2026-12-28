@@ -149,7 +149,7 @@ describe('Cursor hook process', { concurrency: 4 }, () => {
   });
 
   it('uses the role of the command only when no variable sets one', async (t) => {
-    const session = createSession(t, { env: { CURSOR_MODULATOR_ROLE: 'chat' } });
+    const session = createSession(t, { env: { MODULATOR_ROLE: 'chat' } });
     await session.edit('src/app.ts', BAD);
     assert.deepEqual(await session.stop(), {});
   });

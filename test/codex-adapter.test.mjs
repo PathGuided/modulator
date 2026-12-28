@@ -23,7 +23,7 @@ const update = (path, from, to) => `*** Update File: ${path}\n@@\n-${from}\n+${t
 const patchOf = (...files) => `*** Begin Patch\n${files.join('')}*** End Patch\n`;
 
 /** Send the hook events of one Codex 0.180 session in a real Git checkout. */
-function createSession(t, { files = FILES, env = {}, saved = true } = {}) {
+function createSession(t, { files = FILES, env = {}, saved = true, user } = {}) {
   const outer = realpathSync(mkdtempSync(join(tmpdir(), 'codex-adapter-')));
   t.after(() => rmSync(outer, { recursive: true, force: true, maxRetries: 5 }));
   const repo = join(outer, 'repo');
@@ -39,13 +39,15 @@ function createSession(t, { files = FILES, env = {}, saved = true } = {}) {
   git('init', '-q', '-b', 'main');
   git('add', '-A');
   git('commit', '-qm', 'base');
+  const userConfig = user ? join(outer, 'user.json') : '';
+  if (user) writeFileSync(userConfig, JSON.stringify(user));
 
   let calls = 0;
   const session = {
     repo, stateDir, write,
     async hook(name, fields = {}) {
       const child = spawn(process.execPath, [HOOK_PATH], {
-        cwd: repo, env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CODEX_MODULATOR_ROLE: 'build', ...env },
+        cwd: repo, env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: userConfig, MODULATOR_ROLE: 'build', ...env },
       });
       let stdout = '';
       let stderr = '';
@@ -200,9 +202,9 @@ describe('Codex hook process', { concurrency: 4 }, () => {
     assert.deepEqual(await session.stop(), {});
   });
 
-  it('reads its own variables before the shared ones', async (t) => {
-    const session = createSession(t, { env: { CODEX_MODULATOR_ROLE: 'nurse', MODULATOR_ROLE: 'build' } });
-    assert.match((await session.start()).systemMessage, /Invalid CODEX_MODULATOR_ROLE "nurse"/);
+  it('refuses the prompt while the role is wrong, and says why', async (t) => {
+    const session = createSession(t, { env: { MODULATOR_ROLE: 'nurse' } });
+    assert.match((await session.start()).systemMessage, /Invalid MODULATOR_ROLE "nurse"/);
     assert.equal((await session.hook('UserPromptSubmit', { prompt: 'Go' })).decision, 'block');
   });
 });
@@ -242,12 +244,14 @@ const setAnswer = (session, from, to) => session.patch(
 );
 
 describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 'the stand-in reviewer is a shebang script' : false }, () => {
-  const REVIEW = { CODEX_MODULATOR_STACK: 'none', CODEX_MODULATOR_REVIEW_CMD: 'codex' };
+  // A review model, and no stack rules.
+  const NO_STACKS = { ...FILES, '.modulator/config.json': '{"stacks":[]}' };
+  const REVIEW = { files: NO_STACKS, user: { review_model: 'openai/some-model' } };
 
   for (const [reason, listing] of [['failed', { servers: [], code: 1 }], ['malformed', { servers: [{}] }]]) {
     it('does not launch the reviewer after a ' + reason + ' MCP listing', async (t) => {
-      const env = { ...REVIEW };
-      const session = createSession(t, { env });
+      const env = {};
+      const session = createSession(t, { ...REVIEW, env });
       const reviews = installReviewer(session, [PASS], listing);
       env.PATH = reviews.path;
       await session.start();
@@ -259,8 +263,8 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
   }
 
   it('does not bill a disabled second look as a first review', async (t) => {
-    const env = { CODEX_MODULATOR_STACK: 'none', CODEX_MODULATOR_SECOND_LOOK: 'other-model', CODEX_MODULATOR_DISABLE_RULES: 'second-look' };
-    const session = createSession(t, { env });
+    const env = {};
+    const session = createSession(t, { files: NO_STACKS, env, user: { second_look_model: 'openai/other-model', disabled_rules: ['second-look'] } });
     const reviews = installReviewer(session, [PASS]);
     env.PATH = reviews.path;
     await session.start();
@@ -269,22 +273,9 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
     assert.deepEqual(reviews.read(), []);
   });
 
-  it('blocks invalid reviewer settings only in active mode', async (t) => {
-    const env = { CODEX_MODULATOR_SECOND_LOOK: 'off' };
-    const session = createSession(t, { env });
-    for (const mode of ['off', 'silent', 'active']) {
-      env.CODEX_MODULATOR_MODE = mode;
-      const answer = await session.hook('UserPromptSubmit', { prompt: 'Check the build' });
-      assert.equal(answer.decision, mode === 'active' ? 'block' : undefined, mode);
-    }
-    delete env.CODEX_MODULATOR_MODE;
-    session.write('.modulator/config.json', JSON.stringify({ mode: 'silent' }));
-    assert.deepEqual(await session.hook('UserPromptSubmit', { prompt: 'Check the build' }), {});
-  });
-
   it('reviews a copy without the MCP servers, returns the findings, then runs the second look', async (t) => {
-    const env = { ...REVIEW, CODEX_MODULATOR_SECOND_LOOK: 'other-model' };
-    const session = createSession(t, { env });
+    const env = {};
+    const session = createSession(t, { ...REVIEW, env, user: { ...REVIEW.user, second_look_model: 'openai/other-model' } });
     const reviews = installReviewer(session, [NEEDS_FIX, PASS]);
     env.PATH = reviews.path;
     await session.start();
@@ -302,7 +293,7 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
     const [first, second, ...more] = reviews.read();
     assert.deepEqual(more, []);
     const model = ({ args }) => args[args.indexOf('--model') + 1];
-    assert.deepEqual([model(first), model(second)], ['some-model', 'other-model'], 'the first review uses the model of the session');
+    assert.deepEqual([model(first), model(second)], ['some-model', 'other-model'], 'each review uses its configured model');
     assert.match(first.prompt, /Keep the answer/);
     assert.equal(first.source, 'export const answer: number = 2;\n');
     assert.ok(!first.cwd.startsWith(session.repo) && !existsSync(first.cwd));
@@ -311,8 +302,8 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
   });
 
   it('allows the finish and says why when the review gives no verdict', async (t) => {
-    const env = { ...REVIEW };
-    const session = createSession(t, { env });
+    const env = {};
+    const session = createSession(t, { ...REVIEW, env });
     env.PATH = installReviewer(session, []).path;
     await session.start();
     await setAnswer(session, 1, 2);
@@ -322,8 +313,8 @@ describe('Codex review', { concurrency: 4, skip: process.platform === 'win32' ? 
   });
 
   it('starts no review in a session that cannot return its findings', async (t) => {
-    const env = { ...REVIEW };
-    const session = createSession(t, { env, saved: false });
+    const env = {};
+    const session = createSession(t, { ...REVIEW, env, saved: false });
     const reviews = installReviewer(session, [NEEDS_FIX]);
     env.PATH = reviews.path;
     await session.start();

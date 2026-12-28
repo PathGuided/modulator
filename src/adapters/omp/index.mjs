@@ -20,7 +20,6 @@ export const OMP_BUILT_IN_RULES = Object.freeze({
 export const OMP_HOST = Object.freeze({
   id: 'omp',
   name: 'omp',
-  envPrefix: 'OMP_MODULATOR',
   modelChecks: false,
   disabledAutomaticRules: OMP_BUILT_IN_RULES,
   projectDir: () => null, // The `cwd` of every event is the project.

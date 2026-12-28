@@ -36,7 +36,7 @@ function createSession(t, { files = FILES, env = {} } = {}) {
   git('add', '-A');
   git('commit', '-qm', 'base');
 
-  const settings = { MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', CLINE_MODULATOR_ROLE: 'build', CLINE_MODULATOR_NODE: process.execPath, ...env };
+  const settings = { MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', ...env };
   const before = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
   Object.assign(process.env, settings);
   t.after(() => {
@@ -164,7 +164,7 @@ describe('Cline plugin', () => {
   });
 
   it('gives a typed build command its skill and holds the finish', async (t) => {
-    const session = createSession(t, { env: { CLINE_MODULATOR_ROLE: '' } });
+    const session = createSession(t, { env: { MODULATOR_ROLE: '' } });
     const [typed, skill] = session.commands['modulator-build']('spec.md').submitPrompt.split(/\n\n(.*)/s);
     assert.equal(typed, '/modulator-build spec.md');
     assert.ok((await session.prompt(typed)).includes(skill));
@@ -173,7 +173,7 @@ describe('Cline plugin', () => {
   });
 
   it('does not add the skill again to the prompt of a build command', async (t) => {
-    const session = createSession(t, { env: { CLINE_MODULATOR_ROLE: '' } });
+    const session = createSession(t, { env: { MODULATOR_ROLE: '' } });
     const { submitPrompt } = session.commands['modulator-build']('spec.md');
     assert.ok(!(await session.prompt(submitPrompt))?.includes(submitPrompt.split('\n\n')[1]));
     await session.edit('src/app.ts', BAD);
@@ -182,7 +182,7 @@ describe('Cline plugin', () => {
 
   for (const mode of ['off', 'silent']) {
     it(`does not inject a workflow skill or hold the finish in ${mode} mode`, async (t) => {
-      const session = createSession(t, { env: { CLINE_MODULATOR_MODE: mode, CLINE_MODULATOR_ROLE: '' } });
+      const session = createSession(t, { env: { MODULATOR_MODE: mode, MODULATOR_ROLE: '' } });
       assert.equal(await session.prompt('/modulator-build spec.md'), undefined);
       await session.edit('src/app.ts', BAD);
       assert.notEqual((await session.submit())?.skip, true);
@@ -232,19 +232,19 @@ describe('Cline plugin', () => {
   });
 
   it('refuses every call while a setting is wrong, and says why', async (t) => {
-    const session = createSession(t, { env: { CLINE_MODULATOR_ROLE: 'nurse' } });
-    assert.match(await session.prompt(), /Invalid CLINE_MODULATOR_ROLE "nurse"/);
+    const session = createSession(t, { env: { MODULATOR_ROLE: 'nurse' } });
+    assert.match(await session.prompt(), /Invalid MODULATOR_ROLE "nurse"/);
     assert.equal((await session.run('ls', 0)).skip, true);
   });
 
   it('says once that the rules are not in force when the hook program cannot run', async (t) => {
-    const session = createSession(t, { env: { CLINE_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
-    assert.match(await session.prompt(), /not in force.*CLINE_MODULATOR_NODE/);
+    const session = createSession(t, { env: { PATH: join(tmpdir(), 'no-such-folder') } });
+    assert.match(await session.prompt(), /not in force.*Node\.js 22\.19 or later on PATH/);
     assert.equal(await session.run('ls', 0), undefined);
   });
 
   it('warns once through the finish tool when the hook first fails at finish', async (t) => {
-    const session = createSession(t, { env: { CLINE_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
+    const session = createSession(t, { env: { PATH: join(tmpdir(), 'no-such-folder') } });
     const held = await session.submit();
     assert.equal(held.skip, true);
     assert.match(held.reason, /not in force/);
@@ -254,7 +254,7 @@ describe('Cline plugin', () => {
   });
 
   it('sends one follow-up when the hook first fails at a terminal finish', async (t) => {
-    const session = createSession(t, { env: { CLINE_MODULATOR_NODE: join(tmpdir(), 'no-such-node') } });
+    const session = createSession(t, { env: { PATH: join(tmpdir(), 'no-such-folder') } });
     await session.end();
     assert.match(session.steered[0], /not in force/);
     await session.prompt(session.steered[0]);

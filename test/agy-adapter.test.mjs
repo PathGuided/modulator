@@ -40,7 +40,7 @@ function createSession(t, { files = FILES, env = {}, args = [] } = {}) {
 
   let calls = 0;
   // `agy` starts hooks in the plugin folder.
-  const options = () => ({ cwd: outer, env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', AGY_MODULATOR_ROLE: 'build', ...env } });
+  const options = () => ({ cwd: outer, env: { ...BASE_ENV, MODULATOR_STATE_DIR: stateDir, MODULATOR_USER_CONFIG: '', MODULATOR_ROLE: 'build', ...env } });
   const session = {
     repo, stateDir,
     async hook(hookEventName, fields = {}) {
@@ -141,7 +141,7 @@ describe('agy hook process', { concurrency: 4 }, () => {
   });
 
   it('uses saved chat before the plugin build fallback', async (t) => {
-    const env = { AGY_MODULATOR_ROLE: undefined };
+    const env = { MODULATOR_ROLE: undefined };
     const session = createSession(t, { args: ['build'], env });
     env.MODULATOR_USER_CONFIG = join(dirname(session.repo), 'config.json');
     writeFileSync(env.MODULATOR_USER_CONFIG, '{"role":"chat"}');
@@ -180,16 +180,16 @@ describe('agy hook process', { concurrency: 4 }, () => {
     const session = createSession(t, { env });
     await session.start();
     await session.edit('src/app.ts', GOOD, { result: '', error: 'target content not found in the file' });
-    env.AGY_MODULATOR_MODE = 'off';
+    env.MODULATOR_MODE = 'off';
     assert.deepEqual(await session.notes(), []);
-    delete env.AGY_MODULATOR_MODE;
+    delete env.MODULATOR_MODE;
     env.MODULATOR_MODE = 'silent';
     assert.deepEqual(await session.notes(), []);
     delete env.MODULATOR_MODE;
     mkdirSync(join(session.repo, '.modulator'), { recursive: true });
     writeFileSync(join(session.repo, '.modulator/config.json'), JSON.stringify({ mode: 'silent' }));
     assert.deepEqual(await session.notes(), []);
-    env.AGY_MODULATOR_MODE = 'active';
+    env.MODULATOR_MODE = 'active';
     assert.equal((await session.notes()).length, 1);
     assert.deepEqual(await session.notes(), []);
   });
@@ -203,7 +203,7 @@ describe('agy hook process', { concurrency: 4 }, () => {
   });
 
   it('turns the checks on with the build command, for the edits after it', async (t) => {
-    const session = createSession(t, { env: { AGY_MODULATOR_ROLE: '' } });
+    const session = createSession(t, { env: { MODULATOR_ROLE: '' } });
     const command = { lastUserInput: '/modulator:build spec.md' };
     await session.start();
     await session.edit('src/app.ts', BAD);
@@ -219,7 +219,7 @@ describe('agy hook process', { concurrency: 4 }, () => {
 
   it('gives the start text of a build once when the build command is the first message', async (t) => {
     const command = { lastUserInput: '/modulator:build spec.md' };
-    const [chat, build] = [createSession(t, { env: { AGY_MODULATOR_ROLE: '' } }), createSession(t)];
+    const [chat, build] = [createSession(t, { env: { MODULATOR_ROLE: '' } }), createSession(t)];
     const expected = textsOf(await build.start()).join('\n').replaceAll(build.repo, chat.repo);
     const texts = [...textsOf(await chat.hook('SessionStart', command)), ...await chat.notes(command)];
     assert.ok(texts.includes(expected));
@@ -227,11 +227,11 @@ describe('agy hook process', { concurrency: 4 }, () => {
   });
 
   it('takes the role from its argument when no variable sets one', async (t) => {
-    const env = { AGY_MODULATOR_ROLE: undefined };
+    const env = { MODULATOR_ROLE: undefined };
     const session = createSession(t, { env, args: ['build'] });
     await session.edit('src/app.ts', BAD);
     assert.equal((await session.stop()).decision, 'continue');
-    env.AGY_MODULATOR_ROLE = 'chat';
+    env.MODULATOR_ROLE = 'chat';
     const chat = createSession(t, { env, args: ['build'] });
     await chat.edit('src/app.ts', BAD);
     assert.deepEqual(await chat.stop(), {});
@@ -244,7 +244,9 @@ describe('agy hook process', { concurrency: 4 }, () => {
     const answers = [await session.start(), await session.edit('src/app.ts', BAD), await session.hook('PreInvocation'), await session.stop()];
     assert.match(session.status(), /finish held/);
     assert.doesNotMatch(JSON.stringify(answers), /Modulator ·/);
-    for (const hidden of [{ MODULATOR_NOTICES: 'off' }, { MODULATOR_MODE: 'silent' }]) {
+    const quiet = join(session.stateDir, '..', 'quiet.json');
+    writeFileSync(quiet, '{"notices":"off"}');
+    for (const hidden of [{ MODULATOR_USER_CONFIG: quiet }, { MODULATOR_MODE: 'silent' }]) {
       Object.assign(env, hidden);
       assert.equal(session.status(), '');
       for (const name of Object.keys(hidden)) delete env[name];
@@ -271,8 +273,8 @@ describe('agy hook process', { concurrency: 4 }, () => {
   });
 
   it('says why a wrong setting stops the work, and denies calls', async (t) => {
-    const session = createSession(t, { env: { AGY_MODULATOR_ROLE: 'nurse', MODULATOR_ROLE: 'build' } });
-    assert.match(textsOf(await session.start()).join(), /Invalid AGY_MODULATOR_ROLE "nurse"/);
+    const session = createSession(t, { env: { MODULATOR_ROLE: 'nurse' } });
+    assert.match(textsOf(await session.start()).join(), /Invalid MODULATOR_ROLE "nurse"/);
     assert.equal((await session.run('ls', 0)).decision, 'deny');
   });
 });

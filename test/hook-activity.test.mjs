@@ -151,12 +151,16 @@ describe('the activity line in the hooks', () => {
     for (const { systemMessage, ...forModel } of outputs) assert.doesNotMatch(JSON.stringify(forModel), /Modulator ·/);
   });
 
-  it('is off in silent mode and with MODULATOR_NOTICES=off, which keeps the checks', async (t) => {
-    for (const env of [{ MODULATOR_MODE: 'silent' }, { MODULATOR_NOTICES: 'off' }]) {
-      const session = createSession(t, { env });
+  it('is off in silent mode and with notices turned off, which keeps the checks', async (t) => {
+    for (const notices of [true, false]) {
+      const session = createSession(t, { env: notices ? { MODULATOR_MODE: 'silent' } : {} });
+      if (!notices) {
+        session.settings.MODULATOR_USER_CONFIG = join(session.outer, 'own.json');
+        writeFileSync(session.settings.MODULATOR_USER_CONFIG, '{"notices":"off"}');
+      }
       const outputs = [await session.start(), await session.prompt('/modulator:build spec.md'), await session.edit('app.py', 'x = 2\n'), await session.stop()];
       assert.deepEqual(outputs.map(line), [null, null, null, null]);
-      assert.equal(outputs[3].decision, env.MODULATOR_NOTICES ? 'block' : undefined);
+      assert.equal(outputs[3].decision, notices ? undefined : 'block');
     }
   });
 
