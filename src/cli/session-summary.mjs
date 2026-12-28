@@ -107,6 +107,14 @@ export function summarizeSession(input, events = []) {
 
   const truncated = acted.filter((record) => ruleOf(record) === 'recover-truncated-write');
   const failedCalls = acted.filter((record) => ['edit-mismatch', 'missing-path'].includes(ruleOf(record)));
+  // A sibling call in the same batch can pass the check before the agent sees the reminder.
+  // Either timing field can be absent. Keep the recorded result when both are missing.
+  const fixedCalls = failedCalls.filter(record => {
+    const { observed_at_turn, turns_after_delivery } = record.response;
+    return passed(record) && (observed_at_turn == null
+      ? turns_after_delivery !== 0
+      : observed_at_turn > record.opportunity.turn);
+  });
   const outputs = acted.filter(is('change', 'output'));
   const stored = outputs.filter(({ opportunity, delivery }) =>
     delivery.stored_artifact_path || opportunity.rule_id === 'offload-large-output');
@@ -132,7 +140,7 @@ export function summarizeSession(input, events = []) {
     second_look_repairs: unique(records.map(({ phase }) => phase).filter((phase) => phase.startsWith('second-look'))).length,
     witness: summarizeWitness(records, events, new Set(holds.map(({ opportunity }) => opportunity.seq))),
     truncated_writes: { caught: truncated.length, later_fixed: truncated.filter(passed).length },
-    failed_calls: { caught: failedCalls.length, later_fixed: failedCalls.filter(passed).length },
+    failed_calls: { caught: failedCalls.length, later_fixed: fixedCalls.length },
     outputs: { stored: stored.length, shortened: outputs.length - stored.length },
     // Text at the start of a session is background, not a response to something the agent did.
     other_actions: countBy(acted.filter((record) => !named.has(record) && record.opportunity.event_type !== 'start'), ruleOf),

@@ -117,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- `modulator summary` no longer counts a successful call in the same batch as a later fix for a failed edit or missing path.
 - Pi now includes advisory findings reported as fixed in build completion details and in the list of fixes that received no further review, even when the review also found blockers.
 - Pi now treats a `pass` with blocking findings as `needs-fix` before checking a review submitted through `modulator_complete_review`. This lets the triage rule ask the reviewer to reassess more than three blocking findings before they reach the builder.
 - Pi now counts all the bytes of a long build report sent to an isolated reviewer. Previously the count stopped at the rule's message limit.

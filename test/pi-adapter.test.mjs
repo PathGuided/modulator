@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { summarizeSession } from '../src/cli/session-summary.mjs';
 import { replayTrace } from '../src/replay/index.mjs';
 import { createEngine } from '../src/core/index.mjs';
 import { createDefaultRegistry } from '../src/detectors/index.mjs';
@@ -5108,6 +5109,55 @@ test('a multiline filename cannot start another labeled steer reminder', { skip:
   assert.match(notes[0], /Nearby entries: .*forged/s);
   assert.deepEqual(notes[0].match(/^\[Modulator\] /gm), ['[Modulator] ']);
 });
+
+// node --test --test-name-pattern='failed edit recovery' test/pi-adapter.test.mjs
+for (const retry of [false, true]) {
+  test(`summary counts failed edit recovery only after the reminder (${retry ? 'retry' : 'same batch'})`, async t => {
+    const path = 'notes.txt';
+    const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({ [path]: 'Title\nBody\n' });
+    t.after(cleanup);
+    const registry = createDefaultRegistry();
+    const adapter = createPiAdapter({ cwd, scratchDir, registry, mode: 'active' });
+    const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+    const engine = createEngine({
+      packs: [pack], registry, capabilities: adapter.getCapabilities(), mode: 'active', disabledRules: ['fresh-self-review'],
+    });
+    const steers = [];
+    const controller = createPiHookController({
+      adapter, engine, cwd, role: 'chat', onUserSteer: text => steers.push(text),
+    });
+    const rt = createScriptedPiRuntime({ cwd });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start');
+    const edit = (oldText, newText) => rt.invokeTool({
+      toolName: 'edit', toolCallId: oldText, input: { path, oldText, newText },
+      execute() {
+        const file = join(cwd, path);
+        const text = readFileSync(file, 'utf8');
+        if (!text.includes(oldText)) return { isError: true, text: 'Old text did not match' };
+        writeFileSync(file, text.replace(oldText, newText));
+        return { text: 'Edited' };
+      },
+    });
+
+    await rt.emit('turn_start', { turnCallCount: retry ? 1 : 2 });
+    await edit('Heading', 'Introduction');
+    if (!retry) await edit('Body', 'Contents');
+    assert.equal(steers.length, 0);
+    await rt.emit('turn_end');
+    assert.equal(steers.length, 1);
+    if (retry) {
+      await rt.emit('turn_start');
+      await edit('Title', 'Introduction');
+      await rt.emit('turn_end');
+    }
+    await rt.emit('agent_before_settle');
+    const records = engine.getRecords();
+    const mismatch = records.find(r => r.opportunity.rule_id === 'edit-mismatch');
+    assert.equal(mismatch.response.status, 'within_window');
+    assert.deepEqual(summarizeSession(records).failed_calls, { caught: 1, later_fixed: retry ? 1 : 0 });
+  });
+}
 
 // node --test --test-name-pattern='queued Pi reminders' test/pi-adapter.test.mjs
 for (const end of ['silent', 'cancel', 'reject', 'send']) {
