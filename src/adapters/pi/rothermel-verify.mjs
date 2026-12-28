@@ -249,6 +249,14 @@ export function classifyVerifiedTestsFromCommand(command) {
   return { isTestRun, isFullSuite: false, testPaths: [...testPaths] };
 }
 
+export function sourceChangedSinceCheck(cwd, rel, previous) {
+  if (!SOURCE_EXTS.has(extname(rel).toLowerCase()) || isTestFilePath(rel)) return false;
+  const current = readBounded(cwd, rel);
+  if (current == null || current === previous) return false;
+  return previous === undefined || !/\.[cm]?[jt]sx?$/i.test(rel) ||
+    normalizeExecutableJs(current) !== normalizeExecutableJs(previous);
+}
+
 export function evaluateRothermelVerifyGate({
   cwd,
   editedSinceCheck,
@@ -258,19 +266,9 @@ export function evaluateRothermelVerifyGate({
 }) {
   if (!cwd) return null;
 
-  const uncheckedSemantic = [];
-  for (const rel of [...editedSinceCheck].sort()) {
-    if (!SOURCE_EXTS.has(extname(rel).toLowerCase()) || isTestFilePath(rel)) continue;
-    const cur = readBounded(cwd, rel);
-    if (cur == null) continue;
-    const prev = lastCheckedContent.get(rel);
-    const isJs = /\.[cm]?[jt]sx?$/i.test(rel);
-    if (prev === undefined) {
-      uncheckedSemantic.push(rel);
-    } else if (isJs ? normalizeExecutableJs(cur) !== normalizeExecutableJs(prev) : cur !== prev) {
-      uncheckedSemantic.push(rel);
-    }
-  }
+  const uncheckedSemantic = [...editedSinceCheck]
+    .filter(rel => sourceChangedSinceCheck(cwd, rel, lastCheckedContent.get(rel)))
+    .sort();
 
   const allModifiedNonTest = [...allEditedSources].filter(
     (rel) => SOURCE_EXTS.has(extname(rel).toLowerCase()) && !isTestFilePath(rel),

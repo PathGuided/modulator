@@ -2105,6 +2105,50 @@ test('Snapshots and review copies leave out nested checkouts and ignored files',
   checkCopy(true);
 });
 
+// node --test --test-name-pattern='Pi affected tests' test/pi-adapter.test.mjs
+{
+  const path = 'src/limit.ts';
+  const check = 'node --test src/limit.test.ts';
+  const checked = 'export const limit = 2';
+  const updated = 'export const limit = 3';
+  const rewrite = `echo '${updated}' > ${path}`;
+  for (const [scenario, commands, accepted, content = updated] of [
+    ['require a rerun after a direct edit', [], false],
+    ['require a rerun after a shell rewrite', [rewrite], false],
+    ['ignore a check before the last rewrite', [`${check} && ${rewrite}`], false],
+    ['still require the affected file after another test passes', [rewrite, 'node --test src/other.test.ts'], false],
+    ['ignore a masked check after a rewrite', [`${rewrite} && ${check} || true`], false],
+    ['keep a pass after a comment-only rewrite', [`echo '// note' >> ${path}`], true, checked + '\n// note'],
+    ['accept a check chained after a rewrite', [`${rewrite} && ${check}`], true],
+    ['accept a separate rerun after a rewrite', [rewrite, check], true],
+  ]) {
+    test(`Pi affected tests ${scenario}`, async t => {
+      const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({
+        [path]: 'export const limit = 1\n',
+        'src/other.test.ts': "import { greet } from './app.mjs';\nif (!greet('Sam')) throw Error();\n",
+        'src/limit.test.ts': "import { limit } from './limit.ts';\nif (limit < 1) throw Error();\n",
+      });
+      t.after(cleanup);
+      const adapter = createPiAdapter({ cwd, scratchDir, allowReviewCalls: false });
+      const controller = createPiHookController({ adapter, engine: createStatefulMockEngine({}), cwd, role: 'build' });
+      await controller.onSessionStart();
+      const shell = command => controller.onToolResult({ toolName: 'bash', input: { command }, exitCode: 0 });
+      const edit = () => controller.onToolResult({ toolName: 'edit', input: { path } });
+
+      writeFileSync(join(cwd, path), checked + '\n');
+      await edit();
+      await shell(check);
+      writeFileSync(join(cwd, path), content + '\n');
+      if (!commands.length) await edit();
+      for (const command of commands) await shell(command);
+
+      const finish = await controller.onFinishAttempt();
+      assert.equal(finish.accepted, accepted, finish.reason);
+      if (!accepted) assert.equal(finish.hold, 'verify');
+    });
+  }
+}
+
 // node --test --test-name-pattern='Pi certification evidence follows shell' test/pi-adapter.test.mjs
 test('Pi certification evidence follows shell edits even when the same command includes a check', async t => {
   const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo();

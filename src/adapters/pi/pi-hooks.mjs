@@ -79,7 +79,7 @@ import { buildRetrySideEffectNote } from './retry-guard.mjs';
 import { buildSchemaQueryCouplingNote } from './schema-query-guard.mjs';
 import { buildAcquireReleaseExitNote } from './acquire-release-guard.mjs';
 import { buildDimensionalSeamNote } from './dimensional-guard.mjs';
-import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate } from './rothermel-verify.mjs';
+import { classifyVerifiedTestsFromCommand, evaluateRothermelVerifyGate, sourceChangedSinceCheck } from './rothermel-verify.mjs';
 import { buildHoareSharedMutableNote } from './hoare-shared-guard.mjs';
 import { buildCrossFileSinkTaintNote } from './sink-taint-guard.mjs';
 import { buildTraceTestFlawSliceNote, formatProductionCallChainSlices } from './trace-test-flaw-slicer.mjs';
@@ -1669,11 +1669,13 @@ export function createPiHookController({
     const editCommand = shellCommand ?? (hostTool === 'powershell' ? rawCommand?.trim() : null);
     const tail = editCommand ? passingTailAfterEdit(editCommand, sessionCwd) : null;
     const succeeded = !cancelled && !timedOut && !isError;
-    if (tail !== null || (succeeded && (toolName === 'edit' || toolName === 'write') && pathVal)) {
+    const directEdit = succeeded && (toolName === 'edit' || toolName === 'write') && pathVal;
+    const shellPassed = succeeded && shellCommand && checked.exitCode === 0;
+    if (tail !== null || directEdit) {
       hasEditedFile = true;
       observedPassingCommandsSinceLastEdit.clear();
     }
-    if (succeeded && shellCommand && checked.exitCode === 0) {
+    if (shellPassed) {
       for (const cmd of new Set([rawCommand, checked.command])) {
         if (typeof cmd !== 'string' || !cmd.trim()) continue;
         rememberPassingCommand(observedPassingCommands, cmd.trim());
@@ -1867,19 +1869,24 @@ export function createPiHookController({
       addGuardNote(allNotes, 'nonvacuous-test-guard', () => buildNonVacuousTestNote(commandVal, rawText));
     }
 
-    if (
-      guardOn('rothermel-verify') &&
-      role === 'build' &&
-      currentMode === 'active' &&
-      !cancelled &&
-      !timedOut
-    ) {
-      if ((toolName === 'edit' || toolName === 'write') && !isError && pathVal) {
+    if (guardOn('rothermel-verify') && role === 'build' && currentMode === 'active') {
+      if (directEdit) {
         rothermelEditedSinceCheck.add(pathVal);
         rothermelAllEditedSources.add(pathVal);
         rothermelVerifiedTests.clear();
-      } else if (SHELL_TOOLS.has(toolName) && !isError && commandVal) {
-        const cls = classifyVerifiedTestsFromCommand(commandVal);
+      } else if (tail !== null) {
+        // Shell rewrites have no reliable target path. Compare tracked sources with their last checked contents.
+        for (const rel of rothermelAllEditedSources) {
+          if (rothermelEditedSinceCheck.has(rel)) continue;
+          if (sourceChangedSinceCheck(sessionCwd, rel, rothermelLastCheckedContent.get(rel))) {
+            rothermelEditedSinceCheck.add(rel);
+            rothermelVerifiedTests.clear();
+          }
+        }
+      }
+      const verifiedCommand = shellPassed && (tail ?? shellCommand);
+      if (verifiedCommand) {
+        const cls = classifyVerifiedTestsFromCommand(verifiedCommand);
         if (cls.isTestRun) {
           for (const rel of rothermelEditedSinceCheck) {
             const snap = readBoundedCheckoutText(sessionCwd, rel);
