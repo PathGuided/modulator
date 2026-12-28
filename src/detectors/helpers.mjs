@@ -81,14 +81,36 @@ export function isNonCheckTsCommand(command) {
 export const RE_TS_COMPILER_CMD =
   /(?:^|[;&|]\s*)(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|(?:\S*\/)?)?(?:tsc|vue-tsc)(?=[\s;&|<>]|$)/;
 
+// Match installed entry points and Bun's versioned cache. A project can have its own typescript/lib/tsc.js.
+function isCompilerFile(file) {
+  const path = file.replaceAll('\\', '/');
+  return /(?:^|\/)node_modules\/\.bin\/(?:vue-)?tsc$/.test(path) ||
+    /(?:^|\/)(?:node_modules\/typescript|cache\/typescript@\d[^/]*)\/(?:bin\/tsc|lib\/tsc\.js)$/.test(path) ||
+    /(?:^|\/)(?:node_modules\/vue-tsc|cache\/vue-tsc@\d[^/]*)\/bin\/vue-tsc\.js$/.test(path);
+}
+
+// Even a single-word option can replace the script (--eval=...) or change the project (--cwd=...).
+const RE_NODE_PLAIN_OPTION = /^--(?:max[-_]old[-_]space[-_]size=\d+|no-warnings|no-deprecation|enable-source-maps|bun)$/;
+
+/** Index of the compiler in `node …/typescript/lib/tsc.js`, also with `bun`, or -1. */
+export function nodeCompilerIndex(tokens) {
+  const tool = posix.basename((tokens[0] ?? '').replaceAll('\\', '/')).toLowerCase().replace(/\.exe$/, '');
+  if ((tool !== 'node' && tool !== 'bun') || isCurrentDirectoryTool(tokens[0])) return -1;
+  let i = 1;
+  while (RE_NODE_PLAIN_OPTION.test(tokens[i] ?? '')) i += 1;
+  if (tool === 'bun' && tokens[i] === 'run') i += 1;
+  return isCompilerFile(tokens[i] ?? '') ? i : -1;
+}
+
 // For historical runs without a target, identify the binary after package
 // manager options. Only the adapter can establish project coverage.
 export function isCompilerCommand(command) {
   if (RE_TS_COMPILER_CMD.test(command)) return true;
-  if (!/\bp?npm\b/.test(command)) return false;
+  if (!/\b(?:p?npm|node|bun)\b/.test(command)) return false;
   return parseShellCommand(command)?.segments.some(({ tokens, wordExpansionTail = 0 }) => {
     let i = tokens.findIndex(arg => !/^[A-Za-z_]\w*=/.test(arg));
     if (i < 0) return false;
+    if (nodeCompilerIndex(tokens.slice(i)) > 0) return true;
     const tool = posix.basename(tokens[i++]);
     if (tool === 'npm') {
       const [sub, bin] = parseNpmArgs(tokens.slice(i), { includeSubcommand: true })?.forwarded ?? [];

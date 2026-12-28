@@ -113,6 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- A TypeScript check that starts the compiler through Node or Bun, such as `node node_modules/typescript/lib/tsc.js --noEmit`, now counts. Before, the finish check stayed open, and the build finished without its review.
 - Pi: a review that ends on a network or provider failure, such as a dropped connection or an overloaded server, starts again once before the build can finish without it. While a review runs, Pi's events and its screen show that it is still working.
 - `modulator doctor` reports a Claude Code plugin whose built folder is gone. Claude Code runs a plugin from a local marketplace in that folder, so without it the checks stopped and `doctor` still said that all was well.
 - dsh: the review, the second look and the witness check start the same `dsh` that runs the build. They no longer fail when `dsh` is not on the `PATH`, for example after `npx @deepseek-ai/dsh`, and they do not switch to another installed version.

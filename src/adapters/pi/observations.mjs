@@ -19,6 +19,7 @@ import {
   RE_MIX_NO_RESULT,
   RE_PI_DUPLICATE_EDIT,
   isNonCheckTsCommand,
+  nodeCompilerIndex,
   RE_TS_BUILD_FLAG,
   RE_TS_NON_CHECK_FLAG,
   RE_TS_VALUE_FLAG,
@@ -1794,6 +1795,8 @@ function classifyDirectCommandTokens(tokens, segCwd, repoRoot, rawText, depth = 
   if (TS_COMPILER_BINS.has(headBase)) {
     return parseTscInvocation(rest.slice(1), segCwd, rawText);
   }
+  const compiler = nodeCompilerIndex(rest);
+  if (compiler > 0) return parseTscInvocation(rest.slice(compiler + 1), segCwd, rawText);
 
   // `npx` / `bunx`
   if (headBase === 'npx' || headBase === 'bunx') {
