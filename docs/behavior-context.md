@@ -13,7 +13,7 @@ For example, suppose each folder under `apps/` has its own `package.json`.
 
 ## When a reminder appears
 
-1. At startup, [automatic stack detection](cli-and-configuration.md#automatic-stack-packs) looks for `next` and `expo` in `dependencies` or `devDependencies`. Run `modulator explain` from the project to see which manifests caused a pack to load. An explicit stack selection such as `MODULATOR_STACK=nextjs,expo` replaces discovery. It leaves the file checks in place.
+1. At startup, [automatic stack detection](cli-and-configuration.md#automatic-stack-packs) looks for `next` and `expo` in `dependencies` or `devDependencies`. Run `modulator explain` from the project to see which manifests caused a pack to load. An explicit stack selection such as `"stacks": ["nextjs", "expo"]` in `.modulator/config.json` replaces discovery. It leaves the file checks in place.
 2. In `build`, Pi, DSH and OpenCode resolve a file's path within the project. After a successful `read`, `edit` or `write`, the rule requires the same dependency in the nearest package manifest. An unreadable, linked or malformed manifest stops the search. A nested package cannot inherit a parent app's dependency.
 3. The JavaScript or TypeScript file must match one of the locations below, relative to that package. If a single package declares both frameworks, files in the shared `app/` locations produce no reminder.
 

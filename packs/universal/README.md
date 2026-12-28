@@ -89,7 +89,7 @@ Name your repository's own command in the message, as above.
 
 `inspect-diff` is off by default. In a build with automatic review, it makes the builder read its own diff just before `fresh-self-review` gives the same diff to a separate reviewer.
 
-**A build without automatic review therefore has neither check by default.** No rule asks the model to read its diff, and no separate reviewer reads it. This applies to OpenCode and to frontier models in Pi and `dsh`. It also applies when you disable `fresh-self-review` in `disabled_rules`, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` in `dsh`, or use `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off` in Pi.
+**A build without automatic review therefore has neither check by default.** No rule asks the model to read its diff, and no separate reviewer reads it. This applies to OpenCode and to frontier models in Pi and `dsh`. It also applies when you disable `fresh-self-review` in `disabled_rules`, or use `--modulator-no-review` or `/modulator review-off` in Pi.
 
 To turn it on, add this rule:
 
@@ -124,7 +124,7 @@ To turn it on, add this rule:
 
 This version runs on every model. To keep the frontier exclusions, add `"model": { "exclude_group": "frontier" }` to `when`. Then [stamp, approve and check the pack](#stamp-and-approve-a-pack).
 
-If `disabled_rules` or `MODULATOR_DISABLE_RULES` names `inspect-diff`, remove it there first, because those settings also turn off a team rule. Otherwise you can leave it in the list; it has no effect while the rule is off.
+If `disabled_rules` names `inspect-diff`, remove it there first, because that setting also turns off a team rule. Otherwise you can leave it in the list; it has no effect while the rule is off.
 
 ## Time limits for commands
 
@@ -173,7 +173,7 @@ If your suite needs longer, replace the rule in `.modulator/pack.json`. For `lim
 
 Then [stamp and approve the pack](#stamp-and-approve-a-pack).
 
-To turn a limit off, add its ID, for example `"limit-test-time"`, to `disabled_rules` in `.modulator/config.json`, or set `MODULATOR_DISABLE_RULES`.
+To turn a limit off, add its ID, for example `"limit-test-time"`, to `disabled_rules` in `.modulator/config.json` or your own config.
 
 ## Stamp and approve a pack
 

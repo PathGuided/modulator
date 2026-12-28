@@ -27,7 +27,7 @@ Choose the path that matches what you want to do first:
 
 ## Track A: Use Modulator in your harness (2 minutes)
 
-All harnesses share the same project files in `.modulator/`, [your own config](cli-and-configuration.md#your-own-config), the approvals of team packs and the `MODULATOR_*` variables.
+All harnesses share the same project files in `.modulator/`, [your own config](cli-and-configuration.md#your-own-config), and the approvals of team packs.
 
 ### Set up a project with `modulator init`
 
@@ -48,9 +48,9 @@ modulator init --write-repo-config    # write the file without a choice, to edit
 - **Languages added later:** Modulator detects the stacks at every session start, also in a repository with several languages. A `stacks` list turns that off. Earlier versions of `init` wrote such a list. If yours leaves out a detected stack, `init` names it. Remove the line to use detection again.
 - **Existing config:** with one of the options above, `init` does not change a config that differs from the new one. `--force` replaces the whole file and names the settings it removed. Add `--dry-run` to see the file without writing it.
 - **Windows:** `init` prints commands for PowerShell, or for a POSIX shell in Git Bash. Choose with `--shell <posix|powershell|cmd>`.
-- **OpenCode:** 1.x cannot hold a finish, so it does not start when the config names a stack with a finish check. The printed command turns those checks off with `OPENCODE_MODULATOR_DISABLE_RULES`. Leave that variable out on OpenCode 2.x, which can run them.
-- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi, `dsh`, Claude Code and `modulator-harness` commands. The project config cannot store it, but [your own config](#save-your-own-settings) can, for Pi, `dsh`, Claude Code and Codex.
-- **Probes by another model:** `--witness <provider/model[,provider/model]>` adds the [witness check](cli-and-configuration.md#witness-check-in-pi) by one or two models to the printed Pi, `dsh`, Claude Code and `modulator-harness` build commands. `init` also prints the setting for your own config. It is the cross-model check to try first, because the builder gets only failures that Modulator reproduced. Each provider bills its requests, and the model can run shell commands in a copy that is not a sandbox. If you save the models, Pi, `dsh` and Claude Code builds use them too. OpenCode has no witness check.
+- **OpenCode:** 1.x cannot hold a finish, so it leaves out the finish checks of the shipped stacks and names them. OpenCode 2.x can run them.
+- **Another model for the review:** `--review-model <provider/model>` adds the model to the printed Pi and `modulator-harness` commands, and prints the command that saves it in [your own config](#save-your-own-settings) for `dsh`, Claude Code and Codex. The project config cannot store it.
+- **Probes by another model:** `--witness <provider/model[,provider/model]>` adds the [witness check](cli-and-configuration.md#witness-check-in-pi) by one or two models to the printed Pi and `modulator-harness` build commands, and prints the command that saves them in your own config for `dsh` and Claude Code. It is the cross-model check to try first, because the builder gets only failures that Modulator reproduced. Each provider bills its requests, and the model can run shell commands in a copy that is not a sandbox. If you save the models, Pi, `dsh` and Claude Code builds use them too. OpenCode has no witness check.
 - **Let `init` choose the witness:** `--witness auto` looks for a provider that has a credential in Pi's configuration or a standard variable such as `OPENAI_API_KEY`, and takes a model of another family than your build's. It needs Pi or `dsh` to run that model. If there is none, it uses `self`. The output gives the choice and the reason, also as `witness_auto` with `--json`. Check the model before you save it, because its provider bills each search.
 - **One model only:** `--witness self` lets the build's own model write the probes in a new session, in every harness that has the check. Use `self:<thinking>` to set its thinking level. A model of another family is the stronger check.
 - **Save the choices once:** `--write-user-config` puts the models you name in [your own config](#save-your-own-settings), and also the [style preferences](../packs/opinion/README.md) of `--opinions <names>`. The printed commands then need no options for them. It keeps the other settings there, saves the previous version as `config.json.bak`, and refuses a file inside the project.
@@ -72,16 +72,14 @@ modulator init --witness auto --write-user-config      # or let init choose the 
 
 `modulator config path` prints where the file is: `~/.config/modulator/config.json` on macOS and Linux, `%APPDATA%\modulator\config.json` on Windows. See [your own config](cli-and-configuration.md#your-own-config) for all settings.
 
-`witness_models` takes one or two names, each `provider/model[:thinking]` or `self[:thinking]`. It turns on the billed [witness check](cli-and-configuration.md#witness-check-in-pi) for each `build` in Pi, `dsh` and Claude Code. It replaces the review by the build's own model, unless you choose a review model. `review_model` and `second_look_model` turn on a billed review and second look for each `build` in Pi, `dsh`, Claude Code and Codex. The other harnesses have none of these checks. `modulator-harness` reads this file only with `--use-user-config`. Flags and environment variables override this file, and a repository's `.modulator/config.json` cannot set these models.
+`witness_models` takes one or two names, each `provider/model[:thinking]` or `self[:thinking]`. It turns on the billed [witness check](cli-and-configuration.md#witness-check-in-pi) for each `build` in Pi, `dsh` and Claude Code. It replaces the review by the build's own model, unless you choose a review model. `review_model` and `second_look_model` turn on a billed review and second look for each `build` in Pi, `dsh`, Claude Code and Codex. The other harnesses have none of these checks. `modulator-harness` reads this file only with `--use-user-config`. Flags and plugin options override this file, and a repository's `.modulator/config.json` cannot set these models.
 
 | Harness | Witness check for one session | Reads `witness_models` | Skip it for one session |
 | --- | --- | --- | --- |
-| [Pi](cli-and-configuration.md#witness-check-in-pi) | `--modulator-witness <models>` or `PI_MODULATOR_WITNESS=<models>` | Yes | `PI_MODULATOR_WITNESS=""` |
-| [`dsh`](adapters/dsh-adapter.md#witness-check) | `DSH_MODULATOR_WITNESS=<models>` | Yes | `DSH_MODULATOR_WITNESS=""` |
-| [Claude Code](adapters/claude-code-adapter.md#witness-check) | `CLAUDE_MODULATOR_WITNESS=<models>` | Yes | `CLAUDE_MODULATOR_WITNESS=""` |
-| [`modulator-harness`](headless-harness.md#witness-check) | `--witness <models>` or `MODULATOR_WITNESS=<models>` | With `--use-user-config` | Leave out the flag and set `MODULATOR_WITNESS=""` |
-
-`MODULATOR_WITNESS` also works in Pi, `dsh` and Claude Code, where the variable of the harness overrides it.
+| [Pi](cli-and-configuration.md#witness-check-in-pi) | `--modulator-witness <models>` | Yes | `--modulator-witness ""` |
+| [`dsh`](adapters/dsh-adapter.md#witness-check) | The `witness` plugin setting | Yes | An empty `witness` plugin setting |
+| [Claude Code](adapters/claude-code-adapter.md#witness-check) | No option: save `witness_models` | Yes | `modulator config unset witness_models` |
+| [`modulator-harness`](headless-harness.md#witness-check) | `--witness <models>` | With `--use-user-config` | Leave out both options |
 
 ### Pi (`7/7` capabilities + 4 skills)
 
@@ -101,7 +99,7 @@ Then start `pi` in your repository. Write a spec, read and correct it, build it,
 
 The build command turns the finish checks, the [stack rules](cli-and-configuration.md#automatic-stack-packs) and one self-review on for the session. Before that, Modulator is in the `chat` role: it only helps after failed tool calls and shortens long output. For work without a spec, use `/modulator build`, or start Pi with `pi --modulator-role build`. To make `build` the default, run `modulator config set role build`.
 
-> **Cost:** finishing a `build` on an eligible workhorse model runs one isolated review session with the same model. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). To skip the review, run `/modulator review-off`, pass `--modulator-no-review` or set `MODULATOR_NO_REVIEW=1`.
+> **Cost:** finishing a `build` on an eligible workhorse model runs one isolated review session with the same model. [Some `build` rules, including this review, do not apply to frontier models](../README.md#roles-and-model-billing). To skip the review, run `/modulator review-off`, or pass `--modulator-no-review`.
 
 [Modulator for Pi](adapters/pi-adapter.md) describes the workflow, what you see and the commands.
 
@@ -121,7 +119,7 @@ The workflow is the same everywhere. Install Modulator, write a spec, correct it
 | [OpenCode](adapters/opencode-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
 | [Kilo Code](adapters/kilo-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
 | [Cline CLI](adapters/cline-adapter.md) | From GitHub | `/modulator-spec`, `/modulator-build`, `/modulator-review` |
-| [Strix](adapters/strix-adapter.md) (experimental) | A launcher in place of `strix` | None. Set `STRIX_MODULATOR_ROLE=build` |
+| [Strix](adapters/strix-adapter.md) (experimental) | A launcher in place of `strix` | None. Set `MODULATOR_ROLE=build` |
 
 "Built plugin" means that you build it from a checkout first, because no plugin is published yet:
 
@@ -131,7 +129,7 @@ node scripts/build-plugin.mjs ~/modulator-plugins
 
 The folder must be new. Keep it after the install, because Claude Code and `dsh` run the plugin from there. `modulator init` prints this command and the install commands for the agents that you have.
 
-OpenCode 1.x and Kilo Code cannot hold a finish. If you name a stack with `MODULATOR_STACK` there, activation stops when that stack pack has a finish check. Leave the stack to [automatic detection](./cli-and-configuration.md#automatic-stack-packs), or disable that check. See the [OpenCode guide](./adapters/opencode-adapter.md#compatible-subset-configuration).
+OpenCode 1.x and Kilo Code cannot hold a finish. They leave out the finish checks of the shipped stacks and name them. A finish check of a team or personal pack stops activation there until you disable it. See the [OpenCode guide](./adapters/opencode-adapter.md#compatible-subset-configuration).
 
 ### What runs in each setup
 
@@ -152,8 +150,8 @@ This table says which rules run. It does not say how much a setup improves resul
 
 The extra requests and how to avoid them:
 
-- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip both review and second look. In Pi, turn both off with `--modulator-no-review`, `MODULATOR_NO_REVIEW=1` or `/modulator review-off`.
-- **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`MODULATOR_DISABLE_RULES`](cli-and-configuration.md#cross-harness-settings).
+- **Self-review** starts at most one review session for each `build` session, on models that are [not excluded](../README.md#roles-and-model-billing). In `dsh`, add `fresh-self-review` to `disabled_rules` in your own config to skip both review and second look. In Pi, turn both off with `--modulator-no-review` or `/modulator review-off`.
+- **Held finishes:** when a check is open, the model has to continue, up to a [limit](../packs/README.md#unresolved-checks-and-self-review). To stop one check from doing this, add its rule to [`disabled_rules`](cli-and-configuration.md#your-own-config).
 - **Cut-off replies:** `build` in Pi continues a reply that reached the output limit, at most twice per session. `chat` does not.
 
 To see this for yourself, run a scripted session from a source checkout. It makes no model calls and needs no API key, `dsh` or OpenCode. The Pi setups need an installed Pi.
@@ -184,8 +182,8 @@ Skipped:   1 rule match (cooldown)
 ```
 
 - **Which session:** the one with the newest record on this machine, from any project, because records do not name the project. A review that a build started is part of that build, so its own session is not chosen. Use `--session <id>` for another one, or `--file <path>` for an exported file.
-- **Review verdicts and findings:** records only show whether a review passed. To keep the verdict and the number of findings, start Pi with `MODULATOR_CAPTURE_EVENTS=1`. This stores [raw events](cli-and-configuration.md#local-storage-and-privacy), so read what they contain first.
-- **Witness check:** a `Witness:` line appears if a reproduced counterexample held the finish. With `MODULATOR_CAPTURE_EVENTS=1` it also says how many times. Session records do not hold the number of searches, probes or cleared replays, and a search that found nothing leaves no line. If the agent finished although a probe still failed, Pi showed a notice at the end of the build.
+- **Review verdicts and findings:** records only show whether a review passed. To keep the verdict and the number of findings, run `modulator config set capture_events on`. This stores [raw events](cli-and-configuration.md#local-storage-and-privacy), so read what they contain first.
+- **Witness check:** a `Witness:` line appears if a reproduced counterexample held the finish. With `capture_events` on it also says how many times. Session records do not hold the number of searches, probes or cleared replays, and a search that found nothing leaves no line. If the agent finished although a probe still failed, Pi showed a notice at the end of the build.
 - **"Later passed" and "later fixed"** mean that the check passed after Modulator stepped in. They do not prove that Modulator was the reason.
 - **Turns, time and spend** run up to the last record. Spend is left out if the harness did not report it.
 - **DSH and OpenCode:** if you gave them their own state folder, pass it with `--state-dir`. `modulator-harness` stores no records, so its runs do not appear here.
@@ -218,7 +216,7 @@ SANDBOX="$MODULATOR_LAB/repo"
 STATE="$MODULATOR_LAB/state"
 WORK="$MODULATOR_LAB/work"
 mkdir -p "$SANDBOX" "$STATE" "$WORK" || exit 1
-unset "${!MODULATOR_@}" "${!PI_MODULATOR_@}" "${!DSH_MODULATOR_@}" "${!OPENCODE_MODULATOR_@}"
+unset MODULATOR_ROLE MODULATOR_MODE MODULATOR_USER_CONFIG
 unset DSH_LIVE_ADAPTER OPENCODE_LIVE_ADAPTER
 export MODULATOR_ROOT MODULATOR_STATE_DIR="$STATE"
 git -C "$SANDBOX" init -q
@@ -393,13 +391,11 @@ OPENCODE_LIVE_ADAPTER=1 OPENCODE_BIN="$(command -v opencode)" \
     -- "Inspect the repository layout and list the files present.")
 
 # Headless DeepSeek Harness (after creating $WORK/modulator-patch.yml)
-node -e 'console.log("- insert:\n    - id: modulator\n      name: " + JSON.stringify(process.argv[1]))' \
+node -e 'console.log("- insert:\n    - id: modulator\n      name: " + JSON.stringify(process.argv[1]) + "\n      config:\n        stacks: typescript-node\n        disabled_rules: fresh-self-review")' \
   "$MODULATOR_ROOT/src/adapters/dsh/plugin.mjs" > "$WORK/modulator-patch.yml"
 
 (cd "$SANDBOX" && \
   MODULATOR_ROLE=build \
-  MODULATOR_STACK=typescript-node \
-  DSH_MODULATOR_DISABLE_RULES=fresh-self-review \
   MODULATOR_STATE_DIR="$STATE" \
   "$DSH_BIN" --profile headless --patch "$WORK/modulator-patch.yml" \
     "Inspect the repository and summarize its layout.")
