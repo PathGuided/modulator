@@ -585,6 +585,31 @@ test('v2 E2E: universal + stack + unapproved/approved/tampered .modulator/ team 
   }
 });
 
+test('v2 E2E: explicit read of a >300-line (>16KB) source file is not offloaded by offload-large-output', async (t) => {
+  const lines = Array.from({ length: 400 }, (_, i) => `export const line_${i + 1} = "${'x'.repeat(50)}";`);
+  lines[199] = 'export function criticalLifecycleHook() { return "MIDDLE_MARKER_VISIBLE"; }';
+  const ws = makeTempGitRepo({ 'src/lifecycle.mjs': lines.join('\n') + '\n' });
+  t.after(ws.cleanup);
+
+  const run = await runV2PiSession({
+    workspace: ws,
+    env: { MODULATOR_ROLE: 'build' },
+    flags: { 'modulator-no-review': true },
+    prompts: ['Read src/lifecycle.mjs'],
+    responses: [
+      () => piAi.fauxAssistantMessage([piAi.fauxToolCall('read', { path: 'src/lifecycle.mjs' })], { stopReason: 'toolUse' }),
+      () => piAi.fauxAssistantMessage('Read complete.'),
+    ],
+  });
+
+  const [readRes] = run.toolResults;
+  assert.equal(readRes.toolName, 'read');
+  assert.equal(readRes.isError, false);
+  assert.equal(readRes.details.storedArtifactPath, undefined, 'explicit source read must not be offloaded');
+  assert.match(readRes.firstText, /MIDDLE_MARKER_VISIBLE/, 'middle lines of >300-line source file must remain intact');
+  assert.equal(run.records.filter((r) => r.opportunity.rule_id === 'offload-large-output').length, 0);
+});
+
 test('v2 E2E: active vs silent vs off mode — edit-mismatch, offload-large-output, ts-typecheck-before-finish refusal', async () => {
   const wsActive = makeTempGitRepo();
   const wsSilent = makeTempGitRepo();
