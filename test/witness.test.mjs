@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { loadHostPi } from '../demo/run-demo.mjs';
 import { createUsageCounter } from '../src/adapters/pi/in-process-session.mjs';
 import {
-  classifyProbe, findWitnesses, isolatedEnv, parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile,
+  classifyProbe, findWitnesses, isolatedEnv, parseWitnessReply, probeDestination, replayWitnesses, resolveProbeFile, searchShell,
 } from '../src/adapters/pi/witness.mjs';
 import { startStub } from './model-stub.mjs';
 import { answerNpmRoot } from './npm-root.mjs';
@@ -367,6 +367,25 @@ const pidIn = (text, name) => Number(new RegExp(`${name} (\\d+)`).exec(text)[1])
 const SERVERS = `sleep 60 > /dev/null 2>&1 & echo $! > group.pid; echo GROUP $!
 node -e "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { detached: true, stdio: 'ignore' }); child.unref(); console.log('APART', child.pid)"`;
 const HELD = 'sleep 60 & echo HELD $!';
+
+// node --test --test-name-pattern='live shell' test/witness.test.mjs
+test('a live shell keeps background jobs reachable after reporting the command status', async t => {
+  const { dir } = makeProject(t);
+  // Exercise the Windows shell protocol on POSIX too. Use native PIDs even in Git Bash.
+  const shell = searchShell(piAgent, dir, isolatedEnv(process.env, dir), { waitForJobs: true });
+  t.after(() => shell.stop());
+  const command = `node -e "require('fs').writeFileSync('server.pid', process.pid + ' ' + process.ppid); setTimeout(() => {}, 30000)" >/dev/null 2>&1 &
+echo started >&2
+exit 3`;
+  const result = await shell.tool.execute('start', { command, timeout: 5 });
+  assert.match(result.content[0].text, /started[^]*exited with code 3/);
+  const file = join(dir, 'server.pid');
+  for (let i = 0; i < 100 && !existsSync(file); i++) await sleep(20);
+  const [server, parent] = readFileSync(file, 'utf8').split(' ').map(Number);
+  assert.ok(parent > 1 && alive(server) && alive(parent));
+  shell.stop();
+  assert.ok(await ended(server));
+});
 
 // node --test --test-name-pattern='background processes' test/witness.test.mjs
 test('background processes live from one command to the next and are gone when the search ends', { skip }, async t => {

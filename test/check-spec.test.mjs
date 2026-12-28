@@ -189,7 +189,8 @@ test('modulator check-spec asks the named provider once without tools and writes
     }],
   });
   setEnv(t, { CHECK_SPEC_KEY: 'the-key-of-own' });
-  const requests = await installModels(t, dir, () => ({ text: reply, tokens: 4 }), { own: ['gpt'] }, '$CHECK_SPEC_KEY');
+  // A literal ID matching the capped thinking suffix must not divert the request.
+  const requests = await installModels(t, dir, () => ({ text: reply, tokens: 4 }), { own: ['gpt', 'gpt:high'] }, '$CHECK_SPEC_KEY');
 
   let stdout = '';
   let stderr = '';

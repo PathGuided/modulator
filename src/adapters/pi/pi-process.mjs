@@ -140,7 +140,7 @@ const hasExited = child => child.exitCode !== null || child.signalCode !== null;
 function launchTargets(children) {
   const rows = listProcesses(children.map(child => launchMarkers.get(child)).filter(Boolean));
   const ownGroup = rows.find(row => row.pid === process.pid)?.pgid;
-  if (!ownGroup) return [];
+  if (!ownGroup) return null;
   // The system can reuse Pi's PID once Pi has exited, but not while its process
   // group still has members.
   const own = new Set(children
@@ -161,32 +161,37 @@ function signalTarget(target, signal) {
  * Stop Pi and every command it started. Pi puts each command in its own process
  * group, so killing Pi's group alone leaves them running. This is synchronous:
  * nothing is left to a timer that a caller might exit before. Several launches
- * share one look at the process table.
+ * share one look at the process table. Returns false only when POSIX process
+ * lookup failed, so the caller can use its saved process groups in that case.
  */
 export function stopPi(...launched) {
   const children = launched.filter(child => child.pid);
-  if (!children.length) return;
+  if (!children.length) return true;
   if (process.platform === 'win32') {
     for (const child of children) {
       const result = spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000 });
       if (result.status !== 0) child.kill('SIGKILL');
     }
-    return;
+    return true;
   }
   // Freeze before killing. A stopped process cannot start another command, and
   // cannot exit and free its PID. Rescan until nothing new appears, then kill
   // children before parents.
   const targets = new Set();
+  let scanned = false;
   for (let known = -1; known < targets.size;) {
     known = targets.size;
-    for (const target of launchTargets(children)) {
+    const current = launchTargets(children);
+    if (!current) break;
+    scanned = true;
+    for (const target of current) {
       if (targets.has(target)) continue;
       targets.add(target);
       signalTarget(target, 'SIGSTOP');
     }
   }
   for (const target of [...targets].reverse()) signalTarget(target, 'SIGKILL');
-  if (targets.size) return;
+  if (targets.size) return true;
   for (const child of children) {
     // After Pi exits, its PID alone no longer proves what a signal would reach.
     if (hasExited(child)) continue;
@@ -196,4 +201,5 @@ export function stopPi(...launched) {
       child.kill('SIGKILL');
     }
   }
+  return scanned;
 }

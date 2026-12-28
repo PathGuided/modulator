@@ -399,7 +399,8 @@ async function queryModelForAmbiguities({ specText, repositoryContracts = '', mo
   const stopped = () => new Error(signal?.aborted ? 'Spec check cancelled.' : `Spec check timed out after ${timeoutMs}ms.`);
   const usage = createUsageCounter();
 
-  const handle = await openPiModel(thinking ? `${model}:${thinking}` : model, tmpdir());
+  // A literal model ID can end in ":high". Resolve the name before applying the thinking cap.
+  const handle = await openPiModel(model, tmpdir());
   let reply;
   try {
     // Another provider may recognize the entire qualified name as a model ID.
@@ -407,10 +408,11 @@ async function queryModelForAmbiguities({ specText, repositoryContracts = '', mo
     if (handle.label.split('/', 1)[0].toLowerCase() !== provider.toLowerCase()) {
       throw new Error(`Model "${model}" is not available from provider "${provider}".`);
     }
+    const selected = thinking ? handle.withThinking(thinking) : handle;
     const context = { messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] };
-    reply = await handle.retry(async () => {
+    reply = await selected.retry(async () => {
       limit.throwIfAborted();
-      const message = await handle.complete(context, { signal: limit });
+      const message = await selected.complete(context, { signal: limit });
       usage.add(message);
       return message;
     }, limit);

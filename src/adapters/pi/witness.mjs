@@ -8,6 +8,7 @@ import { constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSy
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, win32 } from 'node:path';
+import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { SECOND_LOOK_MAX_CHARS } from '../../harness/second-look.mjs';
 import { isPathInsideDir } from '../../packs/local-files.mjs';
@@ -344,7 +345,7 @@ const OUTPUT_GRACE_MS = 100;
  * Pi's `bash` tool, running its commands with `env` alone. What a command leaves in the background lives
  * until `stop`, so that a server started by one command can be used by the next.
  */
-function searchShell(piAgent, cwd, env) {
+export function searchShell(piAgent, cwd, env, { waitForJobs = !POSIX } = {}) {
   const children = new Set();
   const groups = new Set(); // Of shells that ended and left processes behind.
   let stopped = false;
@@ -353,11 +354,19 @@ function searchShell(piAgent, cwd, env) {
   function exec(command, dir, { onData, signal, timeout }) {
     return new Promise((resolvePromise, reject) => {
       if (stopped || signal?.aborted) return reject(new Error('aborted'));
-      const child = spawnPi('bash', ['-c', command], { cwd: dir, env, detached: POSIX, stdio: ['ignore', 'pipe', 'pipe'] });
+      // Windows taskkill /T needs a live parent. Report the command status before waiting for
+      // background jobs. Bash combines command output on stdout and keeps the original stderr
+      // for the status, so commands may still redirect their own stdout and stderr.
+      const script = waitForJobs ? `exec 9>&2 2>&1
+trap 'printf "%d\\n" "$?" >&9; wait' EXIT
+${command}` : command;
+      const child = spawnPi('bash', ['-c', script], { cwd: dir, env, detached: POSIX, stdio: ['ignore', 'pipe', 'pipe'] });
       children.add(child);
       let ended = false;
       let timedOut = false;
       let grace = null;
+      let status;
+      let settled = false;
       const end = () => {
         ended = true;
         stopPi(child);
@@ -368,6 +377,7 @@ function searchShell(piAgent, cwd, env) {
       }, Math.min(timeout * 1000, 2 ** 31 - 1));
       signal?.addEventListener('abort', end, { once: true });
       const settle = () => {
+        settled = true;
         clearTimeout(timer);
         clearTimeout(grace);
         signal?.removeEventListener('abort', end);
@@ -375,12 +385,21 @@ function searchShell(piAgent, cwd, env) {
         child.stderr?.destroy();
       };
       const finish = () => {
+        if (settled) return;
         settle();
         if (signal?.aborted) reject(new Error('aborted'));
         else if (timedOut) reject(new Error(`timeout:${timeout}`)); // Pi's tool reads the seconds from this.
-        else resolvePromise({ exitCode: child.exitCode ?? 128 + (osConstants.signals[child.signalCode] ?? 0) });
+        else resolvePromise({ exitCode: status ?? child.exitCode ?? 128 + (osConstants.signals[child.signalCode] ?? 0) });
       };
-      for (const stream of [child.stdout, child.stderr]) {
+      if (waitForJobs && child.stderr) {
+        createInterface({ input: child.stderr }).on('line', line => {
+          if (settled) return;
+          if (!/^\d+$/.test(line)) return onData(Buffer.from(line + '\n'));
+          status = Number(line);
+          grace ??= setTimeout(finish, OUTPUT_GRACE_MS);
+        });
+      }
+      for (const stream of waitForJobs ? [child.stdout] : [child.stdout, child.stderr]) {
         stream?.on('data', chunk => {
           onData(chunk);
           if (!ended) grace?.refresh();
@@ -391,7 +410,7 @@ function searchShell(piAgent, cwd, env) {
         reject(error);
       });
       child.once('exit', () => {
-        grace = setTimeout(finish, OUTPUT_GRACE_MS);
+        if (!settled) grace ??= setTimeout(finish, OUTPUT_GRACE_MS);
         // Windows can reuse the PID of an ended shell, and finds nothing that the shell left.
         if (!POSIX) return children.delete(child);
         try {
@@ -406,12 +425,16 @@ function searchShell(piAgent, cwd, env) {
   return {
     tool: piAgent.createBashToolDefinition(cwd, { operations: { exec }, exposeSessionEnvironment: false }),
     stop() {
+      if (stopped) return;
       stopped = true;
-      stopPi(...children);
-      // Where `ps` is refused, `stopPi` finds nothing of an ended shell. A group keeps its number while
-      // it has members, so those that had members can still be stopped by it.
+      if (stopPi(...children)) return;
+      // No process table. If the exited shell's PID is occupied again, the group number may
+      // belong to a new launch. Only signal the group when the old leader is still absent.
       for (const group of groups) {
-        try { process.kill(-group, 'SIGKILL'); } catch { /* Already gone. */ }
+        try { process.kill(group, 0); } catch (error) {
+          if (error.code !== 'ESRCH') continue;
+          try { process.kill(-group, 'SIGKILL'); } catch { /* Already gone. */ }
+        }
       }
     },
   };
