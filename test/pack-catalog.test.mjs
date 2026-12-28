@@ -410,6 +410,14 @@ describe('Role gating for chat, build, and review', () => {
     assert.ok(rule, 'universal pack must contain offload-large-output');
     assert.deepEqual(rule.when.tool, ['bash', 'grep', 'find', 'ls']);
   });
+
+  it('excludes muse-ember from use-edit-tools and alerts on every truncated write without cooldown', () => {
+    const universal = loadJson('packs/universal/pack.json');
+    const useEdit = universal.rules.find((r) => r.id === 'use-edit-tools');
+    assert.ok(useEdit?.when?.model?.exclude?.includes('muse-ember*'));
+    const truncated = universal.rules.find((r) => r.id === 'recover-truncated-write');
+    assert.equal(truncated?.limit?.cooldown_turns, undefined);
+  });
 });
 
 describe('Model exclusions protect frontier/high-cost models from workhorse habit overhead', () => {
@@ -482,8 +490,12 @@ describe('Model exclusions protect frontier/high-cost models from workhorse habi
     for (const id of workhorseHabitRuleIds) {
       const rule = byId.get(id);
       assert.ok(rule, `Missing expected workhorse habit rule "${id}"`);
-      // In a trial, this reminder made HY4.1 Flash take more turns at a higher cost.
-      const own = id === 'batch-calls' ? { exclude: ['hy4*', 'hy-*', 'hunyuan*'] } : {};
+      // Model-specific exclusions where a rule is known to regress or amplify an upstream provider bug.
+      const own = id === 'batch-calls'
+        ? { exclude: ['hy4*', 'hy-*', 'hunyuan*'] }
+        : id === 'use-edit-tools'
+          ? { exclude: ['muse-ember*'] }
+          : {};
       assert.deepEqual(rule.when.model, { exclude_group: 'frontier', ...own }, `Rule "${id}" must use the shared frontier group`);
 
       for (const frontier of FRONTIER_MODELS) {

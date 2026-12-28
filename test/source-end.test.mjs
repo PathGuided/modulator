@@ -34,6 +34,10 @@ const COMPLETE = {
     'f"{{("',
     'from a import *',
     'def f(): ...',
+    'if x: return 1',
+    'if x \\\n    and y:\n    pass',
+    'return a if x else b',
+    'match = 1\ncase(x)',
     'x = 0.',
     '# only a comment:',
     'rb"\\"("',
@@ -71,6 +75,12 @@ test('source that stops inside something names where it opened', () => {
     ['a.exs', 'f = fn x ->', 'the file ends before the "fn" on line 1 is closed'],
     ['a.py', 'x = 1\nclass A(B', 'the file ends before the "(" on line 2 is closed'],
     ['a.py', 'x = 1\n\ndef f():\n    # todo\n', 'the file ends before the statement on line 3 is complete'],
+    ['a.py', 'def f(x, y):\n    if x ', 'the file ends before the statement on line 2 is complete'],
+    ['a.py', 'def f(n):\n    while n\n    # comment\n', 'the file ends before the statement on line 2 is complete'],
+    ['a.py', 'if a[0:1] ', 'the file ends before the statement on line 1 is complete'],
+    ['a.py', 'if d["a:b"] ', 'the file ends before the statement on line 1 is complete'],
+    ['a.py', 'if (\n    x\n)', 'the file ends before the statement on line 1 is complete'],
+    ['a.py', 'async def run(x)', 'the file ends before the statement on line 1 is complete'],
   ]) assert.deepEqual(checkSourceEnd(path, text), { parse_ok: false, parse_error: error }, text);
 });
 

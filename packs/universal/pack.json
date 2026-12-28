@@ -4,7 +4,7 @@
   "layer": "universal",
   "version": "2.0.0",
   "owner": "pathguided",
-  "digest": "sha256:730fa494dbabee5ad2fd4168b2245db56d7659136daca89b6a865e74789a29ba",
+  "digest": "sha256:f8fd6e3704546d4464717ab135b531ef51a482081bbce3d50a2d1bf7d4cce3a6",
   "description": "Clean, hint-free universal defaults for chat, build, and review sessions. Provides low-cost recovery and output hygiene in chat, workhorse habit reminders with frontier model exclusions, and verification and gated isolated self-review in build and review.",
   "rules": [
     {
@@ -151,9 +151,6 @@
       "expect": {
         "detector": "file_parses",
         "within_turns": 3
-      },
-      "limit": {
-        "cooldown_turns": 2
       },
       "tags": [
         "recovery",
@@ -311,7 +308,10 @@
           "bash"
         ],
         "model": {
-          "exclude_group": "frontier"
+          "exclude_group": "frontier",
+          "exclude": [
+            "muse-ember*"
+          ]
         },
         "detector": "shell_rewrote_source"
       },
