@@ -419,6 +419,20 @@ describe('Claude Code witness check', { concurrency: 4, skip }, () => {
     }
   });
 
+  // node --test --test-name-pattern='finish check stays open' test/claude-code-witness.test.mjs
+  it('runs with the review when a finish check stays open, and still names that check', async (t) => {
+    const session = createSession(t, [{ probes: [EMPTY] }], {}, { review_model: 'anthropic/opus' });
+    await session.begin();
+    await session.edit(`/*\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n*/\n${BUGGY}`);
+    assert.equal((await session.stop()).decision, 'block');
+    assert.deepEqual(session.launches(null), [], 'a refused finish only postpones them');
+    assert.match((await session.stop(true)).reason, /^\[modulator witness\]/);
+    const ended = await session.stop(true);
+    assert.equal(ended.decision, undefined);
+    assert.match(ended.systemMessage, /Incomplete verification[^]*diff-hygiene/);
+    assert.deepEqual([session.launches('review').length, session.launches().length], [1, 1]);
+  });
+
   // node --test --test-name-pattern='reads the changes again' test/claude-code-witness.test.mjs
   for (const command of ['status', 'log']) {
     it(`reads the changes again when Git ${command} fails, and says so when they stay unreadable`, async (t) => {

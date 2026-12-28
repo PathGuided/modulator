@@ -1057,7 +1057,7 @@ describe('Obligation lifecycle deep nuances (Guarantee 3 & One team rule)', () =
     assert.equal(f1.actions.length, 1);
     assert.equal(f1.actions[0].action_type, 'refuse');
 
-    // 2nd finish attempt in EXACT SAME unresolved state diff1 -> suppressed by retry_limit_exhausted, surfaces remaining_gaps!
+    // 2nd finish attempt in EXACT SAME unresolved state diff1 -> refusal suppressed by retry_limit_exhausted, surfaces remaining_gaps and launches the review!
     const f2 = engine.evaluate(makeEvent({
       turn: 3,
       seq: 3,
@@ -1066,31 +1066,10 @@ describe('Obligation lifecycle deep nuances (Guarantee 3 & One team rule)', () =
       finish_kind: 'completion_tool',
       observations: { git: { diff_sha256: diff1, changed_files: ['db/migrations/001.sql'] }, facts: { review_brief: 'brief' } },
     }));
-    assert.equal(f2.actions.length, 0);
+    assert.deepEqual(f2.actions.map((a) => a.action_type), ['review']);
     assert.equal(f2.records.find((r) => r.opportunity.rule_id === 'migration-needs-rollback').decision.suppression_reason, 'retry_limit_exhausted');
     assert.equal(f2.remaining_gaps.length, 1);
     assert.equal(f2.remaining_gaps[0].rule_id, 'migration-needs-rollback');
-
-    // Now verify diff1 -> finish launches fresh-self-review!
-    engine.evaluate(makeEvent({
-      turn: 4,
-      seq: 4,
-      type: 'tool_result',
-      call_id: 'c2',
-      tool: 'bash',
-      is_error: false,
-      observations: { test_runs: [{ command: 'npm run db:test-rollback', passed: true, revision_sha256: diff1 }] },
-    }));
-    const f3 = engine.evaluate(makeEvent({
-      turn: 5,
-      seq: 5,
-      type: 'finish',
-      finish_status: 'attempt',
-      finish_kind: 'completion_tool',
-      observations: { git: { diff_sha256: diff1 }, facts: { review_brief: 'Review diff1.' } },
-    }));
-    assert.equal(f3.actions.length, 1);
-    assert.equal(f3.actions[0].action_type, 'review');
 
     // Review returns needs-fix
     engine.evaluate(makeEvent({
@@ -1370,15 +1349,16 @@ describe('Evidence and finish decisions across events', () => {
     assert.equal(second.remaining_gaps[0].reason, 'cost_budget_exhausted');
   });
 
-  // node --test --test-name-pattern='withholds a review' test/core-engine.test.mjs
-  it('withholds a review for unresolved checks unless every one opts out with blocks_review: false', () => {
+  // node --test --test-name-pattern='reviews over unresolved checks' test/core-engine.test.mjs
+  it('reviews over unresolved checks unless one of them sets blocks_review: true', () => {
     const optional = {
       ...check, id: 'read-diff', if_ignored: { refuse: 'Read the diff.', blocks_review: false },
     };
+    const blocking = { ...check, id: 'blocking', if_ignored: { ...check.if_ignored, blocks_review: true } };
     for (const [rules, expected] of [
       [[optional], 'review'],
-      [[check], undefined],
-      [[optional, check], undefined],
+      [[check], 'review'],
+      [[check, blocking], undefined],
     ]) {
       const engine = create([...rules, review]);
       engine.evaluate(edit());

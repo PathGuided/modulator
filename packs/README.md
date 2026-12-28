@@ -83,7 +83,12 @@ Write the patterns in `when.path` relative to the folder where the agent session
 
 ## Unresolved Checks and Self-Review
 
-A rule with `if_ignored.refuse` holds a finish open. When the refusal limit is reached, the finish is accepted with the check still unresolved. By default an unresolved check also skips the automatic self-review, because the code may be broken or unverified. Set `"blocks_review": false` beside `refuse` when the check does not say that. Of the bundled rules, only `inspect-diff` (off by default) does this: an unread diff is a reason to review.
+A rule with `if_ignored.refuse` holds a finish open. When the refusal limit is reached, the finish is accepted with the check still unresolved. The automatic self-review, the second look and the witness check still run then, within their usual limits, because some projects cannot satisfy a check on every machine. For example, a few tests can need a tool or a network that is missing. A spending or time limit that was reached still stops them.
+
+Two values of `blocks_review` beside `refuse` change this:
+
+- **`true`** skips the self-review, the second look and the witness check while the check is unresolved. No bundled rule does this.
+- **`false`** says that the open check needs no warning, because it does not mean that the code is broken or unverified. Of the bundled rules, only `inspect-diff` (off by default) does this.
 
 In Pi, a finish that ends this way warns the user once with "Incomplete verification", the open checks and the limit that stopped the refusals: the refusal limit, the spending limit or the time limit. Without a UI, as in `--print` and JSON modes, the warning goes to stderr. There is no warning when every open check sets `"blocks_review": false`. Pi's exit code does not change. DSH gives the same warning [on stderr](../docs/adapters/dsh-adapter.md#unresolved-checks).
 

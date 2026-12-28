@@ -303,8 +303,7 @@
         },
         "blocks_review": {
           "type": "boolean",
-          "default": true,
-          "description": "Whether leaving this check unresolved skips an automatic review. Set false only when an unresolved check does not mean the code is broken or unverified."
+          "description": "Set true to skip the automatic review while this check is unresolved. Set false only when an unresolved check needs no warning, because it does not mean the code is broken or unverified."
         }
       }
     },

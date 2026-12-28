@@ -246,7 +246,7 @@ modulator config set second_look_model anthropic/opus
 
 Both run only in the `build` role. An `anthropic/` model runs in `claude`, and any other in Pi.
 
-When the finish checks are resolved and the session changed something, `Stop` copies the workspace to a folder outside the checkout and starts the reviewer there. The copy starts at the commit where the session began, so commits made during the session are reviewed too. The reviewer gets the diff, the spec that you named with `/modulator:build`, and your messages from this session. Without a spec it judges the change against those messages. Files are never changed in your checkout, and the copy is deleted afterwards.
+When the finish checks are resolved or [can no longer hold the finish](../../packs/README.md#unresolved-checks-and-self-review), and the session changed something, `Stop` copies the workspace to a folder outside the checkout and starts the reviewer there. The copy starts at the commit where the session began, so commits made during the session are reviewed too. The reviewer gets the diff, the spec that you named with `/modulator:build`, and your messages from this session. Without a spec it judges the change against those messages. Files are never changed in your checkout, and the copy is deleted afterwards.
 
 When `/modulator:build` starts a build in a checkout that already has changes, the review compares against the files as they were when you ran the command. Modulator saves the baseline in private Git objects alongside the session file and deletes it with the session’s other state. If Git can no longer compare against this baseline, such as after the session switches to unrelated history, the hook reports that the review could not run.
 

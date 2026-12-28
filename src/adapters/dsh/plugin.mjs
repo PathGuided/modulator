@@ -36,7 +36,7 @@ import {
 import { stackFileFacts } from '../stack-signals.mjs';
 import { frameworkFacts } from '../framework-context.mjs';
 import { createStackSession, fileCheckRules, finishStackEvidence, stackDigestRoles } from '../stack-session.mjs';
-import { PARENT_LIMIT_REASONS, describeUnresolvedChecks } from '../unresolved-checks.mjs';
+import { PARENT_LIMIT_REASONS, describeUnresolvedChecks, stopsReviews } from '../unresolved-checks.mjs';
 import { resolveSessionConfig } from '../../config/resolve-config.mjs';
 import { parseWitnessModels, resolveWitnessModel } from '../../config/user-config.mjs';
 import { createEngine } from '../../core/index.mjs';
@@ -1550,15 +1550,15 @@ export function attachDshModulator(ctx, options = {}) {
           deliveryCtx.review ? { enteredRepairPhase: true, reviewResult: { verdict: 'needs-fix' } } : { hold: 'findings' });
         return;
       }
-      if (checked?.passed || (replacesReview && buildRevision(git) !== null)) {
+      const withheld = stopsReviews(decision.remaining_gaps);
+      if (!withheld && (checked?.passed || (replacesReview && buildRevision(git) !== null))) {
         const message = await takeSecondLook(st, git, stop);
         if (message) {
           continueWith(message, 'Second look from Modulator', { secondLook: message });
           return;
         }
       }
-      // Finish checks that are still open mean that the build is known to be incomplete.
-      if (stop.aborted || decision.remaining_gaps?.length) return;
+      if (stop.aborted || withheld) return;
       const message = await takeWitnesses(st, git, stop);
       if (message) continueWith(message, 'Witness check from Modulator', { witness: message });
     });

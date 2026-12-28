@@ -273,7 +273,7 @@ test('rejecting a finding does not excuse a later change that no review covered'
 test('a finish gate that is still open is blocked, not finished', async t => {
   const { complete } = scripted([
     bash(`printf '<<<<<<< HEAD\\nexport const add = 1;\\n=======\\n>>>>>>> x\\n' > add.mjs`), bash('git diff HEAD'),
-    text('Done.'), text('Still done.'),
+    text('Done.'), text('Still done.'), text(PASS),
   ]);
   const result = await build(setup(t), complete);
   assert.equal(result.outcome, 'blocked');
@@ -331,7 +331,7 @@ test('the TypeScript gate blocks a bash edit that was never type-checked', async
   writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 1;\n');
   git(repo.cwd, 'add', '.');
   git(repo.cwd, 'commit', '-qm', 'ts');
-  const { complete } = scripted([bash(`echo 'export const sum: string = 2;' > sum.ts`), text('Done.'), text('Still done.')]);
+  const { complete } = scripted([bash(`echo 'export const sum: string = 2;' > sum.ts`), text('Done.'), text('Still done.'), text(PASS)]);
   const result = await build(repo, complete, { stacks: ['typescript-node'] });
   assert.equal(result.outcome, 'blocked');
   assert.match(result.reason, /ts-typecheck-before-finish/);
@@ -349,7 +349,7 @@ test('a team file check blocks a build until its command passes', async t => {
     git(repo.cwd, 'add', '.');
     git(repo.cwd, 'commit', '-qm', 'Add a team check');
     createTrustStore({ stateDir: join(repo.outer, 'state') }).approve({ repoPath: repo.cwd, pack });
-    const replies = outcome === 'blocked' ? [text('Done.'), text('Still done.')] : [text('Done.'), text(PASS)];
+    const replies = outcome === 'blocked' ? [text('Done.'), text('Still done.'), text(PASS)] : [text('Done.'), text(PASS)];
     const result = await build(repo, scripted([fix('+'), bash(check), ...replies]).complete);
     assert.equal(result.outcome, outcome, result.reason);
     if (outcome === 'blocked') assert.match(result.reason, /test-before-finish/);
@@ -791,7 +791,7 @@ test('a file changed with the Pi write tool needs a new TypeScript check', async
   git(repo.cwd, 'add', '.');
   git(repo.cwd, 'commit', '-qm', 'ts');
   const { complete } = scripted([
-    call('write', { path: 'sum.ts', content: 'export const sum: string = 2;\n' }), text('Done.'), text('Still done.'),
+    call('write', { path: 'sum.ts', content: 'export const sum: string = 2;\n' }), text('Done.'), text('Still done.'), text(PASS),
   ]);
   const result = await build(repo, complete, { stacks: ['typescript-node'], createFileTools });
   assert.equal(result.outcome, 'blocked');
@@ -986,7 +986,7 @@ for (const separate of [false, true]) {
     });
     await build(repo, scripted(steps).complete, { stacks, maxTurns: steps.length });
     rmSync(generated);
-    const result = await resume(repo, scripted([text('Done.'), text('Still done.')]).complete, { stacks });
+    const result = await resume(repo, scripted([text('Done.'), text('Still done.'), text(PASS)]).complete, { stacks });
     assert.equal(result.outcome, 'blocked', result.reason);
     assert.match(result.reason, /ts-typecheck-before-finish/);
   });
@@ -1011,7 +1011,7 @@ test('an earlier type check counts only for the files it checked', async t => {
 
   // For example, by a command that was still running when the session stopped.
   writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum = 2;\n');
-  const changed = await resume(repo, scripted([text('Done.'), text('Still done.')]).complete, { stacks, run: 'run-3' });
+  const changed = await resume(repo, scripted([text('Done.'), text('Still done.'), text(PASS)]).complete, { stacks, run: 'run-3' });
   assert.equal(changed.outcome, 'blocked');
   assert.match(changed.reason, /ts-typecheck-before-finish/);
 });
@@ -1025,7 +1025,7 @@ test('a TypeScript change from messages alone still needs a check', async t => {
   const check = bash('npx tsc --noEmit');
   byHand(repo, [user('Add sum.'), calls(edit, check), answer(edit, ''), answer(check, '')]);
   writeFileSync(join(repo.cwd, 'sum.ts'), 'export const sum: string = 2;\n');
-  const result = await resume(repo, scripted([text('Done.'), text('Still done.')]).complete, { stacks: ['typescript-node'] });
+  const result = await resume(repo, scripted([text('Done.'), text('Still done.'), text(PASS)]).complete, { stacks: ['typescript-node'] });
   assert.equal(result.outcome, 'blocked');
   assert.match(result.reason, /ts-typecheck-before-finish/);
   assert.ok(result.unrestored_checks.includes('ts-typecheck-before-finish'));

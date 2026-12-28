@@ -272,7 +272,7 @@ Use `modulator explain --repo . --adapter <pi|dsh|opencode|opencode2|hermes|clau
 
 A build can end while a finish check is still open, because [refusals are limited](../packs/README.md#unresolved-checks-and-self-review). Pi's exit code stays the same, but scripts can read the open checks, including those with `"blocks_review": false`:
 
-- **`modulator_complete_build`:** `details.unresolvedChecks` lists each open check with its `ruleId`, `reason`, `message` and `blocksReview`. The list is empty when none is open. `details.ok` means only that the build ended.
+- **`modulator_complete_build`:** `details.unresolvedChecks` lists each open check with its `ruleId`, `reason`, `message` and `blocksReview`, which is `null` unless the rule sets `blocks_review`. The list is empty when none is open. `details.ok` means only that the build ended.
 - **An ordinary stop:** the session gets a `modulator-unresolved-checks` custom entry with the same list in `data.checks`. `--mode json` prints it as an `entry_appended` event. The model does not see it. There is no entry when no check is open.
 
 The list covers one finish. Once a finish ends, its open checks are closed, and a later finish lists them only if they are triggered again. In `silent` mode nothing is enforced, so there is no list.
@@ -372,7 +372,7 @@ With `--modulator-second-look`, a second model reads the task and the diff once 
 
 The agent gets these as places to check, not as findings, and is told to leave code that already follows the specification as it is.
 
-- **When it runs:** only in `active` mode and the `build` role, after a completed review or in place of one that a witness check replaces. There is none if reviews are off, if the agent rejected a finding, or if a finish check is unresolved. If the build's model gets no review, there is a second look only with a witness check that replaces the review.
+- **When it runs:** only in `active` mode and the `build` role, after a completed review or in place of one that a witness check replaces. There is none if reviews are off, if the agent rejected a finding, or if an unresolved finish check [skips reviews](../packs/README.md#unresolved-checks-and-self-review). If the build's model gets no review, there is a second look only with a witness check that replaces the review.
 - **Cost:** its provider bills one request and receives the spec, your messages and the diff, including new files that Git does not ignore. The request counts toward `max_spend_usd` and `max_elapsed_ms`. The edits that follow use the normal spending and time limits too, and get another review only if the review limit allows one.
 - **Limits:** ten minutes, and 600,000 characters for the task and diff together. `xhigh` and `max` thinking are lowered to `high`. Without a thinking level in the model name, it uses the session's level.
 - **If it fails**, or a limit is reached, you get a warning and the build finishes normally.
@@ -392,7 +392,7 @@ pi --modulator-role build --modulator-witness provider/model-a,other-provider/mo
 
 The agent gets the failing probes with their output as observations, and is told to check them against the specification and to leave code that already follows it as it is. When it finishes again after a change, Modulator runs the same probes on the new code. Those that still fail hold the build once more, and only once. When that check ends, a notice names any probes that still fail. With two models, the second one then checks the repaired change without seeing the probes of the first.
 
-- **When it runs:** only in `active` mode and the `build` role, for a change in a Git repository, after all finish checks pass. Each model runs once per session. `--modulator-no-review` and `/modulator review-off` turn it off too.
+- **When it runs:** only in `active` mode and the `build` role, for a change in a Git repository, after the finish checks pass or [can no longer hold the build](../packs/README.md#unresolved-checks-and-self-review). Each model runs once per session. `--modulator-no-review` and `/modulator review-off` turn it off too.
 - **Self-review:** the witness check replaces the self-review by the build's own model. If you set a [review model](#cli-flags-and-environment-variables), that review still runs first. A [second look](#second-look-in-pi) runs before the witness check.
 - **Cost:** each provider bills a session with several requests, and receives the spec, your messages, and the files and output that its model reads. This counts toward `max_spend_usd` and `max_elapsed_ms`. Running the probes again costs nothing.
 - **Limits:** ten minutes for each model, 90 seconds for each probe run, and 600,000 characters for the task and diff together. A probe that does not end in time counts as a failure. `xhigh` and `max` thinking are lowered to `high`.
