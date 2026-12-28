@@ -836,6 +836,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			}
 		};
 
+		const reviewShellEnabled = (): boolean => Boolean(v2Settings?.reviewShell);
 		const getReviewModel = () => v2Settings?.models.review ?? null;
 		const getSecondLookModel = () => v2Settings?.models.secondLook ?? null;
 		const getWitnessSetting = () => v2Settings?.models.witness ?? null;
@@ -948,6 +949,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					review: readModelFlag(pi, argv, "modulator-review-model"),
 					secondLook: readModelFlag(pi, argv, "modulator-second-look"),
 					witness: readModelFlag(pi, argv, "modulator-witness"),
+					reviewShell: pi.getFlag("modulator-review-shell") === true ? true : null,
 					disabledRules: options.disabledRules,
 				},
 			});
@@ -994,7 +996,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					...piHost(), createExtension: createModulatorExtension,
 					piAi: { isContextOverflow, isRetryableAssistantError },
 					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}),
-					createReviewShell: pi.getFlag("modulator-review-shell") === true ? createReviewShell : undefined,
+					createReviewShell: reviewShellEnabled() ? createReviewShell : undefined,
 					thinkingForModel: (model: ExtensionContext["model"]) =>
 						resolveWorkloadThinking(formatModelLabel(model), "review", buildThinking, {
 							explicitThinking: reviewer?.thinking ?? null,
@@ -1424,6 +1426,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					`role: ${st?.role ?? v2Role} (phase: ${st?.phase ?? v2Role})`,
 					`model: ${modelLabel}`,
 					...(getReviewModel() ? [`review_model: ${getReviewModel()}`] : []),
+					...(reviewShellEnabled() ? [`review_shell: on`] : []),
 					...(getSecondLookModel() ? [`second_look: ${getSecondLookModel()}`] : []),
 					...(getWitnessModels().length ? [`witness: ${getWitnessModels().join(", ")}`] : []),
 					`packs: ${packsSummary || "none"}`,
@@ -1487,7 +1490,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					offset: Type.Optional(Type.Integer({ minimum: 0, description: "Character to continue from, as given by the previous part." })),
 				}),
 				async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-					return { content: [{ type: "text", text: await reviewDiff(ctx.cwd, params.offset) }], details: {} };
+					// The isolated workspace marks every build addition intent-to-add before the
+					// shell copies dependencies. Untracked files after that belong to the review.
+					const text = await reviewDiff(ctx.cwd, params.offset, { includeUntracked: !options.reviewShell });
+					return { content: [{ type: "text", text }], details: {} };
 				},
 			});
 		}

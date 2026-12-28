@@ -155,7 +155,7 @@ Commands:
 
   config <path|show|init|set|unset|validate> [options]
       Your own settings for every project and harness: mode, opinions, review_model, second_look_model,
-      witness_models, disabled_rules, notices, role, capture_events and model_profiles. Set
+      witness_models, review_shell, disabled_rules, notices, role, capture_events and model_profiles. Set
       MODULATOR_USER_CONFIG to use another file.
       Subcommands:
         path                   Print where the file is on this computer

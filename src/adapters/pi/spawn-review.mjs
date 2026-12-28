@@ -22,7 +22,7 @@ export const REVIEW_TOOLS = ['read', 'grep', 'find', 'ls', 'modulator_review_dif
 const DIFF_PART_CHARS = 60_000;
 
 /** Return status and diff from character `offset`, and say how to get the rest. */
-export async function reviewDiff(cwd, offset = 0) {
+export async function reviewDiff(cwd, offset = 0, { includeUntracked = true } = {}) {
   // Count the full text for the continuation notice, keeping only this page.
   let page = '';
   let length = 0;
@@ -48,7 +48,7 @@ export async function reviewDiff(cwd, offset = 0) {
       });
     });
   }
-  await git('status', '--short', '-uall');
+  await git('status', '--short', includeUntracked ? '-uall' : '-uno');
   append('\n');
   await git('diff', '--no-ext-diff', '--no-textconv', '--no-color', 'HEAD', '--');
   if (offset > 0 && offset >= length) return `[Nothing at offset ${offset}. The diff has ${length} characters.]`;
@@ -250,7 +250,7 @@ export async function runPiSubsessionReview(params) {
   if (!params.createReviewShell || params.signal?.aborted) return reviewWithRetry(params);
   const shell = await params.createReviewShell(params);
   try {
-    return await reviewWithRetry({ ...params, shell });
+    return await reviewWithRetry({ ...params, shell, omittedLinks: shell.omittedLinks ?? params.omittedLinks });
   } finally {
     shell.stop();
   }
@@ -297,8 +297,10 @@ async function reviewOnce(params) {
     task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
     REVIEW_AUDIT_GUIDE,
     params.shell && [
-      'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
-      resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
+      params.followUp
+        ? 'Use bash in this disposable copy to verify that repaired behaviors work and confirm any suspected remaining defect with a concrete reproduction.'
+        : 'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
+      !params.followUp && resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
         'Choose a guarantee that must hold across inputs or configurations. Exercise it with a permitted non-default option that changes how the input is processed. Try an input whose representation changes along that path. Verify that the option took effect and compare the observable results.',
       'Run only a small reproduction or a specific affected test file or case. Never run the full suite, even if requested. Stay in this copy, use installed dependencies, avoid network access, and do not edit project files.',
       'Give the command and observed result. Treat a setup error, unavailable dependency or pre-existing failure as inconclusive. If no focused check is available, state the gap.',
