@@ -2067,9 +2067,10 @@ export function createPiHookController({
       ? answerOpenReview(pendingReview, event, git, message => { reviewNotice = message; })
       : null;
     if (role === 'build' && repairReview && reviewRound >= repairReview.after) {
+      const required = pendingReview ? findingsToAnswer(pendingReview.result) : [];
       observations.facts = {
         ...observations.facts,
-        ...(answer?.reportedFixes?.length
+        ...(answer?.reportedFixes?.some(number => required.includes(number))
           ? { reserved_review_pack: repairReview.packDigest }
           : { review_limit_reached: true }),
       };
@@ -2551,9 +2552,14 @@ export function createPiHookController({
     const failedRejection = number => rejections.some(r => r.finding === number);
     const unrejected = review.open.filter(number => !isRejected(number));
     const changeAnswersAll = changed && (fixHelp === null || unrejected.length === 1);
-    const open = unrejected.filter(number => failedRejection(number) ||
-      !repaired || !(changeAnswersAll || fixes.includes(number)));
-    review.fixed.push(...unrejected.filter(number => !open.includes(number)));
+    // Report explicit fixes for any finding. Only required answers can be inferred from an edit.
+    if (repaired) {
+      for (let number = 1; number <= findingCount; number++) {
+        if (review.fixed.includes(number) || isRejected(number) || failedRejection(number)) continue;
+        if (fixes.includes(number) || (changeAnswersAll && unrejected.includes(number))) review.fixed.push(number);
+      }
+    }
+    const open = unrejected.filter(number => !review.fixed.includes(number));
 
     if (open.length === 0) {
       const { result, rejected } = review;
