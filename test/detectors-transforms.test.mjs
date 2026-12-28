@@ -20,6 +20,7 @@ import {
   registerBuiltinTransforms,
 } from '../src/detectors/index.mjs';
 import { recordTestRun } from '../src/detectors/helpers.mjs';
+import { createDetectorStateView, createSessionState, updateSessionFromEvent } from '../src/core/state.mjs';
 import { createRegistry } from '../src/contracts/registry.mjs';
 import {
   compactOutput,
@@ -813,8 +814,15 @@ describe('Universal Review & Finish Detectors', () => {
 
     const denied = { ...blocked, tool: 'bash', command: 'npm test' };
     assert.deepEqual(run('executed', denied), { matched: false });
-    const next = makeToolResult({ role: 'review', phase: 'review-1', tool: 'read', seq: 2 });
-    assert.deepEqual(run('nothing_executed', next, { totalCalls: 5, history: [denied] }), { matched: true });
+    const session = createSessionState(denied.session_id);
+    updateSessionFromEvent(session, denied);
+    const next = makeToolResult({ role: 'review', phase: 'review-1', tool: 'read', seq: 2, call_id: 'call-2' });
+    updateSessionFromEvent(session, next);
+    assert.deepEqual(run('nothing_executed', next, createDetectorStateView(session, next), { min: 2 }), { matched: true });
+    const finish = makeFinish({ role: 'review', phase: 'review-1' });
+    updateSessionFromEvent(session, finish);
+    assert.deepEqual(run('executed', finish, createDetectorStateView(session, finish)), { matched: false });
+
     const failed = { ...denied, observations: {}, exit_code: 1 };
     assert.deepEqual(run('executed', failed), { matched: true });
   });
