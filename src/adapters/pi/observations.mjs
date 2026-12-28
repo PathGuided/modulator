@@ -716,11 +716,11 @@ export function projectNodeVersion(cwd, { execPath = process.execPath, version =
 }
 
 /** The `facts` of a start event: the runtime, the Git state, the project's checks, and hub topology. */
-export function startFacts(cwd, git, disabledRules = [], env = process.env) {
+export function startFacts(cwd, git, disabledRules = []) {
   const node = projectNodeVersion(cwd);
   const state = [...(node ? [`node ${node}`] : []), ...(git?.branch ? [`git ${git.dirty ? 'dirty' : 'clean'} on ${git.branch}`] : [])].join('; ');
   const checks = describeChecks(cwd, readSmallFileInsideCheckout, { maxBytes: MAX_START_FACTS_BYTES - Buffer.byteLength(state) - 1 });
-  const topology = isGuardEnabled('hub-topology', { disabledRules, env })
+  const topology = isGuardEnabled('hub-topology', { disabledRules })
     ? buildHubTopologySummary(cwd, { maxBytes: 420 })
     : '';
   return [state, checks, topology].filter(Boolean).join('\n');
@@ -3082,7 +3082,6 @@ export function isGitDiffCommand(command) {
 export function captureObservationsForEvent({
   cwd,
   disabledRules = [], // Read at the start, for the built-in guard of the start facts.
-  env = process.env, // Read at the start, for the same guard.
   eventType,
   role,
   tool = null,
@@ -3180,7 +3179,7 @@ export function captureObservationsForEvent({
   }
 
   if (eventType === 'start' && cwd) {
-    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs, disabledRules, env);
+    if (!Object.hasOwn(facts, 'facts')) facts.facts = startFacts(cwd, gitObs, disabledRules);
   }
 
   if (eventType === 'tool_result' && cwd) {

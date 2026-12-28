@@ -37,7 +37,7 @@ const PASSING = { ...EMPTY, file: 'sum.mjs', rel_dest: 'witness-sum.mjs', run_cm
 
 // The providers and models of the local server. `auto` takes the first one.
 const PROVIDERS = {
-  own: ['mystery'], other: ['one'], third: ['two'], flag: ['one'], env: ['one', 'two'], saved: ['one', 'two'],
+  own: ['mystery'], other: ['one'], third: ['two'], flag: ['one'], saved: ['one', 'two'],
 };
 
 /** A repository with an uncommitted `change`, and a local model server that answers each search with the next of `searches`. */
@@ -316,9 +316,6 @@ test('input that cannot be checked is an error before any model runs', { skip },
     [['--prompt', TASK, '--model', 'one'], /one or two/],
     [CHECK, /Unset GIT_DIR/, { GIT_DIR: join(ws.dir, '.git') }],
     [CHECK, /cannot start another/, { MODULATOR_REVIEW_DEPTH: '1' }],
-    [CHECK, /cannot start another/, { PI_MODULATOR_REVIEW_DEPTH: '1' }],
-    [CHECK, /cannot start another/, { MODULATOR_CLAUDE_REVIEW_DEPTH: '1' }],
-    [CHECK, /cannot start another/, { DSH_MODULATOR_REVIEW_DEPTH: '1' }],
   ]) {
     const run = await ws.run([...args, '--json'], env);
     assert.equal(run.code, 2, args.join(' '));
@@ -335,7 +332,7 @@ test('input that cannot be checked is an error before any model runs', { skip },
 
 // ---------------- Models ----------------
 
-test('the model comes from the flag, then the variable, then the user config, then auto', { skip }, async t => {
+test('the model comes from the flag, then the user config, then auto', { skip }, async t => {
   const ws = await project(t);
   const saved = ws.write('home/.config/modulator/config.json', '{ "witness_models": ["saved/one", "saved/two"] }');
   // Pi's own files hold the credentials, and name the provider of `own/mystery` first.
@@ -346,12 +343,10 @@ test('the model comes from the flag, then the variable, then the user config, th
     assert.ok(!`${run.stdout}${run.stderr}`.includes(SECRET));
     return run.json().models;
   };
-  assert.deepEqual(await used(['--model', 'flag/one'], { MODULATOR_WITNESS: 'env/one' }), ['flag/one']);
-  assert.deepEqual(await used([], { MODULATOR_WITNESS: 'env/one,env/two' }), ['env/one', 'env/two']);
-  assert.deepEqual(await used([], { MODULATOR_WITNESS: ' ' }), ['saved/one', 'saved/two']);
+  assert.deepEqual(await used(['--model', 'flag/one']), ['flag/one']);
+  assert.deepEqual(await used([]), ['saved/one', 'saved/two']);
   assert.deepEqual(await used([], { MODULATOR_USER_CONFIG: ws.write('other.json', '{ "witness_models": "other/one" }') }), ['other/one']);
   assert.deepEqual(await used(['--model', 'auto']), ['own/mystery']);
-  assert.deepEqual(await used([], { MODULATOR_WITNESS: 'auto' }), ['own/mystery']);
   assert.deepEqual(await used([], { MODULATOR_USER_CONFIG: '' }), ['own/mystery']);
 
   const launches = ws.launches().length;
@@ -362,7 +357,6 @@ test('the model comes from the flag, then the variable, then the user config, th
     assert.match(run.stderr, message);
   };
   await refused('{ "witness_models": "self" }', {}, /witness_models in .*config\.json names "self".*--model auto/);
-  await refused('{}', { MODULATOR_WITNESS: 'self' }, /MODULATOR_WITNESS names "self"/);
   await refused('{ "witness_modles": "a/b" }', {}, /unknown settings.*pass --model/);
   rmSync(join(ws.home, '.pi'), { recursive: true });
   await refused('{}', {}, /No provider with a credential.*Pass --model/);

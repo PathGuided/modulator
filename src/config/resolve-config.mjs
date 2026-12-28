@@ -66,6 +66,8 @@ export function resolveSessionConfig({
 
   const notices = resolveNotices(user);
   sources.notices = notices.source;
+  sources.captureEvents = user.config.capture_events ? user.path : 'default';
+  sources.modelProfiles = user.config.model_profiles ? user.path : 'default';
 
   const explicitRole = chosen('role', 'MODULATOR_ROLE');
   const role = text(explicitRole) || user.config.role || 'chat';
@@ -106,6 +108,8 @@ export function resolveSessionConfig({
   return {
     mode, role, stacks, opinions, models,
     notices: notices.value,
+    captureEvents: user.config.capture_events === 'on',
+    modelProfiles: user.config.model_profiles ?? null,
     disabledRules: [...disabled.keys()],
     disabledRulesSource: (id) => disabled.get(id) ?? 'config',
     budgets: repo.budgets ?? null,

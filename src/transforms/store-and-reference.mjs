@@ -185,7 +185,6 @@ export function normalizeWindowsStoredPathInMessage(message, storedPath, platfor
  * @param {string} [payload.output]
  * @param {string} [payload.output_excerpt]
  * @param {number} [payload.captureChars] Original shell capture length before appended failure records
- * @param {string} [payload.firstFailure] First complete record from the supplement
  * @param {boolean} [payload.is_error]
  * @param {number | null} [payload.exit_code]
  * @param {string} [payload.session_id]
@@ -282,16 +281,6 @@ export function storeAndReference(payload = {}, params = {}, context = {}) {
     // Spend spare bytes or unflagged landmarks only. Dense reports may
     // have room for the line range alone.
     extractNote = '\n[Partial. Earlier failures L' + (captureLines + 1) + '..L' + originalLines + ']';
-    if (payload.firstFailure) {
-      const available = maxPreviewBytes - Buffer.byteLength(pointerHeader + extractNote + '\n' + preview.text);
-      const excerpt = '\n' + payload.firstFailure;
-      const entries = tocBlock.split('\n');
-      for (let i = entries.length - 1; i >= 2 && Buffer.byteLength(entries.join('\n') + excerpt) > available; i--) {
-        if (!entries[i].includes('[flags=')) entries.splice(i, 1);
-      }
-      const reduced = entries.length === 2 ? '' : entries.join('\n');
-      if (Buffer.byteLength(reduced + excerpt) <= available) tocBlock = excerpt + reduced;
-    }
   }
   if (preview.changed) {
     pointerHeader += extractNote;

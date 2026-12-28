@@ -116,7 +116,7 @@ const lastUser = context => context.messages.filter(message => message.role === 
 const cents = usd => Math.round(usd * 100);
 
 /** Run a build against the searches of the stand-in. */
-async function build(t, { steps, searches = [], models = ['other/extra'], replacesReview = true, repo = setup(t), ...extra }) {
+async function build(t, { steps, searches = [], models = ['other/extra'], replacesReview = true, timeoutMs, repo = setup(t), ...extra }) {
   const launches = await installModels(t, repo, searches);
   const script = scripted(steps);
   const spend = { usd: 0, limit: 1 };
@@ -125,7 +125,7 @@ async function build(t, { steps, searches = [], models = ['other/extra'], replac
   const result = await runSession({
     role: 'build', task: TASK, cwd: repo.cwd, complete: script.complete, model: 'mock/workhorse', stateDir: join(repo.outer, 'state'),
     runDir, signal: new AbortController().signal, spend, minutes: 5, onWarning: warning => warnings.push(warning),
-    witness: { models, replacesReview }, ...extra,
+    witness: { models, replacesReview, timeoutMs }, ...extra,
   });
   assert.equal(existsSync(join(runDir, 'witness')), false, 'no probe or copy is left');
   assert.equal(git(repo.cwd, 'status', '--porcelain'), 'M total.mjs', 'the checkout has only the change of the builder');
@@ -261,24 +261,23 @@ test('a second model checks the repaired change without seeing the first probes'
   assert.equal(cents(spend.usd), 10, 'six builder requests and two searches');
 });
 
-for (const [name, search, reason, env] of [
+for (const [name, search, reason, timeoutMs] of [
   ['fails after a paid turn', { command: 'true', fail: 'no access' }, /could not run the search: .*no access/],
   ['gives no list', { reply: 'All good.' }, /no list of witnesses/],
-  ['does not end', { hang: true }, /took more than 3000 ms/, '3000'],
+  ['does not end', { hang: true }, /took more than 3000 ms/, 3000],
 ]) {
   test(`when a model ${name}, the next one still runs and the build finishes`, { skip }, async t => {
-    if (env) setEnv(t, 'MODULATOR_WITNESS_TIMEOUT_MS', env);
     const { result, checks, warnings, spend } = await build(t, {
-      models: ['a/one', 'b/two'], searches: [search, {}], steps: [write(FIXED_ALL), text('Done.')],
+      models: ['a/one', 'b/two'], searches: [search, {}], steps: [write(FIXED_ALL), text('Done.')], timeoutMs,
     });
     assert.equal(result.outcome, 'finished', result.reason);
     // A loaded machine can also take more than the short limit for the second model.
     assert.equal(checks.length, 2);
-    if (!env) assert.equal(checks[1].status, 'none');
+    if (!timeoutMs) assert.equal(checks[1].status, 'none');
     assert.equal(checks[0].status, 'skipped');
     assert.match(checks[0].reason, reason);
     assert.ok(warnings.some(warning => warning.startsWith('Witness check by a/one skipped')));
-    if (!env) assert.equal(cents(spend.usd), 6, 'a failed search is charged too');
+    if (!timeoutMs) assert.equal(cents(spend.usd), 6, 'a failed search is charged too');
   });
 }
 
@@ -482,23 +481,29 @@ test('self is the build model with its thinking level, needs no second model and
   assert.deepEqual([named.models, named.warned], [['mock/workhorse'], true]);
 });
 
-test('the option comes before MODULATOR_WITNESS, and --review-model keeps the review', { skip }, async t => {
+function useWitnessConfig(t, { outer }, model) {
+  const path = join(outer, 'user.json');
+  writeFileSync(path, JSON.stringify({ witness_models: [model] }));
+  setEnv(t, 'MODULATOR_USER_CONFIG', path);
+}
+
+test('the option comes before the user config, and --review-model keeps the review', { skip }, async t => {
   const repo = setup(t);
   await installModels(t, repo, [{}]);
-  setEnv(t, 'MODULATOR_WITNESS', 'env/model');
+  useWitnessConfig(t, repo, 'env/model');
   const builder = scripted([write(FIXED_ALL), text('Done.'), text(PASS)]);
-  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--witness', 'flag/model', '--review-model', 'mock/reviewer'], { builder });
+  const { code, stderr, result } = await runCli(t, repo, ['build', 'SPEC', '--use-user-config', '--witness', 'flag/model', '--review-model', 'mock/reviewer'], { builder });
   assert.equal(code, 0, stderr);
   assert.deepEqual(result.witness.models, ['flag/model']);
   assert.equal(result.reviewed, true);
   assert.equal(result.review_model, 'mock/reviewer');
 });
 
-test('MODULATOR_WITNESS turns the check on', { skip }, async t => {
+test('the user config turns the check on with --use-user-config', { skip }, async t => {
   const repo = setup(t);
   await installModels(t, repo, [{}]);
-  setEnv(t, 'MODULATOR_WITNESS', 'env/model');
-  const { result } = await runCli(t, repo, ['build', 'SPEC'], { builder: scripted([write(FIXED_ALL), text('Done.')]) });
+  useWitnessConfig(t, repo, 'env/model');
+  const { result } = await runCli(t, repo, ['build', 'SPEC', '--use-user-config'], { builder: scripted([write(FIXED_ALL), text('Done.')]) });
   assert.deepEqual(result.witness.models, ['env/model']);
 });
 
@@ -518,8 +523,6 @@ test('an unusable setting stops the run before any request', async t => {
     for (const command of ['build', 'continue']) await refuse([command, 'SPEC', '--witness', value], /--witness needs one or two/);
   }
   await refuse(['review', 'main..main', '--witness', 'a/b'], /--witness applies to build and continue/);
-  setEnv(t, 'MODULATOR_WITNESS', 'a/b,c/d,e/f');
-  await refuse(['build', 'SPEC'], /MODULATOR_WITNESS needs one or two/);
   assert.deepEqual(opened, []);
   await refuse(['build', 'SPEC', '--witness', 'other/unknown'], /"other\/unknown" not found/);
 });

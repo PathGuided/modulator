@@ -162,16 +162,13 @@ test('opinions, rules and the mode are read, and what cannot be used is left out
   assert.ok(listOpinions().includes('defensive-boundaries'));
 });
 
-test('the lines follow the user config unless MODULATOR_NOTICES is set', t => {
+test('the lines about what Modulator does are on unless the user config turns them off', t => {
   const ws = workspace(t);
-  const choice = (notices, env = {}) => {
+  const choice = notices => {
     const path = ws.write('own.json', notices ? { notices } : {});
-    return resolveNotices(env, ws.load({ MODULATOR_USER_CONFIG: path })).value;
+    return resolveNotices(ws.load({ MODULATOR_USER_CONFIG: path })).value;
   };
   assert.deepEqual([choice(), choice('on'), choice('off')], ['on', 'on', 'off']);
-  assert.equal(choice('off', { MODULATOR_NOTICES: 'on' }), 'on');
-  assert.equal(choice('on', { MODULATOR_NOTICES: ' OFF ' }), 'off');
-  assert.equal(choice('off', { MODULATOR_NOTICES: '' }), 'off');
 });
 
 test('a byte order mark and Windows line endings do not matter', t => {

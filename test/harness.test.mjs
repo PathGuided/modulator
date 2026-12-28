@@ -461,12 +461,6 @@ test('earlier failures from Go stay separate from the original shell capture', a
 
 test('earlier failures survive Node TAP offload without adding observed test cases', async t => {
   const repo = protocolRepo(t);
-  const previous = process.env.PI_MODULATOR_INLINE_FAILURES;
-  process.env.PI_MODULATOR_INLINE_FAILURES = '1';
-  t.after(() => {
-    if (previous === undefined) delete process.env.PI_MODULATOR_INLINE_FAILURES;
-    else process.env.PI_MODULATOR_INLINE_FAILURES = previous;
-  });
   writeFileSync(join(repo.cwd, 'quote.test.mjs'), `
     import test from 'node:test';
     import assert from 'node:assert/strict';
@@ -483,11 +477,10 @@ test('earlier failures survive Node TAP offload without adding observed test cas
   const path = pointer.match(/^\[output stored outside checkout at (.+) \(lines=/)?.[1];
   assert.ok(path, pointer);
   const stored = readFileSync(path, 'utf8');
-  for (const delivered of [pointer, stored]) {
-    assert.match(delivered, /not ok 81 - lost quote/);
-    assert.match(delivered, /quote.test.mjs:5:\d+/);
-    assert.match(delivered, /expected: 22\n  actual: 19/);
-  }
+  assert.match(pointer, /Earlier failures L\d+\.\.L\d+/);
+  assert.match(stored, /not ok 81 - lost quote/);
+  assert.match(stored, /quote.test.mjs:5:\d+/);
+  assert.match(stored, /expected: 22\n  actual: 19/);
   const session = JSON.parse(readFileSync(join(repo.outer, 'run', 'session.json'), 'utf8'));
   const first = session.events.find(event => event.type === 'tool_result');
   assert.ok(first.observations.test_runs.some(run => run.passed === false));
@@ -535,43 +528,18 @@ async function runCli(cwd, state, argv, openModel) {
   }
 }
 
-test('an empty harness witness setting overrides the shared model with user config enabled', async t => {
-  const { outer, cwd } = setup(t);
-  const spec = join(outer, 'spec.md');
-  writeFileSync(spec, 'Make add() add.');
-  const previous = process.env;
-  t.after(() => { process.env = previous; });
-  process.env = {
-    ...previous, HARNESS_MODULATOR_WITNESS: '', MODULATOR_WITNESS: 'mock/witness', MODULATOR_USER_CONFIG: '',
-  };
-  const opened = [];
-  const { complete } = scripted([fix('+'), text('Fixed.')]);
-  const code = await runCli(cwd, join(outer, 'state'), ['build', spec, '--use-user-config', '--mode', 'off'], (reference) => {
-    opened.push(reference);
-    return { label: 'mock/workhorse', priced: true, complete };
-  });
-  assert.equal(code, 0);
-  assert.deepEqual(opened, [undefined]);
-});
-
 // node --test --test-name-pattern='harness workload levels' test/harness.test.mjs
-test('harness workload levels raise Hy build thinking only in active mode and preserve overrides', async t => {
+test('harness workload levels raise Hy build thinking only in active mode', async t => {
   const { outer, cwd } = setup(t);
   const spec = join(outer, 'spec.md');
   writeFileSync(spec, 'Make add() add.');
-  const previous = process.env;
-  t.after(() => { process.env = previous; });
-  process.env = {
-    ...previous, PI_MODULATOR_FAMILY_POLICY: 'on', MODULATOR_WITNESS: '',
-    PI_MODULATOR_BUILD_THINKING: '', MODULATOR_BUILD_THINKING: '',
-  };
   const label = 'openrouter-tencent/tencent/hy4.1-flash';
   const levelFor = async mode => {
     const stop = new Error('stop before the first request');
     let level;
     await assert.rejects(runCli(cwd, join(outer, 'state'), ['build', spec, '--mode', mode, '--model', label],
-      (model, root, { workload, env }) => {
-        level = resolveWorkloadThinking(model, workload, 'low', { env }).thinking;
+      (model, root, { workload }) => {
+        level = workload ? resolveWorkloadThinking(model, workload, 'low').thinking : 'low';
         throw stop;
       }), stop);
     return level;
@@ -579,8 +547,6 @@ test('harness workload levels raise Hy build thinking only in active mode and pr
   assert.equal(await levelFor('active'), 'high');
   assert.equal(await levelFor('silent'), 'low');
   assert.equal(await levelFor('off'), 'low');
-  process.env.MODULATOR_BUILD_THINKING = 'off';
-  assert.equal(await levelFor('silent'), 'off');
 });
 
 test('harness workload levels keep repairs separate from both reviews', async t => {
@@ -596,15 +562,9 @@ test('harness workload levels keep repairs separate from both reviews', async t 
       return complete(context);
     },
   });
-  const previous = process.env;
-  t.after(() => { process.env = previous; });
-  process.env = {
-    ...previous, PI_MODULATOR_FAMILY_POLICY: 'on', PI_MODULATOR_REPAIR_THINKING: 'high',
-    PI_MODULATOR_REVIEW_THINKING: '', MODULATOR_REVIEW_THINKING: '', MODULATOR_WITNESS: '',
-  };
   const code = await runCli(cwd, join(outer, 'state'), ['build', spec, '--mode', 'active'], () => handle('off'));
   assert.equal(code, 0);
-  assert.deepEqual(levels, ['off', 'off', 'low', 'high', 'high', 'low', 'low']);
+  assert.deepEqual(levels, ['off', 'off', 'low', 'off', 'off', 'low', 'low']);
 });
 
 test('review refuses to write run state inside the original checkout', async t => {

@@ -588,7 +588,7 @@ export async function findWitnesses({
   reviewDepth = 0, remainingMs = Infinity, signal = null, env = process.env, probeTimeoutMs = PROBE_TIMEOUT_MS,
   timeoutMs = WITNESS_TIMEOUT_MS, runSearch = searchInSession(),
 }) {
-  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness', env });
+  const { model, thinking } = extraCheckModel(reference, buildThinking, { workload: 'witness' });
   if (!task.trim()) return { skipped: 'there is no spec and no user message to compare the change with' };
   const { limit, why } = limitTo(remainingMs, signal);
   let container = null;

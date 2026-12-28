@@ -95,7 +95,11 @@ function knownRuleIds(root) {
  */
 export function parseUserSetting(key, raw, { root, anyRule = false }) {
   if (!USER_SETTINGS.includes(key)) throw new Error(`Unknown setting "${key}".${suggest(key, USER_SETTINGS)} The settings are ${USER_SETTINGS.join(', ')}.`);
-  const { value, problem } = readUserSetting(key, raw);
+  let typedValue = raw;
+  if (key === 'model_profiles') {
+    try { typedValue = JSON.parse(raw); } catch { typedValue = null; }
+  }
+  const { value, problem } = readUserSetting(key, typedValue);
   if (problem) {
     const typed = raw.split(',').map((name) => name.trim());
     const hint = key === 'opinions' ? typed.filter((name) => !listOpinions().includes(name)).map((name) => suggest(name, listOpinions())).find(Boolean) : '';
@@ -113,14 +117,16 @@ export function parseUserSetting(key, raw, { root, anyRule = false }) {
   return value;
 }
 
-const show = (value) => value === null || value === undefined || value.length === 0 ? 'none' : Array.isArray(value) ? value.join(', ') : value;
+const show = (value) => value === null || value === undefined || value.length === 0 ? 'none'
+  : Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : value;
 
 /** The settings of a session here, under their names in the user config. */
 export function effectiveSettings(root, adapterId, env) {
   const checkout = checkoutRoot(root);
   const cwd = adapterId === 'pi' ? root : checkout;
-  const { mode, role, notices, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path } =
-    resolveSessionConfig({ adapterId, cwd, checkout, env });
+  const {
+    mode, role, notices, captureEvents, modelProfiles, stacks, opinions, models, disabledRules, sources, warnings, notes, userConfigPath: path,
+  } = resolveSessionConfig({ adapterId, cwd, checkout, env });
   const project = loadRepoConfig(cwd).config ?? {};
   const namedStacks = [...(project.stacks ?? []), ...(stacks ?? []), ...(project.extra_stacks ?? [])];
   const detectedStacks = stacks || project.stacks ? [] : detectStacks(cwd).map(({ stack }) => stack);
@@ -132,6 +138,8 @@ export function effectiveSettings(root, adapterId, env) {
       mode: entry(mode, sources.mode),
       role: entry(role, sources.role),
       notices: entry(notices, sources.notices),
+      capture_events: entry(captureEvents ? 'on' : 'off', sources.captureEvents),
+      model_profiles: entry(modelProfiles, sources.modelProfiles),
       opinions: entry(opinions, sources.opinions),
       review_model: entry(models.review, sources.models.review),
       second_look_model: entry(models.secondLook, sources.models.secondLook),

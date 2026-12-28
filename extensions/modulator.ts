@@ -4,8 +4,8 @@
 // `/modulator` command to the pure-ESM v2 stack (`src/core/`, `src/detectors/`, `src/packs/`,
 // `src/adapters/pi/`, and bundled `packs/universal/pack.json`).
 //
-// Archived v1 profile mode: preserved when `--modulator-profile <id|path|url>` (or
-// `PI_MODULATOR_PROFILE`) or `--modulator-engine v1` is explicitly requested.
+// Archived v1 profile mode: preserved when `--modulator-profile <id|path|url>` or
+// `--modulator-engine v1` is explicitly requested.
 
 import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
@@ -25,7 +25,7 @@ import * as piAgent from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { activityLine, ruleDescriptions } from "../src/adapters/activity-line.mjs";
-import { isolateGitEnv, parseStackChoice, pickEnv } from "../src/adapters/env.mjs";
+import { isolateGitEnv, parseStackChoice } from "../src/adapters/env.mjs";
 import { buildReviewBrief } from "../src/adapters/review-brief.mjs";
 import { fileCheckRules, stackDigestRoles } from "../src/adapters/stack-session.mjs";
 import { ACTIVITY_ENTRY, createActivityLog } from "../src/adapters/pi/activity-log.mjs";
@@ -146,15 +146,14 @@ export interface ModulatorExtensionOptions {
 	clock?: () => number;
 	/** Read settings from this instead of `process.env`, and ignore the command line. For a session beside the user's. */
 	env?: Record<string, string | undefined>;
+	/** Rules to leave out, beside those of the config files. */
+	disabledRules?: string[];
+	noReview?: boolean;
+	/** Loaded model profiles to use instead of the file that the user config names. */
+	modelProfiles?: any[];
 }
 
 type Env = Record<string, string | undefined>;
-
-/** Where one extension reads its settings. */
-interface Settings {
-	env: Env;
-	argv: readonly string[];
-}
 
 function isTruthyEnv(value: string | undefined): boolean {
 	if (!value) return false;
@@ -177,31 +176,10 @@ function modelHasThinkingSuffix(argv: readonly string[], model: ExtensionContext
 	return Boolean(thinking && (name === model.id || name === formatModelLabel(model)));
 }
 
-function readEnvWithFallback(env: Env, primary: string, fallback = primary): string | undefined {
-	return pickEnv(env, primary, fallback);
-}
-
-function readStringOption(
-	pi: ExtensionAPI,
-	{ env, argv }: Settings,
-	flagName: string,
-	envName: string,
-	defaultValue: string,
-	fallbackEnvName?: string,
-): string {
+/** The trimmed value of a text flag, or '' when it was not passed. */
+function readTextFlag(pi: ExtensionAPI, flagName: string): string {
 	const flagValue = pi.getFlag(flagName);
-	const flagStr = typeof flagValue === "string" ? flagValue.trim() : "";
-	if (cliFlagWasPassed(argv, flagName) && flagStr) {
-		return flagStr;
-	}
-	if (flagStr && flagStr !== defaultValue) {
-		return flagStr;
-	}
-	const envStr = readEnvWithFallback(env, envName, fallbackEnvName)?.trim();
-	if (envStr) {
-		return envStr;
-	}
-	return flagStr || defaultValue;
+	return typeof flagValue === "string" ? flagValue.trim() : "";
 }
 
 /** The value of a model flag, or null when it was not passed. An empty flag means no model. */
@@ -209,18 +187,6 @@ function readModelFlag(pi: ExtensionAPI, argv: readonly string[], flagName: stri
 	const flagValue = pi.getFlag(flagName);
 	const flagStr = typeof flagValue === "string" ? flagValue.trim() : "";
 	return flagStr || cliFlagWasPassed(argv, flagName) ? flagStr : null;
-}
-
-function readBooleanOption(
-	pi: ExtensionAPI,
-	env: Env,
-	flagName: string,
-	envName: string,
-	fallbackEnvName?: string,
-): boolean {
-	const flagValue = pi.getFlag(flagName);
-	if (flagValue === true) return true;
-	return isTruthyEnv(readEnvWithFallback(env, envName, fallbackEnvName));
 }
 
 function parseV1Role(raw: string | undefined, fallback: V1Role = "ambient"): V1Role {
@@ -660,32 +626,19 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 		};
 
 		const getStateDir = (): string => {
-			if (options.stateDir) return resolve(options.stateDir);
-			const envDir = readEnvWithFallback(env, "PI_MODULATOR_STATE_DIR", "MODULATOR_STATE_DIR")?.trim();
-			if (envDir) return resolve(envDir);
-			return defaultStateDir({ env });
+			const dir = options.stateDir || env.MODULATOR_STATE_DIR?.trim();
+			return dir ? resolve(dir) : defaultStateDir({ env });
 		};
 
-		const getTrustStorePath = (): string | undefined => {
-			if (options.trustStorePath) return resolve(options.trustStorePath);
-			const envPath = readEnvWithFallback(env, "PI_MODULATOR_TRUST_STORE", "MODULATOR_TRUST_STORE")?.trim();
-			if (envPath) return resolve(envPath);
-			return undefined;
-		};
+		const getTrustStorePath = (): string | undefined =>
+			options.trustStorePath ? resolve(options.trustStorePath) : undefined;
 
-		const getRecordsDir = (stateDir: string): string => {
-			if (options.recordsDir) return resolve(options.recordsDir);
-			const envDir = readEnvWithFallback(env, "PI_MODULATOR_RECORDS_DIR", "MODULATOR_RECORDS_DIR")?.trim();
-			if (envDir) return resolve(envDir);
-			return defaultRecordsDir(stateDir);
-		};
+		const getRecordsDir = (stateDir: string): string =>
+			options.recordsDir ? resolve(options.recordsDir) : defaultRecordsDir(stateDir);
 
-		const getEventsDir = (stateDir: string): string | null => {
+		const getEventsDir = (stateDir: string, capture: boolean): string | null => {
 			if (options.eventsDir) return resolve(options.eventsDir);
-			const envDir = readEnvWithFallback(env, "PI_MODULATOR_EVENTS_DIR", "MODULATOR_EVENTS_DIR")?.trim();
-			if (envDir) return resolve(envDir);
-			const capture = readEnvWithFallback(env, "PI_MODULATOR_CAPTURE_EVENTS", "MODULATOR_CAPTURE_EVENTS");
-			return capture === "1" ? defaultEventsDir(stateDir) : null;
+			return capture ? defaultEventsDir(stateDir) : null;
 		};
 
 		// ---------------- Status & Tool Synchronization ----------------
@@ -923,7 +876,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			// The direct model suffix also governs builds entered after startup, e.g. from chat.
 			if (workload === explicitModelRole || (workload === "build" && explicitModelRole !== null)) return null;
 			const current = pi.getThinkingLevel();
-			const resolved = resolveWorkloadThinking(formatModelLabel(ctx.model), workload, current, { env });
+			const resolved = resolveWorkloadThinking(formatModelLabel(ctx.model), workload, current);
 			if (!resolved.changed || !resolved.thinking) return null;
 			pi.setThinkingLevel(resolved.thinking as ThinkingLevelName);
 			const applied = pi.getThinkingLevel();
@@ -971,19 +924,22 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					review: readModelFlag(pi, argv, "modulator-review-model"),
 					secondLook: readModelFlag(pi, argv, "modulator-second-look"),
 					witness: readModelFlag(pi, argv, "modulator-witness"),
+					disabledRules: options.disabledRules,
 				},
 			});
 
 			const stateDir = getStateDir();
 			const trustStorePath = getTrustStorePath();
 			const recordsDir = getRecordsDir(stateDir);
-			const eventsDir = getEventsDir(stateDir);
+			const eventsDir = getEventsDir(stateDir, settings.captureEvents);
 			const scratchDir = getScratchDir(ctx, "modulator-v2-scratch");
 			const modelLabel = formatModelLabel(ctx.model);
 			const sessionId = getSessionId(ctx);
 
 			v2Registry = createDefaultRegistry();
 			v2TrustStore = createTrustStore({ storePath: trustStorePath, stateDir });
+			const modelProfiles = options.modelProfiles ??
+				loadModelProfiles("pi", checkoutRoot(ctx.cwd), v2Registry, env);
 
 			const candidatePack = studyCandidatePack(env);
 			const discovered = discoverPacks({
@@ -1013,8 +969,9 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 					explicitThinking: reviewer?.thinking ?? null,
 				}).thinking;
 				return runPiSubsessionReview({
-					...piHost(), createExtension: (reviewEnv: Env) => createModulatorExtension({ env: reviewEnv }),
-					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking, stateDir, recordsDir, task: buildReviewTask(activeSpec, ctx),
+					...piHost(), createExtension: createModulatorExtension,
+					...params, disabledRules: settings.disabledRules, ...(reviewer ? { model: reviewer.model } : {}), thinking: reviewThinking,
+					stateDir, recordsDir, eventsDir, modelProfiles, task: buildReviewTask(activeSpec, ctx),
 				});
 			});
 			const reviewRunner = (params: any) => {
@@ -1155,7 +1112,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			);
 			v2Adapter = createPiAdapter({
 				cwd: ctx.cwd,
-				env,
 				scratchDir,
 				registry: v2Registry,
 				mode: v2Mode,
@@ -1173,9 +1129,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			const store = v2RecordStore;
 			const study = piStudyOptions({ stateDir, cwd: ctx.cwd, env });
 			v2Engine = createEngine({
-				modelProfiles: study || !env.MODULATOR_MODEL_PROFILES ? [] :
-					loadModelProfiles("pi", checkoutRoot(ctx.cwd), v2Registry, env),
-				familyPolicyEnv: env,
+				modelProfiles: study ? [] : modelProfiles,
 				...enginePackOptions(discovered, resolution),
 				disabledRules: settings.disabledRules,
 				...study?.engine,
@@ -1194,8 +1148,6 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			});
 
 			const digestRoles = stackDigestRoles(resolution.activeRules);
-			const useToolResultChannel =
-				env.PI_MODULATOR_REMINDER_CHANNEL === "tool_result";
 			v2Controller = createPiHookController({
 				...study?.hooks,
 				// Both a completion tool and a plain final reply can start or finish a repair.
@@ -1218,31 +1170,26 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				adapter: v2Adapter,
 				engine: v2Engine,
 				disabledRules: settings.disabledRules,
-				env,
 				cwd: ctx.cwd,
 				role: v2Role,
 				mode: v2Mode,
 				reviewDepth: v2ReviewDepth,
 				eventSink: v2EventStore,
 				onEventError: warnEventCapture,
-				...(useToolResultChannel
-					? {}
-					: {
-							onUserSteer: (
-								content: string,
-								details?: { call_ids?: string[] },
-							) => {
-								pi.sendMessage(
-									{
-										customType: "modulator-reminder",
-										content,
-										display: false,
-										...(details ? { details } : {}),
-									},
-									{ deliverAs: "steer" },
-								);
-							},
-						}),
+				onUserSteer: (
+					content: string,
+					details?: { call_ids?: string[] },
+				) => {
+					pi.sendMessage(
+						{
+							customType: "modulator-reminder",
+							content,
+							display: false,
+							...(details ? { details } : {}),
+						},
+						{ deliverAs: "steer" },
+					);
+				},
 				retainEvents: false,
 				observeElixir: Boolean(v2EventStore) || digestRoles.elixir.size > 0,
 				observeTypeScript: Boolean(v2EventStore) || digestRoles.typescript.size > 0,
@@ -1491,7 +1438,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 		// --- Custom task-contract tools (inactive by default; activated for build/review roles) ---
 
-		if (Number(env.PI_MODULATOR_REVIEW_DEPTH) > 0) {
+		if (Number(env.MODULATOR_REVIEW_DEPTH) > 0) {
 			pi.registerTool({
 				name: "modulator_review_diff",
 				label: "Review Diff",
@@ -1895,69 +1842,14 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			v2MatrixIds = [];
 			v2RecordsWarned = false;
 			lastCtx = ctx;
-			const offByEnv = isTruthyEnv(readEnvWithFallback(env, "PI_MODULATOR_OFF", "MODULATOR_OFF"));
-			const shadowByEnv = isTruthyEnv(env.MODULATOR_SHADOW);
-			const rawEngine = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-engine",
-				"PI_MODULATOR_ENGINE",
-				"",
-				"MODULATOR_ENGINE",
-			).toLowerCase();
-			const rawProfile = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-profile",
-				"PI_MODULATOR_PROFILE",
-				"",
-			);
-			const rawSha = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-sha256",
-				"PI_MODULATOR_SHA256",
-				"",
-			);
-			const rawRole = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-role",
-				"PI_MODULATOR_ROLE",
-				"",
-				"MODULATOR_ROLE",
-			);
-			const rawSpec = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-spec",
-				"PI_MODULATOR_SPEC",
-				"",
-				"MODULATOR_SPEC",
-			);
-			const rawMode = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-mode",
-				"PI_MODULATOR_MODE",
-				"",
-				"MODULATOR_MODE",
-			);
-			const rawStack = readStringOption(
-				pi,
-				{ env, argv },
-				"modulator-stack",
-				"PI_MODULATOR_STACK",
-				"",
-				"MODULATOR_STACK",
-			);
-			const noReview = readBooleanOption(
-				pi,
-				env,
-				"modulator-no-review",
-				"PI_MODULATOR_NO_REVIEW",
-				"MODULATOR_NO_REVIEW",
-			);
+			const rawEngine = readTextFlag(pi, "modulator-engine").toLowerCase();
+			const rawProfile = readTextFlag(pi, "modulator-profile");
+			const rawSha = readTextFlag(pi, "modulator-sha256");
+			const rawRole = readTextFlag(pi, "modulator-role") || env.MODULATOR_ROLE?.trim() || "";
+			const rawSpec = readTextFlag(pi, "modulator-spec");
+			const rawMode = readTextFlag(pi, "modulator-mode") || env.MODULATOR_MODE?.trim() || "";
+			const rawStack = readTextFlag(pi, "modulator-stack");
+			const noReview = options.noReview === true || pi.getFlag("modulator-no-review") === true;
 
 			if (rawSpec) {
 				await loadSpecFile(ctx, rawSpec);
@@ -1981,7 +1873,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v1Session = null;
 				v2Stacks = parseStackChoice(rawStack);
 				v2AllowReviewCalls = !noReview;
-				const parsedDepth = Number.parseInt(env.PI_MODULATOR_REVIEW_DEPTH ?? "0", 10);
+				const parsedDepth = Number.parseInt(env.MODULATOR_REVIEW_DEPTH ?? "0", 10);
 				v2ReviewDepth = Number.isSafeInteger(parsedDepth) && parsedDepth >= 0 ? parsedDepth : 0;
 
 				const roleLower = rawRole.trim().toLowerCase();
@@ -1991,12 +1883,10 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 				v2ChatChosen = parseV2Role(chosenRole, "build") === "chat";
 
 				let explicitMode: V2Mode | null = null;
-				if (offByEnv || roleLower === "off" || rawProfile.toLowerCase() === "off") {
+				if (roleLower === "off" || rawProfile.toLowerCase() === "off") {
 					explicitMode = "off";
 				} else if (rawMode) {
 					explicitMode = parseV2Mode(rawMode) ?? "active";
-				} else if (shadowByEnv) {
-					explicitMode = "silent";
 				}
 				v2Mode = explicitMode ?? "active";
 				v2Settings = null;
@@ -2011,8 +1901,8 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 
 			// Archived v1 profile compatibility path
 			v1WarnedMismatch = null;
-			v1ShadowMode = shadowByEnv || parseV2Mode(rawMode) === "silent";
-			v1Role = offByEnv || parseV2Mode(rawMode) === "off" ? "off" : parseV1Role(rawRole, "ambient");
+			v1ShadowMode = parseV2Mode(rawMode) === "silent";
+			v1Role = parseV2Mode(rawMode) === "off" ? "off" : parseV1Role(rawRole, "ambient");
 			const effectiveProfile = rawProfile || "deepseek-official-v2";
 
 			if (effectiveProfile.toLowerCase() === "off") {

@@ -18,7 +18,7 @@ const describe = ({ section, quote, summary, runCmd, run }) =>
  * on a message now, or returns null. `record` is the part of result.json about this check.
  */
 export function createWitnessCheck({
-  models, task, cwd, scratchDir, spend, signal, remainingMs, whyNotNow, log, onWarning,
+  models, timeoutMs, task, cwd, scratchDir, spend, signal, remainingMs, whyNotNow, log, onWarning,
 }) {
   const record = { models, cost_usd: 0, checks: [] };
   let next = 0;
@@ -32,7 +32,7 @@ export function createWitnessCheck({
     let found = null;
     if (!reason) {
       found = await findWitnesses({
-        root: cwd, scratchDir, model, task, signal, remainingMs: remainingMs() - WITNESS_REPAIR_MS,
+        root: cwd, scratchDir, model, task, signal, timeoutMs, remainingMs: remainingMs() - WITNESS_REPAIR_MS,
       });
       if (found.usage) {
         // Null when Pi has no price for the model.

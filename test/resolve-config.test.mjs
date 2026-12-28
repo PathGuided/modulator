@@ -22,31 +22,26 @@ function workspace(t, { repo, user } = {}) {
   return { cwd, path, resolve };
 }
 
-test('a flag comes before the host variable, then the shared one, then the files', t => {
-  const { path, resolve } = workspace(t, { user: { opinions: ['test-first'], review_model: 'user/one', mode: 'silent' } });
-  const levels = [
-    [{}, path, ['test-first'], 'user/one', 'silent'],
-    [{ MODULATOR_OPINIONS: 'functional-js', MODULATOR_REVIEW_MODEL: 'shared/one', MODULATOR_MODE: 'off' }, 'MODULATOR_', ['functional-js'], 'shared/one', 'off'],
-    [{ PI_MODULATOR_OPINIONS: 'functional-ui', PI_MODULATOR_REVIEW_MODEL: 'host/one', PI_MODULATOR_MODE: 'active' }, 'PI_MODULATOR_', ['functional-ui'], 'host/one', 'active'],
-  ];
-  const env = {};
-  for (const [more, source, opinions, review, mode] of levels) {
-    Object.assign(env, more);
-    const config = resolve({ env });
-    assert.deepEqual([config.opinions, config.models.review, config.mode], [opinions, review, mode]);
-    for (const from of [config.sources.opinions, config.sources.models.review, config.sources.mode]) assert.ok(from.startsWith(source), from);
-  }
-  const flags = resolve({ env, cliFlags: { opinions: 'minimal-changes', review: 'flag/one', mode: 'shadow' } });
+test('a flag comes before the files, and an empty flag turns saved opinions and models off', t => {
+  const { path, resolve } = workspace(t, { user: { opinions: ['test-first'], review_model: 'user/one', witness_models: ['a/one', 'b/two'], mode: 'silent' } });
+  const saved = resolve();
+  assert.deepEqual([saved.opinions, saved.models.review, saved.models.witness, saved.mode], [['test-first'], 'user/one', 'a/one,b/two', 'silent']);
+  for (const from of [saved.sources.opinions, saved.sources.models.review, saved.sources.mode]) assert.equal(from, path);
+  const flags = resolve({ cliFlags: { opinions: 'minimal-changes', review: 'flag/one', mode: 'shadow' } });
   assert.deepEqual([flags.opinions, flags.models.review, flags.mode, flags.sources.mode], [['minimal-changes'], 'flag/one', 'silent', 'command line']);
-});
-
-test('an empty variable turns saved opinions and models off for one session', t => {
-  const { resolve } = workspace(t, { user: { opinions: ['test-first'], witness_models: ['a/one', 'b/two'] } });
-  assert.equal(resolve().models.witness, 'a/one,b/two');
-  const off = resolve({ env: { PI_MODULATOR_OPINIONS: '', MODULATOR_WITNESS: '' } });
+  const off = resolve({ cliFlags: { opinions: '', witness: '' } });
   assert.deepEqual([off.opinions, off.models.witness], [[], null]);
   assert.deepEqual(resolve({ env: { MODULATOR_USER_CONFIG: '' } }).opinions, []);
   assert.deepEqual(resolve({ useUserConfig: false }).opinions, []);
+});
+
+test('event capture and model profiles come from the user config only', t => {
+  const profiles = { file: '/private/profiles.json', context: 'exact' };
+  const { resolve, path } = workspace(t, { user: { capture_events: 'on', model_profiles: profiles } });
+  const config = resolve();
+  assert.deepEqual([config.captureEvents, config.modelProfiles, config.sources.captureEvents], [true, profiles, path]);
+  const none = workspace(t).resolve();
+  assert.deepEqual([none.captureEvents, none.modelProfiles], [false, null]);
 });
 
 test('the mode of the project comes before the one of the user, and a mode that does not exist is an error', t => {
@@ -57,7 +52,7 @@ test('the mode of the project comes before the one of the user, and a mode that 
   assert.throws(() => resolve({ env: { MODULATOR_MODE: 'loud' } }), /"loud" from MODULATOR_MODE/);
 });
 
-test('the saved role applies unless a flag or variable chooses one, and a project cannot set it', t => {
+test('the saved role applies unless a flag or MODULATOR_ROLE chooses one, and a project cannot set it', t => {
   const { path, resolve } = workspace(t, { user: { role: 'build' } });
   assert.deepEqual([resolve().role, resolve().sources.role], ['build', path]);
   assert.equal(resolve({ env: { MODULATOR_ROLE: '' } }).role, 'build');
@@ -69,13 +64,10 @@ test('the saved role applies unless a flag or variable chooses one, and a projec
 
 test('disabled rules of every source add up, and each names the first source that has it', t => {
   const { path, resolve } = workspace(t, { repo: { disabled_rules: ['a-rule', 'constructor'] }, user: { disabled_rules: ['a-rule', 'b-rule'] } });
-  const config = resolve({
-    cliFlags: { disabledRules: ['a-rule', 'flag-rule'] },
-    env: { PI_MODULATOR_DISABLE_RULES: 'b-rule,host-rule', MODULATOR_DISABLE_RULES: 'host-rule,shared-rule' },
-  });
-  assert.deepEqual(config.disabledRules, ['a-rule', 'constructor', 'b-rule', 'flag-rule', 'host-rule', 'shared-rule']);
+  const config = resolve({ cliFlags: { disabledRules: ['a-rule', 'flag-rule'] } });
+  assert.deepEqual(config.disabledRules, ['a-rule', 'constructor', 'b-rule', 'flag-rule']);
   assert.deepEqual(config.disabledRules.map(config.disabledRulesSource),
-    ['.modulator/config.json', '.modulator/config.json', path, 'command line', 'PI_MODULATOR_DISABLE_RULES', 'MODULATOR_DISABLE_RULES']);
+    ['.modulator/config.json', '.modulator/config.json', path, 'command line']);
 });
 
 test('a host without a model check leaves the model out and says so', t => {
@@ -107,5 +99,5 @@ test('the project can only name stacks, a mode, rules and budgets', t => {
   const { resolve } = workspace(t, { repo: { stacks: ['go'], budgets: { retries: { max_review_depth: 1 } } } });
   const { stacks, sources, budgets } = resolve();
   assert.deepEqual([stacks, sources.stacks, budgets], [null, '.modulator/config.json', { retries: { max_review_depth: 1 } }]);
-  assert.deepEqual(resolve({ env: { MODULATOR_STACK: 'none' } }).stacks, []);
+  assert.deepEqual(resolve({ cliFlags: { stacks: 'none' } }).stacks, []);
 });
