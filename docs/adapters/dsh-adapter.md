@@ -90,11 +90,11 @@ Modulator · checks passed, finish allowed
 
 In the web profile, the last three lines are above the message box. Only the owner of the web host sees them, not a guest of a shared session. Without an open page, and in headless mode, the lines go to `stderr`.
 
-`silent` mode shows no lines. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on. Warnings always go to `stderr`.
+`silent` mode shows no lines. To hide the lines, run `modulator config set notices off`. The checks stay on. Warnings always go to `stderr`.
 
 ## Cost
 
-When a build with changes finishes, Modulator can start [one review](#self-review-of-a-build) in a second `dsh`. It uses your model, and your provider bills it. Set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review` to skip it, or add the rule to `disabled_rules` in the [settings form](#settings-form). A held finish also makes the model continue, which your provider bills like any other turn.
+When a build with changes finishes, Modulator can start [one review](#self-review-of-a-build) in a second `dsh`. It uses your model, and your provider bills it. To skip it, add `fresh-self-review` to `disabled_rules` in your [user config](../cli-and-configuration.md#your-own-config) or in the [settings form](#settings-form). A held finish also makes the model continue, which your provider bills like any other turn.
 
 ## Build without a spec
 
@@ -160,39 +160,46 @@ Instead of the package, a Cordis patch overlay can load the plugin from a checko
       name: "/path/to/modulator/src/adapters/dsh/plugin.mjs"
 ```
 
-Run `dsh` in headless mode with the overlay and environment configuration (either shared `MODULATOR_*` variables or `DSH_MODULATOR_*` per-harness overrides):
+Then run `dsh` in headless mode with the overlay:
 
 ```sh
-MODULATOR_ROLE=build \
-MODULATOR_MODE=active \
-MODULATOR_STACK=typescript-node \
-dsh --profile headless --patch ./modulator-patch.yml "Implement and verify the change"
+dsh --profile headless --patch ./modulator-patch.yml "/modulator-build docs/spec.md"
 ```
 
 ### Settings form
 
-The web profile has a form for the plugin package: open **Plugins**, then **Modulator**. It sets `mode`, `role`, `review_model`, `second_look` and `disabled_rules`. `dsh` saves them in `cordis.patch.yml` of the web profile. A change applies to new sessions and to a session without a message. A value in the form wins over the environment variable. An empty field makes no choice.
+The web profile has a form for the plugin package: open **Plugins**, then **Modulator**. It sets `mode`, `role`, `review_model`, `second_look` and `disabled_rules`. `dsh` saves them in `cordis.patch.yml` of the web profile. A change applies to new sessions and to a session without a message. A value in the form wins over `MODULATOR_MODE`, `MODULATOR_ROLE` and the config files. An empty field makes no choice.
 
-### Environment variables and YAML config
+### Plugin settings
 
-Options can be set under `config:` on the inserted Cordis plugin entry, through `DSH_MODULATOR_*` overrides, or through shared `MODULATOR_*` environment variables (`config:` > `DSH_MODULATOR_*` > `MODULATOR_*`):
+Set these under `config:` on the plugin entry of the overlay:
 
-| Environment variable (`DSH_` override / shared) | Plugin config key | Values / default | Behavior |
-| --- | --- | --- | --- |
-| `DSH_MODULATOR_ROLE` / `MODULATOR_ROLE` | `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
-| `DSH_MODULATOR_MODE` / `MODULATOR_MODE` | `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
-| `DSH_MODULATOR_STACK` / `MODULATOR_STACK` | `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`), or `none`. Default: [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>/`. |
-| `DSH_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | `disabled_rules` | Comma-separated rule IDs (e.g. `batch-calls`) | Explicitly disables named rules. |
-| `DSH_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
-| `DSH_MODULATOR_REVIEW_MODEL` / `MODULATOR_REVIEW_MODEL` | `review_model` | `provider/model`, or a model of the build's provider. Default: the model of the build | Model that [reviews a build](#self-review-of-a-build). If a model ID contains a slash, include the provider: `openrouter/vendor/model`. |
-| `DSH_MODULATOR_SECOND_LOOK` / `MODULATOR_SECOND_LOOK` | `second_look` | `provider/model`. Default: off | Model that takes a [second look](#second-look), after the review or without one if a witness check replaces it. |
-| `DSH_MODULATOR_WITNESS` / `MODULATOR_WITNESS` | `witness` | One or two `provider/model[:thinking]` names, separated by a comma. `self[:thinking]` is the build's own model. Default: `witness_models` in [your own configuration](../cli-and-configuration.md#your-own-config), otherwise off | Models that [test a finished build](#witness-check) with probes. An empty value turns the check off. |
-| `DSH_MODULATOR_WITNESS_HOST` | `witness_host` | `dsh` (default), `pi` | Program that runs the witness models. `pi` uses the providers and sign-ins of Pi. |
-| `DSH_MODULATOR_WITNESS_TIMEOUT_MS` / `MODULATOR_WITNESS_TIMEOUT_MS` | *(env only)* | `600000` | Time limit for each witness model, in milliseconds. |
-| `DSH_MODULATOR_SPEC` / `MODULATOR_SPEC` | `spec` | Path, relative to the working directory. Default: none | Spec that the review, the second look and the witness check compare the change with. |
-| `DSH_MODULATOR_BIN` | `bin` | The [running `dsh`](#which-dsh-the-checks-start) | Command that starts reviews and witness checks. |
+```yaml
+- insert:
+    - id: modulator
+      name: "/path/to/modulator/src/adapters/dsh/plugin.mjs"
+      config:
+        role: build
+        second_look: provider/other-model
+```
 
-Set `review_model`, `second_look`, `witness`, `witness_host`, `spec` and `bin` in the Cordis overlay or use their environment variables. The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules` among the options above. This config loads the TypeScript stack and disables one rule.
+| Setting | Values / default | Behavior |
+| --- | --- | --- |
+| `role` | `chat` (default), `build`, `review` | Controls role-gated rules. In `chat`, ordinary replies settle without running `build` or `review` finish gates unless an obligation is open. |
+| `mode` | `active` (default), `silent`, `off` | `silent` records opportunities locally (`delivery.status = "proposed"`, `injected_bytes = 0`) without registering system prompt sections, modifying outputs, denying calls, or steering finishes. `off` registers no hooks. |
+| `stacks` | Comma-separated stack names (e.g. `typescript-node,elixir`), or `none`. Default: [detected](../cli-and-configuration.md#automatic-stack-packs) | Loads bundled stack packs from `packs/stack/<name>/`. |
+| `disabled_rules` | Comma-separated rule IDs (e.g. `batch-calls`) | Explicitly disables named rules. |
+| `state_dir` | Default: `$XDG_STATE_HOME/modulator` or `$HOME/.local/state/modulator` *(reuses existing `pi-modulator`)* | Out-of-repo directory for `trust-store.json`, local JSONL `records/`, and offloaded `scratch/` artifacts. Activation fails closed if the scratch path resolves inside the repository checkout. |
+| `review_model` | `provider/model`, or a model of the build's provider. Default: `review_model` of your user config, else the model of the build | Model that [reviews a build](#self-review-of-a-build). If a model ID contains a slash, include the provider: `openrouter/vendor/model`. |
+| `second_look` | `provider/model`. Default: `second_look_model` of your user config, else off | Model that takes a [second look](#second-look), after the review or without one if a witness check replaces it. |
+| `witness` | One or two `provider/model[:thinking]` names, separated by a comma. `self[:thinking]` is the build's own model. Default: `witness_models` in [your user config](../cli-and-configuration.md#your-own-config), otherwise off | Models that [test a finished build](#witness-check) with probes. An empty value turns the check off. |
+| `witness_host` | `dsh` (default), `pi` | Program that runs the witness models. `pi` uses the providers and sign-ins of Pi. |
+| `spec` | Path, relative to the working directory. Default: the file of `/modulator-build` | Spec that the review, the second look and the witness check compare the change with. |
+| `bin` | The [running `dsh`](#which-dsh-the-checks-start) | Command that starts reviews and witness checks. |
+
+`MODULATOR_ROLE`, `MODULATOR_MODE` and `MODULATOR_STATE_DIR` set the role, the mode and the state folder of one session, and `MODULATOR_USER_CONFIG` names another user config. All four are optional. A plugin setting wins over them. Each witness model has 10 minutes.
+
+The repository config (`.modulator/config.json`) accepts `mode`, `stacks` and `disabled_rules`. This config loads the TypeScript stack and disables one rule.
 
 ```json
 {
@@ -210,7 +217,7 @@ The plugin does not ask the model to continue a reply that was cut off at the ou
 
 ### Self-review of a build
 
-In the `build` role and `active` mode, `fresh-self-review` starts one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The build model reviews by default. Set `DSH_MODULATOR_REVIEW_MODEL` to choose another. Each provider bills its requests and receives the changes, your messages and any attached spec.
+In the `build` role and `active` mode, `fresh-self-review` starts one review per session when the agent finishes with changes that were not reviewed. It does not run for [frontier models](../../packs/universal/README.md). It covers commits made during the build and uncommitted changes. The build model reviews by default. To choose another, run `modulator config set review_model <provider/model>`, or set the `review_model` plugin setting. Each provider bills its requests and receives the changes, your messages and any attached spec.
 
 1. The plugin copies the project to `<state_dir>/scratch/` and starts `dsh --profile headless` there.
 2. If the review finds a blocking defect, the plugin sends the findings to the agent, which continues. The agent can leave its code as it is and explain why a finding is wrong.
@@ -228,46 +235,42 @@ What a review can and cannot do:
 - `dsh` reports no prices, so a spending limit does not count reviews.
 - The review settings are ignored in a project's `.env` file. `dsh` itself refuses `DSH_*` names there.
 
-The line of the build command says that your provider bills the review and how to skip it. If the role comes from a setting, a line says so once, when the first review starts. To turn reviews off, set `DSH_MODULATOR_DISABLE_RULES=fresh-self-review`, or add `fresh-self-review` to **Rules to turn off** in the [settings form](#settings-form).
+The line of the build command says that your provider bills the review and how to skip it. If the role comes from a setting, a line says so once, when the first review starts. To turn reviews off, add `fresh-self-review` to `disabled_rules` in your user config, or to **Rules to turn off** in the [settings form](#settings-form).
 
 ### Which `dsh` the checks start
 
-Reviews, the second look and the witness check start the same `dsh` that runs the build: its Node.js with the script of the `@deepseek-ai/dsh` package. `dsh` does not have to be on the `PATH`, so this also works after `npx @deepseek-ai/dsh`. `DSH_MODULATOR_BIN` names another program. If neither applies, for example because another program embeds `dsh`, the plugin starts `dsh` from the `PATH`. On Windows it cannot start `dsh.cmd`, so set `DSH_MODULATOR_BIN` to the JavaScript entry of `dsh` in that case.
+Reviews, the second look and the witness check start the same `dsh` that runs the build: its Node.js with the script of the `@deepseek-ai/dsh` package. `dsh` does not have to be on the `PATH`, so this also works after `npx @deepseek-ai/dsh`. The `bin` plugin setting names another program. If neither applies, for example because another program embeds `dsh`, the plugin starts `dsh` from the `PATH`. On Windows it cannot start `dsh.cmd`, so set `bin` to the JavaScript entry of `dsh` in that case.
 
 ### Second look
 
-With `DSH_MODULATOR_SECOND_LOOK`, another model reads the task and the diff once per session, after the review passed or the agent repaired its findings. It names up to three sections of the spec that the change most likely still breaks. For a task without at least three section headings, it names requirements instead.
+With a `second_look_model` in your user config, or the `second_look` plugin setting, another model reads the task and the diff once per session, after the review passed or the agent repaired its findings. It names up to three sections of the spec that the change most likely still breaks. For a task without at least three section headings, it names requirements instead.
 
 The agent gets these as places to check, not as findings, and is told: "Leave code that already follows the specification as it is." It can finish without a change. The second look runs in its own read-only copy, for at most three minutes. If it fails, the plugin writes the reason to `stderr` and the build finishes. Without a completed self-review there is no second look, unless the [witness check](#witness-check) replaces the review.
 
 ```sh
-MODULATOR_ROLE=build \
-DSH_MODULATOR_SECOND_LOOK=provider/other-model \
-DSH_MODULATOR_SPEC=docs/spec.md \
-dsh --profile headless --patch ./modulator-patch.yml "Implement docs/spec.md"
+modulator config set second_look_model provider/other-model
+dsh --profile headless "/modulator-build docs/spec.md"
 ```
 
 ### Witness check
 
-With `DSH_MODULATOR_WITNESS`, another model tries to break a finished build. It works in a disposable copy of the project and writes up to three small probes. The plugin then runs each probe again in a fresh copy and drops those that pass or do not load. If none is left, the build finishes without an interruption.
+With `witness_models` in your user config, or the `witness` plugin setting, another model tries to break a finished build. It works in a disposable copy of the project and writes up to three small probes. The plugin then runs each probe again in a fresh copy and drops those that pass or do not load. If none is left, the build finishes without an interruption.
 
 ```sh
-MODULATOR_ROLE=build \
-DSH_MODULATOR_WITNESS=provider/model-a,other-provider/model-b \
-DSH_MODULATOR_SPEC=docs/spec.md \
-dsh --profile headless --patch ./modulator-patch.yml "Implement docs/spec.md"
+modulator config set witness_models provider/model-a,other-provider/model-b
+dsh --profile headless "/modulator-build docs/spec.md"
 ```
 
 The agent gets the failing probes with their output as observations, and is told to leave code that already follows the specification as it is. After a change, the plugin runs the same probes again. Those that still fail hold the build once more, and only once. When that check ends, a warning on `stderr` names any probes that still fail. A second model then checks the repaired change without seeing the first model's probes.
 
 - **When it runs:** in the `build` role and `active` mode, for a change in a Git repository, unless finish checks are still open. Each model searches once per session. Subagents get no check of their own.
-- **Self-review:** the witness check replaces the self-review by the build's own model. If you set `DSH_MODULATOR_REVIEW_MODEL`, that review runs first. A second look also runs before the witness check.
+- **Self-review:** the witness check replaces the self-review by the build's own model. If you chose a `review_model`, that review runs first. A second look also runs before the witness check.
 - **If it fails** or takes too long, the plugin writes the reason to `stderr` and the build finishes, without a self-review. Each probe run can take 90 seconds. A probe that does not end in time counts as a failure.
 - **Access:** the model runs commands. With `dsh` as the host, the `workspace-write` preset limits its writes to the copy, the probe folder and the system's temporary folders. `dsh` removes variables that look like credentials from its commands. Pi has no such sandbox. The plugin runs the probes again without credentials, but also without a sandbox, so they can reach other files and the network. Use models that you would also let run as an agent.
 - **Copies:** they include installed dependencies, such as `node_modules`, but no other files that Git ignores. All copies and probes are deleted when the turn ends.
 - **Cost:** each provider bills a session with several requests. Running the probes again costs nothing.
 
-The names in `witness_models` also apply to Pi. If `dsh` does not know those providers, set `DSH_MODULATOR_WITNESS_HOST=pi` or name other models in `DSH_MODULATOR_WITNESS`. The plugin ignores witness settings in a project's `.env` file and a configuration file inside the project.
+The names in `witness_models` also apply to Pi. If `dsh` does not know those providers, set `witness_host: pi` in the config of the plugin, or name other models in its `witness` setting. The plugin ignores witness settings in a project's `.env` file and a configuration file inside the project.
 
 ### Structured reviews
 

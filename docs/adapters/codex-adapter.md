@@ -90,7 +90,7 @@ $ pytest
 ↳ Hook · Modulator · checks passed, finish allowed
 ```
 
-To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
+To hide the lines, run `modulator config set notices off`. The checks stay on.
 
 `modulator summary` lists what Modulator did in the last session.
 
@@ -100,7 +100,7 @@ A held finish makes the model continue, which uses your plan or API credit like 
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Codex with `CODEX_MODULATOR_ROLE=build codex`.
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Codex with `MODULATOR_ROLE=build codex`.
 
 ## Update
 
@@ -134,13 +134,13 @@ Codex can also take the hooks from the command line, for one session at a time. 
 
 ```sh
 node -e 'import("file:///path/to/modulator/src/adapters/codex/index.mjs").then(m => console.log(m.buildCodexHooks()))' > "$HOME/modulator-codex.toml"
-CODEX_MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
+MODULATOR_ROLE=build codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
 ```
 
 Codex asks you to trust these hooks too. Two other places do not work as well in Codex 0.180:
 
 - **A profile** (`codex -p`): `codex exec` runs its hooks, but the terminal UI ignores them.
-- **`~/.codex/hooks.json`**: Codex then runs in a shared background server. Whether that server sees the variables of your shell, such as the role, is not verified.
+- **`~/.codex/hooks.json`**: Codex then runs in a shared background server. Whether that server sees the variables of your shell, such as `MODULATOR_ROLE`, is not verified.
 
 ## How the adapter works
 
@@ -185,13 +185,15 @@ Codex hooks do not report the exit code of a command. The adapter reads it from 
 Reviews are off by default because each one starts a model and costs money or quota. To review each build, and then review it again with a second model:
 
 ```sh
-CODEX_MODULATOR_ROLE=build CODEX_MODULATOR_REVIEW_CMD=codex CODEX_MODULATOR_SECOND_LOOK=claude:opus \
-  codex -c "hooks=$(cat "$HOME/modulator-codex.toml")"
+modulator config set review_model openai/gpt-5
+modulator config set second_look_model anthropic/opus
 ```
+
+Both run only in the `build` role. An `openai/` model runs in `codex`, and any other in Pi. Each review has 4 minutes, and Codex stops the finish hook after 600 seconds.
 
 If you saved `modulator-codex.toml` before Modulator could review in Codex, run the first setup command again and trust the hooks again. The old file stops a finish check after 60 seconds, which is too short for a review.
 
-Reviews work [as in Claude Code](./claude-code-adapter.md#isolated-review-and-second-look): the reviewer gets a copy of the workspace, the diff, your messages and the spec if you set one. Findings hold the finish once. A review that gives no verdict never counts as a pass, and a message says so.
+Reviews work [as in Claude Code](./claude-code-adapter.md#isolated-review-and-second-look): the reviewer gets a copy of the workspace, the diff, your messages and the spec that you named with `$modulator:build`. Findings hold the finish once. A review that gives no verdict never counts as a pass, and a message says so.
 
 `codex` runs as `codex exec` in a read-only sandbox, without hooks, MCP servers, apps, plugins, web search, project instructions or a saved session. It keeps the model provider in your Codex settings. The sandbox stops writes and network access, but its commands can read other files on your computer.
 
@@ -201,29 +203,13 @@ There is no witness check inside a Codex session. After a build, you can run [`m
 
 ## Configuration
 
-A `CODEX_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. Set them in the shell that starts Codex.
-
-| Variable | Values | Default | Effect |
-| --- | --- | --- | --- |
-| `CODEX_MODULATOR_ROLE` / `MODULATOR_ROLE` | `chat`, `build` | `chat` | `chat` keeps only safety and recovery rules. `build` adds the finish checks |
-| `CODEX_MODULATOR_AUTO_BUILD` | `1` | off | Changes a `chat` session to `build` at its first successful edit inside the project |
-| `CODEX_MODULATOR_MODE` / `MODULATOR_MODE` | `active`, `silent`, `off` | `.modulator/config.json`, else `active` | `silent` records what the rules would do and changes nothing. `off` does nothing |
-| `CODEX_MODULATOR_STACK` / `MODULATOR_STACK` | Stack names, or `none` | detected | Loads the named stack packs |
-| `CODEX_MODULATOR_OPINIONS` / `MODULATOR_OPINIONS` | Opinion pack names | none | Loads the named [opinion packs](../../packs/opinion/README.md) |
-| `CODEX_MODULATOR_DISABLE_RULES` / `MODULATOR_DISABLE_RULES` | Rule IDs | none | Turns rules off, together with those in `.modulator/config.json` |
-| `CODEX_MODULATOR_STATE_DIR` / `MODULATOR_STATE_DIR` | A folder outside the checkout | `$XDG_STATE_HOME/modulator`, else `~/.local/state/modulator` | Holds sessions, records and approvals |
-| `CODEX_MODULATOR_MAX_FINISH_REFUSALS` | `0` to `8` | `3` | Most refused finishes in a row, and most finish checks that can refuse per session |
-| `CODEX_MODULATOR_REVIEW_CMD` | A program, without arguments | none | Turns on the review with `codex`, `claude`, `pi` or your own program |
-| `CODEX_MODULATOR_REVIEW_MODEL` | A model name | `review_model` in [your own config](../cli-and-configuration.md#your-own-config), else the session's model for `codex` | Turns on the review with this model |
-| `CODEX_MODULATOR_SECOND_LOOK` | `<model>`, `codex:<model>`, `claude:<model>`, `pi:<model>` | `second_look_model` in your own config, else none | Turns on the second look with this model |
-| `CODEX_MODULATOR_REVIEW_TIMEOUT_SECONDS` | `1` to `3600` | `240` | Time limit of each review. Codex stops the finish hook after 600 seconds |
-| `CODEX_MODULATOR_SPEC` | A file, relative to the project | none | Gives reviewers the spec |
+The settings are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration), and two more in the user config turn on the [reviews](#isolated-review-and-second-look): `review_model` and `second_look_model`. Set the four optional variables in the shell that starts Codex.
 
 `modulator explain --adapter codex` shows the rules that apply.
 
 ## Limits on held finishes
 
-An unchanged state is refused once. A second attempt without a change ends the turn, and a message names the checks that are still open. At most `CODEX_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
+An unchanged state is refused once. A second attempt without a change ends the turn, and a message names the checks that are still open. At most 3 finishes in a row are blocked. The hook always exits 0, and answers malformed input and internal errors with `{}`, which changes nothing.
 
 ## Storage
 

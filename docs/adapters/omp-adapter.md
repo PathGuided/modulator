@@ -17,7 +17,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 
 ## Install
 
-You need Node.js 22.19 or later on your `PATH`. omp runs in Bun, and the checks run in Node.js. If your `node` is older, set `OMP_MODULATOR_NODE` to the path of a newer one.
+You need Node.js 22.19 or later on your `PATH`. omp runs in Bun, and the checks run in Node.js.
 
 ```sh
 omp plugin install github:PathGuided/modulator
@@ -74,7 +74,7 @@ In the terminal UI, one line in the chat says each time what Modulator did. Ther
  Modulator · checks passed, finish allowed
 ```
 
-`omp -p`, JSON mode and RPC mode show no lines, and a resumed session does not show the old ones. To hide the lines, set `MODULATOR_NOTICES=off`, or run `modulator config set notices off` to save the choice. The checks stay on.
+`omp -p`, JSON mode and RPC mode show no lines, and a resumed session does not show the old ones. To hide the lines, run `modulator config set notices off`. The checks stay on.
 
 The plugin does not put the `modulator` command on your `PATH`. Run it from the plugin folder:
 
@@ -88,13 +88,13 @@ A held finish makes the model continue, which your provider bills like any other
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start omp with `OMP_MODULATOR_ROLE=build omp`.
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start omp with `MODULATOR_ROLE=build omp`.
 
 ## Turn off or remove
 
 | Task | Command |
 | --- | --- |
-| Turn off for one session | `OMP_MODULATOR_MODE=off omp` |
+| Turn off for one session | `MODULATOR_MODE=off omp` |
 | Turn off until you turn it on again | `omp plugin disable @pathguided/modulator`, then `omp plugin enable @pathguided/modulator` |
 | Update | `omp plugin upgrade @pathguided/modulator` |
 | Remove | `omp plugin uninstall @pathguided/modulator` |
@@ -138,9 +138,9 @@ The adapter observes `bash`, `read`, `edit`, `write`, `grep` and `glob`. It does
 
 ## Configuration
 
-An `OMP_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. The [variables of the Antigravity CLI adapter](./agy-adapter.md#configuration) all exist with this prefix and mean the same, including `OMP_MODULATOR_AUTO_BUILD` and `OMP_MODULATOR_MAX_FINISH_REFUSALS`. `modulator explain --adapter omp` shows the rules that apply.
+The settings and the optional variables are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration). `modulator explain --adapter omp` shows the rules that apply.
 
-An unchanged state is refused once, and a second attempt without a change ends the turn. At most `OMP_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked (default `3`).
+An unchanged state is refused once, and a second attempt without a change ends the turn. At most 3 finishes in a row are blocked.
 
 Nothing is written inside the checkout. `omp-sessions/` in the state folder holds one private JSON file per session. [What it contains](./claude-code-adapter.md#storage) is the same as for Claude Code.
 

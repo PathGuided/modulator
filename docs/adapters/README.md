@@ -42,8 +42,8 @@ The witness check has no flag of its own, because no rule asks for it: you turn 
 | Harness | Setting | What `self` runs |
 | --- | --- | --- |
 | Pi | `--modulator-witness self` | The session's current model, in Pi |
-| `dsh` | `DSH_MODULATOR_WITNESS=self` | The session's current model, in `dsh`, or in Pi with `DSH_MODULATOR_WITNESS_HOST=pi` |
-| Claude Code | `CLAUDE_MODULATOR_WITNESS=self` | The model that Claude Code reported for the session, with `claude`. If it reported none, the check is skipped with a notice |
+| `dsh` | `witness_models`, or the `witness` plugin setting | The session's current model, in `dsh`, or in Pi with the `witness_host: pi` plugin setting |
+| Claude Code | `witness_models` in your user config | The model that Claude Code reported for the session, with `claude`. If it reported none, the check is skipped with a notice |
 | `modulator-harness` | `--witness self` | The `--model` of the build, in Pi |
 
 The [limited test fixture](../../test/fixtures/adapter-capabilities.limited.json) intentionally exercises a different capability combination from the `dsh` and OpenCode manifests; use `modulator explain --adapter <pi|dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` (or the candidate manifests in [`dsh-spike.md`](./dsh-spike.md#candidate-manifest) and [`opencode-spike.md`](./opencode-spike.md#candidate-manifest)) to inspect exact per-host resolution. In local mock-server probes of both `dsh` and OpenCode, `silent` mode produced HTTP methods, URLs, and normalized request bodies byte-for-byte identical to the unmodulated host.
@@ -66,7 +66,7 @@ The universal pack that ships with Modulator and [automatically detected stack p
 - The `dsh`, Hermes, OpenCode and Kilo Code plugins name these rules once when they start. For example, OpenCode lists `fresh-self-review` because it lacks `isolated_review`. The line goes to stderr, so JSON on stdout stays valid. In OpenCode's terminal UI, your first message shows it. `opencode run` on OpenCode 2.x does not show it. A rule you disabled yourself is not named.
 - `modulator explain --adapter <dsh|opencode|opencode2|hermes|claude-code|codex|agy|kilo|omp|cursor|cline|strix>` lists each one as disabled `by adapter`, with the missing capability.
 
-Everything else is a request, and activation still stops if the host cannot meet it: a rule in an approved team pack, including one that replaces a bundled rule under the same ID; a stack pack you name; a pack passed with `--pack`; and a universal pack in your own packs folder. To ask for a bundled rule and be sure that it runs, copy it into `.modulator/pack.json`.
+Everything else is a request, and activation still stops if the host cannot meet it: a rule in an approved team pack, including one that replaces a bundled rule under the same ID; a stack pack you name, except that the OpenCode and Kilo Code plugins leave out the rules of a shipped stack that they cannot run; a pack passed with `--pack`; and a universal pack in your own packs folder. To ask for a bundled rule and be sure that it runs, copy it into `.modulator/pack.json`.
 
 ---
 
@@ -74,7 +74,7 @@ Everything else is a request, and activation still stops if the host cannot meet
 
 When a pack you asked for has a rule the adapter cannot run:
 
-- **Disable the rule** in `.modulator/config.json` (`"disabled_rules": [...]`) or via `MODULATOR_DISABLE_RULES` (or `DSH_MODULATOR_DISABLE_RULES` / `OPENCODE_MODULATOR_DISABLE_RULES` / `CLAUDE_MODULATOR_DISABLE_RULES` / `CODEX_MODULATOR_DISABLE_RULES` / `AGY_MODULATOR_DISABLE_RULES` / `KILO_MODULATOR_DISABLE_RULES` / `OMP_MODULATOR_DISABLE_RULES` / `CURSOR_MODULATOR_DISABLE_RULES` / `CLINE_MODULATOR_DISABLE_RULES` / `STRIX_MODULATOR_DISABLE_RULES`). Disabling a rule removes its enforcement. Lists written when the bundled pack still needed them keep working.
+- **Disable the rule** with `"disabled_rules": [...]` in `.modulator/config.json` or in your user config. `dsh`, OpenCode, Kilo Code and Hermes also take the list as a plugin setting. Disabling a rule removes its enforcement. Lists written when the bundled pack still needed them keep working.
 - **`limit-root-search-time`, `limit-test-time` and `limit-command-time` need no entry in the list.** They require `change_input`, but `dsh` and OpenCode already stop commands after 120 seconds by default, so both plugins turn them off themselves. `modulator explain` lists them as disabled `by adapter`; the startup line does not name them.
 - **Replace a finish-refusal rule with a reminder** by defining a rule with the same `id` in an approved `.modulator/pack.json` that runs on `tool_result` with `do.tell` only (no `if_ignored.refuse`). Note that `finish`-only rules such as `fresh-self-review` cannot be replaced with `do.tell` on `finish`, because the [event/action contract](../../src/contracts/constants.mjs) allows only `refuse` or `review` on `finish`.
 
@@ -93,7 +93,7 @@ Modulator's core engine (`src/core/`), detectors (`src/detectors/`), transforms 
    - Any unverified flag stays strictly `false`.
 2. **Implement the adapter interface (`src/adapters/<harness>/`).** Validate your adapter instance with `assertImplementsAdapter` ([`src/contracts/interfaces.mjs`](../../src/contracts/interfaces.mjs)). Normalize host tool names onto Modulator's canonical vocabulary (`read`, `edit`, `write`, `bash`, `find`, `grep`, `ls`) and capture structured observations (`file_excerpts`, `directory_listings`, `git_state`, `test_runs`) on [`ModulatorEvent`](../../schema/event.schema.json) objects so existing detectors work unchanged.
 3. **Enforce fail-closed activation and out-of-repo storage.** Load packs with `discoverPacks` and `resolvePacks` ([`src/packs/index.mjs`](../../src/packs/index.mjs)) using `defaultStateDir()` (`$XDG_STATE_HOME/modulator` or `~/.local/state/modulator`). Reject any state or scratch directory inside the target checkout (`assertOutsideRepo`). If the host catches exceptions thrown during plugin load, register pre-step and pre-tool barrier hooks so failed activation aborts before the first model call. Report `resolution.unsupportedRules` with `formatUnsupportedRules`, and pass `resolution.builtInRules` to the engine as disabled rules.
-4. **Support shared `MODULATOR_*` configuration and CLI inspection.** Read `MODULATOR_ROLE`, `MODULATOR_MODE`, `MODULATOR_STACK`, `MODULATOR_DISABLE_RULES`, and `MODULATOR_STATE_DIR` (allowing `<HARNESS>_MODULATOR_*` to override when set), export the adapter and plugin subpaths in [`package.json`](../../package.json), and register the capability builder in `ADAPTER_CAPABILITY_BUILDERS` inside [`src/cli/modulator.mjs`](../../src/cli/modulator.mjs) so `modulator explain --adapter <harness>` and `modulator rule validate --adapter <harness>` work offline.
+4. **Read settings like the other adapters do, and support CLI inspection.** Resolve them with `resolveSessionConfig` ([`src/config/resolve-config.mjs`](../../src/config/resolve-config.mjs)), which takes the host's own options and the config files. Add no variables of your own, export the adapter and plugin subpaths in [`package.json`](../../package.json), and register the capability builder in `ADAPTER_CAPABILITY_BUILDERS` inside [`src/cli/modulator.mjs`](../../src/cli/modulator.mjs) so `modulator explain --adapter <harness>` and `modulator rule validate --adapter <harness>` work offline.
 
 ---
 

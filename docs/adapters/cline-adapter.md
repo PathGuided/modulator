@@ -28,7 +28,7 @@ cline plugin install https://github.com/PathGuided/modulator.git
 
 To update it, run the command again with `--force`.
 
-If the `node` on your `PATH` is older than 22.19, set `CLINE_MODULATOR_NODE` to the path of a newer one.
+The `node` on your `PATH` must be 22.19 or later.
 
 Until you start a build, a session has only the safety and recovery rules.
 
@@ -89,11 +89,11 @@ A held finish makes the model continue, which your provider bills like any other
 
 ## Build without a spec
 
-`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Cline with `CLINE_MODULATOR_ROLE=build cline`.
+`modulator config set role build` turns the checks on in every session, also without a build command. For one session, start Cline with `MODULATOR_ROLE=build cline`.
 
 ## Turn off or remove
 
-`CLINE_MODULATOR_MODE=off cline` turns the hooks off for one session. That includes the checks and the skill that a command-line prompt gets. Commands that you type in the terminal UI still give their skill.
+`MODULATOR_MODE=off cline` turns the hooks off for one session. That includes the checks and the skill that a command-line prompt gets. Commands that you type in the terminal UI still give their skill.
 
 ```sh
 cline plugin uninstall modulator
@@ -131,7 +131,7 @@ The adapter turns these bundled rules off itself:
 - **With a prompt on the command line** (`cline "<prompt>"`), the model ends the run with the tool `submit_and_exit`. Modulator refuses that call until the checks pass.
 - **In the terminal UI**, a run ends when the model stops calling tools. Modulator then sends the reason as the next message, which you see in the conversation, and the model continues.
 
-An unchanged state is refused once, and a second attempt without a change ends the turn. At most `CLINE_MODULATOR_MAX_FINISH_REFUSALS` finishes in a row are blocked (default `3`).
+An unchanged state is refused once, and a second attempt without a change ends the turn. At most 3 finishes in a row are blocked.
 
 ## Tools and limits
 
@@ -145,7 +145,7 @@ The adapter observes `run_commands`, `read_files`, `search_codebase`, `editor` a
 
 ## Configuration
 
-A `CLINE_MODULATOR_*` variable replaces the shared `MODULATOR_*` one. The [variables of the Antigravity CLI adapter](./agy-adapter.md#configuration) all exist with this prefix and mean the same, including `CLINE_MODULATOR_AUTO_BUILD`. `modulator explain --adapter cline` shows the rules that apply.
+The settings and the optional variables are [those of the Antigravity CLI adapter](./agy-adapter.md#configuration). `modulator explain --adapter cline` shows the rules that apply.
 
 A session writes nothing inside the checkout. `cline-sessions/` in the state folder holds one private JSON file per session. [What it contains](./claude-code-adapter.md#storage) is the same as for Claude Code.
 
