@@ -82,7 +82,9 @@ test('the review prompt carries the audit guide and the builder prompt does not'
   assert.equal(result.outcome, 'finished', result.reason);
   assert.ok(script.contexts[2].systemPrompt.includes(REVIEW_AUDIT_GUIDE));
   assert.ok(!script.contexts[0].systemPrompt.includes(REVIEW_AUDIT_GUIDE));
-  for (const phrase of [/every changed and newly added file in full/, /keep checking remaining files/,
+  for (const phrase of [/Before reading the diff or the builder's tests, derive the exact expected behavior/,
+    /unverified claims that may encode the same misinterpretation/,
+    /every changed and newly added file in full/, /keep checking remaining files/,
     /exact literal values, names, error or refusal paths, and null\/empty\/missing semantics/,
     /only checks a method or spy was called/, /setup manually initializes state or preconditions/, /observable side effect or output/,
     /limits, ordering, retries, cancellation, or filtering/, /leave code that already follows the request as it is/,

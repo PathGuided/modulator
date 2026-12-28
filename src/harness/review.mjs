@@ -3,6 +3,7 @@
 
 // A concise audit contract for reviews. It names no defect classes of a particular task.
 export const REVIEW_AUDIT_GUIDE = [
+  'Before reading the diff or the builder\'s tests, derive the exact expected behavior, classifications, and boundary rules directly from the request or specification; treat the builder\'s summary and passing tests as unverified claims that may encode the same misinterpretation as the implementation.',
   'Inspect every changed and newly added file in full before deciding; keep checking remaining files and requirements after finding the first defect.',
   'Check each requirement in the request against the actual code: report concrete deviations from exact literal values, names, error or refusal paths, and null/empty/missing semantics, even when an existing helper or the builder\'s own tests accept a substitute.',
   'Do not treat a passing test as proof if it only checks a method or spy was called, or if its setup manually initializes state or preconditions that the production code is responsible for establishing; verify the production code itself sets up that state and produces the required observable side effect or output.',

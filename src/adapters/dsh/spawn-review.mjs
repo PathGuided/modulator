@@ -21,6 +21,7 @@ const MAX_PICKS = 3;
 
 /** Asks for a complete audit, without a hint about where a defect is. */
 export const REVIEW_AUDIT_GUIDE = [
+  'Before reading the diff or the builder\'s tests, derive the exact expected behavior, classifications, and boundary rules directly from the request or specification. Treat the builder\'s summary and passing tests as unverified claims that may encode the same misinterpretation as the implementation.',
   'Read every changed and added file in full before you decide. Keep checking the remaining files and requirements after the first finding.',
   'Compare each requirement with the code: exact literal values and names, error and refusal paths, and null, empty and missing values. A helper or a test of the builder that accepts something else does not settle a requirement.',
   'Do not treat a passing test as proof if it only checks a method or spy was called, or if its setup manually initializes state or preconditions that the production code is responsible for establishing; verify the production code itself sets up that state and produces the required observable side effect or output.',
