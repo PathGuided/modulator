@@ -8,6 +8,7 @@ import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
 import vm from 'node:vm';
 import { resolveInsideCheckout } from './observations.mjs';
+import { normalizeTestFileArg, npxCommandIndex, parseShellCommand, pytestInvocation } from '../../shell-command.mjs';
 import { isTestFilePath } from '../../habit-guards.mjs';
 
 const SKIP_DIRS = new Set([
@@ -185,26 +186,67 @@ function resolveRelJs(fromFile, spec, fileSet) {
   return cands.find((c) => fileSet.has(c)) ?? null;
 }
 
-export function classifyVerifiedTestsFromCommand(command) {
-  const cmd = String(command ?? '').trim();
-  if (!cmd) return { isTestRun: false, isFullSuite: false, testPaths: [] };
-  const isNodeTest = /\bnode\b[^\n;&|]*\s--test\b/.test(cmd);
-  const isNpmTest = /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b/.test(cmd);
-  const isVitestJest = /\b(?:vitest|jest|mocha)\b/.test(cmd);
-  const isDenoTest = /\bdeno\s+test\b/.test(cmd);
-  const isMixTest = /\bmix\s+test\b/.test(cmd);
-  const isPytest = /\bpytest\b/.test(cmd);
-  const isCargoTest = /\bcargo\s+test\b/.test(cmd);
-  const isGoTest = /\bgo\s+test\b/.test(cmd);
-  if (!isNodeTest && !isNpmTest && !isVitestJest && !isDenoTest && !isMixTest && !isPytest && !isCargoTest && !isGoTest) {
-    return { isTestRun: false, isFullSuite: false, testPaths: [] };
+function testInvocation(tokens) {
+  const start = tokens.findIndex(token => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
+  if (start < 0) return null;
+  let words = tokens.slice(start);
+  const launcher = posix.basename(words[0]);
+  if (['npx', 'bunx'].includes(launcher)) words = words.slice(npxCommandIndex(words));
+  else if (['pnpm', 'yarn'].includes(launcher) && words[1] === 'exec') words = words.slice(2);
+
+  const tool = posix.basename(words[0] ?? '');
+  const args = words.slice(1);
+  if (tool === 'node') return args.includes('--test') ? { args, tool } : null;
+  if (['vitest', 'jest', 'mocha'].includes(tool)) return { args, tool };
+  if (['npm', 'pnpm', 'yarn', 'bun'].includes(tool)) {
+    const script = args[0] === 'run' ? 1 : 0;
+    if (/^(?:test\b|vitest$|jest$|mocha$)/.test(args[script])) return { args: args.slice(script + 1), tool: args[script] };
   }
-  const hasFilter = /--test-name-pattern|-t\b|-k\b|--only\b|--grep\b/.test(cmd);
-  const explicitFiles = [
-    ...cmd.matchAll(/(?:^|\s)((?:\.\/)?[^\s'"]+(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))/g),
-  ].map((m) => posix.normalize(m[1].replace(/^\.\//, '')));
-  const isFullSuite = !hasFilter && explicitFiles.length === 0;
-  return { isTestRun: true, isFullSuite, testPaths: explicitFiles };
+  if (['deno', 'mix', 'cargo', 'go'].includes(tool) && args[0] === 'test') return { args: args.slice(1) };
+  return pytestInvocation(words);
+}
+
+const TEST_FILTER = /^(?:--test-name-pattern|--test-skip-pattern|--test-shard|--test-only|--testNamePattern|-t|-k|--only|--grep)(?:=|$)/;
+const NODE_VALUE_OPTIONS = new Set([
+  '--import', '--require', '-r', '--loader', '--experimental-loader', '--env-file',
+  '--test-reporter', '--test-reporter-destination', '--test-timeout', '--test-concurrency',
+]);
+const VITEST_VALUE_OPTIONS = new Set(['-c', '--config', '--reporter', '--maxWorkers', '--environment']);
+const TEST_PATH = /^([^-].*?(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.exs|_test\.py|_test\.go))(?:::.+|:\d+)?$/;
+
+export function classifyVerifiedTestsFromCommand(command) {
+  const testPaths = new Set();
+  let isTestRun = false;
+  for (const { tokens, masked, expands, dynamicPath } of parseShellCommand(command)?.segments ?? []) {
+    if (masked || expands || dynamicPath) continue;
+    const run = testInvocation(tokens);
+    if (!run) continue;
+    isTestRun = true;
+    const { args, tool } = run;
+    const node = tool === 'node';
+    const vitest = tool === 'vitest';
+    let scoped = false;
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i];
+      if (TEST_FILTER.test(arg)) {
+        scoped = true;
+        if (!arg.includes('=') && arg !== '--test-only') i++;
+        continue;
+      }
+      if ((node && NODE_VALUE_OPTIONS.has(arg)) || (vitest && VITEST_VALUE_OPTIONS.has(arg))) {
+        i++;
+        continue;
+      }
+      if (arg.startsWith('-') || (vitest && i === 0 && arg === 'run')) continue;
+      // Node also accepts directories and Vitest accepts filename substrings.
+      // Both narrow the run even when we can't identify individual files.
+      const file = node ? normalizeTestFileArg(arg) : TEST_PATH.exec(arg)?.[1];
+      if (file || node || vitest) scoped = true;
+      if (file) testPaths.add(posix.normalize(file));
+    }
+    if (!scoped) return { isTestRun: true, isFullSuite: true, testPaths: [] };
+  }
+  return { isTestRun, isFullSuite: false, testPaths: [...testPaths] };
 }
 
 export function evaluateRothermelVerifyGate({

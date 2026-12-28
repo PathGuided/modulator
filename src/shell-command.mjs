@@ -889,7 +889,7 @@ const TEST_RUNNER_VALUE_FLAGS = new Set([
   '--seed', '--only', '--exclude', '--preload', '--loader',
 ]);
 
-function normalizeTestFileArg(rawArg, dirPrefix) {
+export function normalizeTestFileArg(rawArg, dirPrefix) {
   let candidate = String(rawArg ?? '');
   if (!candidate || candidate.startsWith('-')) return null;
   // Strip pytest node selector (`tests/tmp_test.py::test_x`) or ExUnit/RSpec line (`test/tmp_test.exs:12`).
