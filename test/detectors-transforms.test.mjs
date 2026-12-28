@@ -772,6 +772,38 @@ describe('Universal Review & Finish Detectors', () => {
     );
   });
 
+  // node --test --test-name-pattern='isolated review snapshot' test/detectors-transforms.test.mjs
+  it('uses the isolated review snapshot without counting earlier reads or reviving stale paths', () => {
+    const review = { role: 'review', phase: 'isolated-review' };
+    const read = makeToolResult({ ...review, tool: 'read', path: 'src/caller.mjs' });
+    const session = createSessionState(read.session_id);
+    const check = event => {
+      updateSessionFromEvent(session, event);
+      const state = createDetectorStateView(session, event, { origin: { seq: 2 } });
+      return run('read_outside_diff', event, state);
+    };
+    const git = { changed_files: ['src/app.mjs'], untracked_files: [], diff_sha256: SHA_A };
+    updateSessionFromEvent(session, {
+      ...review, type: 'start', seq: 0, turn: 0, start: { review_depth: 1 }, observations: { git },
+    });
+    updateSessionFromEvent(session, read);
+    updateSessionFromEvent(session, makeToolResult({ ...review, seq: 2, tool: 'grep' }));
+    assert.deepEqual(check(makeFinish({ ...review, seq: 3 })), { matched: false });
+
+    let seq = 3;
+    for (const change of [
+      { tool: 'edit', path: read.path },
+      { tool: 'bash', command: 'echo changed > src/caller.mjs' },
+      { observations: { missing_observations: ['git_status_failed'] } },
+      { observations: { git: { diff_sha256: SHA_B } } },
+    ]) {
+      updateSessionFromEvent(session, makeToolResult({ ...review, seq: ++seq, observations: { git } }));
+      assert.deepEqual(check({ ...read, seq: ++seq }), { matched: true });
+      updateSessionFromEvent(session, makeToolResult({ ...review, seq: ++seq, ...change }));
+      assert.deepEqual(check({ ...read, seq: ++seq }), { matched: false, unknown: true });
+    }
+  });
+
   it('nothing_executed & executed distinguish live probes from read-only lookups', () => {
     const readHistory = [1, 2, 3, 4].map((i) =>
       makeToolResult({ role: 'review', phase: 'review-1', turn: i, seq: i, tool: 'bash', command: 'git diff src/a.mjs' }),

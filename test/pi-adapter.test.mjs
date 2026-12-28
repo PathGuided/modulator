@@ -115,7 +115,7 @@ test('diff hygiene reports added lines and new leftovers, never what was there b
   }
 });
 
-function makeTempGitRepo() {
+function makeTempGitRepo(extraFiles = {}) {
   const outer = mkdtempSync(join(tmpdir(), 'pi-v2-adapter-test-'));
   const repoDir = join(outer, 'repo');
   const scratchDir = join(outer, 'scratch');
@@ -127,6 +127,7 @@ function makeTempGitRepo() {
     'README.md': '# Adapter Fixture\n',
     'src/app.mjs': 'export function greet(name) {\n  return `hello ${name}`;\n}\n',
     'db/migrations/001_init.sql': 'CREATE TABLE users (\n  id SERIAL PRIMARY KEY\n);\n',
+    ...extraFiles,
   };
   for (const [rel, body] of Object.entries(files)) {
     mkdirSync(join(repoDir, rel, '..'), { recursive: true });
@@ -149,6 +150,47 @@ function makeTempGitRepo() {
     },
   };
 }
+
+// node --test --test-name-pattern='isolated reviewer reads' test/pi-adapter.test.mjs
+test('isolated reviewer reads satisfy the caller reminder only outside the diff', async t => {
+  const { repoDir: cwd, scratchDir, cleanup } = makeTempGitRepo({
+    'src/caller.mjs': "import { greet } from './app.mjs';\ngreet('world');\n",
+  });
+  t.after(cleanup);
+  writeFileSync(join(cwd, 'src/app.mjs'), 'export const greet = name => name;\n');
+  writeFileSync(join(cwd, 'src/new.mjs'), 'export const value = 1;\n');
+  const registry = createDefaultRegistry();
+  const { pack } = loadBundledPacks({ includeUniversal: true, stacks: [], registry }).packs[0];
+  const rules = pack.rules.filter(rule => rule.expect?.detector === 'read_outside_diff');
+  for (const [path, expected] of [
+    ['src/caller.mjs', 'within_window'],
+    ['src/app.mjs', 'incomplete'],
+    ['src/new.mjs', 'incomplete'],
+  ]) {
+    const adapter = createPiAdapter({ cwd, scratchDir, registry });
+    const engine = createEngine({
+      packs: [makePack('review', 'universal', rules)], registry, capabilities: adapter.getCapabilities(),
+    });
+    const controller = createPiHookController({ adapter, engine, cwd, role: 'review', reviewDepth: 1 });
+    const rt = createScriptedPiRuntime({ cwd });
+    controller.attachToPi(rt.pi);
+    await rt.emit('session_start');
+    await rt.emit('turn_start');
+    for (const pattern of ['greet', 'world']) {
+      await rt.invokeTool({
+        toolCallId: pattern, toolName: 'grep', input: { pattern },
+        execute: () => ({ text: 'src/caller.mjs' }),
+      });
+    }
+    await rt.emit('turn_start');
+    await rt.invokeTool({
+      toolCallId: 'read', toolName: 'read', input: { path },
+      execute: () => ({ text: readFileSync(join(cwd, path), 'utf8') }),
+    });
+    const reminder = engine.getRecords().find(r => r.delivery.status === 'delivered');
+    assert.equal(reminder.response.status, expected, path);
+  }
+});
 
 function makePack(packId, layer, rules) {
   const base = {
