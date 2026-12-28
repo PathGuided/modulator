@@ -115,6 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule is retired for "no practical benefit" only when enough tasks were compared. Ten tied tasks used to be enough. With the default margin, tied results now need 73 tasks.
 
 ### Fixed
+- Pi now asks isolated reviewers who reply in JSON to reassess large sets of blocking findings before sending them to the builder.
 - Pi can certify newly passed checks after a long session. It keeps the 200 most recent distinct successful commands and refreshes a check when it passes again.
 - Pi now counts reminder bytes only when Modulator sends the steer at turn end. Switching to silent mode or cancelling before then records a failed delivery with zero bytes.
 - A blocked tool call no longer uses up the reminder to batch independent calls or starts its cooldown.

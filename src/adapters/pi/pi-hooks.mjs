@@ -2620,14 +2620,19 @@ export function createPiHookController({
       };
     };
 
-    // The build that starts an isolated review checks its verdict, so only a review without a parent is checked here.
-    let review = role === 'review' && !startMetadata.review_depth ? reviewFinishFields(finalMessage, sessionId) : null;
+    let review = role === 'review' ? reviewFinishFields(finalMessage, sessionId) : null;
     if (review && verdictRefused) {
-      if (currentMode === 'active' && !settleContinued) {
+      if (!startMetadata.review_depth && currentMode === 'active' && !settleContinued) {
         return continueWith('Modulator refused your last verdict, and a verdict in a reply does not replace it. Submit your complete verdict with modulator_complete_review.');
       }
       review = null;
     }
+
+    // The build checks forwarded verdicts, but only the reviewer can receive and answer triage.
+    if (review && startMetadata.review_depth && !settleContinued && !engine.matchesFinishRule?.('triage-findings', {
+      type: 'finish', session_id: sessionId, phase, role, turn, seq,
+      finish_status: 'attempt', finish_kind: 'review_verdict', ...review,
+    })) review = null;
 
     const finish = review
       ? { finish_kind: 'review_verdict', ...review, finish_ends: settleContinued }
