@@ -8,6 +8,7 @@ import {
   rankMissingPathCandidates,
 } from '../src/adapters/missing-path-resolver.mjs';
 import { isTestFilePath, selectNearbyCheckoutFiles } from '../src/habit-guards.mjs';
+import { UNIVERSAL_BUILD_DETECTORS } from '../src/detectors/universal-build.mjs';
 import { captureObservationsForEvent } from '../src/adapters/pi/observations.mjs';
 
 function makeMonorepo() {
@@ -147,6 +148,26 @@ describe('missing-path alias & morphological stem resolver', () => {
         'grep: dist/seat-prorate.js: No such file or directory\n\nCommand exited with code 2',
         "src/a.go:1: ok\nls: cannot access 'dist/seat-prorate.js': No such file or directory",
       ]) assert.equal(nearby(output)?.[0], 'packages/billing/src/seat-prorate.mjs', output);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // node --test --test-name-pattern='test failures without a path' test/missing-path-resolver.test.mjs
+  it('skips the missing-path hint for test failures without a path to look up', () => {
+    const dir = makeMonorepo();
+    try {
+      const detector = UNIVERSAL_BUILD_DETECTORS.find(({ name }) => name === 'path_not_found');
+      for (const output_excerpt of [
+        "FileNotFoundError: [Errno 2] No such file or directory: 'clang'\n26 failed, 6475 passed",
+        'AssertionError: File not found\n1 failed',
+      ]) {
+        const observations = captureObservationsForEvent({
+          cwd: dir, eventType: 'tool_result', tool: 'bash', command: 'pytest', isError: true, outputExcerpt: output_excerpt,
+        });
+        const event = { type: 'tool_result', tool: 'bash', is_error: true, output_excerpt, observations };
+        assert.equal(detector.run(event).matched, false, output_excerpt);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

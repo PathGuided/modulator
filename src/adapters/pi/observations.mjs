@@ -17,6 +17,7 @@ import {
   mixCheckCommand,
   RE_ELIXIR_NON_CHECK_CMD,
   RE_MIX_NO_RESULT,
+  RE_PATH_NOT_FOUND as RE_PATH_NOT_FOUND_TRIGGER,
   RE_PI_DUPLICATE_EDIT,
   isNonCheckTsCommand,
   nodeCompilerIndex,
@@ -3244,6 +3245,10 @@ export function captureObservationsForEvent({
         // Only an explicit tool path requires a listing. A failed shell hint must leave the trace replayable.
         missing.push(cap.missing);
       }
+    }
+    // The words can come from a failing test, or name a path outside the project.
+    if (isError && tool === 'bash' && !facts.nearby && RE_PATH_NOT_FOUND_TRIGGER.test(outputExcerpt)) {
+      facts.missing_path_unknown = true;
     }
   }
 
