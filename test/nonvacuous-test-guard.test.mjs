@@ -85,3 +85,21 @@ test('buildNonVacuousTestNote flags explicit vacuous 0-test runs across runners 
   );
   assert.equal(cargoMixed, null);
 });
+
+test('go test counts as empty only if no package ran a test', () => {
+  const note = (output) => buildNonVacuousTestNote('go test ./...', output);
+  const noFiles = '?   \texample.com/app/types\t[no test files]\n';
+  assert.equal(note(`ok  \texample.com/app\t4.724s\n${noFiles}`), null);
+  assert.equal(note(`${noFiles}ok  \texample.com/app\t(cached)\n`), null);
+  assert.ok(note(noFiles));
+  assert.ok(note(`ok  \texample.com/app\t0.003s [no tests to run]\n${noFiles}`));
+});
+
+// node --test --test-name-pattern='Go filter' test/nonvacuous-test-guard.test.mjs
+test('a Go filter warns when no package matches, even if every package has test files', () => {
+  const note = (output) => buildNonVacuousTestNote('go test -run TestParse ./...', output);
+  const noMatch = 'ok  \texample.com/app\t0.003s [no tests to run]\n';
+  assert.match(note(noMatch)?.text ?? '', /vacuous-test-run/);
+  assert.ok(note(`${noMatch}ok  \texample.com/lib\t(cached) [no tests to run]\n`));
+  assert.equal(note(`ok  \texample.com/lib\t0.002s\n${noMatch}`), null);
+});
