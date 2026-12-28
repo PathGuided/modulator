@@ -1298,7 +1298,7 @@ export function createPiHookController({
       ...(call.command ? { command: call.command } : {}),
       is_error: true, exit_code: null,
       ...captureOutputSummary(reason),
-      observations: { elapsed_ms: elapsedMs(), facts: { tool_blocked: true } },
+      observations: { elapsed_ms: elapsedMs(), facts: { ...shellFact(), tool_blocked: true } },
       timestamp: makeTimestamp(),
     });
     const decision = engine.evaluate(denied);

@@ -802,6 +802,23 @@ describe('Universal Review & Finish Detectors', () => {
     });
   });
 
+  // node --test --test-name-pattern="blocked review calls" test/detectors-transforms.test.mjs
+  it('blocked review calls neither trigger a live probe nor count as execution', () => {
+    const blocked = makeToolResult({
+      role: 'review', phase: 'review-1', tool: 'read', is_error: true, exit_code: null,
+      observations: { facts: { tool_blocked: true } },
+    });
+    const state = { totalCalls: 4, executed: false };
+    assert.deepEqual(run('nothing_executed', blocked, state), { matched: false });
+
+    const denied = { ...blocked, tool: 'bash', command: 'npm test' };
+    assert.deepEqual(run('executed', denied), { matched: false });
+    const next = makeToolResult({ role: 'review', phase: 'review-1', tool: 'read', seq: 2 });
+    assert.deepEqual(run('nothing_executed', next, { totalCalls: 5, history: [denied] }), { matched: true });
+    const failed = { ...denied, observations: {}, exit_code: 1 };
+    assert.deepEqual(run('executed', failed), { matched: true });
+  });
+
   // node --test --test-name-pattern="proposed commands" test/detectors-transforms.test.mjs
   it('ignores proposed commands and counts each review result once in the engine snapshot', () => {
     const review = { role: 'review', phase: 'review-1' };
