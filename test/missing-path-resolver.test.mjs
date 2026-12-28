@@ -121,6 +121,21 @@ describe('missing-path alias & morphological stem resolver', () => {
     }
   });
 
+  // node --test --test-name-pattern='optional shell hint' test/missing-path-resolver.test.mjs
+  it('keeps observations complete when an optional shell hint points outside the checkout', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'modulator-missing-path-'));
+    try {
+      const obs = captureObservationsForEvent({
+        cwd: dir, eventType: 'tool_result', tool: 'bash', command: 'ls ../report', isError: true,
+        outputExcerpt: "ls: cannot access '../report': No such file or directory",
+      });
+      assert.equal(obs.facts?.nearby, undefined);
+      assert.deepEqual(obs.missing_observations ?? [], []);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // node --test --test-name-pattern='shell command names a missing path' test/missing-path-resolver.test.mjs
   it('lists nearby files when a shell command names a missing path', () => {
     const dir = makeMonorepo();

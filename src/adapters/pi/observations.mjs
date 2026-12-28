@@ -3240,7 +3240,8 @@ export function captureObservationsForEvent({
         if (ancCap?.listing) dirListings.push(ancCap.listing);
         const fallbackEntries = ancCap?.listing ? ancCap.listing.entries.filter((e) => !resolved.includes(e)) : [];
         facts.nearby = [...resolved, ...fallbackEntries].slice(0, 40);
-      } else if (cap.missing) {
+      } else if (path && cap.missing) {
+        // Only an explicit tool path requires a listing. A failed shell hint must leave the trace replayable.
         missing.push(cap.missing);
       }
     }
