@@ -23,7 +23,7 @@ export const WITNESS_REPLAY_MARK = '[modulator witness: replay]';
 const CLOSING = 'Verify each observation against the specification, fix any genuine defect, and leave code that already follows the specification as it is. Do not modify the witness files.';
 
 /** How long each other model may search. */
-export const WITNESS_TIMEOUT_MS = 10 * 60_000;
+export const WITNESS_TIMEOUT_MS = 30 * 60_000;
 const PROBE_TIMEOUT_MS = 90_000;
 const MAX_WITNESSES = 3;
 const MAX_PROBE_BYTES = 256 * 1024;
