@@ -2064,7 +2064,7 @@ export function createPiHookController({
           timestamp: makeTimestamp(),
         });
         const verdictCtx = adapter.createDeliveryContext();
-        await evaluateAndDeliver(reviewEvent, verdictCtx);
+        const { decision: verdictDecision } = await evaluateAndDeliver(reviewEvent, verdictCtx);
 
         if (!verdictCtx.finishRefusal && !reviewOut.needsRepair && rr.verdict === 'pass') {
           const reviewAnswer = answer ?? answeredReview;
@@ -2097,7 +2097,10 @@ export function createPiHookController({
         repairRound += 1;
         phase = sanitizePhase(`repair-${repairRound}`);
         updateUiStatus(ctx);
-        let verdictRefusalReason = verdictCtx.finishRefusal?.reason;
+        // `triage-findings` asks the reviewer to sort its findings. The builder only gets the findings.
+        const triage = verdictDecision.actions.find(action => action.rule_id === 'triage-findings');
+        let verdictRefusalReason = verdictCtx.finishRefusal?.reason
+          .replace(`[triage-findings] ${triage?.message}`, () => '').trim();
         if (
           guardOn('trace-test-flaw-slicer') &&
           currentMode === 'active' &&
