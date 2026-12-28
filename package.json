@@ -114,9 +114,9 @@
     "@pathguided/agent-eval": "https://github.com/PathGuided/agent-eval/archive/7cf2a7778c6c19443a619c934d5ddbc3ba7403c9.tar.gz"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*",
-    "@earendil-works/pi-ai": "*",
-    "@earendil-works/pi-tui": "*",
+    "@earendil-works/pi-coding-agent": ">=1.12.0",
+    "@earendil-works/pi-ai": ">=1.12.0",
+    "@earendil-works/pi-tui": ">=1.12.0",
     "typebox": "*"
   },
   "peerDependenciesMeta": {

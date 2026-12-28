@@ -51,7 +51,7 @@ async function setup(t, { provider = 'fixture', id = 'model', responses }) {
     authPath: join(outer, 'auth.json'), modelsPath: null, allowModelNetwork: false,
   });
   modelRuntime.registerNativeProvider(faux.provider);
-  t.after(() => modelRuntime.dispose?.());
+  t.after(() => modelRuntime.dispose());
   return { outer, session: { piAgent, modelRuntime, model: modelRuntime.getModel(provider, id) } };
 }
 

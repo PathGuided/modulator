@@ -20,13 +20,13 @@ Event-driven runtime rules, completion gates, and isolated review for coding age
 | A `build` is about to finish | Let one or two other models try to break it, and pass on only the failures that Modulator reproduced ([witness check](#review-by-another-model), off by default). |
 | You trial a new `.modulator/pack.json` team rule | Observe triggers in `silent` mode (`0` injected bytes) and score whether the model complied. |
 
-Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.9`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and through zero-dependency plugins or hooks across **[12 coding agents](#supported-coding-agents)** including DeepSeek Harness (`dsh`), Hermes Agent, OpenCode, Claude Code, Codex, Antigravity CLI, Cursor, Cline, and Strix. New hosts connect through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
+Runs interactively in **[Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) (`>= 1.12`)** with four workflow skills (`spec`, `build`, `review`, `rule`), and through zero-dependency plugins or hooks across **[12 coding agents](#supported-coding-agents)** including DeepSeek Harness (`dsh`), Hermes Agent, OpenCode, Claude Code, Codex, Antigravity CLI, Cursor, Cline, and Strix. New hosts connect through a [7-capability adapter contract](docs/adapters/README.md#adding-a-new-harness-adapter).
 
 ---
 
 ## Install
 
-Requires Node.js `>= 22.19.0` (plus Pi `>= 1.9` when running inside Pi). The package installs from GitHub or a local checkout rather than the public npm registry.
+Requires Node.js `>= 22.19.0` (plus Pi `>= 1.12` when running inside Pi). The package installs from GitHub or a local checkout rather than the public npm registry.
 
 ### 1. Try the `$0` offline demo (no API key or agent install required)
 
@@ -169,7 +169,7 @@ Every adapter declares a 7-flag [capability manifest](schema/adapter-capabilitie
 
 | Coding agent | Checked version | Where it runs | Reminders | Refuses calls | Holds a finish | Shortens long output | Reviews a build | Second look and witness check | Universal rules on, of 23 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Pi](docs/adapters/pi-adapter.md) | `>= 1.9` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
+| [Pi](docs/adapters/pi-adapter.md) | `>= 1.12` | Terminal UI and headless | Yes | Yes | Yes | Yes | Yes | Yes | 21 |
 | [DeepSeek Harness (`dsh`)](docs/adapters/dsh-adapter.md) | `0.4.0-rc.1` | Headless, web | Yes | Yes | Yes | Yes | Yes | Yes | 18 |
 | [Hermes Agent](docs/adapters/hermes-adapter.md) | `1.1.1` | Local sessions | Yes | Yes | After edits | Yes | Yes | No | 18 |
 | [OpenCode 2.x](docs/adapters/opencode-adapter.md#opencode-2x) | `2.6.7` | Terminal UI and `opencode run` | Yes | Yes | Yes | Yes | No | No | 17 |

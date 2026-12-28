@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { loadHostPi } from '../src/adapters/pi/host-pi.mjs';
 import { openModelRuntime, resolveSessionModel, runInProcessSession } from '../src/adapters/pi/in-process-session.mjs';
+import { requirePiVersion } from '../src/adapters/pi/pi-version.mjs';
 
 const { piAgent, piAi } = await loadHostPi();
 
@@ -24,7 +25,7 @@ async function setup(t, responses) {
     authPath: join(dir, 'auth.json'), modelsPath: null, allowModelNetwork: false,
   });
   modelRuntime.registerNativeProvider(faux.provider);
-  t.after(() => modelRuntime.dispose?.());
+  t.after(() => modelRuntime.dispose());
   return { dir, session: { piAgent, modelRuntime, cwd: dir, model: modelRuntime.getModel('fixture', 'model'), input: 'Look at it' } };
 }
 
@@ -93,15 +94,14 @@ test('uses the model runtime of the calling session, and disposes only one that 
   const shared = await openModelRuntime(piAgent, { runtime: modelRuntime });
   assert.equal(shared.modelRuntime, modelRuntime);
   await shared.close();
-  if (modelRuntime.dispose) assert.equal(modelRuntime.lifetime.signal.aborted, false);
+  assert.equal(modelRuntime.lifetime.signal.aborted, false);
   const own = await openModelRuntime(piAgent, {});
   assert.notEqual(own.modelRuntime, modelRuntime);
   await own.close();
-  if (own.modelRuntime.dispose) assert.equal(own.modelRuntime.lifetime.signal.aborted, true);
+  assert.equal(own.modelRuntime.lifetime.signal.aborted, true);
 });
 
-test('a fallback runtime from Pi before 1.11 can close without dispose', async () => {
-  const agent = { ...piAgent, ModelRuntime: { create: () => ({}) } };
-  const own = await openModelRuntime(agent, {});
-  await own.close();
+test('Pi 1.12 or later is required, and the error says how to update', () => {
+  for (const version of ['1.12.0', '1.13.2', '2.0.0', '1.12.0-rc.1']) requirePiVersion(version);
+  for (const version of ['1.11.9', '0.99.0', undefined]) assert.throws(() => requirePiVersion(version), /needs Pi 1\.12\.0 or later.*npm install -g/);
 });

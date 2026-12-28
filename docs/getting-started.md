@@ -85,7 +85,7 @@ modulator init --witness auto --write-user-config      # or let init choose the 
 
 ### Pi (`7/7` capabilities + 4 skills)
 
-Requires Node.js `>= 22.19.0` and [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) `>= 1.9`.
+Requires Node.js `>= 22.19.0` and [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) `>= 1.12`.
 
 ```sh
 pi install git:github.com/PathGuided/modulator
@@ -199,7 +199,7 @@ Use this self-contained lab when you want to test pack authoring, fail-closed ad
 
 ### 1. Prerequisites and temporary workspace
 
-Start at the root of a full [source checkout](../README.md#install) with Node.js `>= 22.19.0`, npm, Git, and Bash (the walkthrough uses test fixtures and archived reports that live in the repository). Optional live host checks in Section 5 use Pi `>= 1.9`, `@deepseek-ai/dsh@0.4.0-rc.1` (Node.js `^24.22.3 || >=26.13.1`), or OpenCode `1.18.31`.
+Start at the root of a full [source checkout](../README.md#install) with Node.js `>= 22.19.0`, npm, Git, and Bash (the walkthrough uses test fixtures and archived reports that live in the repository). Optional live host checks in Section 5 use Pi `>= 1.12`, `@deepseek-ai/dsh@0.4.0-rc.1` (Node.js `^24.22.3 || >=26.13.1`), or OpenCode `1.18.31`.
 
 Open a clean subshell whose `EXIT` trap removes the temporary directories automatically when you leave:
 

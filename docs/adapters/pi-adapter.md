@@ -15,7 +15,7 @@ Modulator is for implementing a spec. You write down what should change, start t
 
 ## Install
 
-You need Node.js 22.19 or later and [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) 1.9 or later.
+You need Node.js 22.19 or later and [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) 1.12 or later.
 
 ```sh
 pi install git:github.com/PathGuided/modulator

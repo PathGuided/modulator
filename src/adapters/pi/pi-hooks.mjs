@@ -1,4 +1,4 @@
-// Pi 1.9+ Lifecycle Hook Binder for Pi Modulator v2.
+// Pi Lifecycle Hook Binder for Pi Modulator v2.
 // Observes Pi hooks (`session_start`, `model_select`, `input`, `before_agent_start`,
 // `turn_start`, `turn_end`, `tool_call`, `tool_result`, finish/completion tool,
 // `agent_before_settle`, cancellation/timeout), emits schema-validated v2 Events

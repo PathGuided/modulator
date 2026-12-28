@@ -1,4 +1,4 @@
-// @pathguided/modulator — Pi 1.9+ extension adapter.
+// @pathguided/modulator — Pi extension adapter.
 //
 // Default engine (v2): wires Pi's lifecycle hooks, CLI flags, task-contract tools, and
 // `/modulator` command to the pure-ESM v2 stack (`src/core/`, `src/detectors/`, `src/packs/`,
@@ -53,6 +53,7 @@ import {
 	splitThinking,
 } from "../src/adapters/pi/spawn-review.mjs";
 import { piStudyOptions, studyCandidatePack } from "../src/adapters/pi/study.mjs";
+import { requirePiVersion } from "../src/adapters/pi/pi-version.mjs";
 import { findWitnesses, replayWitnesses, searchInSession } from "../src/adapters/pi/witness.mjs";
 import { cmdSummary } from "../src/cli/session-summary.mjs";
 import { resolveWorkloadThinking } from "../src/config/family-policy.mjs";
@@ -481,6 +482,7 @@ const completeReviewParameters = Type.Object({
 
 export function createModulatorExtension(options: ModulatorExtensionOptions = {}) {
 	return function modulator(pi: ExtensionAPI) {
+		requirePiVersion(piAgent.VERSION);
 		// A session beside the user's gets its settings from `options.env`. The command line belongs to the user's.
 		const env: Env = options.env ?? process.env;
 		const argv = options.env ? [] : process.argv;
@@ -1876,7 +1878,7 @@ export function createModulatorExtension(options: ModulatorExtensionOptions = {}
 			},
 		});
 
-		// --- Pi 1.9+ Lifecycle Hooks ---
+		// --- Pi Lifecycle Hooks ---
 
 		pi.on("session_start", async (_event, ctx) => {
 			stopV2();
