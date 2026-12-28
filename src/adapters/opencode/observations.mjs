@@ -13,6 +13,7 @@ import {
   analyzeVerificationCommand,
   captureEditTarget,
   captureGitObservation,
+  captureOutputSummary,
   captureSourceEnd,
   captureStackObservations,
   checkJson,
@@ -25,15 +26,13 @@ import {
   startFacts,
 } from '../pi/observations.mjs';
 
-export { captureGitObservation, extractTestRunObservation, isGitDiffCommand };
+export { captureGitObservation, captureOutputSummary, extractTestRunObservation, isGitDiffCommand };
 
 const DEFAULT_MAX_FILE_EXCERPT_CHARS = 8192;
 const MAX_SCHEMA_FILE_EXCERPT_CHARS = 32768;
 const DEFAULT_MAX_FILE_EXCERPT_LINES = 120;
 const DEFAULT_MAX_DIR_ENTRIES = 100;
 const MAX_SCHEMA_DIR_ENTRIES = 500;
-const DEFAULT_MAX_OUTPUT_EXCERPT_CHARS = 16384;
-const MAX_SCHEMA_OUTPUT_EXCERPT_CHARS = 65536;
 const DEFAULT_GIT_TIMEOUT_MS = 5000;
 const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024;
 
@@ -278,23 +277,6 @@ export function checkoutRoot(cwd) {
   } catch {
     return resolve(cwd);
   }
-}
-
-/**
- * Bound untrusted tool output to an excerpt and exact byte/line counts.
- */
-export function captureOutputSummary(rawText, maxChars = DEFAULT_MAX_OUTPUT_EXCERPT_CHARS) {
-  const text = typeof rawText === 'string' ? rawText : '';
-  const limit = Math.min(maxChars, MAX_SCHEMA_OUTPUT_EXCERPT_CHARS);
-  const output_bytes = Buffer.byteLength(text, 'utf8');
-  const output_lines = text.length === 0 ? 0 : text.split(/\r?\n/).length;
-  const clamped = clampString(text, limit);
-  return {
-    output_excerpt: clamped.text,
-    output_bytes,
-    output_lines,
-    truncated: clamped.truncated,
-  };
 }
 
 /**

@@ -119,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The second look has ten minutes instead of three, in Pi, the headless harness and dsh. A large change read at `high` thinking could take longer than three minutes, and the check was then skipped (`docs/cli-and-configuration.md`).
 - The witness check reads a reply whose shell commands have backslashes that JSON does not allow. It used to skip the whole check. If it still cannot read a reply, the reason shows the end of that reply.
 - When a typecheck passes but its projects do not include a changed TypeScript file, such as a test outside `include`, a held finish names the file. Before, it only asked for the typecheck that had just passed.
+- A final newline no longer counts as an extra line of tool output. It could trigger compaction at 120 lines or move 299 lines to a separate file.
 - A spec whose failure hypotheses name their requirement, as `/skill:modulator-spec` writes them, no longer gets a "Duplicate requirement ID" warning for each one.
 - A TypeScript check that starts the compiler through Node or Bun, such as `node node_modules/typescript/lib/tsc.js --noEmit`, now counts. Before, the finish check stayed open, and the build finished without its review.
 - Pi: a review that ends on a network or provider failure, such as a dropped connection or an overloaded server, starts again once before the build can finish without it. While a review runs, Pi's events and its screen show that it is still working.
