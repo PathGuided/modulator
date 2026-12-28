@@ -436,7 +436,7 @@ export function getEventsIncludingCurrent(event, state) {
   return [...earlier, event];
 }
 
-function invalidatesGitSnapshot(event) {
+export function invalidatesGitSnapshot(event) {
   return hasMissingObservation(event, ['git']) ||
     (event?.type === 'tool_result' && event.is_error === false &&
       (EDIT_TOOLS.has(event.tool) || (SHELL_TOOLS.has(event.tool) && RE_SHELL_REWRITE.test(event.command ?? ''))));
@@ -840,7 +840,8 @@ export function getChangedFiles(event, state) {
     for (const f of git.untracked_files ?? []) combined.add(normalizePath(f));
     return [...combined].filter(Boolean).sort();
   }
-  if (invalidatesGitSnapshot(event)) return null;
+  // An explicitly invalidated file list takes precedence over older history.
+  if (invalidatesGitSnapshot(event) || state?.changedFiles === null) return null;
   if (Array.isArray(state?.changedFiles)) {
     return state.changedFiles.map(normalizePath).filter(Boolean).sort();
   }

@@ -3,7 +3,7 @@
 
 import { createHash } from 'node:crypto';
 import { canonicalJson, normalizeModelId } from '../contracts/index.mjs';
-import { collectTestRuns, recordTestRun } from '../detectors/helpers.mjs';
+import { collectTestRuns, getChangedFiles, invalidatesGitSnapshot, recordTestRun } from '../detectors/helpers.mjs';
 
 const RE_VALID_ID_CHARS = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const INTERRUPTING_REASONS = new Set(['cancelled', 'timeout', 'missing_observations']);
@@ -55,6 +55,8 @@ export function createSessionState(sessionId) {
     lastDiffSha256: null,
     lastHeadSha: null,
     lastChangedFiles: null,
+    reviewChangedFiles: null,
+    reviewFolder: null,
     lastReviewDiffSha256: null,
     pendingReview: null,
     chargedReviews: new Set(),
@@ -176,6 +178,7 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
   session.lastTurn = event.turn;
   if (session.phase !== event.phase) {
     session.phase = event.phase;
+    session.reviewChangedFiles = null;
     session.totalCalls = 0;
     session.singleCallStreak = 0;
     session.lastToolResultTurn = null;
@@ -191,6 +194,8 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
     session.taskId = event.start?.task_id ?? null;
     session.parentSessionId = event.start?.parent_session_id ?? null;
     session.reviewDepth = event.start?.review_depth ?? 0;
+    const folder = event.observations?.facts?.session_folder;
+    session.reviewFolder = typeof folder === 'string' ? folder : null;
     if (event.start?.mode) {
       session.modeOverride = event.start.mode;
     }
@@ -243,6 +248,13 @@ export function updateSessionFromEvent(session, event, { chargeReviewsAndRetries
   }
 
   const git = event.observations?.git;
+  // An isolated review starts with a Git snapshot. Keep its paths separate
+  // from the reads that can count as responses to later reminders.
+  if (event.role !== 'review' || !session.reviewDepth) {
+    session.reviewChangedFiles = null;
+  } else if (git || event.type === 'start' || invalidatesGitSnapshot(event)) {
+    session.reviewChangedFiles = Object.freeze(getChangedFiles(event));
+  }
   // Git also sees shell edits and can confirm when the workspace is clean again.
   if (typeof git?.dirty === 'boolean') session.hasUncommittedChanges = git.dirty;
   if (git?.head_sha && git.head_sha !== session.lastHeadSha) {
@@ -368,6 +380,10 @@ export function createDetectorStateView(session, event, options = {}) {
     totalCalls: session.totalCalls,
     turnCallCount: Math.max(event.turn_call_count ?? 0, session.turnCallIds.get(event.turn)?.size ?? 0),
     editedPaths: Object.freeze([...session.editedPaths]),
+    ...(event.role === 'review' && session.reviewDepth > 0 ? {
+      changedFiles: session.reviewChangedFiles,
+      reviewFolder: session.reviewFolder,
+    } : {}),
     currentDiffSha256: session.lastDiffSha256,
     reviewedDiffSha256: session.lastReviewDiffSha256,
     lastDiffSha256: session.lastDiffSha256,
