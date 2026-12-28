@@ -705,14 +705,26 @@ for (const [name, search, flags, reason] of [
   });
 }
 
+function studyRows(run) {
+  return readFileSync(join(run.ws.outer, 'state', 'ab-build.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+}
+
+// node --test --test-name-pattern='witnesses that reach the spending limit' test/witness.test.mjs
 test('witnesses that reach the spending limit are not delivered', { skip }, async t => {
   const limits = { schema_version: 'pathguided-modulator-config/v2', budgets: { parent_task_limits: { max_spend_usd: 0.5 } } };
   const run = await build(t, {
+    env: { PI_MODULATOR_AB_STAGE: 'build' }, config: { witness_models: 'other/one,third/two:low' },
     files: { '.modulator/config.json': JSON.stringify(limits) }, searches: [{ probes: [EMPTY], spend: 0.6 }], responses: [edit(BUGGY), complete()],
   });
   assert.equal(run.finishes[0].details.ok, true);
   assert.match(run.notices.join(), /spending limit/);
   assert.deepEqual(run.left(), []);
+  assert.equal(run.searches.length, 1);
+  const checks = studyRows(run).filter(row => row.type === 'extra_check');
+  assert.deepEqual(checks.map(row => [row.model, row.usage?.spend_usd, row.found, row.skipped]), [
+    ['other/one', 0.6, 1, 'it reached the spending limit'],
+    ['third/two', undefined, null, 'the spending limit was reached'],
+  ]);
 });
 
 test('with its own review model the review runs first, and the witness check follows its pass or the repair', { skip }, async t => {
@@ -738,7 +750,7 @@ test('the log of a study has the cost and outcome of each check by another model
     env: { PI_MODULATOR_AB_STAGE: 'build' }, config: { review_model: 'own/review', second_look_model: 'looker/look' },
     searches: [{ probes: [EMPTY] }], responses: [edit(BUGGY), complete(), complete(), edit(FIXED), complete()],
   });
-  const rows = readFileSync(join(run.ws.outer, 'state', 'ab-build.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const rows = studyRows(run);
   assert.deepEqual(rows.filter(row => row.type !== 'finish').map(row => [row.type, row.check, row.model, row.found, row.skipped]), [
     ['activated', undefined, undefined, undefined, undefined],
     ['review', undefined, undefined, undefined, undefined],
@@ -748,6 +760,20 @@ test('the log of a study has the cost and outcome of each check by another model
   ]);
   const paid = rows.filter(row => row.type === 'extra_check').map(row => typeof row.usage?.spend_usd);
   assert.deepEqual(paid, ['number', 'number', 'undefined']);
+});
+
+// node --test --test-name-pattern='study log attributes' test/witness.test.mjs
+test('the study log attributes a paid malformed reply and omits a duplicate witness', { skip }, async t => {
+  const own = 'openrouter/deepseek/deepseek-v3.2';
+  const run = await build(t, {
+    env: { PI_MODULATOR_AB_STAGE: 'build' }, config: { witness_models: `self:low,${own}` },
+    searches: [{ reply: 'Looks fine.' }], responses: [edit(BUGGY), complete()],
+  });
+  const checks = studyRows(run).filter(row => row.type === 'extra_check');
+  assert.deepEqual(checks.map(row => [row.model, row.found, row.skipped]), [
+    [own, null, 'the reply had no list of witnesses'],
+  ]);
+  assert.equal(typeof checks[0].usage.spend_usd, 'number');
 });
 
 test('a second look still runs, before the witness check, when that check replaces the review', { skip }, async t => {
