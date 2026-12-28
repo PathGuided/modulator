@@ -101,6 +101,8 @@ test('harness follow-up review receives prior blocking findings and convergence 
   const firstReviewTask = userTexts(script.contexts[2])[0];
   const secondReviewTask = userTexts(script.contexts[5])[0];
   assert.doesNotMatch(firstReviewTask, /This is a follow-up review/);
+  assert.doesNotMatch(script.contexts[5].systemPrompt, /every changed and newly added file in full|Check each requirement/);
+  assert.match(script.contexts[5].systemPrompt, /affected callers/);
   assert.match(secondReviewTask, /This is a follow-up review after the builder repaired findings/);
   assert.match(secondReviewTask, /\[add\.mjs:1\] multiplies/);
   assert.match(secondReviewTask, /do not reopen settled areas or raise speculative objections/);

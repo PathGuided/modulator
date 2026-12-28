@@ -1074,7 +1074,9 @@ test('v2 E2E: isolated worktree Review runs outside builder checkout, returns fi
     assert.match(followUp.prompt, /\[src\/routes\.mjs:3\] Missing \/metrics route guard/);
     assert.match(followUp.prompt, /do not reopen settled areas or raise speculative objections/);
     assert.doesNotMatch(followUp.prompt, /Challenge the assumptions in the tests/);
-    assert.ok(followUp.prompt.includes(REVIEW_AUDIT_GUIDE));
+    assert.doesNotMatch(followUp.prompt, /every changed and newly added file in full|Check each requirement/);
+    assert.match(followUp.prompt, /affected callers/);
+    assert.match(followUp.prompt, /exact file, line, and evidence/);
     assert.match(JSON.stringify(second.messages.at(-1)), /\+ {2}'\/metrics',/);
     // Nothing of the review enters the builder's conversation, and the builder keeps its model and level.
     const builder = JSON.stringify(needsFixRun.session.messages);
@@ -2604,6 +2606,8 @@ for (const [name, { limit, route = '/v1/private/metrics', thirdFinding }] of [
       assert.equal(finishes[2].details.reviewResult?.verdict, 'needs-fix');
     }
     assert.equal(reviewers.reviews().length, limit ?? 3);
+    assert.match(reviewers.reviews().at(-1).prompt, /final review pass/);
+    assert.match(reviewers.reviews().at(-1).prompt, limit === 2 ? /Route should be private/ : /Route needs a version/);
     const last = finishes.at(-1).details;
     assert.equal(last.ok, true);
     if (limit || thirdFinding) assert.match(last.reviewSkipReason, /limit/);

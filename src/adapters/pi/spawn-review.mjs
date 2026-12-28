@@ -7,7 +7,7 @@ import { createUsageCounter, openModelRuntime, resolveSessionModel, runInProcess
 import { clipFindingText, clipText, effectiveReviewVerdict, findingDetails } from './isolated-review.mjs';
 import { isPathOutsideCheckout } from './observations.mjs';
 import { spawnPi, stopPi } from './pi-process.mjs';
-import { formatFollowUpReviewGuidance, INITIAL_REVIEW_BOUNDARY_GUIDE, REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
+import { FOLLOW_UP_AUDIT_GUIDE, formatFollowUpReviewGuidance, INITIAL_REVIEW_BOUNDARY_GUIDE, REVIEW_AUDIT_GUIDE } from '../../harness/review.mjs';
 import {
   SECOND_LOOK_MAX_CHARS, SECOND_LOOK_TIMEOUT_MS, extractInterfaceCone, formatSecondLookMessage, parseSecondLookPicks, specSections,
 } from '../../harness/second-look.mjs';
@@ -291,14 +291,16 @@ async function reviewOnce(params) {
   }
   const request = prompt === reviewBrief ? null : prompt;
   const inputForModel = reviewer => [
-    task
+    !params.followUp && task
       ? 'Review the changes in this isolated workspace. First read the task below and derive the exact expected behavior, classifications, and edge cases directly from it before reading the diff or builder tests; then use modulator_review_diff for status and diff and inspect files and callers.'
       : 'Review the changes in this isolated workspace. Use modulator_review_diff for status and diff, then inspect files and callers.',
-    task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
-    REVIEW_AUDIT_GUIDE,
+    !params.followUp && task && 'Judge whether the change does what the user asked, given below, and what it breaks. Do not ask for a change that contradicts it.',
+    params.followUp ? FOLLOW_UP_AUDIT_GUIDE : REVIEW_AUDIT_GUIDE,
     params.shell && [
-      'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
-      resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
+      params.followUp
+        ? 'Use bash in this disposable copy to check the repair or latest changes independently.'
+        : 'Use bash in this disposable copy to verify a consequential requested behavior independently. Derive the expected public result from the request before looking at the tests.',
+      !params.followUp && resolveFamilyPolicy(reviewer.provider + '/' + reviewer.id).settings.review_option_probe &&
         'Choose a guarantee that must hold across inputs or configurations. Exercise it with a permitted non-default option that changes how the input is processed. Try an input whose representation changes along that path. Verify that the option took effect and compare the observable results.',
       'Run only a small reproduction or a specific affected test file or case. Never run the full suite, even if requested. Stay in this copy, use installed dependencies, avoid network access, and do not edit project files.',
       'Give the command and observed result. Treat a setup error, unavailable dependency or pre-existing failure as inconclusive. If no focused check is available, state the gap.',

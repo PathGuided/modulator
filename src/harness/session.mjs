@@ -14,7 +14,7 @@ import { buildProtocol } from './behavior-protocol.mjs';
 import { changedFiles, compact, compactAt, estimateTokens, isTooLong, noteRequest, restoreLedger, savedLedger, worktreeHunks } from './compaction.mjs';
 import { REMINDER_MESSAGE_TYPE } from '../adapters/pi/pi-hooks.mjs';
 import { startModulator } from './modulator.mjs';
-import { formatFollowUpReviewGuidance, REVIEW_PROMPT, splitReport } from './review.mjs';
+import { FOLLOW_UP_REVIEW_PROMPT, formatFollowUpReviewGuidance, REVIEW_PROMPT, splitReport } from './review.mjs';
 import { reminderKey, secondLookAbstention, SESSION_VERSION } from './saved-session.mjs';
 import { SECOND_LOOK_MARK, runSecondLook } from './second-look.mjs';
 import { WITNESS_REPAIR_MS, createWitnessCheck } from './witness.mjs';
@@ -29,14 +29,14 @@ const ROLE_PROMPT = {
   review: REVIEW_PROMPT,
 };
 
-function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol }) {
+function systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, followUp }) {
   const names = fileTools.map(tool => tool.declaration.name);
   return [
     `You are working alone in ${cwd}. Nobody will answer questions or approve steps, so decide and continue.`,
     `${names.length ? `Your tools are bash, ${names.join(', ')}. Use ${names.join(', ')} for files in that directory and bash for anything else.` : 'Your only tool is bash.'} Each command starts in a fresh shell in that directory. Set timeout_s for slow commands, and redirect the output of anything you leave running in the background. Exit codes are reported for you. ${CHECK_HINT}`,
     `This conversation is stored in ${transcriptPath} and re-read after your commands run. You may edit it${names.length ? ' with bash' : ''} to shorten or remove old content you no longer need. Keep it a valid JSON array and keep every tool call paired with its result. The status line after each result shows the context size, cost and time used.`,
     protocol?.planning ? `After the plan is accepted, a reply without a tool call ends the task.` : `A reply without a tool call ends the task.`,
-    ROLE_PROMPT[role],
+    role === 'review' && followUp ? FOLLOW_UP_REVIEW_PROMPT : ROLE_PROMPT[role],
     protocol?.instructions,
     startText,
   ].filter(Boolean).join('\n\n');
@@ -92,7 +92,7 @@ export async function runSession({
   role, task, cwd, repoPath = cwd, complete, repairComplete = complete, model, contextWindow = null, mode = 'active', stacks = [],
   retry = request => request(), reviewer = { complete, retry, model, contextWindow }, createFileTools = null,
   stateDir, runDir, signal, spend, startedAt = Date.now(), minutes, reviewDepth = 0, onWarning = () => {},
-  saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
+  followUp = false, saved = null, maxTurns = Infinity, protocol: enableProtocol = false, secondLook = null, witness = null,
   opinions = [], disabledRules = [], useUserConfig = false,
 }) {
   if (saved) ({ task } = saved);
@@ -123,7 +123,7 @@ export async function runSession({
   async function reviewRunner({ workspacePath, signal: reviewSignal, reviewDepth: depth, reviewBrief, followUp, priorFindings, isFinalReviewPass }) {
     const result = await runSession({
       role: 'review', cwd: workspacePath, repoPath, ...reviewer, mode, stacks, opinions, disabledRules, useUserConfig, stateDir, spend,
-      startedAt, minutes, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth,
+      startedAt, minutes, onWarning, createFileTools, signal: reviewSignal, reviewDepth: depth, followUp,
       runDir: join(runDir, `review-${++reviews}`),
       task: [
         followUp && formatFollowUpReviewGuidance({ priorFindings, isFinalReviewPass }),
@@ -172,7 +172,7 @@ export async function runSession({
       return null;
     },
   });
-  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol });
+  const system = systemPrompt({ role, cwd, transcriptPath, startText, fileTools, protocol, followUp });
   let messages = saved?.messages ?? [{ role: 'user', content: task, timestamp: Date.now() }];
   const earlierTurns = saved?.turns ?? 0;
   let turn = earlierTurns;

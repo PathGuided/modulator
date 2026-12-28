@@ -364,6 +364,18 @@ function oneLine(text) {
   return text.replace(/\s+/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '').trim();
 }
 
+// Only the compact, single-line claims go to the next reviewer.
+export function priorBlockingFindings(result) {
+  return listFindings(result)
+    .filter(f => f.severity === 'blocking')
+    .slice(0, 20)
+    .map(f => ({
+      ...(f.path ? { path: clipText(oneLine(f.path), MAX_LOCATION_CHARS) } : {}),
+      ...(f.line ? { line: f.line } : {}),
+      summary: clipText(oneLine(f.summary), 300),
+    }));
+}
+
 // Multi-line text keeps its layout. The mark on every line shows whose text it is.
 function quoteLines(text) {
   return text.split(/\r\n|[\n\v\f\r\x85\u2028\u2029]/)
