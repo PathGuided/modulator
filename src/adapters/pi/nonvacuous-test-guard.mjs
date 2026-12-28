@@ -2,7 +2,7 @@
 // Flags two silent false-green traps on exit-0 test commands in active Pi builds:
 //   1. Exit-code-masked test commands (pipes without pipefail, trailing `|| true`, trailing `; cmd`).
 //   2. Explicit vacuous 0-test runs (`ℹ tests 0`, `0 tests, 0 failures`, `collected 0 items`,
-//      `running 0 tests`, `[no test files]`, `testing: warning: no tests to run`, `No tests found`).
+//      `running 0 tests`, `[no test files]`, `[no tests to run]`, `testing: warning: no tests to run`, `No tests found`).
 
 import { splitShellCommand } from '../../shell-command.mjs';
 
@@ -10,7 +10,7 @@ const RE_TEST_COMMAND =
   /(?:^|[\s;&|])(?:node\s+--test|npm\s+(?:run\s+)?test|pnpm\s+(?:run\s+)?test|yarn\s+test|vitest\b|jest\b|mocha\b|pytest\b|python3?\s+-m\s+(?:pytest|unittest)|uv\s+run\s+(?:--\S+\s+)*pytest\b|mix\s+test\b|cargo\s+test\b|go\s+test\b)/;
 
 const RE_VACUOUS_ZERO_OUTPUT =
-  /(?:ℹ|#)\s*tests\s+0\b|\b0 tests,\s*0 failures\b|\bcollected 0 items\b|\bno tests ran\b|\brunning 0 tests\b|\[no test files\]|testing:\s*warning:\s*no tests to run|\bNo tests found\b/i;
+  /(?:ℹ|#)\s*tests\s+0\b|\b0 tests,\s*0 failures\b|\bcollected 0 items\b|\bno tests ran\b|\brunning 0 tests\b|\[no test files\]|\[no tests to run\]|testing:\s*warning:\s*no tests to run|\bNo tests found\b/i;
 
 // `go test` prints one `ok <package> <time>` line for each package whose tests ran.
 const RE_NONZERO_EXECUTED =

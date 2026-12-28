@@ -94,3 +94,12 @@ test('go test counts as empty only if no package ran a test', () => {
   assert.ok(note(noFiles));
   assert.ok(note(`ok  \texample.com/app\t0.003s [no tests to run]\n${noFiles}`));
 });
+
+// node --test --test-name-pattern='Go filter' test/nonvacuous-test-guard.test.mjs
+test('a Go filter warns when no package matches, even if every package has test files', () => {
+  const note = (output) => buildNonVacuousTestNote('go test -run TestParse ./...', output);
+  const noMatch = 'ok  \texample.com/app\t0.003s [no tests to run]\n';
+  assert.match(note(noMatch)?.text ?? '', /vacuous-test-run/);
+  assert.ok(note(`${noMatch}ok  \texample.com/lib\t(cached) [no tests to run]\n`));
+  assert.equal(note(`ok  \texample.com/lib\t0.002s\n${noMatch}`), null);
+});
