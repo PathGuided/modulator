@@ -686,6 +686,10 @@ export function createPiAdapter(options = {}) {
         }
 
         if (event?.type === 'tool_result') {
+          if (ctx.deferToolNotes) {
+            outcomes.push(queueTell(sessionState, event.call_id, id, message, bytes));
+            continue;
+          }
           ctx.appendedToolNotes.push(message);
           outcomes.push({
             ...id,
@@ -1127,6 +1131,10 @@ export function createPiAdapter(options = {}) {
     },
 
     settleTells,
+
+    pendingTellMessages(sessionId, callId) {
+      return (ensureSessionState(sessionId).pendingTells.get(callId) ?? []).map(item => item.message);
+    },
 
     /** Free the start budget of messages from the events `seqs`, which a compaction removed. */
     forgetStartRules(sessionId, seqs) {
